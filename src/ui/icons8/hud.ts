@@ -42,10 +42,14 @@ export function mDial(day: number): THREE.Group {
   ridge.push([0.86, -0.02]);
   for (let i = 0; i <= 20; i++) { const t = (i / 20) * PI; ridge.push([Math.cos(t) * 0.86, -Math.sin(t) * 0.86]); }
   const land = new THREE.Shape(ridge.map(([x, y]) => new THREE.Vector2(x, y)));
-  put(g, mesh(extrude(land, 0.05, 0.012, 2, 24), M.paint(0x3a4a3a, 2)), [0, -0.0, 0.1]);
+  put(g, mesh(extrude(land, 0.05, 0.012, 2, 24), mat({ color: 0x2a3a34, metal: 0.2, rough: 0.55, clear: 0.4 })), [0, -0.0, 0.1]);
+  // far hills behind (bluer), a dome of the settlement on the ridge
+  const far: [number, number][] = [[-0.86, -0.1]]; for (let i = 0; i <= 16; i++) { const x = -0.84 + (i / 16) * 1.68; far.push([x, 0.07 + Math.sin(x * 4.1 + 2) * 0.05]); } far.push([0.86, -0.1]);
+  put(g, mesh(extrude(new THREE.Shape(far.map(([x, y]) => new THREE.Vector2(x, y))), 0.02, 0.006, 1, 24), mat({ color: 0x46607a, rough: 0.6 })), [0, 0, 0.07]);
+  put(g, mesh(new THREE.SphereGeometry(0.06, 20, 10, 0, TAU, 0, PI / 2), M.hull()), [-0.3, 0.07, 0.14]);
   put(g, mesh(tube(ridge.slice(1, 26).map(([x, y]) => [x, y, 0.13] as V3), 0.012, 64, 6), M.brass()), [0, 0, 0]);
   // a little settlement lamp on the ridge
-  put(g, mesh(sph(0.025, 10, 8), M.lamp(0xffb040, 4)), [-0.3, 0.06, 0.14]);
+  put(g, mesh(sph(0.018, 10, 8), M.lamp(0xffb040, 4)), [-0.22, 0.06, 0.15]);
   // the index at the top and the glass
   put(g, mesh(extrude(roundPoly([[-0.07, 0.1], [0.07, 0.1], [0, -0.06]], 0.015), 0.05, 0.012), M.enamel(0xd0301c)), [0, 0.9, 0.16]);
   const dome = mesh(new THREE.SphereGeometry(1.6, 48, 12, 0, TAU, 0, 0.56), M.glass(0xd8ecff, 0.1)); put(g, dome, [0, 0, -1.33], [PI / 2, 0, 0]);
