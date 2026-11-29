@@ -56,14 +56,19 @@ const queue: (() => void)[] = [];
 let busy = false;
 /** a crew member's face (css px square); returns a canvas at once and paints it when its turn comes (one rig a frame) */
 export function crewFace(r: THREE.WebGLRenderer, id: CrewId, css: number, o: { grey?: boolean } = {}): HTMLCanvasElement {
-  const key = `${id}|${css}|${o.grey ? 1 : 0}|${faceZ}`;
+  // one large render per person (the rig is built once), scaled down for every size it is shown at
   const out = document.createElement('canvas'); out.style.width = out.style.height = css + 'px'; out.className = 'ty8-face';
-  const hit = faces.get(key);
-  const blit = (src: HTMLCanvasElement) => { out.width = src.width; out.height = src.height; out.getContext('2d')!.drawImage(src, 0, 0); };
+  const px = Math.round(css * faceZ * Math.max(1, dpr()));
+  const blit = (src: HTMLCanvasElement) => {
+    out.width = out.height = px;
+    const g = out.getContext('2d')!; g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    if (o.grey) g.filter = 'grayscale(1) brightness(0.62)';
+    g.drawImage(src, 0, 0, px, px);
+  };
+  const hit = faces.get(id);
   if (hit) { blit(hit); return out; }
   out.width = out.height = 4;
-  const z = faceZ;
-  queue.push(() => { const c = faces.get(key) ?? paintFace(r, id, css * z, !!o.grey); faces.set(key, c); blit(c); });
+  queue.push(() => { let c = faces.get(id); if (!c) { c = paintFace(r, id, 128, false); faces.set(id, c); } blit(c); });
   if (!busy) pump();
   return out;
 }
@@ -74,7 +79,7 @@ function pump() {
   requestAnimationFrame(pump);
 }
 function paintFace(R: THREE.WebGLRenderer, id: CrewId, css: number, grey: boolean): HTMLCanvasElement {
-  const S = Math.round(Math.min(256, css * Math.max(1.25, dpr())));
+  const S = Math.round(Math.min(320, css * Math.max(1.5, dpr())));
   const model = buildCrewModel(id, { scale: 1 });
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xfff2e0, 0x40362c, 2.2));
