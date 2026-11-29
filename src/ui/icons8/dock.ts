@@ -29,9 +29,13 @@ export function mBuild(): THREE.Group {
   // the hard hat (the slot's hero: big, yellow, its ridge over the crown, a lamp at the front)
   const hat = grp(g, [-0.1, 0.02, 0.1], [0, 0.35, 0]); hat.scale.setScalar(1.25); hat.name = 'hat';
   const yel = mat({ tex: 'enamel_white', color: 0xf0b010, metal: 0.05, rough: 0.5, scale: 1 });
-  put(hat, mesh(lathe([[0, 0.46], [0.12, 0.455], [0.24, 0.41], [0.32, 0.32], [0.36, 0.2], [0.37, 0.08], [0.37, 0.05], [0, 0.05]], 48), yel), [0, 0, 0], [0, 0, 0], [1, 1, 1.18]);
-  put(hat, mesh(lathe([[0.34, 0.03], [0.46, 0.0], [0.5, 0.02], [0.5, 0.05], [0.37, 0.07], [0.34, 0.07]], 48), yel), [0, 0, 0], [0, 0, 0], [1, 1, 1.18]);
-  put(hat, mesh(tor(0.4, 0.045, 10, 48, PI * 0.9), yel), [0, 0.05, 0], [0, PI / 2, PI * 0.05], [1, 1.02, 1.12]);
+  const dome = lathe([[0, 0.46], [0.12, 0.455], [0.24, 0.41], [0.32, 0.32], [0.36, 0.2], [0.37, 0.08], [0.37, 0.05], [0, 0.05]], 48);
+  put(hat, mesh(dome, yel), [0, 0, 0], [0, 0, 0], [1, 1, 1.18]);
+  // the brim: a peak out in front, narrow at the sides and back
+  put(hat, mesh(lathe([[0.34, 0.03], [0.44, 0.0], [0.47, 0.02], [0.47, 0.05], [0.37, 0.07], [0.34, 0.07]], 48), yel), [0, 0, 0.07], [0, 0, 0], [0.96, 1, 1.32]);
+  // the crown rib front to back and two side ribs (thin slices of the dome, proud of it)
+  put(hat, mesh(dome, yel), [0, 0.012, 0], [0, 0, 0], [0.13, 1.04, 1.22]);
+  for (const s of [-1, 1]) put(hat, mesh(dome, yel), [s * 0.12, 0.0, 0], [0, 0, s * 0.3], [0.08, 1.0, 1.2]);
   put(hat, mesh(rbox(0.2, 0.1, 0.06, 0.02), M.gun()), [0, 0.22, 0.42], [-0.35, 0, 0]);
   led(hat, [0, 0.23, 0.46], 0xfff0c0, 0.04, [-0.35, 0, 0]);
   decal(hat, textDecal('hh', 'UNAA', { w: 128, h: 48, fg: '#2a2420', size: 0.7 }), 0.16, 0.06, [0.25, 0.24, 0.3], [0, 0.75, 0]);
@@ -49,7 +53,7 @@ export function mBuild(): THREE.Group {
   const dv = grp(g, [-0.45, 0.03, -0.12], [0, 0.4, 0]);
   for (const s of [-1, 1]) put(dv, mesh(rbox(0.025, 0.012, 0.42, 0.005, 1), M.brass()), [s * 0.06, 0, 0.18], [0, s * 0.15, 0]);
   put(dv, mesh(bcyl(0.04, 0.04, 0.03, 0.008, 16), M.brass()), [0, 0.01, 0]);
-  return pose(g, 0.45, 0.4, { key: 1.15 });
+  return pose(g, 0.5, 0.32, { key: 1.15 });
 }
 
 export function mMicroscope(): THREE.Group {
