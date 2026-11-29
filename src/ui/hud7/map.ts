@@ -197,7 +197,11 @@ export class MapScreen {
     const zs = this.zoom.step(dt);
     if (this.anchor) { const W = this.cv.clientWidth, H = this.cv.clientHeight; this.pan.x = this.anchor.ax - (this.anchor.sx - W / 2) / zs; this.pan.y = this.anchor.ay - (this.anchor.sy - H / 2) / zs; if (this.zoom.settled) this.anchor = null; }
     if (!this.drag && Math.abs(this.vel.x) + Math.abs(this.vel.y) > 1) { this.pan.x += this.vel.x * dt; this.pan.y += this.vel.y * dt; const k = Math.exp(-4.5 * dt); this.vel.x *= k; this.vel.y *= k; this.dirty = true; }
-    const S = R.N * 2; this.pan.x = Math.max(0, Math.min(S, this.pan.x)); this.pan.y = Math.max(0, Math.min(S, this.pan.y));
+    // keep the painted region filling the frame: the pan stops half a view in from each edge (centred when the
+    // region is smaller than the view at this zoom)
+    { const S = R.N * 2, hw = this.cv.clientWidth / 2 / zs, hh = this.cv.clientHeight / 2 / zs;
+      this.pan.x = hw * 2 >= S ? S / 2 : Math.max(hw, Math.min(S - hw, this.pan.x));
+      this.pan.y = hh * 2 >= S ? S / 2 : Math.max(hh, Math.min(S - hh, this.pan.y)); }
     if (!this.zoom.settled || this.anchor) this.dirty = true;
     if (Math.floor(this.t * 8) !== Math.floor((this.t - dt) * 8)) this.dirty = true;
     if (this.dirty) { this.dirty = false; this.draw(); }

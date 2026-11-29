@@ -25,6 +25,7 @@ import { uiSfx } from '../../ui/kit/sound';
 import { bitText, bitMeasure } from '../../ui/kit/bitfont';
 import { Px, P, bevel, cellBar, rivet, screw, glassWell, hex } from '../../ui/kit/px';
 import { shadowBlob, pxCanvas } from '../../ui/kit/mat';
+import { bindTip, type TipContent, type StatusKind } from '../../ui/kit/panel';
 import { gbuf } from '../../gfx/gbuf';
 import { itemIcon, ITEMS } from '../../factory/items';
 import { resolve, have, pay, give, anyG } from '../../research/util';
@@ -46,7 +47,7 @@ const CSS = `
 .pod7 .p7-card:hover .p7-model { animation-play-state: paused; }
 .pod7 .p7-card.poor .p7-model { filter: saturate(.3) brightness(.62); }
 .pod7 .p7-card.on { transform: translateY(-16px); }
-.pod7 .p7-joy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); }
+.pod7 .p7-joy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); pointer-events: auto; }
 .pod7 .p7-out { position: absolute; left: 22px; top: 22px; pointer-events: auto; cursor: pointer; transition: transform .12s; }
 .pod7 .p7-out:hover { transform: translateY(-3px) scale(1.05); }
 body.pod7-on .qt7 { top: 150px; }
@@ -147,6 +148,12 @@ export class PodInterior implements Screen {
       card.addEventListener('pointerdown', (e) => { e.stopPropagation(); view.press(1); this.pick(d); this.dragFrom = [e.clientX, e.clientY]; });
       this.tray.append(card);
       this.paintCost(card, cost, d);
+      bindTip(card, () => this.decorTip(d));
+    });
+    // the happiness gauge: what it is and what raises it
+    bindTip(this.joyCv, () => {
+      const h = this.home.happiness(), basics = ['bunk', 'heater', 'filter', 'lamp'].filter((k) => this.home.count(k) > 0).length;
+      return { title: `CABIN COMFORT ${h} / 100`, sub: 'THE POD, YOUR CREW\'S ONLY SHELTER', desc: 'Every piece you build here adds comfort; repeats of the same piece count for less. Comfort lifts the crew\'s morale target, and a grim cabin breaks down sooner.', rows: [['Pieces placed', this.home.placed.length], ['Necessities (bunk, heater, filter, lamp)', `${basics} / 4`], ['Morale target from comfort', `+${Math.round(h * 0.22)}`, '%']], status: h < 30 ? ['Grim: build the necessities first', 'warn'] : h < 60 ? ['Livable: add furniture and decor', 'info'] : ['Homely: the crew rest well', 'ok'] };
     });
     requestAnimationFrame(() => this.paintRail(rail));
   }
@@ -183,6 +190,18 @@ export class PodInterior implements Screen {
     let x = Math.max(0, Math.round((W - total) / 2));
     for (const q of rest) { q.draw(x); x += q.w + 2; }
     c.restore();
+  }
+  /** a tray piece's tooltip: what it is, what it does, its cost in words with what the stores hold */
+  private decorTip(d: DecorDef): TipContent {
+    const KIND: Record<string, string> = { need: 'NECESSITY', furn: 'FURNITURE', decor: 'DECOR' };
+    const DOES: Record<string, string> = { bunk: 'A real bed: the crew sleep in the pod instead of on the deck.', heater: 'Warms the cabin: worth most at night.', filter: 'Cleans a can of water from the condensate every 40 s.', lamp: 'Light in the ruin: worth most at night.', radio: 'Teo listens in: a little closeness with him every 40 s.' };
+    const placed = this.home.count(d.id), cost = Object.entries(d.cost);
+    const short = cost.filter(([id, n]) => have(this.g, id) < n);
+    const rows: [string, string | number, string?][] = cost.map(([id, n]) => [(ITEMS as Record<string, { name?: string }>)[id]?.name ?? id, `${have(this.g, id)} / ${n}`]);
+    rows.push(['Comfort', `+${Math.round(d.joy * Math.pow(0.55, placed))}`, placed ? '(less for a repeat)' : ''], ['Built here', `${placed} / ${d.max}`]);
+    return { title: d.name.toUpperCase(), sub: KIND[d.kind] ?? d.kind.toUpperCase(), desc: DOES[d.id] ?? 'Makes the cabin more of a home: comfort lifts the crew\'s morale.', rows,
+      status: placed >= d.max ? ['The cabin has room for no more of these', 'warn'] as [string, StatusKind] : short.length ? [`Short of ${short.map(([id]) => (ITEMS as Record<string, { name?: string }>)[id]?.name ?? id).join(', ')}`, 'bad'] as [string, StatusKind] : ['Ready: drag it onto the deck', 'ok'] as [string, StatusKind],
+      hint: [['DRAG', 'place'], ['R / WHEEL', 'turn'], ['ESC', 'drop it']] };
   }
   private refreshTray() { this.tray.querySelectorAll<HTMLElement>('.p7-card').forEach((card) => { const d = DECOR_BY[card.dataset.id ?? '']; const cv = card.querySelector('.p7-cost') as HTMLCanvasElement | null; if (d && cv) this.paintCost(card, cv, d); card.classList.toggle('on', this.carry?.def.id === d?.id); }); }
   private paintOut(cv: HTMLCanvasElement) {

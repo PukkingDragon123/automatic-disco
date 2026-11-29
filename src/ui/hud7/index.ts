@@ -52,7 +52,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     if (dock && storage && tool && (qtN < 3 || qtN % 10 === 5)) { const a = storage.el.getBoundingClientRect(), b = (tool.el.querySelector('.h7-stage') ?? tool.el).getBoundingClientRect(); if (a.width && b.width) dock.place(a.right, b.left); }
     document.body.classList.toggle('h7-short', innerHeight < 900);
     // the quest tracker floats just under the corner's status panel, whatever height its text gives it
-    if (corner && qtN++ % 10 === 0) { let b = 0; for (const e of [corner.el, ...Array.from(corner.el.children)]) { const q = e.getBoundingClientRect(); if (q.height > 0) b = Math.max(b, q.bottom); } const y = Math.round(b + 12); if (b > 0 && Math.abs(y - qtY) > 2) { qtY = y; document.documentElement.style.setProperty('--qt7-y', y + 'px'); } }
+    if (corner && (qtN++ % 10 === 0 || qtN < 40)) { let b = 0; for (const e of [corner.el, ...Array.from(corner.el.children)]) { const q = e.getBoundingClientRect(); if (q.height > 0) b = Math.max(b, q.bottom); } const y = Math.round(b + 12); if (b > 0 && Math.abs(y - qtY) > 2) { qtY = y; document.documentElement.style.setProperty('--qt7-y', y + 'px'); } }
     return true;
   });
   const hud: Hud7 = {

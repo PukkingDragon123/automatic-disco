@@ -270,13 +270,19 @@ export class SkillTree {
           for (let i = 0; i < 5; i++) { const px = x + 52 + i * 11, on = i < r.have, need = i < r.need; c.fillStyle = '#08090c'; c.fillRect(px - 1, yy + 2, 9, 9); c.fillStyle = on ? '#ffc040' : need ? '#6a3a1a' : '#3a3a36'; c.fillRect(px, yy + 3, 7, 7); if (need && !on) { c.fillStyle = '#c84a3a'; c.fillRect(px + 2, yy + 5, 3, 3); } }
         });
       } else if (r.k === 'know') {
-        row(stepIcon(DATA_ICON[r.kind]), r.ok, (x, yy) => { bitText(c, String(r.have), x, yy, { color: r.ok ? grn : red, outline: null }); bitText(c, '/ ' + r.need, x + bitMeasure(String(r.have)) + 4, yy, { color: ink, outline: null }); });
+        row(stepIcon(DATA_ICON[r.kind]), r.ok, (x, yy) => { const a = String(r.have), b = '/ ' + r.need; bitText(c, a, x, yy, { color: r.ok ? grn : red, outline: null }); bitText(c, b, x + bitMeasure(a) + 4, yy, { color: ink, outline: null }); bitText(c, `${String(r.kind).toUpperCase()} KNOWLEDGE`, x + bitMeasure(a + b) + 12, yy, { color: hex(P.ink[3]), outline: null }); });
       } else if (r.k === 'item') {
         const im = itemImg(r.id); if (!im.complete) im.onload = () => this.paintCard(id);
-        row(im.complete ? im : null, r.ok, (x, yy) => { bitText(c, String(r.have), x, yy, { color: r.ok ? grn : red, outline: null }); bitText(c, '/ ' + r.need, x + bitMeasure(String(r.have)) + 4, yy, { color: ink, outline: null }); });
+        row(im.complete ? im : null, r.ok, (x, yy) => { const a = String(r.have), b = '/ ' + r.need; bitText(c, a, x, yy, { color: r.ok ? grn : red, outline: null }); bitText(c, b, x + bitMeasure(a) + 4, yy, { color: ink, outline: null }); const nm = (ITEMS as Record<string, { name?: string }>)[r.id]?.name ?? r.id; bitText(c, nm.length > 18 ? nm.slice(0, 17) + '.' : nm, x + bitMeasure(a + b) + 12, yy, { color: hex(P.ink[3]), outline: null }); });
       }
     }
-    if (!reqs.length || st === 'owned') { if (st === 'owned') bitText(c, '', 14, y, {}); }
+    // what it is in words: its state, then what learning it opens
+    y += 4;
+    const line = (s: string, col: string) => { if (y > H - 20) return; const w = bitText(c, s, 14, y, { color: col, outline: null, maxW: W - 28 }); void w; y += 17 * Math.max(1, Math.ceil(bitMeasure(s) / (W - 28))); };
+    const words = st === 'owned' ? 'LEARNED: everything below is open.' : st === 'open' ? 'READY: press UNLOCK to learn it (the costs above are paid).' : st === 'poor' ? 'ALMOST: the crossed rows above are still missing.' : 'LOCKED: learn the node it grows from first.';
+    line(words, st === 'owned' ? grn : st === 'open' ? hex(P.rust[1]) : st === 'poor' ? hex(P.ochre[1]) : red);
+    y += 4; line('WHAT IT OPENS', hex(P.rust[1]));
+    for (const gr of n.grants.slice(0, 6)) line('- ' + grantWords(gr), ink);
   }
   private paintKey(id: string) {
     const st = this.state(id), W = 200, H = 46;
@@ -452,4 +458,18 @@ function itemImg(id: string) { let im = imgs.get(id); if (!im) { im = new Image(
 /** open the tree over the game (idempotent) */
 export function openTree(g: any, engine: Engine | null, via?: (after: () => void) => Promise<void>): SkillTree {
   return SkillTree.current ?? new SkillTree(g, engine, () => { /* closed */ }, via);
+}
+
+/** a feature id in words for the card ('dock:build' -> 'the BUILD mode on the dock') */
+function grantWords(f: string): string {
+  const [k, a, b] = f.split(':');
+  const nice = (x: string) => x.replace(/_/g, ' ').toUpperCase();
+  if (k === 'dock') return `the ${nice(a)} mode on the dock`;
+  if (k === 'cat') return `${nice(a)} buildings in build mode`;
+  if (k === 'tool') return a === 'custom' ? 'custom tools at the ship workshop bench' : `the ${nice(a)} tool in the arsenal`;
+  if (k === 'ship') return a === 'fn' ? `the ship function ${nice(b ?? '')}` : `the ship's ${nice(a)} deck`;
+  if (k === 'tech') return `the ${nice(a)} technology`;
+  if (k === 'pod') return a === 'interior' ? 'the pod cabin (click the pod)' : `pod: ${nice(a)}`;
+  if (k === 'empire') return `empire: ${nice(a)}`;
+  return nice(f);
 }
