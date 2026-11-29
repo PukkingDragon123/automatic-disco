@@ -16,6 +16,8 @@ import { installKitStyle } from './style';
 export interface FloatIconOpts {
   /** the model (or a ready canvas instead) */
   build?: () => THREE.Object3D | Promise<THREE.Object3D | null>;
+  /** ICONS v8: a ready live view instead (e.g. icons8 IconLive: a baked studio still that turns while hovered) */
+  live?: LiveView;
   canvas?: HTMLCanvasElement;
   name: string;
   onClick?: (e: MouseEvent) => void;
@@ -30,7 +32,9 @@ export interface FloatIconOpts {
   hint?: string;
   aria?: string;
 }
-export interface FloatIcon { el: HTMLButtonElement; view: ModelView | null; setBadge(n: number | string | null, pulse?: boolean): void; setOn(on: boolean): void; lock(on: boolean): void; ping(): void; hot(on: boolean): void; setName(t: string): void }
+/** what a floating icon drives on its model view (ModelView and icons8 IconLive both do) */
+export interface LiveView { cv: HTMLCanvasElement; hot(on: boolean): void; press(k?: number): void; poke(k?: number): void; point(x: number, y: number): void }
+export interface FloatIcon { el: HTMLButtonElement; view: ModelView | LiveView | null; setBadge(n: number | string | null, pulse?: boolean): void; setOn(on: boolean): void; lock(on: boolean): void; ping(): void; hot(on: boolean): void; setName(t: string): void }
 
 /** a painted enamel badge plaque: a red (or amber) shield with a lit lip, chipped, in an ink outline */
 export function badgeArt(col: 'red' | 'amber' | 'green' = 'red', w = 13, h = 14): Px {
@@ -55,8 +59,9 @@ export function floatIcon(o: FloatIconOpts): FloatIcon {
   const bob = document.createElement('span'); bob.className = 'k7-bob';
   const sc = o.scale ?? 2, [w, h] = o.size ?? [56, 56];
   const sh = pxCanvas(shadowBlob(Math.round(w * 0.62), Math.max(5, Math.round(w * 0.14)), 0.6), sc, 'k7-sh');
-  let view: ModelView | null = null;
-  if (o.build) { view = new ModelView(o.build, { w, h, scale: sc, ...(o.view ?? {}) }); bob.append(view.cv); }
+  let view: ModelView | LiveView | null = null;
+  if (o.live) { view = o.live; o.live.cv.classList.add('k7-model'); bob.append(o.live.cv); }
+  else if (o.build) { view = new ModelView(o.build, { w, h, scale: sc, ...(o.view ?? {}) }); bob.append(view.cv); }
   else if (o.canvas) { o.canvas.classList.add('k7-model'); bob.append(o.canvas); }
   const gl = document.createElement('span'); gl.className = 'k7-glow';
   ic.append(gl, sh, bob);

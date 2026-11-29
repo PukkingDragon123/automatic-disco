@@ -19,7 +19,9 @@ import { KEYS } from './layout';
 import { gbuf, F_EMIT } from '../../gfx/gbuf';
 import type { HubPod } from './pod';
 import { csfx, cloop, type Loop } from '../../ui/cineAudio';
-import { makeGlobe, makeSpace, type Globe } from '../../ui/globe';
+import { makeSpace } from '../../ui/globe';
+import { planetHD, type PlanetHD } from '../../ui/title/planetHD';
+import { settings } from '../../settings';
 import { makePlanet } from '../../world/planet';
 
 export interface HubRoom {
@@ -84,7 +86,7 @@ export class ShipHub implements Screen {
   private hum: Loop | null = null;
   private key: THREE.DirectionalLight; private hemi: THREE.HemisphereLight;
   private sun: THREE.DirectionalLight;
-  private globe: Globe;
+  private globe: PlanetHD;
   private actions: Partial<Record<RoomId, RoomAction[]>>;
   /** 0 = roof on (exterior), 1 = cut away */
   private cut = 0; private cutGoal = 0;
@@ -106,22 +108,18 @@ export class ShipHub implements Screen {
     this.sun = new THREE.DirectionalLight(0x9ab8e0, 0); this.sun.position.set(60, -10, -40); this.scene.add(this.sun);
     sc.left = -44; sc.right = 44; sc.top = 44; sc.bottom = -44; sc.far = 140;
     // space and the first world below: stars, the galaxy's band, the star's glare; the planet's limb under the ship
-    const SUNW = new V3(-40, 55, 55).normalize();
+    // (SHIP EXTERIOR v8: the star stands to starboard, above and aft, so the key rakes her flank in the hero shot)
+    const SUNW = new V3(48, 52, -30).normalize();
     const space = makeSpace({ stars: 2600, radius: 5200, sun: SUNW, dust: 120, dustR: [80, 400], nebula: true, seed: 11 });
     this.scene.add(space.group); this.bin.on(() => space.group.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material)?.dispose?.(); }));
     const world = makePlanet(opts.planetSeed ?? 31337);
-    this.globe = makeGlobe(world, 1100, { orbit: false });
+    // (SHIP EXTERIOR v8: the title's full-resolution world, baked from the real regions, instead of the pixel globe)
+    this.globe = planetHD(engine.renderer, world, { size: settings.quality === 'low' ? 1024 : 2048, expo: 0.85 });
+    this.globe.group.scale.setScalar(1100);
     this.globe.group.position.set(-2300, -2100, -2700); this.globe.group.rotation.set(0.3, 0.8, 0.1);
-    // a hub-only exposure (the day side and cloud tops clip under this grade): own programs
-    this.globe.group.traverse((o) => {
-      const me = o as THREE.Mesh; if (!me.isMesh || !(me.material instanceof THREE.ShaderMaterial)) return;
-      const k = me === this.globe.mesh ? 0.5 : /cloud|cirrus/.test(me.name) ? 0.42 : 0.7, m = me.material, prev = m.onBeforeCompile;
-      m.onBeforeCompile = (sh, r) => { prev.call(m, sh, r); sh.uniforms.uHubExp = { value: k }; const i = sh.fragmentShader.lastIndexOf('}'); sh.fragmentShader = 'uniform float uHubExp;\n' + sh.fragmentShader.slice(0, i) + '  gl_FragColor.rgb *= uHubExp;\n' + sh.fragmentShader.slice(i); };
-      m.customProgramCacheKey = () => 'hub-exp-' + me.name + k; m.needsUpdate = true;
-    });
-    (this.globe.mat.uniforms.uSun?.value as THREE.Vector3 | undefined)?.copy(SUNW);
+    this.globe.sun.copy(SUNW);
     this.scene.add(this.globe.group);
-    this.bin.on(() => this.globe.group.traverse((o) => { const m = o as THREE.Mesh; m.geometry?.dispose(); (m.material as THREE.Material)?.dispose?.(); }));
+    this.bin.on(() => this.globe.dispose());
     // the ship
     this.interior = buildInterior(this.bin, this.M);
     this.scene.add(this.interior.root, this.interior.fx);
@@ -376,13 +374,16 @@ export class ShipHub implements Screen {
     const ex = 1 - ins, L = (a: number, b: number) => a + (b - a) * ex;
     // one shadowed key: overhead inside, the star (warm, from starboard-forward-above) outside; a cool rim from
     // behind and the planet's blue bounce from below outside
-    this.key.position.set(L(-14, -40), L(40, 55), L(-10, 55));
-    this.key.intensity = L(this.focused ? 0.55 : 0.8, 2.7);
-    this.sun.intensity = L(0.2, 1.4);
-    this.hemi.intensity = L(this.focused ? 0.42 : 0.6, 0.55);
+    // (SHIP EXTERIOR v8 outside: a hard star from starboard-above-aft, a weak blue planetshine from below, almost no sky
+    // fill, so her night side falls dark and every greeble throws a shadow)
+    this.key.position.set(L(-14, 48), L(40, 52), L(-10, -30));
+    this.key.intensity = L(this.focused ? 0.55 : 0.8, 3.6);
+    this.sun.position.set(L(60, -33), L(-10, -30), L(-40, -39));
+    this.sun.intensity = L(0.2, 0.6);
+    this.hemi.intensity = L(this.focused ? 0.42 : 0.6, 0.14);
     this.hemi.color.setHex(0x9aa8b8).lerp(this.tmpC.setHex(0x40506a), ex);
     this.hemi.groundColor.setHex(0x2a2622).lerp(this.tmpC.setHex(0x284868), ex);
-    this.globe.mat.uniforms.uT.value = t;
+    this.globe.update(dt, t);
     this.globe.group.rotation.y += dt * 0.004;
     for (const id of ROOM_IDS) {
       const r = this.interior.rooms[id];

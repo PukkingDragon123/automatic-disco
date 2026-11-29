@@ -185,12 +185,13 @@ export const MARKS8: Record<string, () => THREE.Group> = {
     return pose(g, 0.3, 0.25);
   },
   beast: () => {
-    const g = new THREE.Group(), skin = M.flesh(0xd86a50), dark = M.flesh(0x8a3a2a);
+    const g = new THREE.Group(), skin = M.flesh(0xc8502a), dark = M.flesh(0x4a2a3a);
     const body = put(g, mesh(sph(0.3, 32, 20), skin), [0, 0.46, 0]); body.scale.set(1.5, 0.95, 1);
     put(g, mesh(sph(0.2, 24, 16), skin), [0.48, 0.6, 0]);
     for (let i = 0; i < 5; i++) put(g, mesh(cone(0.05, 0.16, 8), dark), [-0.3 + i * 0.14, 0.76 - Math.abs(i - 2) * 0.02, 0], [0, 0, -0.2]);
     for (const [x, z] of [[-0.28, 0.16], [0.24, 0.16], [-0.28, -0.16], [0.24, -0.16]]) put(g, mesh(tube([[x, 0.4, z], [x + 0.04, 0.22, z * 1.2], [x, 0.02, z * 1.3]], 0.05, 8, 8), dark));
-    for (const s of [-1, 1]) { put(g, mesh(sph(0.05, 12, 10), M.ceramic(0xfff4c0)), [0.62, 0.66, s * 0.09]); put(g, mesh(sph(0.025, 8, 6), M.hole()), [0.66, 0.66, s * 0.1]); }
+    for (const s of [-1, 1]) { put(g, mesh(sph(0.05, 12, 10), M.lamp(0xffd040, 1.6)), [0.62, 0.66, s * 0.09]); put(g, mesh(sph(0.022, 8, 6), M.hole()), [0.665, 0.66, s * 0.1]); }
+  for (const s of [-1, 1]) put(g, mesh(cone(0.04, 0.2, 8), M.ceramic(0xf0e8d0)), [0.52, 0.8, s * 0.1], [s * 0.4, 0, -0.5]);
     put(g, mesh(tube([[-0.42, 0.46, 0], [-0.62, 0.5, 0], [-0.74, 0.62, 0.05]], 0.04, 12, 6), skin));
     return pose(g, 0.35, 0.3);
   },

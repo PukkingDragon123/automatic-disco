@@ -80,6 +80,8 @@ export class Mats {
     });
     if (o.bumpLib) { m.bumpMap = libTex(this.bin, o.bumpLib, o.hd ?? 1, o.bumpTile ?? o.scale ?? 1, o.rot); m.bumpScale = o.bump ?? 1; }
     else if (o.bump && map) { m.bumpMap = map; m.bumpScale = o.bump; }
+    // the painting's light and dark also vary the gloss (worn paint, seams, chips catch the light differently)
+    if (o.roughMap) m.roughnessMap = map ?? m.bumpMap;
     if (o.polyOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -o.polyOffset; m.polygonOffsetUnits = -o.polyOffset * 2; }
     gbuf(m, o.flag ?? (o.transparent ? 0 : 1));
     this.c.set('pbr|' + key, m); this.bin.m(m);
@@ -93,6 +95,8 @@ export interface PbrOpts {
   color?: number; rough?: number; metal?: number; env?: THREE.Texture | null; envK?: number; bump?: number;
   /** a library painting used only as the bump map (panel seams without its colours), at `bumpTile` x its metres */
   bumpLib?: string; bumpTile?: number;
+  /** use the painting (or the bump painting) as the roughness map too */
+  roughMap?: boolean;
   emissive?: number; emissiveK?: number; side?: THREE.Side; transparent?: boolean; opacity?: number; alphaTest?: number;
   flag?: number; polyOffset?: number; depthWrite?: boolean; vertexColors?: boolean; flat?: boolean;
 }

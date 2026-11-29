@@ -20,6 +20,8 @@ import { PEOPLE } from '../../social/social';
 import { ITEMS } from '../../factory/items';
 import { NODE } from '../../research/unlocks';
 import { hudIcon } from './icons3d';
+import { IconLive } from '../icons8/studio';
+import { DOCK8, DOCK8_ANIM } from '../icons8/dock';
 /** what each mode is for (tooltip) and its key */
 const INFO: Record<DockId, [string, string]> = {
   build: ['Place and move buildings on a top-down blueprint of the region: costs, locked and unlocked builds.', 'B'],
@@ -69,9 +71,9 @@ export class Dock {
     const el = this.el = document.createElement('div');
     el.className = 'h7-dock';
     for (const id of DOCK_IDS) {
+      // ICONS v8: each slot's hero prop is a studio still (detailed PBR model, rig, AO, thin ink) that turns while hovered
       const fi = floatIcon({
-        build: DOCK_MODELS[id], name: NAMES[id], size: [64, 58], scale: 2, sound: '',
-        view: { pitch: id === 'build' ? 0.75 : id === 'ship' ? 0.5 : 0.42, spin: 0, yaw0: id === 'build' ? 0.35 : id === 'troops' ? 0.5 : id === 'ship' ? 0.55 : 0.75, hotSpin: id === 'build' ? 1.2 : 2.2, anim: DOCK_ANIM[id], liveFps: id === 'lab' ? 10 : undefined, zoom: id === 'troops' ? 1.3 : id === 'build' ? 1.15 : id === 'ship' ? 1.3 : 1.05, lift: id === 'troops' ? 0.03 : 0 },
+        live: new IconLive(DOCK8[id], { w: 128, h: 116, hotSpin: id === 'build' ? 1.2 : 1.8, anim: DOCK8_ANIM[id] }), name: NAMES[id], size: [64, 58], scale: 2, sound: '',
         onClick: () => this.open(id),
       });
       fi.el.dataset.dock = id;

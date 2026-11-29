@@ -12,8 +12,8 @@ export const LEVEL: Record<string, number> = { ok: 0x58e04a, warn: 0xffaa22, cri
 const skyTex = () => canvasTex('sky8', 256, 256, (c, w, h) => {
   // the disc's upper half is day, the lower half night, dusk and dawn between (the disc turns with the hour)
   const g = c.createLinearGradient(0, 0, 0, h);
-  g.addColorStop(0, '#5ab4f0'); g.addColorStop(0.3, '#8ed0f4'); g.addColorStop(0.44, '#ffd9a0'); g.addColorStop(0.5, '#ff8a50');
-  g.addColorStop(0.56, '#7a3a78'); g.addColorStop(0.7, '#1e2458'); g.addColorStop(1, '#0a0e26');
+  g.addColorStop(0, '#3a9ef0'); g.addColorStop(0.36, '#7ccaf4'); g.addColorStop(0.46, '#f8c890'); g.addColorStop(0.5, '#f07a48');
+  g.addColorStop(0.54, '#6a3a8a'); g.addColorStop(0.64, '#24367a'); g.addColorStop(1, '#141c4a');
   c.fillStyle = g; c.fillRect(0, 0, w, h);
   for (let i = 0; i < 70; i++) { const x = fbm(i * 1.7, 3.1, 1, 9) * w * 1.6 % w, y = h * 0.6 + fbm(2.3, i * 1.3, 1, 4) * h * 0.4 * 1.7 % (h * 0.4); const r = (i % 7 === 0 ? 2.2 : 1.1); c.fillStyle = i % 5 ? '#e8eeff' : '#ffe6b0'; c.beginPath(); c.arc(x, y, r, 0, TAU); c.fill(); }
   // high thin clouds on the day half

@@ -40,9 +40,9 @@ export function mBadge(): THREE.Group {
   const sh = roundPoly([[-0.4, 0.34], [0.4, 0.34], [0.4, -0.05], [0, -0.42], [-0.4, -0.05]], 0.06);
   put(g, mesh(extrude(sh, 0.08, 0.04, 4), M.brass()), [0, 0.12, 0]);
   const inner = roundPoly([[-0.32, 0.27], [0.32, 0.27], [0.32, -0.03], [0, -0.33], [-0.32, -0.03]], 0.05);
-  put(g, mesh(extrude(inner, 0.04, 0.01, 2), M.enamel(0x1d3f7a)), [0, 0.12, 0.05]);
+  put(g, mesh(extrude(inner, 0.04, 0.01, 2), M.enamel(0x2a5ab0)), [0, 0.12, 0.075]);
   const st: [number, number][] = []; for (let i = 0; i < 10; i++) { const t = (i / 10) * TAU + PI / 2, r = i % 2 ? 0.08 : 0.2; st.push([Math.cos(t) * r, Math.sin(t) * r]); }
-  put(g, mesh(extrude(roundPoly(st, 0.01), 0.05, 0.02, 3), M.gold()), [0, 0.12, 0.09]);
+  put(g, mesh(extrude(roundPoly(st, 0.01), 0.05, 0.02, 3), M.gold()), [0, 0.12, 0.12]);
   return pose(g, 0.32, 0.12);
 }
 export function mFlask(): THREE.Group {
@@ -87,20 +87,20 @@ export function mMedkit(): THREE.Group {
 }
 export function mFilm(): THREE.Group {
   const g = new THREE.Group(), face = grp(g, [0, 0.55, 0], [0, 0, 0]);
-  put(face, mesh(bcyl(0.55, 0.55, 0.04, 0.01, 64), M.galv()), [0, 0, -0.08], [PI / 2, 0, 0]);
-  put(face, mesh(bcyl(0.55, 0.55, 0.04, 0.01, 64), M.galv()), [0, 0, 0.08], [PI / 2, 0, 0]);
+  put(face, mesh(bcyl(0.55, 0.55, 0.04, 0.01, 64), M.anod('red')), [0, 0, -0.08], [PI / 2, 0, 0]);
   put(face, mesh(cyl(0.42, 0.42, 0.14, 64), M.matte(0x2a1c14, 0.4, 0.1)), [0, 0, 0], [PI / 2, 0, 0]);
   const holes = new THREE.Shape(); holes.absarc(0, 0, 0.53, 0, TAU, false);
   for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU, h = new THREE.Path(); h.absarc(Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.1, 0, TAU, true); holes.holes.push(h); }
   const hub = new THREE.Path(); hub.absarc(0, 0, 0.05, 0, TAU, true); holes.holes.push(hub);
-  put(face, mesh(extrude(holes, 0.01, 0.006, 1), M.galv()), [0, 0, 0.105]);
+  put(face, mesh(extrude(holes, 0.02, 0.008, 2), M.anod('red')), [0, 0, 0.1]);
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + PI / 6; rivet(face, [Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0.115], 0.018, [0, 0, 0], M.chrome()); }
   put(face, mesh(bcyl(0.09, 0.09, 0.26, 0.02, 24), M.machined()), [0, 0, 0], [PI / 2, 0, 0]);
   // the strip running off the reel
   const strip = canvasTex('strip8', 64, 256, (c, w, h) => { c.fillStyle = '#3a2418'; c.fillRect(0, 0, w, h); c.fillStyle = '#d8c8a0'; for (let y = 6; y < h; y += 20) { c.fillRect(4, y, 7, 10); c.fillRect(w - 11, y, 7, 10); } c.fillStyle = '#8a6040'; for (let y = 4; y < h; y += 60) c.fillRect(16, y, w - 32, 50); });
   const sg = new THREE.PlaneGeometry(0.14, 0.9, 1, 16), sp = sg.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < sp.count; i++) { const y = sp.getY(i), t = (0.45 - y) / 0.9; sp.setZ(i, Math.sin(t * PI) * 0.12); sp.setX(i, sp.getX(i) + t * 0.3); } sg.computeVertexNormals();
   put(g, mesh(sg, new THREE.MeshStandardMaterial({ map: strip, roughness: 0.3, metalness: 0.2, side: THREE.DoubleSide })), [0.5, 0.2, 0.1], [0, 0, 0.5]);
-  return pose(g, 0.4, 0.22);
+  return pose(g, 0.5, 0.2);
 }
 export function mCrate(): THREE.Group {
   const g = new THREE.Group(), body = M.paint(0x5a6a3a, 1.2);
