@@ -242,6 +242,10 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
   }
   // POLISH v8: the camp's still parts fold into one mesh per material (the flames, the coals, the rag in the wind and the
   // fire light stay); the props loading from their .glb files fold in as they arrive
+  // small and flat things cast no shadow: their merged meshes skip the shadow pass (budget)
+  const noShadow = new Set<THREE.Material>([rope, M('q_ash'), M('rubber_black'), M('enamel_white', { color: 0xd07a3a }), M('foil_gold', { side: THREE.DoubleSide }), M('metal_anodised_blue')]);
+  root.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && noShadow.has(m.material as THREE.Material)) m.castShadow = false; });
+  rag.castShadow = false;
   const moving = new Set<THREE.Object3D>([...flames, rag, light]);
   const fold = () => { mergeStatic(root, { keep: (o) => moving.has(o), name: 'camp' }); };
   setTimeout(fold, 0); for (const ms of [2500, 7000, 16000]) setTimeout(fold, ms);
