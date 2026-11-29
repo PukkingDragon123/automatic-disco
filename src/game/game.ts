@@ -372,20 +372,30 @@ export class Game implements Screen {
   private key(e: KeyboardEvent) {
     if (this.harvest.blocking || qteActive() || this.storyBlock) return;
     if (this.factory?.build.ate(e)) return; // build mode used it (hotbar 1-0, Esc one step back, B, R, X)
+    // the dock closing the open mode (dock.ts closeCurrent): an Escape nobody else wanted is not a pause
+    if ((e as KeyboardEvent & { __dockSwap?: boolean }).__dockSwap) return;
     if (this.colony?.key(e)) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    // the dock's hotkeys (B BUILD, K RESEARCH, T TROOPS, L LAB, U SHIP): the slot's transition, its lock refusal, one
+    // mode at a time (the old evolution tree and program terminal answered T and K, and B asked for a v5 skill)
+    const dk = ({ b: 'build', k: 'research', t: 'troops', l: 'lab', u: 'ship' } as Record<string, 'build' | 'research' | 'troops' | 'lab' | 'ship'>)[k];
+    const dock = (this as unknown as { dock?: { open(id: string): Promise<void> } }).dock;
+    if (dk && dock && !e.ctrlKey && !e.metaKey && !e.altKey && !(k === 'b' && e.shiftKey)) { void dock.open(dk); return; }
     if (k === 'Escape') { if (this.mode.k !== 'normal') this.setMode({ k: 'normal' }); else if (this.menu !== 'main') { this.menu = 'main'; } else if (this.sel.length || this.selB) this.clearSel(); else if (!this.hud.escape()) this.opts.hooks?.openMenu?.(this); return; }
     if (k === 'p') { this.paused = !this.paused; toast(this.paused ? 'Paused' : 'Resumed'); return; }
-    if (k === 't') { this.opts.hooks?.openTree?.(this); return; }
+    // under the HUD v7 the old Veyr-era screens (the tree of descent, the gene forge, the assembly-bay mirror) are not
+    // reachable by stray keys any more (T, C and V opened them over the settlement, even mid-conversation)
+    const h7 = document.body.classList.contains('h7');
+    if (k === 't' && !h7) { this.opts.hooks?.openTree?.(this); return; }
     if (k === 'k') { if (this.opts.hooks?.openSkills) this.opts.hooks.openSkills(this); else (this as unknown as { progression?: { open(): void } }).progression?.open(); return; } // v6: the program terminal (src/ui/skillTree.ts)
-    if (k === 'c') { this.opts.hooks?.openBuilder?.(this); return; }
-    if (k === 'v') { this.openMirror(); return; }
+    if (k === 'c' && !h7) { this.opts.hooks?.openBuilder?.(this); return; }
+    if (k === 'v' && !h7) { this.openMirror(); return; }
     if (k === ' ') { this.paused = !this.paused; return; }
     if (k === 'Tab') { this.clearSel(); for (const c of this.world.creatures) if (!c.dead && c.faction === 'veyr') this.addSel(c); return; }
     if (e.ctrlKey || e.metaKey) return;
     if (this.hud.key(k)) return;
     // v6: the old moss powers (number keys) are retired; letter commands (build, forge) still answer
-    for (const cm of this.commands()) if (cm && cm.key.toLowerCase() === k && !/^[0-9]$/.test(k)) { if (!cm.disabled?.()) { sfx('click'); cm.run(); } else { sfx('deny'); toast(String(cm.disabled?.()), 'warn', 1600); } return; }
+    for (const cm of this.commands()) if (cm && cm.key.toLowerCase() === k && !/^[0-9]$/.test(k) && !(h7 && (k === 'c' || k === 'b'))) { if (!cm.disabled?.()) { sfx('click'); cm.run(); } else { sfx('deny'); toast(String(cm.disabled?.()), 'warn', 1600); } return; }
   }
   setMode(m: Mode) {
     if (m.k === 'ability' && this.player && !this.player.canPower(m.a)) { sfx('deny'); toast('That field power is not installed yet: buy it on the skill tree', 'warn', 1800); return; }

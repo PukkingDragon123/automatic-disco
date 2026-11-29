@@ -22,11 +22,13 @@ import { NODE } from '../../research/unlocks';
 /** what each mode is for (tooltip) and its key */
 const INFO: Record<DockId, [string, string]> = {
   build: ['Place and move buildings on a top-down blueprint of the region: costs, locked and unlocked builds.', 'B'],
-  research: ['The skill tree: spend knowledge and closeness to learn new functions one by one.', 'R'],
+  research: ['The skill tree: spend knowledge and closeness to learn new functions one by one.', 'K'],
   troops: ['Your people and units: select, group, give orders; health, morale and needs.', 'T'],
-  lab: ['Bio-engineering: study specimens and design creatures and plants.', 'L'],
-  ship: ['The MERIDIAN in orbit: its rooms and functions, the crew, the main monitor.', 'H'],
+  lab: ['Bio-engineering: fit robotic parts to your worker creatures and file the design.', 'L'],
+  ship: ['The MERIDIAN in orbit: its rooms and functions, the crew, the main monitor.', 'U'],
 };
+/** the dock's hotkeys (the game routes them to dock.open: game.ts key()) */
+export const DOCK_KEYS: Record<DockId, string> = { build: 'B', research: 'K', troops: 'T', lab: 'L', ship: 'U' };
 
 export type DockId = 'build' | 'research' | 'troops' | 'lab' | 'ship';
 export const DOCK_IDS: DockId[] = ['build', 'research', 'troops', 'lab', 'ship'];
@@ -59,7 +61,12 @@ export class Dock {
         onClick: () => this.open(id),
       });
       fi.el.dataset.dock = id;
-      bindTip(fi.el, () => { const s = this.slots.get(id); const locked = fi.el.classList.contains('lock'); return { title: NAMES[id], desc: INFO[id][0], status: locked ? [this.lockWhy(id), 'warn'] : s?.open ? ['Click to open', 'ok'] : ['Opens a preview: this mode is still being built', 'info'] }; });
+      // its hotkey on a small cream keycap at the icon's shoulder, always there (brighter while hot)
+      const kc = document.createElement('b'); kc.className = 'h7-dkey k7-t16'; kc.textContent = INFO[id][1]; fi.el.querySelector('.k7-ic')?.append(kc);
+      bindTip(fi.el, () => {
+        const s = this.slots.get(id), locked = fi.el.classList.contains('lock'), on = fi.el.classList.contains('on');
+        return { title: NAMES[id], desc: INFO[id][0], status: locked ? [this.lockWhy(id), 'warn'] : on ? ['Open now: click again (or Esc) to close it', 'ok'] : s?.open ? ['Click to open', 'ok'] : ['Opens a preview: this mode is still being built', 'info'], hint: locked ? undefined : [[INFO[id][1], on ? 'close' : 'open'], ['ESC', 'back to the settlement']] };
+      });
       el.append(fi.el);
       this.slots.set(id, { id, fi, open: null, kind: KIND[id] });
     }
@@ -114,12 +121,35 @@ export class Dock {
     });
     return `Locked: learn ${node.name.toUpperCase()}${miss.length ? `. Needs ${miss.slice(0, 2).join(', ')}` : ' on the skill tree'}`;
   }
+  /** the mode open now (its slot latched), if any */
+  current(): DockId | null { for (const [id, s] of this.slots) if (s.fi.el.classList.contains('on')) return id; return null; }
+  /** close the open mode the way the player would (its own Esc; build mode through its toggle) and wait for it */
+  private async closeCurrent(): Promise<boolean> {
+    const cur = this.current(); if (!cur) return true;
+    const G = this.g as unknown as { factory?: { build?: { toggle?(): void; on?: boolean } } } | null;
+    if (cur === 'build' && G?.factory?.build?.toggle) G.factory.build.toggle();
+    else { const ev = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }); (ev as KeyboardEvent & { __dockSwap?: boolean }).__dockSwap = true; document.body.dispatchEvent(ev); }
+    for (let i = 0; i < 40 && this.current() === cur; i++) await new Promise((r) => setTimeout(r, 100));
+    // let its cover lift before the next one comes down
+    await new Promise((r) => setTimeout(r, 120));
+    return this.current() !== cur;
+  }
   async open(id: DockId) {
     if (this.busy) return;
     const s = this.slots.get(id); if (!s) return;
     // a slot not learned yet refuses (the tooltip says what opens it)
     if (s.fi.el.classList.contains('lock')) { uiSfx('error', 0.5); shake(s.fi.el, 3, 260); return; }
+    // ONE MODE AT A TIME: the open slot again closes it; another slot closes the open one first, then opens
+    const cur = this.current();
+    if (cur) {
+      this.busy = true;
+      try { await this.closeCurrent(); } finally { this.busy = false; }
+      if (cur === id) return;
+      if (this.current()) { uiSfx('error', 0.4); return; }
+    }
     this.busy = true;
+    // a conversation with Teo ends when a mode opens (its choices floated over the new screen)
+    try { const t = (this.g as unknown as { talk?: { open: boolean; end(): void } } | null)?.talk; if (t?.open) t.end(); } catch { /* no talk */ }
     const r = s.fi.el.querySelector('.k7-model')?.getBoundingClientRect() ?? s.fi.el.getBoundingClientRect();
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     this.badge(id, null);
@@ -178,6 +208,12 @@ function injectDockCSS() {
   s.textContent = `
 .h7-dock { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 40; display: flex; align-items: flex-end; gap: 30px; pointer-events: none; }
 .h7-dock .k7-fi { width: 150px; }
+.h7-dock .h7-dkey { position: absolute; right: 18px; top: 2px; z-index: 4; pointer-events: none; color: #1a1408; text-shadow: none; background: #d8ceb0; padding: 0 5px;
+  box-shadow: inset -1px -2px 0 #8a8068, inset 1px 1px 0 #fff4d8, 0 0 0 1px #0a0b0c, 1px 2px 0 #0a0b0c; opacity: .82; transition: opacity .15s, transform .15s; line-height: 18px; }
+.h7-dock .k7-fi.hot .h7-dkey { opacity: 1; transform: translateY(-2px); background: #f2e6c0; }
+.h7-dock .k7-fi.lock .h7-dkey { opacity: .45; }
+.h7-dock.compact .h7-dkey { right: 6px; top: 0; }
+body.cine-on .h7-dock .h7-dkey { display: none; }
 .h7-dock.compact { gap: 0; }
 .h7-dock.compact .k7-fi { width: 100px; }
 .h7-dock.compact .k7-fi .k7-ic { margin: 0 -14px; }
