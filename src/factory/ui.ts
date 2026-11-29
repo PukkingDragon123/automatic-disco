@@ -297,7 +297,11 @@ export class FactoryUI {
   }
 
   // ================================================================== per frame
-  update(dt: number) {
+  /** the UI runs on the wall clock: the game hands its works the simulation step, which is 0 while paused, and build
+   *  mode's swoop out (camera, wipe, panels) froze half way when the game was paused during it */
+  private lastNow = 0;
+  update(simDt: number) {
+    const now = performance.now(), dt = this.lastNow ? Math.min(0.1, (now - this.lastNow) / 1000) : simDt; this.lastNow = now;
     this.t += dt; this.slow -= dt;
     this.b.update();
     this.bp.update(dt);
