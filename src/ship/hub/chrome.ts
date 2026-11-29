@@ -12,11 +12,21 @@ import { csfx } from '../../ui/cineAudio';
 import { ui } from '../../ui/kit';
 import { plate, railURL, buttonURL, toggleURL, lampURL, dialURL, ROOM_PLATE, K, type PlateKind } from './plates';
 import { desktop, quitGame } from '../../desktop';
+import { hudIconBitmap, ICON3D_STATE } from '../../ui/hud7/icons3d';
 
 export interface RoomAction { id: string; label: string; key?: string; run: () => void; disabled?: () => string | false; primary?: boolean; hint?: string }
 
 const ART = import.meta.glob('./assets/ui/[a-z]*.png', { query: '?url', import: 'default', eager: true }) as Record<string, string>;
 export const art = (n: string) => ART[`./assets/ui/${n}.png`] ?? '';
+/** POLISH v8: each room's icon rendered from a 3D model (hud7/icons3d) instead of its hand-pixeled PNG */
+const ROOM_3D: Record<RoomId, string> = { bridge: 'globe', lab: 'flask', medbay: 'cross', core: 'core', quarters: 'bunk', workshop: 'wrench', mess: 'meal', cargo: 'crate', engineering: 'gear' };
+const roomIcons = new Map<RoomId, string>();
+function roomIcon(id: RoomId): string {
+  let u = roomIcons.get(id); if (u) return u;
+  const b = hudIconBitmap(ROOM_3D[id] ?? 'crate', 64, ICON3D_STATE[ROOM_3D[id]] ?? '');
+  u = b ? b.toDataURL('image/png') : art(ICON[id]); roomIcons.set(id, u);
+  return u;
+}
 export const ICON: Record<RoomId, string> = { bridge: 'i_bridge', lab: 'i_lab', medbay: 'i_medbay', core: 'i_core', quarters: 'i_quarters', workshop: 'i_workshop', mess: 'i_mess', cargo: 'i_cargo', engineering: 'i_engineering' };
 
 const CSS = /* css */`
@@ -113,7 +123,7 @@ export class HubChrome {
     this.tabsEl = div('tabs pe', this.root);
     new ResizeObserver(() => { const w = Math.floor(this.tabsEl.offsetWidth / K), h = Math.floor(this.tabsEl.offsetHeight / K); if (w > 8) { this.tabsEl.style.backgroundImage = `url(${railURL(w, h)})`; this.tabsEl.style.backgroundSize = `${w * K}px ${h * K}px`; } }).observe(this.tabsEl);
     for (const id of ROOM_IDS.slice().sort((a, b) => Number(ROOMS[a].code) - Number(ROOMS[b].code))) {
-      const t = div('tb', this.tabsEl, `<span class="b"></span><img src="${art(ICON[id])}" alt=""><span class="n">${Number(ROOMS[id].code)}</span>`);
+      const t = div('tb', this.tabsEl, `<span class="b"></span><img src="${roomIcon(id)}" alt="" style="image-rendering:auto"><span class="n">${Number(ROOMS[id].code)}</span>`);
       t.addEventListener('click', (e) => { e.stopPropagation(); csfx('clamp', 0.45); csfx('relay', 0.3); this.hub.open(id); });
       t.addEventListener('pointerenter', () => { csfx('hover', 0.3); this.hover(id, 0, 0, true); });
       t.addEventListener('pointerleave', () => this.hover(null, 0, 0, true));
@@ -225,7 +235,7 @@ export class HubChrome {
     if (this.hoverPin) { this.unpin(this.hoverPin); this.hoverPin = null; }
     if (!id || this.mode === 'exterior' || this.mode === 'boarding' || (this.mode === 'room' && id === this.room)) return;
     const r = ROOMS[id], up = r.x0 >= 0 || id === 'bridge';
-    this.hoverPin = this.pin([id === 'bridge' ? 0 : (r.x0 + r.x1) / 2, 1.2, id === 'bridge' ? 21.5 : (r.z0 + r.z1) / 2], `<img src="${art(ICON[id])}" alt=""><span class="t">${r.name}</span>`, up ? 'u' : 'd', undefined, ROOM_PLATE[id]);
+    this.hoverPin = this.pin([id === 'bridge' ? 0 : (r.x0 + r.x1) / 2, 1.2, id === 'bridge' ? 21.5 : (r.z0 + r.z1) / 2], `<img src="${roomIcon(id)}" alt="" style="image-rendering:auto"><span class="t">${r.name}</span>`, up ? 'u' : 'd', undefined, ROOM_PLATE[id]);
   }
   keyHint(label: string | null, x: number, y: number) {
     const e = this.hintEl;
