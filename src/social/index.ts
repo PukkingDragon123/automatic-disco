@@ -14,7 +14,7 @@ import { stepIcon } from '../story/icons';
 import type { Quests } from '../story/quests';
 
 export { Social, PEOPLE };
-export interface SocialLayer { social: Social; subs: Subs; guide: Guide | null; talk: Talk | null; bond: BondMeter }
+export interface SocialLayer { social: Social; subs: Subs; guide: Guide | null; talk: Talk | null; bond: BondMeter; dispose(): void }
 
 /** where Teo camps: a free spot ~10 m from the pod, toward the camera's side so the first shot holds both */
 function campSpot(g: Game, pod: { x: number; z: number }): { x: number; z: number; yaw: number } {
@@ -36,7 +36,7 @@ export function installSocial(g: Game, quests: Quests): SocialLayer {
   const social = new Social();
   const subs = new Subs();
   const bond = new BondMeter(social);
-  const L: SocialLayer = { social, subs, guide: null, talk: null, bond };
+  const L: SocialLayer = { social, subs, guide: null, talk: null, bond, dispose: () => { /* set below */ } };
   portraitRenderer(G.engine.renderer);
   // the voices: Web Speech through the crew's cspeak when it is there
   void import('../ui/cineAudio').then((m) => {
@@ -120,6 +120,13 @@ export function installSocial(g: Game, quests: Quests): SocialLayer {
     mark.style.display = ok ? '' : 'none';
     mark.style.left = Math.round(x) + 'px'; mark.style.top = Math.round(y) + 'px';
   });
+  // the game is gone (quit to title, travel, a lost region): its strip, marks, meters and listeners go with it (they
+  // stayed on the title and the ship over the next screen)
+  L.dispose = () => {
+    removeEventListener('pointerdown', down, true); removeEventListener('pointermove', move, true);
+    try { L.talk?.end(); } catch { /* gone */ }
+    subs.dispose(); bond.dispose(); mark.remove(); cv.classList.remove('c-talk'); document.body.classList.remove('talk7');
+  };
   // ---------------------------------------------------------------- a cosy pod warms the crew to each other (and to you)
   let warmT = 0;
   G.update$?.push((dt: number) => {

@@ -28,6 +28,8 @@ export class BondMeter {
     social.on('change', (d: { id: string; v: number; n: number }) => { if (Math.abs(d.n) >= 1) this.show(d.id, d.v - d.n, d.v, d.n); });
     social.on('level', (d: { id: string; up: boolean }) => { const s = this.shows.get(d.id); if (s) { s.up = d.up; s.t = Math.min(s.t, 0.2); } if (d.up) setTimeout(() => uiSfx('confirm', 0.8, 1.2), 600); });
   }
+  /** the game is gone: drop every meter on screen */
+  dispose() { if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; for (const s of this.shows.values()) s.el.remove(); this.shows.clear(); this.anchor = null; }
   show(id: string, from: number, to: number, gain: number) {
     let s = this.shows.get(id);
     if (!s) {

@@ -65,6 +65,8 @@ export function installProgression(game: Game) {
   try { Object.defineProperty(G.run, 'prog', { configurable: true, enumerable: true, get: () => ({ mastery: mastery.toJSON(), research: research.toJSON(), upgrades: upgrades.toJSON(), director: director.toJSON(), unlocks: unlocks.toJSON(), quests: quests.toJSON(), social: people.social.toJSON(), home: home.toJSON() }), set: () => { /* live */ } }); } catch { /* frozen run */ }
   G.progression = { save: () => G.run?.prog, open: (tab?: string) => openTerminal(game, tab as never) };
   const tracker = new Tracker(quests); G.questTracker = tracker;
+  // the game's own DOM goes with it (the tracker, the subtitle strip and the people's marks stayed over the title)
+  { const d0 = game.dispose.bind(game); game.dispose = () => { try { tracker.dispose(); people.dispose(); } catch (e) { console.error('progression dispose', e); } d0(); }; }
   hookDock(game, unlocks);
   // clicking the pod zooms inside it (a real click on the canvas, not a selection from elsewhere)
   let lastDown = 0;

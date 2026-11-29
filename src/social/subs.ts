@@ -24,7 +24,8 @@ const CSS = `
 .sub7 canvas { image-rendering: pixelated; display: block; }
 .sub7 .s7-row { display: flex; align-items: flex-end; gap: 14px; }
 .sub7 .s7-who { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.sub7 .s7-opts { display: flex; gap: 26px; pointer-events: auto; margin-top: 4px; }
+.sub7 .s7-opts { display: flex; flex-wrap: wrap; justify-content: center; gap: 26px; pointer-events: auto; margin-top: 4px; max-width: 760px; }
+.sub7 .s7-hint { flex-basis: 100%; text-align: center; color: #c8bc98; margin-top: -14px; pointer-events: none; }
 .sub7 .s7-opt { cursor: pointer; transition: transform .12s cubic-bezier(.3,1.6,.5,1), filter .12s; filter: drop-shadow(0 3px 0 rgba(0,0,0,.4)); }
 .sub7 .s7-opt:hover { transform: translateY(-4px) scale(1.04); filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)) brightness(1.15); }
 .sub7 .s7-opt.down { transform: translateY(2px) scale(.97); transition-duration: .05s; }
@@ -81,6 +82,11 @@ export class Subs {
       b.addEventListener('pointerup', (e) => { e.stopPropagation(); b.classList.remove('down'); this.endChoice(i); });
       this.opts.append(b);
     });
+    // what the player can do while the choices wait (the dock, the map and the rest still answer: a dock mode or Esc
+    // ends the conversation)
+    const hint = document.createElement('div'); hint.className = 's7-hint k7-t16';
+    hint.textContent = `1-${list.length} OR CLICK TO ANSWER  ·  ESC: ${list[list.length - 1]?.label ?? 'LEAVE'}`;
+    this.opts.append(hint);
     this.el.classList.add('on');
     return new Promise((res) => { this.pick = res; });
   }
@@ -88,7 +94,7 @@ export class Subs {
   private onKey = (e: KeyboardEvent) => {
     if (!this.pick) return;
     const n = Number(e.key);
-    const count = this.opts.children.length;
+    const count = this.opts.querySelectorAll('.s7-opt').length;
     if (n >= 1 && n <= count) { e.preventDefault(); e.stopPropagation(); uiSfx('click'); this.endChoice(n - 1); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); uiSfx('back'); this.endChoice(count - 1); }
   };
@@ -137,7 +143,7 @@ export class Subs {
     let left = text.length;
     rows.forEach((r, i) => { const s = r.slice(0, Math.max(0, left)); left -= r.length + 1; if (s) bitText(g, s, 3, 2 + i * 17, { color: '#f4ecd6', shadow: '#000000' }); });
   }
-  dispose() { removeEventListener('keydown', this.onKey, true); this.el.remove(); }
+  dispose() { removeEventListener('keydown', this.onKey, true); if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.q = []; this.cur = null; const p = this.pick; this.pick = null; p?.(-1); this.el.remove(); }
 }
 /** a floating choice: the icon over its word, extruded a little */
 function choiceArt(c: Choice, n: number): HTMLCanvasElement {
