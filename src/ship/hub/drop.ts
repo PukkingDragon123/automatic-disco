@@ -16,7 +16,8 @@ export async function podDrop(hub: ShipHub) {
   const pod = refs.pod as HubPod, hatch = refs.hatch as (k: number) => void;
   pod.set(1);
   const P = pod.root.position.clone();
-  await hub.shot({ pos: new THREE.Vector3(-14.5, 7.2, -27.5), look: new THREE.Vector3(-6, 0.6, -19.8), fov: 34 }, 1.4);
+  // (SHIP EXTERIOR v8: the hab ring and the drive now stand aft of the stern; both shots keep clear of them)
+  await hub.shot({ pos: new THREE.Vector3(-14.5, 9.5, -17.0), look: new THREE.Vector3(-4.4, 0.6, -10.4), fov: 34 }, 1.4);
   csfx('klaxon', 0.5); hub.alarm(true);
   await wait(hub, 0.5);
   csfx('clamp', 0.8);
@@ -29,7 +30,7 @@ export async function podDrop(hub: ShipHub) {
   hub.fade = 1;
   hub.setCut(0); hub.exterior.setCut(0);
   pod.root.position.set(P.x, -4.2, P.z);
-  hub.shot({ pos: new THREE.Vector3(26, -22, -48), look: new THREE.Vector3(-4, -10, -12), fov: 40 }, 0.01);
+  hub.shot({ pos: new THREE.Vector3(24, -20, -2), look: new THREE.Vector3(-4, -12, -9), fov: 40 }, 0.01);
   await wait(hub, 0.1);
   await tween(hub, 0.5, (k) => { hub.fade = 1 - k; });
   csfx('thrust', 0.9);

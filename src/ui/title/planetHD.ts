@@ -119,6 +119,8 @@ function uniformsOf(p: Planet) {
   };
 }
 
+/** free every map baked on a renderer (the title leaves: the game gets its GPU memory back) */
+export function freeBakes(renderer: THREE.WebGLRenderer) { const b = bakesBy.get(renderer); if (!b) return; for (const x of b.values()) x.rts.forEach((r) => r.dispose()); b.clear(); }
 /** bake (once per world and size) the albedo, data and cloud maps on the given renderer */
 export function bakePlanet(renderer: THREE.WebGLRenderer, p: Planet, W = 2048): Baked {
   let bakes = bakesBy.get(renderer); if (!bakes) { bakes = new Map(); bakesBy.set(renderer, bakes); }
@@ -141,7 +143,8 @@ export function bakePlanet(renderer: THREE.WebGLRenderer, p: Planet, W = 2048): 
   q.geometry.dispose(); mat.dispose();
   const b: Baked = { alb: a.texture, data: d.texture, cloud: c.texture, rts: [a, d, c] };
   bakes.set(key, b);
-  if (bakes.size > 6) { const k0 = bakes.keys().next().value as string; bakes.get(k0)?.rts.forEach((r) => r.dispose()); bakes.delete(k0); }
+  // big maps are heavy (a 4096 set is ~130 MB of GPU memory): keep two of those, six small ones
+  while (bakes.size > (W >= 4096 ? 2 : 6)) { const k0 = bakes.keys().next().value as string; bakes.get(k0)?.rts.forEach((r) => r.dispose()); bakes.delete(k0); }
   return b;
 }
 

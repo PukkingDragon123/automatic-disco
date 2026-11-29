@@ -62,26 +62,10 @@ function puff(c: Ctx, p: THREE.Vector3, k = 0.45, rise = 0.9) {
   const u = (s.material as THREE.ShaderMaterial).uniforms;
   tween(c, 2.4, (t) => { u.uK.value = k * Math.sin(Math.min(1, t * 1.4) * P); if (t >= 1) s.visible = false; });
 }
-let ac: AudioContext | null = null;
-/** a tiny synthesized voice for the ship's cat */
-function meow() {
-  try {
-    ac ??= new AudioContext();
-    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(), f = ac.createBiquadFilter();
-    o.type = 'sawtooth'; f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 2;
-    o.frequency.setValueAtTime(520, t); o.frequency.linearRampToValueAtTime(820, t + 0.18); o.frequency.linearRampToValueAtTime(480, t + 0.55);
-    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.12, t + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.6);
-    o.connect(f); f.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + 0.65);
-  } catch { /* no audio */ }
-}
-/** an open chord on the quarters' guitar */
-function strum() {
-  try {
-    ac ??= new AudioContext();
-    const t = ac.currentTime;
-    [196, 247, 294, 392, 494, 587].forEach((fq, i) => { const o = ac!.createOscillator(), g = ac!.createGain(); o.type = 'triangle'; o.frequency.value = fq; g.gain.setValueAtTime(0.0001, t + i * 0.025); g.gain.exponentialRampToValueAtTime(0.05, t + i * 0.025 + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6); o.connect(g); g.connect(ac!.destination); o.start(t + i * 0.025); o.stop(t + 1.7); });
-  } catch { /* no audio */ }
-}
+/** the ship's cat meows (AUDIO v8: a recorded cat, public/sfx/cine/meow_*) */
+function meow() { csfx('meow', 0.8); }
+/** an open chord on the quarters' guitar (a recorded strum) */
+function strum() { csfx('strum', 0.7); }
 /** a hinged door on a pivot that swings open and shut */
 function hinge(c: Ctx, o: THREE.Object3D, open = 1.6) { let st = false; return () => { st = !st; const a0 = o.rotation.y, a1 = st ? open : 0; csfx(st ? 'cover' : 'thud', 0.5); tween(c, 0.35, (k) => { o.rotation.y = a0 + (a1 - a0) * (1 - (1 - k) * (1 - k)); }); }; }
 /** a lamp that toggles */

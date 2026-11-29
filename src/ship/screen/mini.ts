@@ -26,7 +26,7 @@ const LOOK: Record<RoomLook, { bright: number; tint: number }> = {
 /** the hub overview's angle as the kit camera's turntable yaw and pitch */
 export const MINI_YAW0 = 1.9, MINI_PITCH0 = VIEW.el;
 /** the whole ship's box (deck metres), hull, mast and engine bells */
-const SHIP = new THREE.Box3(new THREE.Vector3(-8.6, -3.2, -25), new THREE.Vector3(8.6, 4.6, 22.5));
+const SHIP = new THREE.Box3(new THREE.Vector3(-9.2, -4.6, -30), new THREE.Vector3(9.2, 6.5, 22.2));
 /** where zoom 1 looks (re-centred on the model by fitShip) */
 export const SHIP_CENTRE = SHIP.getCenter(new THREE.Vector3());
 
@@ -208,7 +208,7 @@ export function shipMini(): Promise<ShipMini> {
         const t0 = performance.now();
         const inter = buildInterior(bin, M);
         let ext: ReturnType<typeof buildExterior> | null = null;
-        try { ext = buildExterior(bin, M, null as unknown as THREE.WebGLRenderer); } catch (e) { console.warn('ship exterior', e); }
+        try { ext = buildExterior(bin, M, null as unknown as THREE.WebGLRenderer, { detail: 'lo' }); } catch (e) { console.warn('ship exterior', e); }
         const m = new ShipMini(bin, inter, ext);
         (window as unknown as { __mini?: ShipMini }).__mini = m;
         console.info(`ship model built in ${Math.round(performance.now() - t0)} ms`);

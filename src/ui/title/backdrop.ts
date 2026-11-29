@@ -9,7 +9,7 @@ import { type Post, resetGrade } from '../../gfx/post';
 import { Bin, Mats } from '../../ship/hub/kit';
 import { buildExterior, type Exterior } from '../../ship/hub/exterior';
 import { makePlanet, type Planet } from '../../world/planet';
-import { planetHD, type PlanetHD } from './planetHD';
+import { planetHD, freeBakes, type PlanetHD } from './planetHD';
 import { spaceHD, type SpaceHD } from './spaceHD';
 import { settings } from '../../settings';
 
@@ -161,5 +161,5 @@ export class TitleBackdrop {
     post.render(this.scene, this.cam, this.fx, t);
   }
 
-  dispose() { this.planet.dispose(); this.space.dispose(); this.exterior.dispose(); this.bin.dispose(); }
+  dispose() { this.planet.dispose(); this.space.dispose(); this.exterior.dispose(); this.bin.dispose(); freeBakes(this.renderer); }
 }

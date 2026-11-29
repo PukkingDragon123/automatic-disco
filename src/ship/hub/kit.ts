@@ -78,7 +78,8 @@ export class Mats {
       side: o.side ?? THREE.FrontSide, transparent: !!o.transparent, opacity: o.opacity ?? 1, alphaTest: o.alphaTest ?? 0,
       depthWrite: o.depthWrite ?? !o.transparent, vertexColors: !!o.vertexColors, flatShading: !!o.flat,
     });
-    if (o.bump && map) { m.bumpMap = map; m.bumpScale = o.bump; }
+    if (o.bumpLib) { m.bumpMap = libTex(this.bin, o.bumpLib, o.hd ?? 1, o.bumpTile ?? o.scale ?? 1, o.rot); m.bumpScale = o.bump ?? 1; }
+    else if (o.bump && map) { m.bumpMap = map; m.bumpScale = o.bump; }
     if (o.polyOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -o.polyOffset; m.polygonOffsetUnits = -o.polyOffset * 2; }
     gbuf(m, o.flag ?? (o.transparent ? 0 : 1));
     this.c.set('pbr|' + key, m); this.bin.m(m);
@@ -90,6 +91,8 @@ export interface PbrOpts {
   lib?: string; hd?: 1 | 2 | 4; scale?: number; rot?: boolean;
   map?: THREE.Texture | null;
   color?: number; rough?: number; metal?: number; env?: THREE.Texture | null; envK?: number; bump?: number;
+  /** a library painting used only as the bump map (panel seams without its colours), at `bumpTile` x its metres */
+  bumpLib?: string; bumpTile?: number;
   emissive?: number; emissiveK?: number; side?: THREE.Side; transparent?: boolean; opacity?: number; alphaTest?: number;
   flag?: number; polyOffset?: number; depthWrite?: boolean; vertexColors?: boolean; flat?: boolean;
 }
@@ -132,7 +135,7 @@ export class Inst {
 }
 
 /** fold every visible mesh under `obj` (a built model: the pod) into a Batch at a local placement (one draw call per material) */
-export function foldInto(b: Batch, obj: THREE.Object3D, o?: Place) {
+export function foldInto(b: Batch, obj: THREE.Object3D, o?: Place, map?: (m: THREE.Material) => THREE.Material | null) {
   obj.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert(), rel = new THREE.Matrix4();
   const visible = (x: THREE.Object3D | null): boolean => { for (let p = x; p && p !== obj.parent; p = p.parent) if (!p.visible) return false; return true; };
@@ -140,9 +143,11 @@ export function foldInto(b: Batch, obj: THREE.Object3D, o?: Place) {
   obj.traverse((x) => {
     const me = x as THREE.Mesh;
     if (!me.isMesh || (me as THREE.InstancedMesh).isInstancedMesh || !visible(me) || Array.isArray(me.material)) return;
+    const mt = map ? map(me.material as THREE.Material) : (me.material as THREE.Material);
+    if (!mt) return;
     rel.multiplyMatrices(inv, me.matrixWorld);
     const g = (me.geometry as THREE.BufferGeometry).clone(); g.applyMatrix4(rel);
-    b.add(g, me.material as THREE.Material);
+    b.add(g, mt);
   });
   if (o) b.pop();
 }
@@ -182,12 +187,16 @@ export class Batch {
   private st: THREE.Matrix4[] = [];
   M = new THREE.Matrix4();
   shadows = true;
+  /** parts added with a key material go in as the value's material, tinted by its colour (fewer draw calls) */
+  remap: Map<THREE.Material, { mat: THREE.Material; col: THREE.Color }> | null = null;
   constructor(readonly bin: Bin) {}
   push(o: Place | THREE.Matrix4) { this.st.push(this.M.clone()); this.M.multiply(o instanceof THREE.Matrix4 ? o : placeMatrix(o, _m)); return this; }
   pop() { this.M.copy(this.st.pop()!); return this; }
   in(o: Place, f: () => void) { this.push(o); f(); this.pop(); }
   /** add a geometry (consumed: it is transformed and merged) at a local placement */
   add(geo: THREE.BufferGeometry, mat: THREE.Material, o?: Place, col?: number | THREE.Color) {
+    const rm = this.remap?.get(mat);
+    if (rm) { mat = rm.mat; if (col === undefined) col = rm.col; }
     let g = geo.index ? geo.toNonIndexed() : geo;
     if (g !== geo) geo.dispose();
     if (!g.attributes.uv) boxUV(g, 1);
