@@ -13,7 +13,7 @@ import { ModelView } from '../kit/model3d';
 import { plate, skin, type Mat } from '../kit/mat';
 import { uiSfx } from '../kit/sound';
 import { installKitStyle } from '../kit/style';
-import { bindTip } from '../kit/panel';
+import { bindTip, panel, keyHint } from '../kit/panel';
 import { shake } from '../kit/juice';
 import { QUEST } from '../../story/questData';
 import { PEOPLE } from '../../social/social';
@@ -109,7 +109,7 @@ export class Dock {
     const want = Math.round(x + w / 2) + 'px';
     if (this.el.style.left !== want) this.el.style.left = want;
   }
-  dispose() { this.offResize?.(); this.offResize = null; }
+  dispose() { this.offResize?.(); this.offResize = null; this.crumbEl?.remove(); this.crumbP?.dispose?.(); this.crumbEl = null; }
   /** plug a mode in: open(ctx) runs while the slot's transition covers the screen */
   register(id: DockId, open: DockOpen, o: { transition?: TransitionKind | 'none' } = {}) {
     const s = this.slots.get(id); if (!s) return;
@@ -118,7 +118,30 @@ export class Dock {
   /** a badge on a slot (a count, '!' or null) */
   badge(id: DockId, n: number | string | null) { this.slots.get(id)?.fi.setBadge(n); if (!n) this.counts[id] = 0; }
   lock(id: DockId, on: boolean) { this.slots.get(id)?.fi.lock(on); }
-  setOn(id: DockId, on: boolean) { this.slots.get(id)?.fi.setOn(on); }
+  setOn(id: DockId, on: boolean) { this.slots.get(id)?.fi.setOn(on); this.crumb(on ? id : this.current()); }
+  // ---------------------------------------------------------------- the breadcrumb (POLISH v8)
+  private crumbEl: HTMLDivElement | null = null; private crumbP: ReturnType<typeof panel> | null = null; private crumbFor: DockId | null = null;
+  /** the trail over every dock screen: SETTLEMENT NAME > MODE, the mode's key and ESC; the settlement part goes back */
+  private crumb(id: DockId | null) {
+    if (id === this.crumbFor) return; this.crumbFor = id;
+    if (!this.crumbEl) {
+      const p = this.crumbP = panel({ tone: 'dark', head: 5, foot: 5, side: 10, lamps: [], glands: 0, vents: false, hazard: false, guards: false, cls: 'h7-crumb' });
+      const el = this.crumbEl = p.el;
+      el.addEventListener('pointerdown', (e) => e.stopPropagation());
+      document.body.append(el);
+    }
+    const el = this.crumbEl, b = this.crumbP!.body;
+    if (!id) { el.classList.remove('on'); return; }
+    const G = this.g as unknown as { regionName?: string } | null;
+    b.replaceChildren();
+    const home = document.createElement('button'); home.type = 'button'; home.className = 'h7-crumb-home k7-t16'; home.textContent = String(G?.regionName ?? 'SETTLEMENT').toUpperCase();
+    home.title = 'Back to the settlement (Esc)';
+    home.addEventListener('click', (e) => { e.stopPropagation(); uiSfx('back', 0.5); void this.closeCurrent(); });
+    const sep = document.createElement('span'); sep.className = 'h7-crumb-sep k7-t16'; sep.textContent = '>';
+    const here = document.createElement('span'); here.className = 'h7-crumb-here k7-t16'; here.textContent = NAMES[id];
+    b.append(home, sep, here, keyHint(INFO[id][1], 'close'), keyHint('ESC', 'back'));
+    el.classList.add('on');
+  }
   icon(id: DockId) { return this.slots.get(id)?.fi.el ?? null; }
   /** open a slot's mode with its transition */
   /** why a locked slot is locked: the skill-tree node that opens it, in words */
@@ -243,6 +266,14 @@ body.cine-on .h7-dock .h7-dkey { display: none; }
 .h7-dock.compact { gap: 0; }
 .h7-dock.compact .k7-fi { width: 100px; }
 .h7-dock.compact .k7-fi .k7-ic { margin: 0 -14px; }
+.h7-crumb { position: fixed; left: 50%; bottom: 2px; transform: translate(-50%, 12px); z-index: 9450; opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s cubic-bezier(.2,.9,.3,1.3); }
+.h7-crumb.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.h7-crumb .kp-body { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.h7-crumb-home { border: 0; background: none; padding: 0; cursor: pointer; color: #d8ceb0; }
+.h7-crumb-home:hover { color: #fff4cf; }
+.h7-crumb-sep { color: #8a8068; }
+.h7-crumb-here { color: #ffd98a; margin-right: 6px; }
+body.cine-on .h7-crumb, body.bp-on .h7-crumb { display: none; }
 .h7-stub { position: fixed; inset: 0; z-index: 9400; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 45%, rgba(8,9,12,.55), rgba(8,9,12,.88)); }
 .h7-stub-card { position: relative; width: 560px; height: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .h7-stub-card > * { position: relative; z-index: 1; }
