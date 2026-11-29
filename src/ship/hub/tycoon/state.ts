@@ -71,10 +71,12 @@ export class Tycoon {
   readonly legacy: boolean;
   /** the settlement game when the hub is over the planet (research gates, the shared clock) */
   game: Record<string, any> | null = null;
+  /** the first drop is still to come (no settlement on the planet yet): the objective points at the monitor */
+  dropPending: (() => boolean) | null = null;
   constructor(readonly store: Store, o: { newGame?: boolean } = {}) {
     const raw = store.get() as TySave | null | undefined;
     if (raw && typeof raw === 'object' && raw.v === 1 && raw.secs) { this.s = this.patch(raw); this.legacy = false; }
-    else if (o.newGame) { this.s = fresh(false); this.legacy = false; store.set(this.s); }
+    else if (o.newGame) { this.s = fresh(false); this.legacy = false; store.set(this.s); try { store.save(); } catch { /* no mission yet */ } }
     else { this.s = fresh(true); this.legacy = true; store.set(this.s); }
   }
   /** a save from an older build of v8: fill what is missing */
@@ -441,6 +443,10 @@ export class Tycoon {
     this.s = f; this.store.set(this.s);
     this.emit('phase', 'run'); this.dirty(true);
   }
+  /** QA: open decks at once, finish every job now, fill the stores */
+  qaOpen(...ids: SecId[]) { for (const id of ids) { const j: Job = { id: this.s.seq++, kind: 'repair', sec: id, t: 0, dur: 0, crew: null, arrived: true, wait: 0 }; this.s.jobs.push(j); this.finish(j); } }
+  qaFinish() { for (const j of this.s.jobs.slice()) { j.arrived = true; j.t = j.dur; this.finish(j); } }
+  qaGive(n = 200) { for (const k of RES_KEYS) this.s.res[k] = Math.min(this.rates().cap[k], this.s.res[k] + n); this.dirty(false); }
   /** can the pod drop yet: the hangar open (the pod built there) */
   deployBlock(): string | null {
     if (this.s.phase !== 'run' || this.legacy) return null;
@@ -453,6 +459,9 @@ export class Tycoon {
     const order = SEC_IDS.slice().sort((a, b) => SEC[a].order - SEC[b].order);
     const of = order.length - 1, n = order.filter((id) => this.s.secs[id].open).length - 1;
     const next = this.nextSealed();
+    if (this.s.secs.workshop.open && this.s.secs.bridge.open && this.dropPending?.()) {
+      return { step: n + 1, of, title: 'DEPLOY THE POD', desc: 'The pod is built. Pick a landing site on the bridge\'s MONITOR and drop with Mamani and Kristiansen.', sec: 'bridge', lines: [], done: false };
+    }
     if (!next) {
       const up = SEC_IDS.find((id) => id !== 'corridor' && this.s.secs[id].lvl < 2);
       return { step: of, of, title: 'THE SHIP IS YOURS', desc: up ? `Level the decks up and fill their bays. Next: ${SEC[up].name}.` : 'Every deck open. Keep the crew fed and the air good.', sec: up ?? null, lines: [], done: true };

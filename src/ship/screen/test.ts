@@ -27,7 +27,7 @@ export async function testShip7(engine: Engine, _input: Input, P: URLSearchParam
   const fns: Record<string, ((d: any) => void)[]> = {};
   const world = { time: 300 };
   const host: any = {
-    world, engine, paused: false, run: new Run(4242), opts: { seed: 77, hooks: {} }, update$: [],
+    __qa: true, world, engine, paused: false, run: new Run(4242), opts: { seed: 77, hooks: {} }, update$: [],
     factory: { buildings: [], count: (id: string) => stock.get(id) ?? 0, take: (id: string, n: number) => { const h = stock.get(id) ?? 0; if (h < n) return false; stock.set(id, h - n); return true; }, put, add: (id: string, n: number) => put(id, n), power: () => ({ supply: 0, demand: 0, cap: 0, grids: 0 }) },
     on: (ev: string, f: (d: any) => void) => { (fns[ev] ??= []).push(f); },
     emit: (ev: string, d: unknown) => { for (const f of fns[ev] ?? []) f(d); },

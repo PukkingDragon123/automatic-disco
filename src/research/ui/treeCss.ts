@@ -79,24 +79,24 @@ svg.rt8-w { position: absolute; left: 0; top: 0; overflow: visible; pointer-even
 
 /* ---------------------------------------------------------------- the cards */
 .rt8-card { position: absolute; box-sizing: border-box; cursor: pointer; transition: transform .14s cubic-bezier(.3,1.5,.5,1), filter .2s; }
-.rt8-card .ib { position: absolute; overflow: hidden; }
-.rt8-card .ib > canvas.k7-model { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
-.rt8-card.st-locked .ib > canvas.k7-model { filter: brightness(.5) saturate(.25) contrast(.95); }
-.rt8-card.st-poor .ib > canvas.k7-model { filter: brightness(.86) saturate(.75); }
-.rt8-card .tx { position: absolute; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.rt8-card .nm { color: #fff4d0; overflow: hidden; text-overflow: ellipsis; }
-.rt8-card .sw { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
-.rt8-card .sw > i { flex: none; width: 6px; height: 6px; background: var(--sc); box-shadow: 0 0 0 1px #050607, 0 0 6px var(--sc); }
-.rt8-card .sw > span { color: var(--sc); overflow: hidden; text-overflow: ellipsis; }
-.rt8-card .chips { display: flex; gap: 4px; margin-top: 4px; overflow: hidden; }
+.rt8-card .rt8-ib { position: absolute; overflow: hidden; }
+.rt8-card .rt8-ib > canvas.k7-model { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.rt8-card.st-locked .rt8-ib > canvas.k7-model { filter: brightness(.5) saturate(.25) contrast(.95); }
+.rt8-card.st-poor .rt8-ib > canvas.k7-model { filter: brightness(.86) saturate(.75); }
+.rt8-card .rt8-tx { position: absolute; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rt8-card .rt8-nm { color: #fff4d0; overflow: hidden; text-overflow: ellipsis; }
+.rt8-card .rt8-sw { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
+.rt8-card .rt8-sw > i { flex: none; width: 6px; height: 6px; background: var(--sc); box-shadow: 0 0 0 1px #050607, 0 0 6px var(--sc); }
+.rt8-card .rt8-sw > span { color: var(--sc); overflow: hidden; text-overflow: ellipsis; }
+.rt8-card .rt8-chips { display: flex; gap: 4px; margin-top: 4px; overflow: hidden; }
 .rt8-chip { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 24px; padding: 0 5px 0 2px; background: #0b0d0f; box-shadow: inset 0 1px 0 #000, inset 0 0 0 1px #1d2226, 0 1px 0 rgba(200,200,180,.15); }
 .rt8-chip > img, .rt8-chip > canvas { width: 20px; height: 20px; }
 .rt8-chip .k7-t16 { color: #e8e0c0; } .rt8-chip.no .k7-t16 { color: #ff9a80; } .rt8-chip.ok .k7-t16 { color: #9ae8a4; }
 .rt8-chip.more .k7-t16 { color: #b8b8a0; padding-left: 3px; }
-.rt8-card .bar { position: absolute; }
-.rt8-card .lk { position: absolute; pointer-events: none; }
-.rt8-card .tags { position: absolute; display: flex; gap: 2px; pointer-events: none; }
-.rt8-card .tags > canvas { box-shadow: 0 0 0 1px #050607; background: #15181b; }
+.rt8-card .rt8-bar { position: absolute; }
+.rt8-card .rt8-lk { position: absolute; pointer-events: none; }
+.rt8-card .rt8-tags { position: absolute; display: flex; gap: 2px; pointer-events: none; }
+.rt8-card .rt8-tags > canvas { box-shadow: 0 0 0 1px #050607; background: #15181b; }
 .rt8-card::before { content: ''; position: absolute; inset: -5px; pointer-events: none; opacity: 0; z-index: 3;
   background:
     linear-gradient(var(--bc), var(--bc)) 0 0 / 12px 2px no-repeat, linear-gradient(var(--bc), var(--bc)) 0 0 / 2px 12px no-repeat,
@@ -115,7 +115,7 @@ svg.rt8-w { position: absolute; left: 0; top: 0; overflow: visible; pointer-even
 @keyframes rt8-pop { 0% { transform: scale(.92); filter: brightness(2.4); } 60% { transform: scale(1.06); filter: brightness(1.4); } 100% { transform: scale(1); } }
 .rt8-card.shake { animation: rt8-shake .26s; }
 @keyframes rt8-shake { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
-.rt8.lv0 .rt8-card .tx, .rt8.lv0 .rt8-card .chips, .rt8.lv1 .rt8-card .chips { display: none; }
+.rt8.lv0 .rt8-card .rt8-tx, .rt8.lv0 .rt8-card .rt8-chips, .rt8.lv1 .rt8-card .rt8-chips { display: none; }
 
 /* ---------------------------------------------------------------- the pinned lane headers */
 .rt8-heads { position: absolute; left: 0; top: 0; z-index: 10; will-change: transform; }
@@ -176,6 +176,7 @@ svg.rt8-w { position: absolute; left: 0; top: 0; overflow: visible; pointer-even
 /* ---------------------------------------------------------------- footer */
 .rt8-foot { position: absolute; z-index: 5; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }
 .rt8-foot .fl, .rt8-foot .fr { display: flex; align-items: center; gap: 4px 12px; white-space: nowrap; }
+.rt8-foot.narrow .wide-only { display: none; }
 .rt8-lg { display: inline-flex; align-items: center; gap: 6px; } .rt8-lg > i { width: 8px; height: 8px; background: var(--sc); box-shadow: 0 0 0 1px #050607, 0 0 5px var(--sc); }
 .rt8-lg .k7-t16 { color: #c8c4ae; }
 

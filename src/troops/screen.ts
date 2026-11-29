@@ -680,6 +680,7 @@ function injectCSS() {
 .trs-bi .k7-t16 { color: #f2ead2; margin-left: -4px; }
 .trs-bi.short .k7-t16 { color: #ff8a70; }
 /* SCREENS v8: the breadcrumb, the short heads, and the COMPACT board (windows without room for 1840 x 1000) */
+.trs { background: radial-gradient(ellipse at 50% 40%, rgba(22,26,24,.96), rgba(6,7,8,.995) 75%); }
 .trs-crumb { display: flex; gap: 8px; align-items: center; align-self: flex-end; margin-bottom: 10px; }
 .trs-crumb .k7-t16 { color: #b8b8a0; } .trs-crumb .sep { color: #6a6a5a; } .trs-crumb .here { color: #f2c862; } .trs-crumb .dim { color: #8a8a78; }
 .trs-colh .short { display: none; }

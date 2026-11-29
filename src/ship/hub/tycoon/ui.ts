@@ -50,11 +50,11 @@ export class TycoonUI {
   private clock: HTMLSpanElement; private sub: HTMLSpanElement;
   private keys: { k: number; b: PKey }[] = [];
   private roster: HTMLDivElement; private rosterF: Frame8 | null = null; private rows = new Map<CrewId, { el: HTMLDivElement; face: HTMLCanvasElement; st: HTMLSpanElement; lamp: HTMLElement; key: string }>();
-  private card: HTMLDivElement; private cardF: Frame8 | null = null; private cardBody: HTMLDivElement; private cardKey = ''; private cardLive: (() => void)[] = [];
+  private card: HTMLDivElement; private cardF: Frame8 | null = null; private cardO = { tone: 'gun' as const, plate: 'DECK', lamps: ['green', 'amber', 'red'] as ('green' | 'amber' | 'red')[], seed: 59, glands: 1 }; private cardBody: HTMLDivElement; private cardKey = ''; private cardLive: (() => void)[] = [];
   private shot: HTMLCanvasElement | null = null; private shotT = 0;
   private deck: HTMLDivElement; private deckF: Frame8 | null = null; private dk = new Map<SecId, { el: HTMLDivElement; lamp: HTMLElement }>();
   private obj: HTMLDivElement; private objF: Frame8 | null = null; private objKey = '';
-  private alerts: HTMLDivElement; private alertKey = '';
+  private alerts: HTMLDivElement; private alertKey = ''; private alertF: Frame8[] = [];
   private pins = new Map<string, { el: HTMLElement; at: THREE.Vector3; bar: HTMLElement | null; f: Frame8 | null; key: string }>();
   private pinLayer: HTMLDivElement;
   sel: Sel = null;
@@ -141,7 +141,7 @@ export class TycoonUI {
       this.rosterF = frame8(this.roster, { tone: 'gun', plate: 'CREW', lamps: ['green', 'amber'], seed: 43 });
       this.deckF = frame8(this.deck, { tone: 'gun', seed: 47, stencil: 'DECK 1' });
       this.objF = frame8(this.obj, { tone: 'steel', seed: 53, plate: 'NEXT', plateGround: 'yellow' });
-      this.cardF = frame8(this.card, { tone: 'gun', plate: ' ', lamps: ['green', 'amber', 'red'], seed: 59, glands: 1 });
+      this.cardF = frame8(this.card, this.cardO);
       this.visible(this.shown);
     });
     this.visible(false);
@@ -208,10 +208,11 @@ export class TycoonUI {
     const st = this.ty.sec(s.id), j = this.ty.jobsAt(s.id).map((x) => x.kind + x.id).join(','), a = this.ty.alertsAt(s.id).map((x) => x.k + x.job).join(',');
     return [st.open, st.lvl, st.mods.join('.'), st.on, st.salvaged, this.ty.posted(s.id).join('.'), j, a, this.ty.sealed(s.id)].join('|');
   }
-  private head(b: HTMLElement, title: string, right: string) { const h = el('div', 'ty8-ch', b); el('span', 'k8-label ty8-cht', h, title); el('span', 'k8-cap', h, right); }
+  /** the card's nameplate carries the title (the housing reprints it); a line under it says the rest */
+  private head(b: HTMLElement, title: string, left: string, right: string) { this.cardO.plate = title; const h = el('div', 'ty8-ch', b); el('span', 'k8-label ty8-cht', h, left); el('span', 'k8-cap', h, right); }
   private secCard(id: SecId, b: HTMLElement) {
     const ty = this.ty, d = SEC[id], st = ty.sec(id), sealed = !st.open;
-    this.head(b, d.name, sealed ? 'SEALED' : `LEVEL ${st.lvl}`);
+    this.head(b, d.name, sealed ? 'SEALED' : `LEVEL ${st.lvl} OF 3`, `DECK ${id === 'corridor' ? '00' : ROOMS[id as RoomId].code}`);
     // the live camera shot of the deck
     const well = el('div', 'ty8-shot', b); well.dataset.w8 = 'glass';
     this.shot = el('canvas', 'ty8-shotc', well);
@@ -407,7 +408,7 @@ export class TycoonUI {
   }
   private crewCard(c: CrewId, b: HTMLElement) {
     const m = crew.member(c), sk = CREW_SKILLS[c], state = this.ty.crewState(c);
-    this.head(b, m.name, m.rank.toUpperCase());
+    this.head(b, m.name, m.rank.toUpperCase(), 'CREW FILE');
     const top = el('div', 'ty8-ctop', b);
     const fw = el('div', 'ty8-cface', top); fw.dataset.w8 = 'glass'; fw.append(crewFace(this.hub.engine.renderer, c, 88, { grey: state === 'lost' }));
     const tx = el('div', 'ty8-ctx', top);
@@ -589,6 +590,7 @@ export class TycoonUI {
     const key = live.map((a) => `${a.id}${a.job}`).join(',') + '|' + warns.map((w) => w.k + w.level).join(',');
     if (key === this.alertKey) { for (const a of live) { const e = this.alerts.querySelector<HTMLElement>(`[data-a="${a.id}"] .ty8-at`); if (e) e.textContent = `${Math.floor(a.t)}s`; } return; }
     this.alertKey = key;
+    for (const f of this.alertF) f.dispose(); this.alertF = [];
     this.alerts.replaceChildren();
     for (const a of live.slice(-3)) {
       const d = ALERT[a.k], e = el('div', 'ty8-al pe bad', this.alerts); e.dataset.a = String(a.id);
@@ -598,14 +600,14 @@ export class TycoonUI {
       else { const k = pkey(d.act, () => { if (!this.ty.respond(a.id)) uiSfx('confirm', 0.6); }, { h: 26, tone: 'red', lamp: 'amber', sound: 'confirm' }); e.append(k); bindTip(k, () => ({ title: d.act, desc: `${d.desc} Sends the nearest hand${d.fix ? ` (${costText(d.fix)})` : ''}.` })); }
       e.addEventListener('click', (ev) => { if ((ev.target as HTMLElement).closest('.kkey')) return; this.focusSec(a.sec); });
       tween(300, (k) => { e.style.transform = `translateY(${Math.round((1 - k) * -16)}px)`; e.style.opacity = String(k); }, ease.outBack);
-      void frame8(e, { tone: 'red', seed: a.id * 7 });
+      this.alertF.push(frame8(e, { tone: 'red', seed: a.id * 7 }));
     }
     for (const w of warns.slice(0, 2)) {
       const d = ALERT[w.k], e = el('div', 'ty8-al ' + w.level, this.alerts);
       e.append(hudIcon(d.icon, 24, w.k === 'o2' ? '2|bad' : '', 'ty8-ai'));
       const tx = el('div', 'ty8-atx', e); el('span', 'k8-label', tx, d.name); el('span', 'k8-cap', tx, w.text);
       bindTip(e, () => ({ title: d.name, desc: d.desc }));
-      void frame8(e, { tone: w.level === 'bad' ? 'red' : 'yellow', seed: w.k.length * 11 });
+      this.alertF.push(frame8(e, { tone: w.level === 'bad' ? 'red' : 'yellow', seed: w.k.length * 11 }));
     }
   }
   // ---------------------------------------------------------------- plates over the cutaway

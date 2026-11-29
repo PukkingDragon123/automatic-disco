@@ -269,7 +269,7 @@ export class ShipHub implements Screen {
   private free() { const W = innerWidth, H = innerHeight, i = this.insets; return { W, H, w: Math.max(240, W - i.l - i.r), h: Math.max(200, H - i.t - i.b) }; }
   /** the overview fitted to what the UI leaves free (the deck alone while the tycoon UI is up), before the RTS zoom */
   private ovBase(): CamPreset {
-    if (!this.ty?.uiOn()) return overviewCam(this.aspect());
+    if (!this.ty?.ty.running) return overviewCam(this.aspect());
     const f = this.free();
     return overviewCam(f.w / f.h, DECK_BOX, viewDir(), VIEW.fov, 1.02 * f.H / f.h);
   }
@@ -280,7 +280,7 @@ export class ShipHub implements Screen {
   }
   /** a room's close-up, pulled back so it fits what the UI leaves free */
   roomPreset(id: RoomId): CamPreset {
-    const c = this.rooms[id].cam; if (!this.ty?.uiOn()) return c;
+    const c = this.rooms[id].cam; if (!this.ty?.ty.running) return c;
     const f = this.free(), k = Math.max(1, Math.min(1.6, Math.max(f.W / f.w, f.H / f.h) * 0.86));
     return { pos: c.look.clone().add(c.pos.clone().sub(c.look).multiplyScalar(k)), look: c.look.clone(), fov: c.fov };
   }
@@ -310,6 +310,8 @@ export class ShipHub implements Screen {
   /** pan the overview by a deck vector */
   panBy(d: THREE.Vector3) { if (this.mode !== 'overview') return; this.rts.pg.copy(this.clampPan(this.rts.pg.clone().add(d), this.rts.zg)); }
   resetView() { this.rts.zg = 1; this.rts.pg.set(0, 0, 0); }
+  /** SHIP TYCOON v8: frame a deck point at a zoom (the lockdown opens close on the lab) */
+  frameOn(p: THREE.Vector3, z: number) { this.rts.zg = Math.max(1, Math.min(ZMAX, z)); this.rts.pg.copy(this.clampPan(p.clone().sub(this.ovBase().look), this.rts.zg)); }
   private jump(c: CamPreset) { this.cam.pos.copy(c.pos); this.cam.look.copy(c.look); this.cam.fov = c.fov; this.to.pos.copy(c.pos); this.to.look.copy(c.look); this.to.fov = c.fov; this.camT = 1; this.applyCam(); }
   private fly(c: CamPreset, dur: number): Promise<void> {
     this.camDone?.();

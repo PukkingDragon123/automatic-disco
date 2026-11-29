@@ -126,6 +126,8 @@ export function installTycoon(hub: ShipHub, store?: Store): TycoonHub {
     await hub.overview();
     await looks.lockdown();
     setTimeout(() => hub.alarm(false), 1200);
+    // close on the lab: the one deck you have (the view opens up as the ship does)
+    hub.frameOn(V(2.5, 0, 6.5), 1.9);
     toast('LOCKDOWN. The breach tripped every bulkhead and scrammed the reactor. Only the lab has power.', 'story', 6400);
     setTimeout(() => toast('Restore the ship deck by deck: parts and data open them, crew do the work.', 'info', 5200), 2600);
     ty.setSpeed(sp || 1);
@@ -157,12 +159,12 @@ export function installTycoon(hub: ShipHub, store?: Store): TycoonHub {
     const life = crew.life(hub as never) as unknown as { setGate?(g: CrewGate | null): void } | null;
     if (life && gated !== life && ty.running) { gated = life; life.setGate?.(gate); }
     if (life && gated !== life && !ty.running && ty.s.phase === 'pre') { /* the intro drives them */ }
-    if (ty.s.phase === 'pre' && waitBoard && crewState().intro && (hub.mode === 'overview' || hub.mode === 'room') && !cine) { waitBoard = false; void lockdown().then(() => { const l = crew.life(hub as never) as unknown as { setGate?(g: CrewGate | null): void } | null; if (l) { gated = l; l.setGate?.(gate); } }); }
+    if (ty.s.phase === 'pre' && waitBoard && (crewState().intro || !hub.isNewGame) && (hub.mode === 'overview' || hub.mode === 'room') && !cine) { waitBoard = false; void lockdown().then(() => { const l = crew.life(hub as never) as unknown as { setGate?(g: CrewGate | null): void } | null; if (l) { gated = l; l.setGate?.(gate); } }); }
     if (ty.running && gated && !inLock) { /* gate live */ }
   });
   hub.onDispose(() => { off(); ty.persist(); looks.dispose(); ui.dispose(); });
   // the first drop: once the pod is built, the objective points at the bridge's monitor
-  void shipLander;
+  ty.dropPending = () => !hub.fromPlanet && !!ty.s.beats.pod && !(shipLander()?.homes?.().length);
   return {
     ty, looks, ui, uiOn,
     key: (e) => {

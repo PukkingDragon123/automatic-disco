@@ -81,7 +81,7 @@ export class SkillTree {
     SkillTree.current = this; (window as unknown as { __tree?: SkillTree }).__tree = this;
     if (!document.getElementById('rt8-css')) { const s = document.createElement('style'); s.id = 'rt8-css'; s.textContent = TREE_CSS; document.head.append(s); }
     this.prevRes = mxRes();
-    try { const v = Number(localStorage.getItem(LS_LV)); if (v === 0 || v === 1 || v === 2) this.lv = v as LevelId; } catch { /* private window */ }
+    try { const raw = localStorage.getItem(LS_LV), v = raw === null ? NaN : Number(raw); if (v === 0 || v === 1 || v === 2) this.lv = v as LevelId; } catch { /* private window */ }
     this.L = layoutTree(this.lv);
     this.target = (this.g?.run?.flags?.['research.target'] as string | undefined) ?? null;
     if (this.target && !NODE[this.target]) this.target = null;
@@ -105,7 +105,8 @@ export class SkillTree {
     this.refreshAll();
     this.centreOn(this.sel, true);
     void bitReady().then(() => { this.layout(); this.refreshAll(); });
-    requestAnimationFrame(() => { this.root.classList.add('on'); wipe.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 0 100%)' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }).onfinish = () => wipe.remove(); });
+    // the reveal slides a shutter off to the right on the compositor (a clip-path wipe stalled half-way on a busy main thread)
+    requestAnimationFrame(() => { this.root.classList.add('on'); const a = wipe.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(101%)' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }); a.onfinish = () => wipe.remove(); setTimeout(() => wipe.remove(), 1500); });
     uiSfx('open', 0.8); uiSfx('swishIn', 0.5);
     this.g?.emit?.('screen-open', { id: 'research' });
     this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
@@ -194,13 +195,13 @@ export class SkillTree {
   }
   private makeCard(n: UnlockNode): CardV {
     const el = div('rt8-card'); el.dataset.id = n.id;
-    const ib = div('ib');
+    const ib = div('rt8-ib');
     const view = new ModelView(() => nodeModel(n.model), { w: VIEW / 2, h: VIEW / 2, scale: 2, res: Math.min(4, 2 * (devicePixelRatio || 1) * this.Z), spin: 0, rock: 0.38, yaw0: 0.55 + (n.col % 3) * 0.25, hotSpin: 2.4, zoom: 1.22, ink: 1, pitch: 0.42, frames: 64, shadow: [2, 2, 0.35] });
     ib.append(view.cv);
-    const tx = div('tx'); const nm = t16(n.name, 'nm'); const sw = div('sw'); const chips = div('chips');
+    const tx = div('rt8-tx'); const nm = t16(n.name, 'rt8-nm'); const sw = div('rt8-sw'); const chips = div('rt8-chips');
     tx.append(nm, sw, chips);
-    const bar = led(0, '#ffb02a'); bar.classList.add('bar');
-    const tags = div('tags');
+    const bar = led(0, '#ffb02a'); bar.classList.add('rt8-bar');
+    const tags = div('rt8-tags');
     el.append(ib, tx, bar, tags);
     const v: CardV = { n, el, ib, tx, nm, sw, chips, bar, lk: null, tags, view, fr: null, st: this.state(n.id), prog: 0, sig: '' };
     v.fr = frame(el, (w, h) => this.cardSpec(w, h, v.st), { pad: 6 });
@@ -242,7 +243,8 @@ export class SkillTree {
   }
   private buildFoot() {
     const f = this.foot = div('rt8-foot');
-    const fl = div('fl', keyHint('DRAG', 'pan'), keyHint('WHEEL', 'zoom'), keyHint('ENTER', 'learn'), keyHint('P', 'track'));
+    const pk = keyHint('P', 'track'); pk.classList.add('wide-only');
+    const fl = div('fl', keyHint('DRAG', 'pan'), keyHint('WHEEL', 'zoom'), keyHint('ENTER', 'learn'), pk);
     const lg = (st: NodeState, w: string) => { const e = div('rt8-lg'); const i = document.createElement('i'); e.style.setProperty('--sc', STATE_COL[st]); e.append(i, t16(w)); return e; };
     const fr = div('fr', lg('owned', 'LEARNED'), lg('open', 'READY'), lg('poor', 'MISSING ITEMS'), lg('locked', 'LOCKED'));
     f.append(fl, fr);
@@ -256,7 +258,7 @@ export class SkillTree {
     const { LW, LH } = this, M = 12, topH = 72, footH = 40, gap = 10;
     const top = this.topEl; top.style.left = M + 'px'; top.style.top = M + 'px'; top.style.width = LW - M * 2 + 'px'; top.style.height = topH + 'px';
     // narrow: the knowledge chips drop their rate line's words
-    top.classList.toggle('narrow', LW < 1400);
+    top.classList.toggle('narrow', LW < 1400); this.foot.classList.toggle('narrow', LW < 1400);
     const midY = M + topH + gap, footY = LH - footH - 6, midH = footY - gap - midY;
     const sideW = clamp(Math.round(LW * 0.27), 340, 440);
     const bwW = LW - M * 2 - sideW - gap;
@@ -361,7 +363,7 @@ export class SkillTree {
       if (cost.length > 3) { const m = div('rt8-chip more'); m.append(t16('+' + (cost.length - 2))); v.chips.append(m); }
     } else { const c = div('rt8-chip ok'); c.append(t16(`${v.n.grants.length} UNLOCKED`)); v.chips.append(c); }
     // padlock on a locked card; small faces for a quest or bond still owed
-    if (st === 'locked' && !v.lk) { v.lk = hudIco('lock', this.lv === 2 ? 24 : 20, '', 'lk'); v.el.append(v.lk); }
+    if (st === 'locked' && !v.lk) { v.lk = hudIco('lock', this.lv === 2 ? 24 : 20, '', 'rt8-lk'); v.el.append(v.lk); }
     if (st !== 'locked' && v.lk) { v.lk.remove(); v.lk = null; }
     if (v.lk) { const L = LEVELS[this.lv], s = this.lv === 2 ? 24 : 20; Object.assign(v.lk.style, { left: L.pad + L.icon - s - 2 + 'px', top: L.pad + L.icon - s - 2 + 'px' }); }
     v.tags.textContent = '';

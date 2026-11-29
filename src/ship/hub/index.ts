@@ -10,6 +10,8 @@ let opener: ((fromPlanet: boolean) => void) | null = null;
 export function setShipHubOpener(fn: (fromPlanet: boolean) => void) { opener = fn; }
 /** open the ship hub; from the planet (the SHIP AI LINK) it goes over the paused game and BACK DOWN returns */
 export function openShipHub(fromPlanet = false) { if (opener) opener(fromPlanet); else console.warn('openShipHub: no opener registered (flow.ts)'); }
+/** SHIP TYCOON v8: the flow can open the hub (the dock's SHIP slot opens the managed ship itself, not the miniature) */
+export function hasShipHubOpener() { return !!opener; }
 
 /** v7: what the bridge's MONITOR panel needs from the flow (the run's system, the world chosen, the landing) */
 export interface ShipLander {

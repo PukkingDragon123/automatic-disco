@@ -33,7 +33,20 @@ export function installShipScreens(game: Game) {
     if (!d || d === hooked) return;
     hooked = d;
     const ok = (id: string) => (G as unknown as { unlocks?: { has(f: string): boolean } }).unlocks?.has('dock:' + id) ?? true;
-    d.register('ship', async (ctx) => { if (!ok('ship')) { uiSfx('error', 0.5); return; } await openShipScreen(game, { close: (after) => ctx.close(after) }); }, { transition: 'iris' });
+    d.register('ship', async (ctx) => {
+      if (!ok('ship')) { uiSfx('error', 0.5); return; }
+      // SHIP TYCOON v8: the SHIP slot opens the managed ship itself over the paused settlement (the hub with its
+      // management UI: rooms, crew, power, upgrades); BACK DOWN / Esc pops it. The miniature stays for QA (?test=ship7).
+      const hub = await import('../hub/index');
+      if (hub.hasShipHubOpener() && !(game as unknown as { __qa?: boolean }).__qa) {
+        hub.openShipHub(true);
+        const h = hub.currentHub(), G2 = game as unknown as { emit?(e: string, d: unknown): void };
+        G2.emit?.('screen-open', { id: 'ship' }); G2.emit?.('ship-link', { open: true });
+        h?.onDispose(() => { (d as unknown as { setOn?(id: string, on: boolean): void }).setOn?.('ship', false); G2.emit?.('ship-link', { open: false }); });
+        return;
+      }
+      await openShipScreen(game, { close: (after) => ctx.close(after) });
+    }, { transition: 'iris' });
     d.register('lab', async (ctx) => { if (!ok('lab')) { uiSfx('error', 0.5); return; } const { openLabFit } = await import('../../ui/lab7/fit'); await openLabFit(game, { close: (after) => ctx.close(after) }); }, { transition: 'dissolve' });
   };
   G.update$.push(hook);

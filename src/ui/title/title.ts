@@ -17,7 +17,7 @@ import { MenuAmbience } from './audio';
 import { ruleCanvas } from './logo';
 import { type NavId, NavIcon } from './icons';
 import { MechLogo } from './mechLogo';
-import { panel, para, kv, status, keyHint, pkey, type Panel, hideTip } from '../kit/panel';
+import { panel, para, kv, status, keyHint, pkey, bindTip, type Panel, hideTip } from '../kit/panel';
 import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { installKitStyle } from '../kit/style';
@@ -179,6 +179,8 @@ export class TitleScreen implements Screen {
       this.items.push(it);
       el.addEventListener('pointerenter', () => { if (this.phase === 'leave' || this.phase === 'intro') return; this.setFocus(i, true); });
       el.addEventListener('click', () => { if (this.phase === 'intro') { this.skip(); return; } this.setFocus(i, false); this.activate(); });
+      // folded to the socket rail (a panel is open), a socket names itself
+      bindTip(el, () => (this.root.classList.contains('tt-open') ? { title: d.label } : null));
     });
     this.nav.style.height = (this.console?.height ?? 400) + 'px';
     this.focus = this.items.findIndex((x) => x.on());
