@@ -1,12 +1,12 @@
 // The game's sound (AUDIO v8: recorded samples only, nothing synthesised). Each event id plays one of a few recorded
 // variants (public/sfx/game, the UI kit's public/sfx/ui, voices in public/sfx/voice; CC0, credited in CREDITS.md)
 // with a little pitch and gain randomisation, through sfx / music / ambience buses that follow the player's volume
-// settings. While the planet game runs (it calls setNight every frame) a recorded wind bed and a night-insect bed
+// settings, some with a send into a reverb on a recorded impulse response (a long stone hall). While the planet game runs (it calls setNight every frame) a recorded wind bed and a night-insect bed
 // crossfade with the daylight, and CC0 ambient tracks (public/music) play now and then with silence between them.
 import { settings, onSettings } from '../settings';
 import { Bank, pick, vars, jit } from './samples';
 let ctx: AudioContext | null = null;
-let master: GainNode, sfxBus: GainNode, musicBus: GainNode, ambBus: GainNode;
+let master: GainNode, sfxBus: GainNode, musicBus: GainNode, ambBus: GainNode, verbIn: GainNode;
 const bank = new Bank(() => ctx);
 export const vol = { master: 0.8, sfx: 0.9, music: 0.55, amb: 0.6 };
 // the player's volume settings (src/settings.ts) drive the buses
@@ -31,6 +31,7 @@ interface Def {
   /** k (size) scales the rate as k^-e: bigger = lower */ e?: number;
   /** pitch jitter (fraction) */ j?: number;
   /** a second layer played with it */ l?: string[]; lg?: number; lr?: number;
+  /** reverb send */ w?: number;
 }
 const D: Record<string, Def> = {
   hover: { f: [U + 'ui_tick_1', U + 'ui_tick_2'], g: 0.3, r: 1.1 },
@@ -42,21 +43,21 @@ const D: Record<string, Def> = {
   'qte-good': { f: [U + 'ui_confirm_2', U + 'ui_select_2'], g: 0.48 },
   'qte-bad': { f: [U + 'ui_error_2', U + 'ui_error_4'], g: 0.48 },
   'qte-tick': { f: [U + 'ui_tick_3'], g: 0.28, r: 1.2 },
-  'spawn-alarm': { f: [G + 'alarm_1'], g: 0.2, j: 0.02 },
-  squelch: { f: vars(G + 'squelch_', 4), g: 0.85, e: 0.7 },
-  grow: { f: vars(G + 'grow_', 3), g: 0.36 },
-  crack: { f: vars(G + 'crack_', 4), g: 0.9, e: 0.6 },
+  'spawn-alarm': { f: [G + 'alarm_1'], g: 0.2, j: 0.02, w: 0.2 },
+  squelch: { f: vars(G + 'squelch_', 4), g: 0.85, e: 0.7, w: 0.12 },
+  grow: { f: vars(G + 'grow_', 3), g: 0.36, w: 0.2 },
+  crack: { f: vars(G + 'crack_', 4), g: 0.9, e: 0.6, w: 0.1 },
   hit: { f: vars(G + 'hit_', 4), g: 0.8, e: 0.6 },
-  zap: { f: vars(G + 'zap_', 3), g: 0.48 },
-  pulse: { f: vars(G + 'pulse_', 2), g: 0.5, j: 0.06 },
-  tendril: { f: vars(G + 'tendril_', 2), g: 0.38 },
-  absorb: { f: vars(G + 'absorb_', 2), g: 0.34 },
-  build: { f: vars(G + 'build_', 3), g: 0.4 },
-  birth: { f: vars(G + 'birth_', 2), g: 0.65, l: vars(G + 'call_s_', 5), lg: 0.2, lr: 1.3 },
-  death: { f: vars(G + 'die_', 4), g: 0.42, e: 0.55 },
-  roar: { f: vars(G + 'roar_', 4), g: 0.5, r: 0.88, j: 0.08 },
-  callS: { f: vars(G + 'call_s_', 5), g: 0.36, e: 0.5 },
-  callL: { f: vars(G + 'call_l_', 5), g: 0.36, e: 0.45 },
+  zap: { f: vars(G + 'zap_', 3), g: 0.48, w: 0.2 },
+  pulse: { f: vars(G + 'pulse_', 2), g: 0.5, j: 0.06, w: 0.35 },
+  tendril: { f: vars(G + 'tendril_', 2), g: 0.38, w: 0.15 },
+  absorb: { f: vars(G + 'absorb_', 2), g: 0.34, w: 0.3 },
+  build: { f: vars(G + 'build_', 3), g: 0.4, w: 0.2 },
+  birth: { f: vars(G + 'birth_', 2), g: 0.65, l: vars(G + 'call_s_', 5), lg: 0.2, lr: 1.3, w: 0.15 },
+  death: { f: vars(G + 'die_', 4), g: 0.42, e: 0.55, w: 0.2 },
+  roar: { f: vars(G + 'roar_', 4), g: 0.5, r: 0.88, j: 0.08, w: 0.4 },
+  callS: { f: vars(G + 'call_s_', 5), g: 0.36, e: 0.5, w: 0.15 },
+  callL: { f: vars(G + 'call_l_', 5), g: 0.36, e: 0.45, w: 0.2 },
 };
 const ALL = Object.values(D).flatMap((d) => [...d.f, ...(d.l ?? [])]).concat(vars(V + 'm_', 8), vars(V + 'f_', 8));
 
@@ -71,6 +72,8 @@ function init() {
   sfxBus = ctx.createGain(); sfxBus.gain.value = vol.sfx; sfxBus.connect(comp);
   musicBus = ctx.createGain(); musicBus.gain.value = vol.music; musicBus.connect(comp);
   ambBus = ctx.createGain(); ambBus.gain.value = vol.amb; ambBus.connect(comp);
+  // reverb: The Knights Hall, Valletta (johnnyguitar01, CC0), a recorded impulse response
+  const verb = bank.reverb('sfx/amb/ir_hall', ctx); verbIn = ctx.createGain(); verbIn.gain.value = 0.5; verbIn.connect(verb); verb.connect(comp);
 }
 export function unlockAudio() {
   init();
@@ -86,8 +89,9 @@ const now = () => ctx!.currentTime;
 const clampR = (r: number) => Math.max(0.4, Math.min(2.5, r));
 function fire(d: Def, key: string, k: number, v: number, rate = 1) {
   const r = clampR((d.r ?? 1) * rate * (d.e ? Math.pow(k, -d.e) : 1) * jit(d.j ?? 0.1));
-  bank.play(pick(d.f, key), sfxBus, { vol: d.g * v * jit(0.15), rate: r });
-  if (d.l) bank.play(pick(d.l, key + '+'), sfxBus, { vol: (d.lg ?? 0.3) * v, rate: clampR((d.lr ?? 1) * jit(0.12)), at: now() + 0.06 });
+  const send = d.w ? { node: verbIn, gain: d.w } : undefined;
+  bank.play(pick(d.f, key), sfxBus, { vol: d.g * v * jit(0.15), rate: r, send });
+  if (d.l) bank.play(pick(d.l, key + '+'), sfxBus, { vol: (d.lg ?? 0.3) * v, rate: clampR((d.lr ?? 1) * jit(0.12)), at: now() + 0.06, send });
 }
 
 const lastSfx: Record<string, number> = {};

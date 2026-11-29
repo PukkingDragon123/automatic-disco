@@ -27,6 +27,7 @@ import { canvas, toTex, cached, labelTex } from './tex';
 import { buildPod } from './pod';
 import { Rand } from '../../core/rand';
 import { gbuf, F_EMIT } from '../../gfx/gbuf';
+import { matTex } from '../../gfx/mat';
 import type { CamPreset } from './layout';
 
 export interface Exterior {
@@ -45,7 +46,7 @@ const PI = Math.PI, H = PI / 2;
 /** the spine's axis height (the hull's middle) */
 const AY = 0.7;
 /** the hab ring: centre z, radius to the module centre line, module radial height, axial width, module count */
-const RING = { z: -18.9, R: 9.0, H: 2.2, W: 2.8, n: 16 };
+const RING = { z: -18.9, R: 9.2, H: 1.5, W: 2.0, n: 24 };
 /** outline strength of the hull's materials (post: silhouettes and creases, 0..1) */
 const OL = 0.5;
 
@@ -369,6 +370,7 @@ export function buildExterior(bin: Bin, M: Mats, renderer: THREE.WebGLRenderer, 
   bridge(C);
   sides(C);
   if (hi) dorsal(C);
+  if (hi) detail(C);
   keel(C, hi);
   const sp = spine(C, hi);
   const ring = hab(C, hi);
@@ -773,6 +775,109 @@ function dorsal(C: Ctx) {
   C.lamps.push({ grp: 3, pos: new V3(0, TOP + 0.55, 2.0), col: 0xfff4e0, mode: 1, ph: 0.5 }, { grp: 0, pos: new V3(0, TOP + 0.55, -12.6), col: 0xffa030, mode: 3, ph: 0.3 }, { grp: 5, pos: new V3(0, hullAt(18.6).top + 0.12, 18.6), col: 0xff2a1a, mode: 2, ph: 0.2 });
 }
 
+// ------------------------------------------------------------------ hull detail (full detail only)
+/**
+ * What makes the long flanks read as built hardware at the title's distance: raised stringers and dark recessed seams,
+ * a conduit run (three pipes on brackets) and a cable tray with equipment boxes along each lower shoulder, blade and
+ * whip antenna clusters near the keel, junction boxes along the upper flank, conduits and boxes on the upper shoulders,
+ * hazard chevrons and CAUTION plates by the thrusters, soot blown along the hull from every RCS quad, panel numbers
+ * and service stencils everywhere a technician would look.
+ */
+function detail(C: Ctx) {
+  const { X, rnd } = C;
+  const low = arcs(hullAt(0)).lowS, roof = arcs(hullAt(0)).roof;
+  const soot = matTex('hd_soot', { hd: 2 }), caution = matTex('q_caution_sign', { hd: 2 });
+  const T = (s: string) => labelTex(s, { size: 40, fg: 0x23262a });
+  const runs = (z0: number, z1: number, blocked: [number, number][]) => {
+    const out: [number, number][] = []; let a = z0;
+    for (const [b0, b1] of [...blocked].sort((p, q) => p[0] - q[0])) { if (b1 <= a || b0 >= z1) continue; if (b0 - a > 0.4) out.push([a, b0]); a = Math.max(a, b1); }
+    if (z1 - a > 0.4) out.push([a, z1]);
+    return out;
+  };
+  // a run on the roof plates is cut at every plate seam (each length lifts with its own plate)
+  const split = (z0: number, z1: number, plates: boolean): [number, number][] => {
+    if (!plates) return [[z0, z1]];
+    const cs = [z0, ...ROOF_CUTS.filter((c) => c > z0 + 0.2 && c < z1 - 0.2), z1];
+    return cs.slice(0, -1).map((c, i) => [c + (i ? 0.08 : 0), cs[i + 1] - 0.08]);
+  };
+  const facet = (pts: PP[], i: number, sx: number, t: number, off: number, cx: number, cy: number) => {
+    const a = pts[i], b = pts[i + 1];
+    let ux = b.y - a.y, uy = -(b.x - a.x); const l = Math.hypot(ux, uy) || 1; ux /= l; uy /= l;
+    if ((a.x - cx) * ux + (a.y - cy) * uy < 0) { ux = -ux; uy = -uy; }
+    return { x: sx * (a.x + (b.x - a.x) * t + ux * off), y: a.y + (b.y - a.y) * t + uy * off, rz: -Math.atan2(sx * ux, uy), nx: sx * ux, ny: uy, w: l };
+  };
+  const rcsZ: [number, number][] = [[-14.0, -12.2], [9.5, 11.3]];
+  let pn = 100;
+  for (const sx of [-1, 1]) {
+    const flat = sx * HW, plates = sx < 0;
+    // stringers on the flank, broken by the hangar, the docking port and its target, the roundel
+    const blk: [number, number][] = sx > 0 ? [[-11.05, -8.95], [-5.2, -1.6]] : [[-13.8, -6.9]];
+    for (const y of [1.6, 2.56]) for (const [a, b] of runs(-13.5, 11.3, blk)) for (const [p, q] of split(a, b, plates && y > CUT_H)) C.at(flat, y, (p + q) / 2).add(box(0.07, 0.05, q - p, 0.01), X.grey, { x: sx * (HW + 0.035), y, z: (p + q) / 2 });
+    for (const y of [-0.79, 3.37]) for (const [p, q] of split(-13.6, 11.5, plates && y > CUT_H)) C.at(flat, y, (p + q) / 2).add(box(0.014, 0.05, q - p), X.black, { x: sx * (HW + 0.007), y, z: (p + q) / 2 });
+    // the lower shoulder: three conduits on brackets (upper facet), a cable tray with equipment boxes (middle facet)
+    const LC = [HW - CB, BOT + CB] as const;
+    for (const [a, b] of runs(-13.6, 11.4, [])) {
+      for (const [t, r, m] of [[0.25, 0.07, X.blue], [0.5, 0.055, X.steel], [0.75, 0.065, X.orange]] as [number, number, THREE.Material][]) {
+        const f = facet(low, 2, sx, t, r + 0.06, LC[0], LC[1]);
+        C.B.add(cyl(r, r, b - a, 8), m, { x: f.x, y: f.y, z: (a + b) / 2, rx: H });
+      }
+      for (let z = a + 0.4; z < b; z += 1.5) { const f = facet(low, 2, sx, 0.5, 0.04, LC[0], LC[1]); C.B.add(box(f.w * 0.9, 0.08, 0.1), X.gun, { x: f.x, y: f.y, z, rz: f.rz }); }
+    }
+    for (const [a, b] of runs(-13.6, 11.4, rcsZ)) {
+      const f = facet(low, 1, sx, 0.42, 0.05, LC[0], LC[1]);
+      C.B.add(box(0.38, 0.1, b - a, 0.01), X.gun, { x: f.x, y: f.y, z: (a + b) / 2, rz: f.rz });
+      for (const t of [0.35, 0.42, 0.49]) { const g = facet(low, 1, sx, t, 0.12, LC[0], LC[1]); C.B.add(cyl(0.028, 0.028, b - a, 5), t === 0.42 ? X.orange : X.black, { x: g.x, y: g.y, z: (a + b) / 2, rx: H }); }
+      for (let z = a + 0.8 + rnd() * 1.2; z < b - 0.6; z += 2.2 + rnd() * 2.2) {
+        const e = facet(low, 1, sx, 0.8, 0.16, LC[0], LC[1]), w = 0.4 + rnd() * 0.35, d = 0.5 + rnd() * 0.7;
+        C.B.add(box(w, 0.3, d, 0.03), rnd() < 0.5 ? X.hull2 : X.grey, { x: e.x, y: e.y, z, rz: e.rz });
+        C.B.add(box(w - 0.1, 0.02, d - 0.12), X.black, { x: e.x + e.nx * 0.16, y: e.y + e.ny * 0.16, z, rz: e.rz });
+      }
+    }
+    // antenna clusters near the keel: blades, a whip, a puck
+    for (const z of [-9.2, -2.6, 4.8]) {
+      const f = facet(low, 0, sx, 0.5, 0.0, LC[0], LC[1]);
+      for (const dz of [-0.35, 0.35]) C.B.add(box(0.03, 0.42, 0.5, 0.01), X.dgrey, { x: f.x + f.nx * 0.2, y: f.y + f.ny * 0.2, z: z + dz, rz: f.rz });
+      C.B.add(cyl(0.016, 0.01, 1.3, 5), X.steel, { x: f.x + f.nx * 0.65, y: f.y + f.ny * 0.65, z: z + 0.9, rz: f.rz });
+      C.B.add(cyl(0.16, 0.18, 0.1, 14), X.hull2, { x: f.x + f.nx * 0.05, y: f.y + f.ny * 0.05, z: z - 0.9, rz: f.rz });
+    }
+    // junction boxes on the upper flank, conduits and boxes on the upper shoulder (these ride the plates to port)
+    for (let z = -13.0 + rnd(); z < 10.8; z += 1.8 + rnd() * 1.6) {
+      if ((sx > 0 && ((z > -11.4 && z < -8.6) || (z > -5.4 && z < -1.4))) || (sx < 0 && z > -13.9 && z < -6.8)) continue;
+      const b = C.at(flat, 3.0, z), w = 0.3 + rnd() * 0.3;
+      b.add(box(0.14, 0.3, w, 0.02), rnd() < 0.5 ? X.grey : X.hull2, { x: sx * (HW + 0.07), y: 3.02, z });
+      if (rnd() < 0.5) b.add(cyl(0.025, 0.025, 0.5, 5), X.black, { x: sx * (HW + 0.06), y: 2.62, z: z + w / 2 - 0.05 });
+    }
+    const UC = [HW - CT, TOP - CT] as const, ri = sx > 0 ? 1 : 1;
+    for (const [a, b] of runs(-13.4, 11.2, rcsZ)) for (const [p, q] of split(a, b, true)) {
+      const f = facet(roof, ri + 1, sx, 0.5, 0.07, UC[0], UC[1]), pb = C.at(sx * 6, TOP, (p + q) / 2);
+      pb.add(cyl(0.05, 0.05, q - p, 6), X.steel, { x: f.x, y: f.y, z: (p + q) / 2, rx: H });
+      const g = facet(roof, ri + 1, sx, 0.25, 0.06, UC[0], UC[1]);
+      pb.add(cyl(0.04, 0.04, q - p, 6), X.blue, { x: g.x, y: g.y, z: (p + q) / 2, rx: H });
+      for (let z = p + 0.5 + rnd(); z < q - 0.4; z += 1.6 + rnd() * 2) { const e = facet(roof, ri + 1, sx, 0.78, 0.12, UC[0], UC[1]); pb.add(box(0.36, 0.22, 0.5 + rnd() * 0.5, 0.03), rnd() < 0.5 ? X.grey : X.hull2, { x: e.x, y: e.y, z, rz: e.rz }); }
+    }
+    // thrusters: chevrons and CAUTION plates beside each hull quad, soot blown fore and aft along the shoulder
+    for (const [z, top] of [[10.4, true], [10.4, false], [-13.1, true], [-13.1, false]] as [number, boolean][]) {
+      const f = top ? facet(roof, ri + 1, sx, 0.5, 0.012, UC[0], UC[1]) : facet(low, 1, sx, 0.5, 0.012, LC[0], LC[1]);
+      const n = new V3(f.nx, f.ny, 0).normalize(), xa = new V3(0, 0, 1);
+      const pl = top ? C.plateOf(z) : -1, b = top ? C.PB[pl] : C.B;
+      for (const dz of [-0.75, 0.75]) b.add(box(0.7, 0.025, 0.12), X.haz, { x: f.x, y: f.y, z: z + dz, rz: f.rz });
+      for (const dz of [-1, 1]) { const yv = new V3(0, 0, -dz), xv = new V3().crossVectors(yv, n); C.decals.push({ tex: soot, w: 0.7, h: 2.2, p: {}, plate: pl, m: new THREE.Matrix4().makeBasis(xv, yv, n).setPosition(f.x + n.x * 0.01, f.y + n.y * 0.01, z + dz * 1.55) }); }
+      const c2 = top ? facet(roof, ri, sx, 0.5, 0.02, UC[0], UC[1]) : facet(low, 2, sx, 0.5, 0.17, LC[0], LC[1]);
+      const n2 = new V3(c2.nx, c2.ny, 0).normalize(), ya2 = new V3().crossVectors(n2, xa);
+      C.decals.push({ tex: caution, w: 0.8, h: 0.27, p: {}, plate: pl, m: new THREE.Matrix4().makeBasis(xa, ya2, n2).setPosition(c2.x + n2.x * 0.01, c2.y + n2.y * 0.01, z + 1.4) });
+    }
+    // panel numbers and service stencils on the doublers
+    for (let z = -12.6; z < 11; z += 2.3) {
+      if (!(sx > 0 && z > -5.4 && z < -1.4)) { const y = 3.24, pl = plates ? C.plateOf(z) : -1; C.decals.push({ tex: T('P-' + (pn++)), w: 0.42, p: { x: sx * (HW + 0.09), y, z: z + 0.3, ry: sx * H }, plate: pl }); }
+    }
+    for (const [s2, z, y] of [['N2 PURGE', -12.2, -0.62], ['LIFT POINT', 10.6, -0.62], ['DRAIN', -7.2, 1.25], ['EVA', 2.4, 1.25], ['HANDHOLD', 8.6, 1.85]] as [string, number, number][]) {
+      if (sx < 0 && z < -6.8 && z > -13.9) continue;
+      if (sx > 0 && z > -11.2 && z < -8.8) continue;
+      C.decals.push({ tex: T(s2), w: 0.5 + s2.length * 0.07, p: { x: sx * (HW + 0.09), y, z, ry: sx * H }, plate: sx < 0 && y > CUT_H ? C.plateOf(z) : -1 });
+    }
+  }
+}
+
 // ------------------------------------------------------------------ the keel: pod bay, drop hatch, cargo, radome
 function keel(C: Ctx, hi: boolean) {
   const { B, X, M, bin } = C;
@@ -981,48 +1086,69 @@ function spine(C: Ctx, hi: boolean) {
 }
 
 // ------------------------------------------------------------------ the hab ring (rotates)
+/**
+ * Twenty-four slim pressurised modules on bellows joints, a lattice keel truss round the inner face (two rails, cross
+ * bracing), four thin elevator shafts and eight tension cables to the hub drum like a wheel's spokes; small framed
+ * windows (two each side per module), an MLI blanket on the outer face, handrails, beacons.
+ */
 function hab(C: Ctx, hi: boolean) {
   const { X, bin } = C;
   const g = new THREE.Group(); g.name = 'ring'; g.position.set(0, AY, RING.z); C.root.add(g);
   const b = C.mk(), wb = new Batch(bin), col = new THREE.Color();
-  const { R, H: RH, W, n } = RING, step = (PI * 2) / n, L = 2 * R * Math.sin(step / 2) - 0.75;
+  const { R, H: RH, W, n } = RING, step = (PI * 2) / n, L = 2 * R * Math.sin(step / 2) - 0.42;
   const tints = [0xffd49a, 0xf2cf98, 0xe8f2f4, 0xc8f0d8, 0xffd49a, 0xffe0b0];
+  const rIn = R - RH / 2, rail = rIn - 0.3;
   for (let i = 0; i < n; i++) {
     const th = i * step;
     b.push({ x: Math.cos(th) * R, y: Math.sin(th) * R, rz: th - H });
     // (local x = along the ring, local y = outward, local z = along the ship)
-    const util = i % 8 === 3;
-    b.add(box(L, RH, W, 0.5), util ? X.mli : X.hull, {});
-    b.add(box(L - 0.9, 0.06, W - 1.1, 0.02), util ? X.mliG : X.mli, { y: RH / 2 + 0.01 });
-    b.add(box(L - 0.7, 0.05, W - 0.9, 0.01), X.grey, { y: -RH / 2 - 0.01 });
-    for (const sz of [-1, 1]) b.add(box(L - 0.8, 0.62, 0.04, 0.01), util ? X.dgrey : X.grey, { y: -0.12, z: sz * (W / 2 + 0.01) });
-    if (!util) for (const sz of [-1, 1]) for (let k = 0; k < 3; k++) {
-      const x = (k - 1) * 0.72, lit = C.rnd() < 0.9;
-      if (lit) col.setHex(tints[(i + k) % tints.length]).multiplyScalar(1.1 + C.rnd() * 0.5); else col.setHex(0x0a1218);
-      wb.push(b.M); wb.add(paneGeo(0.4, 0.28, 0.06, col), C.winM, { x, y: -0.12, z: sz * (W / 2 + 0.035), ry: sz > 0 ? 0 : PI }); wb.pop();
-      b.add(frameGeo(0.4, 0.28, 0.06, 0.035, 0.06), X.gun, { x, y: -0.12, z: sz * (W / 2 + 0.045), ry: sz > 0 ? 0 : PI });
+    const util = i % 6 === 3;
+    b.add(box(L, RH, W, 0.3), util ? X.mli : X.hull, {});
+    b.add(box(L - 0.5, 0.05, W - 0.6, 0.015), util ? X.mliG : X.mli, { y: RH / 2 + 0.01 });
+    b.add(box(L - 0.4, 0.04, W - 0.5, 0.01), X.grey, { y: -RH / 2 - 0.01 });
+    for (const sz of [-1, 1]) {
+      b.add(box(L - 0.45, 0.4, 0.03, 0.008), util ? X.dgrey : X.grey, { y: -0.04, z: sz * (W / 2 + 0.01) });
+      if (!util) for (const k of [-1, 1]) {
+        const x = k * 0.42, lit = C.rnd() < 0.9;
+        if (lit) col.setHex(tints[(i + k + 3) % tints.length]).multiplyScalar(1.15 + C.rnd() * 0.5); else col.setHex(0x0a1218);
+        wb.push(b.M); wb.add(paneGeo(0.3, 0.2, 0.05, col), C.winM, { x, y: -0.04, z: sz * (W / 2 + 0.03), ry: sz > 0 ? 0 : PI }); wb.pop();
+        b.add(frameGeo(0.3, 0.2, 0.05, 0.03, 0.05), X.gun, { x, y: -0.04, z: sz * (W / 2 + 0.04), ry: sz > 0 ? 0 : PI });
+      }
+      b.add(box(L - 0.3, 0.05, 0.04), X.orange, { y: RH / 2 - 0.2, z: sz * (W / 2 + 0.005) });
     }
-    if (hi) for (const sz of [-1, 1]) { b.add(cyl(0.02, 0.02, L - 0.6, 5), X.haz, { y: RH / 2 + 0.14, z: sz * (W / 2 - 0.3), rz: H }); for (let k = -1; k <= 1; k++) b.add(box(0.04, 0.14, 0.04), X.steel, { x: k * (L - 0.8) / 2, y: RH / 2 + 0.07, z: sz * (W / 2 - 0.3) }); }
+    if (hi) { b.add(cyl(0.018, 0.018, L - 0.4, 5), X.haz, { y: RH / 2 + 0.12, z: 0.45, rz: H }); for (const k of [-1, 0, 1]) b.add(box(0.03, 0.12, 0.03), X.steel, { x: k * (L - 0.6) / 2, y: RH / 2 + 0.06, z: 0.45 }); }
+    // struts from the keel rails to the module
+    for (const sz of [-1, 1]) b.add(box(0.06, 0.32, 0.06), X.steel, { y: -RH / 2 - 0.15, z: sz * (W / 2 - 0.2) });
     b.pop();
     // the bellows joint to the next module
     const tj = th + step / 2;
-    b.push({ x: Math.cos(tj) * (R - 0.1), y: Math.sin(tj) * (R - 0.1), rz: tj });
-    b.add(cyl(0.78, 0.78, 0.75, 20), X.seal, {});
-    for (const dy of [-0.3, 0.3]) b.add(cyl(0.86, 0.86, 0.1, 20), X.grey, { y: dy });
+    b.push({ x: Math.cos(tj) * (R - 0.05), y: Math.sin(tj) * (R - 0.05), rz: tj });
+    b.add(cyl(0.48, 0.48, 0.5, 16), X.seal, {});
+    for (const dy of [-0.2, 0.2]) b.add(cyl(0.56, 0.56, 0.07, 16), X.grey, { y: dy });
     b.pop();
-    if (i % 4 === 0) C.lamps.push({ grp: C.plates.length, pos: new V3(Math.cos(th) * (R + RH / 2 + 0.15), Math.sin(th) * (R + RH / 2 + 0.15), 0), col: i % 8 === 0 ? 0xfff4e0 : 0xffa030, mode: i % 8 === 0 ? 1 : 3, ph: i / n });
+    // keel truss cross bracing between the rails
+    const p0 = new V3(Math.cos(th) * rail, Math.sin(th) * rail, -(W / 2 - 0.2)), p1 = new V3(Math.cos(th + step) * rail, Math.sin(th + step) * rail, W / 2 - 0.2);
+    b.add(tube([p0, p1], 0.03, 4, false), X.steel);
+    if (i % 4 === 0) C.lamps.push({ grp: C.plates.length, pos: new V3(Math.cos(th) * (R + RH / 2 + 0.12), Math.sin(th) * (R + RH / 2 + 0.12), 0), col: i % 8 === 0 ? 0xfff4e0 : 0xffa030, mode: i % 8 === 0 ? 1 : 3, ph: i / n });
   }
-  // continuous cable trays round the inner face, both sides
-  for (const sz of [-1, 1]) b.add(new THREE.TorusGeometry(R - RH / 2 - 0.12, 0.07, 6, 128), X.steel, { z: sz * (W / 2 - 0.35) });
-  // the hub drum (rotates with the ring) and four spokes: elevator tubes with a service rail
-  b.add(cyl(2.25, 2.25, W + 0.4, 36), X.mli, { rx: H });
-  for (const dz of [-1, 0, 1]) b.add(cyl(2.32, 2.32, 0.14, 36), X.gun, { z: dz * (W / 2 - 0.1), rx: H });
+  // the keel rails and the cable trays round the inner face
+  for (const sz of [-1, 1]) b.add(new THREE.TorusGeometry(rail, 0.05, 6, 160), X.steel, { z: sz * (W / 2 - 0.2) });
+  b.add(new THREE.TorusGeometry(rIn - 0.08, 0.04, 5, 160), X.orange, { z: 0 });
+  // the hub drum (rotates with the ring)
+  const hubR = 1.95;
+  b.add(cyl(hubR, hubR, W + 0.5, 36), X.mli, { rx: H });
+  for (const dz of [-1, 0, 1]) b.add(cyl(hubR + 0.06, hubR + 0.06, 0.12, 36), X.gun, { z: dz * (W / 2 + 0.1), rx: H });
+  // four elevator shafts with a service rail, eight tension cables crossing like a wheel's
   for (let k = 0; k < 4; k++) {
-    const a = PI / 4 + k * H, ca = Math.cos(a), sa = Math.sin(a), r0 = 2.2, r1 = R - RH / 2 + 0.1, rm = (r0 + r1) / 2;
-    b.add(cyl(0.48, 0.48, r1 - r0, 18), X.hull2, { x: ca * rm, y: sa * rm, rz: a - H });
-    for (const rr of [r0 + 0.3, rm, r1 - 0.3]) b.add(cyl(0.56, 0.56, 0.16, 18), X.gun, { x: ca * rr, y: sa * rr, rz: a - H });
-    b.add(box(0.14, r1 - r0, 0.14), X.carbon, { x: ca * rm - sa * 0.7, y: sa * rm + ca * 0.7, rz: a - H });
-    b.add(cyl(0.07, 0.07, r1 - r0, 6), X.orange, { x: ca * rm + sa * 0.62, y: sa * rm - ca * 0.62, z: 0.3, rz: a - H });
+    const a = PI / 4 + k * H, ca = Math.cos(a), sa = Math.sin(a), r0 = hubR, r1 = rail - 0.05, rm = (r0 + r1) / 2;
+    b.add(cyl(0.26, 0.26, r1 - r0, 14), X.hull2, { x: ca * rm, y: sa * rm, rz: a - H });
+    for (const rr of [r0 + 0.25, rm, r1 - 0.25]) b.add(cyl(0.32, 0.32, 0.1, 14), X.gun, { x: ca * rr, y: sa * rr, rz: a - H });
+    b.add(box(0.06, r1 - r0, 0.06), X.carbon, { x: ca * rm - sa * 0.45, y: sa * rm + ca * 0.45, rz: a - H });
+    b.add(cyl(0.04, 0.04, r1 - r0, 5), X.orange, { x: ca * rm + sa * 0.4, y: sa * rm - ca * 0.4, rz: a - H });
+  }
+  for (let k = 0; k < 8; k++) {
+    const a = k * (PI / 4), sz = k % 2 ? 1 : -1, ca = Math.cos(a), sa = Math.sin(a), a2 = a + 0.35 * sz;
+    b.add(tube([new V3(ca * hubR, sa * hubR, sz * (W / 2 + 0.15)), new V3(Math.cos(a2) * rail, Math.sin(a2) * rail, -sz * (W / 2 - 0.2))], 0.022, 4, false), X.steel);
   }
   b.flush(g, 'ring'); wb.flush(g, 'ring-windows');
   return { g };

@@ -5,10 +5,14 @@
 //   const bank = new Bank(() => ctx)
 //   bank.play('sfx/game/crack_1', dest, { vol, rate, at, dur, attack, release })
 //   bank.loop('sfx/amb/wind_day', dest, { vol, xf })      -> { gain, stop(fade) }
+//   bank.reverb('sfx/amb/ir_hall', ctx)                  a ConvolverNode on a recorded impulse response
 //   pick(files, key)                                     a random variant, never the same one twice running
 const BASE = (import.meta.env.BASE_URL ?? '/');
 
-export interface PlayOpts { vol?: number; rate?: number; at?: number; /** cut after this many seconds (with the release) */ dur?: number; attack?: number; release?: number; offset?: number }
+export interface PlayOpts {
+  vol?: number; rate?: number; at?: number; /** cut after this many seconds (with the release) */ dur?: number; attack?: number; release?: number; offset?: number;
+  /** also feed a reverb bus (a convolver on a recorded impulse response) at this level */ send?: { node: AudioNode; gain: number };
+}
 export interface LoopHandle { gain: GainNode; stop(fade?: number): void }
 
 export class Bank {
@@ -43,6 +47,8 @@ export class Bank {
     const at = Math.max(c.currentTime, o.at ?? 0), v = Math.max(0, o.vol ?? 1), a = o.attack ?? 0;
     if (a > 0) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + a); } else g.gain.setValueAtTime(v, at);
     s.connect(g); g.connect(dest);
+    let w: GainNode | null = null;
+    if (o.send && o.send.gain > 0) { w = c.createGain(); w.gain.value = o.send.gain; g.connect(w); w.connect(o.send.node); }
     const off = Math.min(o.offset ?? 0, b.duration * 0.9);
     s.start(at, off);
     if (o.dur !== undefined) {
@@ -50,7 +56,13 @@ export class Bank {
       g.gain.setValueAtTime(v, Math.max(at + a, end - r)); g.gain.linearRampToValueAtTime(0, end);
       s.stop(end + 0.02);
     }
-    s.onended = () => { s.disconnect(); g.disconnect(); };
+    s.onended = () => { s.disconnect(); g.disconnect(); w?.disconnect(); };
+  }
+  /** a recorded impulse response (public/sfx/amb/ir_*) into a convolver once it has loaded */
+  reverb(path: string, c: AudioContext): ConvolverNode {
+    const v = c.createConvolver();
+    void this.load(path).then((b) => { if (b) try { v.buffer = b; } catch { /* sample-rate mismatch */ } });
+    return v;
   }
   /** a seamless loop: two voices crossfading (equal power) at the buffer's seam; starts once the file is decoded */
   loop(path: string, dest: AudioNode, o: { vol?: number; xf?: number; fadeIn?: number } = {}): LoopHandle {
