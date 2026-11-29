@@ -79,7 +79,7 @@ function orbitEnv(r: THREE.WebGLRenderer) {
 function shipMats(M: Mats, env: THREE.Texture | null) {
   const P = (key: string, o: Parameters<Mats['pbr']>[1]) => M.pbr('x8.' + key, { env, flag: OL, ...o });
   return {
-    hull: P('hull', { bumpLib: 'panel_hull_white', hd: 4, bumpTile: 4, bump: 0.9, color: 0xeceae4, rough: 0.42, metal: 0.08, roughMap: true }),
+    hull: P('hull', { bumpLib: 'panel_hull_white', hd: 4, bumpTile: 4, bump: 0.6, color: 0xeceae4, rough: 0.42, metal: 0.08, roughMap: true }),
     plate: P('plate', { lib: 'panel_hull_white', hd: 2, scale: 4, color: 0xe8e6e0, rough: 0.55, metal: 0.05, bump: 0.15 }),
     dgrey: P('dgrey', { lib: 'panel_anodised_grey', hd: 2, scale: 2, color: 0x8e9498, rough: 0.5, metal: 0.3, bump: 0.3 }),
     hull2: P('hull2', { lib: 'enamel_white', hd: 2, scale: 1.5, color: 0xe2ded2, rough: 0.5, metal: 0.05, bump: 0.3 }),
@@ -105,7 +105,7 @@ function shipMats(M: Mats, env: THREE.Texture | null) {
     vent: P('vent', { lib: 'grate', hd: 2, scale: 0.5, color: 0x9aa0a4, rough: 0.5, metal: 0.6 }),
     box: P('box', { lib: 'metal_sheet', hd: 2, scale: 0.45, color: 0xffffff, rough: 0.55, metal: 0.25, vertexColors: true }),
     // shared vertex-coloured stand-ins (full detail): every paint, every bare metal, every grey panel in one draw each
-    paintVC: P('paintVC', { bumpLib: 'enamel_white', hd: 4, bumpTile: 1.5, bump: 0.3, color: 0xffffff, rough: 0.42, metal: 0.06, roughMap: true, vertexColors: true }),
+    paintVC: P('paintVC', { bumpLib: 'enamel_white', hd: 4, bumpTile: 1.5, bump: 0.08, color: 0xffffff, rough: 0.42, metal: 0.06, roughMap: true, vertexColors: true }),
     metalVC: P('metalVC', { lib: 'metal_brushed', hd: 4, color: 0xffffff, rough: 0.34, metal: 0.85, envK: 1.3, roughMap: true, vertexColors: true }),
     panelVC: P('panelVC', { lib: 'metal_grey', hd: 4, scale: 2, bumpLib: 'panel_anodised_grey', bumpTile: 1.5, bump: 0.5, color: 0xffffff, rough: 0.44, metal: 0.3, roughMap: true, vertexColors: true }),
     soot: P('soot', { lib: 'p_soot', hd: 2, scale: 2, color: 0xb0a898, rough: 0.85, metal: 0.15 }),
