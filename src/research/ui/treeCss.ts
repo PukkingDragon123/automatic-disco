@@ -128,12 +128,22 @@ svg.rt8-w { position: absolute; left: 0; top: 0; overflow: visible; pointer-even
 .rt8-head .hs { position: absolute; top: 10px; bottom: 10px; left: 0; width: 4px; box-shadow: 0 0 0 1px #050607; }
 .rt8-headsh { position: absolute; top: 0; bottom: 0; z-index: 9; width: 16px; pointer-events: none; background: linear-gradient(90deg, rgba(0,0,0,.55), rgba(0,0,0,0)); }
 
-/* ---------------------------------------------------------------- minimap + view keys */
-.rt8-mm { position: absolute; z-index: 20; box-sizing: border-box; }
-.rt8-mm canvas { position: absolute; cursor: crosshair; }
-.rt8-mmcap { position: absolute; left: 12px; top: 6px; color: #d8a848; }
-.rt8-vk { position: absolute; z-index: 20; display: flex; gap: 6px; align-items: center; }
-.rt8-vk .k7-t16.cap { color: #b8b8a0; margin-right: 2px; padding: 3px 8px; background: rgba(8,9,12,.86); box-shadow: 0 0 0 1px #2a3036, 1px 2px 0 rgba(0,0,0,.5); } .rt8-vk .k7-t16.cap b { font-weight: normal; color: #ffe39a; }
+/* ---------------------------------------------------------------- the dock (map + view keys) in the header column's foot */
+.rt8-hclip { position: absolute; left: 0; top: 0; overflow: hidden; z-index: 10; }
+.rt8-dock { position: absolute; z-index: 32; box-sizing: border-box; }
+.rt8-dock canvas { position: absolute; cursor: crosshair; }
+.rt8-mmcap { position: absolute; left: 10px; top: 4px; color: #d8a848; }
+.rt8-vk { position: absolute; display: flex; gap: 6px; align-items: center; justify-content: space-between; }
+
+/* ---------------------------------------------------------------- the readout strip over the board */
+.rt8-ro { position: absolute; z-index: 3; box-sizing: border-box; padding: 4px 12px 4px 52px; background: linear-gradient(#0d1012, #0a0c0e); box-shadow: inset 0 0 0 1px #1e2428, inset 0 1px 0 #000, 0 1px 0 rgba(200,200,180,.14); display: flex; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; }
+.rt8-ro-ic { position: absolute; left: 10px; top: 8px; width: 30px; height: 30px; display: grid; place-items: center; background: #050607; box-shadow: inset 0 0 0 1px #22282c; }
+.rt8-ro-l1 { display: flex; align-items: center; gap: 10px; min-width: 0; white-space: nowrap; }
+.rt8-ro-t { color: #ffe39a; } .rt8-ro-sub { color: #8fd8c8; }
+.rt8-ro-s { color: #d8d0b8; white-space: nowrap; }
+.rt8-ro-k { position: absolute; right: 10px; top: 4px; display: flex; }
+.rt8-ro .rt8-badge { height: 20px; }
+ 
 
 /* ---------------------------------------------------------------- the node file (detail panel) */
 .rt8-side { position: absolute; z-index: 5; box-sizing: border-box; }
@@ -181,12 +191,4 @@ svg.rt8-w { position: absolute; left: 0; top: 0; overflow: visible; pointer-even
 .rt8-lg { display: inline-flex; align-items: center; gap: 6px; } .rt8-lg > i { width: 8px; height: 8px; background: var(--sc); box-shadow: 0 0 0 1px #050607, 0 0 5px var(--sc); }
 .rt8-lg .k7-t16 { color: #c8c4ae; }
 
-/* ---------------------------------------------------------------- tooltip */
-.rt8-tip { position: absolute; z-index: 60; pointer-events: none; display: none; width: 320px; }
-.rt8-tip.on { display: block; }
-.rt8-tip .tt { color: #ffe39a; white-space: normal; } .rt8-tip .ts { color: #8fd8c8; white-space: normal; margin-bottom: 4px; }
-.rt8-tip .tr { display: grid; grid-template-columns: 13px 1fr auto; column-gap: 6px; align-items: center; }
-.rt8-tip .tr .k7-t16 { white-space: normal; min-width: 0; } .rt8-tip .tr .k7-t16.v { white-space: nowrap; text-align: right; } .rt8-tip .tr .v { color: #fff4d0; } .rt8-tip .tr.no .v { color: #ffab90; } .rt8-tip .tr.ok .v { color: #9ae8a4; }
-.rt8-tip .tg { color: #c8c4ae; white-space: normal; margin-top: 4px; }
-.rt8-tip .th { margin-top: 6px; display: flex; flex-wrap: wrap; row-gap: 4px; }
 `;

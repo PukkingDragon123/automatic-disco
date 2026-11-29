@@ -42,7 +42,10 @@ export function layoutTree(id: LevelId): Layout {
   // ---------------------------------------------------------------- rows: each lane one row, two when it has a lower row
   const rowTop: number[] = [], laneRow0 = new Map<string, number>(), laneRows = new Map<string, number>(), bands: Band[] = [];
   let y = TOP;
-  for (const L of LANES) {
+  // lanes ordered by their first tier (a stable sort): the early lanes sit on top, so the opening view is the busy
+  // top-left of the tree rather than empty bands
+  const minCol = (id: string) => Math.min(...NODES.filter((n) => n.lane === id).map((n) => n.col), 99);
+  for (const L of [...LANES].sort((a, b) => minCol(a.id) - minCol(b.id))) {
     const nodes = NODES.filter((n) => n.lane === L.id); if (!nodes.length) continue;
     const rows = nodes.some((n) => (n.row ?? 0) >= 1) ? 2 : 1;
     const y0 = y; y += lv.lanePad;

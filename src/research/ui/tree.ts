@@ -69,8 +69,10 @@ export class SkillTree {
   private bw!: HTMLDivElement; private bwFr: Frame | null = null; private vp!: HTMLDivElement; private world!: HTMLDivElement; private bands!: HTMLDivElement; private cols!: HTMLDivElement;
   private svg!: SVGSVGElement; private headsEl!: HTMLDivElement; private headSh!: HTMLDivElement;
   private mm!: HTMLDivElement; private mmCv!: HTMLCanvasElement; private mmCap!: HTMLSpanElement; private vk!: HTMLDivElement; private vkCap!: HTMLSpanElement;
+  private hclip!: HTMLDivElement; private ro!: HTMLDivElement; private roIc!: HTMLDivElement; private roT!: HTMLSpanElement; private roB!: HTMLDivElement; private roSub!: HTMLSpanElement; private roS!: HTMLSpanElement; private roK!: HTMLDivElement; private roFor = '';
+  private savedLv = false; private lvAuto = false; private mctx: CanvasRenderingContext2D | null = null;
   private side!: Panel; private ds!: HTMLDivElement; private da!: HTMLDivElement; private heroView: ModelView | null = null; private sideFor = ''; private sideSig = '';
-  private foot!: HTMLDivElement; private tip!: Panel;
+  private foot!: HTMLDivElement;
   private cards = new Map<string, CardV>(); private heads = new Map<string, HeadV>(); private wires: WireV[] = [];
   private pan = { x: 0, y: 0 }; private panT = { x: 0, y: 0 }; private VW = 0; private VH = 0; private panSet = '';
   private drag: { x: number; y: number; px: number; py: number; moved: boolean; id: number; mm?: boolean } | null = null;
@@ -81,7 +83,7 @@ export class SkillTree {
     SkillTree.current = this; (window as unknown as { __tree?: SkillTree }).__tree = this;
     if (!document.getElementById('rt8-css')) { const s = document.createElement('style'); s.id = 'rt8-css'; s.textContent = TREE_CSS; document.head.append(s); }
     this.prevRes = mxRes();
-    try { const raw = localStorage.getItem(LS_LV), v = raw === null ? NaN : Number(raw); if (v === 0 || v === 1 || v === 2) this.lv = v as LevelId; } catch { /* private window */ }
+    try { const raw = localStorage.getItem(LS_LV), v = raw === null ? NaN : Number(raw); if (v === 0 || v === 1 || v === 2) { this.lv = v as LevelId; this.savedLv = true; } } catch { /* private window */ }
     this.L = layoutTree(this.lv);
     this.target = (this.g?.run?.flags?.['research.target'] as string | undefined) ?? null;
     if (this.target && !NODE[this.target]) this.target = null;
@@ -91,8 +93,6 @@ export class SkillTree {
     this.root.style.backgroundImage = `url(${bgT.url})`; this.root.style.backgroundSize = `${bgT.w * 2}px ${bgT.h * 2}px`;
     this.root.append(div('rt8-vig'));
     this.buildTop(); this.buildBoard(); this.buildSide(); this.buildFoot();
-    this.tip = panel({ tone: 'dark', head: 8, foot: 8, side: 6, lamps: [], hazard: false, glands: 0, vents: false, guards: false, cls: 'rt8-tip' });
-    this.root.append(this.tip.el);
     const wipe = div('rt8-wipe'); this.root.append(wipe);
     document.body.append(this.root);
     document.body.classList.add('menu7', 'rt8-on');
@@ -103,7 +103,8 @@ export class SkillTree {
     this.layout();
     this.sel = this.target ?? this.firstOpen();
     this.refreshAll();
-    this.centreOn(this.sel, true);
+    this.frameStart(true); this.ensureVisible(this.sel); this.clampPan(true);
+    this.readIdle();
     void bitReady().then(() => { this.layout(); this.refreshAll(); });
     // the reveal slides a shutter off to the right on the compositor (a clip-path wipe stalled half-way on a busy main thread)
     requestAnimationFrame(() => { this.root.classList.add('on'); const a = wipe.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(101%)' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }); a.onfinish = () => wipe.remove(); setTimeout(() => wipe.remove(), 1500); });
@@ -137,16 +138,16 @@ export class SkillTree {
       el.append(l1, rate); res.append(el);
       const fr = frame(el, (w, hh) => ({ w, h: hh, seed: 31 + k.length, tone: 'dark', depth: 4, cut: 4, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 6, y: 6, w: 40, h: hh - 12, back: true, lip: 2, cut: 3, screws: false }] }), { pad: 6 });
       this.kc.set(k, { el, val, rate, fr });
-      el.addEventListener('pointerenter', () => this.showTip(this.knowTip(k), el));
-      el.addEventListener('pointerleave', () => this.hideTip());
+      el.addEventListener('pointerenter', () => this.readKnow(k));
+      el.addEventListener('pointerleave', () => this.readIdle());
     }
     const tg = this.tgt = div('rt8-tgt'); this.tgtIc = div('ic'); tg.append(this.tgtIc);
     this.tgtLab = t16('TARGET', 'lab'); this.tgtNm = t16('', 'nm'); this.tgtV = t16(''); this.tgtBar = led(0, '#ffb02a', 96);
     tg.append(div('l1', this.tgtLab, this.tgtNm), div('l2', this.tgtV, this.tgtBar));
     frame(tg, (w, hh) => ({ w, h: hh, seed: 44, tone: 'dark', depth: 4, cut: 4, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 6, y: 6, w: 40, h: hh - 12, back: true, lip: 2, cut: 3, screws: false }], lamps: [{ x: w - 9, y: 9, r: 2.4, col: 'amber', on: true }] }), { pad: 6 });
     tg.addEventListener('click', () => { const id = this.target ?? this.firstOpen(); uiSfx('select', 0.6); this.select(id); this.centreOn(id); });
-    tg.addEventListener('pointerenter', () => { uiSfx('hover', 0.4); this.showTip(this.targetTip(), tg); });
-    tg.addEventListener('pointerleave', () => this.hideTip());
+    tg.addEventListener('pointerenter', () => { uiSfx('hover', 0.4); this.readNode(this.target ?? this.firstOpen(), this.target ? 'TARGET' : 'NEXT UP'); });
+    tg.addEventListener('pointerleave', () => this.readIdle());
     const close = div('rt8-close'); close.append(hudIco('close', 40)); const esc = t16('ESC', 'rt8-esc'); close.append(esc);
     close.title = 'Close (Esc or K)';
     close.addEventListener('click', () => this.close()); close.addEventListener('pointerenter', () => uiSfx('hover', 0.6));
@@ -170,16 +171,25 @@ export class SkillTree {
     for (const n of NODES) this.world.append(this.makeCard(n).el);
     this.headsEl = div('rt8-heads'); this.headSh = div('rt8-headsh');
     for (const L of LANES) if (NODES.some((n) => n.lane === L.id)) this.headsEl.append(this.makeHead(L.id).el);
-    vp.append(this.world, this.headsEl, this.headSh);
-    // minimap + view keys
-    this.mm = div('rt8-mm'); this.mmCv = document.createElement('canvas'); this.mmCap = t16('MAP', 'rt8-mmcap'); this.mm.append(this.mmCv, this.mmCap);
-    frame(this.mm, (w, h) => ({ w, h, seed: 52, tone: 'dark', depth: 5, cut: 5, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 8, y: 26, w: w - 16, h: h - 34, back: true, lip: 3, cut: 3, screws: false }], lamps: [{ x: w - 10, y: 12, r: 2.4, col: 'teal', on: true }] }), { pad: 6 });
+    // the pinned header column ends above the dock, so the dock never covers a card or a header
+    this.hclip = div('rt8-hclip'); this.hclip.append(this.headsEl);
+    // ONE DOCK in the header column's foot: the map with its view box, the view keys under it
+    this.mm = div('rt8-dock'); this.mmCv = document.createElement('canvas'); this.mmCap = t16('MAP', 'rt8-mmcap');
     this.vk = div('rt8-vk'); this.vkCap = t16('', 'cap');
-    const zin = pkey('+', () => this.setLevel(Math.min(2, this.lv + 1) as LevelId), { w: 34, h: 30, lamp: false, tone: 'steel' });
-    const zout = pkey('-', () => this.setLevel(Math.max(0, this.lv - 1) as LevelId), { w: 34, h: 30, lamp: false, tone: 'steel' });
-    const fit = pkey('FIT', () => this.fit(), { w: 52, h: 30, lamp: false, tone: 'steel' });
-    this.vk.append(this.vkCap, zout, zin, fit);
-    bw.append(vp, this.mm, this.vk);
+    const zin = pkey('+', () => this.setLevel(Math.min(2, this.lv + 1) as LevelId), { w: 32, h: 28, lamp: false, tone: 'steel' });
+    const zout = pkey('-', () => this.setLevel(Math.max(0, this.lv - 1) as LevelId), { w: 32, h: 28, lamp: false, tone: 'steel' });
+    const fit = pkey('FIT', () => this.fit(), { w: 50, h: 28, lamp: false, tone: 'steel' });
+    for (const [k, t] of [[zout, 'Less detail (-)'], [zin, 'More detail (+)'], [fit, 'Overview, framed on what you can learn next (F)']] as const) { k.addEventListener('pointerenter', () => this.readText(t, '')); k.addEventListener('pointerleave', () => this.readIdle()); }
+    this.vk.append(zout, zin, fit);
+    this.mm.append(this.mmCap, this.mmCv, this.vk);
+    frame(this.mm, (w, h) => ({ w, h, seed: 52, tone: 'dark', depth: 5, cut: 5, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 6, y: 24, w: w - 12, h: this.mmCv.offsetHeight + 8, back: true, lip: 3, cut: 3, screws: false }], lamps: [{ x: w - 10, y: 12, r: 2.4, col: 'teal', on: true }] }), { pad: 6 });
+    vp.append(this.world, this.hclip, this.headSh, this.mm);
+    this.mm.addEventListener('pointerdown', (e) => e.stopPropagation());
+    // the READOUT strip over the board: what is under the pointer (node, lane, bank, key), in two lines; it has its own
+    // room in the frame, so it never covers a card or a control
+    this.ro = div('rt8-ro'); this.roIc = div('rt8-ro-ic'); this.roT = t16('', 'rt8-ro-t'); this.roB = div('rt8-badge'); this.roSub = t16('', 'rt8-ro-sub'); this.roS = t16('', 'rt8-ro-s'); this.roK = div('rt8-ro-k');
+    this.ro.append(this.roIc, div('rt8-ro-l1', this.roT, this.roB, this.roSub), this.roS, this.roK);
+    bw.append(this.ro, vp);
     this.bwFr = frame(bw, (w, h) => ({ w, h, seed: 61, tone: 'gun', depth: 8, cut: 10, guards: true, wins: [{ x: 12, y: 12, w: w - 24, h: h - 24, back: true, lip: 5, cut: 6, lipTone: 'dark' }] }), { pad: 10 });
     // pan / zoom / pick
     vp.addEventListener('pointerdown', this.onDown);
@@ -205,9 +215,9 @@ export class SkillTree {
     el.append(ib, tx, bar, tags);
     const v: CardV = { n, el, ib, tx, nm, sw, chips, bar, lk: null, tags, view, fr: null, st: this.state(n.id), prog: 0, sig: '' };
     v.fr = frame(el, (w, h) => this.cardSpec(w, h, v.st), { pad: 6 });
-    el.addEventListener('pointerenter', () => { this.hover = n.id; view.hot(true); el.classList.add('hov'); uiSfx('hover', 0.45); this.focusWires(); this.showTip(this.nodeTip(n.id), el); });
+    el.addEventListener('pointerenter', () => { this.hover = n.id; view.hot(true); el.classList.add('hov'); uiSfx('hover', 0.45); this.focusWires(); this.readNode(n.id); });
     el.addEventListener('pointermove', (e) => view.point(e.clientX, e.clientY));
-    el.addEventListener('pointerleave', () => { if (this.hover === n.id) this.hover = null; view.hot(false); el.classList.remove('hov'); this.focusWires(); this.hideTip(); });
+    el.addEventListener('pointerleave', () => { if (this.hover === n.id) this.hover = null; view.hot(false); el.classList.remove('hov'); this.focusWires(); this.readIdle(); });
     this.cards.set(n.id, v);
     return v;
   }
@@ -229,8 +239,8 @@ export class SkillTree {
     el.append(strip, ic, tx);
     const hv: HeadV = { id, el, fr: null, ic, tx, hn, hc, bar };
     hv.fr = frame(el, (w, h) => ({ w, h, seed: 13, tone: 'gun', depth: 6, cut: 6, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 12, y: 12, w: [36, 44, 52][this.lv], h: [36, 44, 52][this.lv], back: true, lip: 3, cut: 3, screws: false }], bolts: [[w - 9, h - 9]] }), { pad: 6 });
-    el.addEventListener('pointerenter', () => { uiSfx('hover', 0.35); this.showTip(this.laneTip(id), el); });
-    el.addEventListener('pointerleave', () => this.hideTip());
+    el.addEventListener('pointerenter', () => { uiSfx('hover', 0.35); this.readLane(id); });
+    el.addEventListener('pointerleave', () => this.readIdle());
     el.addEventListener('click', () => { const n = NODES.filter((q) => q.lane === id).find((q) => this.state(q.id) === 'open') ?? NODES.filter((q) => q.lane === id).find((q) => this.state(q.id) !== 'owned') ?? NODES.find((q) => q.lane === id); if (n) { uiSfx('select', 0.6); this.select(n.id); this.centreOn(n.id); } });
     this.heads.set(id, hv);
     return hv;
@@ -263,14 +273,11 @@ export class SkillTree {
     const sideW = clamp(Math.round(LW * 0.27), 340, 440);
     const bwW = LW - M * 2 - sideW - gap;
     Object.assign(this.bw.style, { left: M + 'px', top: midY + 'px', width: bwW + 'px', height: midH + 'px' });
-    const vpI = 14; Object.assign(this.vp.style, { left: vpI + 'px', top: vpI + 'px', width: bwW - vpI * 2 + 'px', height: midH - vpI * 2 + 'px' });
-    this.VW = bwW - vpI * 2; this.VH = midH - vpI * 2;
-    // the minimap and the view keys sit in the board's lower right corner
-    const mmW = clamp(Math.round(this.VW * 0.24), 176, 260), mmH = Math.round(mmW * 0.62);
-    Object.assign(this.mm.style, { width: mmW + 'px', height: mmH + 'px', right: vpI + 10 + 'px', bottom: vpI + 10 + 'px' });
-    const R = (devicePixelRatio || 1) * this.Z, cw = mmW - 16, ch = mmH - 34;
-    this.mmCv.width = Math.round(cw * R); this.mmCv.height = Math.round(ch * R); Object.assign(this.mmCv.style, { left: '8px', top: '26px', width: cw + 'px', height: ch + 'px' });
-    Object.assign(this.vk.style, { right: vpI + 12 + 'px', bottom: vpI + mmH + 18 + 'px' });
+    const vpI = 14, roH = 46;
+    Object.assign(this.ro.style, { left: vpI + 'px', top: vpI + 'px', width: bwW - vpI * 2 + 'px', height: roH + 'px' });
+    Object.assign(this.vp.style, { left: vpI + 'px', top: vpI + roH + 4 + 'px', width: bwW - vpI * 2 + 'px', height: midH - vpI * 2 - roH - 4 + 'px' });
+    this.VW = bwW - vpI * 2; this.VH = midH - vpI * 2 - roH - 4;
+    if (!this.savedLv && !this.lvAuto) { this.lvAuto = true; this.lv = this.VW < 1100 ? 1 : 2; }
     const sp = this.side.el; Object.assign(sp.style, { left: LW - M - sideW + 'px', top: midY + 'px', width: sideW + 'px', height: midH + 'px' });
     Object.assign(this.foot.style, { left: M + 'px', top: footY + 'px', width: LW - M * 2 + 'px', height: footH + 'px' });
     this.layoutBoard();
@@ -280,7 +287,7 @@ export class SkillTree {
     const L = this.L = layoutTree(this.lv), lv = L.lv;
     this.root.classList.remove('lv0', 'lv1', 'lv2'); this.root.classList.add('lv' + this.lv);
     this.world.style.width = L.W + 'px'; this.world.style.height = L.H + 'px';
-    this.vkCap.textContent = ''; this.vkCap.append('VIEW '); const b = document.createElement('b'); b.textContent = lv.name; this.vkCap.append(b);
+    this.vkCap.textContent = lv.name;
     // lanes (bands across the world) and the tier numbers
     this.bands.textContent = '';
     L.bands.forEach((B, i) => {
@@ -315,6 +322,12 @@ export class SkillTree {
       Object.assign(h.tx.style, { left: 14 + ics + (this.lv === 0 ? 10 : 14) + 'px', right: '10px', top: '14px' });
     }
     this.headsEl.style.width = lv.headW + 'px'; this.headSh.style.left = lv.headW + 'px';
+    // the dock: as wide as the header column, at its foot; the header column is clipped above it
+    const dW = lv.headW - 12, R = (devicePixelRatio || 1) * this.Z, cw = dW - 16, ch = Math.round(cw * 0.58), dH = 24 + ch + 8 + 40;
+    this.mmCv.width = Math.round(cw * R); this.mmCv.height = Math.round(ch * R); Object.assign(this.mmCv.style, { left: '8px', top: '28px', width: cw + 'px', height: ch + 'px' });
+    Object.assign(this.mm.style, { left: '6px', bottom: '6px', width: dW + 'px', height: dH + 'px' });
+    Object.assign(this.vk.style, { left: '8px', right: '8px', bottom: '8px' });
+    Object.assign(this.hclip.style, { width: lv.headW + 'px', height: Math.max(60, this.VH - dH - 12) + 'px' });
     this.buildWires();
     this.clampPan(true);
     this.mmDirty = true;
@@ -427,7 +440,7 @@ export class SkillTree {
     if (this.tgtFor !== id) { this.tgtFor = id; this.tgtIc.textContent = ''; this.tgtIc.append(nodeIcon(n?.icon ?? 'gear', 36)); }
     const own = NODES.filter((q) => this.state(q.id) === 'owned').length;
     this.learnedV.textContent = `${own} / ${NODES.length} LEARNED`;
-    this.mmCap.textContent = `MAP · ${own}/${NODES.length} LEARNED`;
+    this.mmCap.textContent = `MAP · ${own}/${NODES.length}`;
   }
 
   // ================================================================ the node file
@@ -529,13 +542,13 @@ export class SkillTree {
     const word = st === 'owned' ? 'LEARNED' : st === 'open' ? 'LEARN  [ENTER]' : st === 'poor' ? `MISSING ${rs.filter((r) => !r.ok).length}` : 'LOCKED';
     const main = pkey(word, () => this.unlock(id), { w: aw, h: 40, tone: st === 'open' ? 'yellow' : st === 'owned' ? 'olive' : 'steel', lamp: st === 'owned' ? 'green' : st === 'open' ? 'amber' : 'red', sound: 'confirm' });
     if (st === 'owned') main.setOn(true); else if (st !== 'open') main.setDisabled(true);
-    main.addEventListener('pointerenter', () => this.showTip({ title: word, sub: st === 'open' ? 'Pays the costs and learns the node.' : st === 'owned' ? 'Already learned.' : 'Not yet: the crossed requirements above are missing.' }, main));
-    main.addEventListener('pointerleave', () => this.hideTip());
+    main.addEventListener('pointerenter', () => this.readText(word, st === 'open' ? 'Pays the costs and learns the node.' : st === 'owned' ? 'Already learned.' : 'Not yet: the crossed requirements above are missing.'));
+    main.addEventListener('pointerleave', () => this.readIdle());
     const tracked = this.target === id;
     const trk = pkey(tracked ? 'TRACKED' : 'TRACK', () => this.track(id), { w: 104, h: 40, tone: 'cream', lamp: 'teal', sound: 'toggle' });
     trk.setOn(tracked); if (st === 'owned') trk.setDisabled(true);
-    trk.addEventListener('pointerenter', () => this.showTip({ title: tracked ? 'TRACKED (P)' : 'TRACK (P)', sub: 'Show this node as the TARGET on the top bar, with what it still needs.' }, trk));
-    trk.addEventListener('pointerleave', () => this.hideTip());
+    trk.addEventListener('pointerenter', () => this.readText(tracked ? 'TRACKED (P)' : 'TRACK (P)', 'Show this node as the TARGET on the top bar, with what it still needs.'));
+    trk.addEventListener('pointerleave', () => this.readIdle());
     this.da.append(main, trk);
   }
   private statusFor(id: string, st: NodeState, rs: Req[]): Status {
@@ -553,58 +566,6 @@ export class SkillTree {
     return status('To learn it: ' + words.join('; ') + (miss.length > 3 ? `; and ${miss.length - 3} more.` : '.'), st === 'poor' ? 'warn' : 'bad');
   }
 
-  // ================================================================ tooltips
-  private showTip(c: { title: string; sub?: string; rows?: [boolean | null, string, string][]; grants?: string; hint?: [string, string][] } | null, at: HTMLElement) {
-    if (!c) return;
-    const b = this.tip.body; b.textContent = '';
-    b.append(t16(c.title, 'tt'));
-    const tt = b.lastChild as HTMLElement; tt.style.display = 'block';
-    if (c.sub) { const s = t16(c.sub, 'ts'); s.style.display = 'block'; b.append(s); }
-    for (const [ok, k, v] of c.rows ?? []) {
-      const r = div('tr ' + (ok === null ? '' : ok ? 'ok' : 'no'));
-      if (ok === null) r.append(document.createElement('i')); else { const ck = new Image(); ck.src = glyph(ok ? 'tick' : 'cross'); ck.width = ok ? 13 : 11; ck.height = 9; r.append(ck); }
-      r.append(t16(k), t16(v, 'v')); b.append(r);
-    }
-    if (c.grants) { const s = t16(c.grants, 'tg'); s.style.display = 'block'; b.append(s); }
-    if (c.hint?.length) { const h = div('th'); for (const [k, a] of c.hint) h.append(keyHint(k, a)); b.append(h); }
-    const el = this.tip.el; el.classList.add('on');
-    el.style.minHeight = ''; const h0 = el.offsetHeight; el.style.minHeight = Math.ceil(h0 / 24) * 24 + 'px';
-    // logical coordinates: beside the element, flipped to stay on screen
-    const rr = at.getBoundingClientRect(), k = this.root.getBoundingClientRect().width / this.LW || 1;
-    const x0 = rr.left / k, y0 = rr.top / k, w0 = rr.width / k, h1 = rr.height / k, W = el.offsetWidth, H = el.offsetHeight;
-    let x = x0 + w0 + 12, y = y0;
-    if (x + W > this.LW - 8) x = x0 - W - 12;
-    if (x < 8) { x = clamp(x0 + w0 / 2 - W / 2, 8, this.LW - W - 8); y = y0 + h1 + 10; if (y + H > this.LH - 8) y = y0 - H - 10; }
-    y = clamp(y, 8, this.LH - H - 8);
-    el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
-  }
-  private hideTip() { this.tip.el.classList.remove('on'); }
-  private nodeTip(id: string) {
-    const n = NODE[id], st = this.state(id), rs = this.reqs(id), lane = LANE[n.lane];
-    const rows: [boolean | null, string, string][] = st === 'owned' ? [] : rs.map((r) => { const q = reqRow(r, this.g); return [q.ok, q.label, q.value]; });
-    return {
-      title: n.name.toUpperCase(), sub: `${lane.name} lane · tier ${tierOf(n)} · ${STATE_WORD[st].toLowerCase()}`, rows,
-      grants: 'Opens: ' + n.grants.slice(0, 3).map(grantWords).join('; ') + (n.grants.length > 3 ? `; +${n.grants.length - 3} more` : ''),
-      hint: (st === 'open' ? [['CLICK', 'file'], ['DBL-CLICK', 'learn']] : [['CLICK', 'open its file']]) as [string, string][],
-    };
-  }
-  private knowTip(k: DataKind) {
-    const R = this.g?.research, have = Math.floor(R?.data?.[k] ?? 0), tot = Math.floor(R?.total?.[k] ?? have), r = knowRate(this.g)[k];
-    const need = NODES.filter((n) => this.state(n.id) !== 'owned' && (n.know?.[k] ?? 0) > 0).map((n) => n.know![k]!).sort((a, b) => a - b)[0];
-    return {
-      title: `${DATA_NAME[k]} KNOWLEDGE`, sub: `Gathered by scanning ${DATA_FROM[k]}. Learning a node spends it.`,
-      rows: [[null, 'In the bank', `${have} pts`], [null, 'Gathered in all', `${tot} pts`], [null, 'Last 5 minutes', r > 0 ? `+${(r * 5).toFixed(1)} pts` : 'none'], [null, 'Cheapest node wants', need ? `${need} pts` : '—']] as [boolean | null, string, string][],
-    };
-  }
-  private targetTip() {
-    const id = this.target ?? this.firstOpen(), n = NODE[id], rs = this.reqs(id);
-    return { title: (this.target ? 'TARGET: ' : 'NEXT UP: ') + n.name.toUpperCase(), sub: this.target ? 'The node you are tracking. Click to fly to it.' : 'The first node you can work toward. Track any node with P or TRACK.', rows: rs.map((r) => { const q = reqRow(r, this.g); return [q.ok, q.label, q.value] as [boolean, string, string]; }) };
-  }
-  private laneTip(id: string) {
-    const ns = NODES.filter((n) => n.lane === id), lane = LANE[id];
-    const by = (s: NodeState) => ns.filter((n) => this.state(n.id) === s).length;
-    return { title: `${lane.name} LANE`, sub: LANE_DESC[id] ?? '', rows: [[null, 'Learned', `${by('owned')} / ${ns.length}`], [null, 'Ready to learn', String(by('open'))], [null, 'Missing items', String(by('poor'))], [null, 'Locked', String(by('locked'))]] as [boolean | null, string, string][], hint: [['CLICK', 'go to its next node']] as [string, string][] };
-  }
 
   // ================================================================ selection, targets, zoom, pan
   select(id: string) { if (!NODE[id]) return; this.sel = id; this.focusWires(); this.paintSide(); this.mmDirty = true; }
@@ -632,7 +593,81 @@ export class SkillTree {
     this.paintHeads();
     this.world.animate([{ opacity: 0.35, filter: 'brightness(1.6)' }, { opacity: 1, filter: 'brightness(1)' }], { duration: 200, easing: 'ease-out' });
   }
-  private fit() { uiSfx('swishIn', 0.4); if (this.lv !== 0) this.setLevel(0); this.centreOn(this.sel ?? this.firstOpen()); }
+  private fit() { uiSfx('swishIn', 0.4); if (this.lv !== 0) this.setLevel(0); this.frameStart(); }
+  /** the frontier: what is learned and what can be worked toward next (every prerequisite learned) */
+  private frontierBox() {
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; const lv = this.L.lv;
+    for (const n of NODES) {
+      const st = this.state(n.id); if (!(st !== 'locked' || n.needs.every((r) => this.state(r) === 'owned'))) continue;
+      const p = this.L.nodes.get(n.id); if (!p) continue;
+      x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x + lv.cw); y1 = Math.max(y1, p.y + lv.ch);
+    }
+    return x0 > x1 ? { x0: 0, y0: 0, x1: 1, y1: 1 } : { x0, y0, x1, y1 };
+  }
+  /** open on the frontier: centred when it fits, else from its top-left corner (the busy start of the tree) */
+  private frameStart(now = false) {
+    const b = this.frontierBox(), lv = this.L.lv, hw = lv.headW, vw = this.VW - hw, vh = this.VH;
+    this.panT.x = b.x1 - b.x0 + 32 <= vw ? (b.x0 + b.x1) / 2 - (hw + vw / 2) : b.x0 - hw - Math.round(lv.gx / 2);
+    this.panT.y = b.y1 - b.y0 + 32 <= vh ? (b.y0 + b.y1) / 2 - vh / 2 : b.y0 - lv.lanePad - 12;
+    this.panT.x = this.snapX(this.panT.x);
+    this.clampPan(now);
+  }
+  private snapX(x: number) {
+    const lv = this.L.lv, hw = lv.headW, step = lv.cw + lv.gx;
+    const c = Math.max(0, Math.round((x + hw + lv.gx / 2 - this.L.X0) / step));
+    const v = this.L.X0 + c * step - hw - Math.round(lv.gx / 2);
+    return c === 0 && v < 0 ? 0 : v;
+  }
+
+  // ================================================================ the readout (what is under the pointer)
+  private textW(t: string) { const c = this.mctx ??= document.createElement('canvas').getContext('2d')!; c.font = "16px 'Alagard'"; return c.measureText(t).width; }
+  /** join parts with ' · ' while they fit the line (never clipped) */
+  private fitParts(parts: string[], room: number) {
+    let out = '';
+    for (const p of parts) { const n = out ? out + ' · ' + p : p; if (this.textW(n) > room) break; out = n; }
+    if (!out && parts[0]) { let t = parts[0]; while (t.length > 3 && this.textW(t + '...') > room) t = t.slice(0, -1); out = t + '...'; }
+    return out;
+  }
+  private read(icon: HTMLCanvasElement | null, title: string, badge: [string, string] | null, sub: string, parts: string[], keys: [string, string][] = []) {
+    this.roIc.textContent = ''; if (icon) this.roIc.append(icon);
+    this.roT.textContent = title;
+    this.roB.style.display = badge ? '' : 'none';
+    if (badge) { this.roB.textContent = ''; this.roB.style.setProperty('--sc', badge[1]); this.roB.append(document.createElement('i'), t16(badge[0])); }
+    this.roK.textContent = ''; for (const [k, a] of keys) this.roK.append(keyHint(k, a));
+    const W = this.ro.clientWidth - 52 - 14, room1 = W - (this.roK.offsetWidth + 16) - this.textW(title) - (badge ? this.textW(badge[0]) + 34 : 0) - 12;
+    this.roSub.textContent = sub && this.textW(sub) <= room1 ? sub : '';
+    this.roS.textContent = this.fitParts(parts, W);
+  }
+  private readText(title: string, line: string) { this.read(null, title, null, '', line ? [line] : []); }
+  private readIdle() {
+    if (this.hover) return;
+    this.read(hudIco('dish', 28), `${this.L.lv.name} VIEW`, null, '', ['Hover a node, a lane or a knowledge bank for a summary', 'click a node to open its file', 'drag to pan', 'wheel or + / - to zoom', 'F frames what you can learn next']);
+  }
+  private missWord(r: Req): string {
+    if (r.k === 'need') return `learn ${NODE[r.id]?.name ?? r.id}`;
+    if (r.k === 'quest') return `quest ${QUEST[r.id]?.title ?? r.id} (${r.n}/${r.of})`;
+    if (r.k === 'close') return `closeness with ${r.npc === 'guide' ? 'Teo' : r.npc.charAt(0).toUpperCase() + r.npc.slice(1)} ${r.have}/${r.need}`;
+    if (r.k === 'know') return `${r.need - r.have} more ${DATA_NAME[r.kind]} pts`;
+    return `${r.need - r.have} more ${itemName(r.id)}`;
+  }
+  private readNode(id: string, prefix = '') {
+    const n = NODE[id]; if (!n) return;
+    const st = this.state(id), rs = this.reqs(id), ok = rs.filter((r) => r.ok).length, lane = LANE[n.lane];
+    const opens = n.grants.map(grantWords);
+    const parts = st === 'owned' ? ['Learned', `opens ${opens[0]}`, ...opens.slice(1)]
+      : st === 'open' ? [`all ${rs.length} requirements met`, 'Enter or double-click learns it', `opens ${opens[0]}`, ...opens.slice(1)]
+        : [`${ok}/${rs.length} met`, ...rs.filter((r) => !r.ok).map((r, i) => (i ? '' : 'missing ') + this.missWord(r))];
+    this.read(nodeIcon(n.icon, 28), (prefix ? prefix + ': ' : '') + n.name.toUpperCase(), [STATE_WORD[st], STATE_COL[st]], `${lane.name} · TIER ${tierOf(n)}`, parts, st === 'open' ? [['CLICK', 'file'], ['DBL', 'learn']] : [['CLICK', 'file']]);
+  }
+  private readLane(id: string) {
+    const ns = NODES.filter((n) => n.lane === id), lane = LANE[id], by = (q: NodeState) => ns.filter((n) => this.state(n.id) === q).length;
+    this.read(nodeIcon(lane.icon, 28), `${lane.name} LANE`, [`${by('owned')}/${ns.length} LEARNED`, '#6ee07e'], `${by('open')} ready · ${by('poor')} missing items · ${by('locked')} locked`, [LANE_DESC[id] ?? ''], [['CLICK', 'its next node']]);
+  }
+  private readKnow(k: DataKind) {
+    const R = this.g?.research, have = Math.floor(R?.data?.[k] ?? 0), tot = Math.floor(R?.total?.[k] ?? have), r = knowRate(this.g)[k];
+    const need = NODES.filter((n) => this.state(n.id) !== 'owned' && (n.know?.[k] ?? 0) > 0).map((n) => n.know![k]!).sort((a, b) => a - b)[0];
+    this.read(icn(stepIcon(DATA_ICON[k]), 28), `${DATA_NAME[k]} KNOWLEDGE`, [`${have} PTS`, '#ffe39a'], r > 0 ? `+${(r * 5).toFixed(1)} pts in 5 min` : 'nothing new in 5 min', [`gathered by scanning ${DATA_FROM[k]}`, `${tot} pts gathered in all`, need ? `the cheapest node wants ${need}` : 'no node wants more', 'learning a node spends it']);
+  }
   private nearest(p: { x: number; y: number }) {
     let best: string | null = null, bd = 1e9;
     for (const [id, q] of this.L.nodes) { const d = (q.cx - p.x) ** 2 + (q.cy - p.y) ** 2; if (d < bd) { bd = d; best = id; } }
@@ -683,7 +718,7 @@ export class SkillTree {
   private onMove = (e: PointerEvent) => {
     const d = this.drag; if (!d || d.mm) return;
     const k = this.toLocal(e).k, dx = (e.clientX - d.x) / k, dy = (e.clientY - d.y) / k;
-    if (!d.moved && Math.abs(dx) + Math.abs(dy) > 5) { d.moved = true; this.vp.classList.add('drag'); this.hideTip(); try { this.vp.setPointerCapture(d.id); } catch { /* gone */ } }
+    if (!d.moved && Math.abs(dx) + Math.abs(dy) > 5) { d.moved = true; this.vp.classList.add('drag'); try { this.vp.setPointerCapture(d.id); } catch { /* gone */ } }
     if (d.moved) { this.panT.x = d.px - dx; this.panT.y = d.py - dy; this.clampPan(true); }
   };
   private onUp = (e: PointerEvent) => {
