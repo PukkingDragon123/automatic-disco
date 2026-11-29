@@ -36,7 +36,7 @@ export function installEmpire(game: Game): Empire | null {
     // the EMPIRE icons: beside the survey window and on the full map's rail
     const icons: FloatIcon[] = [];
     const open = (fi?: FloatIcon) => { const r = fi?.el.getBoundingClientRect(); for (const f of icons) f.setBadge(null); if (g.map7?.isOpen) g.map7.open(false); scr.open(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : undefined); };
-    const mk = () => { const fi: FloatIcon = floatIcon({ canvas: hudIcon('globe', 44, '', 'k7-model'), name: 'EMPIRE', nameSize: 16, sound: 'open', hint: 'O', onClick: () => open(fi) }); bindTip(fi.el, () => ({ title: 'EMPIRE', sub: `${e.d.settlements.length} settlement${e.d.settlements.length === 1 ? '' : 's'}`, desc: 'The planet map with your settlements, roads and rail, trade routes, the rival blocs\' ground, the empire\'s numbers and diplomacy.', hint: [['O', 'open']] })); icons.push(fi); return fi; };
+    const mk = () => { const fi: FloatIcon = floatIcon({ canvas: hudIcon('globe', 54, '', 'k7-model'), name: 'EMPIRE', nameSize: 16, sound: 'open', hint: 'O', onClick: () => open(fi) }); bindTip(fi.el, () => ({ title: 'EMPIRE', sub: `${e.d.settlements.length} settlement${e.d.settlements.length === 1 ? '' : 's'}`, desc: 'The planet map with your settlements, roads and rail, trade routes, the rival blocs\' ground, the empire\'s numbers and diplomacy.', hint: [['O', 'open']] })); icons.push(fi); return fi; };
     let tries = 0;
     const hook = () => {
       const mini = g.hud7?.mini?.el as HTMLElement | undefined, rail = g.map7?.el?.querySelector?.('.h7-map-rail') as HTMLElement | null;
@@ -70,7 +70,7 @@ function injectCSS() {
   if (css) return; css = true;
   const s = document.createElement('style');
   s.textContent = `
-.h7-mini .emp-mini-icon { position: absolute !important; left: -50px; top: 26px; z-index: 2; pointer-events: auto; }
+.h7-mini .emp-mini-icon { position: absolute !important; left: -58px; top: 22px; z-index: 2; pointer-events: auto; }
 .h7-map-rail .emp-rail-icon { pointer-events: auto; }
 `;
   document.head.append(s);

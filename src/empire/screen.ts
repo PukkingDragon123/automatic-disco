@@ -606,6 +606,20 @@ body.emp-on .h7-root, body.emp-on .hud { visibility: hidden; }
 .emp-log { display: grid; grid-template-columns: 64px 1fr; gap: 6px; align-items: start; }
 .emp-log-t { color: #d8a848; margin-top: 6px; }
 .emp-msg { margin-top: 6px; }
+/* POLISH v8: narrower screens (at 1280 the stats strip ran under REGION MAP / BACK and off the right edge, and the
+   selection card's four columns were crushed): the chips keep icon + number (tooltips name them), the side columns
+   narrow, the selection card stacks in two columns */
+@media (max-width: 1599px) {
+  .emp-tt { width: 236px; }
+  .emp-chip-l, .emp-chip-u { display: none; }
+  .emp-chip { gap: 4px; padding: 2px 0; }
+  .emp-chip .emp-chip-ic { width: 32px !important; height: 32px !important; }
+  .emp-ics { gap: 4px; }
+  .emp-ics .k7-fi { width: 84px; }
+  .emp-body { grid-template-columns: 300px minmax(0, 1fr) 380px; }
+  .emp-sc { grid-template-columns: auto minmax(0, 1fr); }
+}
+@media (max-width: 1299px) { .emp-hd .emp-tt .k7-t48 { font-size: 32px; line-height: 34px; } }
 `;
   document.head.append(s);
 }

@@ -60,7 +60,7 @@ export class MiniMap {
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = MINI; this.cv.className = 'h7-mini-cv';
     this.c = this.cv.getContext('2d')!; this.c.imageSmoothingEnabled = false;
     frame.append(this.cv);
-    this.mapIcon = floatIcon({ canvas: hudIcon('compass', 44, '', 'k7-model'), name: 'MAP', nameSize: 16, sound: 'open', hint: 'M', onClick: () => { const r = this.cv.getBoundingClientRect(); this.openFull({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); } });
+    this.mapIcon = floatIcon({ canvas: hudIcon('compass', 52, '', 'k7-model'), name: 'MAP', nameSize: 16, sound: 'open', hint: 'M', onClick: () => { const r = this.cv.getBoundingClientRect(); this.openFull({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); } });
     this.mapIcon.el.classList.add('h7-mini-icon');
     el.append(this.mapIcon.el);
     const at = (e: MouseEvent) => { const r = this.cv.getBoundingClientRect(), N = g.region?.N ?? 160; return { x: ((e.clientX - r.left) / r.width) * N, z: ((e.clientY - r.top) / r.height) * N }; };
@@ -305,7 +305,7 @@ function injectMapCSS() {
 .h7-mini { position: fixed; right: 12px; top: 12px; z-index: 35; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 .h7-mini-frame { position: relative; width: 276px; height: 276px; pointer-events: auto; }
 .h7-mini-cv { position: absolute; left: 10px; top: 10px; width: 256px; height: 256px; z-index: 1; cursor: crosshair; }
-.h7-mini-icon { position: absolute !important; left: -46px; bottom: -10px; z-index: 2; }
+.h7-mini-icon { position: absolute !important; left: -56px; bottom: -10px; z-index: 2; }
 .h7-map { position: fixed; inset: 0; z-index: 9300; display: none; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 50%, rgba(6,7,9,.6), rgba(6,7,9,.92)); }
 .h7-map.on { display: flex; gap: 22px; }
 .h7-map-leg { width: 336px; flex: none; align-self: center; }
