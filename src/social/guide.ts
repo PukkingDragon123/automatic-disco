@@ -56,6 +56,9 @@ export class Guide {
     const G = anyG(g), ground = (x: number, z: number) => G.world.surfaceY(Math.max(0, Math.min(G.region.N - 0.01, x)), Math.max(0, Math.min(G.region.N - 0.01, z)));
     this.camp = buildCamp(ground, at.x, at.z, at.yaw);
     G.world.scene.add(this.camp.root);
+    // MODELS v8: six years of living here: the camp's ground is cleared (nothing grows through the canvas or the fire)
+    const F = G.world.flora as { near?(x: number, z: number, r: number, fn: (i: number) => void): void; remove?(i: number): void } | undefined;
+    if (F?.near && F.remove) { const cut: number[] = []; F.near(at.x, at.z, 4.6, (i) => cut.push(i)); for (const i of cut) F.remove(i); }
     this.model = buildCrewModel(GUIDE_ID, { scale: 1 });
     this.model.rig.root.userData.guide = true;
     this.actor = new Actor(this.model.rig, ground, G.world.scene);
