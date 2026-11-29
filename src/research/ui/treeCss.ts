@@ -26,6 +26,11 @@ export const TREE_CSS = `
 .rt8-tgt .l2 { display: flex; gap: 8px; align-items: center; white-space: nowrap; }
 .rt8-tgt .l2 .k7-t16 { color: #b8b8a0; flex: none; }
 .rt8-tgt:hover .nm { color: #ffe39a; }
+/* narrow windows (1280): the target block gives the knowledge banks room */
+.rt8-top.narrow { gap: 12px; padding-left: 16px; }
+.rt8-top.narrow .rt8-tgt { flex: 0 1 236px; min-width: 190px; }
+.rt8-top.narrow .rt8-kc { padding-right: 6px; }
+.rt8-top.narrow .rt8-crumb .lv, .rt8-top.narrow .rt8-crumb .lvs { display: none; }
 .rt8-close { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; cursor: pointer; transition: transform .15s; }
 .rt8-close:hover { transform: translateY(-2px); filter: brightness(1.2); }
 .rt8-esc { color: #1a1408 !important; text-shadow: none !important; background: #d8ceb0; padding: 0 5px; line-height: 18px; margin-top: -2px; box-shadow: inset -1px -2px 0 #8a8068, inset 1px 1px 0 #fff4d8, 0 0 0 1px #0a0b0c, 1px 2px 0 #0a0b0c; }
@@ -118,7 +123,7 @@ svg.rt8-w { position: absolute; left: 0; top: 0; overflow: visible; pointer-even
 .rt8-head .hic { position: absolute; }
 .rt8-head .hx { position: absolute; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .rt8-head .hn { color: #fff4d0; overflow: hidden; text-overflow: ellipsis; }
-.rt8-head .hc { color: #b8b8a0; } .rt8-head .hc b { font-weight: normal; color: #f2c862; }
+.rt8-head .hc { color: #b8b8a0; white-space: normal; } .rt8-head .hc b { font-weight: normal; color: #f2c862; }
 .rt8-head .hs { position: absolute; top: 10px; bottom: 10px; left: 0; width: 4px; box-shadow: 0 0 0 1px #050607; }
 .rt8-headsh { position: absolute; top: 0; bottom: 0; z-index: 9; width: 16px; pointer-events: none; background: linear-gradient(90deg, rgba(0,0,0,.55), rgba(0,0,0,0)); }
 
@@ -165,6 +170,7 @@ svg.rt8-w { position: absolute; left: 0; top: 0; overflow: visible; pointer-even
 .rt8-kid .k7-t16 { color: #ece4c8; } .rt8-kid:hover .k7-t16 { color: #ffe39a; }
 .rt8-da { flex: none; display: flex; gap: 8px; align-items: center; padding-top: 10px; margin-top: 6px; box-shadow: 0 -2px 0 #060708, 0 -3px 0 rgba(150,160,150,.18); }
 .rt8-da .kkey { flex: none; }
+.rt8 .kkey.dis .kkey-t.k7-t16 { color: #d8d0b8; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000 !important; }
 
 /* ---------------------------------------------------------------- footer */
 .rt8-foot { position: absolute; z-index: 5; box-sizing: border-box; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; }

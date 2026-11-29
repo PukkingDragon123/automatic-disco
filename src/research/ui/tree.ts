@@ -68,7 +68,7 @@ export class SkillTree {
   private learnedV!: HTMLSpanElement;
   private bw!: HTMLDivElement; private bwFr: Frame | null = null; private vp!: HTMLDivElement; private world!: HTMLDivElement; private bands!: HTMLDivElement; private cols!: HTMLDivElement;
   private svg!: SVGSVGElement; private headsEl!: HTMLDivElement; private headSh!: HTMLDivElement;
-  private mm!: HTMLDivElement; private mmCv!: HTMLCanvasElement; private vk!: HTMLDivElement; private vkCap!: HTMLSpanElement;
+  private mm!: HTMLDivElement; private mmCv!: HTMLCanvasElement; private mmCap!: HTMLSpanElement; private vk!: HTMLDivElement; private vkCap!: HTMLSpanElement;
   private side!: Panel; private ds!: HTMLDivElement; private da!: HTMLDivElement; private heroView: ModelView | null = null; private sideFor = ''; private sideSig = '';
   private foot!: HTMLDivElement; private tip!: Panel;
   private cards = new Map<string, CardV>(); private heads = new Map<string, HeadV>(); private wires: WireV[] = [];
@@ -125,7 +125,8 @@ export class SkillTree {
     const top = this.topEl = div('rt8-top');
     const title = div('rt8-title');
     const h = t16('RESEARCH'); h.className = 'k7-t32';
-    const crumb = div('rt8-crumb', t16(String(this.g?.regionName ?? 'SETTLEMENT').toUpperCase()), t16('>', 'sep'), t16('RESEARCH', 'here'), t16('·', 'sep'), t16('', 'lv'));
+    this.learnedV = t16('', 'lv');
+    const crumb = div('rt8-crumb', t16(String(this.g?.regionName ?? 'SETTLEMENT').toUpperCase()), t16('>', 'sep'), t16('RESEARCH', 'here'), t16('·', 'sep lvs'), this.learnedV);
     title.append(h, crumb);
     const res = div('rt8-res');
     for (const k of DATA_KINDS) {
@@ -140,7 +141,6 @@ export class SkillTree {
     }
     const tg = this.tgt = div('rt8-tgt'); this.tgtIc = div('ic'); tg.append(this.tgtIc);
     this.tgtLab = t16('TARGET', 'lab'); this.tgtNm = t16('', 'nm'); this.tgtV = t16(''); this.tgtBar = led(0, '#ffb02a', 96);
-    this.learnedV = t16('');
     tg.append(div('l1', this.tgtLab, this.tgtNm), div('l2', this.tgtV, this.tgtBar));
     frame(tg, (w, hh) => ({ w, h: hh, seed: 44, tone: 'dark', depth: 4, cut: 4, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 6, y: 6, w: 40, h: hh - 12, back: true, lip: 2, cut: 3, screws: false }], lamps: [{ x: w - 9, y: 9, r: 2.4, col: 'amber', on: true }] }), { pad: 6 });
     tg.addEventListener('click', () => { const id = this.target ?? this.firstOpen(); uiSfx('select', 0.6); this.select(id); this.centreOn(id); });
@@ -171,7 +171,7 @@ export class SkillTree {
     for (const L of LANES) if (NODES.some((n) => n.lane === L.id)) this.headsEl.append(this.makeHead(L.id).el);
     vp.append(this.world, this.headsEl, this.headSh);
     // minimap + view keys
-    this.mm = div('rt8-mm'); this.mmCv = document.createElement('canvas'); this.mm.append(this.mmCv, t16('MAP', 'rt8-mmcap'));
+    this.mm = div('rt8-mm'); this.mmCv = document.createElement('canvas'); this.mmCap = t16('MAP', 'rt8-mmcap'); this.mm.append(this.mmCv, this.mmCap);
     frame(this.mm, (w, h) => ({ w, h, seed: 52, tone: 'dark', depth: 5, cut: 5, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 8, y: 26, w: w - 16, h: h - 34, back: true, lip: 3, cut: 3, screws: false }], lamps: [{ x: w - 10, y: 12, r: 2.4, col: 'teal', on: true }] }), { pad: 6 });
     this.vk = div('rt8-vk'); this.vkCap = t16('', 'cap');
     const zin = pkey('+', () => this.setLevel(Math.min(2, this.lv + 1) as LevelId), { w: 34, h: 30, lamp: false, tone: 'steel' });
@@ -186,7 +186,7 @@ export class SkillTree {
     vp.addEventListener('pointerup', this.onUp);
     vp.addEventListener('pointercancel', () => { this.drag = null; vp.classList.remove('drag'); });
     vp.addEventListener('wheel', this.onWheel, { passive: false });
-    vp.addEventListener('dblclick', (e) => { const id = this.cardAt(e.target); if (id) this.unlock(id); });
+    vp.addEventListener('dblclick', (e) => { const id = this.cardAt(document.elementFromPoint(e.clientX, e.clientY)); if (id) this.unlock(id); });
     this.mmCv.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.mmCv.setPointerCapture(e.pointerId); this.drag = { x: e.clientX, y: e.clientY, px: 0, py: 0, moved: true, id: e.pointerId, mm: true }; this.mmGo(e); });
     this.mmCv.addEventListener('pointermove', (e) => { if (this.drag?.mm) this.mmGo(e); });
     this.mmCv.addEventListener('pointerup', () => { this.drag = null; });
@@ -279,7 +279,6 @@ export class SkillTree {
     this.root.classList.remove('lv0', 'lv1', 'lv2'); this.root.classList.add('lv' + this.lv);
     this.world.style.width = L.W + 'px'; this.world.style.height = L.H + 'px';
     this.vkCap.textContent = ''; this.vkCap.append('VIEW '); const b = document.createElement('b'); b.textContent = lv.name; this.vkCap.append(b);
-    (this.topEl.querySelector('.rt8-crumb .lv') as HTMLElement).textContent = lv.name + ' VIEW';
     // lanes (bands across the world) and the tier numbers
     this.bands.textContent = '';
     L.bands.forEach((B, i) => {
@@ -311,8 +310,7 @@ export class SkillTree {
       Object.assign(h.el.style, { top: B.y0 + 6 + 'px', width: lv.headW - 12 + 'px', height: hh + 'px' });
       Object.assign(h.ic.style, { left: '14px', top: '14px', width: ics + 'px', height: ics + 'px' });
       (h.ic.firstChild as HTMLCanvasElement).style.width = (h.ic.firstChild as HTMLCanvasElement).style.height = ics + 'px';
-      if (this.lv === 0) Object.assign(h.tx.style, { left: '14px', right: '10px', top: 14 + ics + 8 + 'px' });
-      else Object.assign(h.tx.style, { left: 14 + ics + 14 + 'px', right: '12px', top: '14px' });
+      Object.assign(h.tx.style, { left: 14 + ics + (this.lv === 0 ? 10 : 14) + 'px', right: '10px', top: '14px' });
     }
     this.headsEl.style.width = lv.headW + 'px'; this.headSh.style.left = lv.headW + 'px';
     this.buildWires();
@@ -426,7 +424,8 @@ export class SkillTree {
     setLed(this.tgtBar, progressOf(rs, st), st === 'owned' ? '#5ce070' : st === 'open' ? '#ffb02a' : '#e8a050');
     if (this.tgtFor !== id) { this.tgtFor = id; this.tgtIc.textContent = ''; this.tgtIc.append(nodeIcon(n?.icon ?? 'gear', 36)); }
     const own = NODES.filter((q) => this.state(q.id) === 'owned').length;
-    this.learnedV.textContent = `${own}/${NODES.length}`;
+    this.learnedV.textContent = `${own} / ${NODES.length} LEARNED`;
+    this.mmCap.textContent = `MAP · ${own}/${NODES.length} LEARNED`;
   }
 
   // ================================================================ the node file
@@ -484,8 +483,9 @@ export class SkillTree {
         ds.append(e);
       }
     } else if (st === 'owned') {
-      const when = (this.U?.history as { id: string; t: number }[] | undefined)?.find((h) => h.id === id);
-      ds.append(status(when ? `Learned on day ${Math.floor(when.t / 600) + 1}. Everything below is open.` : 'Learned. Everything below is open.', 'ok').el);
+      const when = (this.U?.history as { id: string; t: number }[] | undefined)?.find((h) => h.id === id), now = this.g?.world?.time;
+      const ago = when && typeof now === 'number' ? Math.max(0, Math.round((now - when.t) / 60)) : null;
+      ds.append(status(ago !== null && when!.t > 0 ? `Learned ${ago < 1 ? 'just now' : ago + ' min ago'} (game time). Everything below is open.` : 'Learned. Everything below is open.', 'ok').el);
     }
     // WHAT IT OPENS, with thumbnails
     ds.append(section('WHAT IT OPENS', String(n.grants.length)));
@@ -659,14 +659,13 @@ export class SkillTree {
   private onDown = (e: PointerEvent) => {
     if (e.button === 2) { const id = this.cardAt(e.target); if (id) this.track(id); return; }
     if (e.button !== 0) return;
-    this.vp.setPointerCapture(e.pointerId);
     this.drag = { x: e.clientX, y: e.clientY, px: this.panT.x, py: this.panT.y, moved: false, id: e.pointerId };
     const id = this.cardAt(e.target); if (id) this.cards.get(id)?.view.press(0.6);
   };
   private onMove = (e: PointerEvent) => {
     const d = this.drag; if (!d || d.mm) return;
     const k = this.toLocal(e).k, dx = (e.clientX - d.x) / k, dy = (e.clientY - d.y) / k;
-    if (!d.moved && Math.abs(dx) + Math.abs(dy) > 5) { d.moved = true; this.vp.classList.add('drag'); this.hideTip(); }
+    if (!d.moved && Math.abs(dx) + Math.abs(dy) > 5) { d.moved = true; this.vp.classList.add('drag'); this.hideTip(); try { this.vp.setPointerCapture(d.id); } catch { /* gone */ } }
     if (d.moved) { this.panT.x = d.px - dx; this.panT.y = d.py - dy; this.clampPan(true); }
   };
   private onUp = (e: PointerEvent) => {
@@ -683,9 +682,7 @@ export class SkillTree {
     this.setLevel(l, wp);
   };
   private mmGo(e: PointerEvent) {
-    const r = this.mmCv.getBoundingClientRect(), L = this.L, s = this.mmScale();
-    const cw = r.width, ch = r.height, ox = (cw - L.W * s * (cw / (this.mmCv.width / ((devicePixelRatio || 1) * this.Z)))) / 2;
-    void ox; void ch;
+    const r = this.mmCv.getBoundingClientRect(), s = this.mmScale();
     const k = r.width / (this.mmCv.width / ((devicePixelRatio || 1) * this.Z));
     const lx = (e.clientX - r.left) / k, ly = (e.clientY - r.top) / k, m = this.mmOff();
     const wx = (lx - m.x) / s, wy = (ly - m.y) / s;
@@ -774,7 +771,7 @@ export class SkillTree {
     this.blinkT -= dt;
     if (this.blinkT <= 0) {
       this.blinkT = 0.55; this.blink = !this.blink;
-      for (const v of this.cards.values()) if (v.st === 'open') v.fr?.lamp(0, this.blink);
+      if (this.lv) for (const v of this.cards.values()) if (v.st === 'open') v.fr?.lamp(0, this.blink);
       this.topFr?.lamp(1, this.blink && NODES.some((n) => this.state(n.id) === 'open'));
       this.mmDirty = true;
     }

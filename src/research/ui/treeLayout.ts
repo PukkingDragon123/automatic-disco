@@ -72,8 +72,10 @@ export function layoutTree(id: LevelId): Layout {
   for (const e of raw) { (outs.get(e.f.n.id) ?? outs.set(e.f.n.id, []).get(e.f.n.id)!).push(e); (ins.get(e.t.n.id) ?? ins.set(e.t.n.id, []).get(e.t.n.id)!).push(e); }
   const portY = new Map<object, { ys: number; yt: number }>();
   for (const e of raw) portY.set(e, { ys: 0, yt: 0 });
-  for (const [, list] of outs) { list.sort((a, b) => a.t.cy - b.t.cy || a.t.cx - b.t.cx); list.forEach((e, i) => { portY.get(e)!.ys = Math.round(e.f.cy + (i - (list.length - 1) / 2) * lv.port); }); }
-  for (const [, list] of ins) { list.sort((a, b) => a.f.cy - b.f.cy || a.f.cx - b.f.cx); list.forEach((e, i) => { portY.get(e)!.yt = Math.round(e.t.cy + (i - (list.length - 1) / 2) * lv.port); }); }
+  // out ports sit on the half-step lattice and in ports on the whole steps, so a wire leaving one card can never share
+  // a line with a wire entering the next card on the same row
+  for (const [, list] of outs) { list.sort((a, b) => a.t.cy - b.t.cy || a.t.cx - b.t.cx); list.forEach((e, i) => { portY.get(e)!.ys = Math.round(e.f.cy + (i - Math.floor(list.length / 2) + 0.5) * lv.port); }); }
+  for (const [, list] of ins) { list.sort((a, b) => a.f.cy - b.f.cy || a.f.cx - b.f.cx); list.forEach((e, i) => { portY.get(e)!.yt = Math.round(e.t.cy + (i - Math.floor(list.length / 2)) * lv.port); }); }
   const rowFree = (gr: number, c0: number, c1: number) => { for (let c = c0; c <= c1; c++) if (occ.has(gr + ':' + c)) return false; return true; };
   // channels: chanY(k) is the middle of the gap above global row k (k = rows: below the last row)
   const chanY = (k: number) => {
