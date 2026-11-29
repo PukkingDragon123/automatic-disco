@@ -72,7 +72,9 @@ type R3 = [number, number, number];
 interface LodSet { big: R3; small: R3; gnd: number; gfl: [number, number]; keep: number; fringe: boolean }
 const LODS: Record<Quality, LodSet> = {
   high: { big: [26, 62, 150], small: [18, 44, 128], gnd: 44, gfl: [30, 110], keep: 1, fringe: true },
-  medium: { big: [14, 34, 132], small: [11, 26, 122], gnd: 26, gfl: [18, 90], keep: 1, fringe: false },
+  // medium (POLISH v8): the far switch pulled in (still past everything the default zoom shows, ~62 m; only the most
+  // zoomed-out view reaches it), small plants and herbs sooner (they are a few pixels there)
+  medium: { big: [14, 34, 112], small: [11, 26, 92], gnd: 26, gfl: [18, 72], keep: 1, fringe: false },
   low: { big: [9, 9, 120], small: [8, 8, 105], gnd: 12, gfl: [9, 70], keep: 2, fringe: false },
 };
 /** plants shorter than this use the small LOD ranges */
