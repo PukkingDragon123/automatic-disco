@@ -10,6 +10,16 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 const sig = (g: THREE.BufferGeometry) => Object.keys(g.attributes).sort().map((k) => k + (g.attributes[k] as THREE.BufferAttribute).itemSize + ((g.attributes[k] as THREE.BufferAttribute).normalized ? 'n' : '')).join(',') + (g.index ? '|i' : '|n');
 
+/** materials that would draw the same (loaders clone one material per part: the pod's lowpix hull has ~100 equal
+ *  Lamberts over one atlas) share a key; shader materials and anything unusual only match themselves */
+function matSig(mat: THREE.Material): string {
+  const m = mat as THREE.Material & { map?: THREE.Texture | null; color?: THREE.Color; emissive?: THREE.Color; flatShading?: boolean; vertexColors?: boolean; __gbFlag?: { value: number }; __area?: unknown; __aGloss?: unknown };
+  if ((mat as THREE.ShaderMaterial).isShaderMaterial || !(mat.type === 'MeshLambertMaterial' || mat.type === 'MeshBasicMaterial' || mat.type === 'MeshPhongMaterial' || mat.type === 'MeshStandardMaterial')) return mat.uuid;
+  if (m.__area || m.__aGloss || (mat.clippingPlanes?.length ?? 0) > 0) return mat.uuid;
+  return [mat.type, m.map?.uuid ?? '-', m.color?.getHexString() ?? '-', m.emissive?.getHexString() ?? '-', mat.side, mat.transparent, mat.alphaTest, mat.opacity, m.vertexColors, m.flatShading, mat.depthWrite, mat.depthTest, m.__gbFlag?.value ?? 'x',
+    (mat as THREE.MeshStandardMaterial).roughness ?? '', (mat as THREE.MeshStandardMaterial).metalness ?? '', (mat as THREE.MeshStandardMaterial).bumpMap?.uuid ?? '', (mat as THREE.MeshStandardMaterial).normalMap?.uuid ?? '', (mat as THREE.MeshPhongMaterial).shininess ?? ''].join('|');
+}
+
 export function mergeStatic(root: THREE.Object3D, o: { keep?: (obj: THREE.Object3D) => boolean; name?: string } = {}): number {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert();
@@ -22,7 +32,7 @@ export function mergeStatic(root: THREE.Object3D, o: { keep?: (obj: THREE.Object
       && !m.geometry.morphAttributes?.position && !Object.keys(m.userData).length && m.geometry.attributes.position && !(m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry
       && !m.customDepthMaterial && !m.customDistanceMaterial && m.onBeforeRender === THREE.Object3D.prototype.onBeforeRender /* no per-mesh hooks */
       && new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld).determinant() > 0 /* mirrored parts keep their own winding */) {
-      const key = (m.material as THREE.Material).uuid + '|' + sig(m.geometry) + '|' + m.renderOrder;
+      const key = matSig(m.material as THREE.Material) + '|' + sig(m.geometry) + '|' + m.renderOrder;
       let l = groups.get(key); if (!l) groups.set(key, (l = [])); l.push(m);
     }
     for (const ch of obj.children.slice()) visit(ch);

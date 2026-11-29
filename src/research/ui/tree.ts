@@ -288,7 +288,8 @@ export class SkillTree {
     for (const gr of n.grants.slice(0, 6)) line('- ' + grantWords(gr), ink);
   }
   private paintKey(id: string) {
-    const st = this.state(id), W = 200, H = 46;
+    // as wide as the card allows (a fixed 200 ran off the card and the screen at 1280 px)
+    const st = this.state(id), W = Math.max(140, Math.min(200, this.cardCv.width - 36)), H = 46;
     const p = new Px(W, H);
     // the key's well, then the cap (raised orange when open, flat grey when not, green when owned)
     p.rect(0, 4, W, H - 4, INK);

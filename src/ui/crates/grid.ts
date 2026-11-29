@@ -61,7 +61,7 @@ class InvWindow {
     const r = (this.root = document.createElement('div'));
     r.className = 'inv-win pop';
     r.innerHTML = `
-      <div class="inv-head"><canvas class="plate" width="16" height="16"></canvas><div class="lab inv-t"></div><div class="inv-pri" title="Priority"></div>
+      <div class="inv-head"><canvas class="plate" width="16" height="16"></canvas><div class="lab inv-t k7-t16"></div><div class="inv-pri" title="Priority"></div>
         <img class="inv-ctl gear" title="Settings"><img class="inv-ctl x" title="Close (Esc)"></div>
       <div class="inv-ctrls"><div class="inv-bar srt"></div><div class="inv-bar chips"></div><div class="inv-search"><input type="text" spellcheck="false" placeholder="find"></div></div>
       <div class="inv-grid"></div>
