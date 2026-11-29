@@ -65,6 +65,7 @@ const CSS = `
 .pod7 .p7-joy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); zoom: var(--h8z, 1); pointer-events: auto; }
 .pod7 .p7-out { position: absolute; left: 12px; top: 12px; zoom: var(--h8z, 1); pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 12px; }
 body.pod7-on .qt7 { top: 150px; }
+body.pod7-on { --sub7-y: 224px; }
 `;
 interface Piece { p: Placed; obj: THREE.Group; def: DecorDef; sims?: (Cloth | Cluster)[]; hidden?: THREE.Object3D[]; col?: Col | null; box?: THREE.Box3 | null }
 /** a piece's solid parts (not its cloth or soft parts) as a box in its own frame (null until its models arrive) */

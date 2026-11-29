@@ -323,7 +323,7 @@ body.bp-view-normal .bp-card { background: #3a3f45 var(--bp-gun) repeat; backgro
 body.bp-view-normal .bp-card .bc-desc { color: #dcd8c6; }
 body.bp-view-normal .bp-card .bc-facts, body.bp-view-normal .bp-card .bc-keys { color: #b4bcb0; }
 /* the catalogue folded down to its title band */
-.bk-fold { position: absolute; right: 64px; top: 6px; z-index: 3; }
+.bk > .kkey.bk-fold { position: absolute; right: 64px; top: 6px; z-index: 3; } /* (beats the kit's .kkey position: relative, injected after this sheet: it sat in the flow, off the panel's corner) */
 .bk.on.fold { transform: translateY(calc(100% - 46px)); transition: transform .4s cubic-bezier(.3,.9,.4,1.1); }
 .bk.on:not(.fold) { transition: transform .45s cubic-bezier(.2,.9,.3,1.12); }
 
