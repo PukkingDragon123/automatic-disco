@@ -228,7 +228,7 @@ export class SkillTree {
     const strip = div('hs'); strip.style.background = '#' + lane.col.toString(16).padStart(6, '0');
     el.append(strip, ic, tx);
     const hv: HeadV = { id, el, fr: null, ic, tx, hn, hc, bar };
-    hv.fr = frame(el, (w, h) => ({ w, h, seed: 13, tone: 'gun', depth: 6, cut: 6, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 12, y: 12, w: this.lv === 0 ? 36 : 52, h: this.lv === 0 ? 36 : 52, back: true, lip: 3, cut: 3, screws: false }], bolts: [[w - 9, h - 9]] }), { pad: 6 });
+    hv.fr = frame(el, (w, h) => ({ w, h, seed: 13, tone: 'gun', depth: 6, cut: 6, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 12, y: 12, w: [36, 44, 52][this.lv], h: [36, 44, 52][this.lv], back: true, lip: 3, cut: 3, screws: false }], bolts: [[w - 9, h - 9]] }), { pad: 6 });
     el.addEventListener('pointerenter', () => { uiSfx('hover', 0.35); this.showTip(this.laneTip(id), el); });
     el.addEventListener('pointerleave', () => this.hideTip());
     el.addEventListener('click', () => { const n = NODES.filter((q) => q.lane === id).find((q) => this.state(q.id) === 'open') ?? NODES.filter((q) => q.lane === id).find((q) => this.state(q.id) !== 'owned') ?? NODES.find((q) => q.lane === id); if (n) { uiSfx('select', 0.6); this.select(n.id); this.centreOn(n.id); } });
@@ -308,7 +308,7 @@ export class SkillTree {
     // pinned lane headers
     for (const B of L.bands) {
       const h = this.heads.get(B.id); if (!h) continue;
-      const hh = B.y1 - B.y0 - 12, ics = this.lv === 0 ? 32 : 48;
+      const hh = B.y1 - B.y0 - 12, ics = this.lv === 2 ? 48 : this.lv === 1 ? 40 : 32;
       Object.assign(h.el.style, { top: B.y0 + 6 + 'px', width: lv.headW - 12 + 'px', height: hh + 'px' });
       Object.assign(h.ic.style, { left: '14px', top: '14px', width: ics + 'px', height: ics + 'px' });
       (h.ic.firstChild as HTMLCanvasElement).style.width = (h.ic.firstChild as HTMLCanvasElement).style.height = ics + 'px';

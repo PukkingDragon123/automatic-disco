@@ -14,7 +14,7 @@ export const TREE_CSS = `
 .rt8-crumb { display: flex; gap: 8px; align-items: center; }
 .rt8-crumb .k7-t16 { color: #b8b8a0; } .rt8-crumb .here { color: #f2c862; } .rt8-crumb .sep { color: #6a6a5a; }
 .rt8-res { display: flex; gap: 8px; flex: 1 1 auto; min-width: 0; }
-.rt8-kc { position: relative; flex: 1 1 0; min-width: 0; max-width: 200px; height: 52px; box-sizing: border-box; padding: 6px 10px 6px 54px; display: flex; flex-direction: column; justify-content: center; cursor: help; }
+.rt8-kc { position: relative; flex: 1 1 0; min-width: 0; max-width: 248px; height: 52px; box-sizing: border-box; padding: 6px 10px 6px 54px; display: flex; flex-direction: column; justify-content: center; cursor: help; }
 .rt8-kc > .ic { position: absolute; left: 8px; top: 8px; width: 36px; height: 36px; }
 .rt8-kc .l1 { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; overflow: hidden; }
 .rt8-kc .lab { color: #d8a848; } .rt8-kc .val { color: #fff4d0; } .rt8-kc .unit { color: #9aa294; }
@@ -185,7 +185,7 @@ svg.rt8-w { position: absolute; left: 0; top: 0; overflow: visible; pointer-even
 .rt8-tip.on { display: block; }
 .rt8-tip .tt { color: #ffe39a; white-space: normal; } .rt8-tip .ts { color: #8fd8c8; white-space: normal; margin-bottom: 4px; }
 .rt8-tip .tr { display: grid; grid-template-columns: 13px 1fr auto; column-gap: 6px; align-items: center; }
-.rt8-tip .tr .k7-t16 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .rt8-tip .tr .v { color: #fff4d0; } .rt8-tip .tr.no .v { color: #ffab90; } .rt8-tip .tr.ok .v { color: #9ae8a4; }
+.rt8-tip .tr .k7-t16 { white-space: normal; min-width: 0; } .rt8-tip .tr .k7-t16.v { white-space: nowrap; text-align: right; } .rt8-tip .tr .v { color: #fff4d0; } .rt8-tip .tr.no .v { color: #ffab90; } .rt8-tip .tr.ok .v { color: #9ae8a4; }
 .rt8-tip .tg { color: #c8c4ae; white-space: normal; margin-top: 4px; }
 .rt8-tip .th { margin-top: 6px; display: flex; flex-wrap: wrap; row-gap: 4px; }
 `;
