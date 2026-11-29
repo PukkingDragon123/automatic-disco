@@ -16,6 +16,7 @@ import { housing, shoot, disposeTree, sheet, socketPart, keyPart, keyLayout, KEY
 import { bitText, bitMeasure, bitReady } from './bitfont';
 import { uiSfx, type UiSfx } from './sound';
 import { Counter } from './juice';
+import { settings } from '../../settings';
 
 // ------------------------------------------------------------------ the frame hook
 const HCACHE = new Map<string, HTMLCanvasElement>();
@@ -195,6 +196,9 @@ function tipPanel() {
 }
 /** show the tooltip by a screen point (or under / beside an element) */
 export function showTip(c: TipContent, at: { x: number; y: number } | Element) {
+  // the player's tooltip detail (settings.tips: 0 off, 1 brief, 2 full; MENU v8)
+  if (settings.tips === 0) return;
+  if (settings.tips === 1) c = { title: c.title, sub: c.sub, status: c.status };
   const p = tipPanel(), b = p.body; b.textContent = '';
   const h = document.createElement('div'); h.className = 'k7-t16 kp-tip-t'; h.textContent = c.title; b.append(h);
   if (c.sub) b.append(para(c.sub, { cls: 'kp-tip-sub' }));

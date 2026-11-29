@@ -232,7 +232,7 @@ function pickVoice(v: VoiceSpec): SpeechSynthesisVoice | null {
 /** say a line in a character's voice: Web Speech when the browser has voices (the line before is cut off), else the
  *  murmur. Returns the expected length in seconds (0 when silent). */
 export function cspeak(text: string, v: VoiceSpec, murmur = true, radio = false): number {
-  const vol = settings.master * settings.sfx;
+  const vol = settings.master * settings.sfx * (settings.voice ?? 1);
   if (!(vol > 0.01)) return 0;
   const clean = text.replace(/["“”]/g, '').replace(/\.\.\./g, ', ');
   if (speech.on && synth && synthVoices.length) {

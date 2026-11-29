@@ -13,7 +13,8 @@ import { transition } from '../kit/transitions';
 import { onFrame, Spring, pop } from '../kit/juice';
 import { installKitStyle } from '../kit/style';
 import { paintTerrain, paintFog, type Landmark } from './mapPaint';
-import { markGlyph, compassGlyph, type MarkKind } from './glyphs';
+import { type MarkKind } from './glyphs';
+import { hudIcon, hudIconBitmap } from './icons3d';
 import * as THREE from 'three';
 import { panel, kv, keyHint, showTip, hideTip, type Panel, type Kv } from '../kit/panel';
 import { bitText } from '../kit/bitfont';
@@ -27,7 +28,8 @@ const KIND_INFO: Partial<Record<MarkKind, [string, string]>> = {
 };
 
 type G = Game & Record<string, any>;
-const MINI = 128, MK = MINI / 160;
+/** the survey window paints at its full screen size (256 px; it was 128 art px shown 2x) */
+const MINI = 256, MK = MINI / 160;
 
 /** the shared picture of what is on the map right now (units, buildings, rivals), in world metres */
 interface Dot { x: number; z: number; kind: MarkKind; name: string; key: string; col?: number }
@@ -58,7 +60,7 @@ export class MiniMap {
     this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = MINI; this.cv.className = 'h7-mini-cv';
     this.c = this.cv.getContext('2d')!; this.c.imageSmoothingEnabled = false;
     frame.append(this.cv);
-    this.mapIcon = floatIcon({ canvas: pxCanvas(compassGlyph(), 2), name: 'MAP', nameSize: 16, sound: 'open', hint: 'M', onClick: () => { const r = this.cv.getBoundingClientRect(); this.openFull({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); } });
+    this.mapIcon = floatIcon({ canvas: hudIcon('compass', 44, '', 'k7-model'), name: 'MAP', nameSize: 16, sound: 'open', hint: 'M', onClick: () => { const r = this.cv.getBoundingClientRect(); this.openFull({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); } });
     this.mapIcon.el.classList.add('h7-mini-icon');
     el.append(this.mapIcon.el);
     const at = (e: MouseEvent) => { const r = this.cv.getBoundingClientRect(), N = g.region?.N ?? 160; return { x: ((e.clientX - r.left) / r.width) * N, z: ((e.clientY - r.top) / r.height) * N }; };
@@ -78,18 +80,18 @@ export class MiniMap {
     const k = MINI / R.N;
     // the control ring: a dashed red circle
     const col = g.colony;
-    if (col?.pod) ring(c, col.pod.x * k, col.pod.z * k, (col.controlRadius ?? 30) * k, P.ruby[4]);
+    if (col?.pod) ring(c, col.pod.x * k, col.pod.z * k, (col.controlRadius ?? 30) * k, P.ruby[4], 2);
     // seams
     const sn = g.vision?.seen, NN = R.N;
-    for (const d of R.deposits) if (!d.hidden && d.amount > 0 && (!sn || sn[Math.floor(d.z) * NN + Math.floor(d.x)])) { const x = Math.round(d.x * k), y = Math.round(d.z * k); c.fillStyle = hex(INK); c.fillRect(x - 1, y - 1, 3, 3); c.fillStyle = hex(d.kind === 'crystal' ? P.glowTeal[3] : P.copper[5]); c.fillRect(x, y, 1, 1); }
+    for (const d of R.deposits) if (!d.hidden && d.amount > 0 && (!sn || sn[Math.floor(d.z) * NN + Math.floor(d.x)])) { const x = Math.round(d.x * k), y = Math.round(d.z * k); c.fillStyle = hex(INK); c.fillRect(x - 2, y - 2, 5, 5); c.fillStyle = hex(d.kind === 'crystal' ? P.glowTeal[3] : P.copper[5]); c.fillRect(x - 1, y - 1, 3, 3); }
     for (const d of dotsOf(g)) {
       const x = Math.round(d.x * k), y = Math.round(d.z * k);
-      if (d.kind === 'pod') { const gl = markGlyph('pod', 1); c.drawImage(gl.canvas(), x - (gl.w >> 1), y - (gl.h >> 1)); continue; }
+      if (d.kind === 'pod') { const gl = hudIconBitmap('pod', 26); if (gl) c.drawImage(gl, x - 13, y - 15); continue; }
       const cc = d.kind === 'beast' ? P.coral[5] : d.kind === 'rival' ? P.ruby[5] : d.kind === 'worker' ? P.sapphire[5] : d.kind === 'drone' ? P.ochre[6] : P.bone[5];
-      c.fillStyle = hex(INK); c.fillRect(x - 1, y - 1, 3, 3); c.fillStyle = hex(cc); c.fillRect(x, y, 1 + (d.kind === 'building' ? 1 : 0), 1 + (d.kind === 'building' ? 1 : 0));
+      const b = d.kind === 'building' ? 1 : 0; c.fillStyle = hex(INK); c.fillRect(x - 2, y - 2, 5 + b * 2, 5 + b * 2); c.fillStyle = hex(cc); c.fillRect(x - 1, y - 1, 3 + b * 2, 3 + b * 2);
     }
     // the camera's view
-    const q = viewQuad(g); if (q) { c.strokeStyle = hex(P.snow[5]); c.lineWidth = 1; c.beginPath(); q.forEach(([x, z], i) => { const X = Math.round(x * k) + 0.5, Y = Math.round(z * k) + 0.5; if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); c.closePath(); c.stroke(); }
+    const q = viewQuad(g); if (q) { c.strokeStyle = hex(P.snow[5]); c.lineWidth = 2; c.beginPath(); q.forEach(([x, z], i) => { const X = Math.round(x * k), Y = Math.round(z * k); if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); c.closePath(); c.stroke(); }
   }
 }
 
@@ -115,9 +117,9 @@ export class MapScreen {
     frame.append(this.cv);
     // the rail of floating icons over the frame: layers and close
     const rail = document.createElement('div'); rail.className = 'h7-map-rail'; frame.append(rail);
-    const lay = (k: keyof MapScreen['layers'], kind: MarkKind, name: string) => { const fi = floatIcon({ canvas: pxCanvas(markGlyph(kind, 2), 2), name, nameSize: 16, sound: 'toggle', onClick: () => { this.layers[k] = !this.layers[k]; fi.setOn(this.layers[k]); this.dirty = true; } }); fi.setOn(true); rail.append(fi.el); };
+    const lay = (k: keyof MapScreen['layers'], kind: MarkKind, name: string) => { const fi = floatIcon({ canvas: hudIcon(kind, 40, '', 'k7-model'), name, nameSize: 16, sound: 'toggle', onClick: () => { this.layers[k] = !this.layers[k]; fi.setOn(this.layers[k]); this.dirty = true; } }); fi.setOn(true); rail.append(fi.el); };
     lay('marks', 'peak', 'LANDMARKS'); lay('units', 'worker', 'UNITS'); lay('fog', 'lake', 'FOG');
-    const close = floatIcon({ canvas: pxCanvas(compassGlyph(), 2), name: 'CLOSE', nameSize: 16, sound: 'back', onClick: () => this.open(false) });
+    const close = floatIcon({ canvas: hudIcon('close', 40, '', 'k7-model'), name: 'CLOSE', hint: 'ESC', nameSize: 16, sound: 'back', onClick: () => this.open(false) });
     rail.append(close.el);
     this.tip = document.createElement('div'); this.tip.className = 'k7-tip k7-t16'; document.body.append(this.tip);
     // the LEGEND: every mark explained, the region in numbers, the controls
@@ -128,7 +130,7 @@ export class MapScreen {
     for (const k of ['pod', 'building', 'worker', 'drone', 'beast', 'rival', 'peak', 'fall', 'spring', 'geyser', 'cave', 'pass', 'vent', 'ore', 'crystal', 'lake', 'danger'] as MarkKind[]) {
       const inf = KIND_INFO[k]; if (!inf) continue;
       const r = document.createElement('div'); r.className = 'h7-leg-r'; r.title = inf[1];
-      const g = pxCanvas(markGlyph(k, 2), 2); g.className = 'h7-leg-g';
+      const g = hudIcon(k, 28, '', 'h7-leg-g');
       const n = document.createElement('span'); n.className = 'k7-t16'; n.textContent = inf[0];
       r.append(g, n); grid.append(r);
     }
@@ -225,13 +227,12 @@ export class MapScreen {
     const marks: { x: number; y: number; r: number; name: string; key: string }[] = [];
     const seen = (x: number, z: number) => !g.vision?.seen || !this.layers.fog || g.vision.seen[Math.max(0, Math.min(R.N - 1, Math.floor(z))) * R.N + Math.max(0, Math.min(R.N - 1, Math.floor(x)))] > 0;
     const glyph = (kind: MarkKind, x: number, y: number, key: string, name: string, big = false) => {
-      const hot = this.hot === key, gl = markGlyph(kind, 2), sc = hot || big ? 3 : 2;
+      // the mark rendered from its 3D model at the map's own resolution (bigger while hot)
+      const hot = this.hot === key, sz = hot || big ? 36 : 26, cvg = hudIconBitmap(kind, sz);
       const bob = hot ? Math.round(Math.sin(this.t * 6) * 2) - 4 : 0;
-      const cvg = glyphCanvas(gl);
-      // a little shadow, the icon at 2x (3x while hot)
-      c.fillStyle = 'rgba(5,6,8,0.45)'; c.fillRect(x - Math.round(gl.w * sc * 0.35), y + Math.round(gl.h * sc * 0.42), Math.round(gl.w * sc * 0.7), sc);
-      c.drawImage(cvg, x - Math.round((gl.w * sc) / 2), y - Math.round((gl.h * sc) / 2) + bob, gl.w * sc, gl.h * sc);
-      marks.push({ x, y, r: Math.max(10, gl.w * sc * 0.5), name, key });
+      c.fillStyle = 'rgba(5,6,8,0.45)'; c.fillRect(x - Math.round(sz * 0.3), y + Math.round(sz * 0.4), Math.round(sz * 0.6), 3);
+      if (cvg) c.drawImage(cvg, x - Math.round(sz / 2), y - Math.round(sz / 2) + bob, sz, sz);
+      marks.push({ x, y, r: Math.max(10, sz * 0.5), name, key });
     };
     if (this.layers.marks) for (const m of this.base!.marks) { if (m.kind === 'peak' || !seen(m.x, m.z)) continue; const [x, y] = P2(m.x, m.z); glyph(m.kind, x, y, m.key, m.name); }
     if (this.layers.marks) for (const m of this.base!.marks) if (m.kind === 'peak' && seen(m.x, m.z)) { const [x, y] = P2(m.x, m.z); marks.push({ x, y: y - 8, r: 14, name: m.name, key: m.key }); }
@@ -246,7 +247,7 @@ export class MapScreen {
     // the pod's sonar ring
     if (col?.pod) { const [x, y] = P2(col.pod.x, col.pod.z), k = (this.t % 2) / 2; c.strokeStyle = `rgba(255,240,200,${0.6 * (1 - k)})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 10 + k * 50, 0, Math.PI * 2); c.stroke(); }
     // the compass rose and the scale bar
-    const cr = glyphCanvas(compassGlyph()); c.drawImage(cr, W - cr.width * 2 - 20, H - cr.height * 2 - 20, cr.width * 2, cr.height * 2);
+    const cr = hudIconBitmap('compass', 64); if (cr) c.drawImage(cr, W - 84, H - 84, 64, 64);
     const bar = 16 * 2 * zs; c.fillStyle = hex(INK); c.fillRect(20, H - 30, bar + 4, 10); c.fillStyle = hex(P.bone[5]); c.fillRect(22, H - 28, bar / 2, 6); c.fillStyle = hex(P.steel[2]); c.fillRect(22 + bar / 2, H - 28, bar / 2, 6);
     // hover: the nearest mark grows, its name floats over it
     let best: (typeof marks)[0] | null = null, bd = 1e9;
@@ -303,7 +304,7 @@ function injectMapCSS() {
   s.textContent = `
 .h7-mini { position: fixed; right: 12px; top: 12px; z-index: 35; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
 .h7-mini-frame { position: relative; width: 276px; height: 276px; pointer-events: auto; }
-.h7-mini-cv { position: absolute; left: 10px; top: 10px; width: 256px; height: 256px; z-index: 1; image-rendering: pixelated; cursor: crosshair; }
+.h7-mini-cv { position: absolute; left: 10px; top: 10px; width: 256px; height: 256px; z-index: 1; cursor: crosshair; }
 .h7-mini-icon { position: absolute !important; left: -46px; bottom: -10px; z-index: 2; }
 .h7-map { position: fixed; inset: 0; z-index: 9300; display: none; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 50%, rgba(6,7,9,.6), rgba(6,7,9,.92)); }
 .h7-map.on { display: flex; gap: 22px; }

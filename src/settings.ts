@@ -5,7 +5,12 @@
 //   motionBlur: 0..1 strength of the camera and object motion blur (MOTION_BLUR_LEVELS names the steps; 'high' is the
 //     desktop default). Low quality and the OS reduced-motion preference turn it off: read motionBlurK(), not this.
 export type Quality = 'low' | 'medium' | 'high';
-export interface Settings { master: number; music: number; sfx: number; quality: Quality; uiScale: number; shake: boolean; motionBlur: number }
+export interface Settings {
+  master: number; music: number; sfx: number; quality: Quality; uiScale: number; shake: boolean; motionBlur: number;
+  /** MENU v8: spoken lines (0..1); the render resolution (0 = native CSS px, else a scale 0.5..2 of it); pause when the
+   *  window loses focus; tooltip detail (0 off, 1 brief, 2 full); autosave every n minutes (0 = off) */
+  voice: number; renderScale: number; pauseOnBlur: boolean; tips: number; autosave: number;
+}
 /** the motion blur steps a settings row offers (label, strength) */
 export const MOTION_BLUR_LEVELS: [string, number][] = [['OFF', 0], ['LOW', 0.3], ['MEDIUM', 0.55], ['HIGH', 0.8], ['MAX', 1]];
 /** the OS asks for less motion (no motion blur then, whatever the slider says) */
@@ -24,7 +29,7 @@ function guessQuality(): Quality {
     return /intel|mali|adreno|powervr|swiftshader|llvmpipe|software/.test(r) ? 'medium' : 'high';
   } catch { return 'medium'; }
 }
-const DEFAULTS: Settings = { master: 0.8, music: 0.55, sfx: 0.9, quality: guessQuality(), uiScale: 0, shake: true, motionBlur: reducedMotion() || coarse() ? 0 : 0.8 };
+const DEFAULTS: Settings = { master: 0.8, music: 0.55, sfx: 0.9, quality: guessQuality(), uiScale: 0, shake: true, motionBlur: reducedMotion() || coarse() ? 0 : 0.8, voice: 1, renderScale: 0, pauseOnBlur: true, tips: 2, autosave: 5 };
 
 function load(): Settings {
   try {
@@ -36,6 +41,8 @@ function load(): Settings {
       quality: d.quality === 'low' || d.quality === 'medium' || d.quality === 'high' ? d.quality : DEFAULTS.quality,
       uiScale: num(d.uiScale, 0, 0, 4) | 0, shake: typeof d.shake === 'boolean' ? d.shake : DEFAULTS.shake,
       motionBlur: num(d.motionBlur, DEFAULTS.motionBlur, 0, 1),
+      voice: num(d.voice, DEFAULTS.voice, 0, 1), renderScale: num(d.renderScale, 0, 0, 2), pauseOnBlur: typeof d.pauseOnBlur === 'boolean' ? d.pauseOnBlur : DEFAULTS.pauseOnBlur,
+      tips: num(d.tips, DEFAULTS.tips, 0, 2) | 0, autosave: num(d.autosave, DEFAULTS.autosave, 0, 60) | 0,
     };
   } catch { return { ...DEFAULTS }; }
 }

@@ -66,8 +66,16 @@ export class StorageWidget {
     // the shelf of totals
     const shelf = document.createElement('div'); shelf.className = 'h7-shelf';
     const row = document.createElement('div'); row.className = 'h7-shelf-row';
-    const plank = pxCanvas(shelfArt(CATS.length * 70 + 8), 2, 'h7-plank');
-    plank.style.width = (CATS.length * 70 + 8) + 'px'; plank.style.height = '44px';
+    // the plank is painted at art size and shown at 2x both ways (it was painted 1:1 wide but stretched 2x tall);
+    // narrower screens get a compact shelf (smaller icons) so the dock fits between it and the turret
+    let plank = pxCanvas(shelfArt(Math.round((CATS.length * 70 + 8) / 2)), 2, 'h7-plank'), plankW = 0;
+    const fit = () => {
+      const compact = innerWidth < 1500, w = Math.round((CATS.length * (compact ? 64 : 70) + 8) / 2);
+      el.classList.toggle('compact', compact);
+      if (w === plankW) return; plankW = w;
+      const np = pxCanvas(shelfArt(w), 2, 'h7-plank'); plank.replaceWith(np); plank = np;
+    };
+    addEventListener('resize', fit); queueMicrotask(fit);
     const counts = document.createElement('div'); counts.className = 'h7-shelf-counts';
     for (const cat of CATS) {
       const s = document.createElement('div'); s.className = 'h7-res'; s.title = '';
@@ -180,6 +188,11 @@ function injectStorageCSS() {
 .h7-shelf-names { display: flex; gap: 6px; padding: 0 4px 0 8px; margin-top: -2px; }
 .h7-res-name { width: 64px; text-align: center; color: #d8c890; }
 .h7-store-cap { color: #f2c862; margin: 0 0 4px 8px; }
+.h7-store.compact .h7-crate .k7-model { width: 118px !important; height: 102px !important; }
+.h7-store.compact .h7-res { width: 60px; height: 52px; }
+.h7-store.compact .h7-res-ic { width: 52px; height: 52px; margin: 0 4px; image-rendering: auto; }
+.h7-store.compact .h7-res-n, .h7-store.compact .h7-res-name { width: 60px; }
+.h7-store.compact .h7-shelf-row, .h7-store.compact .h7-shelf-counts, .h7-store.compact .h7-shelf-names { gap: 4px; }
 `;
   document.head.append(s);
 }

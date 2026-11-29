@@ -10,7 +10,7 @@ import { pxCanvas } from '../kit/mat';
 import { uiSfx } from '../kit/sound';
 import { squash, shake, pop } from '../kit/juice';
 import { installKitStyle } from '../kit/style';
-import { timeGlyph, batteryGlyph, o2Glyph } from './glyphs';
+import { paintHudIcon } from './icons3d';
 import { panel, kv, bindTip, type Panel, type Kv, type Status } from '../kit/panel';
 
 type G = Game & Record<string, any>;
@@ -45,6 +45,8 @@ function solDial(day: number): Px {
   return p;
 }
 
+/** css sizes of the corner's 3D icons: the dial, a time key, a gauge */
+const DIAL = 76, KEY = 38, GAUGE = 46;
 const part = (h: number) => (h >= 6 && h < 18 ? 'DAY' : h >= 18 && h < 20 ? 'DUSK' : h >= 5 && h < 6 ? 'DAWN' : 'NIGHT');
 const pct = (k: number) => Math.round(Math.max(0, Math.min(1, k)) * 100);
 export class Corner {
@@ -60,7 +62,7 @@ export class Corner {
     installKitStyle(); injectCornerCSS();
     const el = this.el = document.createElement('div'); el.className = 'h7-corner';
     const clock = document.createElement('div'); clock.className = 'h7-clock';
-    this.dial = pxCanvas(solDial(0.3), 2, 'h7-dial');
+    this.dial = document.createElement('canvas'); this.dial.className = 'h7-dial'; paintHudIcon(this.dial, 'dial', DIAL, String(0.3));
     const tx = document.createElement('div'); tx.className = 'h7-cltx';
     this.sol = document.createElement('div'); this.sol.className = 'k7-t32'; this.sol.textContent = 'SOL 1';
     this.hour = document.createElement('div'); this.hour.className = 'k7-t16 h7-hour'; this.hour.textContent = '06:00';
@@ -68,7 +70,7 @@ export class Corner {
     const keys = document.createElement('div'); keys.className = 'h7-keys';
     for (const kind of ['pause', 'x1', 'x2', 'x3'] as const) {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'h7-key'; b.setAttribute('aria-label', kind === 'pause' ? 'Pause' : kind.slice(1) + 'x speed');
-      const cv = pxCanvas(timeGlyph(kind, false), 2); b.append(cv);
+      const cv = paintHudIcon(document.createElement('canvas'), kind, KEY, ''); b.append(cv);
       b.addEventListener('pointerenter', () => uiSfx('hover', 0.4));
       b.addEventListener('pointerdown', (e) => { e.stopPropagation(); squash(b, 0.8); });
       b.addEventListener('click', (e) => { e.stopPropagation(); const c = this.g.colony; uiSfx('switch', 0.7); if (kind === 'pause') { if (c) c.togglePause(); else this.g.paused = !this.g.paused; } else { const n = Number(kind.slice(1)); if (c) c.setSpeed(n); else { this.g.speed = n; this.g.paused = false; } } this.acc = 0; });
@@ -139,11 +141,11 @@ export class Corner {
     // time keys
     this.keys.forEach((k, i) => {
       const on = i === 0 ? !!g.paused : !g.paused && (g.speed ?? 1) === i;
-      if (on !== k.on) { k.on = on; timeGlyph(k.kind, on).canvas(k.cv); k.el.classList.toggle('on', on); if (on) pop(k.el, 0.6); }
+      if (on !== k.on) { k.on = on; paintHudIcon(k.cv, k.kind, KEY, on ? 'on' : ''); k.el.classList.toggle('on', on); if (on) pop(k.el, 0.6); }
     });
     // the dial and the clock
     const day = (g.world?.day ?? 0.3), dk = Math.floor(day * 96);
-    if (dk !== this.dayKey) { this.dayKey = dk; solDial(day + 0.25).canvas(this.dial); }
+    if (dk !== this.dayKey) { this.dayKey = dk; paintHudIcon(this.dial, 'dial', DIAL, String(((dk / 96) + 0.25) % 1)); }
     const hh = Math.floor(((day + 0.25) % 1) * 24), mm = Math.floor(((((day + 0.25) % 1) * 24) % 1) * 60);
     const sol = `SOL ${c?.sol ?? 1}`, hr = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
     if (this.sol.textContent !== sol) this.sol.textContent = sol;
@@ -153,15 +155,15 @@ export class Corner {
     this.fillStatus(hh, hr, v);
     if (!v) return;
     const blink = Math.floor(this.t * 3) % 2 === 0;
-    const set = (gg: Corner['pw'], lvl: string, art: Px, timer: number | null | undefined) => {
-      art.canvas(gg.cv); gg.cv.style.width = art.w * 2 + 'px'; gg.cv.style.height = art.h * 2 + 'px';
+    const set = (gg: Corner['pw'], lvl: string, icon: string, state: string, timer: number | null | undefined) => {
+      if (gg.cv.dataset.k !== state) { gg.cv.dataset.k = state; paintHudIcon(gg.cv, icon, GAUGE, state); }
       if (lvl !== gg.lvl) { gg.lvl = lvl; gg.el.className = 'h7-gauge h7-' + lvl; if (lvl !== 'ok') { shake(gg.el, 5); uiSfx(lvl === 'crit' ? 'error' : 'bong', 0.5); } }
       const tt = lvl === 'ok' ? '' : timer !== null && timer !== undefined ? mmss(Math.max(0, timer)) : lvl === 'crit' ? '!' : '';
       if (gg.t.textContent !== tt) gg.t.textContent = tt;
     };
     const pl = v.levels.power, ol = v.levels.oxygen;
-    set(this.pw, pl, batteryGlyph(Math.max(0, Math.min(1, v.battery / v.batteryCap)), pl, pl === 'crit' && blink), v.timers?.power);
-    set(this.ox, ol, o2Glyph(Math.max(0, Math.min(1, v.o2 / 100)), ol), v.timers?.oxygen);
+    set(this.pw, pl, 'battery', `${Math.round(Math.max(0, Math.min(1, v.battery / v.batteryCap)) * 5)}|${pl}|${pl === 'crit' && blink}`, v.timers?.power);
+    set(this.ox, ol, 'o2', `${Math.round(Math.max(0, Math.min(1, v.o2 / 100)) * 12)}|${ol}`, v.timers?.oxygen);
   }
 }
 

@@ -249,6 +249,11 @@ body.h7-short .h7-tool:hover .h7-tcard { display: block; position: absolute; rig
 .h7-stage.hot .h7-hold { opacity: 1; }
 .h7-trow { display: flex; align-items: center; gap: 8px; margin-top: -10px; }
 .h7-lamps { display: block; margin-top: 4px; }
+/* narrower screens: a smaller turret (its canvas is rendered at screen resolution, so it scales down cleanly) */
+@media (max-width: 1499px) {
+  .h7-stage { width: 232px; height: 198px; }
+  .h7-stage .h7-tmodel { width: 232px !important; height: 198px !important; }
+}
 `;
   document.head.append(s);
 }

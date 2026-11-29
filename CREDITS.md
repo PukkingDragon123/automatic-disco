@@ -197,3 +197,11 @@ CREDITS-AUDIO.md). CC0 needs no attribution; credited with thanks.
 | `fs_dirt` | Different steps on wood, stone, leaves, gravel and mud | TinyWorlds | https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | CC0 |
 | `camera` | 202 More Sound Effects | OwlishMedia | https://opengameart.org/content/202-more-sound-effects | CC0 |
 | `winch` | Chain winch sounds | bart | https://opengameart.org/content/chain-winch-sounds | CC0 |
+
+## Title screen ambience (src/ui/title/audio.ts, public/sfx/menu/)
+Recorded CC0 1.0 loops, ported from the author's Limbophobia project (see its CREDITS-AUDIO.md). Credited with thanks.
+
+| file | source | author | page | licence |
+|---|---|---|---|---|
+| `mus_pads` | Underwater Ambient Pad | isaiah658 | https://opengameart.org/content/underwater-ambient-pad | CC0 |
+| `bed_hum`, `bed_air` | General Household Sound Effects | bretbernhoft | https://opengameart.org/content/general-household-sound-effects | CC0 |

@@ -15,7 +15,7 @@ import { uiSfx } from '../ui/kit/sound';
 import { onFrame, Counter, pop, shake } from '../ui/kit/juice';
 import { transition } from '../ui/kit/transitions';
 import { installKitStyle } from '../ui/kit/style';
-import { compassGlyph, markGlyph } from '../ui/hud7/glyphs';
+import { hudIcon } from '../ui/hud7/icons3d';
 import { itemIcon, ITEMS } from '../factory/items';
 import { BIOMES } from '../world/region';
 import { PlanetMap } from './planetMap';
@@ -99,15 +99,15 @@ export class EmpireScreen {
     const strip = panel({ tone: 'dark', head: 8, foot: 8, side: 8, lamps: [], hazard: false, glands: 0, vents: false, cls: 'emp-strip' }); this.panels.push(strip);
     hd.append(strip.el);
     const chips: [string, HTMLCanvasElement, (s: EmpireStats) => number, string, string][] = [
-      ['POPULATION', pxCanvas(markGlyph('worker', 2), 2), (s) => s.pop, '', 'Everyone in the empire: crew, worker creatures, robots and drones, in every settlement.'],
-      ['WORKERS', pxCanvas(markGlyph('building', 2), 2), (s) => s.workers, '', 'Worker creatures on the works rosters (haul, dig, farm, build, operate).'],
-      ['FOOD', glyphEl(unitGlyph('deal', 2), 1), (s) => s.food, 'MEALS', 'Meals in store across the empire (rations plus everything edible). Each head eats a quarter meal a minute.'],
-      ['POWER', pxCanvas(markGlyph('struct', 2), 2), (s) => Math.round(s.power.gen - s.power.draw), 'KW NET', 'Generation minus draw, summed over every settlement (kW). Below zero something is going dark.'],
-      ['CREDITS', glyphEl(blocGlyph('you', 2), 1), (s) => s.treasury, 'CR', 'The treasury in UNAA credits: taxes from every settlement, spent on pod drops, gifts and peace.'],
-      ['STANDING', pxCanvas(markGlyph('pin', 2), 2), (s) => s.standing ?? 0, '/ 100', 'Your standing with the MERIDIAN (directives met). Pod drops cost standing.'],
-      ['RESEARCH', pxCanvas(markGlyph('crystal', 2), 2), (s) => s.know ? s.know.bio + s.know.geo + s.know.energy + s.know.xeno : 0, 'DATA', 'Knowledge in hand (bio, geo, energy and xeno data) to spend on the skill tree.'],
-      ['MILITARY', pxCanvas(markGlyph('drone', 2), 2), (s) => s.military, 'UNITS', 'Units under arms: robots, drones and the crew, every settlement counted.'],
-      ['TERRITORY', glyphEl(tierGlyph('town', 2), 1), (s) => s.regions, `/ ${e.planet.regions.length}`, 'Regions of the planet that hold one of your settlements.'],
+      ['POPULATION', hudIcon('worker', 40), (s) => s.pop, '', 'Everyone in the empire: crew, worker creatures, robots and drones, in every settlement.'],
+      ['WORKERS', hudIcon('building', 40), (s) => s.workers, '', 'Worker creatures on the works rosters (haul, dig, farm, build, operate).'],
+      ['FOOD', hudIcon('meal', 40), (s) => s.food, 'MEALS', 'Meals in store across the empire (rations plus everything edible). Each head eats a quarter meal a minute.'],
+      ['POWER', hudIcon('battery', 40, '5|ok|false'), (s) => Math.round(s.power.gen - s.power.draw), 'KW NET', 'Generation minus draw, summed over every settlement (kW). Below zero something is going dark.'],
+      ['CREDITS', hudIcon('coins', 40), (s) => s.treasury, 'CR', 'The treasury in UNAA credits: taxes from every settlement, spent on pod drops, gifts and peace.'],
+      ['STANDING', hudIcon('badge', 40), (s) => s.standing ?? 0, '/ 100', 'Your standing with the MERIDIAN (directives met). Pod drops cost standing.'],
+      ['RESEARCH', hudIcon('flask', 40), (s) => s.know ? s.know.bio + s.know.geo + s.know.energy + s.know.xeno : 0, 'DATA', 'Knowledge in hand (bio, geo, energy and xeno data) to spend on the skill tree.'],
+      ['MILITARY', hudIcon('drone', 40), (s) => s.military, 'UNITS', 'Units under arms: robots, drones and the crew, every settlement counted.'],
+      ['TERRITORY', hudIcon('globe', 40), (s) => s.regions, `/ ${e.planet.regions.length}`, 'Regions of the planet that hold one of your settlements.'],
     ];
     const ctrs: [Counter, (s: EmpireStats) => number][] = [];
     for (const [label, ic, f, unit, tip] of chips) {
@@ -119,8 +119,8 @@ export class EmpireScreen {
       bindTip(ch, () => { const s = e.stats(); return { title: label, desc: tip, rows: label === 'POWER' ? [['Generation', s.power.gen, 'kW'], ['Draw', s.power.draw, 'kW']] : label === 'FOOD' ? [['In store', s.food, 'meals'], ['Eaten', Math.round(s.meals * 10) / 10, 'meals/min']] : label === 'CREDITS' ? [['Taxes', s.tax, 'CR/min']] : label === 'POPULATION' ? [['Crew', s.crew], ['Robots and drones', s.robots], ['Settlements', s.settlements]] : undefined }; });
     }
     const icons = div('emp-ics', hd);
-    const reg = floatIcon({ canvas: pxCanvas(compassGlyph(), 2), name: 'REGION MAP', nameSize: 16, sound: 'open', onClick: () => { this.close(false); const g = e.g; g?.map7?.open?.(true, this.from); } });
-    const back = floatIcon({ canvas: glyphEl(blocGlyph('you', 3), 1), name: 'BACK', nameSize: 16, sound: 'back', onClick: () => this.close() });
+    const reg = floatIcon({ canvas: hudIcon('compass', 44, '', 'k7-model'), name: 'REGION MAP', hint: 'M', nameSize: 16, sound: 'open', onClick: () => { this.close(false); const g = e.g; g?.map7?.open?.(true, this.from); } });
+    const back = floatIcon({ canvas: hudIcon('close', 44, '', 'k7-model'), name: 'BACK', hint: 'ESC', nameSize: 16, sound: 'back', onClick: () => this.close() });
     bindTip(reg.el, () => ({ title: 'REGION MAP', desc: 'The painted survey map of the region you are in.', hint: [['M', 'region map']] }));
     bindTip(back.el, () => ({ title: 'BACK', desc: 'Back to the settlement.', hint: [['ESC', 'close'], ['O', 'close']] }));
     icons.append(reg.el, back.el);

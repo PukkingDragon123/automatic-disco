@@ -19,6 +19,7 @@ import { arsenal, setQuickCustom, quickCustom, TOOLS, STAT_INFO, statText, type 
 import { panel, kv, keyHint, section, type Panel, type Status } from '../kit/panel';
 import { toolBuild, toolAnim, type ToolWidget } from './toolWidget';
 import { lockGlyph } from './glyphs';
+import { hudIcon } from './icons3d';
 import { driveToolModels } from '../../tools/models';
 import { mCradle, animCradle, mBay, animBay, mGearBox, animGearBox, mPiston, animPiston } from '../kit/hardware';
 
@@ -130,7 +131,7 @@ export class Arsenal {
       let view: ModelView | null = null;
       view = new ModelView(() => mCradle(e.owned ? toolBuild(e.tool, e.custom) : toolBuild(e.tool, e.custom, 'icon'), e.owned), { w: 96, h: 92, scale: 2, spin: 0, yaw0: 0.3 + hash(this.cards.length, 3) * 0.3, rock: 0.15, hotSpin: 0, pitch: 0.42, anim: (r, t, hot) => { animCradle(r, t, hot); toolAnim(e.tool)?.(r, t, hot); driveToolModels(r, t, { mode: hot ? 'active' : 'idle', level: Math.max(1, ...(this.g.colony?.slots?.slots ?? []).filter((q: { tool: string | null }) => q.tool === e.tool).map((q: { level: number }) => q.level)) }); }, frames: 32, zoom: 1.05 });
       el.append(view.cv);
-      if (!e.owned) el.append(pxCanvas(lockGlyph(), 2, 'h7-card-lock'));
+      if (!e.owned) el.append(hudIcon('lock', 30, '', 'h7-card-lock'));
       const nm = document.createElement('div'); nm.className = 'k7-t16 h7-card-n'; nm.textContent = e.name; el.append(nm);
       el.addEventListener('pointerenter', () => { if (this.cards[this.idx]?.el !== el) uiSfx('hover', 0.3); });
       this.track.append(el);

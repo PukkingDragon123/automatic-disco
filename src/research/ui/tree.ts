@@ -111,7 +111,7 @@ export class SkillTree {
     for (const L of LANES) { const r2 = NODES.some((n) => n.lane === L.id && (n.row ?? 0) === 1); this.laneRows.set(L.id, r2 ? [rows, rows + 1] : [rows]); rows += r2 ? 2 : 1; }
     b.gx = b.x0 + 40; b.cw = (b.x1 - b.gx - 6) / COLS; b.rh = (b.y1 - b.y0 - 8) / rows;
     // the socket fits its cell with room for the conduits between
-    this.SZ = Math.max(28, Math.min(46, Math.floor(b.rh) - 3, Math.floor(b.cw) - 16)) & ~1;
+    this.SZ = Math.max(20, Math.min(46, Math.floor(b.rh) - 3, Math.floor(b.cw) - 16)) & ~1; // short screens: smaller sockets, never overlapping rows (they did at 720 px)
     const SZ = this.SZ, MV = SZ - 8;
     // nodes
     for (const n of NODES) {

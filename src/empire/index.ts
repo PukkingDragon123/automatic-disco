@@ -12,7 +12,7 @@ import { EmpireScreen } from './screen';
 import { empireHost } from './host';
 import { floatIcon, type FloatIcon } from '../ui/kit/floatIcon';
 import { bindTip } from '../ui/kit/panel';
-import { globeGlyph, glyphEl } from './glyphs';
+import { hudIcon } from '../ui/hud7/icons3d';
 export { Empire } from './empire';
 export { setEmpireHost, settledLanding } from './host';
 
@@ -36,7 +36,7 @@ export function installEmpire(game: Game): Empire | null {
     // the EMPIRE icons: beside the survey window and on the full map's rail
     const icons: FloatIcon[] = [];
     const open = (fi?: FloatIcon) => { const r = fi?.el.getBoundingClientRect(); for (const f of icons) f.setBadge(null); if (g.map7?.isOpen) g.map7.open(false); scr.open(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : undefined); };
-    const mk = () => { const fi: FloatIcon = floatIcon({ canvas: glyphEl(globeGlyph(2), 2), name: 'EMPIRE', nameSize: 16, sound: 'open', hint: 'O', onClick: () => open(fi) }); bindTip(fi.el, () => ({ title: 'EMPIRE', sub: `${e.d.settlements.length} settlement${e.d.settlements.length === 1 ? '' : 's'}`, desc: 'The planet map with your settlements, roads and rail, trade routes, the rival blocs\' ground, the empire\'s numbers and diplomacy.', hint: [['O', 'open']] })); icons.push(fi); return fi; };
+    const mk = () => { const fi: FloatIcon = floatIcon({ canvas: hudIcon('globe', 44, '', 'k7-model'), name: 'EMPIRE', nameSize: 16, sound: 'open', hint: 'O', onClick: () => open(fi) }); bindTip(fi.el, () => ({ title: 'EMPIRE', sub: `${e.d.settlements.length} settlement${e.d.settlements.length === 1 ? '' : 's'}`, desc: 'The planet map with your settlements, roads and rail, trade routes, the rival blocs\' ground, the empire\'s numbers and diplomacy.', hint: [['O', 'open']] })); icons.push(fi); return fi; };
     let tries = 0;
     const hook = () => {
       const mini = g.hud7?.mini?.el as HTMLElement | undefined, rail = g.map7?.el?.querySelector?.('.h7-map-rail') as HTMLElement | null;

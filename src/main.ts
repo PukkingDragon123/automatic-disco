@@ -276,7 +276,7 @@ async function startFlow() {
   (await import('./ui/kit')).setupUI();
   const f = new Flow(engine, input);
   (window as any).__flow = f;
-  f.menu();
+  f.title();
   engine.start();
 }
 

@@ -24,6 +24,7 @@ import { sfx } from './audio/audio';
 import { makeHub } from './ship/hub/flowHub';
 import { setShipHubOpener, setShipLander } from './ship/hub';
 import { setEmpireHost, settledLanding } from './empire/host';
+import { recordSlot } from './ui/title/saves';
 
 interface Save {
   planet: number; states: RState[]; landings: number;
@@ -60,7 +61,9 @@ export class Flow {
     setEmpireHost({ planet: () => this.planet, run: () => this.run, game: () => this.game, save: () => this.persist(), visit: (r, o) => this.land(r, o.drop, o.opts ?? {}) });
   }
 
-  /** the ship hub is the main menu (src/ship/hub): the title, then the cutaway with every room's function */
+  /** MENU v8: the title screen (src/ui/title): NEW EXPEDITION, CONTINUE, LOAD, SETTINGS, CODEX, QUIT */
+  title(o: { quick?: boolean } = {}) { this.game = null; void import('./ui/title/index').then((m) => m.openTitle(this, o)); }
+  /** the ship hub (src/ship/hub): the cutaway with every room's function */
   menu() {
     const save = read<Save | null>(SK, null);
     const hub = makeHub(this, {
@@ -145,11 +148,14 @@ export class Flow {
     if (!this.planet || !this.run) return;
     const r = this.run;
     try { this.game?.factory?.store(); } catch (e) { console.error('factory save', e); }
-    write(SK, {
+    const save = {
       planet: this.planet.seed, states: this.planet.regions.map((x) => x.state), landings: this.landings,
       run: { seed: r.seed, genes: [...r.genes.values()].map((g) => [g.id, g.level, g.from]), helix: r.helix, designs: r.reg.list.filter((s) => s.owner === 'veyr' && s.role === 'design').map((s) => s.design),
         res: { ...r.res }, skills: r.skills.toJSON(), plants: r.plants, flags: r.flags, factories: r.factories, prog: (r as unknown as { prog?: unknown }).prog, empire: (r as unknown as { empire?: unknown }).empire },
-    } satisfies Save);
+    } satisfies Save;
+    write(SK, save);
+    // MENU v8: file it as this expedition's slot (LOAD's save cards: thumbnail, world, settlements, play time)
+    try { recordSlot(save, this); } catch (e) { console.error('save slot', e); }
   }
   private planetView(note?: string) {
     this.game = null;
