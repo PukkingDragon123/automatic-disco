@@ -142,7 +142,8 @@ export class StorageWidget {
   }
   /** open the container grids (the hold, and the fullest store beside it) */
   expand(on: boolean) {
-    if (!on) return;
+    // folded: the container grid windows close (a dock mode opening, one thing open at a time)
+    if (!on) { void import('../crates/grid').then(({ invUI }) => { try { invUI(this.g)?.closeAll(); } catch { /* none open */ } }); return; }
     const st = this.g.storage; if (!st) { uiSfx('error', 0.4); return; }
     void import('../crates/grid').then(({ invUI }) => {
       const ui = invUI(this.g); if (!ui) return;

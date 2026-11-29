@@ -283,7 +283,7 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bd-sub.k7-t16 { color: #8fd8c8; margin-top: 2px; }
 .bd-pic { float: left; position: relative; width: 192px; height: 144px; margin: 8px 12px 4px 0; }
 .bd-pic::before { content: ''; position: absolute; left: 30px; right: 30px; bottom: 8px; height: 16px; background: radial-gradient(closest-side, rgba(0, 0, 0, .55), rgba(0, 0, 0, 0)); }
-.bd-pic canvas { position: relative; width: 192px; height: 144px; image-rendering: pixelated; }
+.bd-pic canvas { position: relative; width: 192px; height: 144px; image-rendering: auto; }
 .bd.nopic .bd-pic { display: none; }
 .bd-facts { padding-top: 10px; }
 .bd-body .kp-kv { margin: 2px 0; }
@@ -333,3 +333,22 @@ body.bp-view-normal .bp-card .bc-facts, body.bp-view-normal .bp-card .bc-keys { 
 .bp-gkeys { display: flex; flex-wrap: wrap; row-gap: 4px; margin-top: 6px; }
 .bp-splate.kp { width: 400px; }
 .bp-smeter.kmeter { grid-template-columns: 56px auto 1fr; margin: 4px 0; }
+/* POLISH v8: narrower and shorter screens. The catalogue was a fixed 1308 px: at 1280 x 720 it ran off the right edge
+   under the data card and covered half the screen. It now fills the span left of the data card, the data card narrows
+   under 1440 px, and short screens get a lower catalogue (the sub line folds away) with the data card raised. */
+@media (max-width: 1839px) { .bk { width: calc(100vw - 32px - 452px - 12px); } }
+@media (max-width: 1439px) {
+  .bd { width: 384px; }
+  .bk { width: calc(100vw - 32px - 384px - 12px); }
+  .bk > .kp-body { grid-template-columns: 150px 1fr; }
+  .bk-q { width: 168px; }
+  .bk-lbl { display: none; }
+  .bk-bar { flex-wrap: nowrap; overflow: hidden; }
+  .bd-pic, .bd-pic canvas { width: 160px; height: 120px; }
+}
+@media (max-height: 879px) {
+  .bk { height: 330px; }
+  .bk-sub.k7-t16 { display: none; }
+  .bd { top: 150px; }
+  .bv { top: 8px; }
+}

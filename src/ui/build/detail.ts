@@ -21,7 +21,8 @@ import { spinFrame } from './studio';
 import { bpIcon } from './bpicons';
 import { bill, tierOf, ROMAN, catName, say, esc, fmt, builtOf, upkeep, effects, unlockPath, siteRule, itemName, recipeWords } from './info';
 
-const FRAMES = 36, PW = 96, PH = 72;
+/** the turntable picture renders at its full 192 x 144 screen size (POLISH v8; it was 96 x 72 art px blown up 2x) */
+const FRAMES = 36, PW = 192, PH = 144;
 const TIER_WORD = ['', 'basic materials', 'refined materials', 'machine parts', 'assemblies', 'advanced parts'];
 /** a recipe as kit slots: what goes in, an arrow, what comes out, then its time and rate; a tooltip in words */
 function recipeRow(r: Recipe): HTMLDivElement {
