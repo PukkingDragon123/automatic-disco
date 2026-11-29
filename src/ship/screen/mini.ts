@@ -39,6 +39,7 @@ export class ShipMini {
   private R0: number; private H0: number;
   private inner: THREE.Object3D;
   private texes = new Map<string, THREE.Texture>();
+  private pending: THREE.Texture[] = [];
   private fit1 = 1;
   constructor(readonly bin: Bin, interior: ReturnType<typeof buildInterior>, exterior: ReturnType<typeof buildExterior> | null) {
     const ship = new THREE.Group(); ship.name = 'ship';
@@ -83,8 +84,8 @@ export class ShipMini {
     let c = this.texes.get(t.uuid);
     if (!c) {
       c = t.clone(); c.colorSpace = THREE.NoColorSpace; c.magFilter = THREE.NearestFilter; c.repeat.set(1, 1); c.offset.set(0, 0); c.rotation = 0;
-      const im = c.image as { width?: number; data?: unknown } | null;
-      if (im && (im.data || (im.width ?? 0) > 0)) c.needsUpdate = true;
+      // a picture still loading: no upload until it lands (clone() marks it for one, and three warned every frame)
+      if (hasData(c)) c.needsUpdate = true; else { c.version = 0; this.pending.push(c); }
       this.texes.set(t.uuid, c); this.bin.t(c);
     }
     return c;
@@ -186,6 +187,7 @@ export class ShipMini {
   }
   centre(id: RoomId): THREE.Vector3 { const r = ROOMS[id]; return new THREE.Vector3((r.x0 + r.x1) / 2, 1.2, id === 'bridge' ? 15.2 : (r.z0 + r.z1) / 2); }
   draw(ctx: CanvasRenderingContext2D, v: MiniView) {
+    for (let i = this.pending.length - 1; i >= 0; i--) { const c = this.pending[i]; if (hasData(c)) { c.needsUpdate = true; this.pending.splice(i, 1); } }
     this.root.position.copy(this.offset(v));
     const ok = renderModel(this.root, ctx, v.w, v.h, { yaw: MINI_YAW0, pitch: MINI_PITCH0, zoom: v.zoom * this.fit1, ink: 2, edge: 0.018 / Math.sqrt(v.zoom), shadow: [3, 4, 0.5], rimK: 0.8 });
     this.root.position.set(0, 0, 0);
@@ -193,6 +195,7 @@ export class ShipMini {
   }
 }
 
+const hasData = (t: THREE.Texture) => { const im = t.image as { width?: number; data?: unknown } | null | undefined; return !!im && (!!im.data || (im.width ?? 0) > 0); };
 let built: Promise<ShipMini> | null = null;
 /** the ship model, built on first use and kept for the session */
 export function shipMini(): Promise<ShipMini> {

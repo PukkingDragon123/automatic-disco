@@ -25,6 +25,7 @@ import { bitText } from '../kit/bitfont';
 import { RAMPS as P } from '../../art/palette';
 import { matPixels } from '../../gfx/mat';
 import { recipeWords, statusWords, itemName } from './info';
+import { bindTip, showTip, hideTip, type TipContent } from '../kit/panel';
 
 const W = 300, H = 476; // art px (shown at 2x)
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
@@ -65,7 +66,7 @@ export class BlueprintSheet {
   constructor(readonly f: Factory, readonly build: Build, readonly host: { closed(): void; nodes(b: FBuilding): void }) {
     const r = (this.root = document.createElement('div'));
     r.className = 'bs';
-    r.innerHTML = `<div class="bs-body"><canvas class="bs-paper"></canvas><canvas class="bs-art"></canvas><div class="bs-title k7-t32"></div><div class="bs-desc"></div><div class="bs-h h-draw">DRAWINGS: ISO, PLAN AND FRONT (METRES)</div><div class="bs-h h-rec">RECIPES (CLICK ONE TO SWITCH)</div><div class="bs-recs"></div><div class="bs-h h-gauge">POWER (MW)  ·  STATUS  ·  BATCH  ·  HULL</div><div class="bs-status"></div><div class="bs-h h-buf">STORES</div><div class="bs-bufs"></div><div class="bs-h h-crew">CREW: DRAG A WORKER ONTO A SLOT TO ASSIGN, OFF TO FREE</div><div class="bs-crew"></div></div><canvas class="bs-clip a"></canvas><canvas class="bs-clip b"></canvas><div class="bs-acts"></div>`;
+    r.innerHTML = `<div class="bs-body"><canvas class="bs-paper"></canvas><canvas class="bs-art"></canvas><div class="bs-title k7-t32"></div><div class="bs-desc"></div><div class="bs-h h-draw" data-tip="sec:draw">DRAWINGS: ISO, PLAN AND FRONT (METRES)</div><div class="bs-h h-rec" data-tip="sec:rec">RECIPES (CLICK ONE TO SWITCH)</div><div class="bs-recs"></div><div class="bs-h h-gauge" data-tip="sec:gauge">POWER (MW)  ·  STATUS  ·  BATCH  ·  HULL</div><div class="bs-status" data-tip="status"></div><div class="bs-h h-buf" data-tip="sec:buf">STORES</div><div class="bs-bufs"></div><div class="bs-h h-crew" data-tip="sec:crew">CREW: DRAG A WORKER ONTO A SLOT TO ASSIGN, OFF TO FREE</div><div class="bs-crew"></div></div><canvas class="bs-clip a"></canvas><canvas class="bs-clip b"></canvas><div class="bs-acts"></div>`;
     document.body.appendChild(r);
     this.paper = r.querySelector('.bs-paper')!; this.art = r.querySelector('.bs-art')!;
     this.title = r.querySelector('.bs-title')!; this.desc = r.querySelector('.bs-desc')!; this.status = r.querySelector('.bs-status')!; this.recs = r.querySelector('.bs-recs')!; this.bufs = r.querySelector('.bs-bufs')!; this.crew = r.querySelector('.bs-crew')!; this.acts = r.querySelector('.bs-acts')!;
@@ -75,13 +76,58 @@ export class BlueprintSheet {
     const clip = bulldogClip();
     for (const c of r.querySelectorAll<HTMLCanvasElement>('.bs-clip')) clip.canvas(c);
     const close = floatBtn('cancel', '', () => this.close(), { size: 48, cls: 'bs-x', sound: 'close' });
+    bindTip(close, () => ({ title: 'CLOSE THE SHEET', desc: 'Puts the blueprint sheet away; the building keeps working.', hint: [['Esc', 'close']] }));
     r.appendChild(close);
+    // every marked element on the sheet explains itself (the kit's tooltip, computed when the pointer arrives)
+    r.addEventListener('pointerover', (e) => {
+      const el = (e.target as HTMLElement).closest('[data-tip]') as HTMLElement | null;
+      if (el === this.tipEl) return;
+      this.tipEl = el;
+      const c = el && this.b ? this.tipOf(el.dataset.tip!) : null;
+      if (c && el) showTip(c, el); else hideTip();
+    });
+    r.addEventListener('pointerleave', () => { this.tipEl = null; hideTip(); });
     r.addEventListener('pointerdown', (e) => e.stopPropagation());
     r.addEventListener('wheel', (e) => e.stopPropagation());
     this.recs.addEventListener('click', (e) => this.pickRecipe(e));
     this.crew.addEventListener('pointerdown', (e) => this.dragStart(e));
     addEventListener('pointermove', this.onMove);
     addEventListener('pointerup', this.onUp);
+  }
+  private tipEl: HTMLElement | null = null;
+  /** the words behind a marked element: 'sec:*' a section, 'status', 'item:<in|out|held|seam|rin|rout>:<id>', 'rec:<id>',
+   *  'face:<op|haul|pool>:<creature id>', 'slot:<op|haul|pool>' */
+  private tipOf(key: string): TipContent | null {
+    const b = this.b; if (!b) return null;
+    const f = this.f, d = b.def, [a, k, id] = key.split(':');
+    if (a === 'sec') return ({
+      draw: { title: 'TECHNICAL DRAWINGS', desc: 'Traced from the building\'s own model: an isometric view, the plan from above and the front, with the sizes in metres.', rows: [['Footprint', `${b.fw} x ${b.fd}`, 'm'], ['Height', fmt(d.h), 'm']] },
+      rec: { title: 'RECIPES', desc: 'What it can make. The lit row is running; click another to switch (locked ones need research). Each row: what goes in, what comes out, the batch time and the rate.', hint: [['LMB', 'switch recipe']] },
+      gauge: { title: 'POWER  ·  STATUS  ·  BATCH  ·  HULL', desc: 'The left dial is its power in MW; the right dial its state (working, starved, blocked, no power). The bars: the batch in progress and the hull.' },
+      buf: { title: 'STORES', desc: 'What sits in its buffers: IN is waiting to be used (with the cap), OUT is made and waiting to be carried off, HELD is stock in a store, SEAM is the ore left under a miner.' },
+      crew: { title: 'CREW', desc: 'Its OPERATOR works at the machine (faster with one); HAULERS carry along its node-map routes; FREE WORKERS stand idle. Drag a portrait onto a slot to assign it, off the sheet to free it.', hint: [['DRAG', 'assign'], ['DRAG OFF', 'free']] },
+    } as Record<string, TipContent>)[k] ?? null;
+    if (a === 'status') {
+      const [head, line] = statusWords(f, b), g = f.gridOf(b);
+      return { title: head, desc: line, rows: [['Power', d.power > 0 ? `draws ${fmt(d.power)}` : d.power < 0 ? `makes ${fmt(-d.power)}` : 'none', 'MW'], ...(g ? [['Grid', `${fmt(g.supply)} made / ${fmt(g.demand)} used`, 'MW'] as [string, string, string]] : []), ['Hull', `${Math.ceil(b.hp)} / ${b.maxHp}`, 'HP'], ...(b.recipe ? [['Batch', Math.round(b.prog * 100), '%'] as [string, number, string]] : [])], status: [b.on ? 'Switched on.' : 'Switched off: press RUN.', b.on ? 'ok' : 'warn'] };
+    }
+    if (a === 'item') {
+      const it = ITEMS[id]; if (!it) return null;
+      const where: Record<string, string> = { in: 'In its input buffer, waiting to be used.', out: 'Made and waiting to be carried off.', held: 'Kept in this store.', seam: 'Left in the seam under it.', rin: 'Goes in, per batch.', rout: 'Comes out, per batch.' };
+      return { title: it.name.toUpperCase(), sub: where[k], desc: it.desc, rows: [['In the settlement\'s stores', Math.floor(f.count(id))]] };
+    }
+    if (a === 'rec') {
+      const r = this.recipes().find((x) => x.id === k); if (!r) return null;
+      const ok = f.recipeOk(r), on = b.recipe === r, o = Object.entries(r.out)[0];
+      return { title: r.name.toUpperCase(), desc: recipeWords(r) + '.', rows: [['Batch', r.t, 's'], ...(o && !r.robot ? [['Output', fmt(perMin(r, o[1] ?? 0)), 'per min'] as [string, string, string]] : [])], status: on ? ['Running now.', 'ok'] : ok ? ['Click to switch to it.', 'info'] : ['Locked: research it first.', 'bad'], hint: on || !ok ? undefined : [['LMB', 'switch']] };
+    }
+    if (a === 'face') {
+      const c = f.workers.list.find((w) => String(w.c.id) === id)?.c; if (!c) return null;
+      const job = f.workers.of(c)?.job ?? 'idle';
+      return { title: c.sp.name.toUpperCase(), sub: k === 'op' ? 'Operator of this building' : k === 'haul' ? 'Hauler on its routes' : job === 'idle' ? 'Free worker' : `Worker (${job})`, desc: k === 'op' ? 'Works at the machine: it runs faster. Drag off the sheet to free them.' : k === 'haul' ? 'Carries along this building\'s node-map routes.' : 'Idle: drag onto OPERATOR or HAULERS to give them work here.', hint: [['DRAG', k === 'pool' ? 'assign' : 'move or free']] };
+    }
+    if (a === 'slot') return ({ op: { title: 'OPERATOR', desc: d.operable ? 'One worker posted at the machine; with nobody here it still runs, slower.' : 'This building takes no operator.' }, haul: { title: 'HAULERS', desc: 'Workers carrying along this building\'s routes on the node map.' }, pool: { title: 'FREE WORKERS', desc: 'Workers with no job right now. Drag one onto a slot.' } } as Record<string, TipContent>)[k] ?? null;
+    return null;
   }
   dispose() { removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp); this.root.remove(); }
 
@@ -164,12 +210,12 @@ export class BlueprintSheet {
       this.recs.innerHTML = '';
       return;
     }
-    const side = (s: Recipe['in']) => Object.entries(s).filter(([id]) => ITEMS[id]).map(([id, n]) => `<span class="bs-it" title="${esc(ITEMS[id]?.name ?? id)}"><img src="${itemIcon(id, 32)}" alt=""><b class="k7-t16">${n}</b></span>`).join('');
+    const side = (s: Recipe['in'], k: 'rin' | 'rout') => Object.entries(s).filter(([id]) => ITEMS[id]).map(([id, n]) => `<span class="bs-it" data-tip="item:${k}:${id}"><img src="${itemIcon(id, 32)}" alt=""><b class="k7-t16">${n}</b></span>`).join('');
     this.recs.innerHTML = rs.map((r) => {
       const ok = this.f.recipeOk(r), on = b.recipe === r;
-      const out = r.robot ? `<span class="bs-it"><img src="${itemIcon('iron_plate', 32)}" alt=""></span>` : side(r.out);
+      const out = r.robot ? `<span class="bs-it"><img src="${itemIcon('iron_plate', 32)}" alt=""></span>` : side(r.out, 'rout');
       const rate = Object.entries(r.out)[0];
-      return `<div class="bs-rec ${on ? 'on' : ''} ${ok ? '' : 'locked'}" data-rec="${r.id}"><span class="bs-in">${side(r.in)}</span><img class="bs-arrow" src="${arrowUrl()}" alt=""><span class="bs-out">${out}</span><span class="bs-time">${esc(recipeWords(r))}${on ? '  (running)' : ok ? '' : '  (locked)'}</span></div>`;
+      return `<div class="bs-rec ${on ? 'on' : ''} ${ok ? '' : 'locked'}" data-rec="${r.id}" data-tip="rec:${r.id}"><span class="bs-in">${side(r.in, 'rin')}</span><img class="bs-arrow" src="${arrowUrl()}" alt=""><span class="bs-out">${out}</span><span class="bs-time">${esc(recipeWords(r))}${on ? '  (running)' : ok ? '' : '  (locked)'}</span></div>`;
     }).join('');
   }
   private pickRecipe(e: MouseEvent) {
@@ -182,7 +228,12 @@ export class BlueprintSheet {
     const b = this.b!, bd = this.build;
     this.acts.innerHTML = '';
     const TIP: Record<string, string> = { MOVE: 'Pick it up in build mode and set it down elsewhere; its stock, recipe, crew and routes go with it.', TURN: 'Turn it a quarter where it stands.', PAUSE: 'Switch it off: it stops and draws no power.', RUN: 'Switch it back on.', NODES: 'Open the node map on this building to wire routes in and out.', 'TAKE DOWN': 'Dismantle it: the whole bill and its contents go back to the stores.' };
-    const add = (icon: Parameters<typeof floatBtn>[0], name: string, fn: () => void, sound?: string) => { const e = floatBtn(icon, name, fn, { size: 48, sound }); e.title = TIP[name] ?? name; this.acts.appendChild(e); return e; };
+    const KEY: Record<string, [string, string]> = { MOVE: ['M', 'move (build mode)'], TURN: ['R', 'turn (build mode)'], 'TAKE DOWN': ['Del', 'take down (build mode)'] };
+    const add = (icon: Parameters<typeof floatBtn>[0], name: string, fn: () => void, sound?: string) => {
+      const e = floatBtn(icon, name, fn, { size: 48, sound }); this.acts.appendChild(e);
+      bindTip(e, () => ({ title: name, sub: this.b?.def.name, desc: TIP[name] ?? name, hint: KEY[name] ? [KEY[name]] : undefined }));
+      return e;
+    };
     add('move', 'MOVE', () => { const t = this.b; if (!t) return; this.close(); if (!bd.active) bd.open(null, 'select'); bd.pickUp(t); }, 'lift');
     add('rotate', 'TURN', () => { const t = this.b; if (!t) return; bd.selected = t; bd.turnSelected(); const nb = bd.selected; if (nb && nb !== t && !(nb as { need?: unknown }).need) this.open(nb as FBuilding); }, 'turn');
     this.pauseBtn = (b.def.power > 0 || b.def.station || b.def.extract) ? add(b.on ? 'pause' : 'play', b.on ? 'PAUSE' : 'RUN', () => { const t = this.b; if (!t) return; t.on = !t.on; this.renderActs(); }, 'clunk') : null;
@@ -262,7 +313,7 @@ export class BlueprintSheet {
     if (force || bk !== this.bufKey) {
       this.bufKey = bk;
       const LBL: Record<string, string> = { in: 'IN', out: 'OUT', held: 'HELD', seam: 'SEAM' };
-      this.bufs.innerHTML = items.length ? items.slice(0, 5).map(([k, id, n]) => `<span class="bs-buf ${k}" title="${esc(ITEMS[id]?.desc ?? '')}"><i>${LBL[k]}</i><img src="${itemIcon(id, 32)}" alt=""><span>${esc(itemName(id))}</span><b>${Math.floor(n)}${k === 'in' ? ` / ${b.bufCap(id)}` : k === 'seam' ? ' left' : ''}</b></span>`).join('') : '<span class="bs-empty">Empty: nothing in or out yet.</span>';
+      this.bufs.innerHTML = items.length ? items.slice(0, 5).map(([k, id, n]) => `<span class="bs-buf ${k}" data-tip="item:${k}:${id}"><i>${LBL[k]}</i><img src="${itemIcon(id, 32)}" alt=""><span>${esc(itemName(id))}</span><b>${Math.floor(n)}${k === 'in' ? ` / ${b.bufCap(id)}` : k === 'seam' ? ' left' : ''}</b></span>`).join('') : '<span class="bs-empty">Empty: nothing in or out yet.</span>';
     }
     // the crew: operator, the haulers on its routes, the free ones
     const W8 = f.workers; W8.sync();
@@ -274,11 +325,11 @@ export class BlueprintSheet {
     if (force || ck !== this.crewKey) {
       this.crewKey = ck;
       const role = (c: Creature, k: string) => k === 'op' ? 'Operator' : k === 'haul' ? 'Hauler' : (W8.of(c)?.job ?? 'idle') === 'idle' ? 'Free' : 'Busy';
-      const face = (c: Creature, k: string) => `<span class="bs-man"><img class="bs-face ${k}" data-c="${c.id}" src="${thumb(c.sp)}" alt="" draggable="false" title="${esc(c.sp.name)}: ${role(c, k)}"><span class="bs-cap">${esc(c.sp.name.split(' ')[0])}</span><span class="bs-role">${role(c, k)}</span></span>`;
+      const face = (c: Creature, k: string) => `<span class="bs-man"><img class="bs-face ${k}" data-c="${c.id}" src="${thumb(c.sp)}" alt="" draggable="false" data-tip="face:${k}:${c.id}"><span class="bs-cap">${esc(c.sp.name.split(' ')[0])}</span><span class="bs-role">${role(c, k)}</span></span>`;
       let h = '';
-      if (b.def.operable) h += `<span class="bs-slot op ${op ? 'full' : ''}" data-slot="op"><span class="bs-sl">OPERATOR</span><img class="bs-slot-ic" src="${this.icon('hand')}" alt="">${op ? face(op, 'op') : '<span class="bs-none">none: runs slower</span>'}</span>`;
-      if (routes.length) h += `<span class="bs-slot haul ${haul.length ? 'full' : ''}" data-slot="haul"><span class="bs-sl">HAULERS (${routes.length} ROUTE${routes.length > 1 ? 'S' : ''})</span><img class="bs-slot-ic" src="${this.icon('jack')}" alt="">${haul.slice(0, 2).map((c) => face(c, 'haul')).join('') || '<span class="bs-none">pool workers</span>'}</span>`;
-      h += `<span class="bs-pool" data-slot="pool"><span class="bs-sl">FREE WORKERS</span>${free.slice(0, 3).map((c) => face(c, 'pool')).join('') || '<span class="bs-none">nobody free</span>'}${free.length > 3 ? `<b class="k7-t16">+${free.length - 3}</b>` : ''}</span>`;
+      if (b.def.operable) h += `<span class="bs-slot op ${op ? 'full' : ''}" data-slot="op" data-tip="slot:op"><span class="bs-sl">OPERATOR</span><img class="bs-slot-ic" src="${this.icon('hand')}" alt="">${op ? face(op, 'op') : '<span class="bs-none">none: runs slower</span>'}</span>`;
+      if (routes.length) h += `<span class="bs-slot haul ${haul.length ? 'full' : ''}" data-slot="haul" data-tip="slot:haul"><span class="bs-sl">HAULERS (${routes.length} ROUTE${routes.length > 1 ? 'S' : ''})</span><img class="bs-slot-ic" src="${this.icon('jack')}" alt="">${haul.slice(0, 2).map((c) => face(c, 'haul')).join('') || '<span class="bs-none">pool workers</span>'}</span>`;
+      h += `<span class="bs-pool" data-slot="pool" data-tip="slot:pool"><span class="bs-sl">FREE WORKERS</span>${free.slice(0, 3).map((c) => face(c, 'pool')).join('') || '<span class="bs-none">nobody free</span>'}${free.length > 3 ? `<b class="k7-t16">+${free.length - 3}</b>` : ''}</span>`;
       this.crew.innerHTML = h;
     }
     if (this.pauseBtn && this.pauseBtn.classList.contains('lock') === false) this.pauseBtn.classList.toggle('on', !b.on);
@@ -298,6 +349,7 @@ export class BlueprintSheet {
   // ------------------------------------------------------------------ ASSIGN: portraits dragged on and off
   private dragStart(e: PointerEvent) {
     const img = (e.target as HTMLElement).closest('.bs-face') as HTMLImageElement | null; if (!img || e.button !== 0) return;
+    hideTip(); this.tipEl = null;
     const id = Number(img.dataset.c), w = this.f.workers.list.find((x) => x.c.id === id); if (!w) return;
     e.preventDefault();
     const ghost = document.createElement('img'); ghost.className = 'bs-drag'; ghost.src = img.src; ghost.draggable = false;

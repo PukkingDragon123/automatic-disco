@@ -233,6 +233,8 @@ function injectToolCSS() {
 .h7-q.on .h7-qn { color: var(--k7-amber); }
 .h7-q.lock { opacity: .45; }
 .h7-tcard { width: 300px; margin-bottom: 2px; pointer-events: auto; }
+body.h7-short .h7-tcard { display: none; }
+body.h7-short .h7-tool:hover .h7-tcard { display: block; position: absolute; right: 100%; bottom: 40px; margin-right: 6px; }
 .h7-tkeys { margin-top: 6px; display: flex; flex-wrap: wrap; row-gap: 4px; }
 .h7-tright { display: flex; flex-direction: column; align-items: center; pointer-events: auto; }
 .h7-stage { position: relative; width: 300px; height: 256px; border: 0; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; touch-action: none; }

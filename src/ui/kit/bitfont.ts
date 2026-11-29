@@ -88,8 +88,21 @@ function draw(plot: Plot, str: string, x: number, y: number, o: BitOpts): number
   }
   return W;
 }
-/** draw text at (x, y) = top-left of the line box (or its centre / right edge with align); returns the width */
+/** draw text at (x, y) = top-left of the line box (or its centre / right edge with align); returns the width.
+ *  Once the face is loaded a line is stamped from its cached canvas (bitCanvas) with one drawImage: overlays that
+ *  redraw their labels every frame (unit names, site tags, subtitles) used to cost thousands of fillRects a label. */
 export function bitText(ctx: CanvasRenderingContext2D, str: string, x: number, y: number, o: BitOpts = {}): number {
+  if (!ready || o.maxW) return bitTextRaw(ctx, str, x, y, o);
+  const s = String(str); if (!s) return 0;
+  const sc = Math.max(1, Math.round(o.scale || 1)), W = bitMeasure(s) * sc;
+  const cv = bitCanvas(s, { color: o.color, outline: o.outline, shadow: o.shadow, extrude: o.extrude });
+  const x0 = Math.round(o.align === 'center' ? x - W / 2 : o.align === 'right' ? x - W : x), y0 = Math.round(y);
+  const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(cv, x0 - 2 * sc, y0 - 2 * sc, cv.width * sc, cv.height * sc);
+  ctx.imageSmoothingEnabled = sm;
+  return W;
+}
+function bitTextRaw(ctx: CanvasRenderingContext2D, str: string, x: number, y: number, o: BitOpts = {}): number {
   let last = '';
   return draw((px, py, s, col) => { if (col !== last) { ctx.fillStyle = col; last = col; } ctx.fillRect(px, py, s, s); }, str, x, y, o);
 }
@@ -108,7 +121,7 @@ export function bitCanvas(str: string, o: BitOpts = {}): HTMLCanvasElement {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const ctx = cv.getContext('2d')!;
   const ax = o.align === 'center' ? (w - ex) / 2 : o.align === 'right' ? w - 2 - ex : 2;
-  lines.forEach((ln, i) => bitText(ctx, ln, ax, 2 + i * lh, { ...o, scale: 1, maxW: 0 }));
-  if (ready) { if (cache.size > 500) cache.clear(); cache.set(key, cv); }
+  lines.forEach((ln, i) => bitTextRaw(ctx, ln, ax, 2 + i * lh, { ...o, scale: 1, maxW: 0 }));
+  if (ready) { if (cache.size > 800) { let n = 0; for (const k of cache.keys()) { cache.delete(k); if (++n >= 400) break; } } cache.set(key, cv); }
   return cv;
 }

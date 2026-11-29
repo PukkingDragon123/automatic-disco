@@ -12,13 +12,37 @@
 // With nothing to show it explains build mode and sums up the settlement.
 import type { Factory } from '../../factory/factory';
 import { FDEFS, footW, footD, type FKind } from '../../factory/defs';
-import { itemIcon } from '../../factory/items';
+import { ITEMS, itemIcon } from '../../factory/items';
 import { catOf, workOf } from '../../logistics/catalog';
-import { panel, section, para, kv, status, keyHint, type Panel } from '../kit/panel';
+import { panel, section, para, kv, status, keyHint, meter, slot, bindTip, type Panel } from '../kit/panel';
+import { recipesAt, perMin, type Recipe } from '../../factory/recipes';
+import { costSlot, itemTip } from './catalog';
 import { spinFrame } from './studio';
-import { bill, tierOf, ROMAN, catName, say, esc, fmt, builtOf, upkeep, effects, unlockPath, siteRule } from './info';
+import { bpIcon } from './bpicons';
+import { bill, tierOf, ROMAN, catName, say, esc, fmt, builtOf, upkeep, effects, unlockPath, siteRule, itemName, recipeWords } from './info';
 
 const FRAMES = 36, PW = 96, PH = 72;
+const TIER_WORD = ['', 'basic materials', 'refined materials', 'machine parts', 'assemblies', 'advanced parts'];
+/** a recipe as kit slots: what goes in, an arrow, what comes out, then its time and rate; a tooltip in words */
+function recipeRow(r: Recipe): HTMLDivElement {
+  const row = document.createElement('div'); row.className = 'bd-rrow';
+  const put = (id: string, n: number) => {
+    const sl = slot(36, { tone: 'dark', hover: '', title: `${n} ${itemName(id)}` });
+    const im = new Image(); im.src = itemIcon(id, 32); im.alt = ''; im.draggable = false;
+    sl.set({ icon: im, count: n, state: 1 }); sl.el.tabIndex = -1; sl.el.classList.add('bd-rs');
+    return sl.el;
+  };
+  for (const [id, n] of Object.entries(r.in)) if (ITEMS[id]) row.append(put(id, n ?? 0));
+  const ar = document.createElement('img'); ar.className = 'bd-arrow'; ar.src = bpIcon('up'); ar.alt = 'makes'; row.append(ar);
+  if (r.robot) { const rb = document.createElement('span'); rb.className = 'k7-t16 bd-rate'; rb.textContent = r.robot; row.append(rb); }
+  else for (const [id, n] of Object.entries(r.out)) if (ITEMS[id]) row.append(put(id, n ?? 0));
+  const out = Object.entries(r.out)[0];
+  const rate = document.createElement('span'); rate.className = 'k7-t16 bd-rate';
+  rate.textContent = `${r.t} s${out && !r.robot ? `  ·  ${fmt(perMin(r, out[1] ?? 0))}/min` : ''}`;
+  row.append(rate);
+  bindTip(row, () => ({ title: r.name.toUpperCase(), desc: say(recipeWords(r)) + '.', rows: [['Batch', r.t, 's'], ...(out && !r.robot ? [['Output', fmt(perMin(r, out[1] ?? 0)), 'per min'] as [string, string, string]] : [])], hint: [['INFO', 'switch recipes on its sheet']] }));
+  return row;
+}
 const reels = new Map<FKind, (HTMLCanvasElement | null)[]>();
 
 export class BuildDetail {
@@ -77,47 +101,58 @@ export class BuildDetail {
   // ------------------------------------------------------------------ a building
   private render(k: FKind) {
     const f = this.f, d = FDEFS[k], c = catOf(k), t = tierOf(k), [n, s] = builtOf(f, k), lines = bill(f, k), up = unlockPath(f, k);
-    this.pan.lamp(0, up.ok && !lines.some((l) => l.short)); this.pan.lamp(1, up.ok && lines.some((l) => l.short)); this.pan.lamp(2, !up.ok);
-    this.top.innerHTML = `<div class="bd-name k7-t32">${esc(d.name)}</div><div class="bd-sub k7-t16">${esc(catName(c))}  ·  TIER ${ROMAN[t]}  ·  ${t <= 1 ? 'basic materials' : t === 2 ? 'refined materials' : t === 3 ? 'machine parts' : t === 4 ? 'assemblies' : 'advanced parts'}</div>`;
+    const short = lines.filter((l) => l.short), work = Math.round(workOf(d));
+    this.pan.lamp(0, up.ok && !short.length); this.pan.lamp(1, up.ok && short.length > 0); this.pan.lamp(2, !up.ok);
+    this.top.innerHTML = `<div class="bd-name k7-t32">${esc(d.name)}</div><div class="bd-sub k7-t16">${esc(catName(c))}  ·  TIER ${ROMAN[t]}  ·  ${TIER_WORD[t] ?? 'advanced parts'}</div>`;
     const B = this.bodyEl; B.innerHTML = '';
+    const tipKv = (r: { el: HTMLElement }, title: string, desc: string) => { bindTip(r.el, () => ({ title, desc })); return r.el; };
     // the facts beside the picture
     const side = document.createElement('div'); side.className = 'bd-facts';
     side.append(
-      kv('Footprint', `${footW(d, 0)} x ${footD(d, 0)} m`).el,
-      kv('Height', `${fmt(d.h)} m`).el,
-      kv('Hull', `${d.hp} HP`).el,
-      kv('Built', n || s ? `${n}${s ? ` (+${s} site${s > 1 ? 's' : ''})` : ''}` : 'none yet', { color: n ? '#9fe08a' : undefined }).el,
-      kv('Build time', `${Math.round(workOf(d))} s, one worker`).el,
+      tipKv(kv('Footprint', `${footW(d, 0)} x ${footD(d, 0)} m`), 'FOOTPRINT', `The ground it covers: ${footW(d, 0) * footD(d, 0)} cells of the 1 m grid. Turning it swaps width and depth.`),
+      tipKv(kv('Height', `${fmt(d.h)} m`), 'HEIGHT', 'How tall it stands; tall buildings hide what is behind them in the normal view.'),
+      tipKv(kv('Hull', `${d.hp} HP`), 'HULL', 'How much damage it takes before it is wrecked: storms, fire, raids and the wild.'),
+      tipKv(kv('Built', n || s ? `${n}${s ? ` (+${s} site${s > 1 ? 's' : ''})` : ''}` : 'none yet', { color: n ? '#9fe08a' : undefined }), 'IN THE SETTLEMENT', `${n} standing, ${s} staked as construction sites.`),
+      tipKv(kv('Build time', `${work} s`), 'BUILD TIME', `${work} seconds of work for one worker once every material is on site; two workers take half as long.`),
     );
-    B.append(side, para(say(d.desc), { cls: 'bd-desc' }));
-    // cost, item by item
-    B.append(section('COST', 'in stores / needed'));
-    if (!lines.length) B.append(para('Free: nothing to deliver.', { dim: true }));
+    const pic = this.root.querySelector('.bd-pic') as HTMLElement;
+    if (!pic.dataset.tip) { pic.dataset.tip = '1'; bindTip(pic, () => (this.kind ? { title: FDEFS[this.kind].name.toUpperCase(), sub: 'The model as it will stand, turning', desc: 'Every building is the real 3D model the settlement will raise; R turns it a quarter when you place it.' } : null)); }
+    // what happens if it is placed now (kept high on the card, always in view)
+    const st = !up.ok ? status(`${up.why}.`, 'bad')
+      : this.host.inHand() === k ? status('In hand: click the map to stake the site; R or the wheel turns it; right-click puts it back.', 'busy')
+        : short.length ? status(`Short of ${short.map((l) => `${l.need - l.have} ${l.name}`).join(', ')}: the site can still be staked; haulers wait for the rest.`, 'warn')
+          : status('Ready: everything is in the stores. Click the card, or drag it onto the map.', 'ok');
+    st.el.classList.add('bd-st');
+    B.append(side, st.el, para(say(d.desc), { cls: 'bd-desc' }));
+    // COST: each item in a kit slot, what the stores hold, a readout of how much of it is covered
+    B.append(section('COST', `${lines.length} material${lines.length === 1 ? '' : 's'}  ·  in stores / needed`));
+    if (!lines.length) B.append(para('Free: nothing to deliver; workers raise it straight away.', { dim: true }));
     for (const l of lines) {
-      const r = kv(l.name, `${Math.min(99999, l.have)} / ${l.need}`, { color: l.short ? '#ff9a7a' : '#c7e6ce' });
-      const img = document.createElement('img'); img.className = 'bd-ic'; img.src = itemIcon(l.id, 32); img.alt = '';
-      r.el.prepend(img); r.el.classList.add('bd-cost'); B.append(r.el);
+      const row = document.createElement('div'); row.className = 'bd-crow';
+      const txt = document.createElement('div'); txt.className = 'bd-ct';
+      txt.innerHTML = `<span class="k7-t16 bd-cn">${esc(l.name)}</span><span class="k7-t16 bd-cv${l.short ? ' short' : ''}">${Math.min(99999, l.have)} / ${l.need}</span>`;
+      const m = meter(l.short ? 'SHORT' : 'STOCK', Math.min(1, l.have / Math.max(1, l.need)), { w: 160, segs: 14, col: l.short ? 'red' : 'green', value: l.short ? `-${l.need - l.have}` : 'OK' });
+      txt.append(m.el);
+      row.append(costSlot(l, 42).el, txt);
+      bindTip(txt, () => itemTip(l));
+      B.append(row);
     }
-    // upkeep
+    // UPKEEP: the power readout, the crew, what it eats
     B.append(section('UPKEEP', 'while it runs'));
-    for (const [a, b] of upkeep(k)) if (a !== 'Hull') B.append(kv(a, b).el);
-    // production and effects
-    B.append(section('PRODUCTION & EFFECTS'));
-    for (const e of effects(k)) B.append(para(e, { cls: 'bd-eff' }));
-    // requirements and the unlock path
+    const pwr = meter('POWER', Math.min(1, Math.abs(d.power) / 60), { w: 160, segs: 14, col: d.power > 0 ? 'amber' : d.power < 0 ? 'green' : 'white', value: d.power ? `${d.power > 0 ? '' : '+'}${fmt(Math.abs(d.power))} MW` : '0 MW' });
+    pwr.el.classList.add('bd-m'); bindTip(pwr.el, () => ({ title: 'POWER', desc: d.power > 0 ? `It draws ${fmt(d.power)} MW from its grid while it works; without it, it stops. Put a power pole within 7 m.` : d.power < 0 ? `It feeds ${fmt(-d.power)} MW into its grid.` : 'It needs no power.', rows: [['Scale', '0 .. 60 MW']] }));
+    B.append(pwr.el);
+    for (const [a, b] of upkeep(k)) if (a !== 'Hull' && a !== 'Power') B.append(tipKv(kv(a, b), a.toUpperCase(), a === 'Workers' ? 'An operator is a worker posted at the machine: it works faster with one. Assign workers on its blueprint sheet (INFO).' : 'What it takes in while it works, per minute, at full speed.'));
+    // PRODUCTION & EFFECTS: recipes as slots (in -> out) with their rates, then the other effects in words
+    const rs = d.station ? recipesAt(d.station) : [];
+    B.append(section('PRODUCTION & EFFECTS', rs.length ? `${rs.length} recipe${rs.length === 1 ? '' : 's'}` : ''));
+    for (const r of rs.slice(0, 3)) B.append(recipeRow(r));
+    if (rs.length > 3) B.append(para(`+ ${rs.length - 3} more on its blueprint sheet (INFO).`, { dim: true, cls: 'bd-eff' }));
+    for (const e of effects(k)) if (!d.station || !/ into /.test(e) && !/more recipe/.test(e)) B.append(para(e, { cls: 'bd-eff' }));
+    // REQUIREMENTS & UNLOCK
     B.append(section('REQUIREMENTS & UNLOCK', up.ok ? 'unlocked' : 'locked'));
     B.append(para(`Ground: ${siteRule(k)}`, { cls: 'bd-eff' }));
     for (const l of up.lines) B.append(para(l, { dim: true, cls: 'bd-eff' }));
-    // what happens if it is placed now
-    const short = lines.filter((l) => l.short);
-    const st = !up.ok ? status(`${up.why}.`, 'bad')
-      : this.host.inHand() === k ? status('In hand: click the map to stake the site, R or the wheel turns it, right-click puts it back.', 'busy')
-        : short.length ? status(`Short of ${short.map((l) => `${l.need - l.have} ${l.name}`).join(', ')}: you can still stake the site; haulers wait for the rest.`, 'warn')
-          : status('Ready: everything is in the stores. Click the card, or drag it onto the map.', 'ok');
-    st.el.classList.add('bd-st');
-    const keys = document.createElement('div'); keys.className = 'bd-keys';
-    keys.append(keyHint('LMB', 'place'), keyHint('R', 'turn'), keyHint('RMB', 'drop'), keyHint('V', 'view'));
-    B.append(st.el, keys);
   }
 
   // ------------------------------------------------------------------ nothing picked: how build mode works, the settlement in numbers

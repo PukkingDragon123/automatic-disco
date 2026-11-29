@@ -19,6 +19,8 @@ export interface ShipLander {
   planet(): import('../../world/planet').Planet | null;
   /** choose the world and land the pod in a region of it */
   land(planetSeed: number, r: import('../../world/planet').PRegion): void;
+  /** the region seeds on this world that already hold a settlement you have been to (a CONTINUE goes back down there) */
+  homes?(): number[];
 }
 let lander: ShipLander | null = null;
 /** flow.ts registers it */

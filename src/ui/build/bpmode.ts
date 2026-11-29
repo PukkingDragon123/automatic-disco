@@ -24,14 +24,15 @@ import { catOf, workOf } from '../../logistics/catalog';
 import { BlueprintWorld, MK } from './bpworld';
 import { BuildCatalog } from './catalog';
 import { BuildDetail } from './detail';
-import { panel, pkey, bindTip, type Panel, type PKey } from '../kit/panel';
+import { panel, pkey, bindTip, para, section, kv, status, keyHint, meter, type Panel, type PKey, type Meter, type StatusKind } from '../kit/panel';
+import { costSlot } from './catalog';
 import { floatBtn, bpIcon, type FloatBtn } from './bpicons';
 import { ease, clamp01, squash, placeDust, play } from './juice';
 import { bitText, bitMeasure } from '../kit/bitfont';
 import { installKitStyle } from '../kit/style';
 import { matCanvas } from '../../gfx/mat';
 import '../../gfx/mat/blueprint';
-import { bill as billOf, facts, oneLine, placeWords, statusWords, FACING } from './info';
+import { bill as billOf, oneLine, placeWords, statusWords, FACING, say, fmt, footprint } from './info';
 import { RAMPS as P } from '../../art/palette';
 import './bp.css';
 
@@ -39,7 +40,6 @@ const TOP = 1.5; // the top-down pitch (rad)
 const IN_T = 1.15, OUT_T = 0.75;
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 const BLUE = P.sapphire.map(hex), WHITE = hex(P.quartz[5]), OKL = '#c7e6ce', BADL = '#da876a', AMB = '#eecc8e', INKC = '#08090c';
-const esc = (s: string) => s.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]!));
 
 type Target = FBuilding | Site;
 const isSite = (t: Target): t is Site => (t as Site).need !== undefined && (t as Site).stage !== undefined;
@@ -72,7 +72,7 @@ export class BuildMode {
   private camK = 0;
   private saved: { yaw: number; dist: number } | null = null;
   private ov: HTMLCanvasElement; private og: CanvasRenderingContext2D;
-  private cost: HTMLDivElement; private costKey = '';
+  private cost: HTMLDivElement; private costP: Panel; private costKey = '';
   private acts: HTMLDivElement; private actsFor: Target | null = null; private actBtns: FloatBtn[] = [];
   private drops: Drop[] = [];
   private imgs = new Map<string, HTMLImageElement>();
@@ -108,7 +108,9 @@ export class BuildMode {
     this.ov = document.createElement('canvas'); this.ov.className = 'bp-ov';
     document.body.appendChild(this.ov);
     this.og = this.ov.getContext('2d')!;
-    this.cost = document.createElement('div'); this.cost.className = 'bp-cost'; document.body.appendChild(this.cost);
+    // the panel over the ghost (a kit housing; its title plate carries the building's name, its lamps fits / blocked)
+    this.costP = panel({ title: 'PLACING', tone: 'gun', seed: 43, serial: 'SITE', lamps: ['green', 'red'], glands: 0, vents: false, hazard: false, foot: 10, cls: 'bp-cost bp-gcard' });
+    this.cost = this.costP.el; document.body.appendChild(this.cost);
     this.acts = document.createElement('div'); this.acts.className = 'bp-acts'; document.body.appendChild(this.acts);
     this.acts.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.compass = paintCompass();
@@ -300,13 +302,26 @@ export class BuildMode {
     const key = `${kind}|${b.why}|${n}|${gh.r}|${!!b.moving}|${lines.map((r) => r.have).join(',')}`;
     if (key !== this.costKey) {
       this.costKey = key;
-      const d = FDEFS[kind!];
-      el.innerHTML = `<div class="bp-card"><span class="bc-name">${esc(d.name)}${n > 1 ? ` x ${n}` : ''}</span><span class="bc-desc">${esc(oneLine(d.desc))}</span>`
-        + (b.moving ? `<span class="bc-sec">MOVING: everything it holds, its recipe, operator and routes go with it</span>`
-          : `<span class="bc-sec">COST (in stores / needed)</span>${lines.map((l) => `<span class="bc-line ${l.short ? 'short' : ''}"><img src="${itemIcon(l.id, 32)}" alt=""><span class="bc-item">${esc(l.name)}</span><b>${Math.min(9999, l.have)}</b><i>/ ${l.need}</i></span>`).join('')}`)
-        + `<span class="bc-facts">${esc(facts(kind!))}  ·  faces ${FACING[gh.r & 3]}</span>`
-        + `<span class="${b.why ? 'bc-bad' : 'bc-ok'}">${esc(placeWords(b.why, n))}</span>`
-        + `<span class="bc-keys">${b.moving ? 'Click: set it down here  ·  R / wheel: turn  ·  Esc: put it back' : 'Click: stake the site  ·  R / wheel: turn  ·  Right-click: put it down'}</span></div>`;
+      const d = FDEFS[kind!], P = this.costP, B = P.body;
+      P.setTitle((d.name + (n > 1 ? ` x ${n}` : '')).toUpperCase());
+      P.lamp(0, !b.why); P.lamp(1, !!b.why);
+      B.textContent = '';
+      B.append(para(oneLine(say(d.desc)), { dim: true }));
+      if (b.moving) B.append(section('MOVING', 'with everything in it'), para('Its stock, recipe, operator and node-map routes go with it; the old spot is freed.'));
+      else {
+        B.append(section('COST', n > 1 ? `x ${n}  ·  in stores / needed` : 'in stores / needed'));
+        const row = document.createElement('div'); row.className = 'bp-gslots';
+        for (const l of lines) row.append(costSlot(l, 42).el);
+        if (lines.length) B.append(row);
+        for (const l of lines) B.append(kv(l.name, `${Math.min(99999, l.have)} / ${l.need}`, { color: l.short ? '#ff9a7a' : '#c7e6ce' }).el);
+      }
+      B.append(kv('Footprint', footprint(kind!, gh.r)).el, kv('Faces', `${FACING[gh.r & 3]} (its output side)`).el, kv('Power', d.power > 0 ? `draws ${fmt(d.power)} MW` : d.power < 0 ? `makes ${fmt(-d.power)} MW` : 'none').el);
+      B.append(status(placeWords(b.why, n), b.why ? 'bad' : 'ok').el);
+      const keys = document.createElement('div'); keys.className = 'bp-gkeys';
+      keys.append(keyHint('LMB', b.moving ? 'set it down' : 'stake the site'), keyHint('R', 'turn'), keyHint(b.moving ? 'Esc' : 'RMB', b.moving ? 'put it back' : 'drop it'));
+      B.append(keys);
+      // heights in steps, so the housing render is reused
+      el.style.minHeight = ''; el.style.minHeight = Math.ceil(el.offsetHeight / 24) * 24 + 'px';
     }
     // over the ghost's highest point, kept on screen
     const def = FDEFS[gh.kind], w = footW(def, gh.r), dd = footD(def, gh.r), y = this.f.levelFor(gh.cx, gh.cz, w, dd);
@@ -322,28 +337,34 @@ export class BuildMode {
   private selectionActs(t: Target | null) {
     if (t === this.actsFor) return;
     this.actsFor = t;
+    this.actP?.dispose(); this.actP = null; this.actMeter = null;
     this.acts.innerHTML = ''; this.actBtns = [];
     this.acts.classList.toggle('on', !!t);
     if (!t) return;
     const b = this.b, site = isSite(t), d = t.def;
-    // the plate: name, what it is, what it is doing (or how far its construction has got)
-    const card = document.createElement('div'); card.className = 'bp-card bp-acts-card'; this.acts.appendChild(card);
-    this.actCard = card; this.cardKey = '';
+    // the plate (a kit housing): its name, what it is, what it is doing or how far its construction has got
+    const P = (this.actP = panel({ title: d.name.toUpperCase(), tone: site ? 'olive' : 'gun', seed: 47, serial: site ? 'SITE' : 'SELECTED', lamps: ['green', 'amber', 'red'], glands: 0, vents: false, hazard: false, foot: 10, cls: 'bp-splate' }));
+    this.acts.appendChild(P.el);
+    this.actCard = P.body; this.cardKey = '';
     const row = document.createElement('div'); row.className = 'bp-acts-row'; this.acts.appendChild(row);
-    const add = (icon: Parameters<typeof floatBtn>[0], name: string, tip: string, fn: () => void, sound?: string) => { const e = floatBtn(icon, name, fn, { size: 48, sound }); e.title = tip; e.style.setProperty('--i', String(this.actBtns.length)); row.appendChild(e); this.actBtns.push(e); return e; };
-    add('move', 'MOVE', 'Pick it up and set it down elsewhere (or drag it). Everything it holds goes with it.', () => b.pickUp(t), 'lift');
-    add('rotate', 'TURN', 'Turn it a quarter where it stands (R).', () => b.turnSelected(), 'turn');
+    const add = (icon: Parameters<typeof floatBtn>[0], name: string, tip: string, key: [string, string] | null, fn: () => void, sound?: string) => {
+      const e = floatBtn(icon, name, fn, { size: 48, sound }); e.style.setProperty('--i', String(this.actBtns.length)); row.appendChild(e); this.actBtns.push(e);
+      bindTip(e, () => ({ title: name, sub: d.name, desc: tip, hint: key ? [key] : undefined }));
+      return e;
+    };
+    add('move', 'MOVE', 'Pick it up and set it down elsewhere (or drag it on the map). Its stock, recipe, operator and routes go with it.', ['M', 'move'], () => b.pickUp(t), 'lift');
+    add('rotate', 'TURN', 'Turn it a quarter where it stands; its input and output sides turn with it.', ['R', 'turn'], () => b.turnSelected(), 'turn');
     if (!site) {
-      add('info', 'INFO', 'Open its blueprint sheet: recipes, power, stores and crew.', () => b.onInspect?.(t as FBuilding), 'paper');
+      add('info', 'INFO', 'Open its blueprint sheet: drawings, recipes, power and status dials, stores and its crew (assign workers there).', null, () => b.onInspect?.(t as FBuilding), 'paper');
       const fb = t as FBuilding;
-      if (fb.def.power > 0 || fb.def.station || fb.def.extract) add(fb.on ? 'pause' : 'play', fb.on ? 'PAUSE' : 'RUN', fb.on ? 'Switch it off: it stops working and draws no power.' : 'Switch it back on.', () => { fb.on = !fb.on; this.actsFor = null; this.selectionActs(t); }, 'turn');
+      if (fb.def.power > 0 || fb.def.station || fb.def.extract) add(fb.on ? 'pause' : 'play', fb.on ? 'PAUSE' : 'RUN', fb.on ? 'Switch it off: it stops working and draws no power until you run it again.' : 'Switch it back on: it starts as soon as it has power and inputs.', null, () => { fb.on = !fb.on; this.actsFor = null; this.selectionActs(t); }, 'turn');
     }
-    add(site ? 'cancel' : 'dismantle', site ? 'CANCEL' : 'TAKE DOWN', site ? 'Cancel the site: delivered materials go back to the stores.' : 'Dismantle it: its whole bill and its contents go back to the stores (Delete).', () => b.dismantle(t), 'clink');
+    add(site ? 'cancel' : 'dismantle', site ? 'CANCEL' : 'TAKE DOWN', site ? 'Cancel the site: everything already delivered goes back to the stores.' : 'Dismantle it: its whole bill and everything it holds go back to the stores.', ['Del', site ? 'cancel' : 'take down'], () => b.dismantle(t), 'clink');
     void d;
     this.renderActCard();
     play('pick', 1.1, 0.35);
   }
-  private actCard: HTMLDivElement | null = null; private cardKey = '';
+  private actCard: HTMLDivElement | null = null; private cardKey = ''; private actP: Panel | null = null; private actMeter: Meter | null = null;
   private renderActCard() {
     const t = this.actsFor, card = this.actCard; if (!t || !card) return;
     const f = this.f, d = t.def;
@@ -353,10 +374,21 @@ export class BuildMode {
       head = s.stage === 'build' ? `UNDER CONSTRUCTION ${Math.round(Math.min(1, s.work / s.workNeed) * 100)}%` : `AWAITING MATERIALS (${Math.round(p * 100)}%)`;
       line = s.stage === 'build' ? (s.builders ? `${s.builders} worker${s.builders > 1 ? 's' : ''} building it.` : 'No worker free: the pod crane builds it, slowly.') : `Still needs ${need.map(([id, n]) => `${n} ${ITEMS[id]?.name ?? id}`).join(', ')}: workers carry it from the stores.`;
     } else [head, line] = statusWords(f, t as FBuilding);
-    const key = head + line;
-    if (key === this.cardKey) return;
+    // the readout: a site's progress, a machine's batch, else its hull
+    const fb = isSite(t) ? null : t as FBuilding;
+    const [ml, mf, mc]: [string, number, 'amber' | 'green' | 'teal'] = isSite(t) ? ['BUILT', t.stage === 'build' ? Math.min(1, t.work / t.workNeed) : f.sites.progress(t), 'amber']
+      : fb!.recipe && fb!.on ? ['BATCH', fb!.prog, 'green'] : ['HULL', fb!.hp / Math.max(1, fb!.maxHp), 'teal'];
+    const key = head + line + ml;
+    if (key === this.cardKey) { this.actMeter?.set(mf, `${Math.round(mf * 100)}%`); return; }
     this.cardKey = key;
-    card.innerHTML = `<span class="bc-name">${esc(d.name)}</span><span class="bc-desc">${esc(oneLine(d.desc))}</span><span class="bc-sec">${esc(head)}</span><span class="bc-desc">${esc(line)}</span>`;
+    card.textContent = '';
+    const kind: StatusKind = isSite(t) ? (t.stage === 'build' ? 'busy' : 'warn') : /WORKING/.test(head) ? 'ok' : /NO POWER|OFFLINE/.test(head) ? 'bad' : /STARVED|BLOCKED/.test(head) ? 'warn' : 'info';
+    card.append(para(oneLine(say(d.desc)), { dim: true }), status(`${head}: ${line}`, kind).el);
+    this.actMeter = meter(ml, mf, { w: 200, segs: 16, col: mc, value: `${Math.round(mf * 100)}%` });
+    this.actMeter.el.classList.add('bp-smeter');
+    card.append(this.actMeter.el);
+    if (fb) card.append(kv('Power', fb.def.power > 0 ? `draws ${fmt(fb.def.power)} MW` : fb.def.power < 0 ? `makes ${fmt(-fb.def.power)} MW` : 'none').el, kv('Facing', FACING[fb.r & 3]).el);
+    this.actP?.lamp(0, kind === 'ok'); this.actP?.lamp(1, kind === 'warn' || kind === 'busy'); this.actP?.lamp(2, kind === 'bad');
   }
   private placeActs() {
     const t = this.on && !this.b.moving && !this.b.kind ? this.b.selected : null;

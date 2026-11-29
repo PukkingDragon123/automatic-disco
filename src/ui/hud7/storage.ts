@@ -112,7 +112,8 @@ export class StorageWidget {
     } }
     this.byCat = by;
     const tot = Object.values(out).reduce((a, b) => a + b, 0);
-    this.cap.textContent = `SETTLEMENT STORES · ${tot} ITEMS IN ${n} ${n === 1 ? 'CONTAINER' : 'CONTAINERS'}`;
+    const cap = `${innerWidth < 1680 ? 'STORES' : 'SETTLEMENT STORES'} · ${tot} ITEMS IN ${n} ${n === 1 ? 'CONTAINER' : 'CONTAINERS'}`;
+    if (this.cap.textContent !== cap) this.cap.textContent = cap;
     return out;
   }
   update(dt: number) {

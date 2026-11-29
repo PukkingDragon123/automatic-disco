@@ -15,15 +15,15 @@ import type { Factory } from '../../factory/factory';
 import { FDEFS, footW, footD, type FKind } from '../../factory/defs';
 import { ITEMS, itemIcon } from '../../factory/items';
 import { recipesAt } from '../../factory/recipes';
-import { BUILD_CATS, kindsIn, catOf, registerColonyBuildings, type BuildCat } from '../../logistics/catalog';
+import { BUILD_CATS, kindsIn, catOf, workOf, registerColonyBuildings, type BuildCat } from '../../logistics/catalog';
 import { buildingLock, type Lock } from '../../logistics/unlocks';
-import { panel, pkey, frame, panelSpec, bindTip, type Panel, type PKey, type Frame } from '../kit/panel';
+import { panel, pkey, frame, panelSpec, bindTip, slot, type Panel, type PKey, type Frame, type TipContent } from '../kit/panel';
 import type { HousingSpec, Tone } from '../kit/machine';
 import { art } from './art';
 import { spinFrame } from './studio';
 import { bpIcon } from './bpicons';
 import { play } from './juice';
-import { bill, billSum, tierOf, ROMAN, CAT_DESC, catName, esc, fmt, builtOf } from './info';
+import { bill, billSum, tierOf, ROMAN, CAT_DESC, catName, esc, fmt, builtOf, oneLine, say, upkeep, lockWords, type BillLine } from './info';
 
 export interface CatalogHost {
   /** a click: take the building in hand */
@@ -93,6 +93,7 @@ class Card {
     this.fr = frame(el, (w, h) => cardSpec(w, h, this.lock.ok ? (this.cat.pick === kind ? 'brass' : 'steel') : 'dark', !this.lock.ok ? 'red' : this.short ? 'amber' : 'green', 31), { pad: 8 });
     el.addEventListener('pointerenter', () => this.setHot(true));
     el.addEventListener('pointerleave', () => this.setHot(false));
+    bindTip(el, () => buildingTip(this.cat.f, kind));
   }
   /** the bill and the built count (kept current while the catalogue is open) */
   refresh() {
@@ -105,7 +106,12 @@ class Card {
     this.el.classList.toggle('short', short);
     this.builtEl.textContent = n && s ? `${n} BUILT +${s}` : n ? `${n} BUILT` : s ? `${s} SITE${s > 1 ? 'S' : ''}` : '';
     if (!this.lock.ok) this.costEl.innerHTML = `<span class="bk-why k7-t16">${esc(shortWhy(this.lock.why))}</span>`;
-    else this.costEl.innerHTML = lines.length ? lines.slice(0, 3).map((l) => `<span class="bk-c${l.short ? ' lack' : ''}"><img src="${itemIcon(l.id, 32)}" alt=""><i class="k7-t16">${l.need}</i></span>`).join('') : '<span class="bk-c free k7-t16">FREE</span>';
+    else {
+      // the bill in the kit's item slots: the item, how many it takes; amber where the stores are short
+      this.costEl.textContent = '';
+      if (!lines.length) this.costEl.innerHTML = '<span class="bk-c free k7-t16">FREE</span>';
+      for (const l of lines.slice(0, 3)) this.costEl.append(costSlot(l, 42).el);
+    }
     if (lampChanged) this.fr.repaint();
   }
   setHot(on: boolean) {
@@ -137,6 +143,44 @@ class Card {
   ping() { this.el.classList.remove('ping'); void this.el.offsetWidth; this.el.classList.add('ping'); }
   shake() { this.el.classList.remove('shake'); void this.el.offsetWidth; this.el.classList.add('shake'); }
   get imgEl() { return this.img; }
+}
+/** one line of a bill as a kit item slot (the item's icon, the count it takes; amber lit where the stores are short),
+ *  with a tooltip saying what the item is and how much of it the stores hold */
+export function costSlot(l: BillLine, S = 42) {
+  const sl = slot(S, { tone: 'dark', hover: '', title: `${l.need} ${l.name}` });
+  const im = new Image(); im.src = itemIcon(l.id, 32); im.alt = ''; im.draggable = false;
+  sl.set({ icon: im, count: l.need, state: l.short ? 3 : 1 });
+  sl.el.classList.add('bk-slot'); sl.el.classList.toggle('short', l.short); sl.el.tabIndex = -1;
+  bindTip(sl.el, () => itemTip(l));
+  return sl;
+}
+/** an item of a bill, in words */
+export function itemTip(l: BillLine): TipContent {
+  const it = ITEMS[l.id];
+  return {
+    title: l.name.toUpperCase(), sub: it ? `${it.cat === 'raw' ? 'Raw material' : it.cat === 'refined' ? 'Refined material' : it.cat === 'part' ? 'Machine part' : it.cat === 'assembly' ? 'Assembly' : it.cat === 'advanced' ? 'Advanced part' : it.cat === 'bio' ? 'Living material' : 'Material'}` : undefined,
+    desc: it ? oneLine(say(it.desc)) : undefined,
+    rows: [['Needed', l.need], ['In the stores', l.have], ...(l.short ? [['Short by', l.need - l.have] as [string, number]] : [])],
+    status: l.short ? [`Short: haulers deliver what there is; the site waits for ${l.need - l.have} more.`, 'warn'] : ['Enough in the stores.', 'ok'],
+  };
+}
+/** a building in a tooltip: what it is, what it costs, what it takes to run, where it goes, whether it can be built */
+export function buildingTip(f: Factory, kind: FKind): TipContent {
+  const d = FDEFS[kind], lines = bill(f, kind), [n, s] = builtOf(f, kind), lk = buildingLock(f.g, kind), short = lines.filter((l) => l.short);
+  const up = upkeep(kind).filter(([k]) => k !== 'Hull');
+  return {
+    title: d.name.toUpperCase(), sub: `${catName(catOf(kind))}  ·  Tier ${ROMAN[tierOf(kind)]}  ·  ${footW(d, 0)} x ${footD(d, 0)} m`,
+    desc: oneLine(say(d.desc)),
+    // short: the full data stands on the BUILDING DATA card beside it
+    rows: [
+      ['Cost', lines.length ? lines.map((l) => `${l.need} ${l.name}`).join(', ') : 'free'],
+      ['Power', up.find(([k]) => k === 'Power')?.[1] ?? 'none'],
+      ['Build time', `${Math.round(workOf(d))} s`],
+      ['Built', n || s ? `${n}${s ? ` (+${s} site${s > 1 ? 's' : ''})` : ''}` : 'none yet'],
+    ],
+    status: !lk.ok ? [lockWords(f, kind), 'bad'] : short.length ? [`Short of ${short.map((l) => `${l.need - l.have} ${l.name}`).join(', ')}: the site can still be staked.`, 'warn'] : ['Ready: everything is in the stores.', 'ok'],
+    hint: lk.ok ? [['LMB', 'take in hand'], ['DRAG', 'onto the map'], ['R', 'turn']] : undefined,
+  };
 }
 /** a lock line short enough for a card ('RESEARCH COLD CHAIN' -> 'Research Cold Chain') */
 const shortWhy = (w: string) => { const s = w.charAt(0) + w.slice(1).toLowerCase(); return s.replace(/\b(lv|mk)\b/gi, (m) => m.toUpperCase()); };
@@ -182,6 +226,11 @@ export class BuildCatalog {
     const sh = body.querySelector('.bk-show')!, so = body.querySelector('.bk-sort')!;
     for (const [s, l, tip] of SHOW) { const k = pkey(l, () => this.setShow(s), { h: 28, tone: 'cream', lamp: 'amber', sound: 'switch' }); sh.appendChild(k); this.showKeys.set(s, k); bindTip(k, () => ({ title: `SHOW: ${l}`, desc: tip })); }
     for (const [s, l, tip] of SORT) { const k = pkey(l, () => this.setSort(s), { h: 28, tone: 'cream', lamp: 'amber', sound: 'switch' }); so.appendChild(k); this.sortKeys.set(s, k); bindTip(k, () => ({ title: `SORT: ${l}`, desc: tip })); }
+    // the search well: a sunk dark housing of its own
+    const qw = body.querySelector('.bk-q') as HTMLElement;
+    frame(qw, (w, h) => ({ w, h, tone: 'dark', seed: 5, depth: 3, cut: 3, cornerBolts: false, rivets: false, wins: [{ x: 2, y: 2, w: w - 4, h: h - 4, back: true, cut: 2, lip: 2, lipTone: 'dark', screws: false }] }), { pad: 6 });
+    bindTip(qw, () => ({ title: 'SEARCH THE CATALOGUE', desc: 'Type part of a name, a material it is built from or a product it makes; every word must match. It searches every category at once.', rows: [['Example', 'ingot: what makes ingots'], ['Example', 'copper: built from or making copper']], hint: [['Esc', 'clear the search']] }));
+    bindTip(this.head, () => this.headTip());
     this.q.addEventListener('input', () => { this.query = this.q.value.trim().toLowerCase(); this.fill(); });
     this.q.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { this.q.value = ''; this.query = ''; this.fill(); this.q.blur(); } });
     this.q.addEventListener('focus', () => play('tick', 1, 0.3));
@@ -227,6 +276,11 @@ export class BuildCatalog {
     for (const [c, k] of this.tabs) k.setOn(c === this.cat && !this.query);
     for (const [s, k] of this.showKeys) k.setOn(s === this.show);
     for (const [s, k] of this.sortKeys) k.setOn(s === this.sort);
+  }
+  private headTip(): TipContent {
+    const f = this.f, all = this.query ? this.list() : kindsIn(this.cat), open = all.filter((k) => buildingLock(f.g, k).ok), can = open.filter((k) => !bill(f, k).some((l) => l.short));
+    return { title: this.query ? 'SEARCH RESULTS' : catName(this.cat).toUpperCase(), desc: this.query ? 'Buildings whose name, description, materials or products match every word.' : CAT_DESC[this.cat],
+      rows: [['Buildings', all.length], ['Unlocked', open.length], ['Affordable now', can.length], ['Shown', this.cards.length], ['Show', SHOW.find((x) => x[0] === this.show)![1]], ['Sort', SORT.find((x) => x[0] === this.sort)![1]]] };
   }
   private tabTip(c: BuildCat) {
     const ks = kindsIn(c), open = ks.filter((k) => buildingLock(this.f.g, k).ok);

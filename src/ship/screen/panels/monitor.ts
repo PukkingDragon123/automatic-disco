@@ -88,7 +88,8 @@ export function monitorPanel(ctx: PanelCtx): Panel {
   if (here && !worlds.some((x) => x.seed === here.seed)) worlds[0] = { ...worlds[0], seed: here.seed, planet: here };
   let wi = Math.max(0, here ? worlds.findIndex((x) => x.seed === here.seed) : worlds.reduce((b, x, k) => (x.diff < worlds[b].diff ? k : b), 0));
   const best = worlds.reduce((b, x, k) => (x.diff < worlds[b].diff ? k : b), 0);
-  const homeSeed: number | null = ctx.game?.opts?.seed ?? null;
+  // home: the region under the live game, else (from the title's CONTINUE) the first settlement of the run on this world
+  const homeSeed: number | null = ctx.game?.opts?.seed ?? L?.homes?.()?.[0] ?? null;
   // ---- the globe in its own dark housing beside the world's readout
   const top = div('s7-cols', host);
   const gp = panel({ tone: 'dark', head: 10, foot: 10, side: 8, lamps: [], hazard: false, glands: 0 }); top.append(gp.el);
@@ -151,6 +152,13 @@ export function monitorPanel(ctx: PanelCtx): Panel {
   const foot = div('s7-row-top', host); foot.style.marginTop = '8px';
   const st = status('', 'info'); st.el.style.flex = '1'; foot.append(st.el);
   const deploy = pkey('DEPLOY', () => void go(), { tone: 'yellow', lamp: 'amber', hazard: true, sound: 'confirm' }); foot.append(deploy);
+  // RETURN: with no live game (a CONTINUE from the title) the settlement waits on the planet: the shuttle takes you back
+  const home0 = !ctx.game && L ? homeR() : null;
+  if (home0) {
+    const back = pkey(`RETURN TO ${clean(home0.name).toUpperCase()}`, () => { uiSfx('confirm', 0.6); (window as unknown as { __hubPanel?: { dispose(): void } }).__hubPanel?.dispose(); (window as unknown as { __ship7?: { dispose(): void } }).__ship7?.dispose(); L!.land(worlds[wi].seed, home0); }, { tone: 'blue', lamp: 'green', sound: 'confirm' });
+    back.title = 'Back down to your settlement: it resumes where you saved it.';
+    const rf = div('s7-row-top', host); rf.style.marginTop = '6px'; rf.append(status(`Your settlement ${clean(home0.name)} waits on the surface.`, 'ok').el, back);
+  }
   const paintStatus = () => {
     if (!L) st.set('No mission link: deploying needs the mission flow (it runs from the ship hub).', 'warn');
     else if (site < 0) st.set('Pick a landing site: click its beacon on the globe or its line above.', 'info');

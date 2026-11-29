@@ -4,6 +4,9 @@ import { icon } from './pixelart';
 import { installTheme, cursorURL, segBarURL } from './machine';
 import { sfx } from '../audio/audio';
 import { uiScale, onSettings } from '../settings';
+import { installKitStyle } from './kit/style';
+import { skin, plate } from './kit/mat';
+import { uiSfx } from './kit/sound';
 
 export let S = 2;
 export function setupUI() {
@@ -99,12 +102,40 @@ export const Tip = {
 export function iconImg(name: string, cls = 'ico', parent?: HTMLElement) { const i = el('img', cls, parent); i.src = icon(name, { shadow: true }); return i; }
 
 let toastBox: HTMLDivElement | null = null;
+/** a short notice at the top centre: a screwed gunmetal plate (the v7 kit's materials) with a lamp by its kind and the
+ *  line in Alagard; it drops in, holds, and slides away (replaces the old green CRT readout) */
 export function toast(html: string, kind: 'info' | 'warn' | 'good' | 'story' = 'info', ms = 3600) {
-  if (!toastBox) toastBox = el('div', 'toasts', ui());
-  const t = el('div', `px-dark toast ${kind}`, toastBox, html);
-  if (kind === 'warn') sfx('deny');
-  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 500); }, ms);
-  while (toastBox.children.length > 5) toastBox.firstChild?.remove();
+  installKitStyle(); toastCSS();
+  if (!toastBox) toastBox = el('div', 'toasts7', document.body);
+  const t = el('div', `toast7 ${kind}`, toastBox);
+  el('i', 'toast7-l', t);
+  el('span', 'k7-t16 toast7-t', t, html);
+  skin(t, (w, h) => plate(w, h, { mat: kind === 'story' ? 'brass' : 'gun', seed: 31 + (w % 7), screws: true, wear: 0.5, chamfer: 3 }));
+  if (kind === 'warn') uiSfx('error', 0.45); else uiSfx(kind === 'good' ? 'confirm' : 'tick', 0.3);
+  setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 350); }, ms);
+  while (toastBox.children.length > 4) toastBox.firstChild?.remove();
+}
+let toastCSSDone = false;
+function toastCSS() {
+  if (toastCSSDone) return; toastCSSDone = true;
+  const st = document.createElement('style');
+  st.textContent = `
+.toasts7 { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 9500; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.toast7 { position: relative; display: flex; align-items: flex-start; gap: 10px; max-width: 620px; padding: 9px 18px 10px 14px; filter: drop-shadow(3px 4px 0 rgba(5,6,8,.45)); animation: toast7-in .28s cubic-bezier(.2,.9,.3,1.4); transition: opacity .3s, transform .3s; }
+.toast7.out { opacity: 0; transform: translateY(-14px); }
+.toast7 > * { position: relative; z-index: 1; }
+.toast7-l { flex: none; width: 8px; height: 8px; margin-top: 5px; background: #40f0e0; color: #40f0e0; box-shadow: 0 0 0 1px #050607, 0 0 6px currentColor; }
+.toast7.warn .toast7-l { background: #ffb02a; color: #ffb02a; }
+.toast7.good .toast7-l { background: #4cff78; color: #4cff78; }
+.toast7.story .toast7-l { background: #ffe08a; color: #ffe08a; }
+.toast7-t { white-space: normal; line-height: 18px; color: #ece4c8; }
+.toast7.warn .toast7-t { color: #ffd08a; }
+.toast7.story .toast7-t { color: #2a1c0a; text-shadow: none; }
+.toast7-t b { color: #ffe39a; font-weight: normal; }
+.toast7.story .toast7-t b { color: #5a2a08; }
+@keyframes toast7-in { from { opacity: 0; transform: translateY(-18px); } to { opacity: 1; transform: none; } }
+`;
+  document.head.append(st);
 }
 
 export const fmt = (n: number) => (n >= 10000 ? (n / 1000).toFixed(0) + 'k' : n >= 1000 ? (n / 1000).toFixed(1) + 'k' : Math.floor(n).toString());

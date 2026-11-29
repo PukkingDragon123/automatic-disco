@@ -18,6 +18,7 @@ import { shake } from '../kit/juice';
 import { QUEST } from '../../story/questData';
 import { PEOPLE } from '../../social/social';
 import { ITEMS } from '../../factory/items';
+import { NODE } from '../../research/unlocks';
 /** what each mode is for (tooltip) and its key */
 const INFO: Record<DockId, [string, string]> = {
   build: ['Place and move buildings on a top-down blueprint of the region: costs, locked and unlocked builds.', 'B'],
@@ -77,6 +78,16 @@ export class Dock {
     g?.on?.('sample', () => bump('lab'));
   }
   private offResize: (() => void) | null = null;
+  /** keep the dock clear of the storage shelf (left) and the tool turret (right): centred on the screen when it fits
+   *  there, else centred in the free span between them (the HUD calls this every few frames) */
+  place(left: number, right: number) {
+    const w = this.el.offsetWidth; if (!w) return;
+    let x = innerWidth / 2 - w / 2;
+    if (x < left + 8 || x + w > right - 8) x = left + Math.max(8, (right - left - w) / 2);
+    // left is the dock's centre (its CSS keeps translateX(-50%), which the troops cards' sink transform also uses)
+    const want = Math.round(x + w / 2) + 'px';
+    if (this.el.style.left !== want) this.el.style.left = want;
+  }
   dispose() { this.offResize?.(); this.offResize = null; }
   /** plug a mode in: open(ctx) runs while the slot's transition covers the screen */
   register(id: DockId, open: DockOpen, o: { transition?: TransitionKind | 'none' } = {}) {
@@ -99,7 +110,7 @@ export class Dock {
       if (r.k === 'close') return `closeness ${r.need} with ${PEOPLE[r.npc!]?.name ?? r.npc} (now ${r.have})`;
       if (r.k === 'know') return `${r.need} ${String(r.kind).toUpperCase()} knowledge (have ${r.have})`;
       if (r.k === 'item') return `${r.need} ${ITEMS[r.id as keyof typeof ITEMS]?.name ?? r.id} (have ${r.have})`;
-      return 'an earlier node first';
+      return r.k === 'need' && NODE[r.id!] ? `learn ${NODE[r.id!].name.toUpperCase()} first` : 'an earlier node first';
     });
     return `Locked: learn ${node.name.toUpperCase()}${miss.length ? `. Needs ${miss.slice(0, 2).join(', ')}` : ' on the skill tree'}`;
   }
@@ -168,7 +179,8 @@ function injectDockCSS() {
 .h7-dock { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 40; display: flex; align-items: flex-end; gap: 30px; pointer-events: none; }
 .h7-dock .k7-fi { width: 150px; }
 .h7-dock.compact { gap: 0; }
-.h7-dock.compact .k7-fi { width: 128px; }
+.h7-dock.compact .k7-fi { width: 100px; }
+.h7-dock.compact .k7-fi .k7-ic { margin: 0 -14px; }
 .h7-stub { position: fixed; inset: 0; z-index: 9400; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 45%, rgba(8,9,12,.55), rgba(8,9,12,.88)); }
 .h7-stub-card { position: relative; width: 560px; height: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .h7-stub-card > * { position: relative; z-index: 1; }

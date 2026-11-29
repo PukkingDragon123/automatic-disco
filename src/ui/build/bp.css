@@ -200,7 +200,7 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 /* while a miniature's card is up, the section header steps back */
 
 /* ---------------------------------------------------------------- the BUILD CATALOGUE (catalog.ts): a kit housing */
-.bk { position: fixed; left: 16px; bottom: 14px; width: 1308px; height: 368px; z-index: 806; visibility: hidden; transform: translateY(calc(100% + 40px)); }
+.bk { position: fixed; left: 16px; bottom: 14px; width: 1308px; height: 378px; z-index: 806; visibility: hidden; transform: translateY(calc(100% + 40px)); }
 .bk.on { visibility: visible; transform: none; transition: transform .55s cubic-bezier(.2,.9,.3,1.12); }
 .bk.out { visibility: visible; transform: translateY(calc(100% + 40px)); transition: transform .3s cubic-bezier(.55,0,.85,.35), visibility 0s .3s; }
 .bk > .kp-body { display: grid; grid-template-columns: 192px 1fr; gap: 10px; height: 100%; }
@@ -210,12 +210,11 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bk-tab.dead .kkey-t.k7-t16 { color: #6e6450; }
 .bk-main { display: flex; flex-direction: column; min-width: 0; }
 .bk-bar { display: flex; align-items: center; gap: 6px; height: 36px; flex: none; }
-.bk-q { display: flex; align-items: center; gap: 6px; width: 300px; height: 28px; padding: 0 8px; box-sizing: border-box; flex: none; cursor: text;
-  background: #0b0d10; box-shadow: inset 2px 2px 0 #030405, inset -1px -1px 0 #2a3036, 0 0 0 1px #050607, 1px 2px 0 rgba(170,170,150,.18); }
+.bk-q { display: flex; align-items: center; gap: 6px; width: 300px; height: 30px; padding: 0 9px; box-sizing: border-box; flex: none; cursor: text; }
 .bk-q img { width: 24px; height: 24px; image-rendering: pixelated; opacity: .8; flex: none; }
 .bk-q input { flex: 1; min-width: 0; background: none; border: 0; outline: none; padding: 0; color: #f2ecd4; caret-color: #f2c862; }
 .bk-q input::placeholder { color: #6e746a; text-shadow: none; }
-.bk-q:focus-within { box-shadow: inset 2px 2px 0 #030405, inset -1px -1px 0 #2a3036, 0 0 0 1px #050607, 0 0 0 3px rgba(242,200,98,.35); }
+.bk-q:focus-within > .kp-cv { filter: drop-shadow(0 0 3px rgba(242,200,98,.7)); }
 .bk-lbl { color: #d8a848; margin-left: 8px; }
 .bk-show, .bk-sort { display: flex; gap: 3px; }
 .bk-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 6px; padding-bottom: 4px; flex: none; box-shadow: 0 2px 0 #060708, 0 3px 0 rgba(150,160,150,.22); }
@@ -232,7 +231,7 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bk-thumb { position: absolute; top: 1px; bottom: 1px; background: #c89838; box-shadow: inset 0 1px 0 #f2d482, inset 0 -1px 0 #6a4a18; transition: left .08s; }
 .bk-none.k7-t16 { color: #b8b8a0; white-space: normal; padding: 30px 20px; max-width: 760px; line-height: 20px; }
 /* a card: a small steel housing, the picture in its sunk well */
-.bk-card { position: relative; flex: none; width: 146px; height: 190px; cursor: grab; transition: translate .18s cubic-bezier(.2,.9,.3,1.5), filter .15s;
+.bk-card { position: relative; flex: none; width: 146px; height: 200px; cursor: grab; transition: translate .18s cubic-bezier(.2,.9,.3,1.5), filter .15s;
   animation: bk-in .5s cubic-bezier(.25,1,.4,1) calc(var(--i, 0) * 32ms) both; }
 .bk-row.first .bk-card { animation-delay: calc(.45s + var(--i, 0) * 40ms); }
 @keyframes bk-in { 0% { opacity: 0; transform: translateY(40px) scaleY(1.08); } 50% { opacity: 1; transform: translateY(0) scale(1.05, .93); } 72% { transform: translateY(-4px) scale(.98, 1.03); } 100% { opacity: 1; transform: none; } }
@@ -260,12 +259,11 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bk-built.k7-t16 { position: absolute; right: 11px; top: 86px; z-index: 2; font-weight: normal; color: #9fe08a; pointer-events: none; }
 .bk-name.k7-t16 { position: absolute; left: 6px; right: 6px; top: 108px; text-align: center; overflow: hidden; text-overflow: ellipsis; color: #f2ecd4; pointer-events: none; }
 .bk-facts.k7-t16 { position: absolute; left: 6px; right: 6px; top: 127px; text-align: center; overflow: hidden; color: #a8b0a0; pointer-events: none; }
-.bk-cost { position: absolute; left: 6px; right: 6px; top: 145px; height: 32px; display: flex; justify-content: center; align-items: center; gap: 12px; pointer-events: none; }
-.bk-c { position: relative; width: 32px; height: 32px; }
-.bk-c img { width: 32px; height: 32px; image-rendering: pixelated; filter: drop-shadow(1px 2px 0 rgba(3, 8, 12, .6)); }
-.bk-c i.k7-t16 { position: absolute; right: -8px; bottom: -5px; font-style: normal; color: #f2ecd4; }
-.bk-c.lack i.k7-t16 { color: #ff8a6a; }
-.bk-c.free { width: auto; color: #9fe08a; }
+.bk-cost { position: absolute; left: 4px; right: 4px; top: 146px; height: 42px; display: flex; justify-content: center; align-items: center; gap: 4px; }
+.bk-slot.kslot { cursor: inherit; }
+.bk-slot .kslot-n { right: 3px; bottom: 0; }
+.bk-slot.short .kslot-n { color: #ff9a7a; }
+.bk-c.free { color: #9fe08a; }
 .bk-why.k7-t16 { color: #ff9a7a; white-space: normal; text-align: center; line-height: 16px; max-height: 32px; overflow: hidden; max-width: 134px; }
 .bk-drag { position: fixed; z-index: 9000; pointer-events: none; transform: translate(-50%, -62%); transition: opacity .18s, transform .18s; }
 .bk-drag img { width: 128px; height: 96px; image-rendering: pixelated; filter: drop-shadow(0 10px 6px rgba(3, 8, 22, .55)); }
@@ -295,7 +293,21 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bd-ic { width: 32px; height: 32px; image-rendering: pixelated; flex: none; filter: drop-shadow(1px 2px 0 rgba(3, 8, 12, .6)); }
 .bd-eff.kp-p { margin: 1px 0 3px; padding-left: 12px; text-indent: -12px; }
 .bd-eff.kp-p::before { content: '·  '; color: #d8a848; }
-.bd-st { margin-top: 12px; }
+.bd-st { clear: left; margin: 6px 0 2px; }
+/* the bill: a slot, the item and its count, a stock readout */
+.bd-crow { display: grid; grid-template-columns: 42px 1fr; column-gap: 10px; align-items: center; margin: 5px 0; }
+.bd-ct { display: grid; grid-template-columns: 1fr auto; row-gap: 3px; align-items: baseline; min-width: 0; }
+.bd-ct .kmeter { grid-column: 1 / -1; }
+.bd-cn.k7-t16 { color: #f2ecd4; overflow: hidden; text-overflow: ellipsis; }
+.bd-cv.k7-t16 { color: #c7e6ce; }
+.bd-cv.short.k7-t16 { color: #ff9a7a; }
+.bd-body .kmeter { grid-template-columns: 64px auto 1fr; gap: 8px; }
+.bd-m.kmeter { margin: 4px 0 6px; }
+/* a recipe: slots in, an arrow, slots out, its time and rate */
+.bd-rrow { display: flex; align-items: center; gap: 4px; margin: 4px 0; }
+.bd-rs .kslot-n { right: 2px; bottom: 0; }
+.bd-arrow { width: 24px; height: 24px; image-rendering: pixelated; rotate: 90deg; margin: 0 2px; }
+.bd-rate.k7-t16 { margin-left: auto; color: #b8b8a0; }
 .bd-keys { display: flex; flex-wrap: wrap; row-gap: 6px; margin-top: 10px; }
 
 /* ---------------------------------------------------------------- the VIEW switch */
@@ -314,3 +326,10 @@ body.bp-view-normal .bp-card .bc-facts, body.bp-view-normal .bp-card .bc-keys { 
 .bk-fold { position: absolute; right: 64px; top: 6px; z-index: 3; }
 .bk.on.fold { transform: translateY(calc(100% - 46px)); transition: transform .4s cubic-bezier(.3,.9,.4,1.1); }
 .bk.on:not(.fold) { transition: transform .45s cubic-bezier(.2,.9,.3,1.12); }
+
+/* ---------------------------------------------------------------- the ghost's panel and the selection's plate (kit housings) */
+.bp-gcard.kp { display: block; width: 372px; }
+.bp-gslots { display: flex; gap: 4px; margin: 2px 0 6px; }
+.bp-gkeys { display: flex; flex-wrap: wrap; row-gap: 4px; margin-top: 6px; }
+.bp-splate.kp { width: 400px; }
+.bp-smeter.kmeter { grid-template-columns: 56px auto 1fr; margin: 4px 0; }
