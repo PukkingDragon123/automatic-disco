@@ -38,7 +38,7 @@ export function installSocial(g: Game, quests: Quests): SocialLayer {
   const bond = new BondMeter(social);
   const L: SocialLayer = { social, subs, guide: null, talk: null, bond, dispose: () => { /* set below */ } };
   portraitRenderer(G.engine.renderer);
-  // the voices: Web Speech through the crew's cspeak when it is there
+  // the voices: the crew's cspeak (AUDIO v8: the recorded murmur at each speaker's pitch; no text-to-speech)
   void import('../ui/cineAudio').then((m) => {
     const cs = (m as unknown as { cspeak?: (t: string, v: unknown) => void }).cspeak;
     if (!cs) return;

@@ -17,7 +17,11 @@ const VIEWS: Record<string, View> = {
   top: { dir: [0.25, 1, -0.15], dist: 85, shift: 0, lift: 0 },
   port: { dir: [-1, 0.18, 0.2], dist: 80, shift: 0, lift: 0 },
   far: { dir: [0.74, -0.15, 0.64], dist: 220, shift: 0, lift: 0 },
+  // the recommended title hero: front quarter from a little below, bow, flank, ring and the drive's glow in frame
+  hero34: { dir: [0.7, -0.2, 0.69], dist: 76, shift: 0.24, lift: 0.04 },
 };
+/** the recommended title light rig (SHIP EXTERIOR v8): a hard star, deep shade, a weak planetshine, a cool rim */
+export const RIG = { key: 4.4, hemi: 0.12, fill: 0.4, rim: 1.4, shadow: 42, map: 4096, kr: 0.55, ku: 1.0, kf: 0.6 };
 
 export async function testShipExt(engine: Engine, P: URLSearchParams) {
   if (P.has('low')) settings.quality = 'low';
@@ -33,6 +37,14 @@ export async function testShipExt(engine: Engine, P: URLSearchParams) {
   const { TitleBackdrop } = await import('../../ui/title/backdrop');
   const bd = new TitleBackdrop(engine.renderer);
   const cut = Number(P.get('cut') ?? 0);
+  const rig = (o: Partial<typeof RIG> = {}) => {
+    const r = { ...RIG, ...o }, b = bd as unknown as Record<string, THREE.Light & { shadow?: THREE.LightShadow }>;
+    b.key.intensity = r.key; b.hemi.intensity = r.hemi; b.fill.intensity = r.fill; b.rim.intensity = r.rim;
+    const sc = b.key.shadow!.camera as THREE.OrthographicCamera; sc.left = sc.bottom = -r.shadow; sc.right = sc.top = r.shadow; sc.far = 200; sc.updateProjectionMatrix();
+    b.key.shadow!.mapSize.set(r.map, r.map); b.key.shadow!.map?.dispose(); (b.key.shadow as unknown as { map: null }).map = null;
+    bd.tune({ kr: r.kr, ku: r.ku, kf: r.kf });
+  };
+  if (P.has('rig')) rig();
   bd.exterior.setCut(cut);
   const view = (name: string) => {
     const v = VIEWS[name] ?? VIEWS.title;
@@ -46,7 +58,7 @@ export async function testShipExt(engine: Engine, P: URLSearchParams) {
     dispose: () => bd.dispose(),
   });
   engine.start();
-  w.__ext = { bd, view, cut: (k: number) => bd.exterior.setCut(k), stats: () => stats(engine), ship: bd.exterior };
+  w.__ext = { bd, view, rig, cut: (k: number) => bd.exterior.setCut(k), stats: () => stats(engine), ship: bd.exterior };
   w.__done = true;
 }
 

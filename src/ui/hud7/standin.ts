@@ -50,15 +50,20 @@ export async function makeStandIn(P: URLSearchParams): Promise<Game> {
     teammates: [{ id: 'mamani', name: 'Mamani', alive: true, x: L.x + 5, z: L.z + 9 }, { id: 'kristiansen', name: 'Kristiansen', alive: true, x: L.x - 6, z: L.z + 4 }],
     vitals: {
       battery: lvl === 'crit' ? 6 : 46, batteryCap: 120, gen: 3, draw: 5.5, o2: lvl === 'ok' ? 88 : lvl === 'warn' ? 31 : 9,
-      levels: { power: lvl === 'crit' ? 'crit' : 'ok', oxygen: lvl, food: 'ok', integrity: 'ok', health: 'ok', morale: 'ok' },
+      food: 34, rations: 12, integrity: 0.92, morale: 64, health: 0.88,
+      levels: { power: lvl === 'crit' ? 'crit' : 'ok', oxygen: lvl, food: 'ok', integrity: 'ok', health: 'ok', morale: lvl === 'ok' ? 'ok' : 'warn' },
       timers: { oxygen: lvl === 'ok' ? null : 312, power: lvl === 'crit' ? 95 : null },
       value(id: string) { return id === 'power' ? this.battery / this.batteryCap : id === 'oxygen' ? this.o2 / 100 : 0.8; },
     },
     togglePause() { fg.paused = !fg.paused; }, setSpeed(n: number) { fg.speed = n; fg.paused = false; },
     release() { colony.slots.active = -1; },
     useSlot(i: number) { const s = colony.slots.slots[i]; if (!s || s.level <= 0) return 'Slot locked: upgrade it with the Upgrader'; if (!s.tool) return 'Empty slot: assign a tool'; if (!colony.slots.unitOf(i)) return 'No unit can run it: build one'; colony.slots.active = colony.slots.active === i ? -1 : i; return ''; },
-    alerts: [],
-  };
+    alerts: P.has('alerts') ? [
+      { id: 3, text: 'Oxygen low: keep the scrubbers powered.', level: 'warn', t: 120, real: performance.now(), n: 1 },
+      { id: 2, text: 'A herd of grazers is moving past the camp.', level: 'good', t: 90, real: performance.now(), n: 2 },
+      { id: 1, text: 'Rival scouts seen to the north-east.', level: 'bad', t: 60, real: performance.now(), n: 1 },
+    ] : [],
+    workers: () => [],
   colony.slots = new ToolSlots(colony as never);
   colony.slots.slots[3].tool = 'drill';
   fg.colony = colony;

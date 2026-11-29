@@ -129,7 +129,7 @@ function css() {
   if (done) return; done = true;
   const s = document.createElement('style');
   s.textContent = `
-.h7-sel { position: fixed; left: 356px; top: 92px; z-index: 34; display: none; pointer-events: auto; }
+.h7-sel { position: fixed; left: 384px; top: 12px; z-index: 34; display: none; pointer-events: auto; }
 .h7-sel.on { display: block; }
 .h7-selp { width: 330px; }
 .h7-sel-body { max-height: calc(100vh - 340px); overflow: hidden auto; scrollbar-width: thin; }

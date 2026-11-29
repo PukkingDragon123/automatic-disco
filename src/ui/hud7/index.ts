@@ -90,7 +90,7 @@ function injectHideCSS() {
 body.h7 .hud .cx-top, body.h7 .hud .cx-wheel, body.h7 .hud .cx-map, body.h7 .crate-hud { display: none !important; }
 body.h7:not(.bp-on) .hb { display: none !important; }
 body.cine-on .h7-root, body.cine-on .h7-map, body.cine-on .h7-ars, body.cine-on .h7-bench { visibility: hidden !important; }
-body.h7 .hud .cx-alerts { top: 330px !important; right: 12px !important; width: 300px !important; }
+body.h7 .hud .cx-alerts { display: none !important; }
 body.h7 .hud .cx-al, body.h7 .hud .cx-al .tm, body.h7 .hud .cx-al .n { font-family: 'Alagard', monospace; font-size: 16px; line-height: 18px; -webkit-font-smoothing: none; }
 body.h7-short .hud .cx-al:nth-child(n+4) { display: none; }
 body.h7 .hud .cx-sel { display: none !important; }

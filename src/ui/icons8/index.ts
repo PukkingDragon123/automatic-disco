@@ -43,3 +43,20 @@ export function iconURL(name: string, px: number, state = '', o: BakeOpts = {}):
   const b = iconBitmap(name, px, state, o); u = b ? b.toDataURL('image/png') : ''; urls.set(key, u);
   return u;
 }
+/** bake icons ahead of need, one per idle slice (so opening a screen full of them does not stall) */
+const warmQ: [string, number, string][] = [];
+let warmOn = false;
+export function prewarm(list: [name: string, px: number, state?: string][], delayMs = 0) {
+  setTimeout(() => {
+    for (const [n, p, s] of list) warmQ.push([n, p, s ?? '']);
+    if (warmOn) return; warmOn = true;
+    const ric = (globalThis as unknown as { requestIdleCallback?: (f: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number }).requestIdleCallback;
+    const slice = (d?: { timeRemaining(): number }) => {
+      // at least one per slice (an idle callback that fires on its timeout has no time left), more while idle lasts
+      do { const [n, p, s] = warmQ.shift()!; try { iconBitmap(n, p, s); } catch { /* skip */ } } while (warmQ.length && d && d.timeRemaining() > 10);
+      if (!warmQ.length) { warmOn = false; return; }
+      if (ric) ric(slice, { timeout: 2000 }); else setTimeout(slice, 60);
+    };
+    if (ric) ric(slice, { timeout: 2000 }); else setTimeout(slice, 60);
+  }, delayMs);
+}

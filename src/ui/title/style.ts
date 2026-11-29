@@ -21,46 +21,28 @@ export const TITLE_CSS = /* css */`
 .tt-subl canvas { flex: 1 1 auto; min-width: 20px; }
 .tt.s-sub .tt-subl { opacity: 1; transform: none; }
 .tt-prog.k7-t16 { color: #f0b860; letter-spacing: 4px; white-space: nowrap; }
-.tt.tt-open .tt-logo { transform: scale(.5); }
+.tt.tt-open .tt-logo { opacity: 0; transform: translateY(-24px); }
 
-/* ---- the nav */
-.tt-nav { position: absolute; left: 40px; top: 236px; width: 360px; transition: top .5s cubic-bezier(.2,.9,.25,1.05); }
-.tt.tt-open .tt-nav { top: 104px; }
-.tt-item { position: relative; display: grid; grid-template-columns: 66px 1fr; align-items: center; column-gap: 8px; padding: 0 8px 0 8px; cursor: pointer;
-  opacity: 0; transform: translateX(-36px); transition: opacity .45s calc(var(--i) * 70ms), transform .55s calc(var(--i) * 70ms) cubic-bezier(.2,.9,.25,1.25); }
-.tt.s-nav .tt-item { opacity: 1; transform: none; }
-.tt-ic { position: relative; width: 60px; height: 60px; display: grid; place-items: center; transition: transform .25s cubic-bezier(.3,1.6,.5,1), filter .2s; filter: drop-shadow(1px 0 0 #07080b) drop-shadow(-1px 0 0 #07080b) drop-shadow(0 1px 0 #07080b) drop-shadow(0 -1px 0 #07080b) drop-shadow(0 5px 6px rgba(0,0,0,.6)); }
-.tt-ic canvas { display: block; position: relative; }
-/* a soft backlight behind each icon so it reads against the dark sky */
-.tt-ic::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; background: radial-gradient(closest-side, rgba(150,185,235,.20), rgba(150,185,235,.07) 55%, rgba(150,185,235,0)); transition: background .25s; }
-.tt-item.on .tt-ic::before { background: radial-gradient(closest-side, rgba(255,190,110,.32), rgba(255,170,80,.10) 55%, rgba(255,170,80,0)); }
-.tt-tx { min-width: 0; transition: transform .22s cubic-bezier(.3,1.5,.5,1); }
-.tt-nm.k7-t32 { position: relative; display: inline-flex; align-items: center; gap: 10px; color: #cfc8b0; transition: color .15s; }
-.tt-kc.k7-t16 { color: #1a1408; text-shadow: none; background: #d8ceb0; padding: 0 5px; line-height: 16px; box-shadow: inset -1px -2px 0 #8a8068, inset 1px 1px 0 #fff4d8, 0 0 0 1px #0a0b0c, 1px 2px 0 #0a0b0c; opacity: 0; transform: translateY(2px); transition: opacity .15s, transform .15s; }
-.tt-ds.k7-t16 { color: #a9b0a4; white-space: normal; line-height: 18px; max-height: 0; overflow: hidden; opacity: 0; transition: max-height .3s cubic-bezier(.2,.9,.3,1), opacity .25s, margin .3s; }
-.tt-item.on .tt-nm { color: #fff6da; }
-.tt-item.on .tt-kc { opacity: 1; transform: none; }
-.tt-item.on .tt-tx { transform: translateX(10px); }
-.tt-item.on .tt-ic { transform: translateY(-2px); filter: drop-shadow(1px 0 0 #07080b) drop-shadow(-1px 0 0 #07080b) drop-shadow(0 1px 0 #07080b) drop-shadow(0 -1px 0 #07080b) drop-shadow(0 6px 8px rgba(0,0,0,.65)) drop-shadow(0 0 12px rgba(255,170,70,.35)); }
-.tt-item.on .tt-ds { max-height: 56px; opacity: 1; margin-top: 2px; }
+/* ---- the nav: a machined console in 3D (navConsole.ts); the labels are DOM laid over its wings */
+.tt-nav { position: absolute; left: 24px; top: 196px; width: 440px; opacity: 0; transform: translateX(-40px); transition: opacity .5s, transform .6s cubic-bezier(.2,.9,.25,1.12), top .5s cubic-bezier(.2,.9,.25,1.05); }
+.tt.s-nav .tt-nav { opacity: 1; transform: none; }
+.tt.tt-open .tt-nav { top: 28px; }
+.tt-console { position: absolute; left: 0; top: 0; filter: drop-shadow(0 10px 14px rgba(0,0,0,.6)); pointer-events: none; }
+.tt-item { position: absolute; display: flex; align-items: center; box-sizing: border-box; padding-left: 14px; cursor: pointer; }
+.tt-tx { min-width: 0; transition: opacity .25s, transform .2s cubic-bezier(.3,1.5,.5,1); }
+.tt-nm { display: block; color: #d8d2bc; transition: color .15s; white-space: nowrap; }
+.tt-item.prim .tt-nm { color: #f2e6c4; }
+.tt-sub.k7-t16 { display: block; color: #8fc8d8; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tt-item.on .tt-nm { color: #fff6da; text-shadow: 0 0 1px #000, 1px 1px 0 #07080b, -1px -1px 0 #07080b, 1px -1px 0 #07080b, -1px 1px 0 #07080b, 0 0 14px rgba(255,180,80,.45); }
+.tt-item.on .tt-tx { transform: translateX(4px); }
 .tt-item.dis .tt-nm { color: #6c6e66; }
-.tt-item.dis .tt-ic { filter: grayscale(1) brightness(.55); }
+.tt-item.dis .tt-sub { color: #5a6264; }
 .tt-item.latched .tt-nm { color: #ffd890; }
-.tt.tt-open .tt-item .tt-ds { max-height: 0; opacity: 0; margin-top: 0; }
-.tt.tt-open .tt-item .tt-kc { display: none; }
-.tt.tt-open .tt-item.on .tt-tx { transform: translateX(6px); }
+.tt.tt-open .tt-item .tt-tx { opacity: 0; pointer-events: none; }
 .tt-item.deny { animation: tt-deny .32s; }
-@keyframes tt-deny { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
-/* the selection: a brass rail with a lamp, and the lamp's light washing out along the entry */
-.tt-sel { position: absolute; left: 0; right: -30px; top: 0; height: 60px; pointer-events: none; opacity: 0; transition: transform .28s cubic-bezier(.25,1.35,.45,1), height .28s, opacity .3s;
-  background: radial-gradient(120% 90% at 0% 50%, rgba(255,176,72,.20), rgba(255,150,60,.07) 45%, rgba(255,150,60,0) 75%); }
-.tt.s-foot .tt-sel { opacity: 1; }
-.tt-sel::before { content: ''; position: absolute; left: 0; top: 10%; bottom: 10%; width: 4px; background: linear-gradient(180deg, #6a4416, #f0c060 30%, #fff0c0 50%, #f0c060 70%, #6a4416); box-shadow: 0 0 0 1px #07080b, 0 0 12px rgba(255,180,80,.7); }
-.tt-sel::after { content: ''; position: absolute; left: -3px; top: calc(50% - 5px); width: 10px; height: 10px; background: radial-gradient(circle at 35% 35%, #fff8e0, #ffb040 55%, #7a3a08); box-shadow: 0 0 0 1px #07080b, 0 0 14px 3px rgba(255,170,60,.65); }
-.tt.tt-open .tt-sel { opacity: 0; }
-
+@keyframes tt-deny { 20% { margin-left: -6px; } 45% { margin-left: 5px; } 70% { margin-left: -3px; } }
 /* ---- the continue card */
-.tt-card { position: absolute; left: 420px; top: 220px; width: 330px; opacity: 0; transform: translateX(-16px); pointer-events: none !important; transition: opacity .25s, transform .35s cubic-bezier(.2,.9,.25,1.2), top .28s cubic-bezier(.25,1.35,.45,1); }
+.tt-card { position: absolute; left: 486px; top: 220px; width: 330px; opacity: 0; transform: translateX(-16px); pointer-events: none !important; transition: opacity .25s, transform .35s cubic-bezier(.2,.9,.25,1.2), top .28s cubic-bezier(.25,1.35,.45,1); }
 .tt-card.on { opacity: 1; transform: none; }
 .tt-cardp { width: 100%; }
 .tt-shot { position: relative; height: 168px; margin: 0 0 8px; background: #05070a; box-shadow: inset 0 0 0 2px #07080b, inset 0 2px 0 3px #1a1e22, 0 1px 0 rgba(255,255,255,.08); overflow: hidden; display: grid; place-items: center; }
@@ -71,7 +53,8 @@ export const TITLE_CSS = /* css */`
 .tt-cname.k7-t16 { color: #fff0c8 !important; margin: 0 !important; }
 
 /* ---- the footer */
-.tt-foot { position: absolute; left: 50px; bottom: 18px; opacity: 0; transition: opacity .7s; pointer-events: none !important; }
+.tt-foot { position: absolute; right: 22px; bottom: 18px; opacity: 0; transition: opacity .7s; pointer-events: none !important; }
+.tt.tt-open .tt-foot { opacity: 0 !important; }
 .tt.s-foot .tt-foot { opacity: 1; }
 .tt-ver.k7-t16 { color: #7f8a88; display: flex; align-items: center; gap: 8px; letter-spacing: 1px; }
 .tt-lnk { width: 7px; height: 7px; background: #4cff78; box-shadow: 0 0 0 1px #050607, 0 0 8px #4cff78; animation: kp-blink 1.6s steps(2) infinite; }
@@ -80,7 +63,7 @@ export const TITLE_CSS = /* css */`
 .tt.tt-leave .tt-scrim { opacity: 0; }
 
 /* ---- the panel host: kit panels slide in beside the nav */
-.tt-host { position: absolute; left: 404px; top: 26px; right: 22px; bottom: 58px; pointer-events: none !important; display: flex; align-items: stretch; }
+.tt-host { position: absolute; left: 146px; top: 22px; right: 22px; bottom: 22px; pointer-events: none !important; display: flex; align-items: stretch; }
 .tt-host > * { pointer-events: auto; }
 .tt-pane { position: relative; flex: 0 1 1180px; max-width: 1180px; min-width: 0; display: flex; flex-direction: column; opacity: 0; transform: translateX(70px); transition: transform .42s cubic-bezier(.2,.9,.25,1.08), opacity .3s; }
 .tt-pane.in { opacity: 1; transform: none; }

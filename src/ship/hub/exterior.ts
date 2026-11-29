@@ -427,6 +427,7 @@ export function buildExterior(bin: Bin, M: Mats, renderer: THREE.WebGLRenderer, 
       sp.dish.rotation.y = Math.sin(t * 0.05) * 0.7 + 0.4; sp.dishTilt.rotation.x = -0.5 + Math.sin(t * 0.037) * 0.12;
       const fl = 1 + Math.sin(t * 23) * 0.06 + Math.sin(t * 7.3) * 0.05;
       sp.throat.color.setHex(0xffa860).multiplyScalar(2.4 * fl);
+      sp.plume.color.setScalar(0.85 + (fl - 1) * 2.5);
       for (const s of lampSets) {
         s.L.forEach((l, i) => {
           let k = 1;
@@ -511,13 +512,13 @@ function plating(C: Ctx) {
     b.add(box(t, y1 - y0, z1 - z0, 0.012), mat, { x: sx * (HW + t / 2), y: (y0 + y1) / 2, z: (z0 + z1) / 2 });
   };
   for (const sx of [-1, 1]) {
-    for (const [y0, y1] of [[-0.72, 0.4], [2.62, 3.34]] as [number, number][]) {
+    for (const [y0, y1] of [[-0.72, 0.4], [1.1, 1.52], [2.62, 3.34]] as [number, number][]) {
       let z = -13.5;
       while (z < ZF1 - 0.6) {
         let z1 = Math.min(ZF1 - 0.3, z + 1.6 + Math.floor(rnd() * 5) * 0.6);
         if (sx < 0 && y0 > CUT_H) { const nc = ROOF_CUTS.find((c) => c > z + 0.2) ?? ZF1; z1 = Math.min(z1, nc); }
         const over = (a: number, b: number) => z1 > a && z < b;
-        const skip = (sx < 0 && over(-13.7, -7.0)) || (sx > 0 && y0 > 2 && over(-4.4, -1.6)) || (sx > 0 && y0 > 2 && over(-11.1, -8.9)) ||
+        const skip = (sx < 0 && over(-13.7, -7.0)) || (sx > 0 && y0 > 1 && over(-4.4, -1.6)) || (sx > 0 && y0 > 1 && over(-11.1, -8.9)) ||
           (y0 < 0 && sx > 0 && (over(-13.5, -6.3) || over(-2.3, 6.9))) || (y0 < 0 && sx < 0 && (over(-6.1, 1.7) || over(2.6, 10.6)));
         const t = rnd(), m = t < 0.34 ? X.plate : t < 0.6 ? X.hull2 : t < 0.86 ? X.grey : X.dgrey;
         if (!skip && rnd() < 0.78) flank(sx, z + 0.03, z1 - 0.03, y0, y1, m, 0.035 + Math.floor(rnd() * 3) * 0.02);
@@ -981,7 +982,7 @@ function spine(C: Ctx, hi: boolean) {
     for (let z = zS - 1.0; z > -20.8; z -= 1.2) B.add(box(0.26, 0.26, 0.1), X.gun, { x, y, z });
   }
   // the ring's bearing collars (static) and the shadow shield
-  for (const z of [RING.z + RING.W / 2 + 0.75, RING.z - RING.W / 2 - 0.25]) { B.add(cyl(2.55, 2.55, 0.38, 32), X.gun, { x: 0, y: AY, z, rx: H }); if (hi) for (let i = 0; i < 16; i++) { const a = (i / 16) * PI * 2; C.bolts.add({ x: Math.cos(a) * 2.3, y: AY + Math.sin(a) * 2.3, z: z + 0.2, rx: H }); } }
+  for (const z of [RING.z + RING.W / 2 + 0.75, RING.z - RING.W / 2 - 0.25]) { B.add(cyl(2.3, 2.3, 0.38, 32), X.gun, { x: 0, y: AY, z, rx: H }); if (hi) for (let i = 0; i < 16; i++) { const a = (i / 16) * PI * 2; C.bolts.add({ x: Math.cos(a) * 2.12, y: AY + Math.sin(a) * 2.12, z: z + 0.2, rx: H }); } }
   const zSh = RING.z - RING.W / 2 - 0.5;
   B.add(lathe([[2.0, -0.95], [2.3, -0.95], [4.15, -0.75], [4.1, -0.45], [2.3, 0]], 40), X.grey, { x: 0, y: AY, z: zSh, rx: H });
   B.add(cyl(4.2, 4.2, 0.1, 40), X.orange, { x: 0, y: AY, z: zSh - 0.5, rx: H });
@@ -1032,10 +1033,20 @@ function spine(C: Ctx, hi: boolean) {
   // ---- the thrust frame and the three main bells (gimballed, fluted, with manifolds and actuators)
   const zT = z1 - 0.3;
   for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2 + PI / 8, b = a + PI / 4, R = 2.6; B.add(tube([new V3(Math.cos(a) * R, AY + Math.sin(a) * R, zT), new V3(Math.cos(b) * R, AY + Math.sin(b) * R, zT)], 0.14, 6, false), X.gun); }
-  B.add(cyl(2.5, 2.5, 0.35, 8), X.grey, { x: 0, y: AY, z: zT + 0.1, rx: H, ry: PI / 8 });
+  B.add(cyl(2.5, 2.5, 0.35, 8), X.soot, { x: 0, y: AY, z: zT + 0.1, rx: H, ry: PI / 8 });
   const bellProf: [number, number][] = [[1.25, -3.3], [1.2, -3.0], [1.06, -2.3], [0.88, -1.6], [0.66, -0.95], [0.48, -0.42], [0.38, -0.12], [0.36, 0]];
   const inProf: [number, number][] = bellProf.map(([r, y]) => [r - 0.05, y] as [number, number]).reverse();
   const throat = M.live(0xffa860, 2.4), throats = new Batch(C.bin);
+  // the idle plume: a faint additive cone off each bell, fading out (visible from the side, so the drive reads as live)
+  const plume = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  gbuf(plume, 0); C.bin.m(plume);
+  const plumes = new Batch(C.bin);
+  const plumeGeo = () => {
+    const g = new THREE.CylinderGeometry(1.1, 2.3, 7.5, 32, 8, true), p = g.attributes.position as THREE.BufferAttribute, c = new Float32Array(p.count * 3), hot = new THREE.Color(0xff9a50), cool = new THREE.Color(0x5a7aff);
+    for (let i = 0; i < p.count; i++) { const t = 0.5 - p.getY(i) / 7.5, k = Math.pow(1 - t, 2.2) * 0.32, q = hot.clone().lerp(cool, t * 0.8).multiplyScalar(k); c[i * 3] = q.r; c[i * 3 + 1] = q.g; c[i * 3 + 2] = q.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return g;
+  };
   const bells: [number, number][] = [[0, AY + 1.78], [-1.54, AY - 0.89], [1.54, AY - 0.89]];
   for (const [bx, by] of bells) {
     const zb = zT - 0.6;
@@ -1051,6 +1062,7 @@ function spine(C: Ctx, hi: boolean) {
     B.add(tube([new V3(bx + ox, by + 0.3, zb + 0.2), new V3(bx + ox * 0.6, by + 0.5, zT), new V3(bx * 0.4, AY + (by - AY) * 0.4, z1 + 0.2)], 0.07, 6, true), X.steel);
     for (const s2 of [-1, 1]) { const ax = bx + s2 * 0.6, ay = by + (s2 > 0 ? 0.4 : -0.4); B.add(tube([new V3(ax * 1.3, AY + (ay - AY) * 1.3, zT), new V3(ax, ay, zb - 0.9)], 0.06, 6, false), X.steel); B.add(cyl(0.09, 0.09, 0.5, 8), X.gun, { x: ax * 1.15, y: AY + (ay - AY) * 1.15, z: zT - 0.4, rx: H }); }
     throats.add(new THREE.CircleGeometry(0.34, 24), throat, { x: bx, y: by, z: zb - 0.05, ry: PI });
+    if (hi) plumes.add(plumeGeo(), plume, { x: bx, y: by, z: zb - 3.3 - 3.75, rx: H });
   }
   // RCS quads on the thrust frame's corners
   for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
@@ -1082,7 +1094,8 @@ function spine(C: Ctx, hi: boolean) {
     dt.flush(dishTilt, 'hga');
   }
   throats.shadows = false; throats.flush(root, 'throats');
-  return { dish, dishTilt, throat };
+  plumes.shadows = false; const pm = plumes.flush(root, 'plumes'); pm.forEach((m) => { m.renderOrder = 3; });
+  return { dish, dishTilt, throat, plume };
 }
 
 // ------------------------------------------------------------------ the hab ring (rotates)

@@ -1,442 +1,792 @@
-// THE SKILL TREE (the RESEARCH dock slot, v7). A 2D textured screen (worn gunmetal, screws, a sunk board) whose
-// centrepiece is a lattice in the spirit of Limbophobia's research lattice: steel conduits between bolted sockets, and
-// in every socket a small, outlined 3D model of WHAT THE NODE UNLOCKS (the kit's ModelView: it turns, turns faster and
-// tilts toward the pointer when hot, squashes when pressed). Locked nodes sit dark behind a cage; open ones pulse
-// amber; owned ones are lit green. The conduits' cores carry the tree's power: dark, fed (dim amber), fed into a node
-// you can unlock now (pulsing, with running beads), owned (green).
-// The card on the right shows the picked node: its model large, its cost as item icons with have / need, the
-// knowledge it takes, its quest's objective, the bond it needs (the person's face and pips), and the UNLOCK key.
-// Unlocking: the key sinks, the cage winches up, sparks, the model spins, the socket lamp flashes green and a charge
-// runs down every conduit out of it; nodes it opens flash.
-// Keys: arrows move, Enter unlocks, Esc / K close.
+// THE SKILL TREE (the RESEARCH dock slot). SCREENS v8 redesign, after the user's "the research screen is the worst:
+// spaghetti wires, tiny icons, unlabelled tabs, clipped text". Built like a shipped strategy game's tech tree
+// (Frostpunk 2 / Dyson Sphere Program / Stellaris lanes and cards, Satisfactory's HUB detail file, Oxygen Not
+// Included's requirement checklist) in the kit's machined look (Limbophobia's panels: library-material housings,
+// Alagard with the ink outline, lamps, bolts, sunk wells):
+//   TOP BAR      the title and its breadcrumb; the four KNOWLEDGE banks with label, points and rate per minute (from
+//                the research log); the TARGET being worked toward (requirements met, a bar; click to fly to it);
+//                the close key with ESC.
+//   THE BOARD    a pannable, zoomable board in a sunk well: LANES as labelled swim lanes (pinned headers with the
+//                lane's icon, name, learned / total and a bar), TIERS as columns, NODES as machined cards (a big 3D
+//                model of what the node opens in a sunk window, the name, the state, the cost as item / knowledge /
+//                quest / bond chips, a progress bar, a lamp); three semantic zoom levels (detail / compact /
+//                overview: the cards change their detail, the text never scales); thin ORTHOGONAL ROUTED wires
+//                (treeLayout.ts: own ports, own tracks, no shared lines) coloured by state with beads running into
+//                every node you can learn now; hovering a node lights its whole prerequisite path and mutes the
+//                rest; a MINIMAP with the view box (click / drag to fly), the view keys.
+//   NODE FILE    the picked node: the model large, the name (32), lane and tier, its state, requirements met, the
+//                REQUIREMENTS checklist (tick / cross, icon, what, current / needed with units, where it comes from),
+//                WHAT IT OPENS with thumbnails, LEADS TO (click to fly), a status line; the LEARN key and TRACK in
+//                its foot (never clipped: the file scrolls above them).
+//   TOOLTIP      on hover, everything in brief.
+// Keys: arrows move, Enter learns, P tracks, + / - zoom, F fits, Home centres, Esc / K close; B T L U the dock.
 import type { Engine } from '../../app/engine';
-import { NODES, NODE, LANES, COLS, type UnlockNode, type Lane } from '../unlocks';
+import { NODES, NODE, LANES, type UnlockNode } from '../unlocks';
 import type { NodeState, Req } from '../progress';
-import { Px, P, INK, bevel, rivet, screw, glassWell, cellBar, at, hash, mixHex, hex } from '../../ui/kit/px';
-import { plate, strip } from '../../ui/kit/mat';
-import { bitText, bitMeasure, bitReady } from '../../ui/kit/bitfont';
+import { panel, frame, pkey, keyHint, section, status, type Panel, type Frame, type PKey, type Status } from '../../ui/kit/panel';
+import { setMxRes, mxRes, type HousingSpec, type Tone, type LampCol } from '../../ui/kit/machine';
+import { bitReady } from '../../ui/kit/bitfont';
 import { uiSfx } from '../../ui/kit/sound';
 import { ModelView } from '../../ui/kit/model3d';
-import { hudIcon } from '../../ui/hud7/icons3d';
-import { burst, tween, ease } from '../../ui/kit/juice';
+import { burst, Counter } from '../../ui/kit/juice';
+import { P } from '../../ui/kit/px';
 import { nodeModel } from './nodeModels';
-import { iconCanvas } from './icons';
-import { itemIcon, ITEMS } from '../../factory/items';
-import { QUEST } from '../../story/questData';
 import { stepIcon, DATA_ICON } from '../../story/icons';
+import { QUEST } from '../../story/questData';
 import { portrait } from '../../social/portrait';
-import { PEOPLE } from '../../social/social';
-import { DATA_KINDS } from '../tech';
-import { anyG } from '../util';
+import { DATA_KINDS, DATA_NAME, DATA_FROM, type DataKind } from '../tech';
+import { dockHotkey } from '../../ui/hud7/dock';
+import { LEVELS, layoutTree, ancestry, children, TOP, type LevelId, type Layout, type Edge } from './treeLayout';
+import { TREE_CSS } from './treeCss';
+import { setRes, icn, nodeIcon, hudIco, itemEl, grantWords, grantIcon, reqRow, progressOf, knowRate, matTile, glyph, LANE, STATE_WORD, STATE_COL, tierOf, itemName } from './treeParts';
 
-const S = 2; // css px per art px
-const CSS = `
-.rt7 { position: fixed; inset: 0; z-index: 720; overflow: hidden; background: #08090c; opacity: 0; transition: opacity .22s ease-out; user-select: none; }
-.rt7.on { opacity: 1; }
-.rt7 canvas { image-rendering: pixelated; display: block; }
-.rt7 .rt7-bg, .rt7 .rt7-fx { position: absolute; left: 0; top: 0; pointer-events: none; }
-.rt7 .rt7-fx { z-index: 3; }
-.rt7 .rt7-node { position: absolute; z-index: 2; cursor: pointer; }
-.rt7 .rt7-node canvas.k7-model { position: absolute; left: 0; top: 0; }
-.rt7 .rt7-node.locked canvas.k7-model { filter: brightness(.55) saturate(.35); }
-.rt7 .rt7-node.poor canvas.k7-model { filter: brightness(.78) saturate(.6); }
-.rt7 .rt7-card { position: absolute; z-index: 4; }
-.rt7 .rt7-card canvas { position: absolute; left: 0; top: 0; }
-.rt7 .rt7-key { position: absolute; z-index: 5; cursor: pointer; transition: transform .07s; }
-.rt7 .rt7-key.down { transform: translateY(4px); }
-.rt7 .rt7-key.off { cursor: default; }
-.rt7 .rt7-close { position: absolute; z-index: 5; cursor: pointer; }
-.rt7 .rt7-close:hover { filter: brightness(1.25); transform: translateY(-2px); }
-.rt7 .rt7-close { display: flex; flex-direction: column; align-items: center; gap: 0; transition: transform .15s; }
-.rt7 .rt7-esc { color: #1a1408; text-shadow: none; background: #d8ceb0; padding: 0 5px; line-height: 18px; box-shadow: inset -1px -2px 0 #8a8068, inset 1px 1px 0 #fff4d8, 0 0 0 1px #0a0b0c, 1px 2px 0 #0a0b0c; margin-top: -4px; }
-.rt7 .rt7-wipe { position: absolute; inset: 0; z-index: 9; pointer-events: none; background: #08090c; }
-`;
-interface NodeV { n: UnlockNode; x: number; y: number; el: HTMLDivElement; view: ModelView; st: NodeState; cage: number; flash: number; pulse: number }
-interface Link { from: NodeV; to: NodeV; pts: [number, number][]; len: number; charge: number }
-type Lit = 0 | 1 | 2 | 3;
+const VIEW = 88; // css px of every card's live model (scaled down for the smaller levels)
+const LAMP: Record<NodeState, LampCol> = { owned: 'green', open: 'amber', poor: 'amber', locked: 'red' };
+const TONE: Record<NodeState, Tone> = { owned: 'olive', open: 'gun', poor: 'gun', locked: 'dark' };
+const LS_LV = 'oddworld.rt8.level';
+const SVGNS = 'http://www.w3.org/2000/svg';
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const t16 = (text: string, cls = '') => { const e = document.createElement('span'); e.className = 'k7-t16' + (cls ? ' ' + cls : ''); e.textContent = text; return e; };
+const div = (cls: string, ...kids: Node[]) => { const e = document.createElement('div'); e.className = cls; e.append(...kids); return e; };
+const led = (k: number, col: string, w?: number) => { const e = div('rt8-led'); const i = document.createElement('i'); e.append(i); e.style.setProperty('--k', String(clamp(k, 0, 1))); e.style.setProperty('--c', col); if (w) e.style.width = w + 'px'; return e; };
+const setLed = (e: HTMLElement, k: number, col?: string) => { e.style.setProperty('--k', String(clamp(k, 0, 1))); if (col) e.style.setProperty('--c', col); };
+/** the UI zoom: whole steps only, so Alagard stays on its pixel grid (1280 x 720 and 1920 x 1080: 1; 2560 x 1440: 2) */
+const uiZoom = () => (innerWidth >= 2400 && innerHeight >= 1300 ? 2 : 1);
+
+interface CardV { n: UnlockNode; el: HTMLDivElement; ib: HTMLDivElement; tx: HTMLDivElement; nm: HTMLSpanElement; sw: HTMLDivElement; chips: HTMLDivElement; bar: HTMLDivElement; lk: HTMLElement | null; tags: HTMLDivElement; view: ModelView; fr: Frame | null; st: NodeState; prog: number; sig: string }
+interface HeadV { id: string; el: HTMLDivElement; fr: Frame | null; ic: HTMLDivElement; tx: HTMLDivElement; hn: HTMLSpanElement; hc: HTMLSpanElement; bar: HTMLDivElement }
+interface WireV { e: Edge; g: SVGGElement; f: SVGPathElement; cls: string }
 
 export class SkillTree {
   static current: SkillTree | null = null;
-  private root: HTMLDivElement; private bg: HTMLCanvasElement; private fx: HTMLCanvasElement; private fxc: CanvasRenderingContext2D;
-  private card: HTMLDivElement; private cardCv: HTMLCanvasElement; private cardView: ModelView | null = null; private cardFor = '';
-  private key: HTMLDivElement; private keyCv: HTMLCanvasElement; private closeEl: HTMLDivElement;
-  private nodes = new Map<string, NodeV>(); private links: Link[] = [];
-  private AW = 0; private AH = 0; private SZ = 40; private board = { x0: 0, y0: 0, x1: 0, y1: 0, cw: 0, rh: 0, gx: 0 };
-  private laneRows = new Map<Lane, number[]>();
-  private sel: string | null = null; private hover: string | null = null;
-  private raf = 0; private last = 0; private t = 0; private sig = ''; private sigT = 0;
-  private know = { bio: 0, geo: 0, energy: 0, xeno: 0 };
-  private wasPaused = false;
   readonly pendingDock: string[] = [];
+  private root: HTMLDivElement; private Z = 1; private LW = 0; private LH = 0; private prevRes = 1;
+  private lv: LevelId = 2; private L: Layout;
+  private topEl!: HTMLDivElement; private topFr: Frame | null = null;
+  private kc = new Map<DataKind, { el: HTMLDivElement; val: Counter; rate: HTMLSpanElement; fr: Frame | null }>();
+  private tgt!: HTMLDivElement; private tgtNm!: HTMLSpanElement; private tgtLab!: HTMLSpanElement; private tgtV!: HTMLSpanElement; private tgtBar!: HTMLDivElement; private tgtIc!: HTMLDivElement; private tgtFor = '';
+  private learnedV!: HTMLSpanElement;
+  private bw!: HTMLDivElement; private bwFr: Frame | null = null; private vp!: HTMLDivElement; private world!: HTMLDivElement; private bands!: HTMLDivElement; private cols!: HTMLDivElement;
+  private svg!: SVGSVGElement; private headsEl!: HTMLDivElement; private headSh!: HTMLDivElement;
+  private mm!: HTMLDivElement; private mmCv!: HTMLCanvasElement; private vk!: HTMLDivElement; private vkCap!: HTMLSpanElement;
+  private side!: Panel; private ds!: HTMLDivElement; private da!: HTMLDivElement; private heroView: ModelView | null = null; private sideFor = ''; private sideSig = '';
+  private foot!: HTMLDivElement; private tip!: Panel;
+  private cards = new Map<string, CardV>(); private heads = new Map<string, HeadV>(); private wires: WireV[] = [];
+  private pan = { x: 0, y: 0 }; private panT = { x: 0, y: 0 }; private VW = 0; private VH = 0; private panSet = '';
+  private drag: { x: number; y: number; px: number; py: number; moved: boolean; id: number; mm?: boolean } | null = null;
+  private sel: string | null = null; private hover: string | null = null; private target: string | null = null;
+  private raf = 0; private last = 0; private t = 0; private sig = ''; private sigT = 0; private blinkT = 0; private blink = false; private mmDirty = true; private wheelT = 0;
+  private wasPaused = false;
   constructor(readonly g: any, readonly engine: Engine | null, readonly onClose: () => void, readonly via?: (after: () => void) => Promise<void>) {
     SkillTree.current = this; (window as unknown as { __tree?: SkillTree }).__tree = this;
-    if (!document.getElementById('rt7-css')) { const s = document.createElement('style'); s.id = 'rt7-css'; s.textContent = CSS; document.head.append(s); }
-    this.root = document.createElement('div'); this.root.className = 'rt7';
-    this.bg = document.createElement('canvas'); this.bg.className = 'rt7-bg';
-    this.fx = document.createElement('canvas'); this.fx.className = 'rt7-fx'; this.fxc = this.fx.getContext('2d')!;
-    this.card = document.createElement('div'); this.card.className = 'rt7-card'; this.cardCv = document.createElement('canvas'); this.card.append(this.cardCv);
-    this.key = document.createElement('div'); this.key.className = 'rt7-key'; this.keyCv = document.createElement('canvas'); this.key.append(this.keyCv);
-    this.closeEl = document.createElement('div'); this.closeEl.className = 'rt7-close';
-    const wipe = document.createElement('div'); wipe.className = 'rt7-wipe';
-    this.root.append(this.bg, this.fx, this.card, this.key, this.closeEl, wipe);
+    if (!document.getElementById('rt8-css')) { const s = document.createElement('style'); s.id = 'rt8-css'; s.textContent = TREE_CSS; document.head.append(s); }
+    this.prevRes = mxRes();
+    try { const v = Number(localStorage.getItem(LS_LV)); if (v === 0 || v === 1 || v === 2) this.lv = v as LevelId; } catch { /* private window */ }
+    this.L = layoutTree(this.lv);
+    this.target = (this.g?.run?.flags?.['research.target'] as string | undefined) ?? null;
+    if (this.target && !NODE[this.target]) this.target = null;
+    this.root = document.createElement('div'); this.root.className = 'rt8 lv' + this.lv;
+    this.scale();
+    const bgT = matTile('panel_anodised_grey', 0.42, [0.92, 0.98, 1.04]);
+    this.root.style.backgroundImage = `url(${bgT.url})`; this.root.style.backgroundSize = `${bgT.w * 2}px ${bgT.h * 2}px`;
+    this.root.append(div('rt8-vig'));
+    this.buildTop(); this.buildBoard(); this.buildSide(); this.buildFoot();
+    this.tip = panel({ tone: 'dark', head: 8, foot: 8, side: 6, lamps: [], hazard: false, glands: 0, vents: false, guards: false, cls: 'rt8-tip' });
+    this.root.append(this.tip.el);
+    const wipe = div('rt8-wipe'); this.root.append(wipe);
     document.body.append(this.root);
-    document.body.classList.add('menu7');
+    document.body.classList.add('menu7', 'rt8-on');
     this.wasPaused = !!this.g?.paused; if (this.g) this.g.paused = true;
-    this.key.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.key.classList.add('down'); });
-    this.key.addEventListener('pointerup', (e) => { e.stopPropagation(); this.key.classList.remove('down'); if (this.sel) this.unlock(this.sel); });
-    this.key.addEventListener('pointerleave', () => this.key.classList.remove('down'));
-    this.closeEl.addEventListener('click', () => this.close());
-    this.closeEl.addEventListener('pointerenter', () => uiSfx('hover', 0.6));
     addEventListener('keydown', this.onKey, true);
     addEventListener('resize', this.onResize);
     this.root.addEventListener('contextmenu', (e) => e.preventDefault());
-    this.know = { ...(this.g?.research?.data ?? this.know) };
-    void bitReady().then(() => { this.layout(); this.paintBg(); this.pick(this.firstOpen()); });
     this.layout();
-    requestAnimationFrame(() => { this.root.classList.add('on'); void tween(380, (k) => { wipe.style.clipPath = `inset(0 0 0 ${Math.round(k * 100)}%)`; }, ease.outCubic).then(() => wipe.remove()); });
+    this.sel = this.target ?? this.firstOpen();
+    this.refreshAll();
+    this.centreOn(this.sel, true);
+    void bitReady().then(() => { this.layout(); this.refreshAll(); });
+    requestAnimationFrame(() => { this.root.classList.add('on'); wipe.animate([{ clipPath: 'inset(0 0 0 0)' }, { clipPath: 'inset(0 0 0 100%)' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'forwards' }).onfinish = () => wipe.remove(); });
     uiSfx('open', 0.8); uiSfx('swishIn', 0.5);
     this.g?.emit?.('screen-open', { id: 'research' });
     this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
   }
   private get U() { return this.g?.unlocks; }
   private state(id: string): NodeState { return this.U?.state(id) ?? (NODE[id]?.start ? 'owned' : 'locked'); }
+  private reqs(id: string): Req[] { return this.U?.reqs(id) ?? []; }
   private firstOpen() { return NODES.find((n) => this.state(n.id) === 'open')?.id ?? NODES.find((n) => this.state(n.id) === 'poor')?.id ?? 'boot'; }
-
-  // ---------------------------------------------------------------- layout
-  private onResize = () => { this.layout(); this.paintBg(); this.pick(this.sel ?? this.firstOpen(), true); };
-  private layout() {
-    const AW = this.AW = Math.floor(innerWidth / S), AH = this.AH = Math.floor(innerHeight / S);
-    const cardW = Math.min(250, Math.max(200, Math.round(AW * 0.26)));
-    const b = this.board; b.x0 = 14; b.y0 = 40; b.x1 = AW - cardW - 22; b.y1 = AH - 14;
-    // the lanes: one row each, two when a lane has a lower row
-    let rows = 0;
-    this.laneRows.clear();
-    for (const L of LANES) { const r2 = NODES.some((n) => n.lane === L.id && (n.row ?? 0) === 1); this.laneRows.set(L.id, r2 ? [rows, rows + 1] : [rows]); rows += r2 ? 2 : 1; }
-    b.gx = b.x0 + 40; b.cw = (b.x1 - b.gx - 6) / COLS; b.rh = (b.y1 - b.y0 - 8) / rows;
-    // the socket fits its cell with room for the conduits between
-    this.SZ = Math.max(20, Math.min(46, Math.floor(b.rh) - 3, Math.floor(b.cw) - 16)) & ~1; // short screens: smaller sockets, never overlapping rows (they did at 720 px)
-    const SZ = this.SZ, MV = SZ - 8;
-    // nodes
-    for (const n of NODES) {
-      const rr = this.laneRows.get(n.lane)!, row = rr[Math.min(rr.length - 1, n.row ?? 0)];
-      const x = Math.round(b.gx + (n.col + 0.5) * b.cw), y = Math.round(b.y0 + 4 + (row + 0.5) * b.rh);
-      let v = this.nodes.get(n.id);
-      if (!v) {
-        const el = document.createElement('div'); el.className = 'rt7-node';
-        const view = new ModelView(() => nodeModel(n.model), { w: MV, h: MV, scale: S, spin: 0.25 + hash(n.col, n.lane.length) * 0.2, hotSpin: 2.4, zoom: 1.25, ink: 1, pitch: 0.42, yaw0: 0.5 + n.col * 0.3, frames: 32 });
-        el.append(view.cv);
-        el.addEventListener('pointerenter', (e) => { this.hover = n.id; view.hot(true); view.point(e.clientX, e.clientY); uiSfx('hover', 0.6); this.pick(n.id, false, true); });
-        el.addEventListener('pointermove', (e) => view.point(e.clientX, e.clientY));
-        el.addEventListener('pointerleave', () => { if (this.hover === n.id) this.hover = null; view.hot(false); if (this.sel) this.pick(this.sel, true); });
-        el.addEventListener('pointerdown', (e) => { e.stopPropagation(); view.press(0.8); uiSfx('click', 0.8); this.pick(n.id, true); });
-        el.addEventListener('dblclick', () => this.unlock(n.id));
-        this.root.append(el);
-        v = { n, x, y, el, view, st: this.state(n.id), cage: this.state(n.id) === 'locked' ? 1 : 0, flash: 0, pulse: 0 };
-        this.nodes.set(n.id, v);
-      }
-      v.x = x; v.y = y;
-      v.el.style.left = (x - MV / 2) * S + 'px'; v.el.style.top = (y - MV / 2 - 1) * S + 'px';
-      v.el.style.width = MV * S + 'px'; v.el.style.height = MV * S + 'px';
-    }
-    // conduits: orthogonal runs from each prerequisite into the node
-    this.links = [];
-    for (const v of this.nodes.values()) for (const r of v.n.needs) {
-      const f = this.nodes.get(r); if (!f) continue;
-      const h = SZ / 2 + 1, pts: [number, number][] = [];
-      if (Math.abs(f.y - v.y) < 2) pts.push([f.x + h, f.y], [v.x - h, v.y]);
-      else if (f.n.col === v.n.col) { const dn = v.y > f.y; pts.push([f.x, f.y + (dn ? h : -h)], [v.x, v.y + (dn ? -h : h)]); }
-      else {
-        const right = v.x > f.x, xm = Math.round(right ? v.x - h - (b.cw - SZ) / 2 : v.x + h + (b.cw - SZ) / 2);
-        pts.push([f.x + (right ? h : -h), f.y], [xm, f.y], [xm, v.y], [v.x + (right ? -h : h), v.y]);
-      }
-      let len = 0; for (let i = 1; i < pts.length; i++) len += Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1]);
-      this.links.push({ from: f, to: v, pts, len, charge: 1 });
-    }
-    // the card, the key, the close key
-    const cx = AW - cardW - 10;
-    this.card.style.left = cx * S + 'px'; this.card.style.top = 40 * S + 'px';
-    this.cardCv.width = cardW; this.cardCv.height = AH - 54 - 60; this.cardCv.style.width = cardW * S + 'px'; this.cardCv.style.height = (AH - 54 - 60) * S + 'px';
-    this.key.style.left = (cx + 18) * S + 'px'; this.key.style.top = (AH - 66) * S + 'px';
-    this.closeEl.style.left = (AW - 40) * S + 'px'; this.closeEl.style.top = 6 * S + 'px';
-    this.paintClose();
-    this.fx.width = AW; this.fx.height = AH; this.fx.style.width = AW * S + 'px'; this.fx.style.height = AH * S + 'px';
-    this.sig = '';
+  private scale() {
+    this.Z = uiZoom(); this.LW = Math.floor(innerWidth / this.Z); this.LH = Math.floor(innerHeight / this.Z);
+    this.root.style.zoom = String(this.Z); this.root.style.width = this.LW + 'px'; this.root.style.height = this.LH + 'px';
+    const r = Math.max(1, (devicePixelRatio || 1) * this.Z); setMxRes(r); setRes(r);
   }
 
-  // ---------------------------------------------------------------- the painted screen
-  private paintBg() {
-    const { AW, AH } = this, b = this.board;
-    const p = plate(AW, AH, { mat: 'gun', seed: 7, screws: true, wear: 1.1, chamfer: 6, lip: 3, grime: 0.8 });
-    // the header: a brass name strip, the knowledge wells
-    p.blit(strip(150, 26, 'brass', 3), 14, 8);
-    // the board: a sunk steel well with a fine engraved grid and the lane bands
-    glassWell(p, b.x0, b.y0, b.x1 - b.x0, b.y1 - b.y0, 0x111518, { glare: false });
-    for (let y = b.y0; y < b.y1; y++) for (let x = b.x0; x < b.x1; x++) {
-      if ((x - b.gx) % 12 === 0 || (y - b.y0) % 12 === 0) p.set(x, y, 0x1a2024);
+  // ================================================================ building
+  private buildTop() {
+    const top = this.topEl = div('rt8-top');
+    const title = div('rt8-title');
+    const h = t16('RESEARCH'); h.className = 'k7-t32';
+    const crumb = div('rt8-crumb', t16(String(this.g?.regionName ?? 'SETTLEMENT').toUpperCase()), t16('>', 'sep'), t16('RESEARCH', 'here'), t16('·', 'sep'), t16('', 'lv'));
+    title.append(h, crumb);
+    const res = div('rt8-res');
+    for (const k of DATA_KINDS) {
+      const el = div('rt8-kc'); const ic = div('ic'); ic.append(icn(stepIcon(DATA_ICON[k]), 36)); el.append(ic);
+      const l1 = div('l1', t16(DATA_NAME[k], 'lab')); const vs = t16('', 'val'); const val = new Counter(vs, { size: 16 }); val.set(Math.floor(this.g?.research?.data?.[k] ?? 0)); l1.append(vs, t16('pts', 'unit'));
+      const rate = t16('', 'rate');
+      el.append(l1, rate); res.append(el);
+      const fr = frame(el, (w, hh) => ({ w, h: hh, seed: 31 + k.length, tone: 'dark', depth: 4, cut: 4, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 6, y: 6, w: 40, h: hh - 12, back: true, lip: 2, cut: 3, screws: false }] }), { pad: 6 });
+      this.kc.set(k, { el, val, rate, fr });
+      el.addEventListener('pointerenter', () => this.showTip(this.knowTip(k), el));
+      el.addEventListener('pointerleave', () => this.hideTip());
     }
-    LANES.forEach((L, i) => {
-      const rr = this.laneRows.get(L.id)!, y0 = Math.round(b.y0 + 4 + rr[0] * b.rh), y1 = Math.round(b.y0 + 4 + (rr[rr.length - 1] + 1) * b.rh);
-      if (i % 2 === 0) for (let y = y0; y < y1; y++) for (let x = b.x0 + 1; x < b.x1 - 1; x++) p.set(x, y, 0xffffff, 6);
-      p.hl(b.x0 + 2, b.x1 - 3, y1 - 1, 0x2a3236);
-      // the lane's tab: an enamel tab with the lane icon
-      bevel(p, b.x0 + 4, y0 + 3, 30, y1 - y0 - 6, P.steel, { chamfer: 2 });
-      p.rect(b.x0 + 6, y0 + 5, 3, y1 - y0 - 10, L.col);
-    });
-    // the sockets: a bolted steel ring round a sunk glass well, under each node's model
-    const SZ = this.SZ;
-    for (const v of this.nodes.values()) {
-      const x = v.x - SZ / 2, y = v.y - SZ / 2;
-      bevel(p, x, y, SZ, SZ, P.steel, { chamfer: 3 });
-      glassWell(p, x + 4, y + 4, SZ - 8, SZ - 9, 0x15191c, { glare: true });
-      for (const [sx, sy] of [[x + 1, y + 1], [x + SZ - 3, y + 1], [x + 1, y + SZ - 3], [x + SZ - 3, y + SZ - 3]]) { p.set(sx, sy, P.steel[6]); p.set(sx + 1, sy + 1, P.steel[1]); }
-    }
-    // the card's backing: an enamel plate with screws
-    const cx = AW - this.cardCv.width - 10;
-    p.blit(plate(this.cardCv.width, AH - 54, { mat: 'enamel', seed: 4, screws: true, wear: 0.9, chamfer: 4 }), cx, 40);
-    const cv = this.bg; p.canvas(cv); cv.style.width = AW * S + 'px'; cv.style.height = AH * S + 'px';
-    const c = cv.getContext('2d')!; c.imageSmoothingEnabled = false;
-    // the title, stamped on the brass
-    bitText(c, 'RESEARCH', 89, 12, { color: hex(P.brass[1]), outline: null, shadow: hex(P.brass[5]), align: 'center' });
-    // the lane icons
-    LANES.forEach((L) => { const rr = this.laneRows.get(L.id)!, y0 = Math.round(b.y0 + 4 + rr[0] * b.rh), y1 = Math.round(b.y0 + 4 + (rr[rr.length - 1] + 1) * b.rh); c.drawImage(iconCanvas(L.icon, 'phos'), b.x0 + 9, Math.round((y0 + y1) / 2 - 12), 24, 24); });
+    const tg = this.tgt = div('rt8-tgt'); this.tgtIc = div('ic'); tg.append(this.tgtIc);
+    this.tgtLab = t16('TARGET', 'lab'); this.tgtNm = t16('', 'nm'); this.tgtV = t16(''); this.tgtBar = led(0, '#ffb02a', 96);
+    this.learnedV = t16('');
+    tg.append(div('l1', this.tgtLab, this.tgtNm), div('l2', this.tgtV, this.tgtBar));
+    frame(tg, (w, hh) => ({ w, h: hh, seed: 44, tone: 'dark', depth: 4, cut: 4, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 6, y: 6, w: 40, h: hh - 12, back: true, lip: 2, cut: 3, screws: false }], lamps: [{ x: w - 9, y: 9, r: 2.4, col: 'amber', on: true }] }), { pad: 6 });
+    tg.addEventListener('click', () => { const id = this.target ?? this.firstOpen(); uiSfx('select', 0.6); this.select(id); this.centreOn(id); });
+    tg.addEventListener('pointerenter', () => { uiSfx('hover', 0.4); this.showTip(this.targetTip(), tg); });
+    tg.addEventListener('pointerleave', () => this.hideTip());
+    const close = div('rt8-close'); close.append(hudIco('close', 40)); const esc = t16('ESC', 'rt8-esc'); close.append(esc);
+    close.title = 'Close (Esc or K)';
+    close.addEventListener('click', () => this.close()); close.addEventListener('pointerenter', () => uiSfx('hover', 0.6));
+    top.append(title, res, tg, close);
+    this.topFr = frame(top, (w, hh) => ({
+      w, h: hh, seed: 21, tone: 'gun', depth: 8, cut: 8, guards: true,
+      plates: [{ x: 14, y: 8, w: Math.max(150, title.offsetWidth + 8), h: hh - 16, text: '', ground: 'brass' }],
+      lamps: [{ x: w - 74, y: 10, r: 2.6, col: 'green', on: true }, { x: w - 86, y: 10, r: 2.6, col: 'amber', on: false }],
+      stencils: [{ text: 'RSH-07 KNOWLEDGE BUS', x: w - 80, y: hh - 6, align: 'right', tiny: true, color: 0xd8c060, alpha: 0.6 }],
+    }), { pad: 10 });
+    this.root.append(top);
   }
-  /** the close control: the same 3D close icon and ESC key every screen uses (POLISH v8; it was a pixel-drawn cross) */
-  private paintClose() {
-    if (this.closeEl.querySelector('canvas')) return;
-    this.closeEl.append(hudIcon('close', 44, '', 'rt7-x'));
-    const k = document.createElement('b'); k.className = 'k7-t16 rt7-esc'; k.textContent = 'ESC'; this.closeEl.append(k);
-    this.closeEl.title = 'Close (Esc or K)';
+  private buildBoard() {
+    const bw = this.bw = div('rt8-bw');
+    const vp = this.vp = div('rt8-vp');
+    const bt = matTile('metal_anodised_grey', 0.24, [0.9, 1, 1.05]);
+    vp.style.backgroundImage = `url(${bt.url})`; vp.style.backgroundSize = `${bt.w * 2}px ${bt.h * 2}px`;
+    this.world = div('rt8-world'); this.bands = div('rt8-bands'); this.cols = div('rt8-cols');
+    this.svg = document.createElementNS(SVGNS, 'svg') as SVGSVGElement; this.svg.setAttribute('class', 'rt8-w');
+    this.world.append(this.bands, this.cols, this.svg);
+    for (const n of NODES) this.world.append(this.makeCard(n).el);
+    this.headsEl = div('rt8-heads'); this.headSh = div('rt8-headsh');
+    for (const L of LANES) if (NODES.some((n) => n.lane === L.id)) this.headsEl.append(this.makeHead(L.id).el);
+    vp.append(this.world, this.headsEl, this.headSh);
+    // minimap + view keys
+    this.mm = div('rt8-mm'); this.mmCv = document.createElement('canvas'); this.mm.append(this.mmCv, t16('MAP', 'rt8-mmcap'));
+    frame(this.mm, (w, h) => ({ w, h, seed: 52, tone: 'dark', depth: 5, cut: 5, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 8, y: 26, w: w - 16, h: h - 34, back: true, lip: 3, cut: 3, screws: false }], lamps: [{ x: w - 10, y: 12, r: 2.4, col: 'teal', on: true }] }), { pad: 6 });
+    this.vk = div('rt8-vk'); this.vkCap = t16('', 'cap');
+    const zin = pkey('+', () => this.setLevel(Math.min(2, this.lv + 1) as LevelId), { w: 34, h: 30, lamp: false, tone: 'steel' });
+    const zout = pkey('-', () => this.setLevel(Math.max(0, this.lv - 1) as LevelId), { w: 34, h: 30, lamp: false, tone: 'steel' });
+    const fit = pkey('FIT', () => this.fit(), { w: 52, h: 30, lamp: false, tone: 'steel' });
+    this.vk.append(this.vkCap, zout, zin, fit);
+    bw.append(vp, this.mm, this.vk);
+    this.bwFr = frame(bw, (w, h) => ({ w, h, seed: 61, tone: 'gun', depth: 8, cut: 10, guards: true, wins: [{ x: 12, y: 12, w: w - 24, h: h - 24, back: true, lip: 5, cut: 6, lipTone: 'dark' }] }), { pad: 10 });
+    // pan / zoom / pick
+    vp.addEventListener('pointerdown', this.onDown);
+    vp.addEventListener('pointermove', this.onMove);
+    vp.addEventListener('pointerup', this.onUp);
+    vp.addEventListener('pointercancel', () => { this.drag = null; vp.classList.remove('drag'); });
+    vp.addEventListener('wheel', this.onWheel, { passive: false });
+    vp.addEventListener('dblclick', (e) => { const id = this.cardAt(e.target); if (id) this.unlock(id); });
+    this.mmCv.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.mmCv.setPointerCapture(e.pointerId); this.drag = { x: e.clientX, y: e.clientY, px: 0, py: 0, moved: true, id: e.pointerId, mm: true }; this.mmGo(e); });
+    this.mmCv.addEventListener('pointermove', (e) => { if (this.drag?.mm) this.mmGo(e); });
+    this.mmCv.addEventListener('pointerup', () => { this.drag = null; });
+    this.root.append(bw);
   }
-
-  // ---------------------------------------------------------------- the card
-  pick(id: string, pin = false, preview = false) {
-    if (!NODE[id]) return;
-    if (pin) this.sel = id; else if (!preview && !this.sel) this.sel = id;
-    if (!this.sel) this.sel = id;
-    const show = preview ? id : this.sel;
-    this.paintCard(show);
-    this.paintKey(show);
+  private makeCard(n: UnlockNode): CardV {
+    const el = div('rt8-card'); el.dataset.id = n.id;
+    const ib = div('ib');
+    const view = new ModelView(() => nodeModel(n.model), { w: VIEW / 2, h: VIEW / 2, scale: 2, res: Math.min(4, 2 * (devicePixelRatio || 1) * this.Z), spin: 0, rock: 0.38, yaw0: 0.55 + (n.col % 3) * 0.25, hotSpin: 2.4, zoom: 1.22, ink: 1, pitch: 0.42, frames: 64, shadow: [2, 2, 0.35] });
+    ib.append(view.cv);
+    const tx = div('tx'); const nm = t16(n.name, 'nm'); const sw = div('sw'); const chips = div('chips');
+    tx.append(nm, sw, chips);
+    const bar = led(0, '#ffb02a'); bar.classList.add('bar');
+    const tags = div('tags');
+    el.append(ib, tx, bar, tags);
+    const v: CardV = { n, el, ib, tx, nm, sw, chips, bar, lk: null, tags, view, fr: null, st: this.state(n.id), prog: 0, sig: '' };
+    v.fr = frame(el, (w, h) => this.cardSpec(w, h, v.st), { pad: 6 });
+    el.addEventListener('pointerenter', () => { this.hover = n.id; view.hot(true); el.classList.add('hov'); uiSfx('hover', 0.45); this.focusWires(); this.showTip(this.nodeTip(n.id), el); });
+    el.addEventListener('pointermove', (e) => view.point(e.clientX, e.clientY));
+    el.addEventListener('pointerleave', () => { if (this.hover === n.id) this.hover = null; view.hot(false); el.classList.remove('hov'); this.focusWires(); this.hideTip(); });
+    this.cards.set(n.id, v);
+    return v;
   }
-  private paintCard(id: string) {
-    const n = NODE[id], cv = this.cardCv, W = cv.width, H = cv.height;
-    const c = cv.getContext('2d')!; c.imageSmoothingEnabled = false; c.clearRect(0, 0, W, H);
-    // the model, large, in a sunk window
-    const p = new Px(W, 104); glassWell(p, 12, 10, W - 24, 88, 0x1a1e22); c.putImageData(p.image(), 0, 0);
-    if (this.cardFor !== id) {
-      this.cardFor = id;
-      this.cardView?.dispose();
-      this.cardView = new ModelView(() => nodeModel(n.model), { w: W - 28, h: 84, scale: S, spin: 0.5, hotSpin: 1.6, zoom: 1.1, pitch: 0.4, shadow: [3, 3, 0.4], frames: 64 });
-      this.cardView.cv.style.position = 'absolute'; this.cardView.cv.style.left = 14 * S + 'px'; this.cardView.cv.style.top = 12 * S + 'px';
-      this.card.append(this.cardView.cv);
-      this.cardView.cv.style.pointerEvents = 'auto';
-      this.cardView.cv.onpointermove = (e) => { this.cardView?.hot(true); this.cardView?.point(e.clientX, e.clientY); };
-      this.cardView.cv.onpointerleave = () => this.cardView?.hot(false);
-      this.cardView.cv.onpointerdown = () => { this.cardView?.poke(8); uiSfx('pluck', 0.5); };
-      if (this.state(id) === 'locked') this.cardView.cv.style.filter = 'brightness(.5) saturate(.3)'; else this.cardView.cv.style.filter = '';
-    }
-    const st = this.state(id);
-    // the name and the lane
-    const lane = LANES.find((l) => l.id === n.lane)!;
-    c.drawImage(iconCanvas(lane.icon, 'phos'), 12, 104, 20, 20);
-    bitText(c, n.name.toUpperCase(), 36, 106, { color: hex(P.ink[1]), outline: null, shadow: hex(P.bone[5]) });
-    // the state lamp
-    const lamp = st === 'owned' ? 0x50d860 : st === 'open' ? 0xffb030 : st === 'poor' ? 0x9a6a2a : 0x6a2a20;
-    c.fillStyle = '#08090c'; c.fillRect(W - 24, 106, 12, 12); c.fillStyle = hex(lamp); c.fillRect(W - 22, 108, 8, 8); c.fillStyle = hex(mixHex(lamp, 0xffffff, 0.6)); c.fillRect(W - 21, 109, 3, 2);
-    // the requirements, one row each
-    const reqs: Req[] = this.U?.reqs(id) ?? [];
-    let y = 130;
-    const row = (icon: HTMLCanvasElement | HTMLImageElement | null, ok: boolean, draw: (x: number, y: number) => void) => {
-      if (y > H - 26) return;
-      const rp = new Px(W - 20, 24); bevel(rp, 1, 1, W - 22, 22, ok ? P.bone : P.paper, { chamfer: 2, sunk: true }); c.putImageData(rp.image(), 10, y);
-      if (icon) c.drawImage(icon, 14, y + 2, 20, 20);
-      draw(38, y + 4);
-      // tick or a cross at the end
-      c.fillStyle = '#08090c'; c.fillRect(W - 28, y + 6, 12, 12);
-      c.fillStyle = ok ? '#5ad860' : '#c84a3a';
-      if (ok) { c.fillRect(W - 26, y + 12, 2, 2); c.fillRect(W - 24, y + 14, 2, 2); c.fillRect(W - 22, y + 12, 2, 2); c.fillRect(W - 20, y + 10, 2, 2); }
-      else for (let i = 0; i < 6; i++) { c.fillRect(W - 26 + i, y + 8 + i, 2, 2); c.fillRect(W - 21 - i, y + 8 + i, 2, 2); }
-      y += 26;
+  private cardSpec(w: number, h: number, st: NodeState): HousingSpec {
+    const L = LEVELS[this.lv];
+    return {
+      w, h, seed: 9, tone: TONE[st], depth: this.lv === 2 ? 7 : 5, cut: this.lv === 0 ? 5 : 7, wear: 0.6, rivets: false, cornerBolts: false, guards: false,
+      wins: [{ x: L.pad, y: L.pad, w: L.icon, h: L.icon, back: true, lip: this.lv ? 4 : 3, cut: 4, lipTone: 'dark', screws: this.lv === 2 }],
+      lamps: this.lv === 0 ? [] : [{ x: w - 11, y: 11, r: 3, col: LAMP[st], on: st === 'owned' || st === 'open' }],
+      bolts: this.lv === 2 ? [[w - 9, h - 9]] : [],
     };
-    const ink = hex(P.ink[1]), red = hex(P.ruby[2]), grn = hex(P.moss[1]);
-    for (const r of reqs) {
-      if (r.k === 'need') row(iconCanvas(NODE[r.id]?.icon ?? 'gear', r.ok ? 'phos' : 'dim'), r.ok, (x, yy) => bitText(c, NODE[r.id]?.name.toUpperCase() ?? r.id, x, yy, { color: ink, outline: null }));
-      else if (r.k === 'quest') {
-        const q = QUEST[r.id];
-        row(stepIcon(q?.icon ?? 'lens', q?.giver), r.ok, (x, yy) => {
-          bitText(c, q?.title ?? r.id, x, yy, { color: ink, outline: null });
-          if (!r.ok) { const cp = new Px(40, 7); cellBar(cp, 0, 0, 40, 7, r.n / Math.max(1, r.of), P.glowAmber, this.t); c.putImageData(cp.image(), W - 74, yy + 4); }
-        });
-      } else if (r.k === 'close') {
-        row(portrait(r.npc), r.ok, (x, yy) => {
-          const per = PEOPLE[r.npc];
-          bitText(c, per?.short ?? r.npc, x, yy, { color: per?.col ?? ink, outline: hex(INK) });
-          for (let i = 0; i < 5; i++) { const px = x + 52 + i * 11, on = i < r.have, need = i < r.need; c.fillStyle = '#08090c'; c.fillRect(px - 1, yy + 2, 9, 9); c.fillStyle = on ? '#ffc040' : need ? '#6a3a1a' : '#3a3a36'; c.fillRect(px, yy + 3, 7, 7); if (need && !on) { c.fillStyle = '#c84a3a'; c.fillRect(px + 2, yy + 5, 3, 3); } }
-        });
-      } else if (r.k === 'know') {
-        row(stepIcon(DATA_ICON[r.kind]), r.ok, (x, yy) => { const a = String(r.have), b = '/ ' + r.need; bitText(c, a, x, yy, { color: r.ok ? grn : red, outline: null }); bitText(c, b, x + bitMeasure(a) + 4, yy, { color: ink, outline: null }); const lx = x + bitMeasure(a + b) + 12, room = W - 34 - lx, K = String(r.kind).toUpperCase(); const lab = [`${K} KNOWLEDGE`, `${K} KNOW.`, K].find((q) => bitMeasure(q) <= room); if (lab) bitText(c, lab, lx, yy, { color: hex(P.ink[3]), outline: null }); });
-      } else if (r.k === 'item') {
-        const im = itemImg(r.id); if (!im.complete) im.onload = () => this.paintCard(id);
-        row(im.complete ? im : null, r.ok, (x, yy) => { const a = String(r.have), b = '/ ' + r.need; bitText(c, a, x, yy, { color: r.ok ? grn : red, outline: null }); bitText(c, b, x + bitMeasure(a) + 4, yy, { color: ink, outline: null }); let nm = (ITEMS as Record<string, { name?: string }>)[r.id]?.name ?? r.id; const lx = x + bitMeasure(a + b) + 12, room = W - 34 - lx; while (nm.length > 2 && bitMeasure(nm) > room) nm = nm.slice(0, -2) + '.'; if (bitMeasure(nm) <= room) bitText(c, nm, lx, yy, { color: hex(P.ink[3]), outline: null }); });
-      }
-    }
-    // what it is in words: its state, then what learning it opens
-    y += 4;
-    const line = (s: string, col: string) => { if (y > H - 20) return; const w = bitText(c, s, 14, y, { color: col, outline: null, maxW: W - 28 }); void w; y += 17 * Math.max(1, Math.ceil(bitMeasure(s) / (W - 28))); };
-    const words = st === 'owned' ? 'LEARNED: everything below is open.' : st === 'open' ? 'READY: press UNLOCK to learn it (the costs above are paid).' : st === 'poor' ? 'ALMOST: the crossed rows above are still missing.' : 'LOCKED: learn the node it grows from first.';
-    line(words, st === 'owned' ? grn : st === 'open' ? hex(P.rust[1]) : st === 'poor' ? hex(P.ochre[1]) : red);
-    y += 4; line('WHAT IT OPENS', hex(P.rust[1]));
-    for (const gr of n.grants.slice(0, 6)) line('- ' + grantWords(gr), ink);
   }
-  private paintKey(id: string) {
-    // as wide as the card allows (a fixed 200 ran off the card and the screen at 1280 px)
-    const st = this.state(id), W = Math.max(140, Math.min(200, this.cardCv.width - 36)), H = 46;
-    const p = new Px(W, H);
-    // the key's well, then the cap (raised orange when open, flat grey when not, green when owned)
-    p.rect(0, 4, W, H - 4, INK);
-    bevel(p, 2, 6, W - 4, H - 10, P.steel, { chamfer: 3, sunk: true });
-    const ramp = st === 'open' ? P.rust : st === 'owned' ? P.moss : P.stone;
-    bevel(p, 6, 2, W - 12, H - 12, ramp, { chamfer: 3 });
-    if (st === 'open') for (let x = 10; x < W - 10; x += 2) p.set(x, 4, mixHex(ramp[5] ?? ramp[ramp.length - 1], 0xffffff, 0.4));
-    rivet(p, 12, H / 2 - 5, 1, P.steel); rivet(p, W - 13, H / 2 - 5, 1, P.steel);
-    const cv = this.keyCv; p.canvas(cv); cv.style.width = W * S + 'px'; cv.style.height = H * S + 'px';
-    const c = cv.getContext('2d')!;
-    const word = st === 'owned' ? 'LEARNED' : st === 'open' ? 'UNLOCK' : st === 'poor' ? 'NEED MORE' : 'LOCKED';
-    bitText(c, word, W / 2, 11, { color: st === 'open' ? '#fff0d0' : st === 'owned' ? '#e8ffe0' : '#c8c4b8', extrude: [1, st === 'open' ? '#6a2a10' : '#2a2a28'], align: 'center' });
-    this.key.classList.toggle('off', st !== 'open');
+  private makeHead(id: string): HeadV {
+    const lane = LANE[id];
+    const el = div('rt8-head'); const ic = div('hic'); ic.append(nodeIcon(lane.icon, 48));
+    const hn = t16(lane.name, 'hn'); const hc = t16('', 'hc'); const bar = led(0, '#' + lane.col.toString(16).padStart(6, '0'));
+    const tx = div('hx', hn, hc, bar);
+    const strip = div('hs'); strip.style.background = '#' + lane.col.toString(16).padStart(6, '0');
+    el.append(strip, ic, tx);
+    const hv: HeadV = { id, el, fr: null, ic, tx, hn, hc, bar };
+    hv.fr = frame(el, (w, h) => ({ w, h, seed: 13, tone: 'gun', depth: 6, cut: 6, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 12, y: 12, w: this.lv === 0 ? 36 : 52, h: this.lv === 0 ? 36 : 52, back: true, lip: 3, cut: 3, screws: false }], bolts: [[w - 9, h - 9]] }), { pad: 6 });
+    el.addEventListener('pointerenter', () => { uiSfx('hover', 0.35); this.showTip(this.laneTip(id), el); });
+    el.addEventListener('pointerleave', () => this.hideTip());
+    el.addEventListener('click', () => { const n = NODES.filter((q) => q.lane === id).find((q) => this.state(q.id) === 'open') ?? NODES.filter((q) => q.lane === id).find((q) => this.state(q.id) !== 'owned') ?? NODES.find((q) => q.lane === id); if (n) { uiSfx('select', 0.6); this.select(n.id); this.centreOn(n.id); } });
+    this.heads.set(id, hv);
+    return hv;
+  }
+  private buildSide() {
+    const p = this.side = panel({ title: 'NODE FILE', tone: 'gun', lamps: ['green', 'amber'], serial: 'RSH-07', glands: 1, cls: 'rt8-side', vents: true, foot: 18 });
+    this.ds = div('rt8-ds'); this.da = div('rt8-da');
+    p.body.append(this.ds, this.da);
+    this.root.append(p.el);
+  }
+  private buildFoot() {
+    const f = this.foot = div('rt8-foot');
+    const fl = div('fl', keyHint('DRAG', 'pan'), keyHint('WHEEL', 'zoom'), keyHint('ENTER', 'learn'), keyHint('P', 'track'));
+    const lg = (st: NodeState, w: string) => { const e = div('rt8-lg'); const i = document.createElement('i'); e.style.setProperty('--sc', STATE_COL[st]); e.append(i, t16(w)); return e; };
+    const fr = div('fr', lg('owned', 'LEARNED'), lg('open', 'READY'), lg('poor', 'MISSING ITEMS'), lg('locked', 'LOCKED'));
+    f.append(fl, fr);
+    frame(f, (w, h) => ({ w, h, seed: 71, tone: 'dark', depth: 5, cut: 5, rivets: false, cornerBolts: false, guards: false }), { pad: 6 });
+    this.root.append(f);
   }
 
-  // ---------------------------------------------------------------- unlocking
+  // ================================================================ layout (screen and board)
+  private onResize = () => { this.scale(); this.layout(); this.refreshAll(); this.clampPan(true); };
+  private layout() {
+    const { LW, LH } = this, M = 12, topH = 72, footH = 40, gap = 10;
+    const top = this.topEl; top.style.left = M + 'px'; top.style.top = M + 'px'; top.style.width = LW - M * 2 + 'px'; top.style.height = topH + 'px';
+    // narrow: the knowledge chips drop their rate line's words
+    top.classList.toggle('narrow', LW < 1400);
+    const midY = M + topH + gap, footY = LH - footH - 6, midH = footY - gap - midY;
+    const sideW = clamp(Math.round(LW * 0.27), 340, 440);
+    const bwW = LW - M * 2 - sideW - gap;
+    Object.assign(this.bw.style, { left: M + 'px', top: midY + 'px', width: bwW + 'px', height: midH + 'px' });
+    const vpI = 14; Object.assign(this.vp.style, { left: vpI + 'px', top: vpI + 'px', width: bwW - vpI * 2 + 'px', height: midH - vpI * 2 + 'px' });
+    this.VW = bwW - vpI * 2; this.VH = midH - vpI * 2;
+    // the minimap and the view keys sit in the board's lower right corner
+    const mmW = clamp(Math.round(this.VW * 0.24), 176, 260), mmH = Math.round(mmW * 0.62);
+    Object.assign(this.mm.style, { width: mmW + 'px', height: mmH + 'px', right: vpI + 10 + 'px', bottom: vpI + 10 + 'px' });
+    const R = (devicePixelRatio || 1) * this.Z, cw = mmW - 16, ch = mmH - 34;
+    this.mmCv.width = Math.round(cw * R); this.mmCv.height = Math.round(ch * R); Object.assign(this.mmCv.style, { left: '8px', top: '26px', width: cw + 'px', height: ch + 'px' });
+    Object.assign(this.vk.style, { right: vpI + 12 + 'px', bottom: vpI + mmH + 18 + 'px' });
+    const sp = this.side.el; Object.assign(sp.style, { left: LW - M - sideW + 'px', top: midY + 'px', width: sideW + 'px', height: midH + 'px' });
+    Object.assign(this.foot.style, { left: M + 'px', top: footY + 'px', width: LW - M * 2 + 'px', height: footH + 'px' });
+    this.layoutBoard();
+  }
+  /** place everything on the board for the current zoom level */
+  private layoutBoard() {
+    const L = this.L = layoutTree(this.lv), lv = L.lv;
+    this.root.classList.remove('lv0', 'lv1', 'lv2'); this.root.classList.add('lv' + this.lv);
+    this.world.style.width = L.W + 'px'; this.world.style.height = L.H + 'px';
+    this.vkCap.textContent = ''; this.vkCap.append('VIEW '); const b = document.createElement('b'); b.textContent = lv.name; this.vkCap.append(b);
+    (this.topEl.querySelector('.rt8-crumb .lv') as HTMLElement).textContent = lv.name + ' VIEW';
+    // lanes (bands across the world) and the tier numbers
+    this.bands.textContent = '';
+    L.bands.forEach((B, i) => {
+      const e = div('rt8-band' + (i % 2 ? ' alt' : '')); Object.assign(e.style, { top: B.y0 + 'px', height: B.y1 - B.y0 + 'px', width: L.W + 'px' });
+      const s = document.createElement('b'); s.style.background = '#' + B.col.toString(16).padStart(6, '0'); e.append(s);
+      if (this.lv) { const em = document.createElement('em'); em.className = 'k7-t32'; em.textContent = B.name; em.style.right = '24px'; e.append(em); }
+      this.bands.append(e);
+    });
+    this.cols.textContent = '';
+    const nCols = Math.max(...NODES.map((n) => n.col)) + 1;
+    for (let c = 0; c < nCols; c++) { const s = t16(this.lv ? `TIER ${c + 1}` : String(c + 1)); s.style.left = L.X0 + c * (lv.cw + lv.gx) + 'px'; s.style.width = lv.cw + 'px'; s.style.textAlign = 'center'; s.style.top = Math.round((TOP - 18) / 2) + 'px'; this.cols.append(s); }
+    // cards
+    for (const v of this.cards.values()) {
+      const p = L.nodes.get(v.n.id); if (!p) { v.el.style.display = 'none'; continue; }
+      Object.assign(v.el.style, { left: p.x + 'px', top: p.y + 'px', width: lv.cw + 'px', height: lv.ch + 'px' });
+      Object.assign(v.ib.style, { left: lv.pad + 'px', top: lv.pad + 'px', width: lv.icon + 'px', height: lv.icon + 'px' });
+      v.view.cv.style.transform = `scale(${lv.icon / VIEW})`;
+      const tl = lv.pad + lv.icon + (this.lv === 2 ? 14 : 10);
+      Object.assign(v.tx.style, { left: tl + 'px', top: lv.pad - (this.lv === 2 ? 0 : 1) + 'px', right: (this.lv === 2 ? 22 : 22) + 'px' });
+      if (this.lv === 0) Object.assign(v.bar.style, { left: lv.pad + 'px', right: lv.pad + 'px', top: lv.pad + lv.icon + 6 + 'px', height: '6px' });
+      else Object.assign(v.bar.style, { left: tl + 'px', right: (this.lv === 2 ? 18 : 12) + 'px', top: lv.ch - lv.pad - 8 + 'px', height: '8px' });
+      Object.assign(v.tags.style, { left: lv.pad + 2 + 'px', top: lv.pad + 2 + 'px' });
+      v.sig = '';
+    }
+    // pinned lane headers
+    for (const B of L.bands) {
+      const h = this.heads.get(B.id); if (!h) continue;
+      const hh = B.y1 - B.y0 - 12, ics = this.lv === 0 ? 32 : 48;
+      Object.assign(h.el.style, { top: B.y0 + 6 + 'px', width: lv.headW - 12 + 'px', height: hh + 'px' });
+      Object.assign(h.ic.style, { left: '14px', top: '14px', width: ics + 'px', height: ics + 'px' });
+      (h.ic.firstChild as HTMLCanvasElement).style.width = (h.ic.firstChild as HTMLCanvasElement).style.height = ics + 'px';
+      if (this.lv === 0) Object.assign(h.tx.style, { left: '14px', right: '10px', top: 14 + ics + 8 + 'px' });
+      else Object.assign(h.tx.style, { left: 14 + ics + 14 + 'px', right: '12px', top: '14px' });
+    }
+    this.headsEl.style.width = lv.headW + 'px'; this.headSh.style.left = lv.headW + 'px';
+    this.buildWires();
+    this.clampPan(true);
+    this.mmDirty = true;
+  }
+  private buildWires() {
+    const L = this.L, s = this.svg;
+    s.setAttribute('width', String(L.W)); s.setAttribute('height', String(L.H)); s.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+    s.textContent = ''; this.wires = [];
+    for (const e of L.edges) {
+      const g = document.createElementNS(SVGNS, 'g') as SVGGElement;
+      const d = 'M' + e.pts.map((p) => p[0] + ' ' + p[1]).join(' L');
+      const mk = (cls: string) => { const p = document.createElementNS(SVGNS, 'path') as SVGPathElement; p.setAttribute('class', cls); p.setAttribute('d', d); g.append(p); return p; };
+      mk('c'); mk('m'); mk('k'); const f = mk('f');
+      for (let i = 1; i < e.pts.length - 1; i++) { const r = document.createElementNS(SVGNS, 'rect'); r.setAttribute('class', 'clp'); r.setAttribute('x', String(e.pts[i][0] - 3)); r.setAttribute('y', String(e.pts[i][1] - 3)); r.setAttribute('width', '6'); r.setAttribute('height', '6'); g.append(r); }
+      const plug = (x: number, y: number) => { const r = document.createElementNS(SVGNS, 'rect'); r.setAttribute('class', 'plug'); r.setAttribute('x', String(x)); r.setAttribute('y', String(y - 4)); r.setAttribute('width', '4'); r.setAttribute('height', '8'); g.append(r); };
+      plug(e.pts[0][0], e.pts[0][1]); plug(e.pts[e.pts.length - 1][0] - 4, e.pts[e.pts.length - 1][1]);
+      s.append(g); this.wires.push({ e, g, f, cls: '' });
+    }
+    this.paintWires();
+  }
+
+  // ================================================================ state -> view
+  private refreshAll() {
+    for (const v of this.cards.values()) this.paintCard(v);
+    this.paintHeads(); this.paintWires(); this.paintTop(); this.paintSide(true);
+    this.mmDirty = true;
+  }
+  private paintCard(v: CardV) {
+    const id = v.n.id, st = this.state(id), rs = this.reqs(id), prog = progressOf(rs, st);
+    const sig = st + '|' + this.lv + '|' + rs.map((r) => (r.ok ? 1 : 0) + ('have' in r ? ':' + r.have : '') + ('n' in r ? ':' + r.n : '')).join(',');
+    if (sig === v.sig) return;
+    const stChanged = st !== v.st; v.sig = sig; v.st = st; v.prog = prog;
+    v.el.classList.remove('st-owned', 'st-open', 'st-poor', 'st-locked'); v.el.classList.add('st-' + st);
+    v.el.style.setProperty('--sc', STATE_COL[st]);
+    const miss = rs.filter((r) => !r.ok);
+    // the state line: what it is now, in a few words
+    v.sw.textContent = ''; const i = document.createElement('i'); v.sw.append(i);
+    const word = st === 'owned' ? 'LEARNED' : st === 'open' ? 'READY TO LEARN' : st === 'poor' ? `MISSING ${miss.length}` : this.lockWord(rs);
+    v.sw.append(t16(word));
+    setLed(v.bar, prog, st === 'owned' ? '#5ce070' : st === 'open' ? '#ffb02a' : st === 'poor' ? '#e8a050' : '#c85a40');
+    // cost chips: knowledge, items, quest, bond (missing ones first), at most three and a count of the rest
+    v.chips.textContent = '';
+    if (st !== 'owned') {
+      const cost = rs.filter((r) => r.k !== 'need').sort((a, b) => Number(a.ok) - Number(b.ok));
+      for (const r of cost.slice(0, cost.length > 3 ? 2 : 3)) v.chips.append(this.chip(r));
+      if (cost.length > 3) { const m = div('rt8-chip more'); m.append(t16('+' + (cost.length - 2))); v.chips.append(m); }
+    } else { const c = div('rt8-chip ok'); c.append(t16(`${v.n.grants.length} UNLOCKED`)); v.chips.append(c); }
+    // padlock on a locked card; small faces for a quest or bond still owed
+    if (st === 'locked' && !v.lk) { v.lk = hudIco('lock', this.lv === 2 ? 24 : 20, '', 'lk'); v.el.append(v.lk); }
+    if (st !== 'locked' && v.lk) { v.lk.remove(); v.lk = null; }
+    if (v.lk) { const L = LEVELS[this.lv], s = this.lv === 2 ? 24 : 20; Object.assign(v.lk.style, { left: L.pad + L.icon - s - 2 + 'px', top: L.pad + L.icon - s - 2 + 'px' }); }
+    v.tags.textContent = '';
+    if (this.lv && st !== 'owned') for (const r of miss) {
+      if (r.k === 'quest') v.tags.append(icn(stepIcon(QUEST[r.id]?.icon ?? 'lens', QUEST[r.id]?.giver), 18));
+      if (r.k === 'close') v.tags.append(icn(portrait(r.npc), 18));
+    }
+    if (stChanged || !v.el.dataset.painted) { v.fr?.repaint(); v.el.dataset.painted = '1'; }
+    v.el.title = '';
+  }
+  private lockWord(rs: Req[]) {
+    const r = rs.find((q) => !q.ok && q.k === 'need'); if (r && r.k === 'need') return 'NEEDS ' + (NODE[r.id]?.name ?? r.id).toUpperCase();
+    const q = rs.find((x) => !x.ok && x.k === 'quest'); if (q) return 'NEEDS QUEST';
+    return 'NEEDS BOND';
+  }
+  private chip(r: Req): HTMLDivElement {
+    const c = div('rt8-chip ' + (r.ok ? 'ok' : 'no'));
+    if (r.k === 'know') { c.append(icn(stepIcon(DATA_ICON[r.kind]), 20), t16(String(r.need))); }
+    else if (r.k === 'item') { c.append(itemEl(r.id, 20), t16(String(r.need))); }
+    else if (r.k === 'quest') { c.append(icn(stepIcon(QUEST[r.id]?.icon ?? 'lens', QUEST[r.id]?.giver), 20), t16(r.ok ? 'OK' : `${r.n}/${r.of}`)); }
+    else if (r.k === 'close') { c.append(icn(portrait(r.npc), 20), t16('L' + r.need)); }
+    return c;
+  }
+  private paintHeads() {
+    for (const h of this.heads.values()) {
+      const ns = NODES.filter((n) => n.lane === h.id), own = ns.filter((n) => this.state(n.id) === 'owned').length, open = ns.filter((n) => this.state(n.id) === 'open').length;
+      h.hc.textContent = ''; const b = document.createElement('b'); b.textContent = `${own}/${ns.length}`; h.hc.append(b, this.lv === 0 ? '' : ' learned');
+      if (open && this.lv) h.hc.append(` · ${open} ready`);
+      setLed(h.bar, own / Math.max(1, ns.length));
+    }
+  }
+  private wireClass(e: Edge) {
+    const a = this.state(e.f), b = this.state(e.t);
+    return a === 'owned' && b === 'owned' ? 'own' : a === 'owned' && b === 'open' ? 'live' : a === 'owned' ? 'feed' : 'off';
+  }
+  private paintWires() { for (const w of this.wires) w.cls = this.wireClass(w.e); this.focusWires(); }
+  /** the focused node (hovered, else picked) lights its prerequisite path; a hovered one mutes everything else */
+  private focusWires() {
+    const f = this.hover ?? this.sel, mute = !!this.hover;
+    const chain = f ? ancestry(f) : new Set<string>(); if (f) chain.add(f);
+    for (const w of this.wires) {
+      const path = !!f && chain.has(w.e.t) && chain.has(w.e.f), next = !!f && w.e.f === f;
+      w.g.setAttribute('class', w.cls + (path ? ' path' : next ? ' next' : mute ? ' mute' : ''));
+    }
+    // lit wires drawn last (on top)
+    for (const w of this.wires) if (/path|next/.test(w.g.getAttribute('class') ?? '')) this.svg.append(w.g);
+    for (const v of this.cards.values()) { v.el.classList.toggle('path', !!f && chain.has(v.n.id) && v.n.id !== f); v.el.classList.toggle('sel', v.n.id === this.sel); }
+  }
+  private paintTop() {
+    const K = this.g?.research?.data ?? {}, rate = knowRate(this.g);
+    for (const [k, c] of this.kc) {
+      c.val.set(Math.floor(K[k] ?? 0));
+      const r = rate[k]; c.rate.textContent = r > 0.05 ? `+${r < 10 ? r.toFixed(1) : Math.round(r)} /min` : 'no new finds';
+      c.rate.classList.toggle('none', !(r > 0.05));
+    }
+    const id = this.target ?? this.firstOpen(), n = NODE[id], rs = this.reqs(id), ok = rs.filter((r) => r.ok).length, st = this.state(id);
+    this.tgtLab.textContent = this.target ? 'TARGET' : 'NEXT UP';
+    this.tgtNm.textContent = n?.name ?? id;
+    this.tgtV.textContent = st === 'owned' ? 'learned' : `${ok}/${rs.length} met`;
+    setLed(this.tgtBar, progressOf(rs, st), st === 'owned' ? '#5ce070' : st === 'open' ? '#ffb02a' : '#e8a050');
+    if (this.tgtFor !== id) { this.tgtFor = id; this.tgtIc.textContent = ''; this.tgtIc.append(nodeIcon(n?.icon ?? 'gear', 36)); }
+    const own = NODES.filter((q) => this.state(q.id) === 'owned').length;
+    this.learnedV.textContent = `${own}/${NODES.length}`;
+  }
+
+  // ================================================================ the node file
+  private paintSide(force = false) {
+    const id = this.sel ?? this.firstOpen(), n = NODE[id]; if (!n) return;
+    const st = this.state(id), rs = this.reqs(id);
+    const sig = id + '|' + st + '|' + (this.target === id) + '|' + rs.map((r) => (r.ok ? 1 : 0) + ('have' in r ? ':' + r.have : '') + ('n' in r ? ':' + r.n : '')).join(',') + '|' + this.side.el.offsetWidth + 'x' + this.side.el.offsetHeight;
+    if (!force && sig === this.sideSig) return;
+    this.sideSig = sig;
+    const keepScroll = this.sideFor === id ? this.ds.scrollTop : 0;
+    const ds = this.ds; ds.textContent = '';
+    const lane = LANE[n.lane];
+    // the model, large, in a sunk window
+    const innerW = Math.max(200, this.ds.clientWidth - 8 || this.side.el.offsetWidth - 48);
+    const heroH = clamp(Math.round(this.VH * 0.26), 112, 176);
+    const hero = div('rt8-hero'); hero.style.height = heroH + 'px';
+    const tierP = t16(`TIER ${tierOf(n)}`, 'tierp'); hero.append(tierP);
+    ds.append(hero);
+    frame(hero, (w, h) => ({ w, h, seed: 81, tone: 'dark', depth: 5, cut: 6, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 6, y: 6, w: w - 12, h: h - 12, back: true, lip: 3, cut: 4, screws: true }] }), { pad: 6 });
+    if (this.sideFor !== id || !this.heroView || this.heroView.cv.style.width !== (Math.floor((innerW - 24) / 2) * 2) + 'px') {
+      this.heroView?.dispose();
+      const vw = Math.floor((innerW - 24) / 2), vh = Math.floor((heroH - 16) / 2);
+      this.heroView = new ModelView(() => nodeModel(n.model), { w: vw, h: vh, scale: 2, res: Math.min(4, 2 * (devicePixelRatio || 1) * this.Z), spin: 0.45, hotSpin: 1.6, zoom: 1.1, pitch: 0.4, shadow: [3, 3, 0.4], frames: 64 });
+      const cv = this.heroView.cv; cv.style.left = '12px'; cv.style.top = '8px';
+      cv.onpointermove = (e) => { this.heroView?.hot(true); this.heroView?.point(e.clientX, e.clientY); };
+      cv.onpointerleave = () => this.heroView?.hot(false);
+      cv.onpointerdown = () => { this.heroView?.poke(8); uiSfx('pluck', 0.5); };
+    }
+    this.heroView.cv.style.filter = st === 'locked' ? 'brightness(.55) saturate(.3)' : '';
+    hero.append(this.heroView.cv);
+    this.sideFor = id;
+    // name, lane and tier, state
+    const nm = document.createElement('div'); nm.className = 'k7-t32 rt8-dn'; nm.textContent = n.name; ds.append(nm);
+    const sub = div('rt8-dsub');
+    const laneIc = nodeIcon(lane.icon, 24); sub.append(laneIc, t16(`${lane.name} LANE · TIER ${tierOf(n)}`));
+    const badge = div('rt8-badge'); badge.style.setProperty('--sc', STATE_COL[st]); badge.append(document.createElement('i'), t16(STATE_WORD[st]));
+    sub.append(badge);
+    if (this.target === id) { const tb = div('rt8-badge'); tb.style.setProperty('--sc', '#8fd8c8'); tb.append(document.createElement('i'), t16('TRACKED')); sub.append(tb); }
+    ds.append(sub);
+    const ok = rs.filter((r) => r.ok).length;
+    const prog = div('rt8-prog', t16('REQUIREMENTS'), led(progressOf(rs, st), st === 'owned' ? '#5ce070' : st === 'open' ? '#ffb02a' : '#e8a050'), t16(st === 'owned' ? 'all met' : `${ok} / ${rs.length} met`, 'v'));
+    ds.append(prog);
+    // REQUIREMENTS: a checklist with current values
+    if (st !== 'owned' && rs.length) {
+      ds.append(section('REQUIREMENTS', `${ok} / ${rs.length}`));
+      for (const r of rs) {
+        const row = reqRow(r, this.g, 28);
+        const e = div('rt8-req ' + (row.ok ? 'ok' : 'no'));
+        const ck = new Image(); ck.className = 'ck'; ck.src = glyph(row.ok ? 'tick' : 'cross'); ck.width = row.ok ? 13 : 11; ck.height = 9;
+        const ri = div('ri'); const icon = row.icon(); (icon as HTMLElement).style.width = (icon as HTMLElement).style.height = '28px'; ri.append(icon);
+        e.append(ck, ri, t16(row.label, 'rl'), t16(row.value, 'rv'));
+        if (row.frac !== null && !row.ok) { const b = led(row.frac, '#e8a050'); b.classList.add('rb'); e.append(b); }
+        if (row.note) e.append(t16(row.note, 'rn'));
+        if (r.k === 'need') { e.classList.add('link'); e.addEventListener('click', () => { uiSfx('select', 0.6); this.select(r.id); this.centreOn(r.id); }); }
+        ds.append(e);
+      }
+    } else if (st === 'owned') {
+      const when = (this.U?.history as { id: string; t: number }[] | undefined)?.find((h) => h.id === id);
+      ds.append(status(when ? `Learned on day ${Math.floor(when.t / 600) + 1}. Everything below is open.` : 'Learned. Everything below is open.', 'ok').el);
+    }
+    // WHAT IT OPENS, with thumbnails
+    ds.append(section('WHAT IT OPENS', String(n.grants.length)));
+    for (const gr of n.grants) {
+      const e = div('rt8-un'); const ui = div('ui'); ui.append(grantIcon(gr, n, 36)); e.append(ui, t16(grantWords(gr), 'ut'));
+      ds.append(e);
+    }
+    if (n.install?.length) ds.append(status(`Installs on the pod when learned: ${n.install.map((x) => x.replace(/_/g, ' ')).join(', ')}.`, 'info').el);
+    // LEADS TO
+    const kids = children(id);
+    if (kids.length) {
+      ds.append(section('LEADS TO', String(kids.length)));
+      const k = div('rt8-kids');
+      for (const c of kids) {
+        const e = div('rt8-kid'); e.style.setProperty('--sc', STATE_COL[this.state(c)]); e.append(nodeIcon(NODE[c].icon, 24), t16(NODE[c].name), document.createElement('i'));
+        e.addEventListener('click', () => { uiSfx('select', 0.6); this.select(c); this.centreOn(c); });
+        e.addEventListener('pointerenter', () => uiSfx('hover', 0.35));
+        k.append(e);
+      }
+      ds.append(k);
+    }
+    // what to do now
+    ds.append(this.statusFor(id, st, rs).el);
+    ds.scrollTop = keepScroll;
+    // the keys, in the file's foot (they never leave the panel)
+    this.da.textContent = '';
+    const aw = Math.max(160, (this.da.clientWidth || innerW) - 112);
+    const word = st === 'owned' ? 'LEARNED' : st === 'open' ? 'LEARN  [ENTER]' : st === 'poor' ? `MISSING ${rs.filter((r) => !r.ok).length}` : 'LOCKED';
+    const main = pkey(word, () => this.unlock(id), { w: aw, h: 40, tone: st === 'open' ? 'yellow' : st === 'owned' ? 'olive' : 'steel', lamp: st === 'owned' ? 'green' : st === 'open' ? 'amber' : 'red', sound: 'confirm' });
+    if (st === 'owned') main.setOn(true); else if (st !== 'open') main.setDisabled(true);
+    main.addEventListener('pointerenter', () => this.showTip({ title: word, sub: st === 'open' ? 'Pays the costs and learns the node.' : st === 'owned' ? 'Already learned.' : 'Not yet: the crossed requirements above are missing.' }, main));
+    main.addEventListener('pointerleave', () => this.hideTip());
+    const tracked = this.target === id;
+    const trk = pkey(tracked ? 'TRACKED' : 'TRACK', () => this.track(id), { w: 104, h: 40, tone: 'cream', lamp: 'teal', sound: 'toggle' });
+    trk.setOn(tracked); if (st === 'owned') trk.setDisabled(true);
+    trk.addEventListener('pointerenter', () => this.showTip({ title: tracked ? 'TRACKED (P)' : 'TRACK (P)', sub: 'Show this node as the TARGET on the top bar, with what it still needs.' }, trk));
+    trk.addEventListener('pointerleave', () => this.hideTip());
+    this.da.append(main, trk);
+  }
+  private statusFor(id: string, st: NodeState, rs: Req[]): Status {
+    if (st === 'owned') return status('Learned. Pick a READY node (amber) to keep going.', 'ok');
+    if (st === 'open') return status('Everything is in place: press LEARN (or Enter). The costs are paid from the stores and the knowledge banks.', 'ok');
+    const miss = rs.filter((r) => !r.ok);
+    const words = miss.slice(0, 3).map((r) => {
+      if (r.k === 'need') return `learn ${NODE[r.id]?.name ?? r.id} first`;
+      if (r.k === 'quest') return `finish the quest ${QUEST[r.id]?.title ?? r.id}`;
+      if (r.k === 'close') return `grow closer to ${r.npc === 'guide' ? 'Teo' : r.npc} (level ${r.need})`;
+      if (r.k === 'know') return `${r.need - r.have} more ${DATA_NAME[r.kind]} knowledge (scan ${DATA_FROM[r.kind]})`;
+      return `${r.need - r.have} more ${itemName(r.id)}`;
+    });
+    void id;
+    return status('To learn it: ' + words.join('; ') + (miss.length > 3 ? `; and ${miss.length - 3} more.` : '.'), st === 'poor' ? 'warn' : 'bad');
+  }
+
+  // ================================================================ tooltips
+  private showTip(c: { title: string; sub?: string; rows?: [boolean | null, string, string][]; grants?: string; hint?: [string, string][] } | null, at: HTMLElement) {
+    if (!c) return;
+    const b = this.tip.body; b.textContent = '';
+    b.append(t16(c.title, 'tt'));
+    const tt = b.lastChild as HTMLElement; tt.style.display = 'block';
+    if (c.sub) { const s = t16(c.sub, 'ts'); s.style.display = 'block'; b.append(s); }
+    for (const [ok, k, v] of c.rows ?? []) {
+      const r = div('tr ' + (ok === null ? '' : ok ? 'ok' : 'no'));
+      if (ok === null) r.append(document.createElement('i')); else { const ck = new Image(); ck.src = glyph(ok ? 'tick' : 'cross'); ck.width = ok ? 13 : 11; ck.height = 9; r.append(ck); }
+      r.append(t16(k), t16(v, 'v')); b.append(r);
+    }
+    if (c.grants) { const s = t16(c.grants, 'tg'); s.style.display = 'block'; b.append(s); }
+    if (c.hint?.length) { const h = div('th'); for (const [k, a] of c.hint) h.append(keyHint(k, a)); b.append(h); }
+    const el = this.tip.el; el.classList.add('on');
+    el.style.minHeight = ''; const h0 = el.offsetHeight; el.style.minHeight = Math.ceil(h0 / 24) * 24 + 'px';
+    // logical coordinates: beside the element, flipped to stay on screen
+    const rr = at.getBoundingClientRect(), k = this.root.getBoundingClientRect().width / this.LW || 1;
+    const x0 = rr.left / k, y0 = rr.top / k, w0 = rr.width / k, h1 = rr.height / k, W = el.offsetWidth, H = el.offsetHeight;
+    let x = x0 + w0 + 12, y = y0;
+    if (x + W > this.LW - 8) x = x0 - W - 12;
+    if (x < 8) { x = clamp(x0 + w0 / 2 - W / 2, 8, this.LW - W - 8); y = y0 + h1 + 10; if (y + H > this.LH - 8) y = y0 - H - 10; }
+    y = clamp(y, 8, this.LH - H - 8);
+    el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
+  }
+  private hideTip() { this.tip.el.classList.remove('on'); }
+  private nodeTip(id: string) {
+    const n = NODE[id], st = this.state(id), rs = this.reqs(id), lane = LANE[n.lane];
+    const rows: [boolean | null, string, string][] = st === 'owned' ? [] : rs.map((r) => { const q = reqRow(r, this.g); return [q.ok, q.label, q.value]; });
+    return {
+      title: n.name.toUpperCase(), sub: `${lane.name} lane · tier ${tierOf(n)} · ${STATE_WORD[st].toLowerCase()}`, rows,
+      grants: 'Opens: ' + n.grants.slice(0, 3).map(grantWords).join('; ') + (n.grants.length > 3 ? `; +${n.grants.length - 3} more` : ''),
+      hint: (st === 'open' ? [['CLICK', 'file'], ['DBL-CLICK', 'learn']] : [['CLICK', 'open its file']]) as [string, string][],
+    };
+  }
+  private knowTip(k: DataKind) {
+    const R = this.g?.research, have = Math.floor(R?.data?.[k] ?? 0), tot = Math.floor(R?.total?.[k] ?? have), r = knowRate(this.g)[k];
+    const need = NODES.filter((n) => this.state(n.id) !== 'owned' && (n.know?.[k] ?? 0) > 0).map((n) => n.know![k]!).sort((a, b) => a - b)[0];
+    return {
+      title: `${DATA_NAME[k]} KNOWLEDGE`, sub: `Gathered by scanning ${DATA_FROM[k]}. Learning a node spends it.`,
+      rows: [[null, 'In the bank', `${have} pts`], [null, 'Gathered in all', `${tot} pts`], [null, 'Last 5 minutes', r > 0 ? `+${(r * 5).toFixed(1)} pts` : 'none'], [null, 'Cheapest node wants', need ? `${need} pts` : '—']] as [boolean | null, string, string][],
+    };
+  }
+  private targetTip() {
+    const id = this.target ?? this.firstOpen(), n = NODE[id], rs = this.reqs(id);
+    return { title: (this.target ? 'TARGET: ' : 'NEXT UP: ') + n.name.toUpperCase(), sub: this.target ? 'The node you are tracking. Click to fly to it.' : 'The first node you can work toward. Track any node with P or TRACK.', rows: rs.map((r) => { const q = reqRow(r, this.g); return [q.ok, q.label, q.value] as [boolean, string, string]; }) };
+  }
+  private laneTip(id: string) {
+    const ns = NODES.filter((n) => n.lane === id), lane = LANE[id];
+    const by = (s: NodeState) => ns.filter((n) => this.state(n.id) === s).length;
+    return { title: `${lane.name} LANE`, sub: LANE_DESC[id] ?? '', rows: [[null, 'Learned', `${by('owned')} / ${ns.length}`], [null, 'Ready to learn', String(by('open'))], [null, 'Missing items', String(by('poor'))], [null, 'Locked', String(by('locked'))]] as [boolean | null, string, string][], hint: [['CLICK', 'go to its next node']] as [string, string][] };
+  }
+
+  // ================================================================ selection, targets, zoom, pan
+  select(id: string) { if (!NODE[id]) return; this.sel = id; this.focusWires(); this.paintSide(); this.mmDirty = true; }
+  /** kept for older callers: pick a node (pin = make it the selection) */
+  pick(id: string, _pin = false, preview = false) { if (!preview) this.select(id); }
+  private track(id: string) {
+    this.target = this.target === id ? null : id;
+    try { if (this.g?.run?.flags) { if (this.target) this.g.run.flags['research.target'] = this.target; else delete this.g.run.flags['research.target']; } } catch { /* no run */ }
+    uiSfx(this.target ? 'confirm' : 'back', 0.6);
+    this.paintTop(); this.paintSide(true);
+  }
+  private setLevel(l: LevelId, anchor?: { x: number; y: number }) {
+    if (l === this.lv) { uiSfx('tick', 0.3, 0.6); return; }
+    // keep the node under the pointer (or the picked one) where it is on the screen
+    const old = this.L, aid = anchor ? this.nearest(anchor) : this.sel;
+    const op = aid ? old.nodes.get(aid) : null;
+    const ox = op ? op.cx - this.pan.x : 0, oy = op ? op.cy - this.pan.y : 0;
+    this.lv = l; try { localStorage.setItem(LS_LV, String(l)); } catch { /* ignore */ }
+    uiSfx('switch', 0.5, 0.9 + l * 0.1);
+    this.layoutBoard();
+    const np = aid ? this.L.nodes.get(aid) : null;
+    if (np) { this.panT.x = this.pan.x = np.cx - ox; this.panT.y = this.pan.y = np.cy - oy; }
+    this.clampPan(true);
+    for (const v of this.cards.values()) this.paintCard(v);
+    this.paintHeads();
+    this.world.animate([{ opacity: 0.35, filter: 'brightness(1.6)' }, { opacity: 1, filter: 'brightness(1)' }], { duration: 200, easing: 'ease-out' });
+  }
+  private fit() { uiSfx('swishIn', 0.4); if (this.lv !== 0) this.setLevel(0); this.centreOn(this.sel ?? this.firstOpen()); }
+  private nearest(p: { x: number; y: number }) {
+    let best: string | null = null, bd = 1e9;
+    for (const [id, q] of this.L.nodes) { const d = (q.cx - p.x) ** 2 + (q.cy - p.y) ** 2; if (d < bd) { bd = d; best = id; } }
+    return best;
+  }
+  private centreOn(id: string, now = false) {
+    const p = this.L.nodes.get(id); if (!p) return;
+    const hw = this.L.lv.headW;
+    this.panT.x = p.cx - (hw + (this.VW - hw) / 2); this.panT.y = p.cy - this.VH / 2;
+    this.clampPan(now);
+  }
+  private ensureVisible(id: string) {
+    const p = this.L.nodes.get(id); if (!p) return;
+    const lv = this.L.lv, m = 24, x0 = this.panT.x + lv.headW + m, x1 = this.panT.x + this.VW - m, y0 = this.panT.y + m, y1 = this.panT.y + this.VH - m;
+    if (p.x < x0) this.panT.x -= x0 - p.x; else if (p.x + lv.cw > x1) this.panT.x += p.x + lv.cw - x1;
+    if (p.y < y0) this.panT.y -= y0 - p.y; else if (p.y + lv.ch > y1) this.panT.y += p.y + lv.ch - y1;
+    this.clampPan();
+  }
+  private clampPan(now = false) {
+    const L = this.L, mx = Math.max(0, L.W - this.VW), my = Math.max(0, L.H - this.VH);
+    this.panT.x = clamp(this.panT.x, 0, mx); this.panT.y = clamp(this.panT.y, 0, my);
+    if (now) { this.pan.x = this.panT.x; this.pan.y = this.panT.y; this.applyPan(); }
+  }
+  private applyPan() {
+    const x = Math.round(this.pan.x), y = Math.round(this.pan.y), k = x + ',' + y;
+    if (k === this.panSet) return; this.panSet = k;
+    this.world.style.transform = `translate(${-x}px, ${-y}px)`;
+    this.headsEl.style.transform = `translate(0, ${-y}px)`;
+    this.vp.style.backgroundPosition = `${-x}px ${-y}px`;
+    this.mmDirty = true;
+  }
+  private toLocal(e: { clientX: number; clientY: number }) {
+    const r = this.vp.getBoundingClientRect(), k = r.width / this.VW || 1;
+    return { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k, k };
+  }
+  private cardAt(t: EventTarget | null): string | null { const c = (t as HTMLElement | null)?.closest?.('.rt8-card') as HTMLElement | null; return c?.dataset.id ?? null; }
+  private onDown = (e: PointerEvent) => {
+    if (e.button === 2) { const id = this.cardAt(e.target); if (id) this.track(id); return; }
+    if (e.button !== 0) return;
+    this.vp.setPointerCapture(e.pointerId);
+    this.drag = { x: e.clientX, y: e.clientY, px: this.panT.x, py: this.panT.y, moved: false, id: e.pointerId };
+    const id = this.cardAt(e.target); if (id) this.cards.get(id)?.view.press(0.6);
+  };
+  private onMove = (e: PointerEvent) => {
+    const d = this.drag; if (!d || d.mm) return;
+    const k = this.toLocal(e).k, dx = (e.clientX - d.x) / k, dy = (e.clientY - d.y) / k;
+    if (!d.moved && Math.abs(dx) + Math.abs(dy) > 5) { d.moved = true; this.vp.classList.add('drag'); this.hideTip(); }
+    if (d.moved) { this.panT.x = d.px - dx; this.panT.y = d.py - dy; this.clampPan(true); }
+  };
+  private onUp = (e: PointerEvent) => {
+    const d = this.drag; this.drag = null; this.vp.classList.remove('drag');
+    if (!d || d.mm || d.moved) return;
+    const id = this.cardAt(document.elementFromPoint(e.clientX, e.clientY));
+    if (id) { uiSfx('click', 0.7); this.select(id); }
+  };
+  private onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    const now = performance.now(); if (now - this.wheelT < 220) return; this.wheelT = now;
+    const p = this.toLocal(e), wp = { x: p.x + this.pan.x, y: p.y + this.pan.y };
+    const l = clamp(this.lv + (e.deltaY < 0 ? 1 : -1), 0, 2) as LevelId;
+    this.setLevel(l, wp);
+  };
+  private mmGo(e: PointerEvent) {
+    const r = this.mmCv.getBoundingClientRect(), L = this.L, s = this.mmScale();
+    const cw = r.width, ch = r.height, ox = (cw - L.W * s * (cw / (this.mmCv.width / ((devicePixelRatio || 1) * this.Z)))) / 2;
+    void ox; void ch;
+    const k = r.width / (this.mmCv.width / ((devicePixelRatio || 1) * this.Z));
+    const lx = (e.clientX - r.left) / k, ly = (e.clientY - r.top) / k, m = this.mmOff();
+    const wx = (lx - m.x) / s, wy = (ly - m.y) / s;
+    this.panT.x = wx - this.VW / 2; this.panT.y = wy - this.VH / 2; this.clampPan();
+  }
+  private mmScale() { const R = (devicePixelRatio || 1) * this.Z, w = this.mmCv.width / R, h = this.mmCv.height / R; return Math.min((w - 8) / this.L.W, (h - 8) / this.L.H); }
+  private mmOff() { const R = (devicePixelRatio || 1) * this.Z, w = this.mmCv.width / R, h = this.mmCv.height / R, s = this.mmScale(); return { x: (w - this.L.W * s) / 2, y: (h - this.L.H * s) / 2 }; }
+  private drawMinimap() {
+    const cv = this.mmCv, c = cv.getContext('2d')!, R = (devicePixelRatio || 1) * this.Z, L = this.L, s = this.mmScale(), o = this.mmOff();
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(R, 0, 0, R, 0, 0);
+    c.fillStyle = '#07090a'; c.fillRect(0, 0, cv.width / R, cv.height / R);
+    const X = (x: number) => o.x + x * s, Y = (y: number) => o.y + y * s;
+    L.bands.forEach((B, i) => { c.fillStyle = '#' + B.col.toString(16).padStart(6, '0'); c.globalAlpha = i % 2 ? 0.1 : 0.16; c.fillRect(X(0), Y(B.y0), L.W * s, (B.y1 - B.y0) * s); c.globalAlpha = 0.8; c.fillRect(X(0), Y(B.y0), 2, (B.y1 - B.y0) * s); });
+    c.globalAlpha = 1; c.lineWidth = 1;
+    for (const w of this.wires) {
+      if (w.cls === 'off' || w.cls === 'feed') continue;
+      c.strokeStyle = w.cls === 'own' ? 'rgba(90,220,110,.55)' : 'rgba(255,176,48,.8)'; c.beginPath();
+      w.e.pts.forEach(([x, y], i) => (i ? c.lineTo(Math.round(X(x)) + 0.5, Math.round(Y(y)) + 0.5) : c.moveTo(Math.round(X(x)) + 0.5, Math.round(Y(y)) + 0.5))); c.stroke();
+    }
+    for (const [id, p] of L.nodes) {
+      const st = this.state(id), x = Math.round(X(p.x)), y = Math.round(Y(p.y)), w = Math.max(3, Math.round(L.lv.cw * s)), h = Math.max(3, Math.round(L.lv.ch * s));
+      c.fillStyle = '#050607'; c.fillRect(x - 1, y - 1, w + 2, h + 2);
+      c.fillStyle = st === 'owned' ? '#4cc060' : st === 'open' ? (this.blink ? '#ffd070' : '#ffb030') : st === 'poor' ? '#a8702c' : '#4a3430'; c.fillRect(x, y, w, h);
+      if (id === this.sel) { c.strokeStyle = '#ffe08a'; c.strokeRect(x - 1.5, y - 1.5, w + 3, h + 3); }
+      if (id === this.target) { c.fillStyle = '#8fd8c8'; c.fillRect(x + w / 2 - 1, y - 4, 2, 2); }
+    }
+    // the view box
+    const vx = X(this.pan.x + this.L.lv.headW), vy = Y(this.pan.y), vw = (this.VW - this.L.lv.headW) * s, vh = this.VH * s;
+    c.strokeStyle = '#fff4d0'; c.lineWidth = 1; c.strokeRect(Math.round(vx) + 0.5, Math.round(vy) + 0.5, Math.round(vw), Math.round(vh));
+    c.fillStyle = 'rgba(255,244,208,.06)'; c.fillRect(vx, vy, vw, vh);
+  }
+
+  // ================================================================ unlocking
   unlock(id: string) {
-    const v = this.nodes.get(id); if (!v) return;
+    const v = this.cards.get(id); if (!v) return;
     const st = this.state(id);
-    if (st !== 'open') { uiSfx('error', 0.7); v.view.poke(-4); this.shake(v.el); return; }
+    if (st !== 'open') { uiSfx('error', 0.7); v.view.poke(-4); v.el.classList.remove('shake'); void v.el.offsetWidth; v.el.classList.add('shake'); return; }
     const why = this.U?.unlock(id);
     if (why) { uiSfx('error', 0.7); return; }
-    // the show
     uiSfx('clunk', 0.9); uiSfx('winch', 0.7, 1.2);
-    v.flash = 1; v.view.press(1.6); v.view.poke(16);
-    setTimeout(() => { uiSfx('swishIn', 0.7); uiSfx('confirm', 0.9); burst((v.x) * S, (v.y) * S, { n: 46, ramp: P.glowAmber, speed: 320, life: 0.8, gravity: 300 }); burst(v.x * S, v.y * S, { n: 20, ramp: P.glowTeal, speed: 180, life: 0.6 }); }, 220);
+    v.view.press(1.6); v.view.poke(16);
+    v.el.classList.remove('flash'); void v.el.offsetWidth; v.el.classList.add('flash');
+    const r = v.el.getBoundingClientRect();
+    setTimeout(() => { uiSfx('swishIn', 0.7); uiSfx('confirm', 0.9); burst(r.left + r.width * 0.2, r.top + r.height / 2, { n: 46, ramp: P.glowAmber, speed: 320, life: 0.8, gravity: 300 }); burst(r.left + r.width * 0.2, r.top + r.height / 2, { n: 20, ramp: P.glowTeal, speed: 180, life: 0.6 }); }, 200);
     setTimeout(() => uiSfx('bong', 0.6), 520);
-    for (const L of this.links) if (L.from === v) L.charge = -0.15 - Math.random() * 0.1;
     for (const f of NODE[id].grants) if (f.startsWith('dock:')) this.pendingDock.push(f.slice(5));
-    this.pick(id, true);
     this.sig = '';
+    this.refreshAll();
+    // a charge runs down every wire out of it, and the nodes it reaches flash
+    for (const w of this.wires) if (w.e.f === id) {
+      w.g.classList.add('charge'); w.f.style.strokeDasharray = `14 ${w.e.len + 30}`;
+      const a = w.f.animate([{ strokeDashoffset: 14 }, { strokeDashoffset: -w.e.len }], { duration: 500 + w.e.len * 1.2, easing: 'ease-in', delay: 260 });
+      a.onfinish = () => { w.g.classList.remove('charge'); w.f.style.strokeDasharray = ''; const t = this.cards.get(w.e.t); if (t) { t.el.classList.remove('flash'); void t.el.offsetWidth; t.el.classList.add('flash'); uiSfx('tick', 0.5, 1.3); } };
+    }
+    if (this.target === id) { this.target = null; try { delete this.g?.run?.flags?.['research.target']; } catch { /* no run */ } this.paintTop(); }
   }
-  private shake(el: HTMLElement) { el.animate([{ transform: 'translateX(0)' }, { transform: 'translateX(-6px)' }, { transform: 'translateX(5px)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(0)' }], { duration: 260 }); }
   private onKey = (e: KeyboardEvent) => {
     const k = e.key;
     if (k === 'Escape' || k === 'k' || k === 'K') { e.preventDefault(); e.stopPropagation(); this.close(); return; }
-    if (k === 'Enter') { e.preventDefault(); e.stopPropagation(); if (this.sel) { this.key.classList.add('down'); setTimeout(() => this.key.classList.remove('down'), 120); this.unlock(this.sel); } return; }
+    if (dockHotkey(e)) return;
+    if (k === 'Enter') { e.preventDefault(); e.stopPropagation(); if (this.sel) this.unlock(this.sel); return; }
+    if (k === 'p' || k === 'P') { e.preventDefault(); e.stopPropagation(); if (this.sel) this.track(this.sel); return; }
+    if (k === '+' || k === '=') { e.preventDefault(); this.setLevel(Math.min(2, this.lv + 1) as LevelId); return; }
+    if (k === '-' || k === '_') { e.preventDefault(); this.setLevel(Math.max(0, this.lv - 1) as LevelId); return; }
+    if (k === 'f' || k === 'F') { e.preventDefault(); this.fit(); return; }
+    if (k === 'Home') { e.preventDefault(); this.centreOn(this.sel ?? this.firstOpen()); return; }
     if (k.startsWith('Arrow')) {
       e.preventDefault(); e.stopPropagation();
-      const cur = this.nodes.get(this.sel ?? '') ?? [...this.nodes.values()][0];
+      const cur = this.L.nodes.get(this.sel ?? '') ?? [...this.L.nodes.values()][0];
       const dx = k === 'ArrowRight' ? 1 : k === 'ArrowLeft' ? -1 : 0, dy = k === 'ArrowDown' ? 1 : k === 'ArrowUp' ? -1 : 0;
-      let best: NodeV | null = null, bs = 1e9;
-      for (const v of this.nodes.values()) { if (v === cur) continue; const ox = v.x - cur.x, oy = v.y - cur.y; if ((dx && Math.sign(ox) !== dx) || (dy && Math.sign(oy) !== dy)) continue; const s = dx ? Math.abs(ox) + Math.abs(oy) * 2.5 : Math.abs(oy) + Math.abs(ox) * 2.5; if (s < bs) { bs = s; best = v; } }
-      if (best) { uiSfx('tick', 0.7); this.pick(best.n.id, true); best.view.poke(5); }
+      let best: string | null = null, bs = 1e9;
+      for (const [id, v] of this.L.nodes) { if (v === cur) continue; const ox = v.cx - cur.cx, oy = v.cy - cur.cy; if ((dx && Math.sign(ox) !== dx) || (dy && Math.sign(oy) !== dy)) continue; const s = dx ? Math.abs(ox) + Math.abs(oy) * 2.5 : Math.abs(oy) + Math.abs(ox) * 2.5; if (s < bs) { bs = s; best = id; } }
+      if (best) { uiSfx('tick', 0.7); this.select(best); this.ensureVisible(best); this.cards.get(best)?.view.poke(5); }
     }
   };
 
-  // ---------------------------------------------------------------- the frame: socket lamps, conduit cores, beads, cages
+  // ================================================================ the frame
   private frame = (now: number) => {
     this.raf = requestAnimationFrame(this.frame);
     const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000)); this.last = now; this.t += dt;
+    // smooth pan
+    const kx = this.panT.x - this.pan.x, ky = this.panT.y - this.pan.y;
+    if (Math.abs(kx) > 0.3 || Math.abs(ky) > 0.3) { const a = Math.min(1, dt * 12); this.pan.x += kx * a; this.pan.y += ky * a; this.applyPan(); }
+    else if (kx || ky) { this.pan.x = this.panT.x; this.pan.y = this.panT.y; this.applyPan(); }
+    // the lamps of nodes you can learn now blink
+    this.blinkT -= dt;
+    if (this.blinkT <= 0) {
+      this.blinkT = 0.55; this.blink = !this.blink;
+      for (const v of this.cards.values()) if (v.st === 'open') v.fr?.lamp(0, this.blink);
+      this.topFr?.lamp(1, this.blink && NODES.some((n) => this.state(n.id) === 'open'));
+      this.mmDirty = true;
+    }
     // states change as data arrives and quests finish (twice a second)
     this.sigT -= dt;
     if (this.sigT <= 0) {
       this.sigT = 0.5;
-      const s = NODES.map((n) => this.state(n.id)[0]).join('') + JSON.stringify(this.g?.research?.data ?? {});
-      if (s !== this.sig) { this.sig = s; for (const v of this.nodes.values()) { const ns = this.state(v.n.id); if (ns !== v.st && ns === 'open' && v.st !== 'owned') v.pulse = 1; v.st = ns; v.el.className = 'rt7-node ' + ns; } const show = this.hover ?? this.sel; if (show) { this.paintCard(show); this.paintKey(show); } }
+      const s = NODES.map((n) => this.state(n.id)[0]).join('') + JSON.stringify(this.g?.research?.data ?? {}) + this.target;
+      if (s !== this.sig) { this.sig = s; for (const v of this.cards.values()) this.paintCard(v); this.paintHeads(); this.paintWires(); this.paintTop(); this.paintSide(); this.mmDirty = true; }
     }
-    const c = this.fxc, { AW, AH } = this; c.clearRect(0, 0, AW, AH);
-    // the conduits
-    for (const L of this.links) {
-      const lit: Lit = L.from.st === 'owned' && L.to.st === 'owned' ? 3 : L.from.st === 'owned' && L.to.st === 'open' ? 2 : L.from.st === 'owned' ? 1 : 0;
-      this.pipe(c, L, lit);
-      if (L.charge < 1) { L.charge += dt * 1.4; if (L.charge >= 1 && L.to.st !== 'owned') L.to.flash = Math.max(L.to.flash, 0.7); }
-    }
-    // the sockets
-    for (const v of this.nodes.values()) {
-      v.flash = Math.max(0, v.flash - dt * 1.2); v.pulse = Math.max(0, v.pulse - dt * 0.8);
-      const owned = v.st === 'owned';
-      // the cage holds a node only while something still bars it (a prerequisite, a quest, a bond)
-      const caged = v.st === 'locked';
-      v.cage += ((caged ? 1 : 0) - v.cage) * Math.min(1, dt * (caged ? 10 : 3.2));
-      void owned;
-      this.socket(c, v);
-    }
-    // the knowledge in the header, rolling toward the real values
-    const K = this.g?.research?.data ?? this.know;
-    let x = 176;
-    for (const k of DATA_KINDS) {
-      this.know[k] += (K[k] - this.know[k]) * Math.min(1, dt * 6);
-      const ic = stepIcon(DATA_ICON[k]); c.drawImage(ic, x, 8, 24, 24);
-      const tx = String(Math.floor(this.know[k] + 0.001));
-      bitText(c, tx, x + 27, 12, { color: '#f4ecd6' });
-      x += 34 + Math.max(24, bitMeasure(tx)) + 10;
-    }
+    if (this.mmDirty) { this.mmDirty = false; this.drawMinimap(); }
   };
-  private pipe(c: CanvasRenderingContext2D, L: Link, lit: Lit) {
-    const core = lit === 3 ? '#48dc70' : lit === 2 ? (Math.sin(this.t * 5) > 0 ? '#ffc048' : '#d88a28') : lit === 1 ? '#6a4a1c' : '#241c12';
-    const pts = L.pts;
-    for (let i = 1; i < pts.length; i++) {
-      const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], hz = y0 === y1;
-      const ax = Math.min(x0, x1), ay = Math.min(y0, y1), w = Math.abs(x1 - x0), h = Math.abs(y1 - y0);
-      if (hz) { c.fillStyle = '#08090c'; c.fillRect(ax - 3, ay - 4, w + 7, 8); c.fillStyle = '#6e7373'; c.fillRect(ax - 2, ay - 3, w + 5, 1); c.fillStyle = '#3d4346'; c.fillRect(ax - 2, ay - 2, w + 5, 4); c.fillStyle = '#2a2f32'; c.fillRect(ax - 2, ay + 2, w + 5, 1); c.fillStyle = core; c.fillRect(ax - 2, ay - 1, w + 5, 2); }
-      else { c.fillStyle = '#08090c'; c.fillRect(ax - 4, ay - 3, 8, h + 7); c.fillStyle = '#6e7373'; c.fillRect(ax - 3, ay - 2, 1, h + 5); c.fillStyle = '#3d4346'; c.fillRect(ax - 2, ay - 2, 4, h + 5); c.fillStyle = '#2a2f32'; c.fillRect(ax + 2, ay - 2, 1, h + 5); c.fillStyle = core; c.fillRect(ax - 1, ay - 2, 2, h + 5); }
-    }
-    // clamps at the corners
-    for (let i = 1; i < pts.length - 1; i++) { const [x, y] = pts[i]; c.fillStyle = '#08090c'; c.fillRect(x - 5, y - 5, 10, 10); c.fillStyle = '#54595c'; c.fillRect(x - 4, y - 4, 8, 8); c.fillStyle = '#8e9190'; c.fillRect(x - 4, y - 4, 8, 1); c.fillRect(x - 4, y - 4, 1, 8); c.fillStyle = '#b1b2aa'; c.fillRect(x - 1, y - 1, 2, 2); }
-    // beads running toward the node it feeds, and the charge after an unlock
-    const along = (d: number): [number, number] => { let left = d; for (let i = 1; i < pts.length; i++) { const [x0, y0] = pts[i - 1], [x1, y1] = pts[i], s = Math.abs(x1 - x0) + Math.abs(y1 - y0); if (left <= s) { const k = s ? left / s : 0; return [x0 + (x1 - x0) * k, y0 + (y1 - y0) * k]; } left -= s; } return pts[pts.length - 1]; };
-    if (lit === 2) for (let k = 0; k < Math.max(1, Math.floor(L.len / 26)); k++) { const d = ((this.t * 40 + k * 26) % L.len); const [x, y] = along(d); c.fillStyle = '#fff0c0'; c.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2); }
-    if (L.charge > -0.01 && L.charge < 1) { for (let k = 0; k < 6; k++) { const [x, y] = along(Math.max(0, L.charge * L.len - k * 3)); c.fillStyle = k ? '#ffe090' : '#ffffff'; c.fillRect(Math.round(x) - 2 + (k ? 1 : 0), Math.round(y) - 2 + (k ? 1 : 0), k ? 2 : 4, k ? 2 : 4); } }
-  }
-  private socket(c: CanvasRenderingContext2D, v: NodeV) {
-    const SZ = this.SZ, x = v.x - SZ / 2, y = v.y - SZ / 2, st = v.st, sel = this.sel === v.n.id, hot = this.hover === v.n.id;
-    const lamp = st === 'owned' ? '#50d860' : st === 'open' ? (Math.sin(this.t * 4 + v.x) > -0.2 ? '#ffb030' : '#c87a20') : st === 'poor' ? '#8a5a1c' : '#3a1610';
-    // the state lamp across the foot of the ring
-    c.fillStyle = '#08090c'; c.fillRect(x + SZ / 2 - 9, y + SZ - 4, 18, 3); c.fillStyle = lamp; c.fillRect(x + SZ / 2 - 8, y + SZ - 4, 16, 2);
-    // picked / under the pointer: machined brackets at the corners
-    if (sel || hot) {
-      c.fillStyle = sel ? '#ffe2a0' : '#b1b2aa';
-      for (const [cx, cy, dx, dy] of [[x - 3, y - 3, 1, 1], [x + SZ + 2, y - 3, -1, 1], [x - 3, y + SZ + 2, 1, -1], [x + SZ + 2, y + SZ + 2, -1, -1]]) { c.fillRect(Math.min(cx, cx + dx * 5), cy, 6, 1); c.fillRect(cx, Math.min(cy, cy + dy * 5), 1, 6); }
-    }
-    // the glow of an open node, the flash of an unlock: a ring and rays of light
-    if (st === 'open' || v.flash > 0 || v.pulse > 0) {
-      c.globalAlpha = Math.min(1, 0.35 + v.flash + v.pulse * 0.6 + (st === 'open' ? Math.max(0, Math.sin(this.t * 4 + v.x)) * 0.3 : 0));
-      c.strokeStyle = v.flash > 0.3 ? '#ffffff' : lamp; c.lineWidth = 1; c.strokeRect(x - 1.5, y - 1.5, SZ + 3, SZ + 3); c.globalAlpha = 1;
-    }
-    if (v.flash > 0) {
-      const k = 1 - v.flash, r = 6 + k * 46, col = k < 0.3 ? '#ffffff' : '#ffd070';
-      c.fillStyle = col;
-      for (let a = 0; a < Math.PI * 2; a += 0.06) { const px = Math.round(v.x + Math.cos(a) * r), py = Math.round(v.y + Math.sin(a) * r); if ((px + py) & 1 || k < 0.5) c.fillRect(px, py, 1, 1); }
-      for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6 + this.t * 0.5; for (let d = SZ * 0.55; d < SZ * 0.55 + 22 * v.flash; d += 2) c.fillRect(Math.round(v.x + Math.cos(a) * d), Math.round(v.y + Math.sin(a) * d), 2, 2); }
-    }
-    // the cage: thin steel bars on rails in front of the model, winched up when the node is learned
-    if (v.cage > 0.02) {
-      const lift = Math.round((1 - v.cage) * SZ), ix = x + 4, iy = y + 4, iw = SZ - 8, ih = SZ - 9;
-      c.save(); c.beginPath(); c.rect(ix, iy, iw, ih); c.clip();
-      for (let bx = ix + 3; bx < ix + iw - 1; bx += 6) { c.fillStyle = '#08090c'; c.fillRect(bx + 1, iy - lift, 1, ih); c.fillStyle = '#8e9190'; c.fillRect(bx, iy - lift, 1, ih); }
-      c.fillStyle = '#08090c'; c.fillRect(ix, iy + ih - 5 - lift, iw, 4); c.fillStyle = '#6e7373'; c.fillRect(ix, iy + ih - 5 - lift, iw, 1); c.fillStyle = '#3d4346'; c.fillRect(ix, iy + ih - 4 - lift, iw, 2);
-      c.fillStyle = '#08090c'; c.fillRect(ix, iy - lift, iw, 3); c.fillStyle = '#6e7373'; c.fillRect(ix, iy - lift, iw, 1);
-      if (st === 'locked') { // a small brass padlock on the bottom rail
-        const lx = Math.round(v.x - 4), ly = iy + ih - 12 - lift; c.fillStyle = '#08090c'; c.fillRect(lx - 1, ly - 5, 10, 13); c.fillStyle = '#b38737'; c.fillRect(lx, ly, 8, 7); c.fillStyle = '#cea457'; c.fillRect(lx, ly, 8, 1); c.fillStyle = '#8e9190'; c.fillRect(lx + 1, ly - 4, 1, 4); c.fillRect(lx + 6, ly - 4, 1, 4); c.fillRect(lx + 1, ly - 4, 6, 1); c.fillStyle = '#08090c'; c.fillRect(lx + 3, ly + 2, 2, 3);
-      }
-      c.restore();
-    }
-    // small tags: a quest, a bond still to earn
-    if (st === 'locked' || st === 'poor') {
-      const rs = this.U?.reqs(v.n.id) ?? [];
-      let tx = x - 2;
-      for (const r of rs) {
-        if (r.ok) continue;
-        if (r.k === 'quest') { const ic = stepIcon(QUEST[r.id]?.icon ?? 'lens', QUEST[r.id]?.giver); c.drawImage(ic, tx, y - 8, 14, 14); tx += 13; }
-        if (r.k === 'close') { const f = portrait(r.npc); if (f) c.drawImage(f, tx, y - 8, 14, 14); tx += 13; }
-      }
-    }
-    void at; void screw; void ITEMS;
-  }
   close() {
     if (SkillTree.current !== this) return;
     SkillTree.current = null;
@@ -445,35 +795,29 @@ export class SkillTree {
     uiSfx('close', 0.7); uiSfx('swishOut', 0.5);
     const docks = this.pendingDock.splice(0);
     const gone = () => {
-      document.body.classList.remove('menu7');
+      document.body.classList.remove('menu7', 'rt8-on');
+      setMxRes(this.prevRes);
       if (this.g) this.g.paused = this.wasPaused;
-      for (const v of this.nodes.values()) v.view.dispose(); this.cardView?.dispose(); this.root.remove();
+      for (const v of this.cards.values()) v.view.dispose(); this.heroView?.dispose(); this.root.remove();
       this.onClose();
       if (docks.length) setTimeout(() => this.g?.emit?.('dock-reveal', { slots: docks }), this.via ? 500 : 300);
     };
-    // through the dock slot's own transition when it opened us, else a quick fade
     if (this.via) void this.via(gone);
     else { this.root.classList.remove('on'); setTimeout(gone, 260); }
   }
 }
-const imgs = new Map<string, HTMLImageElement>();
-function itemImg(id: string) { let im = imgs.get(id); if (!im) { im = new Image(); im.src = itemIcon(id, 32); imgs.set(id, im); } return im; }
+
+const LANE_DESC: Record<string, string> = {
+  core: 'The settlement itself: the dock modes, the ship link, directives and the field lab.',
+  tools: 'The tools in your arsenal, one at a time, and the workshop bench for custom tools.',
+  build: 'Building categories for build mode: extraction, power, processing, logistics, habitat...',
+  pod: 'The pod: its lamp and relay, the Upgrader, drones, plating, arm sockets and capacitors.',
+  life: 'Living things: bio-engineering, labour harnesses, bio-reactors and growth vats.',
+  ship: 'The MERIDIAN in orbit: each room and function on the ship, one by one.',
+  empire: 'Beyond this region: the planet survey, convoys, trade routes, rail, diplomacy and pod drops.',
+};
 
 /** open the tree over the game (idempotent) */
 export function openTree(g: any, engine: Engine | null, via?: (after: () => void) => Promise<void>): SkillTree {
   return SkillTree.current ?? new SkillTree(g, engine, () => { /* closed */ }, via);
-}
-
-/** a feature id in words for the card ('dock:build' -> 'the BUILD mode on the dock') */
-function grantWords(f: string): string {
-  const [k, a, b] = f.split(':');
-  const nice = (x: string) => x.replace(/_/g, ' ').toUpperCase();
-  if (k === 'dock') return `the ${nice(a)} mode on the dock`;
-  if (k === 'cat') return `${nice(a)} buildings in build mode`;
-  if (k === 'tool') return a === 'custom' ? 'custom tools at the ship workshop bench' : `the ${nice(a)} tool in the arsenal`;
-  if (k === 'ship') return a === 'fn' ? `the ship function ${nice(b ?? '')}` : `the ship's ${nice(a)} deck`;
-  if (k === 'tech') return `the ${nice(a)} technology`;
-  if (k === 'pod') return a === 'interior' ? 'the pod cabin (click the pod)' : `pod: ${nice(a)}`;
-  if (k === 'empire') return `empire: ${nice(a)}`;
-  return nice(f);
 }

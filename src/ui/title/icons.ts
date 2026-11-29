@@ -12,7 +12,7 @@ import { gearGeo } from '../kit/hardware';
 import { LiveView, PBR, pbr, studio } from './stage3d';
 
 export type NavId = 'continue' | 'new' | 'load' | 'settings' | 'codex' | 'quit';
-type Anim = (root: THREE.Group, t: number, hot: number, dt: number) => void;
+export type Anim = (root: THREE.Group, t: number, hot: number, dt: number) => void;
 const add = <T extends THREE.Object3D>(p: THREE.Object3D, o: T, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0): T => { o.position.set(x, y, z); o.rotation.set(rx, ry, rz); p.add(o); return o; };
 const M = (g: THREE.BufferGeometry, m: THREE.Material) => new THREE.Mesh(g, m);
 const cyl = (r0: number, r1: number, h: number, s = 24) => new THREE.CylinderGeometry(r0, r1, h, s);
@@ -226,6 +226,13 @@ function lever(): [THREE.Group, Anim] {
 }
 
 const BUILD: Record<NavId, () => [THREE.Group, Anim]> = { continue: pod, new: beacon, load: drive, settings: gears, codex: journal, quit: lever };
+/** a nav icon's model and its animation (hot 0..1), centred and scaled to fit a sphere of radius r */
+export function iconModel(id: NavId, r = 0.5): [THREE.Group, Anim] {
+  const [m, a] = BUILD[id]();
+  const box = new THREE.Box3().setFromObject(m), c = box.getCenter(new THREE.Vector3()), R = box.getSize(new THREE.Vector3()).length() / 2;
+  m.position.sub(c); const g = new THREE.Group(); g.add(m); g.scale.setScalar(r / Math.max(1e-3, R));
+  return [g, (_root, t, hot, dt) => a(m, t, hot, dt)];
+}
 /** a nav icon: the model on a slow turntable; `hot(true)` spins it up and lights it */
 export class NavIcon {
   readonly view: LiveView;

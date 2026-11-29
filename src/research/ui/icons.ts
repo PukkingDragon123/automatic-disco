@@ -5,6 +5,9 @@
 import atlasUrl from '../art/icons.png';
 import atlasIdx from '../art/icons.json';
 import { hudIconBitmap, ICON3D_ALIAS, ICON3D_STATE } from '../../ui/hud7/icons3d';
+import { prewarm } from '../../ui/icons8';
+// ICONS v8: the research atlas icons are baked in idle time after boot (the tree opens without a stall)
+prewarm([...new Set(Object.values(ICON3D_ALIAS))].map((n) => [n, 96, ICON3D_STATE[n] ?? ''] as [string, number, string]), 9000);
 type Pt = [number, number];
 type Op = ['r', number, number, number, number, number] | ['p', Pt[], number] | ['l', number, number, number, number, number] | ['x', number, number, number] | ['c', number, number, number, number];
 const S = 24;

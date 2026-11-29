@@ -1,171 +1,259 @@
-// HUD v7 · THE CORNER (top left; replaces the colony plate, the vitals strip and the time plate). One compact cluster:
-// a brass SOL DIAL (a sky disc turning behind a horizon window: the sun by day, the moon and stars by night), the sol
-// and the hour, the TIME KEYS as floating painted glyphs (pause, 1x, 2x, 3x; the live one lit amber and lifted), and
-// the two vitals that matter from minute to minute, POWER (a battery of five lit cells) and OXYGEN (a bottle with a
-// sight glass): small and calm while fine; low, they grow, pulse, shake and show the collapse countdown in red.
-// The other vitals speak through the alert feed.
+// HUD v8 · THE COMMAND CLUSTER (top left; replaces the sol dial, the floating time glyphs, the gauges and the separate
+// status box). ONE housing in the HUD's frame language (frame8.ts): the settlement's name on its nameplate and three
+// status lamps in the hood; the run's own PLANET turning live in a glass well (globe8.ts: one turn per sol, the sun
+// fixed, so its terminator is the clock; the settlement's pin pulses on it); beside it the sol and the hour in clean
+// type, the part of the day and the speed, and the TIME KEYS (pause, 1x, 2x, 3x) as real push keys with lamps; under
+// them six VITAL TILES in sunk wells (power, oxygen, food, hull, morale, crew): icon, name, value with its unit, and the
+// trend as an arrow and a rate (kW, % per min, meals per min). A failing vital lights its tile amber or red, throbs and
+// shows the collapse countdown. Every tile and key has a tooltip with the real numbers. One status line says what
+// matters most. The ALERT STACK hangs under it (newest first, three at most, click to look there).
+// References: Frostpunk 2's top-left status column, Anno 1800's resource deltas with arrows, Against the Storm's
+// clock-with-speed unit, Surviving Mars' resource overview tiles; Limbophobia's machine panels for the housing.
 import type { Game } from '../../game/game';
-import { Px, P, INK } from '../kit/px';
-import { pxCanvas } from '../kit/mat';
 import { uiSfx } from '../kit/sound';
-import { squash, shake, pop } from '../kit/juice';
+import { shake, pop, Counter } from '../kit/juice';
 import { installKitStyle } from '../kit/style';
-import { paintHudIcon } from './icons3d';
-import { panel, kv, bindTip, type Panel, type Kv, type Status } from '../kit/panel';
+import { paintHudIcon, hudIcon } from './icons3d';
+import { bindTip, pkey, status as kStatus, type PKey, type Status, type TipContent, type StatusKind } from '../kit/panel';
+import { frame8, deltaArrow, setArrow, installFrame8CSS, type Frame8 } from './frame8';
+import { Globe8 } from './globe8';
+import { makePlanet, type Planet } from '../../world/planet';
+import { empireHost } from '../../empire/host';
 
 type G = Game & Record<string, any>;
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+const part = (h: number) => (h >= 5 && h < 7 ? 'DAWN' : h >= 7 && h < 12 ? 'MORNING' : h >= 12 && h < 17 ? 'AFTERNOON' : h >= 17 && h < 20 ? 'DUSK' : 'NIGHT');
+const clamp01 = (k: number) => Math.max(0, Math.min(1, k));
+const ok = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+const GLOBE = 84, KEY_W = 44, KEY_H = 30;
 
-/** the sol dial: a brass bezel, a turning sky disc (day half, night half with stars), a horizon window plate */
-function solDial(day: number): Px {
-  const S = 40, p = new Px(S, S), c = (S - 1) / 2, R = 19;
-  const a = (day % 1) * Math.PI * 2; // 0 = midnight at the top
-  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-    const dx = x - c, dy = y - c, d = Math.hypot(dx, dy); if (d > R + 0.5) continue;
-    const lit = -(dx * 0.6 + dy * 0.8) / (d || 1);
-    if (d > R - 0.5) { p.set(x, y, INK); continue; }
-    if (d > R - 3.2) { p.set(x, y, P.brass[lit > 0.35 ? 5 : lit > -0.2 ? 4 : lit > -0.6 ? 3 : 2]); continue; }
-    if (d > R - 4) { p.set(x, y, P.brass[1]); continue; }
-    // the horizon plate covers the lower half (a lit brass edge on its top)
-    if (dy > 2) { p.set(x, y, dy < 3.2 ? P.brass[5] : P.brass[(x + y) % 7 === 0 ? 2 : 3]); continue; }
-    if (dy > 1) { p.set(x, y, INK); continue; }
-    // the sky disc, turned by the time of day: the half facing up is day when the sun is up
-    const ang = Math.atan2(dx, -dy) - a, dayK = Math.cos(ang + Math.PI);
-    const sky = dayK > 0.15 ? P.sky[Math.min(5, 3 + Math.round(dayK * 2))] : dayK > -0.15 ? P.coral[4] : P.sapphire[Math.max(0, 1 + Math.round(dayK + 0.5))];
-    p.set(x, y, sky);
-    if (dayK < -0.2 && ((x * 7 + y * 13) % 23 === 0)) p.set(x, y, P.snow[5]);
-  }
-  // the sun and the moon ride the disc, opposite each other
-  const body = (ang: number, col: number[], rr: number) => { const bx = c + Math.sin(ang) * 10, by = c - Math.cos(ang) * 10; if (by > c + 1) return; for (let y = -rr; y <= rr; y++) for (let x = -rr; x <= rr; x++) { const d = Math.hypot(x, y); if (d > rr + 0.2) continue; const X = Math.round(bx + x), Y = Math.round(by + y); if (Y > c + 1) continue; p.set(X, Y, d > rr - 0.8 ? col[1] : x + y < 0 ? col[4] : col[3]); } };
-  body(Math.PI - a, P.glowAmber as unknown as number[], 3);
-  body(-a, P.snow as unknown as number[], 2.5);
-  // the needle (a brass pointer at the top) and a glint on the glass
-  p.set(Math.round(c), 4, P.ruby[4]); p.set(Math.round(c), 5, P.ruby[3]);
-  p.set(13, 10, 0xffffff); p.set(12, 11, 0xffffff, 160);
-  return p;
+type VitalK = 'power' | 'oxygen' | 'food' | 'hull' | 'morale' | 'crew';
+interface Tile { k: VitalK; el: HTMLDivElement; ic: HTMLCanvasElement; val: Counter; unit: HTMLSpanElement; arrow: HTMLImageElement; delta: HTMLSpanElement; lvl: string; icKey: string }
+const TILE: Record<VitalK, [string, string, string]> = {
+  power: ['POWER', 'battery', 'kWh'], oxygen: ['OXYGEN', 'o2', '%'], food: ['FOOD', 'meal', 'meals'],
+  hull: ['HULL', 'pod', '%'], morale: ['MORALE', 'badge', '%'], crew: ['CREW', 'worker', ''],
+};
+/** a short rolling history of raw values, sampled on the sim clock (so a paused game shows no trend) */
+class Trend {
+  private s: [number, number][] = [];
+  push(t: number, v: number) { const l = this.s[this.s.length - 1]; if (l && t - l[0] < 2) return; this.s.push([t, v]); while (this.s.length > 20) this.s.shift(); }
+  /** change per minute over the last ~30 s of sim time */
+  perMin(): number { if (this.s.length < 3) return 0; const a = this.s[Math.max(0, this.s.length - 16)], b = this.s[this.s.length - 1]; const dt = b[0] - a[0]; return dt > 1 ? ((b[1] - a[1]) / dt) * 60 : 0; }
 }
 
-/** css sizes of the corner's 3D icons: the dial, a time key, a gauge */
-const DIAL = 76, KEY = 38, GAUGE = 46;
-const part = (h: number) => (h >= 6 && h < 18 ? 'DAY' : h >= 18 && h < 20 ? 'DUSK' : h >= 5 && h < 6 ? 'DAWN' : 'NIGHT');
-const pct = (k: number) => Math.round(Math.max(0, Math.min(1, k)) * 100);
 export class Corner {
   readonly el: HTMLDivElement;
-  private dial: HTMLCanvasElement; private sol: HTMLDivElement; private hour: HTMLDivElement;
-  private keys: { el: HTMLButtonElement; cv: HTMLCanvasElement; kind: 'pause' | 'x1' | 'x2' | 'x3'; on: boolean }[] = [];
-  private pw: { el: HTMLDivElement; cv: HTMLCanvasElement; t: HTMLDivElement; lvl: string };
-  private ox: { el: HTMLDivElement; cv: HTMLCanvasElement; t: HTMLDivElement; lvl: string };
-  private dayKey = -1; private acc = 0; private t = 0;
-  private tip: HTMLDivElement;
-  private card: Panel; private rows: Record<string, Kv> = {}; private st: Status; private o2Prev = -1; private o2Trend = 0;
+  private box: HTMLDivElement; private fr: Frame8 | null = null;
+  private globe: Globe8 | null = null; private globeKey = ''; private gWell: HTMLDivElement;
+  private sol: HTMLSpanElement; private hour: HTMLSpanElement; private sub: HTMLDivElement;
+  private keys: { k: 'pause' | 'x1' | 'x2' | 'x3'; b: PKey; on: boolean }[] = [];
+  private tiles = new Map<VitalK, Tile>();
+  private st: Status; private alerts: HTMLDivElement; private alertKey = '';
+  private trends: Record<string, Trend> = { power: new Trend(), oxygen: new Trend(), food: new Trend(), hull: new Trend(), morale: new Trend() };
+  private acc = 0; private t = 0; private lampsK = '';
   constructor(readonly g: G) {
-    installKitStyle(); injectCornerCSS();
-    const el = this.el = document.createElement('div'); el.className = 'h7-corner';
-    const clock = document.createElement('div'); clock.className = 'h7-clock';
-    this.dial = document.createElement('canvas'); this.dial.className = 'h7-dial'; paintHudIcon(this.dial, 'dial', DIAL, String(0.3));
-    const tx = document.createElement('div'); tx.className = 'h7-cltx';
-    this.sol = document.createElement('div'); this.sol.className = 'k7-t32'; this.sol.textContent = 'SOL 1';
-    this.hour = document.createElement('div'); this.hour.className = 'k7-t16 h7-hour'; this.hour.textContent = '06:00';
-    tx.append(this.sol, this.hour); clock.append(this.dial, tx);
-    const keys = document.createElement('div'); keys.className = 'h7-keys';
-    for (const kind of ['pause', 'x1', 'x2', 'x3'] as const) {
-      const b = document.createElement('button'); b.type = 'button'; b.className = 'h7-key'; b.setAttribute('aria-label', kind === 'pause' ? 'Pause' : kind.slice(1) + 'x speed');
-      const cv = paintHudIcon(document.createElement('canvas'), kind, KEY, ''); b.append(cv);
-      b.addEventListener('pointerenter', () => uiSfx('hover', 0.4));
-      b.addEventListener('pointerdown', (e) => { e.stopPropagation(); squash(b, 0.8); });
-      b.addEventListener('click', (e) => { e.stopPropagation(); const c = this.g.colony; uiSfx('switch', 0.7); if (kind === 'pause') { if (c) c.togglePause(); else this.g.paused = !this.g.paused; } else { const n = Number(kind.slice(1)); if (c) c.setSpeed(n); else { this.g.speed = n; this.g.paused = false; } } this.acc = 0; });
-      keys.append(b);
-      this.keys.push({ el: b, cv, kind, on: false });
+    installKitStyle(); installFrame8CSS(); injectCornerCSS();
+    const el = this.el = document.createElement('div'); el.className = 'h7-corner c8';
+    const box = this.box = document.createElement('div'); box.className = 'c8-box';
+    // ---- the planet and the clock
+    const top = document.createElement('div'); top.className = 'c8-top';
+    this.gWell = document.createElement('div'); this.gWell.className = 'c8-globe'; this.gWell.dataset.w8 = 'glass';
+    const clk = document.createElement('div'); clk.className = 'c8-clk';
+    const tl = document.createElement('div'); tl.className = 'c8-tl';
+    this.sol = document.createElement('span'); this.sol.className = 'k7-t32 c8-sol'; this.sol.textContent = 'SOL 1';
+    this.hour = document.createElement('span'); this.hour.className = 'k7-t32 c8-hour'; this.hour.textContent = '06:00';
+    tl.append(this.sol, this.hour);
+    this.sub = document.createElement('div'); this.sub.className = 'k8-cap c8-sub'; this.sub.textContent = 'MORNING · 1x';
+    const keys = document.createElement('div'); keys.className = 'c8-keys';
+    const KEYDESC: Record<string, [string, string, string]> = { pause: ['PAUSE', 'Stop the clock. Orders can still be given while paused.', 'SPACE'], x1: ['NORMAL SPEED', 'Run the settlement at 1x.', '1'], x2: ['FAST', 'Run the settlement at 2x.', '2'], x3: ['FASTEST', 'Run the settlement at 3x.', '3'] };
+    for (const k of ['pause', 'x1', 'x2', 'x3'] as const) {
+      const ic = hudIcon(k, 22, '', 'c8-kic');
+      const b = pkey('', () => this.speed(k), { w: KEY_W, h: KEY_H, tone: 'cream', lamp: 'amber', sound: 'switch', icon: ic });
+      b.setAttribute('aria-label', KEYDESC[k][0]);
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      bindTip(b, () => ({ title: KEYDESC[k][0], desc: KEYDESC[k][1], status: this.keys.find((x) => x.k === k)?.on ? ['Running now', 'ok'] : undefined, hint: [[KEYDESC[k][2], k === 'pause' ? 'pause / resume' : 'this speed']] }));
+      keys.append(b); this.keys.push({ k, b, on: false });
     }
-    const vit = document.createElement('div'); vit.className = 'h7-vit';
-    const gauge = (name: string) => { const e = document.createElement('div'); e.className = 'h7-gauge'; e.dataset.v = name; const cv = document.createElement('canvas'); cv.style.imageRendering = 'pixelated'; const t = document.createElement('div'); t.className = 'k7-t32 h7-gt'; e.append(cv, t); vit.append(e); return { el: e, cv, t, lvl: 'ok' }; };
-    this.pw = gauge('power'); this.ox = gauge('oxygen');
-    el.append(clock, keys, vit);
-    // COLONY STATUS: the time and every vital spelled out, and one line on what needs doing
-    this.card = panel({ title: 'SETTLEMENT STATUS', tone: 'gun', lamps: ['green', 'amber', 'red'], glands: 1, vents: false, foot: 12, cls: 'h7-status' });
-    const row = (k: string, label: string, title: string) => { const r = kv(label, '-', { title, barCol: k === 'power' ? '#ffb02a' : k === 'oxygen' ? '#40d8f0' : '#8ce070' }); this.rows[k] = r; this.card.body.append(r.el); };
-    row('time', 'Time', 'Local time on the planet and the part of the day');
-    row('speed', 'Speed', 'How fast the settlement runs');
-    row('power', 'Battery', 'Charge in the pod battery');
-    row('net', 'Power net', 'Generation minus draw');
-    row('oxygen', 'Oxygen', 'Pod tank; scrubbers refill it on power');
-    row('food', 'Food', 'Meals in rations and the stores');
-    row('hull', 'Pod hull', 'Pod integrity');
-    row('morale', 'Morale', 'How the crew is holding up');
-    this.st = this.card.status('', 'ok');
-    el.append(this.card.el);
-    const KEYDESC: Record<string, [string, string]> = { pause: ['PAUSE', 'Stop the clock. Orders can still be given.'], x1: ['NORMAL SPEED', 'Run the settlement at 1x.'], x2: ['FAST', 'Run the settlement at 2x.'], x3: ['FASTEST', 'Run the settlement at 3x.'] };
-    this.keys.forEach((k) => bindTip(k.el, () => ({ title: KEYDESC[k.kind][0], desc: KEYDESC[k.kind][1], status: k.on ? ['Active now', 'ok'] : undefined })));
-    this.tip = document.createElement('div'); this.tip.className = 'k7-tip k7-t16'; document.body.append(this.tip);
-    for (const [gg, f] of [[this.pw, () => this.powerTip()], [this.ox, () => this.o2Tip()]] as const) {
-      gg.el.addEventListener('pointerenter', () => { this.tip.textContent = f(); const r = gg.el.getBoundingClientRect(); this.tip.style.left = Math.round(r.left + r.width / 2) + 'px'; this.tip.style.top = Math.round(r.bottom + 30) + 'px'; this.tip.classList.add('on'); });
-      gg.el.addEventListener('pointerleave', () => this.tip.classList.remove('on'));
+    clk.append(tl, this.sub, keys);
+    top.append(this.gWell, clk);
+    // ---- the vitals
+    const grid = document.createElement('div'); grid.className = 'c8-grid';
+    for (const k of ['power', 'oxygen', 'food', 'hull', 'morale', 'crew'] as VitalK[]) {
+      const t = document.createElement('div'); t.className = 'c8-tile'; t.dataset.w8 = 'well'; t.dataset.v = k;
+      const ic = hudIcon(TILE[k][1], 26, k === 'power' ? '4|ok|false' : k === 'oxygen' ? '9|ok' : '', 'c8-tic');
+      const lab = document.createElement('span'); lab.className = 'k8-label c8-lab'; lab.textContent = TILE[k][0];
+      const arrow = deltaArrow(0); arrow.classList.add('c8-arw');
+      const vw = document.createElement('span'); vw.className = 'c8-val';
+      const val = new Counter(vw, { size: 16, sound: false });
+      const unit = document.createElement('span'); unit.className = 'k8-unit'; unit.textContent = TILE[k][2]; vw.append(unit);
+      const delta = document.createElement('span'); delta.className = 'k8-cap c8-dl'; delta.textContent = '';
+      t.append(ic, lab, arrow, vw, delta);
+      grid.append(t);
+      const tile: Tile = { k, el: t, ic, val, unit, arrow, delta, lvl: 'ok', icKey: '' };
+      this.tiles.set(k, tile);
+      bindTip(t, () => this.tip(k));
+    }
+    this.st = kStatus('Waking up...', 'info'); this.st.el.classList.add('c8-st');
+    box.append(top, grid, this.st.el);
+    this.alerts = document.createElement('div'); this.alerts.className = 'c8-alerts';
+    el.append(box, this.alerts);
+    box.addEventListener('pointerdown', (e) => e.stopPropagation());
+    const name = String(g.regionName ?? 'SETTLEMENT').toUpperCase();
+    // the housing once the layout has settled (it measures its wells from the DOM)
+    requestAnimationFrame(() => { this.fr = frame8(box, { tone: 'gun', plate: name, lamps: ['green', 'amber', 'red'], seed: 23, glands: 1, stencil: 'UNAA CP-07' }); });
+    this.globeInit();
+  }
+  /** the run's planet and the settlement's place on it (the empire knows; QA stand-ins make one from the seed) */
+  private globeInit() {
+    if (this.globe) return;
+    const gl = new Globe8(GLOBE);
+    if (!gl.ok) { gl.dispose(); this.gWell.classList.add('c8-noglobe'); this.gWell.append(hudIcon('globe', 64)); return; }
+    this.globe = gl; this.gWell.append(gl.cv);
+    bindTip(this.gWell, () => {
+      const p = this.planet(), h = this.home(p), R = p?.regions[h];
+      const e = this.g.empire, n = e?.d?.settlements?.length ?? 1;
+      return { title: R ? R.name.toUpperCase() : 'THE PLANET', sub: 'THE WORLD TURNS ONCE A SOL', desc: 'Your settlement is the amber pin; the sun stands to the left, so the lit side is day. Other settlements of the empire are the cream pins.', rows: [['Local time', this.hour.textContent ?? ''], ['Settlements', n], ['Regions', p?.regions.length ?? 0]], status: [this.globe?.homeVisible() ? 'The settlement faces you now.' : 'The settlement is on the far side (night).', 'info'], hint: [['O', 'empire overview'], ['M', 'survey map']] };
+    });
+    this.gWell.addEventListener('click', (e) => { e.stopPropagation(); const s = this.g.empireScreen; if (s?.open) { uiSfx('open', 0.5); const r = this.gWell.getBoundingClientRect(); s.open({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); } });
+  }
+  private planet(): Planet | null {
+    const e = this.g.empire as { planet?: Planet } | undefined;
+    if (e?.planet) return e.planet;
+    try { return empireHost()?.planet() ?? (this.g.run?.seed !== undefined ? makePlanet(this.g.run.seed) : null); } catch { return null; }
+  }
+  private home(p: Planet | null): number {
+    if (!p) return -1;
+    const live = (this.g.empire as { liveS?(): { region: number } | null } | undefined)?.liveS?.();
+    if (live && p.regions[live.region]) return live.region;
+    const seed = this.g.opts?.seed; const i = p.regions.findIndex((r) => r.seed === seed);
+    return i >= 0 ? i : Math.max(0, p.regions.findIndex((r) => r.biome === this.g.opts?.biome));
+  }
+  private speed(k: 'pause' | 'x1' | 'x2' | 'x3') {
+    const c = this.g.colony;
+    if (k === 'pause') { if (c) c.togglePause(); else this.g.paused = !this.g.paused; }
+    else { const n = Number(k.slice(1)); if (c) c.setSpeed(n); else { this.g.speed = n; this.g.paused = false; } }
+    this.acc = 0;
+  }
+  dispose() { this.globe?.dispose(); this.globe = null; this.fr?.dispose(); }
+  // ------------------------------------------------------------------ tooltips with the real numbers
+  private tip(k: VitalK): TipContent {
+    const v = this.g.colony?.vitals; if (!v) return { title: TILE[k][0], desc: 'No settlement vitals yet.' };
+    const net = v.gen - v.draw, lv = (x: string): [string, StatusKind] => [x === 'crit' ? 'Failing' : x === 'warn' ? 'Low' : 'Holding', x === 'crit' ? 'bad' : x === 'warn' ? 'warn' : 'ok'];
+    const tm = (v.timers ?? {}) as Record<string, number | null | undefined>;
+    switch (k) {
+      case 'power': return { title: 'POWER', sub: 'THE POD BATTERY AND THE GRID', desc: 'Generators charge the battery; every machine, lamp and scrubber draws from it. At zero the settlement browns out.', rows: [['Battery', `${Math.round(v.battery)} / ${v.batteryCap}`, 'kWh'], ['Generation', v.gen.toFixed(1), 'kW'], ['Draw', v.draw.toFixed(1), 'kW'], ['Net', `${net >= 0 ? '+' : ''}${net.toFixed(1)}`, 'kW']], status: tm.power != null ? [`Blackout in ${mmss(tm.power)}`, 'bad'] : lv(v.levels.power) };
+      case 'oxygen': return { title: 'OXYGEN', sub: 'THE POD TANK', desc: 'Scrubbers refill the tank while they have power; the crew breathe it down.', rows: [['Tank', Math.round(v.o2), '%'], ['Trend', this.rate('oxygen', 1), '% / min']], status: tm.oxygen != null ? [`${mmss(tm.oxygen)} of air left`, 'bad'] : lv(v.levels.oxygen) };
+      case 'food': return { title: 'FOOD', sub: 'RATIONS AND STORES', desc: 'Meals in the pod locker plus food in the stores. Each person eats on a schedule.', rows: [['Meals', ok(v.food) ? Math.floor(v.food) : '-'], ['Rations (locker)', Math.floor(v.rations ?? 0), 'meals'], ['Trend', this.rate('food', 1), 'meals / min']], status: tm.food != null ? [`Starving in ${mmss(tm.food)}`, 'bad'] : lv(v.levels.food) };
+      case 'hull': return { title: 'POD HULL', sub: 'INTEGRITY', desc: 'Damage from attacks, storms and breakage. Weld it back with the welder.', rows: [['Integrity', Math.round(clamp01(v.integrity) * 100), '%'], ['Trend', this.rate('hull', 100), '% / min']], status: lv(v.levels.integrity) };
+      case 'morale': return { title: 'MORALE', sub: 'HOW THE CREW HOLDS UP', desc: 'Food, air, power, rest, light at night and the pod\'s comfort lift it; hunger, wounds and losses drag it down. Low morale slows work.', rows: [['Morale', Math.round(v.morale), '%'], ['Trend', this.rate('morale', 1), '% / min']], status: lv(v.levels.morale) };
+      case 'crew': { const c = this.g.colony, t = (c?.teammates ?? []).filter((x: { alive: boolean }) => x.alive), w = c?.workers?.() ?? []; return { title: 'CREW', sub: 'PEOPLE AND WORKERS', desc: 'Your teammates and the workers in the settlement.', rows: [['Teammates', t.length], ['Workers', w.length], ['Health', Math.round(clamp01(v.health) * 100), '%']], status: lv(v.levels.health) }; }
     }
   }
-  dispose() { this.tip.remove(); this.card.dispose?.(); }
-  private powerTip() { const v = this.g.colony?.vitals; return v ? `${Math.round(v.battery)} / ${v.batteryCap} KWH   ${v.gen >= v.draw ? '+' : ''}${(v.gen - v.draw).toFixed(1)} KW` : ''; }
-  private o2Tip() { const v = this.g.colony?.vitals; return v ? `OXYGEN ${Math.round(v.o2)}%` : ''; }
-  /** the status card: time, speed, every vital with its unit, and the most urgent thing to do */
-  private fillStatus(hh: number, hr: string, v: any) {
-    const g = this.g, r = this.rows;
-    r.time.set(`${hr} · ${part(hh)}`);
-    r.speed.set(g.paused ? 'PAUSED' : (g.speed ?? 1) === 1 ? 'NORMAL 1x' : `FAST ${g.speed}x`, { color: g.paused ? '#ffb02a' : undefined });
-    if (!v) { for (const k of ['power', 'net', 'oxygen', 'food', 'hull', 'morale']) r[k].set('-'); this.st.set('No settlement vitals yet.', 'info'); return; }
-    const net = v.gen - v.draw;
-    r.power.set(`${Math.round(v.battery)} / ${v.batteryCap} kWh`, { bar: v.battery / v.batteryCap, color: v.levels.power === 'ok' ? undefined : v.levels.power === 'crit' ? '#ff7a5a' : '#ffc860' });
-    r.net.set(`${net >= 0 ? '+' : ''}${net.toFixed(1)} kW (${v.gen.toFixed(0)} in, ${v.draw.toFixed(0)} out)`, { color: net < 0 ? '#ffc860' : '#a8e890' });
-    if (this.o2Prev >= 0) this.o2Trend = this.o2Trend * 0.8 + (v.o2 - this.o2Prev) * 0.2; this.o2Prev = v.o2;
-    r.oxygen.set(`${Math.round(v.o2)} % ${this.o2Trend > 0.01 ? 'rising' : this.o2Trend < -0.01 ? 'falling' : 'steady'}`, { bar: v.o2 / 100, color: v.levels.oxygen === 'ok' ? undefined : v.levels.oxygen === 'crit' ? '#ff7a5a' : '#ffc860' });
-    const ok = (n: unknown) => typeof n === 'number' && Number.isFinite(n);
-    r.food.set(ok(v.food) ? `${Math.floor(v.food)} meals` : '-', { color: v.levels.food === 'ok' ? undefined : '#ffc860' });
-    r.hull.set(ok(v.integrity) ? `${pct(v.integrity)} %` : '-', { bar: ok(v.integrity) ? v.integrity : 0, color: v.levels.integrity === 'ok' ? undefined : '#ffc860' });
-    r.morale.set(ok(v.morale) ? `${Math.round(v.morale)} %` : '-', { bar: ok(v.morale) ? v.morale / 100 : 0, color: v.levels.morale === 'ok' ? undefined : '#ffc860' });
-    // the most urgent line
-    const t = v.timers ?? {};
-    const lines: [number, string, 'bad' | 'warn'][] = [];
-    if (v.levels.power === 'crit') lines.push([3, `Power failing${t.power != null ? `: blackout in ${mmss(t.power)}` : ''}. Build a generator or cut draw.`, 'bad']);
-    if (v.levels.oxygen === 'crit') lines.push([4, `Oxygen failing${t.oxygen != null ? `: ${mmss(t.oxygen)} of air left` : ''}. Power the scrubbers, seal the hull.`, 'bad']);
-    if (v.levels.food === 'crit') lines.push([2, `Starving${t.food != null ? `: ${mmss(t.food)} left` : ''}. Gather or grow food.`, 'bad']);
-    if (v.levels.power === 'warn') lines.push([1, 'Battery low: draw is above generation.', 'warn']);
-    if (v.levels.oxygen === 'warn') lines.push([1, 'Oxygen low: keep the scrubbers powered.', 'warn']);
-    if (v.levels.food === 'warn') lines.push([1, 'Food running low.', 'warn']);
-    if (v.levels.integrity !== 'ok') lines.push([1, 'Pod hull damaged: weld it.', 'warn']);
-    if (v.levels.morale !== 'ok') lines.push([0, 'Crew morale low: rest, food, light.', 'warn']);
-    lines.sort((a, b) => b[0] - a[0]);
-    if (lines.length) this.st.set(lines[0][1], lines[0][2]); else this.st.set('All systems holding.', 'ok');
-    const worst = lines[0]?.[2]; this.card.lamp(0, !worst); this.card.lamp(1, worst === 'warn'); this.card.lamp(2, worst === 'bad');
+  private rate(k: string, mul: number) { const r = this.trends[k]?.perMin() ?? 0; return `${r >= 0 ? '+' : ''}${(r * mul).toFixed(Math.abs(r * mul) < 10 ? 1 : 0)}`; }
+  // ------------------------------------------------------------------ live
+  private setTile(k: VitalK, value: number, o: { lvl?: string; dir?: number; good?: boolean; delta?: string; icon?: string; fmt?: (n: number) => string }) {
+    const t = this.tiles.get(k)!;
+    t.val.set(Math.round(value));
+    const lvl = o.lvl ?? 'ok';
+    if (lvl !== t.lvl) {
+      const worse = (lvl === 'crit') || (lvl === 'warn' && t.lvl === 'ok');
+      t.lvl = lvl; t.el.classList.toggle('warn', lvl === 'warn'); t.el.classList.toggle('crit', lvl === 'crit');
+      if (worse) { shake(t.el, 4); uiSfx(lvl === 'crit' ? 'error' : 'bong', 0.45); } else pop(t.el, 0.4);
+    }
+    setArrow(t.arrow, o.dir ?? 0, o.good ?? (o.dir ?? 0) >= 0);
+    const d = o.delta ?? ''; if (t.delta.textContent !== d) t.delta.textContent = d;
+    t.delta.classList.toggle('k8-good', (o.dir ?? 0) !== 0 && !!o.good && lvl === 'ok'); t.delta.classList.toggle('k8-bad', lvl === 'crit' || ((o.dir ?? 0) < 0 && o.good === false));
+    if (o.icon && o.icon !== t.icKey) { t.icKey = o.icon; const [n, s] = o.icon.split('#'); paintHudIcon(t.ic, n, 26, s ?? ''); }
   }
   update(dt: number) {
     this.t += dt; this.acc -= dt;
     if (this.acc > 0) return; this.acc = 0.2;
     const g = this.g, c = g.colony;
     // time keys
-    this.keys.forEach((k, i) => {
-      const on = i === 0 ? !!g.paused : !g.paused && (g.speed ?? 1) === i;
-      if (on !== k.on) { k.on = on; paintHudIcon(k.cv, k.kind, KEY, on ? 'on' : ''); k.el.classList.toggle('on', on); if (on) pop(k.el, 0.6); }
-    });
-    // the dial and the clock
-    const day = (g.world?.day ?? 0.3), dk = Math.floor(day * 96);
-    if (dk !== this.dayKey) { this.dayKey = dk; paintHudIcon(this.dial, 'dial', DIAL, String(((dk / 96) + 0.25) % 1)); }
-    const hh = Math.floor(((day + 0.25) % 1) * 24), mm = Math.floor(((((day + 0.25) % 1) * 24) % 1) * 60);
+    this.keys.forEach((k, i) => { const on = i === 0 ? !!g.paused : !g.paused && (g.speed ?? 1) === i; if (on !== k.on) { k.on = on; k.b.setOn(on); } });
+    // the clock and the planet
+    const day = g.world?.day ?? 0.3, h24 = ((day + 0.25) % 1) * 24, hh = Math.floor(h24), mm = Math.floor((h24 % 1) * 60);
     const sol = `SOL ${c?.sol ?? 1}`, hr = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
     if (this.sol.textContent !== sol) this.sol.textContent = sol;
     if (this.hour.textContent !== hr) this.hour.textContent = hr;
-    // power and oxygen
+    const sub = `${part(h24)} · ${g.paused ? 'PAUSED' : `SPEED ${g.speed ?? 1}x`}`;
+    if (this.sub.textContent !== sub) { this.sub.textContent = sub; this.sub.classList.toggle('k8-warn', !!g.paused); }
+    if (this.globe) {
+      const p = this.planet(), home = this.home(p), others = ((g.empire as { d?: { settlements?: { region: number }[] } } | undefined)?.d?.settlements ?? []).map((s) => s.region);
+      const key = `${p?.seed}|${home}|${others.join(',')}`;
+      if (p && key !== this.globeKey) { this.globeKey = key; this.globe.setWorld(p, home, others); }
+      this.globe.setTime(day);
+    }
     const v = c?.vitals;
-    this.fillStatus(hh, hr, v);
-    if (!v) return;
-    const blink = Math.floor(this.t * 3) % 2 === 0;
-    const set = (gg: Corner['pw'], lvl: string, icon: string, state: string, timer: number | null | undefined) => {
-      if (gg.cv.dataset.k !== state) { gg.cv.dataset.k = state; paintHudIcon(gg.cv, icon, GAUGE, state); }
-      if (lvl !== gg.lvl) { gg.lvl = lvl; gg.el.className = 'h7-gauge h7-' + lvl; if (lvl !== 'ok') { shake(gg.el, 5); uiSfx(lvl === 'crit' ? 'error' : 'bong', 0.5); } }
-      const tt = lvl === 'ok' ? '' : timer !== null && timer !== undefined ? mmss(Math.max(0, timer)) : lvl === 'crit' ? '!' : '';
-      if (gg.t.textContent !== tt) gg.t.textContent = tt;
-    };
-    const pl = v.levels.power, ol = v.levels.oxygen;
-    set(this.pw, pl, 'battery', `${Math.round(Math.max(0, Math.min(1, v.battery / v.batteryCap)) * 5)}|${pl}|${pl === 'crit' && blink}`, v.timers?.power);
-    set(this.ox, ol, 'o2', `${Math.round(Math.max(0, Math.min(1, v.o2 / 100)) * 12)}|${ol}`, v.timers?.oxygen);
+    if (!v) { this.st.set('No settlement vitals yet.', 'info'); return; }
+    // trends on the sim clock
+    const now = g.world?.time ?? this.t;
+    this.trends.power.push(now, v.battery); this.trends.oxygen.push(now, v.o2); if (ok(v.food)) this.trends.food.push(now, v.food);
+    if (ok(v.integrity)) this.trends.hull.push(now, v.integrity); if (ok(v.morale)) this.trends.morale.push(now, v.morale);
+    const dir = (r: number, eps: number) => (r > eps ? 1 : r < -eps ? -1 : 0);
+    const L = v.levels, tm = (v.timers ?? {}) as Record<string, number | null | undefined>;
+    const net = v.gen - v.draw;
+    this.setTile('power', v.battery, { lvl: L.power, dir: dir(net, 0.05), good: net >= 0, delta: tm.power != null ? mmss(tm.power) : `${net >= 0 ? '+' : ''}${net.toFixed(1)} kW`, icon: `battery#${Math.round(clamp01(v.battery / v.batteryCap) * 5)}|${L.power}|${L.power === 'crit' && Math.floor(this.t * 3) % 2 === 0}` });
+    const o2r = this.trends.oxygen.perMin();
+    this.setTile('oxygen', v.o2, { lvl: L.oxygen, dir: dir(o2r, 0.05), good: o2r >= 0, delta: tm.oxygen != null ? mmss(tm.oxygen) : `${o2r >= 0 ? '+' : ''}${o2r.toFixed(1)}/min`, icon: `o2#${Math.round(clamp01(v.o2 / 100) * 12)}|${L.oxygen}` });
+    const fr = this.trends.food.perMin();
+    this.setTile('food', ok(v.food) ? Math.floor(v.food) : 0, { lvl: L.food, dir: dir(fr, 0.05), good: fr >= 0, delta: tm.food != null ? mmss(tm.food) : `${fr >= 0 ? '+' : ''}${fr.toFixed(1)}/min` });
+    const hr2 = this.trends.hull.perMin() * 100;
+    this.setTile('hull', ok(v.integrity) ? clamp01(v.integrity) * 100 : 0, { lvl: L.integrity, dir: dir(hr2, 0.05), good: hr2 >= 0, delta: Math.abs(hr2) < 0.05 ? 'steady' : `${hr2 >= 0 ? '+' : ''}${hr2.toFixed(1)}/min` });
+    const mr = this.trends.morale.perMin();
+    this.setTile('morale', ok(v.morale) ? v.morale : 0, { lvl: L.morale, dir: dir(mr, 0.05), good: mr >= 0, delta: Math.abs(mr) < 0.05 ? 'steady' : `${mr >= 0 ? '+' : ''}${mr.toFixed(1)}/min` });
+    const crew = (c.teammates ?? []).filter((x: { alive: boolean }) => x.alive).length, wk = c.workers?.().length ?? 0;
+    this.setTile('crew', crew + wk, { lvl: L.health === 'ok' ? 'ok' : L.health, dir: 0, delta: `${Math.round(clamp01(v.health) * 100)}% fit` });
+    // the most urgent line, and the hood lamps
+    const lines: [number, string, 'bad' | 'warn'][] = [];
+    if (L.power === 'crit') lines.push([3, `Power failing${tm.power != null ? `: blackout in ${mmss(tm.power)}` : ''}. Build a generator or cut draw.`, 'bad']);
+    if (L.oxygen === 'crit') lines.push([4, `Oxygen failing${tm.oxygen != null ? `: ${mmss(tm.oxygen)} of air` : ''}. Power the scrubbers.`, 'bad']);
+    if (L.food === 'crit') lines.push([2, `Starving${tm.food != null ? `: ${mmss(tm.food)} left` : ''}. Gather or grow food.`, 'bad']);
+    if (L.power === 'warn') lines.push([1, 'Battery low: draw is above generation.', 'warn']);
+    if (L.oxygen === 'warn') lines.push([1, 'Oxygen low: keep the scrubbers powered.', 'warn']);
+    if (L.food === 'warn') lines.push([1, 'Food running low: forage or farm.', 'warn']);
+    if (L.integrity !== 'ok') lines.push([1, 'Pod hull damaged: weld it.', 'warn']);
+    if (L.morale !== 'ok') lines.push([0, 'Crew morale low: rest, food, light.', 'warn']);
+    lines.sort((a, b) => b[0] - a[0]);
+    if (lines.length) this.st.set(lines[0][1], lines[0][2]); else this.st.set('All systems holding.', 'ok');
+    const worst = lines[0]?.[2] ?? 'ok';
+    if (worst !== this.lampsK && this.fr) { this.lampsK = worst; this.fr.lamp(0, worst === 'ok'); this.fr.lamp(1, worst === 'warn'); this.fr.lamp(2, worst === 'bad'); }
+    this.drawAlerts();
   }
+  // ------------------------------------------------------------------ the alert stack
+  private drawAlerts() {
+    type A = { id: number; text: string; level: string; t: number; real: number; at?: { x: number; z: number }; n: number };
+    const c = this.g.colony, now = performance.now();
+    const max = innerHeight < 800 ? 2 : 3;
+    const list = ((c?.alerts ?? []) as A[]).filter((a) => now - a.real < 60000 && a.level !== 'info').slice(0, max);
+    const key = list.map((a) => a.id + ':' + a.n).join();
+    if (key === this.alertKey) { for (const e of Array.from(this.alerts.children) as (HTMLElement & { _a?: A })[]) e.classList.toggle('old', !!e._a && now - e._a.real > 25000); return; }
+    const fresh = !this.alertKey.split(',').includes(String(list[0]?.id) + ':' + list[0]?.n);
+    this.alertKey = key;
+    const keep = new Map<number, HTMLElement>(); for (const e of Array.from(this.alerts.children) as (HTMLElement & { _a?: A })[]) if (e._a) keep.set(e._a.id, e);
+    const next: HTMLElement[] = [];
+    for (const a of list) {
+      let e = keep.get(a.id) as (HTMLDivElement & { _a?: A }) | undefined;
+      if (!e || e.dataset.n !== String(a.n)) {
+        e?.remove();
+        e = document.createElement('div') as HTMLDivElement & { _a?: A }; e.className = `c8-al ${a.level}`; e.dataset.n = String(a.n);
+        const l = document.createElement('i'); l.className = 'c8-al-l';
+        const t = document.createElement('span'); t.className = 'k8-val c8-al-t'; t.textContent = a.text;
+        const m = document.createElement('span'); m.className = 'k8-cap c8-al-m'; m.textContent = (a.n > 1 ? `x${a.n}  ` : '') + this.stamp(a.t);
+        e.append(l, t, m);
+        e.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+        e.addEventListener('click', (ev) => { ev.stopPropagation(); if (a.at) { this.g.cam?.lookAt?.(a.at.x, a.at.z); uiSfx('tick', 0.5); } });
+        if (a.at) e.title = 'Click to look there';
+        e._a = a;
+        requestAnimationFrame(() => { if (e!.isConnected) frame8(e!, { tone: a.level === 'crit' || a.level === 'bad' ? 'red' : a.level === 'good' ? 'olive' : 'dark', seed: 40 + (a.id % 5), guards: false, rivets: false, pad: 8 }); });
+      }
+      next.push(e);
+    }
+    for (const [, e] of keep) if (!next.includes(e)) e.remove();
+    next.forEach((e, i) => { if (this.alerts.children[i] !== e) this.alerts.insertBefore(e, this.alerts.children[i] ?? null); });
+    if (fresh && list[0]) { const e0 = next[0]; e0.classList.remove('in'); void e0.offsetWidth; e0.classList.add('in'); }
+  }
+  private stamp(t: number) { const d = ((t / ((this.g as unknown as { climate?: { dayLength?: number } }).climate?.dayLength ?? 240)) + 0.25) % 1; return `${String(Math.floor(d * 24)).padStart(2, '0')}:${String(Math.floor((d * 24 * 60) % 60)).padStart(2, '0')}`; }
 }
 
 let css = false;
@@ -173,26 +261,45 @@ function injectCornerCSS() {
   if (css) return; css = true;
   const s = document.createElement('style');
   s.textContent = `
-.h7-status { position: fixed; left: 12px; top: 74px; width: 330px; z-index: 34; pointer-events: auto; }
-body.cine-on .h7-status, body.h7-ws-open .h7-status { display: none !important; }
-.h7-corner { position: fixed; left: 14px; top: 10px; z-index: 35; display: flex; align-items: center; gap: 16px; pointer-events: none; }
-.h7-clock { display: flex; align-items: center; gap: 10px; }
-.h7-dial { display: block; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.45)); }
-.h7-cltx { display: flex; flex-direction: column; gap: 0; }
-.h7-hour { color: var(--k7-dim); margin-left: 2px; }
-.h7-keys { display: flex; align-items: center; gap: 6px; pointer-events: auto; }
-.h7-key { position: relative; border: 0; background: none; padding: 4px; margin: 0; cursor: pointer; line-height: 0; transition: transform .18s cubic-bezier(.2,.9,.3,1.5), filter .15s; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.45)); }
-.h7-key canvas { display: block; }
-.h7-key:hover { transform: translateY(-3px); filter: brightness(1.2) drop-shadow(2px 5px 0 rgba(5,6,8,.4)); }
-.h7-key.on { transform: translateY(-2px); filter: drop-shadow(0 0 6px rgba(255,190,80,.65)) drop-shadow(2px 4px 0 rgba(5,6,8,.4)); }
-.h7-vit { display: flex; align-items: center; gap: 10px; pointer-events: auto; }
-.h7-gauge { position: relative; display: flex; align-items: center; gap: 4px; opacity: .78; transform: scale(.82); transform-origin: 0 50%; transition: transform .25s cubic-bezier(.2,.9,.3,1.5), opacity .2s, filter .2s; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.45)); }
-.h7-gauge canvas { display: block; }
-.h7-gauge.h7-warn { opacity: 1; transform: scale(1); filter: drop-shadow(0 0 6px rgba(255,190,80,.6)); }
-.h7-gauge.h7-crit { opacity: 1; transform: scale(1.1); filter: drop-shadow(0 0 8px rgba(255,80,60,.75)); animation: h7-throb .7s ease-in-out infinite; }
-.h7-gauge .h7-gt { color: var(--k7-amber); }
-.h7-gauge.h7-crit .h7-gt { color: var(--k7-red); }
-@keyframes h7-throb { 50% { transform: scale(1.18); } }
+.c8 { position: fixed; left: 12px; top: 12px; z-index: 35; width: 360px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
+.c8-box { position: relative; padding: 36px 16px 14px; pointer-events: auto; }
+.c8-top { display: flex; gap: 14px; align-items: stretch; }
+.c8-globe { position: relative; flex: none; width: ${GLOBE}px; height: ${GLOBE}px; cursor: pointer; }
+.c8-globe canvas { display: block; }
+.c8-globe.c8-noglobe { display: grid; place-items: center; background: #05070c; }
+.c8-clk { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: space-between; }
+.c8-tl { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.c8-hour { color: #ffe7a8; }
+.c8-sub { margin-top: -2px; }
+.c8-keys { display: flex; gap: 6px; margin-top: 4px; }
+.c8-keys .kkey-ic { width: 22px; height: 22px; }
+.c8-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
+.c8-tile { position: relative; display: grid; grid-template-columns: 30px 1fr auto; grid-template-rows: 18px 18px; column-gap: 4px; align-items: center; padding: 5px 8px 5px 5px; cursor: default; transition: transform .16s cubic-bezier(.2,.9,.3,1.4); }
+.c8-tile:hover { transform: translateY(-1px); }
+.c8-tile .c8-tic { grid-row: 1 / 3; width: 26px; height: 26px; align-self: center; justify-self: center; }
+.c8-tile .c8-lab { grid-column: 2; grid-row: 1; font-size: 16px; }
+.c8-tile .c8-arw { grid-column: 3; grid-row: 1; justify-self: end; }
+.c8-tile .c8-val { grid-column: 2; grid-row: 2; display: inline-flex; align-items: baseline; color: var(--k8-val); }
+.c8-tile .c8-dl { grid-column: 3; grid-row: 2; justify-self: end; }
+.c8-tile.warn { animation: k8-warnth 1.6s ease-in-out infinite; }
+.c8-tile.warn .c8-val { color: var(--k8-warn); }
+.c8-tile.crit { animation: k8-throb .8s ease-in-out infinite; }
+.c8-tile.crit .c8-val, .c8-tile.crit .c8-lab { color: var(--k8-bad); }
+.c8-st { margin: 10px 0 0 2px; }
+.c8-alerts { display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.c8-al { position: relative; display: grid; grid-template-columns: 10px 1fr auto; column-gap: 8px; align-items: start; padding: 8px 12px 8px 10px; pointer-events: auto; cursor: pointer; transition: opacity .3s, transform .2s; }
+.c8-al.in { animation: c8-in .35s cubic-bezier(.2,.9,.3,1.3); }
+@keyframes c8-in { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
+.c8-al:hover { transform: translateX(3px); }
+.c8-al.old { opacity: .62; }
+.c8-al-l { width: 8px; height: 8px; margin-top: 5px; background: #40f0e0; color: #40f0e0; box-shadow: 0 0 0 1px #050607, 0 0 6px currentColor; }
+.c8-al.good .c8-al-l { background: #4cff78; color: #4cff78; }
+.c8-al.warn .c8-al-l { background: #ffb02a; color: #ffb02a; animation: k8-led 1.2s steps(2) infinite; }
+.c8-al.bad .c8-al-l, .c8-al.crit .c8-al-l { background: #ff4a2a; color: #ff4a2a; animation: k8-led .6s steps(2) infinite; }
+.c8-al-t { white-space: normal; text-shadow: 1px 1px 0 #08090c; }
+.c8-al.warn .c8-al-t { color: #ffe0a8; }
+.c8-al-m { white-space: nowrap; }
 `;
   document.head.append(s);
 }

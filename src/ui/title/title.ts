@@ -46,6 +46,7 @@ export const VERSION = (pkg as { version?: string }).version ?? '0.0.0';
 export const DIFF_NAME: Record<number, string> = { 70: 'SURVEY', 100: 'STANDARD', 125: 'FRONTIER', 150: 'LAST LIGHT' };
 
 interface Item { id: NavId; label: string; key: string; desc: () => string; on: () => boolean; el: HTMLElement; view: NavIcon | null; why?: () => string }
+import { NavConsole } from './navConsole';
 
 let styled = false, qaDone = false;
 function style() { if (styled) return; styled = true; installKitStyle(); const s = document.createElement('style'); s.id = 'tt-css'; s.textContent = TITLE_CSS; document.head.append(s); }
@@ -57,7 +58,7 @@ export class TitleScreen implements Screen {
   readonly bd: TitleBackdrop;
   readonly amb = new MenuAmbience();
   readonly root: HTMLDivElement;
-  private logo: HTMLDivElement; private nav: HTMLDivElement; private sel: HTMLDivElement; private card: HTMLDivElement; private foot: HTMLDivElement; private host: HTMLDivElement;
+  private logo: HTMLDivElement; private nav: HTMLDivElement; private card: HTMLDivElement; private foot: HTMLDivElement; private host: HTMLDivElement;
   private items: Item[] = [];
   private focus = 0;
   phase: 'intro' | 'menu' | 'panel' | 'leave' = 'intro';
@@ -94,7 +95,6 @@ export class TitleScreen implements Screen {
     this.buildLogo();
     // ---- the nav
     this.nav = div('tt-nav', this.root) as HTMLDivElement;
-    this.sel = div('tt-sel', this.nav) as HTMLDivElement;
     this.buildNav();
     // ---- the continue card, the news, the footer, the panel host
     this.card = div('tt-card', this.root) as HTMLDivElement;
@@ -140,6 +140,7 @@ export class TitleScreen implements Screen {
 
   // ================================================================== building
   private mech: MechLogo | null = null;
+  private console: NavConsole | null = null;
   private buildLogo() {
     const wrap = div('tt-wm', this.logo);
     try { this.mech = new MechLogo(620, 132); wrap.append(this.mech.view.cv); } catch (e) { console.error('mech logo', e); }
@@ -161,22 +162,24 @@ export class TitleScreen implements Screen {
       { id: 'codex', label: 'CODEX & CREDITS', key: 'X', on: () => true, desc: () => 'The programme, the ship, her crew, the rival blocs. Credits.' },
       ...(desktop ? [{ id: 'quit' as NavId, label: 'QUIT TO DESKTOP', key: 'Q', on: () => true, desc: () => 'Close ODDWORLD. Your expedition is saved on the ship.' }] : []),
     ];
-    const world = last ? makePlanet(last.planet) : this.bd.world;
+    const primary = this.last ? 0 : 1;
+    try { this.console = new NavConsole(defs.map((d) => d.id), primary, 440); this.nav.append(this.console.view.cv); } catch (e) { console.error('nav console', e); }
     defs.forEach((d, i) => {
-      const el = div('tt-item' + (d.on() ? '' : ' dis'), this.nav);
+      const el = div('tt-item' + (d.on() ? '' : ' dis') + (i === primary ? ' prim' : ''), this.nav);
       el.setAttribute('role', 'button'); el.setAttribute('aria-label', `${d.label}. ${d.desc()}`);
       el.style.setProperty('--i', String(i));
       el.dataset.id = d.id;
-      const ic = div('tt-ic', el);
-      let view: NavIcon | null = null;
-      try { view = new NavIcon(d.id, 58); ic.append(view.cv); } catch { view = null; }
       const tx = div('tt-tx', el);
-      div('k7-t32 tt-nm', tx, d.label);
-      const it: Item = { ...d, el, view };
+      div((i === primary ? 'k7-t48' : 'k7-t32') + ' tt-nm', tx, d.label);
+      // the primary entry says where it leads (one short line)
+      if (i === primary) div('k7-t16 tt-sub', tx, d.id === 'continue' && last ? `${last.place} · ${last.world} · ${agoText(last.saved)}` : 'Pick a world and drop');
+      this.console?.setOff(i, !d.on());
+      const it: Item = { ...d, el, view: null };
       this.items.push(it);
       el.addEventListener('pointerenter', () => { if (this.phase === 'leave' || this.phase === 'intro') return; this.setFocus(i, true); });
       el.addEventListener('click', () => { if (this.phase === 'intro') { this.skip(); return; } this.setFocus(i, false); this.activate(); });
     });
+    this.nav.style.height = (this.console?.height ?? 400) + 'px';
     this.focus = this.items.findIndex((x) => x.on());
     if (this.focus < 0) this.focus = 1;
   }
@@ -203,7 +206,9 @@ export class TitleScreen implements Screen {
   }
 
   private buildFoot() {
-    const f = this.foot;
+    const fp = panel({ tone: 'dark', head: 8, foot: 8, side: 8, lamps: [], hazard: false, glands: 0, vents: false, guards: false, cls: 'tt-footp' });
+    this.foot.append(fp.el);
+    const f = fp.body;
     const ver = div('k7-t16 tt-ver', f);
     ver.textContent = `ODDWORLD ${VERSION} · ${desktop ? 'DESKTOP' : 'BROWSER'}`;
     div('tt-lnk', ver);
@@ -218,16 +223,15 @@ export class TitleScreen implements Screen {
     this.focus = i;
     this.items.forEach((it, k) => { it.el.classList.toggle('on', k === i); it.view?.hot(k === i); });
     const el = this.items[i].el;
-    this.sel.style.transform = `translateY(${el.offsetTop}px)`;
-    this.sel.style.height = el.offsetHeight + 'px';
+    this.console?.setFocus(i);
     this.card.classList.toggle('on', this.items[i].id === 'continue' && !!this.last && this.phase === 'menu');
-    if (this.items[i].id === 'continue' && this.last) this.card.style.top = Math.round(this.nav.offsetTop + el.offsetTop - 8) + 'px';
+    if (this.items[i].id === 'continue' && this.last) this.card.style.top = Math.round(this.nav.offsetTop + el.offsetTop - 10) + 'px';
     if (sound && was !== i) { uiSfx('hover', 0.5); uiSfx('tick', 0.25, 1.3); }
   }
   private activate() {
     const it = this.items[this.focus]; if (!it || this.phase === 'leave') return;
     if (!it.on()) { uiSfx('error', 0.5); it.el.classList.remove('deny'); void it.el.offsetWidth; it.el.classList.add('deny'); return; }
-    it.view?.poke(10);
+    this.console?.press(this.focus);
     uiSfx('confirm', 0.6);
     if (it.id === 'continue') this.resume();
     else if (it.id === 'quit') this.confirmQuit();
@@ -248,7 +252,7 @@ export class TitleScreen implements Screen {
     p.el.classList.add('tt-pane');
     this.host.append(p.el);
     requestAnimationFrame(() => p.el.classList.add('in'));
-    this.root.classList.add('tt-open');
+    this.root.classList.add('tt-open'); this.console?.setCompact(true);
     const fi = this.items.findIndex((it) => it.id === id); if (fi >= 0) this.setFocus(fi, false);
     this.items.forEach((it) => it.el.classList.toggle('latched', it.id === id));
     this.card.classList.remove('on');
@@ -259,7 +263,7 @@ export class TitleScreen implements Screen {
     if (!this.panel) return;
     this.closePanel(false);
     this.phase = 'menu';
-    this.root.classList.remove('tt-open');
+    this.root.classList.remove('tt-open'); this.console?.setCompact(false);
     this.items.forEach((it) => it.el.classList.remove('latched'));
     this.bd.side = 0;
     uiSfx('swishOut', 0.5);
@@ -478,6 +482,11 @@ export class TitleScreen implements Screen {
     this.bd.intro = ease(Math.min(1, this.introT / this.introDur));
     this.dim += ((this.panel ? 0.38 : 0) - this.dim) * (1 - Math.exp(-dt * 5));
     this.pollPad(dt);
+    if (this.console) this.items.forEach((it, i) => {
+      const open = this.root.classList.contains('tt-open');
+      const r = open ? this.console!.socketRect(i) : this.console!.labelRect(i);
+      const st = it.el.style; st.left = Math.round(r.x) + 'px'; st.top = Math.round(r.y) + 'px'; st.width = Math.round(r.w) + 'px'; st.height = Math.round(r.h) + 'px';
+    });
     const e = this.flow.engine;
     this.bd.update(dt, e.w, e.h);
   }
@@ -491,6 +500,7 @@ export class TitleScreen implements Screen {
     hideTip();
     try { this.panel?.dispose(); } catch { /* */ }
     for (const it of this.items) it.view?.dispose();
+    this.console?.dispose();
     this.cardP?.dispose(); this.mech?.dispose();
     this.root.remove();
     this.bd.dispose();
