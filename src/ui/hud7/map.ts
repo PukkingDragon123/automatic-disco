@@ -119,7 +119,7 @@ export class MapScreen {
     const rail = document.createElement('div'); rail.className = 'h7-map-rail'; frame.append(rail);
     const lay = (k: keyof MapScreen['layers'], kind: MarkKind, name: string) => { const fi = floatIcon({ canvas: hudIcon(kind, 40, '', 'k7-model'), name, nameSize: 16, sound: 'toggle', onClick: () => { this.layers[k] = !this.layers[k]; fi.setOn(this.layers[k]); this.dirty = true; } }); fi.setOn(true); rail.append(fi.el); };
     lay('marks', 'peak', 'LANDMARKS'); lay('units', 'worker', 'UNITS'); lay('fog', 'lake', 'FOG');
-    const close = floatIcon({ canvas: hudIcon('close', 40, '', 'k7-model'), name: 'CLOSE', hint: 'ESC', nameSize: 16, sound: 'back', onClick: () => this.open(false) });
+    const close = floatIcon({ canvas: hudIcon('close', 40, '', 'k7-model'), name: 'CLOSE', hint: 'ESC', cls: 'k7-keyed', nameSize: 16, sound: 'back', onClick: () => this.open(false) });
     rail.append(close.el);
     this.tip = document.createElement('div'); this.tip.className = 'k7-tip k7-t16'; document.body.append(this.tip);
     // the LEGEND: every mark explained, the region in numbers, the controls

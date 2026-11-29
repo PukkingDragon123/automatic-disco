@@ -120,7 +120,7 @@ export class EmpireScreen {
     }
     const icons = div('emp-ics', hd);
     const reg = floatIcon({ canvas: hudIcon('compass', 44, '', 'k7-model'), name: 'REGION MAP', hint: 'M', nameSize: 16, sound: 'open', onClick: () => { this.close(false); const g = e.g; g?.map7?.open?.(true, this.from); } });
-    const back = floatIcon({ canvas: hudIcon('close', 44, '', 'k7-model'), name: 'BACK', hint: 'ESC', nameSize: 16, sound: 'back', onClick: () => this.close() });
+    const back = floatIcon({ canvas: hudIcon('close', 44, '', 'k7-model'), name: 'BACK', hint: 'ESC', cls: 'k7-keyed', nameSize: 16, sound: 'back', onClick: () => this.close() });
     bindTip(reg.el, () => ({ title: 'REGION MAP', desc: 'The painted survey map of the region you are in.', hint: [['M', 'region map']] }));
     bindTip(back.el, () => ({ title: 'BACK', desc: 'Back to the settlement.', hint: [['ESC', 'close'], ['O', 'close']] }));
     icons.append(reg.el, back.el);

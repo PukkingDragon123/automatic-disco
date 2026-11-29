@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import { toon } from '../kit/model3d';
 import { renderIcon, type IconOpts } from '../../tools/models/icon';
 import { mPadlock, mPod, mMeal, mBadge, mFlask, mScroll, mMedkit, mFilm } from '../../ship/screen/icons3d';
-import { mCrate } from '../kit/models';
+import { mCrate, TOOL_MODELS } from '../kit/models';
 
 type M = THREE.Material;
 const PI = Math.PI;
@@ -165,6 +165,52 @@ function mCoins(): THREE.Group {
   g.userData.iconPose = { yaw: 0.4, pitch: 0.42 };
   return g;
 }
+/** a gift: a box in rust paper, a ribbon both ways and a bow */
+function mGift(): THREE.Group {
+  const g = new THREE.Group();
+  box(0.8, 0.56, 0.8, C.enamel(0xc8a040), g, 0, 0.28, 0); box(0.86, 0.12, 0.86, C.enamel(0xd8b050), g, 0, 0.6, 0);
+  const rib = C.red(); box(0.14, 0.7, 0.88, rib, g, 0, 0.33, 0); box(0.88, 0.7, 0.14, rib, g, 0, 0.33, 0);
+  for (const a of [0.7, -0.7]) { const l = tor(0.12, 0.04, rib, g); l.position.set(Math.sin(a) * 0.12, 0.74, 0); l.rotation.set(0, PI / 2, a); }
+  g.userData.iconPose = { yaw: 0.6, pitch: 0.4 };
+  return g;
+}
+/** a bunk: a steel frame, a mattress and a folded blanket, a pillow */
+function mBunk(): THREE.Group {
+  const g = new THREE.Group(), st = C.steel();
+  for (const [x, z] of [[-0.55, -0.25], [0.55, -0.25], [-0.55, 0.25], [0.55, 0.25]]) cyl(0.03, 0.03, 0.4, st, g, x, 0.2, z, 6);
+  box(1.2, 0.06, 0.56, st, g, 0, 0.36, 0); box(1.14, 0.12, 0.5, C.enamel(0x6a7a48), g, 0, 0.45, 0);
+  box(0.5, 0.06, 0.52, C.enamel(0xb05a3a), g, 0.28, 0.53, 0); box(0.26, 0.1, 0.4, C.bone(), g, -0.42, 0.55, 0);
+  g.userData.iconPose = { yaw: 0.6, pitch: 0.45 };
+  return g;
+}
+/** knowledge kinds: a double helix (bio), a pick (geo), a bolt (energy), an antenna dish (xeno) */
+function mHelix(): THREE.Group {
+  const g = new THREE.Group(), a = C.enamel(0x5ad0a0), b = C.enamel(0xd86a9a), rung = C.bone();
+  for (let i = 0; i < 9; i++) { const t = i * 0.7, y = 0.1 + i * 0.12, x = Math.cos(t) * 0.26, z = Math.sin(t) * 0.26; sph(0.07, a, g, x, y, z, 8); sph(0.07, b, g, -x, y, -z, 8); const r = box(0.5, 0.025, 0.025, rung, g, 0, y, 0); r.rotation.y = -t; }
+  g.userData.iconPose = { yaw: 0.3, pitch: 0.2 };
+  return g;
+}
+function mPick(): THREE.Group {
+  const g = new THREE.Group();
+  box(0.07, 1.0, 0.07, C.bark(), g, 0, 0.5, 0);
+  const head = slab([[-0.5, 0], [-0.1, 0.06], [0.1, 0.06], [0.5, 0], [0.1, 0.14], [-0.1, 0.14]], 0.08, C.steel(), g, 0.01); head.position.y = 0.9;
+  g.rotation.z = 0.5; g.userData.iconPose = { yaw: 0.2, pitch: 0.3 };
+  return g;
+}
+function mBolt(): THREE.Group {
+  const g = new THREE.Group();
+  slab([[0.1, 1], [-0.3, 0.42], [0.02, 0.42], [-0.12, 0], [0.34, 0.6], [0.02, 0.6], [0.24, 1]], 0.14, C.glow(0xffc040), g, 0.03);
+  g.userData.iconPose = { yaw: 0.3, pitch: 0.25 };
+  return g;
+}
+function mDish(): THREE.Group {
+  const g = new THREE.Group();
+  box(0.5, 0.1, 0.5, C.gun(), g, 0, 0.05, 0); cyl(0.05, 0.06, 0.4, C.steel(), g, 0, 0.3, 0, 8);
+  const d = new THREE.Mesh(new THREE.SphereGeometry(0.42, 18, 8, 0, PI * 2, 0, PI * 0.32), C.bone()); d.position.y = 0.95; d.rotation.x = PI * 0.7; g.add(d);
+  cyl(0.02, 0.02, 0.3, C.steel(), g, 0, 0.72, 0.12, 5).rotation.x = -0.6; sph(0.05, C.glow(0x60e0f0), g, 0, 0.78, 0.25, 8);
+  g.userData.iconPose = { yaw: 0.5, pitch: 0.35 };
+  return g;
+}
 /** CLOSE: a red enamel cross on a riveted steel disc */
 function mClose(): THREE.Group {
   const g = new THREE.Group(), face = new THREE.Group(); g.add(face);
@@ -203,6 +249,12 @@ const MARKS: Record<string, () => THREE.Group> = {
   beast: () => { const g = new THREE.Group(); const b = sph(0.3, C.coral(), g, 0, 0.42, 0, 12); b.scale.set(1.4, 0.9, 0.9); sph(0.18, C.coral(), g, 0.46, 0.56, 0, 10); for (const [x, z] of [[-0.24, 0.14], [0.24, 0.14], [-0.24, -0.14], [0.24, -0.14]]) cyl(0.06, 0.05, 0.3, C.rust(), g, x, 0.15, z, 6); sph(0.04, C.dark(), g, 0.6, 0.6, 0.08, 6); return g; },
 };
 export const MARK_NAMES = Object.keys(MARKS);
+/** the research / quest icon names that have a 3D model here (story/icons.ts, the talk choices) */
+export const ICON3D_ALIAS: Record<string, string> = {
+  flask: 'flask', vial: 'flask', crate: 'crate', hammer: 'wrench', wrench: 'wrench', plant: 'bush', sapling: 'tree', bunk: 'bunk', hatch: 'pod', gift: 'gift',
+  lens: 'scanner', telescope: 'close', arms: 'worker', boot: 'worker', dna: 'helix', pick: 'pick', arcs: 'bolt', bolt: 'bolt', sensor: 'dish', brain: 'scroll',
+  lock: 'lock', meal: 'meal', badge: 'badge', scroll: 'scroll', medkit: 'medkit',
+};
 
 function build(name: string, state: string): THREE.Object3D | null {
   if (name === 'pause' || name === 'x1' || name === 'x2' || name === 'x3') return mTimeKey(name, state === 'on');
@@ -214,6 +266,13 @@ function build(name: string, state: string): THREE.Object3D | null {
   if (name === 'wrench') return mWrench();
   if (name === 'close') return mClose();
   if (name === 'coins') return mCoins();
+  if (name === 'gift') return mGift();
+  if (name === 'bunk') return mBunk();
+  if (name === 'helix') return mHelix();
+  if (name === 'pick') return mPick();
+  if (name === 'bolt') return mBolt();
+  if (name === 'dish') return mDish();
+  if (name === 'scanner') { const t = TOOL_MODELS.scanner?.(); if (t) { const g = new THREE.Group(); g.add(t); g.userData.iconPose = { yaw: 0.6, pitch: 0.35 }; return g; } }
   const ship: Record<string, () => THREE.Group> = { meal: mMeal, badge: mBadge, flask: mFlask, scroll: mScroll, medkit: mMedkit, film: mFilm, crate: mCrate };
   if (ship[name]) { const g = new THREE.Group(); g.add(ship[name]()); g.userData.iconPose = { yaw: 0.5, pitch: 0.45 }; return g; }
   if (name === 'lock') { const g = new THREE.Group(); g.add(mPadlock()); g.userData.iconPose = { yaw: 0.35, pitch: 0.25 }; return g; }

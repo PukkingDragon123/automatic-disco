@@ -4,6 +4,7 @@
 import { Px, stamp, shadeSprite, upscaleRows, P } from '../ui/kit/px';
 import { iconCanvas } from '../research/ui/icons';
 import { portrait } from '../social/portrait';
+import { hudIconBitmap, ICON3D_ALIAS } from '../ui/hud7/icons3d';
 
 const ALIAS: Record<string, string> = { lens: 'lens', vial: 'vial', flask: 'flask', plant: 'sapling', hammer: 'wrench', crate: 'crate', arms: 'arms', boot: 'arms', bolt: 'bolt', paw: 'muscle', dna: 'dna', dish: 'sensor', nodes: 'nodes', heart: 'heart' };
 const MAPS: Record<string, { rows: string[]; pal: Record<string, number> }> = {
@@ -29,6 +30,9 @@ const cache = new Map<string, HTMLCanvasElement>();
 export function stepIcon(name: string, giver?: string): HTMLCanvasElement {
   if (name === 'talk' && giver) { const f = portrait(giver); if (f) return f; }
   const key = name; let c = cache.get(key); if (c) return c;
+  // POLISH v8: icons rendered from 3D models where one exists (the tracker, the rewards, the talk choices)
+  const m3 = ICON3D_ALIAS[ALIAS[name] ?? name] ?? ICON3D_ALIAS[name];
+  if (m3) { const b = hudIconBitmap(m3, 80); if (b) { cache.set(key, b); return b; } }
   const m = MAPS[name];
   if (m) {
     const rows = upscaleRows(m.rows, 2), p = new Px(rows[0].length + 2, rows.length + 2);

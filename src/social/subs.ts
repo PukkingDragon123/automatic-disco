@@ -10,6 +10,7 @@ import { bitText, bitMeasure, bitReady } from '../ui/kit/bitfont';
 import { uiSfx } from '../ui/kit/sound';
 import { iconCanvas } from '../research/ui/icons';
 import { portrait } from './portrait';
+import { hudIconBitmap, ICON3D_ALIAS } from '../ui/hud7/icons3d';
 import { PEOPLE } from './social';
 
 export interface Choice { icon: string | HTMLCanvasElement; label: string; key?: string; dim?: boolean }
@@ -148,11 +149,14 @@ export class Subs {
 /** a floating choice: the icon over its word, extruded a little */
 function choiceArt(c: Choice, n: number): HTMLCanvasElement {
   const word = c.label.toUpperCase(), w = Math.max(40, bitMeasure(word) + 8), cv = document.createElement('canvas');
-  cv.width = w; cv.height = 52;
+  // drawn at 2x (the text keeps its pixels, the icon gets the full resolution of its 3D render)
+  cv.width = w * 2; cv.height = 104;
   const g = cv.getContext('2d')!; g.imageSmoothingEnabled = false;
-  const ic = typeof c.icon === 'string' ? iconCanvas(c.icon, 'phos') : c.icon;
+  const m3 = typeof c.icon === 'string' ? ICON3D_ALIAS[c.icon] : null, b3 = m3 ? hudIconBitmap(m3, 64) : null;
+  const ic = b3 ?? (typeof c.icon === 'string' ? iconCanvas(c.icon, 'phos') : c.icon);
   const isz = 32;
-  if (ic) g.drawImage(ic, Math.round((w - isz) / 2), 0, isz, isz);
+  if (ic) { g.imageSmoothingEnabled = !!b3 || ic.width > isz; g.drawImage(ic, Math.round((w - isz) / 2) * 2, 0, isz * 2, isz * 2); g.imageSmoothingEnabled = false; }
+  g.scale(2, 2);
   bitText(g, word, w / 2, 33, { color: c.dim ? '#8a8270' : '#ffe2a0', extrude: [1, '#5a3a14'], align: 'center' });
   // the key number, small, at the icon's corner
   bitText(g, String(n), Math.round((w + isz) / 2) - 2, 18, { color: '#c8c0a8', align: 'left' });
