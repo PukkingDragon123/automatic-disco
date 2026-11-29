@@ -30,6 +30,19 @@ const INFO: Record<DockId, [string, string]> = {
 };
 /** the dock's hotkeys (the game routes them to dock.open: game.ts key()) */
 export const DOCK_KEYS: Record<DockId, string> = { build: 'B', research: 'K', troops: 'T', lab: 'L', ship: 'U' };
+const KEY_DOCK: Record<string, DockId> = { b: 'build', k: 'research', t: 'troops', l: 'lab', u: 'ship' };
+/** for screens that hold the keyboard (troops, lab, ship): a dock hotkey switches mode (its own key closes it).
+ *  Returns true when it took the key. The open runs a tick later, after every listener has seen this key. */
+export function dockHotkey(e: KeyboardEvent): boolean {
+  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return false;
+  const t = e.target as HTMLElement | null; if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return false;
+  const id = KEY_DOCK[e.key.length === 1 ? e.key.toLowerCase() : ''];
+  const d = (window as unknown as { __dock?: Dock }).__dock;
+  if (!id || !d) return false;
+  e.preventDefault(); e.stopImmediatePropagation();
+  setTimeout(() => void d.open(id), 0);
+  return true;
+}
 
 export type DockId = 'build' | 'research' | 'troops' | 'lab' | 'ship';
 export const DOCK_IDS: DockId[] = ['build', 'research', 'troops', 'lab', 'ship'];
@@ -141,7 +154,7 @@ export class Dock {
     const G = this.g as unknown as { factory?: { build?: { toggle?(): void; on?: boolean } } } | null;
     if (cur === 'build' && G?.factory?.build?.toggle) G.factory.build.toggle();
     else { const ev = new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }); (ev as KeyboardEvent & { __dockSwap?: boolean }).__dockSwap = true; document.body.dispatchEvent(ev); }
-    for (let i = 0; i < 40 && this.current() === cur; i++) await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 100 && this.current() === cur; i++) await new Promise((r) => setTimeout(r, 100));
     // let its cover lift before the next one comes down
     await new Promise((r) => setTimeout(r, 120));
     return this.current() !== cur;

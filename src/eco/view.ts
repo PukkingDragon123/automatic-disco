@@ -144,6 +144,9 @@ export class EcoView {
   }
   private key(e: KeyboardEvent) {
     if (this.game.hud.root.style.display === 'none' || e.ctrlKey || e.metaKey || e.repeat) return;
+    // under the HUD v7, M is the survey map and H centres the pod: the old field-survey sheet (FORM 7-E) opened behind
+    // the map on every M and stayed after it closed, and H cycled a habitat overlay with the camera
+    if (document.body.classList.contains('h7')) return;
     const t = e.target as HTMLElement | null;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return;
     // H and M (with no units selected: then they are the Hold and Move commands)

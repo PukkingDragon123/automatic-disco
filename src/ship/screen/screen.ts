@@ -16,6 +16,7 @@ import { PANELS, type Panel, type PanelCtx } from './panels';
 import { panel, pkey, meter, status, section, para, kv, showTip, hideTip, type Panel as KPanel, type PKey, type Meter, type Status } from '../../ui/kit/panel';
 import { hash, mixHex } from '../../ui/kit/px';
 import { uiRes } from '../../ui/kit/model3d';
+import { dockHotkey } from '../../ui/hud7/dock';
 import { uiSfx } from '../../ui/kit/sound';
 import { onFrame, tween, ease, pop, Spring, shake } from '../../ui/kit/juice';
 
@@ -275,8 +276,9 @@ export class ShipScreen {
   private onKey = (e: KeyboardEvent) => {
     if (!this.el.isConnected || this.closing) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.back(); return; }
-    if (e.key === '+' || e.key === '=') this.zoomAt(this.miniCv.width / 2, this.miniCv.height / 2, 1.25);
-    if (e.key === '-') this.zoomAt(this.miniCv.width / 2, this.miniCv.height / 2, 0.8);
+    if (dockHotkey(e)) return;
+    if (e.key === '+' || e.key === '=') this.zoomAt(this.vw / 2, this.vh / 2, 1.25);
+    if (e.key === '-') this.zoomAt(this.vw / 2, this.vh / 2, 0.8);
     const n = Number(e.key); if (n >= 1 && n <= 9) { const id = ROOM_IDS.find((r) => ROOMS[r].code === '0' + n); if (id) this.select(id); }
     e.stopPropagation();
   };

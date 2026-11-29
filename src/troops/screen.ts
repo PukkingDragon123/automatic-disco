@@ -19,6 +19,7 @@ import { panel, type Panel } from '../ui/kit/panel';
 import { Px, P, INK, cellBar, glassWell, hex } from '../ui/kit/px';
 import { ModelView, toon } from '../ui/kit/model3d';
 import { floatIcon } from '../ui/kit/floatIcon';
+import { dockHotkey } from '../ui/hud7/dock';
 import { hudIcon } from '../ui/hud7/icons3d';
 import { DOCK_MODELS } from '../ui/kit/models';
 import { tex } from '../ui/kit/tex3d';
@@ -81,6 +82,9 @@ export class TroopsScreen {
     const el = this.el = document.createElement('div'); el.className = 'trs';
     document.body.append(el); document.body.classList.add('trs-on');
     const board = document.createElement('div'); board.className = 'trs-board'; el.append(board);
+    // the board is laid out at 1840 x 1000: smaller windows scale it to fit (at 1280 x 720 a third of it was off screen)
+    const fit = () => { const k = Math.min(1, (innerWidth - 16) / 1840, (innerHeight - 16) / 1000); board.style.zoom = k < 0.999 ? k.toFixed(3) : ''; };
+    fit(); addEventListener('resize', fit); this.unfit = () => removeEventListener('resize', fit);
     // header: the name floating, the head count, BACK
     const hd = document.createElement('div'); hd.className = 'trs-hd';
     const title = document.createElement('div'); title.className = 'k7-name k7-t48'; title.textContent = 'TROOPS';
@@ -113,7 +117,9 @@ export class TroopsScreen {
     const done = () => { this.teardown(); };
     if (this.ctx) void this.ctx.close(done); else done();
   }
+  private unfit: (() => void) | null = null;
   private teardown() {
+    this.unfit?.(); this.unfit = null;
     removeEventListener('keydown', this.onKey, true); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp);
     for (const v of this.views) v.dispose(); this.views = []; this.live = [];
     for (const p of this.panels) p.dispose(); this.panels = [];
@@ -125,6 +131,8 @@ export class TroopsScreen {
     if (!this.el) return;
     const tg = e.target as HTMLElement; if (tg?.tagName === 'INPUT') { if (e.key === 'Enter' || e.key === 'Escape') tg.blur(); e.stopPropagation(); return; }
     if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); if (this.armArea !== null) { this.armArea = null; this.mapCv?.classList.remove('arm'); uiSfx('back', 0.4); } else this.close(); return; }
+    // the dock's hotkeys still switch mode (T again closes the roster)
+    if (dockHotkey(e)) return;
     // the board has the keyboard: the colony's mode keys wait until it is put away
     if (!e.ctrlKey && !e.metaKey) e.stopImmediatePropagation();
   };

@@ -20,6 +20,7 @@ import { onFrame, tween, ease, pop, burst, floatUp, Spring, shake, placeDust, sq
 import { ModelView, toon, fitRoot, uiRes } from '../kit/model3d';
 import { toonify } from '../kit/models';
 import { floatIcon } from '../kit/floatIcon';
+import { dockHotkey } from '../hud7/dock';
 import { buildSpeciesModel, type SpeciesModel } from '../../life/creatureMesh';
 import type { Design } from '../../life/design';
 import { CYBER, CYBER_PARTS, SLOT_NAME, SLOT_DESC, slotsFor, fitPart, unfitPart, fitCost, type Slot, type CyberPart } from '../../life/cyber/catalog';
@@ -455,6 +456,7 @@ export class LabFit {
   private onKey = (e: KeyboardEvent) => {
     if (!this.el.isConnected || this.closing) return;
     if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); this.back(); return; }
+    if (dockHotkey(e)) return;
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') this.yaw.target = this.base += e.key === 'ArrowLeft' ? -0.4 : 0.4;
     e.stopPropagation();
   };
