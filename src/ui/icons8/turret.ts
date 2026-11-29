@@ -22,12 +22,13 @@ function led8(p: THREE.Object3D, pos: [number, number, number], col: number, nam
 }
 export function mTurret8(tool: Build | null): THREE.Group {
   const g = new THREE.Group();
-  const hex = (r: number) => { const pts: [number, number][] = []; for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + PI / 6; pts.push([Math.cos(a) * r, Math.sin(a) * r]); } return pts; };
+  // a flat side faces the viewer (+z after the extrusion is laid down), so the front gear panel sits flush on it
+  const hex = (r: number) => { const pts: [number, number][] = []; for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; pts.push([Math.cos(a) * r, Math.sin(a) * r]); } return pts; };
   // the foot and the pedestal
   put(g, mesh(extrude(roundPoly(hex(0.76), 0.04), 0.1, 0.025, 3), M.dark()), [0, 0.05, 0], [-PI / 2, 0, 0]);
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + PI / 6; bolt(g, [Math.cos(a) * 0.66, 0.1, Math.sin(a) * 0.66], 0.03, [-PI / 2, 0, 0]); }
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; bolt(g, [Math.cos(a) * 0.68, 0.1, Math.sin(a) * 0.68], 0.03, [-PI / 2, 0, 0]); }
   put(g, mesh(extrude(roundPoly(hex(0.66), 0.05), 0.22, 0.03, 3), M.anod('grey', 1.2)), [0, 0.215, 0], [-PI / 2, 0, 0]);
-  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; seam(g, [Math.cos(a) * 0.58, 0.215, Math.sin(a) * 0.58], 0.2, [0, -a, PI / 2], 0.008); }
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + PI / 6; seam(g, [Math.cos(a) * 0.577, 0.215, Math.sin(a) * 0.577], 0.2, [0, -a, PI / 2], 0.008); }
   decal(g, hazardTex(), 0.46, 0.05, [-0.02, 0.105, 0.58], [0, 0, 0]);
   put(g, mesh(bcyl(0.5, 0.56, 0.06, 0.015, 48), M.brass()), [0, 0.355, 0]);
   const stripM = new THREE.MeshStandardMaterial({ color: 0x40e0c8, emissive: new THREE.Color(0x40e0c8), emissiveIntensity: 1.5, roughness: 0.3 });
