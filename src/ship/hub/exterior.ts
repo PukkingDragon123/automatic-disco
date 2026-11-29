@@ -27,7 +27,6 @@ import { canvas, toTex, cached, labelTex } from './tex';
 import { buildPod } from './pod';
 import { Rand } from '../../core/rand';
 import { gbuf, F_EMIT } from '../../gfx/gbuf';
-import { matTex } from '../../gfx/mat';
 import type { CamPreset } from './layout';
 
 export interface Exterior {
@@ -342,9 +341,9 @@ export function buildExterior(bin: Bin, M: Mats, renderer: THREE.WebGLRenderer, 
   // full detail folds every tint of paint, metal and grey panel into one vertex-coloured material each
   const remap = new Map<THREE.Material, { mat: THREE.Material; col: THREE.Color }>();
   if (hi) {
-    for (const k of ['hull2', 'orange', 'blue', 'black', 'seal', 'mliG'] as const) remap.set(X[k], { mat: X.paintVC, col: X[k].color.clone() });
+    for (const k of ['hull2', 'orange', 'blue', 'black', 'seal', 'mliG', 'plate'] as const) remap.set(X[k], { mat: X.paintVC, col: X[k].color.clone() });
     for (const k of ['gun', 'steel', 'mach', 'carbon'] as const) remap.set(X[k], { mat: X.metalVC, col: X[k].color.clone() });
-    for (const k of ['grey', 'dgrey', 'keel', 'plate', 'vent'] as const) remap.set(X[k], { mat: X.panelVC, col: X[k].color.clone().multiplyScalar(k === 'vent' ? 0.55 : 1) });
+    for (const k of ['grey', 'dgrey', 'keel', 'vent'] as const) remap.set(X[k], { mat: X.panelVC, col: X[k].color.clone().multiplyScalar(k === 'vent' ? 0.55 : 1) });
     remap.set(X.lens, { mat: X.canopy, col: new THREE.Color(1, 1, 1) });
   }
   const mk = () => { const b = new Batch(bin); if (remap.size) b.remap = remap; return b; };
@@ -523,6 +522,15 @@ function plating(C: Ctx) {
       }
     }
   }
+  // the bow's tapered flanks: doublers laid along each facet (they turn with the taper)
+  for (const sx of [-1, 1]) for (const [za, zb] of [[11.75, 14.5], [14.7, 17.4]] as [number, number][]) {
+    const ha = hullAt(za).hw, hb = hullAt(zb).hw, th = Math.atan2(sx * (hb - ha), zb - za), L = Math.hypot(hb - ha, zb - za), zc = (za + zb) / 2;
+    for (const [y0, y1, m] of [[-0.62, 0.42, X.hull2], [2.72, 3.22, X.grey], [1.05, 1.65, X.plate]] as [number, number, THREE.Material][]) {
+      if (y1 > CUT_H && zb > 16.2 && y0 > 2) continue;
+      const t = 0.045, b = C.at(sx, (y0 + y1) / 2, zc);
+      b.add(box(t, y1 - y0, L - 0.12, 0.012), m, { x: sx * ((ha + hb) / 2 + t / 2), y: (y0 + y1) / 2, z: zc, ry: th });
+    }
+  }
   // the roof: beta-cloth blankets (MLI) laced over the equipment bays, grey service panels, all on their plates
   const roofPanel = (x0: number, x1: number, z0: number, z1: number, mat: THREE.Material, t = 0.05) => {
     for (let i = 0; i < ROOF_CUTS.length - 1; i++) {
@@ -661,14 +669,8 @@ function sides(C: Ctx) {
     if (C.hi) for (let z = z0 + 0.3; z < z1; z += 0.6) C.bolts.add({ x: x + sx * 0.455, y: 0.25, z, rz: sx * H });
   }
   // ---- RCS quads on the eight shoulders (top ones ride the roof plates); soot round the nozzles
-  const scorch = matTex('decal_scorch', { hd: 2 });
   const rcs = (x: number, y: number, z: number, nx: number, ny: number) => {
     const b = C.at(x, y, z), a = -Math.atan2(nx, ny);
-    // soot blown along the hull fore and aft of the quad (a decal on the shoulder facet)
-    if (C.hi) for (const dz of [-0.95, 0.95]) {
-      const n = new V3(nx, ny, 0).normalize(), xa = new V3(0, 0, 1), ya = new V3().crossVectors(n, xa);
-      C.decals.push({ tex: scorch, w: 1.3, h: 0.9, p: {}, plate: b === C.B ? -1 : C.PB.indexOf(b), m: new THREE.Matrix4().makeBasis(xa, ya, n).setPosition(x + n.x * 0.03, y + n.y * 0.03, z + dz) });
-    }
     b.push({ x, y, z, rz: a });
     b.add(box(0.75, 0.42, 0.75, 0.08), X.grey, { y: 0.15 });
     b.add(box(0.8, 0.06, 0.8, 0.02), X.gun, { y: -0.02 });
@@ -902,21 +904,20 @@ function spine(C: Ctx, hi: boolean) {
     }
     B.add(tube([new V3(x - dx * 0.5, y - dy * 0.5, zc - L / 2 - 0.8), new V3(x - dx * 0.9, y - dy * 0.9, zc - L / 2 - 1.3), new V3(dx * 1.0, AY + dy * 1.0, z1 - 0.4)], 0.07, 6, true), X.steel);
   }
-  // ---- the radiator wings, X configuration: ribbed panels in three leaves, frames, coolant headers, hot roots
+  // ---- the radiator wings, X configuration: tube-ribbed panels, frames, coolant headers, the glow fading from the hot root
   const hot = C.winM, hotC = new THREE.Color(0xff5a24).multiplyScalar(0.6);
   const rz0 = z0 - 0.2, rz1 = rz0 - 5.4, rr0 = s * Math.SQRT2 + 0.05, rr1 = rr0 + 6.6;
   for (let w = 0; w < 4; w++) {
     const a = PI / 4 + w * H;
     B.push({ x: 0, y: AY, z: 0, rz: a - H });
     // (local +y = the wing's radial direction, local x = its face normal)
-    const zc = (rz0 + rz1) / 2, Lz = rz0 - rz1, leaf = (rr1 - rr0) / 3;
-    void leaf;
+    const zc = (rz0 + rz1) / 2, Lz = rz0 - rz1;
     B.add(box(0.05, rr1 - rr0 - 0.1, Lz - 0.2, 0.01), X.rad, { x: 0, y: (rr0 + rr1) / 2, z: zc });
     for (let j = 0; j < 22; j++) for (const sx of [-1, 1]) B.add(box(0.025, rr1 - rr0 - 0.3, 0.035), X.mach, { x: sx * 0.035, y: (rr0 + rr1) / 2 + 0.05, z: rz1 + 0.25 + j * (Lz - 0.5) / 21 });
     B.add(cyl(0.06, 0.06, Lz - 0.1, 6), X.steel, { x: 0, y: rr1 - 0.02, z: zc, rx: H });
     for (const z of [rz0 - 0.05, rz1 + 0.05]) B.add(box(0.1, rr1 - rr0, 0.1, 0.02), X.grey, { x: 0, y: (rr0 + rr1) / 2, z });
     B.add(cyl(0.16, 0.16, Lz + 0.2, 10), X.steel, { x: 0, y: rr0 - 0.05, z: zc, rx: H });
-    for (const sx of [-1, 1]) { C.wins[0].push(B.M); C.wins[0].add(box(0.02, 0.35, Lz - 0.4), hot, { x: sx * 0.045, y: rr0 + 0.25, z: zc }, hotC); C.wins[0].pop(); }
+    for (const sx of [-1, 1]) for (const [dy, k, hh] of [[0.25, 1, 0.35], [0.75, 0.45, 0.5], [1.4, 0.18, 0.7]] as [number, number, number][]) { C.wins[0].push(B.M); C.wins[0].add(box(0.02, hh, Lz - 0.4), hot, { x: sx * 0.045, y: rr0 + dy, z: zc }, hotC.clone().multiplyScalar(k)); C.wins[0].pop(); }
     B.add(box(0.2, 0.25, 0.25, 0.03), X.gun, { x: 0, y: rr1 + 0.05, z: rz0 - 0.1 });
     B.pop();
     const ca = Math.cos(a), sa = Math.sin(a);

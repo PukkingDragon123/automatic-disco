@@ -1,6 +1,6 @@
 // QA for the MERIDIAN's exterior (exterior.ts): ?test=shipext
 //   &view=title (the title backdrop's own shot, default) | hero | close | keel | aft | top | port | bow | far
-//   &cut=0..1 (roof plates), &det=lo (the mini view's detail), &low (low quality planet), &hub (the ship hub's own scene)
+//   &cut=0..1 (roof plates), &low (low quality planet), &hub | &hub=over (the ship hub's own scene, outside | cut away)
 // window.__ext.view(name) re-aims the camera; __ext.cut(k); __ext.stats() counts draw calls and triangles.
 import * as THREE from 'three';
 import type { Engine } from '../../app/engine';
