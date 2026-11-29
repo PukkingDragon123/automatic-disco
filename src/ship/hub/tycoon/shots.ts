@@ -21,7 +21,10 @@ export function roomShot(r: THREE.WebGLRenderer, scene: THREE.Scene, id: SecId, 
   else {
     const c = roomCam(id as RoomId), R = ROOMS[id as RoomId], look = c.look.clone();
     const dir = c.pos.clone().sub(look).normalize(), size = Math.max(R.x1 - R.x0, R.z1 - R.z0);
-    cam.position.copy(look).addScaledVector(dir, size * 1.55 + 2); cam.lookAt(look.add(new THREE.Vector3(0, -0.3, 0))); cam.fov = 34;
+    // aim a little left of the room's middle and pull back (the close-up's own look sits right of it)
+    const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), dir).normalize();
+    look.addScaledVector(right, 0.9).add(new THREE.Vector3(0, -0.5, 0));
+    cam.position.copy(look).addScaledVector(dir, size * 1.7 + 2); cam.lookAt(look); cam.fov = 34;
     void secCentre;
   }
   cam.aspect = W / H; cam.updateProjectionMatrix(); cam.updateMatrixWorld();

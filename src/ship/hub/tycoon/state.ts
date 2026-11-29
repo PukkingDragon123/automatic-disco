@@ -194,7 +194,7 @@ export class Tycoon {
       const sealedN = SEC_IDS.filter((id) => !s.secs[id].open).length;
       net.morale += sealedN ? STRAIN * Math.min(1, sealedN / 4) : -0.15;
       for (const c of aboard) for (const t of CREW_SKILLS[c].traits) net.morale += (TRAIT[t].k.mood ?? 0) * 2;
-      if (!s.secs.quarters.open) net.morale -= 0.3;
+      if (!s.secs.quarters.open) net.morale -= 0.2;
       if (s.res.food <= 0.5) net.morale -= 3;
       if (s.res.o2 < 15) net.morale -= 3;
     }

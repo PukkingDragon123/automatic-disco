@@ -21,7 +21,6 @@ import { crewState } from '../../crew/state';
 import { CREW_IDS, type CrewId, type Act } from '../../crew/roster';
 import { CREW_SKILLS, TRAPPED_IN } from '../../crew/skills';
 import type { CrewGate } from '../../crew/life';
-import { toast } from '../../../ui/kit';
 import { uiSfx } from '../../../ui/kit/sound';
 import { csfx } from '../../../ui/cineAudio';
 import { shipLander } from '../index';
@@ -50,7 +49,8 @@ export function installTycoon(hub: ShipHub, store?: Store): TycoonHub {
   if (qa === 'fresh' || qa === 'open') { if (qa === 'fresh') ty.lockdown(); }
   const looks = new Looks(hub, ty);
   const ui = new TycoonUI(hub, ty, looks);
-  (window as unknown as { __ty: Tycoon }).__ty = ty;
+  (window as unknown as { __ty: Tycoon; __tyCrew: () => unknown }).__ty = ty;
+  (window as unknown as { __tyCrew: () => unknown }).__tyCrew = () => { const l = crew.life(hub as never) as unknown as { agents: Map<string, { room: string; wantKey: string; actor: { x: number; z: number } }> } | null; return l ? [...l.agents.entries()].map(([k, a]) => `${k}:${a.room}:${a.wantKey}:${a.actor.x.toFixed(1)},${a.actor.z.toFixed(1)}`) : null; };
   // the room lights follow the decks: sealed dark, switched off dim, power short dimmer, each level brighter
   hub.lightK = (id: RoomId) => {
     const s = ty.sec(id), o = ty.running ? ty.secOut(id) : null;
@@ -62,7 +62,7 @@ export function installTycoon(hub: ShipHub, store?: Store): TycoonHub {
     for (const c of CREW_IDS) { const sk = CREW_SKILLS[c].skills; const best = SEC_IDS.filter((id) => SEC[id].skill && ty.posted(id).length < ty.posts(id)).sort((a, b) => sk[SEC[b].skill!] - sk[SEC[a].skill!])[0]; if (best) ty.assign(c, best); }
   }
   let cine = false, inLock = false;
-  const uiOn = () => ty.running && !cine && !inLock && (hub.mode === 'overview' || hub.mode === 'room') && !hub.isLocked();
+  const uiOn = () => ty.running && !cine && !inLock && (hub.mode === 'overview' || hub.mode === 'room');
   // ---- the crew follow the ship
   const jobSpot = (c: CrewId) => {
     const j = ty.jobOf(c); if (!j) return null;
@@ -99,8 +99,8 @@ export function installTycoon(hub: ShipHub, store?: Store): TycoonHub {
     cine = false; ty.setSpeed(sp || 1);
     const cs = crewState(); cs.beats[b] = true; cs.save();
     hub.podBuild(b === 'pod' || ty.s.beats.pod ? 1 : 0);
-    if (b === 'monitor') { void hub.open('bridge'); toast('The bridge is yours. The MONITOR picks the world; the pod waits sealed in the HANGAR.', 'story', 5200); }
-    if (b === 'pod') { void hub.open('workshop'); toast('The pod is built. DEPLOY from the bridge\'s MONITOR.', 'story', 5200); }
+    if (b === 'monitor') { void hub.open('bridge'); ui.note('The bridge is yours. The MONITOR picks the world; the pod waits sealed in the HANGAR.', 'story', 5200); }
+    if (b === 'pod') { void hub.open('workshop'); ui.note('The pod is built. DEPLOY from the bridge\'s MONITOR.', 'story', 5200); }
   };
   const podTween = () => { let k = 0; const off = hub.onUpdate((dt) => { k = Math.min(1, k + dt / 3); hub.podBuild(k); if (k >= 1) off(); }); csfx('servo', 0.5); };
   ty.on('open', (id) => {
@@ -128,8 +128,8 @@ export function installTycoon(hub: ShipHub, store?: Store): TycoonHub {
     setTimeout(() => hub.alarm(false), 1200);
     // close on the lab: the one deck you have (the view opens up as the ship does)
     hub.frameOn(V(2.5, 0, 6.5), 1.9);
-    toast('LOCKDOWN. The breach tripped every bulkhead and scrammed the reactor. Only the lab has power.', 'story', 6400);
-    setTimeout(() => toast('Restore the ship deck by deck: parts and data open them, crew do the work.', 'info', 5200), 2600);
+    ui.note('LOCKDOWN. The breach tripped every bulkhead and scrammed the reactor. Only the lab has power.', 'story', 6400);
+    setTimeout(() => ui.note('Restore the ship deck by deck: parts and data open them, crew do the work.', 'info', 5200), 2600);
     ty.setSpeed(sp || 1);
     inLock = false;
     ty.persist();
@@ -142,7 +142,7 @@ export function installTycoon(hub: ShipHub, store?: Store): TycoonHub {
   const got = ty.catchUp();
   if (got) {
     const parts = Object.entries(got).filter(([, v]) => Math.abs(v) >= 1).map(([k, v]) => `${v > 0 ? '+' : ''}${Math.round(v)} ${k === 'o2' ? 'AIR' : k.toUpperCase()}`);
-    if (parts.length) setTimeout(() => toast(`While you were away: ${parts.join(', ')}.`, 'info', 5200), 1400);
+    if (parts.length) setTimeout(() => ui.note(`While you were away: ${parts.join(', ')}.`, 'info', 5200), 1400);
   }
   // ---- every frame
   hub.chrome.root.classList.add('ty8-on');

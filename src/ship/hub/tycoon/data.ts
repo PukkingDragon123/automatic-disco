@@ -33,7 +33,7 @@ export const USE = { o2: 0.5, food: 0.4 };
 /** the emergency cells: power bars before the reactor is back */
 export const CELLS = 3;
 /** morale drift a minute while the ship is in lockdown (the strain) */
-export const STRAIN = -0.5;
+export const STRAIN = -0.3;
 
 export interface SecDef {
   id: SecId; name: string; short: string; order: number;
@@ -69,7 +69,7 @@ export const SEC: Record<SecId, SecDef> = {
   lab: {
     id: 'lab', name: 'RESEARCH LAB', short: 'LAB', order: 0, role: 'Data, oxygen from the algae tanks, parts from the bench printer.', opens: 'Where UNIT 07 woke up.',
     repair: { cost: C(), work: 0, power: 0, needs: [] }, salvage: 0,
-    out: { data: 7, parts: 9, o2: 3 }, skill: 'sci', draw: [2, 3, 4], posts: [3, 4, 5], bays: [1, 2, 3], up: [C(70, 40), C(160, 110)], feat: 'ship:lab', wear: 0.5, fn: 'study',
+    out: { data: 8, parts: 11, o2: 3 }, skill: 'sci', draw: [2, 3, 4], posts: [3, 4, 5], bays: [1, 2, 3], up: [C(70, 40), C(160, 110)], feat: 'ship:lab', wear: 0.5, fn: 'study',
   },
   corridor: {
     id: 'corridor', name: 'SPINE CORRIDOR', short: 'SPINE', order: 1, role: 'The walkway every deck opens onto. Nobody leaves the lab until it is clear.', opens: 'Lets the crew move between decks.',
@@ -77,9 +77,9 @@ export const SEC: Record<SecId, SecDef> = {
     out: {}, skill: null, draw: [1, 1, 1], posts: [0, 0, 0], bays: [0, 0, 0], up: [C(), C()], wear: 0.2,
   },
   core: {
-    id: 'core', name: 'AI CORE', short: 'CORE', order: 2, role: 'UNIT 07\'s own core: saves the mission, runs data, holds the backup cells.', opens: 'SAVE, +1 power bar, data.',
-    repair: { cost: C(25, 8), work: 18, power: 1, needs: ['corridor'] }, salvage: 16,
-    out: { data: 4, power: 1 }, skill: 'sci', draw: [1, 1, 2], posts: [1, 2, 2], bays: [1, 2, 2], up: [C(60, 50), C(140, 120)], wear: 0.3, fn: 'core',
+    id: 'core', name: 'AI CORE', short: 'CORE', order: 2, role: 'UNIT 07\'s own core: saves the mission, runs data, holds the backup cells.', opens: 'SAVE, its backup cells (+2 power bars), data.',
+    repair: { cost: C(25, 8), work: 18, power: 0, needs: ['corridor'] }, salvage: 16,
+    out: { data: 4, power: 2 }, skill: 'sci', draw: [1, 1, 2], posts: [1, 2, 2], bays: [1, 2, 2], up: [C(60, 50), C(140, 120)], wear: 0.3, fn: 'core',
   },
   engineering: {
     id: 'engineering', name: 'ENGINEERING', short: 'ENG', order: 3, role: 'The fusion reactor and life support. Power for every deck.', opens: 'Restarts the reactor: +8 power bars, oxygen.',

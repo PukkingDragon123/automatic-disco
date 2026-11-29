@@ -142,7 +142,7 @@ export class Looks {
   }
   private applySeal(s: Seal) {
     const k = s.k;
-    s.smoke.visible = k > 0.01; s.sm.opacity = 0.8 * k;
+    s.smoke.visible = k > 0.01; s.sm.opacity = 0.9 * k;
     s.leaf.visible = k > 0.01 || s.anim > 0; s.lamp.visible = s.goal > 0.5;
     for (const t of s.tape) t.visible = s.goal > 0.5;
     if (s.id !== 'corridor') this.lightK.set(s.id as RoomId, 1 - 0.94 * k);
@@ -258,8 +258,9 @@ export class Looks {
       // the emergency light: mostly dark, a red throb, a dying-tube flicker now and then
       s.flick -= dt; if (s.flick < -2 - h1(SEC_IDS.indexOf(s.id), Math.floor(t)) * 5) s.flick = 0.25;
       const fl = s.flick > 0 ? (Math.sin(t * 60) > 0 ? 0.2 : 0) : 0;
-      s.sm.color.setRGB(0.012 + 0.03 * (0.5 + 0.5 * Math.sin(t * 2.2 + SEC_IDS.indexOf(s.id))), 0.016, 0.03);
-      s.sm.opacity = (0.8 - fl) * s.k;
+      const th = 0.5 + 0.5 * Math.sin(t * 2.2 + SEC_IDS.indexOf(s.id));
+      s.sm.color.setRGB(0.006 + 0.03 * th * th, 0.007, 0.011);
+      s.sm.opacity = (0.9 - fl) * s.k;
       s.lm.color.setRGB(Math.sin(t * 5 + SEC_IDS.indexOf(s.id)) > 0 ? 2.2 : 0.25, 0.12, 0.06);
       s.smoke.visible = s.k > 0.01;
       if (s.id !== 'corridor') this.lightK.set(s.id as RoomId, (1 - 0.94 * s.k) + fl * 0.6);
@@ -307,7 +308,7 @@ export class Looks {
     (this.pts.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     (this.pts.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
   }
-  private applySealK(s: Seal) { s.sm.opacity = 0.8 * s.k; s.smoke.visible = s.k > 0.01; if (s.id !== 'corridor') this.lightK.set(s.id as RoomId, 1 - 0.94 * s.k); }
+  private applySealK(s: Seal) { s.sm.opacity = 0.9 * s.k; s.smoke.visible = s.k > 0.01; if (s.id !== 'corridor') this.lightK.set(s.id as RoomId, 1 - 0.94 * s.k); }
   dispose() { this.root.removeFromParent(); for (const f of this.fx.values()) f.light.dispose(); }
 }
 

@@ -271,7 +271,7 @@ export class ShipHub implements Screen {
   private ovBase(): CamPreset {
     if (!this.ty?.ty.running) return overviewCam(this.aspect());
     const f = this.free();
-    return overviewCam(f.w / f.h, DECK_BOX, viewDir(), VIEW.fov, 1.02 * f.H / f.h);
+    return overviewCam(f.w / f.h, DECK_BOX, viewDir(), VIEW.fov, 0.94 * f.H / f.h);
   }
   /** the overview with the RTS zoom and pan on it */
   ovCam(z = this.rts.zg, pan = this.rts.pg): CamPreset {
