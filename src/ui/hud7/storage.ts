@@ -5,8 +5,8 @@
 // down. Click the crate to open the container grids (the pod hold and the fullest store side by side); click a cell to
 // open the store that holds most of that kind; tooltips list every item by name with its count.
 import type { Game } from '../../game/game';
-import { ModelView, uiRes } from '../kit/model3d';
-import { mCrate } from '../kit/models';
+import { IconLive } from '../icons8/studio';
+import { mStoreCrate } from '../icons8/ship';
 import { shadowBlob, pxCanvas } from '../kit/mat';
 import { P } from '../kit/px';
 import { Counter, pop, floatUp, burst, squash } from '../kit/juice';
@@ -29,7 +29,7 @@ const fmt = (n: number) => (n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 
 
 export class StorageWidget {
   readonly el: HTMLDivElement;
-  private view: ModelView;
+  private view: IconLive;
   private slots: { cat: Cat; el: HTMLDivElement; icon: HTMLImageElement; count: Counter; last: number; arrow: HTMLImageElement; moved: number; delta: number }[] = [];
   private acc = 0; private first = true; private lastFloat = 0;
   private byCat: Record<string, Map<string, number>> = {}; private cap: HTMLDivElement; private names: HTMLDivElement;
@@ -44,7 +44,8 @@ export class StorageWidget {
     const col = document.createElement('div'); col.className = 's8-crate';
     const crate = document.createElement('button'); crate.type = 'button'; crate.className = 'h7-crate'; crate.setAttribute('aria-label', 'Stores');
     crate.append(pxCanvas(shadowBlob(44, 8, 0.6), 2, 'h7-crate-sh'));
-    this.view = new ModelView(mCrate, { w: big ? 50 : 42, h: big ? 42 : 34, scale: 2, res: Math.min(4, uiRes(2) * hudZoom()), spin: 0, yaw0: 0.55, hotSpin: 0.9, pitch: 0.62, zoom: 1.22 });
+    // ICONS v8: the stores crate is a studio prop (an open timber crate heaped with goods) that turns while hovered
+    this.view = new IconLive(() => mStoreCrate(), { w: (big ? 50 : 42) * 2, h: (big ? 42 : 34) * 2, res: (devicePixelRatio || 1) * hudZoom(), hotSpin: 0.9, fill: 0.92 });
     crate.append(this.view.cv);
     crate.addEventListener('pointerenter', (e) => { this.view.hot(true); if (e.pointerType === 'mouse') uiSfx('hover', 0.5); });
     crate.addEventListener('pointermove', (e) => this.view.point(e.clientX, e.clientY));

@@ -47,7 +47,12 @@ export interface BakeOpts {
   ink?: number;
   /** saturation and contrast of the finished colour */
   sat?: number; con?: number;
+  /** a cheaper finish for live views (no AO / contour / 2D rim; the outline and shadow stay) */
+  fast?: boolean;
+  /** keep one framing across frames (a live view: the model moves inside a still camera) */
+  lock?: FrameLock;
 }
+export interface FrameLock { ready: boolean; pos?: THREE.Vector3; quat?: THREE.Quaternion; proj?: THREE.Matrix4; near?: number; far?: number }
 export const DEF_POSE = { yaw: 0.62, pitch: 0.42 };
 
 let R: THREE.WebGLRenderer | null = null, dead = false, ENV: THREE.Texture | null = null;
@@ -78,7 +83,8 @@ export function studio(): THREE.WebGLRenderer | null {
     scene.add(rollG); rollG.add(pivot);
     depthMat = new THREE.ShaderMaterial({
       uniforms: { uNear: { value: 1 }, uFar: { value: 2 } },
-      vertexShader: 'varying float vZ; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vZ = -mv.z; gl_Position = projectionMatrix * mv; }',
+      // skinned (crew rigs) and instanced meshes pose in the depth pass as they do in colour
+      vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nvarying float vZ; void main(){\n#include <skinbase_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\nvec4 p = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\np = instanceMatrix * p;\n#endif\nvec4 mv = modelViewMatrix * p; vZ = -mv.z; gl_Position = projectionMatrix * mv; }',
       fragmentShader: 'uniform float uNear; uniform float uFar; varying float vZ; void main(){ float d = clamp((vZ - uNear) / (uFar - uNear), 0.0, 0.9999); vec3 e = fract(d * vec3(1.0, 255.0, 65025.0)); e -= e.yzz * vec3(1.0 / 255.0, 1.0 / 255.0, 0.0); gl_FragColor = vec4(e, 1.0); }',
       side: THREE.DoubleSide,
     });
@@ -170,32 +176,73 @@ export function bake(root: THREE.Object3D, w: number, h = w, o: BakeOpts = {}, o
   const cv = out ?? document.createElement('canvas'); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const r = studio(); if (!r || !depthMat) return cv;
   const pose = { ...DEF_POSE, ...((root.userData.iconPose ?? {}) as BakeOpts), ...o };
-  const ss = pose.ss ?? (w * h <= 160 * 160 ? 4 : 2), SW = w * ss, SH = h * ss, HW = w * 2, HH = h * 2, f = ss / 2;
+  const fast = !!pose.fast, ss = pose.ss ?? (fast ? (w * h > 200000 ? 1 : 2) : w * h <= 160 * 160 ? 4 : 2), SW = w * ss, SH = h * ss, HW = w * 2, HH = h * 2, f = ss / 2;
   const prevParent = root.parent, prevPos = root.position.clone(), prevRot = root.rotation.clone();
   pivot.add(root); pivot.rotation.set(0, pose.yaw ?? 0, 0);
   rollG.rotation.set(0, 0, 0); rollG.updateMatrixWorld(true);
-  const zr = frame(rollG, w, h, pose);
-  if (!zr) { pivot.remove(root); prevParent?.add(root); return cv; }
-  if (pose.roll) { rollG.rotation.z = pose.roll; frame(rollG, w, h, pose); }
+  // a model's own lights (portrait rigs) would change the rig and recompile every material: hidden while shot
+  const hid: THREE.Object3D[] = []; root.traverse((n) => { if ((n as THREE.Light).isLight && n.visible) { n.visible = false; hid.push(n); } });
+  const lk = pose.lock;
+  if (lk?.ready) {
+    cam.position.copy(lk.pos!); cam.quaternion.copy(lk.quat!); cam.near = lk.near!; cam.far = lk.far!; cam.updateMatrixWorld(true);
+    cam.projectionMatrix.copy(lk.proj!); cam.projectionMatrixInverse.copy(lk.proj!).invert();
+    if (pose.roll) rollG.rotation.z = pose.roll; rollG.updateMatrixWorld(true);
+  } else {
+    const zr = frame(rollG, w, h, pose);
+    if (!zr) { for (const n of hid) n.visible = true; pivot.remove(root); prevParent?.add(root); return cv; }
+    if (pose.roll) { rollG.rotation.z = pose.roll; frame(rollG, w, h, pose); }
+    if (lk) { lk.pos = cam.position.clone(); lk.quat = cam.quaternion.clone(); lk.proj = cam.projectionMatrix.clone(); lk.near = cam.near; lk.far = cam.far; lk.ready = true; }
+  }
   lights.key.intensity = 2.6 * (pose.key ?? 1); lights.rim.intensity = 4.6 * (pose.rimLight ?? 1); scene.environmentIntensity = 0.6 * (pose.env ?? 1);
   r.toneMappingExposure = pose.exposure ?? 1.0;
   // depth (no MSAA) at twice the final size
   if (!rt || rt.width !== HW || rt.height !== HH) { rt?.dispose(); rt = new THREE.WebGLRenderTarget(HW, HH, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: true }); }
   depthMat.uniforms.uNear.value = cam.near; depthMat.uniforms.uFar.value = cam.far;
-  const dep = new Uint8Array(HW * HH * 4), col = new Uint8Array(SW * SH * 4);
+  const dep = fast ? new Uint8Array(0) : new Uint8Array(HW * HH * 4), col = new Uint8Array(SW * SH * 4);
   try {
-    scene.overrideMaterial = depthMat; r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(scene, cam);
-    r.readRenderTargetPixels(rt, 0, 0, HW, HH, dep);
-    scene.overrideMaterial = null; r.setRenderTarget(null);
+    if (!fast) {
+      scene.overrideMaterial = depthMat; r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(scene, cam);
+      r.readRenderTargetPixels(rt, 0, 0, HW, HH, dep);
+    }
+    scene.overrideMaterial = null; r.setRenderTarget(null); r.setClearColor(0x000000, 0);
     const c = r.domElement; if (c.width !== SW || c.height !== SH) r.setSize(SW, SH, false);
     r.setViewport(0, 0, SW, SH); r.clear(); r.render(scene, cam);
     const gl = r.getContext(); gl.readPixels(0, 0, SW, SH, gl.RGBA, gl.UNSIGNED_BYTE, col);
   } finally {
     scene.overrideMaterial = null; r.setRenderTarget(null);
+    for (const n of hid) n.visible = true;
     pivot.remove(root); root.position.copy(prevPos); root.rotation.copy(prevRot); prevParent?.add(root);
   }
-  finish(col, dep, SW, SH, HW, HH, f, w, h, pose, cv);
+  if (fast) finishFast(col, SW, ss, w, h, pose, cv); else finish(col, dep, SW, SH, HW, HH, f, w, h, pose, cv);
   return cv;
+}
+/** the live finish: resolve, a thin ink outline (exact distance), a soft shadow, colour (no AO / contours / 2D rim) */
+function finishFast(col: Uint8Array, SW: number, ss: number, w: number, h: number, o: BakeOpts, cv: HTMLCanvasElement) {
+  const n = w * h, R2 = new Float32Array(n), G2 = new Float32Array(n), B2 = new Float32Array(n), A2 = new Float32Array(n), k = 1 / (ss * ss * 255);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let r = 0, g = 0, b = 0, a = 0;
+    for (let j = 0; j < ss; j++) for (let i = 0; i < ss; i++) { const q = (((h - 1 - y) * ss + (ss - 1 - j)) * SW + x * ss + i) * 4; r += col[q]; g += col[q + 1]; b += col[q + 2]; a += col[q + 3]; }
+    const p = y * w + x; R2[p] = r * k; G2[p] = g * k; B2[p] = b * k; A2[p] = a * k;
+  }
+  const ow = o.outline ?? Math.min(2.5, Math.max(1, w / 46)), inkC = o.ink ?? INK_DEF, ir = ((inkC >> 16) & 255) / 255, ig = ((inkC >> 8) & 255) / 255, ib = (inkC & 255) / 255;
+  const mask = new Uint8Array(n); for (let p = 0; p < n; p++) mask[p] = A2[p] >= 0.5 ? 1 : 0;
+  const dout = edt(mask, w, h);
+  for (let p = 0; p < n; p++) { const oa = Math.max(0, Math.min(1, ow + 0.5 - dout[p])); if (oa <= 0) continue; const u = oa * (1 - A2[p]); R2[p] += ir * u; G2[p] += ig * u; B2[p] += ib * u; A2[p] += u; }
+  const sh = o.shadow ?? 0.42;
+  if (sh > 0) {
+    const S = new Float32Array(n), oy = Math.max(1, Math.round(h * 0.035));
+    for (let y = oy; y < h; y++) for (let x = 0; x < w; x++) S[y * w + x] = A2[(y - oy) * w + x];
+    blur(S, w, h, Math.max(1, Math.round(w * 0.022)), 2);
+    for (let p = 0; p < n; p++) { const a = S[p] * sh * (1 - A2[p]); if (a <= 0) continue; A2[p] += a; }
+  }
+  const g = cv.getContext('2d')!, img = g.createImageData(w, h), d = img.data, sat = o.sat ?? 1.14, con = o.con ?? 1.05;
+  for (let p = 0; p < n; p++) {
+    const a = Math.min(1, A2[p]); if (a <= 0.002) continue;
+    let r = R2[p] / a, gg = G2[p] / a, b = B2[p] / a; const l = r * 0.3 + gg * 0.59 + b * 0.11;
+    r = (l + (r - l) * sat - 0.5) * con + 0.5; gg = (l + (gg - l) * sat - 0.5) * con + 0.5; b = (l + (b - l) * sat - 0.5) * con + 0.5;
+    d[p * 4] = Math.max(0, Math.min(255, r * 255)); d[p * 4 + 1] = Math.max(0, Math.min(255, gg * 255)); d[p * 4 + 2] = Math.max(0, Math.min(255, b * 255)); d[p * 4 + 3] = a * 255;
+  }
+  g.putImageData(img, 0, 0);
 }
 
 const INK_DEF = 0x07090d;
@@ -333,6 +380,8 @@ const dpr = () => Math.max(1, Math.min(3, typeof devicePixelRatio === 'number' ?
 export interface LiveOpts extends BakeOpts {
   /** css size (w, h) */
   w: number; h?: number;
+  /** device pixels per css pixel (default the screen's) */
+  res?: number;
   /** spin speed while hot (rad/s); 0 = a gentle sway instead */
   hotSpin?: number;
   /** animate parts (t, hot 0..1) */
@@ -349,11 +398,11 @@ export class IconLive {
   private rest: HTMLCanvasElement | null;
   constructor(private build: () => THREE.Object3D | Promise<THREE.Object3D | null>, private o: LiveOpts) {
     this.cv = document.createElement('canvas'); this.cv.className = 'k7-model i8-live';
-    const W = o.w, H = o.h ?? o.w, d = dpr();
+    const W = o.w, H = o.h ?? o.w, d = Math.min(4, o.res ?? dpr());
     this.cv.width = Math.round(W * d); this.cv.height = Math.round(H * d); this.cv.style.width = W + 'px'; this.cv.style.height = H + 'px'; this.cv.style.imageRendering = 'auto';
     this.rest = o.still ?? null;
     if (this.rest) this.blit(this.rest);
-    else this.ensure().then(() => this.shoot(0));
+    else this.ensure().then(() => queueShot(() => { if (!this.rest && !this.isHot) this.shoot(0); }));
   }
   private async ensure() {
     if (this.root || this.building) return; this.building = true;
@@ -392,4 +441,77 @@ export class IconLive {
   point(_x: number, _y: number) { /* the turntable ignores the pointer */ }
   state() { return {}; }
   dispose() { this.stop?.(); this.stop = null; this.cv.remove(); }
+}
+
+// ------------------------------------------------------------------ shared shot queue
+const shotQ: (() => void)[] = [];
+let shotOn = false;
+/** run a shot soon, a few per frame (many live icons appearing at once do not stall one frame) */
+export function queueShot(f: () => void) {
+  shotQ.push(f); if (shotOn) return; shotOn = true;
+  onFrame(() => { const t0 = performance.now(); do { try { shotQ.shift()!(); } catch (e) { console.warn('icon shot', e); } } while (shotQ.length && performance.now() - t0 < 10); if (!shotQ.length) { shotOn = false; return false; } return true; });
+}
+
+// ------------------------------------------------------------------ continuously live views (the turret, turntables)
+export interface StudioViewOpts extends BakeOpts {
+  w: number; h?: number;
+  /** device pixels per css pixel (default the screen's; a zoomed HUD passes dpr x zoom) */
+  res?: number;
+  /** frames per second while visible (busy or hot), and while idle */
+  fps?: number; idleFps?: number;
+  /** true while something moves that should run at full rate */
+  busy?: (root: THREE.Object3D) => boolean;
+  /** turn speed at rest / while hot (rad/s) and an idle sway amplitude (rad) */
+  spin?: number; hotSpin?: number; rock?: number;
+  anim?: (root: THREE.Object3D, t: number, hot: number) => void;
+}
+/** a studio view that re-shoots its model every frame (fast finish, one framing held): ModelView's API for the parts
+ *  callers use (cv, hot, press, poke, point, state, yaw, root, dispose) */
+export class StudioView {
+  readonly cv: HTMLCanvasElement;
+  root: THREE.Object3D | null = null;
+  yaw = 0;
+  private lock: FrameLock = { ready: false }; private meshes = -1;
+  private t = 0; private acc = 1; private hotK = 0; private isHot = false; private pressK = 0; private pokeK = 0; private spinA = 0;
+  private seen = 0; private vis = true; private dead = false; private stop: () => void;
+  constructor(build: () => THREE.Object3D | Promise<THREE.Object3D | null>, private o: StudioViewOpts) {
+    const W = o.w, H = o.h ?? o.w, d = Math.min(4, o.res ?? dpr());
+    this.cv = document.createElement('canvas'); this.cv.className = 'k7-model i8-live';
+    this.cv.width = Math.round(W * d); this.cv.height = Math.round(H * d);
+    Object.assign(this.cv.style, { width: W + 'px', height: H + 'px', imageRendering: 'auto' });
+    const r = build();
+    if (r && typeof (r as Promise<unknown>).then === 'function') void (r as Promise<THREE.Object3D | null>).then((x) => { this.root = x; });
+    else this.root = r as THREE.Object3D;
+    this.stop = onFrame((dt) => {
+      if (this.dead) return false;
+      this.t += dt; this.acc += dt;
+      this.hotK += ((this.isHot ? 1 : 0) - this.hotK) * Math.min(1, dt * 6);
+      this.pressK *= Math.max(0, 1 - dt * 8); this.pokeK *= Math.max(0, 1 - dt * 5);
+      this.spinA += dt * ((this.o.spin ?? 0) * (1 - this.hotK) + (this.o.hotSpin ?? 0) * this.hotK);
+      this.seen -= dt;
+      if (this.seen <= 0) { this.seen = 0.5; if (!this.cv.isConnected) this.vis = false; else { const b = this.cv.getBoundingClientRect(); this.vis = b.width > 0 && b.bottom > 0 && b.top < innerHeight && b.right > 0 && b.left < innerWidth; } }
+      if (!this.root) return true;
+      this.o.anim?.(this.root, this.t, this.hotK);
+      const fps = this.isHot || this.hotK > 0.05 || this.pressK > 0.02 || this.pokeK > 0.02 || (this.o.busy?.(this.root) ?? true) ? this.o.fps ?? 12 : this.o.idleFps ?? this.o.fps ?? 12;
+      if (!this.vis || this.acc < 1 / fps) return true;
+      this.acc = 0; this.shoot();
+      return true;
+    });
+  }
+  private shoot() {
+    const root = this.root!; pbrify(root);
+    let n = 0; root.traverse((x) => { if ((x as THREE.Mesh).isMesh) n++; });
+    if (n !== this.meshes) { this.meshes = n; this.lock.ready = false; }
+    const ip = (root.userData.iconPose ?? {}) as BakeOpts;
+    this.yaw = (this.o.yaw ?? ip.yaw ?? DEF_POSE.yaw) + this.spinA + Math.sin(this.t * 0.7) * (this.o.rock ?? 0) * (1 - this.hotK) + Math.sin(this.t * 9) * this.pokeK * 0.08;
+    bake(root, this.cv.width, this.cv.height, { ...this.o, yaw: this.yaw, pitch: (this.o.pitch ?? ip.pitch ?? DEF_POSE.pitch) - this.pressK * 0.1, fast: true, lock: this.lock }, this.cv);
+  }
+  state<T = Record<string, unknown>>(): T | null { return (this.root?.userData.state ?? this.root?.children[0]?.userData.state ?? null) as T | null; }
+  hot(on: boolean) { this.isHot = on; }
+  press(k = 1) { this.pressK = Math.max(this.pressK, Math.min(1, k)); }
+  poke(k = 8) { this.pokeK = Math.max(this.pokeK, Math.min(1, Math.abs(k) / 8)); }
+  point(_x: number, _y: number) { /* no tilt toward the pointer */ }
+  /** refit the framing (after the model changed size) */
+  refit() { this.lock.ready = false; }
+  dispose() { this.dead = true; this.stop(); this.cv.remove(); }
 }

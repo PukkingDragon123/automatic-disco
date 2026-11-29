@@ -617,6 +617,9 @@ export function itemPix(id: ItemId): Pix {
   }
   return p;
 }
+/** ICONS v8: a provider of studio item pictures (src/ui/icons8/items.ts registers it); null keeps the baked sprites */
+let itemPicture: ((id: string, natural: number) => string | null) | null = null;
+export function setItemPicture(f: ((id: string, natural: number) => string | null) | null) { itemPicture = f; urlCache.clear(); }
 /** a data URL of an item's icon at a whole multiple of its 32 or 64 px rendering, whichever lands nearer px (show it
  *  at that size with image-rendering: pixelated); else the painted icon at px */
 export function itemIcon(id: ItemId, px = chipPx()): string {
@@ -625,6 +628,8 @@ export function itemIcon(id: ItemId, px = chipPx()): string {
     const k32 = Math.max(1, Math.round(px / S)), k64 = Math.max(1, Math.round(px / 64));
     const big = px >= 56 && Math.abs(px - 64 * k64) <= Math.abs(px - S * k32) ? itemPix64(id) : null;
     const src = big ?? sp, n = big ? 64 : S, k = big ? k64 : k32, key = id + (big ? '#H' : '#') + k;
+    // ICONS v8: the icon studio's picture of the item at the same natural size (sharp at the device's resolution)
+    const studio = itemPicture?.(id, n * k); if (studio) return studio;
     let u = urlCache.get(key);
     if (!u) {
       const c = document.createElement('canvas'); c.width = c.height = n * k;

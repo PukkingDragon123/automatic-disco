@@ -5,11 +5,12 @@
 // the tool (its unit takes it: the colony's useSlot); the lens and the light ring blink while it runs; a refusal shakes
 // it and says why. HOLD it: an amber ring of cells fills round it and the ARSENAL opens (arsenal.ts).
 import type { Game } from '../../game/game';
-import { ModelView, uiRes } from '../kit/model3d';
 import { hudZoom } from './frame8';
 import { customModel, fitVisible } from './parts3d';
 import { TOOL_ANIM, toolModel, hasToolModelProvider, type ToolLod } from '../kit/models';
-import { mTurret, animTurret, type TurretState } from '../kit/hardware';
+import { type TurretState } from '../kit/hardware';
+import { StudioView } from '../icons8/studio';
+import { mTurret8, animTurret8 } from '../icons8/turret';
 import { shadowBlob, pxCanvas } from '../kit/mat';
 import { Px, P, INK } from '../kit/px';
 import { uiSfx } from '../kit/sound';
@@ -53,7 +54,7 @@ function holdRing(k: number, R = 70): Px {
 
 export class ToolWidget {
   readonly el: HTMLDivElement;
-  private stage: HTMLButtonElement; private view: ModelView | null = null; private viewKey = '';
+  private stage: HTMLButtonElement; private view: StudioView | null = null; private viewKey = '';
   private nameEl: HTMLDivElement; private lampCv: HTMLCanvasElement; private ring: HTMLCanvasElement;
   focus = 0;
   private press: { t0: number; x: number; y: number; moved: boolean; opened: boolean } | null = null;
@@ -174,7 +175,8 @@ export class ToolWidget {
       if (prev) this.lastAng = prev.ang;
       const build = s.tool && s.level > 0 ? toolBuild(s.tool, s.custom, 'hero') : null;
       const anim = toolAnim(s.tool);
-      const v = new ModelView(() => mTurret(build), { w: 150, h: 128, scale: 2, res: Math.min(4, uiRes(2) * hudZoom()), spin: 0, yaw0: -0.32, rock: 0.12, hotSpin: 0, pitch: 0.3, anim: (r, t, hot) => { animTurret(r, t); anim?.(r, t, hot); }, liveFps: 12, zoom: 1.04 });
+      // ICONS v8: the turret in the studio look (detailed PBR model, the icon rig, thin ink), re-shot live
+      const v = new StudioView(() => mTurret8(build), { w: 300, h: 256, res: (devicePixelRatio || 1) * hudZoom(), yaw: -0.32, rock: 0.12, pitch: 0.3, fill: 0.9, fps: 12, idleFps: 6, anim: (r, t, hot) => { animTurret8(r, t); anim?.(r, t, hot > 0.5); }, busy: (r) => { const st = r.userData.state as TurretState | undefined; return !!st && (Math.abs(st.goal - st.ang) > 0.01 || st.rise < 1 || st.live || st.flash > performance.now() / 1000); } });
       v.cv.classList.add('h7-tmodel');
       this.view?.dispose(); this.view = v;
       this.stage.insertBefore(v.cv, this.ring);

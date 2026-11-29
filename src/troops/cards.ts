@@ -17,12 +17,12 @@ import type { OrderBook, Formation } from './orders';
 import { skin, strip, pxCanvas, shadowBlob } from '../ui/kit/mat';
 import { panel, type Panel } from '../ui/kit/panel';
 import { Px, cellBar, P } from '../ui/kit/px';
-import { ModelView } from '../ui/kit/model3d';
+import { IconLive, StudioView } from '../ui/icons8/studio';
 import { floatIcon, type FloatIcon } from '../ui/kit/floatIcon';
 import { uiSfx } from '../ui/kit/sound';
 import { pop, squash, onFrame } from '../ui/kit/juice';
 import { DOCK_MODELS } from '../ui/kit/models';
-import { glyphCanvas, glyph, keyModel, portraitBuild, holdLights, pip, hpRamp } from './art';
+import { glyphCanvas, glyph, keyModel, portraitBuild, pip, hpRamp } from './art';
 import { orderText, moraleWord, needLabels, KIND_WORD, KIND_PLURAL, typeShort, STANCE_INFO, KEY_INFO, ORDER_NAME, VERB, tname, pct, tip } from './words';
 
 type G = Game & Record<string, any>;
@@ -35,7 +35,7 @@ export class Cards {
   private pan: Panel;
   private body: HTMLDivElement; private keysEl: HTMLDivElement; private groupsEl: HTMLDivElement;
   private status: HTMLDivElement; private hint: HTMLDivElement;
-  private views: ModelView[] = [];
+  private views: (IconLive | StudioView)[] = [];
   private keys = new Map<string, FloatIcon>();
   private shown = false; private key = '';
   private live: (() => void) | null = null;
@@ -122,8 +122,9 @@ export class Cards {
   }
   private clear() { for (const v of this.views) v.dispose(); this.views = []; this.body.innerHTML = ''; this.live = null; }
   private view(t: Troop, w: number, h: number, scale: number, plinth: boolean, o: { spin?: number; zoom?: number; pitch?: number } = {}) {
-    let v: ModelView | null = null;
-    v = new ModelView(portraitBuild(t, { plinth }), { w, h, scale, spin: o.spin ?? 0, rock: 0.5, yaw0: 0.55, hotSpin: 1.6, pitch: o.pitch ?? 0.32, zoom: o.zoom ?? 1.05, shadow: [2, 2, 0.35], anim: (root) => holdLights(root, v?.yaw ?? 0) });
+    // ICONS v8: the unit through the icon studio (PBR, the rig, thin ink): a live turntable when it spins, else a still that turns while hovered
+    const v = o.spin ? new StudioView(portraitBuild(t, { plinth }), { w: w * scale, h: h * scale, spin: o.spin, hotSpin: 1.6, rock: 0.4, yaw: 0.55, pitch: o.pitch ?? 0.32, fill: 0.88 / (o.zoom ?? 1.05) * 1.05, fps: 12, idleFps: 8 })
+      : new IconLive(portraitBuild(t, { plinth }), { w: w * scale, h: h * scale, hotSpin: 1.6, yaw: 0.55, pitch: o.pitch ?? 0.32, fill: 0.88 / (o.zoom ?? 1.05) * 1.05 });
     this.views.push(v);
     return v;
   }

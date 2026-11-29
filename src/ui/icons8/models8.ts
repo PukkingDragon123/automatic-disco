@@ -16,7 +16,7 @@ export const MODELS8: Record<string, Build> = {
   coins: () => H.mCoins(), gift: () => H.mGift(), bunk: () => H.mBunk(), helix: () => H.mHelix(), pick: () => H.mPick(), bolt: () => H.mBolt(),
   dish: () => H.mDish(), wrench: () => H.mWrench(), worker: () => H.mCrew(), building: () => H.mHab(), drone: () => H.mDrone(),
   meal: () => S.mMeal(), badge: () => S.mBadge(), flask: () => S.mFlask(), scroll: () => S.mScroll(), medkit: () => S.mMedkit(), film: () => S.mFilm(),
-  crate: () => S.mCrate(), cross: () => S.mMedCross(), core: () => S.mCore(), gear: () => S.mGears(),
+  crate: () => S.mCrate(), stores: () => S.mStoreCrate(), cross: () => S.mMedCross(), core: () => S.mCore(), gear: () => S.mGears(),
 };
 for (const [k, f] of Object.entries(MARKS8)) if (!MODELS8[k]) MODELS8[k] = () => f();
 for (const [k, f] of Object.entries(DOCK8)) MODELS8['dock_' + k] = () => f();

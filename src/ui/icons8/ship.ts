@@ -2,7 +2,7 @@
 // medkit, film reel, cargo crate, medbay cross, AI core, engine gears) and the scanner, as detailed studio models.
 import * as THREE from 'three';
 import { M, mat } from './mats';
-import { PI, TAU, put, mesh, grp, rbox, bcyl, cyl, sph, tor, lathe, extrude, roundPoly, roundRect, tube, gear, screw, bolt, rivet, rivetRow, seam, led, knurl, cable, canvasTex, decal, wrapDecal, textDecal, hazardTex, fbm3, type V3 } from './kit';
+import { PI, TAU, put, mesh, grp, rbox, bcyl, cyl, sph, tor, lathe, extrude, roundPoly, roundRect, tube, gear, screw, bolt, rivet, rivetRow, seam, led, knurl, cable, canvasTex, decal, wrapDecal, textDecal, hazardTex, fbm3, rockGeo, type V3 } from './kit';
 
 const pose = (g: THREE.Group, yaw: number, pitch: number, extra: Record<string, number> = {}) => { g.userData.iconPose = { yaw, pitch, fill: 0.86, ...extra }; return g; };
 
@@ -152,3 +152,29 @@ export function mGears(): THREE.Group {
   return pose(g, 0.4, 0.75);
 }
 void sph; void seam; void knurl; void fbm3; void cable; void bolt; void rivet; void wrapDecal; type _V = V3;
+/** the settlement's stores: an open timber crate with steel corners, heaped with goods (logs, an ore chunk, a can, a
+ *  plate, a bottle), a stencil and a tag */
+export function mStoreCrate(): THREE.Group {
+  const g = new THREE.Group(), wd = M.crate(1);
+  // floor, slatted sides with gaps, posts, steel corner brackets
+  put(g, mesh(rbox(1.0, 0.06, 0.7, 0.02), M.woodD()), [0, 0.03, 0]);
+  for (const [z, ry] of [[0.35, 0], [-0.35, 0]] as [number, number][]) for (let i = 0; i < 3; i++) put(g, mesh(rbox(1.0, 0.13, 0.045, 0.015), wd), [0, 0.12 + i * 0.16, z], [0, ry, 0]);
+  for (const x of [-0.5, 0.5]) for (let i = 0; i < 3; i++) put(g, mesh(rbox(0.045, 0.13, 0.7, 0.015), wd), [x, 0.12 + i * 0.16, 0]);
+  for (const x of [-0.5, 0.5]) for (const z of [-0.35, 0.35]) {
+    put(g, mesh(rbox(0.08, 0.5, 0.08, 0.015), M.woodD()), [x, 0.27, z]);
+    for (const y of [0.08, 0.46]) put(g, mesh(rbox(0.1, 0.07, 0.1, 0.012), M.galv()), [x, y, z]);
+  }
+  for (const z of [0.375, -0.375]) for (const x of [-0.3, 0.3]) for (const y of [0.12, 0.44]) rivet(g, [x, y, z], 0.014, [0, z > 0 ? 0 : PI, 0], M.galv());
+  decal(g, textDecal('store', 'STORES', { w: 256, h: 64, fg: '#2a2016', size: 0.62 }), 0.36, 0.09, [-0.1, 0.28, 0.3755]);
+  // the goods heaped inside
+  for (const [x, z, ry] of [[-0.15, -0.1, 0.1], [-0.12, 0.05, -0.05]]) put(g, mesh(bcyl(0.075, 0.08, 0.86, 0.01, 16), M.bark(0.5)), [x, 0.52, z], [0, ry, PI / 2]);
+  put(g, mesh(rockGeo(0.16, 7, { rough: 0.3 }), M.rockD()), [0.26, 0.58, -0.08]);
+  for (const [x, y, z] of [[0.3, 0.68, 0.0], [0.2, 0.66, 0.06]]) put(g, mesh(rockGeo(0.05, x * 9, { detail: 0 }), mat({ color: 0xe08a4a, metal: 1, rough: 0.3 })), [x, y, z]);
+  put(g, mesh(bcyl(0.1, 0.1, 0.22, 0.015, 24), M.paint(0x2a6ab0)), [0.24, 0.56, 0.18]);
+  put(g, mesh(cyl(0.098, 0.098, 0.012, 24), M.galv()), [0.24, 0.675, 0.18]);
+  put(g, mesh(rbox(0.36, 0.03, 0.24, 0.01), M.galv()), [0.02, 0.6, 0.18], [0.3, 0.3, 0.1]);
+  put(g, mesh(lathe([[0, 0], [0.06, 0], [0.065, 0.02], [0.065, 0.16], [0.03, 0.22], [0.025, 0.28], [0, 0.28]], 24), M.glass(0x6ad89a, 0.6)), [-0.34, 0.46, 0.14], [0.3, 0, -0.5]);
+  // a paper tag on string
+  put(g, mesh(rbox(0.12, 0.08, 0.008, 0.01), M.paper()), [0.52, 0.32, 0.3], [0, 0.6, 0.2]);
+  return pose(g, 0.6, 0.5);
+}

@@ -27,7 +27,7 @@ import { panel, frame, pkey, keyHint, section, status, kv, type Panel, type Fram
 import { setMxRes, mxRes, type HousingSpec, type Tone, type LampCol } from '../../ui/kit/machine';
 import { bitReady } from '../../ui/kit/bitfont';
 import { uiSfx } from '../../ui/kit/sound';
-import { ModelView } from '../../ui/kit/model3d';
+import { IconLive, StudioView } from '../../ui/icons8/studio';
 import { burst, Counter } from '../../ui/kit/juice';
 import { P } from '../../ui/kit/px';
 import { nodeModel } from './nodeModels';
@@ -53,7 +53,7 @@ const setLed = (e: HTMLElement, k: number, col?: string) => { e.style.setPropert
 /** the UI zoom: whole steps only, so Alagard stays on its pixel grid (1280 x 720 and 1920 x 1080: 1; 2560 x 1440: 2) */
 const uiZoom = () => (innerWidth >= 2400 && innerHeight >= 1300 ? 2 : 1);
 
-interface CardV { n: UnlockNode; el: HTMLDivElement; ib: HTMLDivElement; tx: HTMLDivElement; nm: HTMLSpanElement; sw: HTMLDivElement; chips: HTMLDivElement; bar: HTMLDivElement; lk: HTMLElement | null; tags: HTMLDivElement; view: ModelView; fr: Frame | null; st: NodeState; prog: number; sig: string }
+interface CardV { n: UnlockNode; el: HTMLDivElement; ib: HTMLDivElement; tx: HTMLDivElement; nm: HTMLSpanElement; sw: HTMLDivElement; chips: HTMLDivElement; bar: HTMLDivElement; lk: HTMLElement | null; tags: HTMLDivElement; view: IconLive; fr: Frame | null; st: NodeState; prog: number; sig: string }
 interface HeadV { id: string; el: HTMLDivElement; fr: Frame | null; ic: HTMLDivElement; tx: HTMLDivElement; hn: HTMLSpanElement; hc: HTMLSpanElement; bar: HTMLDivElement }
 interface WireV { e: Edge; g: SVGGElement; f: SVGPathElement; cls: string }
 
@@ -71,7 +71,7 @@ export class SkillTree {
   private mm!: HTMLDivElement; private mmCv!: HTMLCanvasElement; private mmCap!: HTMLSpanElement; private vk!: HTMLDivElement; private vkCap!: HTMLSpanElement;
   private hclip!: HTMLDivElement; private ro!: HTMLDivElement; private roIc!: HTMLDivElement; private roT!: HTMLSpanElement; private roB!: HTMLDivElement; private roSub!: HTMLSpanElement; private roS!: HTMLSpanElement; private roK!: HTMLDivElement; private roFor = '';
   private savedLv = false; private lvAuto = false; private mctx: CanvasRenderingContext2D | null = null;
-  private side!: Panel; private ds!: HTMLDivElement; private da!: HTMLDivElement; private heroView: ModelView | null = null; private sideFor = ''; private sideSig = '';
+  private side!: Panel; private ds!: HTMLDivElement; private da!: HTMLDivElement; private heroView: StudioView | null = null; private sideFor = ''; private sideSig = '';
   private foot!: HTMLDivElement;
   private cards = new Map<string, CardV>(); private heads = new Map<string, HeadV>(); private wires: WireV[] = [];
   private pan = { x: 0, y: 0 }; private panT = { x: 0, y: 0 }; private VW = 0; private VH = 0; private panSet = '';
@@ -206,7 +206,8 @@ export class SkillTree {
   private makeCard(n: UnlockNode): CardV {
     const el = div('rt8-card'); el.dataset.id = n.id;
     const ib = div('rt8-ib');
-    const view = new ModelView(() => nodeModel(n.model), { w: VIEW / 2, h: VIEW / 2, scale: 2, res: Math.min(4, 2 * (devicePixelRatio || 1) * this.Z), spin: 0, rock: 0.38, yaw0: 0.55 + (n.col % 3) * 0.25, hotSpin: 2.4, zoom: 1.22, ink: 1, pitch: 0.42, frames: 64, shadow: [2, 2, 0.35] });
+    // ICONS v8: the node's model as a studio still (PBR, the icon rig, thin ink) that turns while hovered
+    const view = new IconLive(() => nodeModel(n.model), { w: VIEW, h: VIEW, res: Math.min(4, (devicePixelRatio || 1) * this.Z), yaw: 0.55 + (n.col % 3) * 0.25, hotSpin: 2.4, pitch: 0.42, fill: 0.86 });
     ib.append(view.cv);
     const tx = div('rt8-tx'); const nm = t16(n.name, 'rt8-nm'); const sw = div('rt8-sw'); const chips = div('rt8-chips');
     tx.append(nm, sw, chips);
@@ -463,7 +464,7 @@ export class SkillTree {
     if (this.sideFor !== id || !this.heroView || this.heroView.cv.style.width !== (Math.floor((innerW - 24) / 2) * 2) + 'px') {
       this.heroView?.dispose();
       const vw = Math.floor((innerW - 24) / 2), vh = Math.floor((heroH - 16) / 2);
-      this.heroView = new ModelView(() => nodeModel(n.model), { w: vw, h: vh, scale: 2, res: Math.min(4, 2 * (devicePixelRatio || 1) * this.Z), spin: 0.45, hotSpin: 1.6, zoom: 1.1, pitch: 0.4, shadow: [3, 3, 0.4], frames: 64 });
+      this.heroView = new StudioView(() => nodeModel(n.model), { w: vw * 2, h: vh * 2, res: Math.min(3, (devicePixelRatio || 1) * this.Z), spin: 0.45, hotSpin: 1.6, pitch: 0.4, fill: 0.84, fps: 15 });
       const cv = this.heroView.cv; cv.style.left = '12px'; cv.style.top = '8px';
       cv.onpointermove = (e) => { this.heroView?.hot(true); this.heroView?.point(e.clientX, e.clientY); };
       cv.onpointerleave = () => this.heroView?.hot(false);

@@ -18,7 +18,8 @@ import { pxCanvas, shadowBlob } from '../ui/kit/mat';
 import { panel, type Panel } from '../ui/kit/panel';
 import { setMxRes, mxRes } from '../ui/kit/machine';
 import { Px, P, INK, cellBar, glassWell, hex } from '../ui/kit/px';
-import { ModelView, toon } from '../ui/kit/model3d';
+import { toon } from '../ui/kit/model3d';
+import { IconLive, StudioView } from '../ui/icons8/studio';
 import { floatIcon } from '../ui/kit/floatIcon';
 import { dockHotkey } from '../ui/hud7/dock';
 import { hudIcon } from '../ui/hud7/icons3d';
@@ -26,7 +27,7 @@ import { DOCK_MODELS } from '../ui/kit/models';
 import { tex } from '../ui/kit/tex3d';
 import { uiSfx } from '../ui/kit/sound';
 import { pop, shake, bounceEl, squash, onFrame, placeDust } from '../ui/kit/juice';
-import { glyphCanvas, portraitBuild, holdLights, bareBuild, hpRamp, cloneBody } from './art';
+import { glyphCanvas, portraitBuild, bareBuild, hpRamp, cloneBody } from './art';
 import { jobGlyph } from './cards';
 import { orderText, moraleWord, needLabels, KIND_WORD, STANCE_INFO, pct, tip } from './words';
 import { STATS } from '../robots/unit';
@@ -66,7 +67,7 @@ export class Foundry {
 
 export class TroopsScreen {
   el: HTMLDivElement | null = null;
-  private views: ModelView[] = [];
+  private views: { cv: HTMLCanvasElement; dispose(): void }[] = [];
   private detailT: Troop | null = null;
   private armArea: number | null = null;
   private drag: { t: Troop; ghost: HTMLCanvasElement; x: number; y: number; on: boolean; src: HTMLElement } | null = null;
@@ -229,8 +230,7 @@ export class TroopsScreen {
   }
   private member(t: Troop): HTMLDivElement {
     const m = div('trs-mem'); m.dataset.key = t.key;
-    let v: ModelView | null = null;
-    v = new ModelView(portraitBuild(t), { w: 30, h: 34, scale: 2, spin: 0, rock: 0.45, yaw0: 0.55, pitch: 0.28, zoom: 1.1, shadow: [2, 2, 0.35], anim: (root) => holdLights(root, v?.yaw ?? 0) });
+    const v = new IconLive(portraitBuild(t), { w: 60, h: 68, hotSpin: 1.6, yaw: 0.55, pitch: 0.28, fill: 0.86 }); // ICONS v8: studio still
     this.views.push(v);
     const hb = document.createElement('canvas'); hb.className = 'trs-mbar'; hb.width = 26; hb.height = 6; hb.style.width = '52px'; hb.style.height = '12px';
     m.append(pxCanvas(shadowBlob(22, 5, 0.45), 2, 'trs-mem-sh'), v.cv, hb);
@@ -300,8 +300,7 @@ export class TroopsScreen {
       D.info.append(e); return;
     }
     const s = this.book.stateOf(t);
-    let v: ModelView | null = null;
-    v = new ModelView(portraitBuild(t, { plinth: true }), { w: 120, h: 112, scale: 2, spin: 0.4, hotSpin: 1.8, pitch: 0.32, zoom: 1.0, shadow: [2, 2, 0.35], anim: (root) => holdLights(root, v?.yaw ?? 0) });
+    const v = new StudioView(portraitBuild(t, { plinth: true }), { w: 240, h: 224, spin: 0.4, hotSpin: 1.8, pitch: 0.32, fill: 0.88, fps: 12, idleFps: 10 }); // ICONS v8: studio turntable
     this.views.push(v);
     D.port.append(pxCanvas(shadowBlob(90, 12, 0.5), 2, 'trs-dport-sh'), v.cv);
     D.port.onpointerenter = () => v?.hot(true); D.port.onpointerleave = () => v?.hot(false); D.port.onpointermove = (e) => v?.point(e.clientX, e.clientY);
@@ -449,7 +448,7 @@ export class TroopsScreen {
       const b = fs[0];
       const now = div('trs-now');
       const cur = div('trs-cur');
-      let curKind = '', cv0: ModelView | null = null;
+      let curKind = '', cv0: StudioView | null = null;
       const bar = document.createElement('canvas'); bar.width = 120; bar.height = 9; bar.style.width = '240px'; bar.style.height = '18px'; bar.className = 'trs-pbar';
       const st = document.createElement('span'); st.className = 'k7-t16 trs-pst';
       now.append(cur, bar, st);
@@ -475,7 +474,7 @@ export class TroopsScreen {
       drawQ();
       const upd = () => {
         const kind = (b.recipe?.robot as string | undefined) ?? '';
-        if (kind !== curKind) { curKind = kind; if (cv0) { cv0.dispose(); this.views.splice(this.views.indexOf(cv0), 1); cv0 = null; } cur.innerHTML = ''; if (kind) { let v: ModelView | null = null; v = new ModelView(bareBuild(() => robotBody(kind)), { w: 64, h: 56, scale: 2, spin: 0.6, pitch: 0.35, zoom: 1.05, anim: (root) => holdLights(root, v?.yaw ?? 0) }); cv0 = v; this.views.push(v); cur.append(v.cv); } else cur.append(glyphCanvas('build', 'dim', 4)); }
+        if (kind !== curKind) { curKind = kind; if (cv0) { cv0.dispose(); this.views.splice(this.views.indexOf(cv0), 1); cv0 = null; } cur.innerHTML = ''; if (kind) { const v = new StudioView(bareBuild(() => robotBody(kind)), { w: 128, h: 112, spin: 0.6, pitch: 0.35, fill: 0.86, fps: 12, idleFps: 10 }); cv0 = v; this.views.push(v); cur.append(v.cv); } else cur.append(glyphCanvas('build', 'dim', 4)); }
         const pb = new Px(120, 9); cellBar(pb, 1, 1, 118, 7, b.running ? b.prog ?? 0 : 0, P.glowAmber, performance.now() / 1000); pb.canvas(bar);
         const q0 = this.foundry.queue(b);
         st.textContent = `${kind ? `BUILDING: ${String(b.recipe?.name ?? kind).toUpperCase()} · ${Math.round((b.running ? b.prog ?? 0 : 0) * 100)}%` : 'IDLE: QUEUE A ROBOT'} · ${String(b.status ?? '').toUpperCase()}${b.note ? ' · ' + String(b.note).toUpperCase() : ''} · QUEUE ${q0.length}/${QMAX}`;
@@ -498,17 +497,17 @@ export class TroopsScreen {
     col.append(lpn.el);
   }
   private robotStill(kind: string, w: number): HTMLCanvasElement {
-    const v = new ModelView(bareBuild(() => robotBody(kind)), { w, h: w, scale: 2, spin: 0, rock: 0.2, pitch: 0.35, zoom: 1.1 });
+    const v = new IconLive(bareBuild(() => robotBody(kind)), { w: w * 2, h: w * 2, hotSpin: 1.2, pitch: 0.35, fill: 0.84 }); // ICONS v8: studio still
     this.views.push(v); return v.cv;
   }
   private robotOpt(b: any, r: any, after: () => void): HTMLElement {
     const kind = r.robot as string;
     const wrap = div('trs-opt');
     let fi: ReturnType<typeof floatIcon> | null = null;
-    fi = floatIcon({ build: bareBuild(() => robotBody(kind)), name: String(r.name ?? kind).toUpperCase().slice(0, 9), size: [44, 40], scale: 2, nameSize: 16, sound: '', view: { pitch: 0.35, spin: 0, yaw0: 0.6, zoom: 1.05, anim: (root) => holdLights(root, (fi?.view as { yaw?: number } | null)?.yaw ?? 0) },
+    fi = floatIcon({ live: new IconLive(bareBuild(() => robotBody(kind)), { w: 88, h: 80, hotSpin: 1.6, yaw: 0.6, pitch: 0.35, fill: 0.86 }), name: String(r.name ?? kind).toUpperCase().slice(0, 9), size: [44, 40], scale: 2, nameSize: 16, sound: '',
       onClick: () => { if (b && this.foundry.add(b, r.id)) { uiSfx('confirm', 0.5); pop(wrap, 0.5); after(); } else { uiSfx('error', 0.5); shake(wrap, 5); } } });
     wrap.append(fi.el);
-    if (fi.view instanceof ModelView) this.views.push(fi.view);
+    if (fi.view && 'dispose' in fi.view) this.views.push(fi.view as { cv: HTMLCanvasElement; dispose(): void });
     const tm = document.createElement('div'); tm.className = 'k7-t16 trs-dimt'; tm.textContent = `${r.t ?? '?'} S TO BUILD`; wrap.append(tm);
     wrap.append(this.bill(r.in ?? {}));
     const st = (STATS as Record<string, { name: string; hp: number; speed: number; weapon: { dmg: number; range: number } }>)[kind];
@@ -521,7 +520,7 @@ export class TroopsScreen {
     const wrap = div('trs-opt');
     const hive = this.g.veyr;
     let fi: ReturnType<typeof floatIcon> | null = null;
-    fi = floatIcon({ build: bareBuild(() => speciesBody(this.g, sp)), name: String(sp.name ?? 'DESIGN').toUpperCase().slice(0, 9), size: [44, 40], scale: 2, nameSize: 16, sound: '', view: { pitch: 0.3, spin: 0, yaw0: 0.7, zoom: 1.05, anim: (root) => holdLights(root, (fi?.view as { yaw?: number } | null)?.yaw ?? 0) },
+    fi = floatIcon({ live: new IconLive(bareBuild(() => speciesBody(this.g, sp)), { w: 88, h: 80, hotSpin: 1.6, yaw: 0.7, pitch: 0.3, fill: 0.86 }), name: String(sp.name ?? 'DESIGN').toUpperCase().slice(0, 9), size: [44, 40], scale: 2, nameSize: 16, sound: '',
       onClick: () => {
         const why = hive?.whyPrint?.(i);
         if (why) { uiSfx('error', 0.5); shake(wrap, 5); return; }
@@ -529,7 +528,7 @@ export class TroopsScreen {
         if (c) { uiSfx('confirm', 0.55); pop(wrap, 0.6); } else { uiSfx('error', 0.5); shake(wrap, 5); }
       } });
     wrap.append(fi.el);
-    if (fi.view instanceof ModelView) this.views.push(fi.view);
+    if (fi.view && 'dispose' in fi.view) this.views.push(fi.view as { cv: HTMLCanvasElement; dispose(): void });
     let cost: Record<string, number> = {}; try { cost = hive?.printCost?.(sp) ?? {}; } catch { /* */ }
     let rn = 'WORKER'; try { rn = String(workerProfile(sp.design).roleName ?? rn); } catch { /* no profile */ } const role = document.createElement('div'); role.className = 'k7-t16 trs-dimt'; role.textContent = rn.toUpperCase(); wrap.append(role);
     wrap.append(this.bill(cost));

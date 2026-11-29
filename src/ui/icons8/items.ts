@@ -10,6 +10,9 @@ import { iconMesher } from '../../world/resources3d/piles';
 import { colorTex, emitTex, hasMat } from '../../world/resources3d/paint';
 import { keyCode } from '../../world/resources3d/mats';
 import { colorOf, cFlags, F_EMIT, F_GLOSS, F_METAL, F_GLASS } from '../../world/resources3d/codes';
+import { setItemPicture } from '../../factory/items';
+import { bake } from './studio';
+import { freeModel } from './kit';
 
 const mats = new Map<string, THREE.Material>();
 function itemMat(k: string): THREE.Material {
@@ -38,3 +41,35 @@ export function itemModel(id: string): THREE.Object3D | null {
   return g;
 }
 export const ITEM_IDS = Object.keys(FORMS);
+
+// ------------------------------------------------------------------ the game's itemIcon through the studio
+
+const dprI = () => Math.max(1, Math.min(3, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
+const masters = new Map<string, string>(), pics = new Map<string, string>();
+/** the item's picture as a PNG data URL, m x m device px (cached) */
+function master(id: string, m: number): string | null {
+  const k = id + '|' + m; let u = masters.get(k); if (u !== undefined) return u || null;
+  const root = itemModel(id); if (!root) { masters.set(k, ''); return null; }
+  try { u = bake(root, m, m).toDataURL('image/png'); } catch { u = ''; }
+  freeModel(root); masters.set(k, u); return u || null;
+}
+const pow2 = (v: number) => Math.min(256, Math.max(32, 2 ** Math.ceil(Math.log2(Math.max(1, v)))));
+/** an <img>-ready URL whose natural size is `natural` css px but whose pixels are the device's (an SVG holding a
+ *  studio PNG at the next power of two), so callers that size by the natural size, and canvases, keep working */
+export function itemPictureURL(id: string, natural: number): string | null {
+  if (!FORMS[id]) return null;
+  const m = pow2(natural * dprI()), k = id + '|' + natural + '|' + m;
+  let u = pics.get(k); if (u) return u;
+  const png = master(id, m); if (!png) return null;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${natural}" height="${natural}" viewBox="0 0 ${m} ${m}"><image width="${m}" height="${m}" xlink:href="${png}" href="${png}"/></svg>`;
+  u = 'data:image/svg+xml;base64,' + btoa(svg); pics.set(k, u);
+  return u;
+}
+setItemPicture(itemPictureURL);
+// the two common sizes are baked in idle time after boot (a stores window full of items opens without a stall)
+setTimeout(() => {
+  const ric = (globalThis as unknown as { requestIdleCallback?: (f: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number }).requestIdleCallback;
+  const todo: [string, number][] = []; for (const id of Object.keys(FORMS)) for (const n of [32, 64]) todo.push([id, pow2(n * dprI())]);
+  const step = (d?: { timeRemaining(): number }) => { do { const [id, m] = todo.shift()!; master(id, m); } while (todo.length && d && d.timeRemaining() > 10); if (todo.length) { if (ric) ric(step, { timeout: 3000 }); else setTimeout(step, 80); } };
+  if (ric) ric(step, { timeout: 3000 }); else setTimeout(step, 80);
+}, 15000);

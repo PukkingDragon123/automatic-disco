@@ -291,8 +291,10 @@ export class MapScreen {
   }
   private draw() {
     const g = this.g, R = g.region!, cv = this.cv, W = Math.max(64, cv.clientWidth), H = Math.max(64, cv.clientHeight);
-    if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
-    const c = this.c; c.imageSmoothingEnabled = false;
+    // ICONS v8: the canvas at device resolution (drawn in css px through a transform), so the marks' studio renders stay sharp
+    const dr = Math.max(1, Math.min(3, (devicePixelRatio || 1) * hudZoom()));
+    if (cv.width !== Math.round(W * dr) || cv.height !== Math.round(H * dr)) { cv.width = Math.round(W * dr); cv.height = Math.round(H * dr); }
+    const c = this.c; c.setTransform(dr, 0, 0, dr, 0, 0); c.imageSmoothingEnabled = false;
     // beyond the survey: dark slate drafting film with a faint grid and grain
     if (!this.voidPat) { const v = new Px(32, 32); for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) v.set(x, y, x === 0 || y === 0 ? 0x1d2432 : ((x * 7 + y * 13) % 17 === 0) ? 0x1a202c : 0x12161e); this.voidPat = c.createPattern(v.canvas(), 'repeat'); }
     c.save(); c.scale(2, 2); c.fillStyle = this.voidPat!; c.fillRect(0, 0, W / 2, H / 2); c.restore();
@@ -309,10 +311,10 @@ export class MapScreen {
     const seen = (x: number, z: number) => !g.vision?.seen || !this.layers.fog || g.vision.seen[Math.max(0, Math.min(R.N - 1, Math.floor(z))) * R.N + Math.max(0, Math.min(R.N - 1, Math.floor(x)))] > 0;
     const glyph = (kind: MarkKind, x: number, y: number, key: string, name: string, big = false) => {
       // the mark rendered from its 3D model at the map's own resolution (bigger while hot)
-      const hot = this.hot === key, sz = hot || big ? 36 : 26, cvg = hudIconBitmap(kind, sz);
+      const hot = this.hot === key, sz = hot || big ? 36 : 26, cvg = hudIconBitmap(kind, Math.round(sz * dr));
       const bob = hot ? Math.round(Math.sin(this.t * 6) * 2) - 4 : 0;
       c.fillStyle = 'rgba(5,6,8,0.45)'; c.fillRect(x - Math.round(sz * 0.3), y + Math.round(sz * 0.4), Math.round(sz * 0.6), 3);
-      if (cvg) c.drawImage(cvg, x - Math.round(sz / 2), y - Math.round(sz / 2) + bob, sz, sz);
+      if (cvg) { c.imageSmoothingEnabled = true; c.drawImage(cvg, x - Math.round(sz / 2), y - Math.round(sz / 2) + bob, sz, sz); c.imageSmoothingEnabled = false; }
       marks.push({ x, y, r: Math.max(10, sz * 0.5), name, key });
     };
     if (this.layers.marks) for (const m of this.base!.marks) { if (m.kind === 'peak' || !seen(m.x, m.z)) continue; const [x, y] = P2(m.x, m.z); glyph(m.kind, x, y, m.key, m.name); }
@@ -328,7 +330,7 @@ export class MapScreen {
     // the pod's sonar ring
     if (col?.pod) { const [x, y] = P2(col.pod.x, col.pod.z), k = (this.t % 2) / 2; c.strokeStyle = `rgba(255,240,200,${0.6 * (1 - k)})`; c.lineWidth = 2; c.beginPath(); c.arc(x, y, 10 + k * 50, 0, Math.PI * 2); c.stroke(); }
     // the compass rose and the scale bar
-    const cr = hudIconBitmap('compass', 64); if (cr) c.drawImage(cr, W - 84, H - 84, 64, 64);
+    const cr = hudIconBitmap('compass', Math.round(64 * dr)); if (cr) { c.imageSmoothingEnabled = true; c.drawImage(cr, W - 84, H - 84, 64, 64); c.imageSmoothingEnabled = false; }
     const bar = 16 * 2 * zs; c.fillStyle = hex(INK); c.fillRect(20, H - 30, bar + 4, 10); c.fillStyle = hex(P.bone[5]); c.fillRect(22, H - 28, bar / 2, 6); c.fillStyle = hex(P.steel[2]); c.fillRect(22 + bar / 2, H - 28, bar / 2, 6);
     // hover: the nearest mark grows, its name floats over it
     let best: (typeof marks)[0] | null = null, bd = 1e9;
