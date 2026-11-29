@@ -14,7 +14,6 @@ import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const V3 = THREE.Vector3;
-const NONE: never[] = [];
 const _v = new V3(), _w = new V3(), _q = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _m4 = new THREE.Matrix4();
 
 // ================================================================ puffy geometry
@@ -79,6 +78,8 @@ function pushOut(c: Col, x: Float32Array, i: number, m: number): boolean {
     x[i] = c.p.x + _w.x * R; x[i + 1] = c.p.y + _w.y * R; x[i + 2] = c.p.z + _w.z * R;
     return true;
   }
+  // a cheap bounding-sphere reject first (half.x + half.y + half.z bounds the box's half diagonal)
+  { const dx = px - c.p.x, dy = py - c.p.y, dz = pz - c.p.z, hr = c.half.x + c.half.y + c.half.z + m; if (dx * dx + dy * dy + dz * dz > hr * hr) return false; }
   _qi.copy(c.q).invert();
   _v.set(px - c.p.x, py - c.p.y, pz - c.p.z).applyQuaternion(_qi);
   const hx = c.half.x + m, hy = c.half.y + m, hz = c.half.z + m;
@@ -334,7 +335,8 @@ export class PodPhysics {
   }
   all(): PSet[] { return [...this.bodies, ...this.softs, ...this.cloths, ...this.ropes]; }
   /** scratch reused by every sub-step (no garbage per step) */
-  private colsBuf: Col[] = []; private solidsBuf: Cluster[] = []; private tmpCol: Col = { kind: 'box', p: new V3(), r: 0, half: new V3(), q: new THREE.Quaternion(), v: new V3() };
+  private colsBuf: Col[] = []; private solidsBuf: Cluster[] = []; private colsNear: Col[] = []; private solidsNear: Cluster[] = [];
+  private bcQ = new THREE.Quaternion(); private bcCol: Col = { kind: 'box', p: new V3(), r: 0, half: new V3(), q: new THREE.Quaternion(), v: new V3() }; private tmpCol: Col = { kind: 'box', p: new V3(), r: 0, half: new V3(), q: new THREE.Quaternion(), v: new V3() };
   /** a shove from a point: wakes what is near and throws it away from p (and up), strength in m/s at the centre */
   impulse(p: THREE.Vector3, r: number, k: number, up = 0.6) {
     const d = new V3();
@@ -401,8 +403,16 @@ export class PodPhysics {
     }
   }
   /** the deck, the cabin wall and every collider */
-  private contacts(s: PSet, cols: Col[]) {
-    const x = s.x, p = s.p, r = s.r, Rw = this.R - 0.04 - r, solids = s instanceof Cluster ? NONE : this.solidsBuf;
+  private contacts(s: PSet, allCols: Col[]) {
+    const x = s.x, p = s.p, r = s.r, Rw = this.R - 0.04 - r;
+    // broad phase: only the colliders and bodies that reach the set's box this pass
+    let x0 = 1e9, y0 = 1e9, z0 = 1e9, x1 = -1e9, y1 = -1e9, z1 = -1e9;
+    for (let i = 0; i < s.n * 3; i += 3) { const a = x[i], b = x[i + 1], c = x[i + 2]; if (a < x0) x0 = a; if (a > x1) x1 = a; if (b < y0) y0 = b; if (b > y1) y1 = b; if (c < z0) z0 = c; if (c > z1) z1 = c; }
+    const reach = (px: number, py: number, pz: number, rr: number) => px > x0 - rr && px < x1 + rr && py > y0 - rr && py < y1 + rr && pz > z0 - rr && pz < z1 + rr;
+    const cols = this.colsNear; cols.length = 0;
+    for (const c of allCols) if (reach(c.p.x, c.p.y, c.p.z, (c.kind === 'sphere' ? c.r : c.half.x + c.half.y + c.half.z) + r + 0.01)) cols.push(c);
+    const solids = this.solidsNear; solids.length = 0;
+    if (!(s instanceof Cluster)) for (const b of this.solidsBuf) if (reach(b.c.x, b.c.y, b.c.z, b.rad + r + 0.02)) solids.push(b);
     for (let i = 0; i < s.n; i++) {
       if (s.w[i] === 0) continue;
       const k = i * 3;
@@ -424,14 +434,14 @@ export class PodPhysics {
   }
   /** rigid bodies against each other: each one's particles pushed out of the other's box, the push shared by mass */
   private bodyContacts() {
-    const B = this.bodies, qa = new THREE.Quaternion();
+    const B = this.bodies, qa = this.bcQ;
     for (let a = 0; a < B.length; a++) for (let b = 0; b < B.length; b++) {
       if (a === b) continue;
       const A = B[a], C = B[b];
       if (!A.collideBodies || !C.collideBodies || (!A.awake && !C.awake)) continue;
       if (A.c.distanceTo(C.c) > A.rad + C.rad) continue;
       qa.copy(C.q).multiply(C.bq0);
-      const col: Col = { kind: 'box', p: C.c, r: 0, half: C.half, q: qa, v: new V3() };
+      const col = this.bcCol; col.p = C.c; col.half = C.half; col.q = qa;
       const wa = 1 / A.mass, wc = 1 / C.mass, f = wa / (wa + wc);
       for (let i = 0; i < A.n; i++) {
         const k = i * 3, ox = A.x[k], oy = A.x[k + 1], oz = A.x[k + 2];

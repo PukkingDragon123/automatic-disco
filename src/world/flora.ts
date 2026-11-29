@@ -631,8 +631,13 @@ export class Flora {
   setFocus(x: number, y: number, z: number) { (this.U.uFocus.value as THREE.Vector3).set(x, y, z); this.focusT = this.lastT; }
   /** switch the cutaway on or off (e.g. off in cinematics) */
   setCutaway(on: boolean) { this.cutOn = on; }
+  private cutOver: { x: number; y: number; z: number; r0: number; r1: number } | null = null;
+  /** hold the cutaway on a point with these radii (focus, toward the camera) until called with null: the pod
+   *  interior clears the growth over and round the open cabin with it */
+  setCutOverride(o: { x: number; y: number; z: number; r0: number; r1: number } | null) { this.cutOver = o; if (o) { (this.U.uFocus.value as THREE.Vector3).set(o.x, o.y, o.z); (this.U.uCut.value as THREE.Vector4).set(1, o.r0, o.r1, 0); } }
   private updateCut(cp: THREE.Vector3, e: ArrayLike<number>, t: number) {
     const f = this.U.uFocus.value as THREE.Vector3, c = this.U.uCut.value as THREE.Vector4;
+    if (this.cutOver) { const o = this.cutOver; f.set(o.x, o.y, o.z); c.set(1, o.r0, o.r1, 0); return; }
     if (t - this.focusT > 0.5) {
       // the centre of the view on the ground
       const dx = -e[8], dy = -e[9], dz = -e[10], R = this.region;

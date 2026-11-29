@@ -460,6 +460,10 @@ export class PodInterior implements Screen {
     // the zoom runs on the wall clock (a slow frame never stretches it)
     this.k = Math.min(1, Math.max(0, this.k + this.dir * Math.max(dt, real) / 1.25));
     if (this.k !== k0 || this.k < 1) this.pose(this.k);
+    // the growth over and round the open cabin is cut away while the camera is in (the game's own flora update is
+    // paused under this screen, so the cut is set here every frame)
+    { const fl = anyG(this.g).world?.flora as { setCutOverride?(o: { x: number; y: number; z: number; r0: number; r1: number } | null): void } | undefined, pod = this.stage.pod;
+      fl?.setCutOverride?.(this.k > 0.02 && this.dir >= 0 ? { x: pod.x, y: pod.y + FLOOR_Y - 1.4, z: pod.z, r0: HULL_R + 1.6, r1: HULL_R + 2.4 } : null); }
     if (this.dir < 0 && this.k <= 0) { this.dir = 0; this.onLeave(); return; }
     if (this.dir >= 0) this.clipWalk();
     this.colliders(dt);
@@ -492,6 +496,7 @@ export class PodInterior implements Screen {
   resize() { this.cam.aspect = innerWidth / innerHeight; this.cam.updateProjectionMatrix(); }
   dispose() {
     if (PodInterior.current === this) PodInterior.current = null;
+    (anyG(this.g).world?.flora as { setCutOverride?(o: null): void } | undefined)?.setCutOverride?.(null);
     this.engine.post.focus.k = 0;
     for (const q of this.clipped) { q.m.clippingPlanes = q.was; q.m.needsUpdate = true; }
     for (const o of this.hidden) o.visible = true;

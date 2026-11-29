@@ -13,7 +13,7 @@
   --chit: url(/ui/craft/chit.png); --chit-on: url(/ui/craft/chit-on.png); --tag: url(/ui/craft/tag.png); --tag-am: url(/ui/craft/tag-am.png);
   --drawer: url(/ui/craft/drawer.png); --plate: url(/ui/craft/plate.png); --tab-steel: url(/ui/craft/tab-steel.png); --tab-steel-on: url(/ui/craft/tab-steel-on.png);
   --blue: url(/ui/craft/blue.png); --blue-hi: url(/ui/craft/blue-hi.png); --blue-sel: url(/ui/craft/blue-sel.png); --blue-lock: url(/ui/craft/blue-lock.png); --blue-sheet: url(/ui/craft/blue-sheet.png);
-  --enamel: url(/ui/craft/enamel.png); --enamel-on: url(/ui/craft/enamel-on.png); --cork: url(/ui/craft/cork.png); --badge: url(/ui/craft/badge.png); --felt: url(/ui/craft/felt.png);
+  --enamel: url(/ui/craft/enamel.png); --enamel-on: url(/ui/craft/enamel-on.png); --badge: url(/ui/craft/badge.png);
 }
 .cr, .cr * { box-sizing: border-box; }
 .cr { image-rendering: pixelated; color: var(--ink); font: 22px/26px 'Body', monospace; }
