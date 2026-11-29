@@ -11,7 +11,7 @@
 import { bitReady } from '../ui/kit/bitfont';
 import { uiSfx } from '../ui/kit/sound';
 import { iconCanvas } from '../research/ui/icons';
-import { portrait } from './portrait';
+import { portrait, portraitHi } from './portrait';
 import { hudIconBitmap, hudIcon, ICON3D_ALIAS } from '../ui/hud7/icons3d';
 import { PEOPLE } from './social';
 import { pkey, type PKey } from '../ui/kit/panel';
@@ -29,6 +29,7 @@ const CSS = `
 .sub7 .s8-box { position: relative; display: grid; grid-template-columns: ${FACE}px 1fr; column-gap: 16px; padding: 14px 18px 14px 16px; min-height: ${FACE + 28}px; box-sizing: border-box; cursor: pointer; }
 .sub7 .s8-face { position: relative; width: ${FACE}px; height: ${FACE}px; overflow: hidden; align-self: start; background: radial-gradient(ellipse 70% 70% at 40% 35%, #2a3440, #0a0d12 75%); }
 .sub7 .s8-face canvas { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); image-rendering: pixelated; display: block; }
+.sub7 .s8-face canvas.s8-hi { image-rendering: auto; }
 .sub7 .s8-col { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .sub7 .s8-head { display: flex; align-items: baseline; gap: 10px; }
 .sub7 .s8-name { font-size: 16px; }
@@ -143,9 +144,10 @@ export class Subs {
   private paintWho() {
     const id = this.cur?.who ?? null;
     const p = id ? PEOPLE[id] : null;
-    const face = id ? portrait(id) : null;
+    const hi = id ? portraitHi(id, FACE) : null, face = !hi && id ? portrait(id) : null;
     this.faceW.replaceChildren();
-    if (face) {
+    if (hi) { hi.classList.add('s8-hi'); this.faceW.append(hi); }
+    else if (face) {
       const cv = document.createElement('canvas'); cv.width = face.width; cv.height = face.height; cv.getContext('2d')!.drawImage(face, 0, 0);
       cv.style.width = face.width * 3 + 'px'; cv.style.height = face.height * 3 + 'px'; this.faceW.append(cv);
     } else this.faceW.append(hudIcon(id ? 'worker' : 'pod', 72));

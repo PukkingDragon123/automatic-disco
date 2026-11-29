@@ -87,7 +87,9 @@ export class Corner {
       const val = new Counter(vw, { size: 16, sound: false });
       const unit = document.createElement('span'); unit.className = 'k8-unit'; unit.textContent = TILE[k][2]; vw.append(unit);
       const delta = document.createElement('span'); delta.className = 'k8-cap c8-dl'; delta.textContent = '';
-      t.append(ic, lab, arrow, vw, delta);
+      // a thin lit gauge along the well's floor: how full (battery, tank, larder, hull, morale)
+      const bar = document.createElement('i'); bar.className = 'c8-bar'; if (k === 'crew') bar.style.display = 'none';
+      t.append(ic, lab, arrow, vw, delta, bar);
       grid.append(t);
       const tile: Tile = { k, el: t, ic, val, unit, arrow, delta, lvl: 'ok', icKey: '' };
       this.tiles.set(k, tile);
@@ -151,8 +153,9 @@ export class Corner {
   }
   private rate(k: string, mul: number) { const r = this.trends[k]?.perMin() ?? 0; return `${r >= 0 ? '+' : ''}${(r * mul).toFixed(Math.abs(r * mul) < 10 ? 1 : 0)}`; }
   // ------------------------------------------------------------------ live
-  private setTile(k: VitalK, value: number, o: { lvl?: string; dir?: number; good?: boolean; delta?: string; icon?: string; fmt?: (n: number) => string }) {
+  private setTile(k: VitalK, value: number, o: { lvl?: string; dir?: number; good?: boolean; delta?: string; icon?: string; fmt?: (n: number) => string; fill?: number }) {
     const t = this.tiles.get(k)!;
+    if (o.fill !== undefined) t.el.style.setProperty('--k', String(clamp01(o.fill)));
     t.val.set(Math.round(value));
     const lvl = o.lvl ?? 'ok';
     if (lvl !== t.lvl) {
@@ -195,16 +198,16 @@ export class Corner {
     const dir = (r: number, eps: number) => (r > eps ? 1 : r < -eps ? -1 : 0);
     const L = v.levels, tm = (v.timers ?? {}) as Record<string, number | null | undefined>;
     const net = v.gen - v.draw;
-    this.setTile('power', v.battery, { lvl: L.power, dir: dir(net, 0.05), good: net >= 0, delta: tm.power != null ? mmss(tm.power) : `${net >= 0 ? '+' : ''}${net.toFixed(1)} kW`, icon: `battery#${Math.round(clamp01(v.battery / v.batteryCap) * 5)}|${L.power}|${L.power === 'crit' && Math.floor(this.t * 3) % 2 === 0}` });
+    this.setTile('power', v.battery, { fill: v.battery / v.batteryCap, lvl: L.power, dir: dir(net, 0.05), good: net >= 0, delta: tm.power != null ? mmss(tm.power) : `${net >= 0 ? '+' : ''}${net.toFixed(1)} kW`, icon: `battery#${Math.round(clamp01(v.battery / v.batteryCap) * 5)}|${L.power}|${L.power === 'crit' && Math.floor(this.t * 3) % 2 === 0}` });
     const o2r = this.trends.oxygen.perMin();
     const perMin = (r: number) => (Math.abs(r) < 0.05 ? 'steady' : `${r >= 0 ? '+' : ''}${r.toFixed(1)}/min`);
-    this.setTile('oxygen', v.o2, { lvl: L.oxygen, dir: dir(o2r, 0.05), good: o2r >= 0, delta: tm.oxygen != null ? mmss(tm.oxygen) : perMin(o2r), icon: `o2#${Math.round(clamp01(v.o2 / 100) * 12)}|${L.oxygen}` });
+    this.setTile('oxygen', v.o2, { fill: v.o2 / 100, lvl: L.oxygen, dir: dir(o2r, 0.05), good: o2r >= 0, delta: tm.oxygen != null ? mmss(tm.oxygen) : perMin(o2r), icon: `o2#${Math.round(clamp01(v.o2 / 100) * 12)}|${L.oxygen}` });
     const fr = this.trends.food.perMin();
-    this.setTile('food', ok(v.food) ? Math.floor(v.food) : 0, { lvl: L.food, dir: dir(fr, 0.05), good: fr >= 0, delta: tm.food != null ? mmss(tm.food) : perMin(fr) });
+    this.setTile('food', ok(v.food) ? Math.floor(v.food) : 0, { fill: ok(v.food) ? v.food / 40 : 0, lvl: L.food, dir: dir(fr, 0.05), good: fr >= 0, delta: tm.food != null ? mmss(tm.food) : perMin(fr) });
     const hr2 = this.trends.hull.perMin() * 100;
-    this.setTile('hull', ok(v.integrity) ? clamp01(v.integrity) * 100 : 0, { lvl: L.integrity, dir: dir(hr2, 0.05), good: hr2 >= 0, delta: Math.abs(hr2) < 0.05 ? 'steady' : `${hr2 >= 0 ? '+' : ''}${hr2.toFixed(1)}/min` });
+    this.setTile('hull', ok(v.integrity) ? clamp01(v.integrity) * 100 : 0, { fill: ok(v.integrity) ? v.integrity : 0, lvl: L.integrity, dir: dir(hr2, 0.05), good: hr2 >= 0, delta: Math.abs(hr2) < 0.05 ? 'steady' : `${hr2 >= 0 ? '+' : ''}${hr2.toFixed(1)}/min` });
     const mr = this.trends.morale.perMin();
-    this.setTile('morale', ok(v.morale) ? v.morale : 0, { lvl: L.morale, dir: dir(mr, 0.05), good: mr >= 0, delta: Math.abs(mr) < 0.05 ? 'steady' : `${mr >= 0 ? '+' : ''}${mr.toFixed(1)}/min` });
+    this.setTile('morale', ok(v.morale) ? v.morale : 0, { fill: ok(v.morale) ? v.morale / 100 : 0, lvl: L.morale, dir: dir(mr, 0.05), good: mr >= 0, delta: Math.abs(mr) < 0.05 ? 'steady' : `${mr >= 0 ? '+' : ''}${mr.toFixed(1)}/min` });
     const crew = (c.teammates ?? []).filter((x: { alive: boolean }) => x.alive).length, wk = c.workers?.().length ?? 0;
     this.setTile('crew', crew + wk, { lvl: L.health === 'ok' ? 'ok' : L.health, dir: 0, delta: `${Math.round(clamp01(v.health) * 100)}% fit` });
     // the most urgent line, and the hood lamps
@@ -285,6 +288,10 @@ body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 .c8-tile .c8-arw { grid-column: 3; grid-row: 1; justify-self: end; }
 .c8-tile .c8-val { grid-column: 2; grid-row: 2; display: inline-flex; align-items: baseline; color: var(--k8-val); }
 .c8-tile .c8-dl { grid-column: 3; grid-row: 2; justify-self: end; }
+.c8-tile .c8-bar { position: absolute; left: 36px; right: 8px; bottom: 2px; height: 3px; background: #07090b; box-shadow: 0 1px 0 rgba(150,160,150,.18); pointer-events: none; }
+.c8-tile .c8-bar::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--k, 0) * 100%); background: linear-gradient(180deg, #ffe7a0, var(--c8c, #e8a83a) 60%); box-shadow: 0 0 4px var(--c8c, #e8a83a); transition: width .6s ease-out; }
+.c8-tile[data-v=power] { --c8c: #ffb02a; } .c8-tile[data-v=oxygen] { --c8c: #40d8f0; } .c8-tile[data-v=food] { --c8c: #9ce070; } .c8-tile[data-v=hull] { --c8c: #c8d0d8; } .c8-tile[data-v=morale] { --c8c: #f080c8; }
+.c8-tile.crit { --c8c: #ff4a2a; } .c8-tile.warn { --c8c: #ffb02a; }
 .c8-tile.warn { animation: k8-warnth 1.6s ease-in-out infinite; }
 .c8-tile.warn .c8-val { color: var(--k8-warn); }
 .c8-tile.crit { animation: k8-throb .8s ease-in-out infinite; }

@@ -63,7 +63,7 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
   const add = (m: THREE.Object3D, lx: number, lz: number, ly = 0) => { m.position.set(lx, L(lx, lz) + ly, lz); root.add(m); m.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return m; };
   const put = (m: THREE.Object3D) => { root.add(m); m.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } }); return m; };
   const at = (lx: number, ly: number, lz: number) => new V(lx, L(lx, lz) + ly, lz);
-  const rope = M('zw_rope'), bark = M('q_bark'), poleWood = M('q_pole_wood'), rust = M('metal_rusty'), sheet = M('metal_sheet', { side: THREE.DoubleSide });
+  const rope = M('zw_rope'), bark = M('q_bark'), poleWood = M('q_bark'), rust = M('metal_rusty'), sheet = M('metal_sheet', { side: THREE.DoubleSide });
   // ---- the trampled floor: an irregular patch of beaten dirt, a darker ash-scattered ring round the fire
   {
     const n = 40, sh = new THREE.Shape();
@@ -97,13 +97,13 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
     for (let k = 0; k < 4; k++) { const a = 0.35 + k * 0.42, s = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.008, R + 0.008, 0.7, 4, 1, true, a, 0.12), M('hd_rust')); s.position.y = 0.05; shell.add(s); }
     // frames (rings) and stringers inside
     for (const y of [-1.4, -0.5, 0.4, 1.25]) { const fg = new THREE.TorusGeometry(R - 0.1, 0.045, 5, 30, arc); fg.rotateX(-Math.PI / 2); fg.rotateY(a0 - Math.PI / 2); const fr = new THREE.Mesh(fg, rust); fr.position.y = y; shell.add(fr); }
-    for (let k = 0; k < 7; k++) { const a = a0 + 0.2 + (k / 6) * (arc - 0.4), st = new THREE.Mesh(new THREE.BoxGeometry(0.05, LEN - 0.4, 0.09), M('metal_dark')); st.position.set(Math.sin(a) * (R - 0.14), -0.15, Math.cos(a) * (R - 0.14)); st.rotation.y = a; shell.add(st); }
+    for (let k = 0; k < 7; k++) { const a = a0 + 0.2 + (k / 6) * (arc - 0.4), st = new THREE.Mesh(new THREE.BoxGeometry(0.05, LEN - 0.4, 0.09), rust); st.position.set(Math.sin(a) * (R - 0.14), -0.15, Math.cos(a) * (R - 0.14)); st.rotation.y = a; shell.add(st); }
     // rivet rows along the band edges and the frames (one merged geometry)
     { const geos: THREE.BufferGeometry[] = [];
       for (const y of [0.39, 1.01, -0.5, 0.4]) for (let k = 0; k < 26; k++) { const a = 0.27 + (k / 25) * 1.7, s = new THREE.SphereGeometry(0.018, 5, 3, 0, TAU, 0, Math.PI / 2); s.rotateX(Math.PI / 2); s.rotateY(a); s.translate(Math.sin(a) * (R + 0.004), y, Math.cos(a) * (R + 0.004)); geos.push(s); }
       import('three/examples/jsm/utils/BufferGeometryUtils.js').then(({ mergeGeometries }) => { const g = mergeGeometries(geos); if (g) { const rv = new THREE.Mesh(g, M('metal_machined')); shell.add(rv); rv.castShadow = true; } }); }
     // the closed end: a bulkhead with a round hatch and its wheel
-    { const bh = new THREE.Mesh(new THREE.CircleGeometry(R - 0.02, 30), M('panel_anodised_grey')); bh.position.y = -LEN / 2; bh.rotation.x = Math.PI / 2; shell.add(bh);
+    { const bh = new THREE.Mesh(new THREE.CircleGeometry(R - 0.02, 30), M('metal_anodised_grey')); bh.position.y = -LEN / 2; bh.rotation.x = Math.PI / 2; shell.add(bh);
       const hf = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 6, 20), M('metal_machined')); hf.position.y = -LEN / 2 - 0.03; hf.rotation.x = Math.PI / 2; shell.add(hf);
       const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 20), M('metal_anodised_grey')); hd.position.y = -LEN / 2 - 0.04; shell.add(hd);
       const wh = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.022, 5, 16), rust); wh.position.y = -LEN / 2 - 0.11; wh.rotation.x = Math.PI / 2; shell.add(wh);
@@ -113,7 +113,7 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
       for (let i = 0; i < p.count; i++) { const py = p.getY(i); p.setZ(i, Math.sin(py * 3 + p.getX(i) * 2) * 0.06 + (0.55 - py) * (0.55 - py) * 0.4); }
       qg.computeVertexNormals();
       const q = new THREE.Mesh(qg, M('foil_gold', { side: THREE.DoubleSide })); q.position.set(Math.sin(1.0) * 1.25, LEN / 2 - 0.1, Math.cos(1.0) * 1.25); q.rotation.set(-1.2, 1.0, 0.2); shell.add(q);
-      for (let k = 0; k < 4; k++) { const a = 2.0 + k * 0.25, p0 = new V(Math.sin(a) * 1.3, LEN / 2 - 0.4, Math.cos(a) * 1.3), p1 = p0.clone().add(new V(0.1 * k - 0.1, 0.5 + k * 0.08, -0.15)); shell.add(rod(p0, p1, 0.022, 0.018, M(k % 2 ? 'rubber_black' : 'ix_cable'), 5)); } }
+      for (let k = 0; k < 4; k++) { const a = 2.0 + k * 0.25, p0 = new V(Math.sin(a) * 1.3, LEN / 2 - 0.4, Math.cos(a) * 1.3), p1 = p0.clone().add(new V(0.1 * k - 0.1, 0.5 + k * 0.08, -0.15)); shell.add(rod(p0, p1, 0.022, 0.018, M('rubber_black'), 5)); } }
     wreck.rotation.set(0.12, 0.5, 0.18);
     add(wreck, -3.4, -2.6, -0.25);
     // torn plates in the dirt, bent
@@ -159,7 +159,7 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
     bg.computeVertexNormals();
     const bag = new THREE.Mesh(bg, M('q_sleeping_bag')); bag.rotation.y = Math.PI / 2 + 0.06; add(bag, 0.6, -2.1, 0.07);
     const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.72, 12), M('q_wool_blanket')); roll.rotation.set(0, 0.06, Math.PI / 2); roll.rotation.order = 'YXZ'; roll.rotation.set(Math.PI / 2, Math.PI / 2 + 0.06, 0); add(roll, -0.4, -2.1, 0.16);
-    for (const s of [-0.22, 0.22]) { const st = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.012, 4, 14), M('leather_brown')); st.rotation.y = 0.06; add(st, -0.4, -2.1 + s, 0.16); }
+    for (const s of [-0.22, 0.22]) { const st = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.012, 4, 14), M('q_wool_blanket')); st.rotation.y = 0.06; add(st, -0.4, -2.1 + s, 0.16); }
   }
   // ---- the fire: a ring of cleaved stones, a teepee of logs on an ember bed with ash, flickering flames, the tripod
   const fire = new V(1.4, 0, 1.1);
@@ -220,7 +220,7 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
   const mastBase = at(-2.6, 0, 0.9), mastTop = mastBase.clone().setY(mastBase.y + 3.4);
   put(rod(mastBase, mastTop, 0.06, 0.04, rust, 8));
   put(rod(mastBase.clone().add(new V(0, 1.1, 0)), mastBase.clone().add(new V(0, 1.4, 0)), 0.075, 0.075, M('metal_machined'), 8));
-  for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU + 0.5, peg = at(-2.6 + Math.cos(a) * 1.5, 0.05, 0.9 + Math.sin(a) * 1.5); put(rod(mastTop.clone().add(new V(0, -0.3, 0)), peg, 0.006, 0.006, M('ix_cable'), 3)); put(rod(peg.clone().add(new V(0, -0.15, 0)), peg.clone().add(new V(0, 0.08, 0)), 0.02, 0.015, poleWood, 5)); }
+  for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU + 0.5, peg = at(-2.6 + Math.cos(a) * 1.5, 0.05, 0.9 + Math.sin(a) * 1.5); put(rod(mastTop.clone().add(new V(0, -0.3, 0)), peg, 0.006, 0.006, M('rubber_black'), 3)); put(rod(peg.clone().add(new V(0, -0.15, 0)), peg.clone().add(new V(0, 0.08, 0)), 0.02, 0.015, poleWood, 5)); }
   {
     const dish = new THREE.Group();
     const prof: THREE.Vector2[] = []; for (let i = 0; i <= 8; i++) { const r = (i / 8) * 0.5; prof.push(new THREE.Vector2(r, r * r * 0.9)); }

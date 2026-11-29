@@ -50,6 +50,7 @@ async function colonySet(c: Ctx): Promise<Exhibit[]> {
   // one arm reaching, close
   { const p3 = buildPod(); const a = new Arm(c.colony, 'drill', p3.hardpoints[0]); p3.root.userData.reach = a;
     out.push({ name: 'drill arm working', obj: p3.root, r: 5, h: 7, tick: (dt, t) => { p3.update(t, dt, {}); a.target = p3.root.localToWorld(new THREE.Vector3(4.5, 0.2, 3.5)); a.working = true; a.update(dt, dt); } }); }
+  { const { crashDebris } = await import('./debris'); const g = new THREE.Group(); crashDebris(g, 0, 4, 0, 1, () => 0, 7); out.push({ name: 'crash debris (skid)', obj: g, r: 5, h: 0.6 }); }
   for (const k of ['scout', 'carrier', 'repair'] as const) {
     try {
       const d = new Drone(c.colony, k, 0); d.root.removeFromParent();
@@ -276,7 +277,8 @@ export async function testModels(engine: Engine, input: Input, P: URLSearchParam
     else {
       // frame the bounding sphere (vertical fov 36: the tile crop keeps the frame's height)
       const b = new THREE.Box3().setFromObject(e.obj), c = b.isEmpty() ? new THREE.Vector3(e.x, e.h / 2, e.z) : b.getCenter(new THREE.Vector3()), rho = b.isEmpty() ? e.h : b.getSize(new THREE.Vector3()).length() / 2;
-      aim = { cx: c.x, cz: c.z, ty: c.y, dist: Math.max(1.2, rho * 2.3 * k), pitch: 0.36, yaw };
+      const R0 = Math.max(e.r, e.h * 0.6), ok = isFinite(rho) && isFinite(c.x) && rho < R0 * 3 && Math.hypot(c.x - e.x!, c.z - e.z!) < R0 * 2;
+      aim = ok ? { cx: c.x, cz: c.z, ty: c.y, dist: Math.max(1.2, rho * 2.3 * k), pitch: 0.36, yaw } : { cx: e.x!, cz: e.z!, ty: e.h * 0.45, dist: Math.max(1.2, R0 * 2.6 * k), pitch: 0.36, yaw };
     }
     label.textContent = `${i}: ${e.name}  ${JSON.stringify(trisOf(e.obj))}${e.err ? '\n' + e.err : ''}`;
     place(); return e.name;

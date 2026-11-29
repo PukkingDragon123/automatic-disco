@@ -352,6 +352,8 @@ export function startCrashSite(g: Game, x: number, z: number, dirX: number, dirZ
     terr.scorch(x - sx * 2.6 - dirX * 1.5, z - sz * 2.6 - dirZ * 1.5, 1.0, 0.75);
   } else charDecal(bin, g, x, z, dirX, dirZ);
   const chute = o.chute !== false ? drapedChute(bin, g, x, z, dirX, dirZ) : null;
+  // MODELS v8: the wreckage strewn along the skid (src/models/debris.ts)
+  void import('../models/debris').then(({ crashDebris }) => crashDebris(g.world.scene, x, z, dirX, dirZ, gy, R.seed)).catch((e) => console.warn('crash debris', e));
   // a few scorched plants along the skid and round the pod (darkened, not removed)
   F.near(x, z, 4.5, (i) => F.setTint(i, 0x2a2018, 0.55 + hash(i, 1) * 0.3));
   for (let k = 2; k <= 8; k += 3) F.near(x - dirX * k, z - dirZ * k, 1.8, (i) => F.setTint(i, 0x2a2018, 0.45));

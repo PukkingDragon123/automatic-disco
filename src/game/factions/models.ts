@@ -202,9 +202,21 @@ function prcMiner(): SModel {
   k.lamp(0.05, [-0.3, 1.4, 0.2], LAMPW);
   k.decal(A.star, 0.45, 0.45, [0.4, 0.5, 0.556], 0);
   k.decal(textRect(A, 9), 0.8, 0.17, [-0.3, 0.5, -0.556], Math.PI);
+  // MODELS v8: road wheels and sprockets in the tracks, a railed cab roof with a lamp bar, an engine grille, the
+  // hydraulic rams on the wheel boom, hoses, a conveyor frame with idlers and the chute's bracing
+  for (const zz of [0.55, -0.55]) { for (let i = 0; i < 5; i++) k.cyl(0.11, 0.11, 0.32, [-0.68 + i * 0.34, 0.14, zz], SS[2], 10, [Math.PI / 2, 0, 0]); k.box(1.72, 0.04, 0.32, [0, 0.31, zz], SS[1]); }
+  k.box(0.64, 0.04, 0.64, [-0.3, 1.37, 0], SS[3]);
+  for (const x of [-0.58, -0.02]) for (const zz of [-0.3, 0.3]) k.rod([x, 1.37, zz], [x, 1.52, zz], 0.012, SS[5], 4);
+  k.box(0.5, 0.06, 0.08, [-0.3, 1.52, 0.3], SS[4]); for (const dx of [-0.15, 0, 0.15]) k.lampBox(0.08, 0.05, 0.02, [-0.3 + dx, 1.52, 0.35], LAMPW);
+  for (let j = 0; j < 6; j++) k.box(0.02, 0.4, 0.6, [0.81, 0.45, -0.25 + j * 0.1], SS[2]);
+  k.rod([0.5, 0.95, 0.3], [1.3, 1.15, 0.3], 0.04, L.accent, 8); k.rod([1.3, 1.15, 0.3], [1.6, 1.25, 0.28], 0.022, SS[5], 6);
+  for (let i = 0; i < 5; i++) k.cyl(0.04, 0.04, 0.5, [-0.7 - i * 0.38, 0.82 + i * 0.16, 0], SS[4], 6, [Math.PI / 2, 0, 0]);
+  for (const zz of [-0.27, 0.27]) k.box(2.2, 0.05, 0.03, [-1.5, 1.02, zz], SS[2], [0, 0, 0.4]);
   // the bucket wheel
   t.torus(0.55, 0.06, [0, 0, 0], L.metal, [0, 0, 0], 16);
-  for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; t.box(0.22, 0.18, 0.3, [Math.cos(a) * 0.6, Math.sin(a) * 0.6, 0], SS[2], [0, 0, a]); }
+  for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4; t.box(0.22, 0.18, 0.3, [Math.cos(a) * 0.6, Math.sin(a) * 0.6, 0], SS[2], [0, 0, a]); for (const dz of [-0.1, 0, 0.1]) t.box(0.05, 0.06, 0.05, [Math.cos(a + 0.2) * 0.72, Math.sin(a + 0.2) * 0.72, dz], SS[5], [0, 0, a]); }
+  for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 4; t.box(1.1, 0.04, 0.04, [0, 0, 0], SS[4], [0, 0, a]); }
+  t.cyl(0.12, 0.12, 0.36, [0, 0, 0], L.accent, 12, [Math.PI / 2, 0, 0]);
   return { main: k.build(), turn: t.build(), turnAt: [1.85, 1.3, 0], turnAxis: 'z', height: 1.9 };
 }
 
@@ -252,6 +264,19 @@ function prcFactory(): SModel {
   k.decal(textRect(A, 12), 1.4, 0.3, [-1.2, 1.44, 1.43], 0);
   k.decal(textRect(A, 0), 1.2, 0.27, [1.2, 1.44, 1.43], 0);
   k.decal(A.star, 0.7, 0.7, [2.51, 0.8, 0], Math.PI / 2);
+  // MODELS v8: wall pilasters with rivets, framed roller doors with guide rails and bollards, roof ribs, two
+  // extract fans, rooftop chillers, a pipe run with flanges to the stack (banded, guyed), cable trays, downpipes
+  for (let i = 0; i <= 4; i++) { const x = -2.5 + i * 1.25; for (const zz of [1.41, -1.41]) { k.box(0.1, 1.4, 0.06, [x, 0.9, zz], L.hull2); k.rivetRow([x, 0.35, zz + Math.sign(zz) * 0.035], [x, 1.45, zz + Math.sign(zz) * 0.035], 5, SS[5], 0.035); } }
+  for (const x of [-1.2, 1.2]) { k.box(1.72, 0.08, 0.1, [x, 1.34, 1.46], SS[4]); for (const s of [-1, 1]) { k.box(0.07, 1.2, 0.08, [x + s * 0.83, 0.75, 1.46], SS[4]); k.cyl(0.08, 0.08, 0.6, [x + s * 1.0, 0.3, 1.7], L.accent, 10); } for (let j = 0; j < 7; j++) k.box(1.56, 0.025, 0.02, [x, 0.3 + j * 0.15, 1.46], SS[2]); }
+  for (let i = 0; i < 9; i++) k.box(0.05, 0.06, 2.84, [-2.4 + i * 0.6, 1.7, 0], SS[3]);
+  for (const x of [-1.6, 0.4]) { k.cyl(0.32, 0.32, 0.22, [x, 1.78, 0.75], SS[4], 14); k.cyl(0.34, 0.34, 0.04, [x, 1.9, 0.75], SS[2], 14); for (let j = 0; j < 4; j++) k.box(0.6, 0.02, 0.06, [x, 1.92, 0.75], SS[5], [0, j * Math.PI / 4, 0]); }
+  k.box(0.9, 0.45, 0.55, [-0.6, 1.9, -0.2], L.hull2); for (let j = 0; j < 5; j++) k.box(0.02, 0.38, 0.5, [-0.98 + j * 0.18, 1.9, -0.2], SS[3]);
+  k.rod([1.6, 1.0, -1.45], [2.2, 1.0, -1.45], 0.09, SS[4], 10); k.rod([2.2, 1.0, -1.45], [2.2, 1.5, -1.0], 0.09, SS[4], 10);
+  for (const [x, y, z] of [[1.6, 1.0, -1.45], [2.2, 1.0, -1.45]] as V3[]) k.cyl(0.14, 0.14, 0.05, [x, y, z], SS[2], 12, [0, 0, Math.PI / 2]);
+  for (const y of [1.8, 2.5, 3.1]) k.cyl(0.22, 0.22, 0.06, [2.2, y, -1.0], L.accent, 12);
+  for (const a of [0.8, 2.9, 4.8]) k.rod([2.2, 3.0, -1.0], [2.2 + Math.cos(a) * 1.0, 1.66, -1.0 + Math.sin(a) * 1.0], 0.012, SS[5], 4);
+  for (const x of [-2.55, 2.55]) k.rod([x, 1.6, 1.38], [x, 0.2, 1.38], 0.05, SS[4], 8);
+  k.box(4.6, 0.06, 0.2, [0, 1.55, -1.5], SS[3]);
   return { main: k.build(), stacks: [[2.2, 3.35, -1.0]], height: 3.4 };
 }
 
@@ -333,9 +358,23 @@ function depot(f: FactionId): SModel {
 }
 function tent(f: FactionId): SModel {
   const L = LIVERY[f], A = atlas(f), k = new Kit();
-  const tri = new THREE.CylinderGeometry(1.0, 1.0, 2.4, 3, 1);
-  k.add(tri, L.hull2, [0, 0.5, 0], [0, 0, Math.PI / 2], [1, 1, 1]);
+  // MODELS v8: a ridge tent with sagging canvas (subdivided, pulled in between the poles), a rolled-up door flap, the
+  // ridge pole, guy ropes to pegs, a ground sheet, the stores beside it
+  const tg = new THREE.BufferGeometry(), pos: number[] = [], W = 2.4, H = 1.55, B = 1.05, NX = 8;
+  const pt = (u: number, side: number, v: number): [number, number, number] => { const x = -W / 2 + u * W, sag = Math.sin(u * Math.PI) * 0.06 * Math.sin(v * Math.PI); return [x, H * (1 - v) + 0.02 - sag * 0.5, side * (B * v - sag)]; };
+  for (const side of [-1, 1]) for (let i = 0; i < NX; i++) for (let j = 0; j < 3; j++) {
+    const a = pt(i / NX, side, j / 3), b = pt((i + 1) / NX, side, j / 3), c = pt((i + 1) / NX, side, (j + 1) / 3), d = pt(i / NX, side, (j + 1) / 3);
+    const quad = side > 0 ? [a, d, c, a, c, b] : [a, b, c, a, c, d]; for (const q of quad) pos.push(...q);
+  }
+  tg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); tg.computeVertexNormals();
+  k.add(tg, L.hull2, [0, 0, 0]);
+  for (const x of [-W / 2, W / 2]) { const end = new THREE.BufferGeometry(); end.setAttribute('position', new THREE.Float32BufferAttribute(x > 0 ? [x, H, 0, x, 0.02, B, x, 0.02, -B] : [x, H, 0, x, 0.02, -B, x, 0.02, B], 3)); end.computeVertexNormals(); k.add(end, L.hull, [0, 0, 0]); }
   k.box(0.04, 1.6, 0.04, [1.25, 0.8, 0], SS[2]); k.box(0.04, 1.6, 0.04, [-1.25, 0.8, 0], SS[2]);
+  k.rod([-1.3, H + 0.02, 0], [1.3, H + 0.02, 0], 0.025, SS[2], 6);
+  k.cyl(0.08, 0.08, 0.9, [1.24, 1.1, 0.25], L.hull, 8, [0, 0, 0]);
+  k.box(2.7, 0.02, 2.4, [0, 0.01, 0], RAMPS.olive[1]);
+  for (const [px, pz] of [[1.7, 0.9], [1.7, -0.9], [-1.7, 0.9], [-1.7, -0.9]] as [number, number][]) { k.rod([Math.sign(px) * 1.25, 1.5, 0], [px, 0.08, pz * 1.6], 0.008, SS[4], 3); k.rod([px, 0, pz * 1.6], [px, 0.14, pz * 1.6], 0.02, SS[3], 4); }
+  for (let i = 0; i < 4; i++) { const x = -0.9 + i * 0.6; for (const zz of [-1, 1]) k.rod([x, 0.02, zz * B], [x, 0.1, zz * (B + 0.25)], 0.008, SS[4], 3); }
   k.box(0.6, 0.4, 0.5, [1.8, 0.2, 0.6], RAMPS.olive[2]); k.box(0.5, 0.35, 0.45, [1.85, 0.57, 0.6], RAMPS.olive[3], [0, 0.3, 0]);
   k.cyl(0.25, 0.25, 0.55, [-1.8, 0.27, -0.5], RAMPS.olive[2], 10);
   k.lamp(0.06, [1.25, 1.62, 0], LAMPW);

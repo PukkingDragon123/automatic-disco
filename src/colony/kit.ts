@@ -55,12 +55,14 @@ export class Kit {
   }
   box(w: number, h: number, d: number, mat: THREE.Material, t: T = {}) { return this.add(new THREE.BoxGeometry(w, h, d), mat, t); }
   /** MODELS v8: a box with rounded (chamfered) edges, radius r */
-  rbox(w: number, h: number, d: number, mat: THREE.Material, t: T = {}, r = Math.min(w, h, d) * 0.15, seg = 2) { return this.add(new RoundedBoxGeometry(w, h, d, seg, Math.min(r, Math.min(w, h, d) / 2 - 1e-4)), mat, t); }
+  rbox(w: number, h: number, d: number, mat: THREE.Material, t: T = {}, r = Math.min(w, h, d) * 0.15, seg = 1) { return this.add(new RoundedBoxGeometry(w, h, d, seg, Math.min(r, Math.min(w, h, d) / 2 - 1e-4)), mat, t); }
   /** MODELS v8: a hex bolt head with its washer on a face, pointing along the unit vector n */
   bolt(p: [number, number, number], n: [number, number, number], mat: THREE.Material, r = 0.02) {
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...n).normalize());
-    this.add(new THREE.CylinderGeometry(r * 1.45, r * 1.45, 0.008, 8), mat, { p: [p[0] + n[0] * 0.004, p[1] + n[1] * 0.004, p[2] + n[2] * 0.004], q });
-    return this.add(new THREE.CylinderGeometry(r, r, 0.018, 6), mat, { p: [p[0] + n[0] * 0.016, p[1] + n[1] * 0.016, p[2] + n[2] * 0.016], q });
+    // a hex head on a broad shoulder (a 6-sided frustum), open underneath: 18 triangles
+    const g = new THREE.CylinderGeometry(r, r * 1.35, 0.02, 6, 1, true), cap = new THREE.CircleGeometry(r, 6); cap.rotateX(-Math.PI / 2); cap.translate(0, 0.01, 0);
+    this.add(cap, mat, { p: [p[0] + n[0] * 0.01, p[1] + n[1] * 0.01, p[2] + n[2] * 0.01], q });
+    return this.add(g, mat, { p: [p[0] + n[0] * 0.01, p[1] + n[1] * 0.01, p[2] + n[2] * 0.01], q });
   }
   /** MODELS v8: a ring of bolts round an axis (centre c, axis n, radius rr) */
   boltRing(c: [number, number, number], n: [number, number, number], rr: number, count: number, mat: THREE.Material, r = 0.018) {

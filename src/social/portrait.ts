@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { buildCrewModel } from '../ship/crew/model';
 import type { CrewId } from '../ship/crew/roster';
 import { registerGuide, GUIDE_ID } from './guide';
+import { portraitHD } from '../ui/title/pview';
 
 const cache = new Map<string, HTMLCanvasElement>();
 let R: THREE.WebGLRenderer | null = null;
@@ -52,4 +53,13 @@ export function portrait(id: string): HTMLCanvasElement | null {
   g.putImageData(img, 0, 0);
   cache.set(key, cv);
   return cv;
+}
+
+/** HUD v8: the person's portrait at full resolution (css px square, at the device ratio), from the same rig, for the
+ *  subtitle band's large frame (null until the game's renderer is known) */
+export function portraitHi(id: string, css: number): HTMLCanvasElement | null {
+  if (!R) return null;
+  const crewId = (id === 'guide' ? GUIDE_ID : id) as CrewId;
+  if (id === 'guide') registerGuide();
+  try { return portraitHD(R, crewId, css); } catch (e) { console.warn('portrait', id, e); return null; }
 }
