@@ -97,13 +97,15 @@ function pushOut(c: Col, x: Float32Array, i: number, m: number): boolean {
 /** what every simulated thing shares: positions, previous positions (verlet velocity), inverse masses, sleeping */
 abstract class PSet {
   x: Float32Array; p: Float32Array; w: Float32Array; awake = true; still = 0;
+  /** sub-steps spent jittering just above the sleep line (a body wedged against a collider after a drag) */
+  jit = 0;
   /** steps left in its calm phase: overlaps it was born into are pushed apart without turning into velocity */
   calm = 24;
   /** particle radius (collision margin), friction 0..1 on contact, bounce 0..1 */
   r = 0.01; fr = 0.5; bounce = 0.1; drag = 0.995; windK = 0;
   constructor(readonly n: number) { this.x = new Float32Array(n * 3); this.p = new Float32Array(n * 3); this.w = new Float32Array(n).fill(1); }
   centre(out = new V3()) { out.set(0, 0, 0); for (let i = 0; i < this.n; i++) out.x += this.x[i * 3], out.y += this.x[i * 3 + 1], out.z += this.x[i * 3 + 2]; return out.multiplyScalar(1 / this.n); }
-  wake() { if (!this.awake) { this.awake = true; this.still = 0; } }
+  wake() { if (!this.awake) { this.awake = true; this.still = 0; this.jit = 0; } }
   /** an outside shove ends the calm phase */
   get settled() { return this.calm <= 0; }
   /** add a velocity (m/s) to every particle, scaled per particle by f(i) */
@@ -463,7 +465,15 @@ export class PodPhysics {
     // only a draught that actually reaches this set keeps it awake (the vent's steady draught used to keep every cloth
     // and rope in the cabin awake, whatever corner it hung in)
     const windy = s.windK > 0 && this.winds.length > 0 && this.inWind(s);
-    if (m < (s instanceof Cluster && s.k < 1 ? 0.0016 : 0.0007) && !windy && this.grab?.set !== s) { if (++s.still > 50) { s.awake = false; s.p.set(s.x); s.sync(); } } else s.still = 0;
+    const held = this.grab?.set === s;
+    if (m < (s instanceof Cluster && s.k < 1 ? 0.0016 : 0.0007) && !windy && !held) { if (++s.still > 50) { s.awake = false; s.jit = 0; s.p.set(s.x); s.sync(); } }
+    else {
+      s.still = 0;
+      // a dragged piece of debris let go wedged against a collider (or another body) can buzz just above the line for
+      // ever: four seconds of small motion with nothing driving it and it sleeps where it is
+      if (s instanceof Cluster && !held && !windy && m < 0.004) { if (++s.jit > 240) { s.awake = false; s.jit = 0; s.still = 0; s.p.set(s.x); s.sync(); } }
+      else s.jit = 0;
+    }
   }
   /** does any wind cone reach one of the set's particles (the same reach test the integrator uses)? */
   private inWind(s: PSet) {

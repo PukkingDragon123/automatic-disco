@@ -114,6 +114,8 @@ export class PodInterior implements Screen {
     const cv = engine.canvas;
     cv.addEventListener('pointermove', this.onMove); cv.addEventListener('pointerdown', this.onDown); cv.addEventListener('wheel', this.onWheel, { passive: false });
     addEventListener('keydown', this.onKey, true); addEventListener('pointerup', this.onUp, true);
+    // a drag let go outside the window (or the tab left) must not stay grabbed: the grabbed set never slept
+    addEventListener('pointercancel', this.letGo, true); addEventListener('blur', this.letGo);
     cv.addEventListener('contextmenu', this.noCtx);
     this.pose(0);
     void preloadDecor();
@@ -383,7 +385,7 @@ export class PodInterior implements Screen {
   private screenOf(p: THREE.Vector3): [number, number] { const v = this.room.root.localToWorld(p.clone()).project(this.cam); return [(v.x * 0.5 + 0.5) * innerWidth, (-v.y * 0.5 + 0.5) * innerHeight]; }
 
   // ---------------------------------------------------------------- input
-  private onMove = (e: PointerEvent) => { this.mx = e.clientX; this.my = e.clientY; this.mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); if (this.room.phys.grab) { this.ray.setFromCamera(this.mouse, this.cam); this.dragTo(); return; } if (this.carry) this.hover(); else { this.ray.setFromCamera(this.mouse, this.cam); const h = this.ray.intersectObjects(this.pieces.map((p) => p.obj), true)[0]; this.engine.canvas.style.cursor = h ? 'grab' : ''; } };
+  private onMove = (e: PointerEvent) => { if (this.room.phys.grab && e.buttons === 0 && e.type === 'pointermove') this.letGo(); this.mx = e.clientX; this.my = e.clientY; this.mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); if (this.room.phys.grab) { this.ray.setFromCamera(this.mouse, this.cam); this.dragTo(); return; } if (this.carry) this.hover(); else { this.ray.setFromCamera(this.mouse, this.cam); const h = this.ray.intersectObjects(this.pieces.map((p) => p.obj), true)[0]; this.engine.canvas.style.cursor = h ? 'grab' : ''; } };
   private onDown = (e: PointerEvent) => {
     if (this.leaving) return;
     this.onMove(e);
@@ -396,6 +398,7 @@ export class PodInterior implements Screen {
   };
   /** drag from the tray and let go over the cabin: it drops there (a click on the tray, then a click works too) */
   private dragFrom: [number, number] | null = null;
+  private letGo = () => { if (this.room.phys.grab) { this.room.phys.grab = null; this.dragSim = null; this.engine.canvas.style.cursor = ''; } };
   private onUp = (e: PointerEvent) => {
     if (this.room.phys.grab) { this.room.phys.grab = null; this.dragSim = null; this.engine.canvas.style.cursor = ''; }
     const f = this.dragFrom; this.dragFrom = null;
@@ -525,6 +528,7 @@ export class PodInterior implements Screen {
     const cv = this.engine.canvas;
     cv.removeEventListener('pointermove', this.onMove); cv.removeEventListener('pointerdown', this.onDown); cv.removeEventListener('wheel', this.onWheel); cv.removeEventListener('contextmenu', this.noCtx);
     removeEventListener('keydown', this.onKey, true); removeEventListener('pointerup', this.onUp, true);
+    removeEventListener('pointercancel', this.letGo, true); removeEventListener('blur', this.letGo);
     cv.style.cursor = '';
     for (const v of this.views) v.dispose();
     this.ui.remove(); document.body.classList.remove('pod7-on');
