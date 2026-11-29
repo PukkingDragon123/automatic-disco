@@ -16,6 +16,7 @@ import type { Rts } from './rts';
 import type { DockCtx } from '../ui/hud7/dock';
 import { pxCanvas, shadowBlob } from '../ui/kit/mat';
 import { panel, type Panel } from '../ui/kit/panel';
+import { setMxRes, mxRes } from '../ui/kit/machine';
 import { Px, P, INK, cellBar, glassWell, hex } from '../ui/kit/px';
 import { ModelView, toon } from '../ui/kit/model3d';
 import { floatIcon } from '../ui/kit/floatIcon';
@@ -82,8 +83,18 @@ export class TroopsScreen {
     const el = this.el = document.createElement('div'); el.className = 'trs';
     document.body.append(el); document.body.classList.add('trs-on');
     const board = document.createElement('div'); board.className = 'trs-board'; el.append(board);
-    // the board is laid out at 1840 x 1000: smaller windows scale it to fit (at 1280 x 720 a third of it was off screen)
-    const fit = () => { const k = Math.min(1, (innerWidth - 16) / 1840, (innerHeight - 16) / 1000); board.style.zoom = k < 0.999 ? k.toFixed(3) : ''; };
+    // SCREENS v8: the board is never shrunk below its size (at 1280 x 720 it was zoomed to 0.70: 11 px text). Whole-step
+    // UI zoom (2 at 2560 x 1440) keeps Alagard on its pixel grid; a window with room for the 1840 x 1000 board gets it,
+    // a smaller one the COMPACT board: the same three columns sized to the window, each scrolling, with shorter heads
+    const fit = () => {
+      const Z = innerWidth >= 2400 && innerHeight >= 1300 ? 2 : 1, LW = Math.floor(innerWidth / Z), LH = Math.floor(innerHeight / Z);
+      const wide = LW >= 1856 && LH >= 1064;
+      el.classList.toggle('trs-compact', !wide);
+      board.style.zoom = Z > 1 ? String(Z) : '';
+      board.style.width = (wide ? 1840 : LW - 16) + 'px'; board.style.height = (wide ? 1000 : LH - 16 - 44) + 'px';
+      setMxRes(Math.max(1, (devicePixelRatio || 1) * Z));
+    };
+    this.prevRes = mxRes();
     fit(); addEventListener('resize', fit); this.unfit = () => removeEventListener('resize', fit);
     // header: the name floating, the head count, BACK
     const hd = document.createElement('div'); hd.className = 'trs-hd';
@@ -95,7 +106,11 @@ export class TroopsScreen {
     // the three columns
     const colA = div('trs-col a'), colB = div('trs-col b'), colC = div('trs-col c');
     board.append(colA, colB, colC);
-    for (const [cls, t] of [['a', 'SQUADS · DRAG PORTRAITS BETWEEN PLATES · CLICK ONE FOR ITS RECORD'], ['b', 'THE CHOSEN UNIT · WHERE EVERYONE IS'], ['c', 'PRODUCTION · NEW ROBOTS FROM THE FOUNDRY, NEW WORKERS FROM THE LAB']] as const) { const h = document.createElement('div'); h.className = 'k7-t16 trs-colh ' + cls; h.textContent = t; board.append(h); }
+    for (const [cls, t, sh] of [['a', 'SQUADS · DRAG PORTRAITS BETWEEN PLATES · CLICK ONE FOR ITS RECORD', 'SQUADS · DRAG PORTRAITS BETWEEN PLATES'], ['b', 'THE CHOSEN UNIT · WHERE EVERYONE IS', 'THE CHOSEN UNIT · THE MAP'], ['c', 'PRODUCTION · NEW ROBOTS FROM THE FOUNDRY, NEW WORKERS FROM THE LAB', 'PRODUCTION · FOUNDRY AND LAB']] as const) { const h = document.createElement('div'); h.className = 'k7-t16 trs-colh ' + cls; const l = document.createElement('span'); l.className = 'long'; l.textContent = t; const q = document.createElement('span'); q.className = 'short'; q.textContent = sh; h.append(l, q); board.append(h); }
+    // the breadcrumb under the title (where you are, the keys)
+    const crumb = document.createElement('div'); crumb.className = 'trs-crumb';
+    for (const [w, c] of [[String(this.g.regionName ?? 'SETTLEMENT').toUpperCase(), ''], ['>', 'sep'], ['TROOPS', 'here'], ['·', 'sep'], ['T or ESC closes', 'dim']]) { const e = document.createElement('span'); e.className = 'k7-t16 ' + c; e.textContent = w; crumb.append(e); }
+    hd.append(crumb);
     this.squadsCol = colA; this.detailCol = colB; this.prodCol = colC;
     this.buildSquads();
     this.buildDetail();
@@ -118,8 +133,9 @@ export class TroopsScreen {
     if (this.ctx) void this.ctx.close(done); else done();
   }
   private unfit: (() => void) | null = null;
+  private prevRes = 1;
   private teardown() {
-    this.unfit?.(); this.unfit = null;
+    this.unfit?.(); this.unfit = null; setMxRes(this.prevRes);
     removeEventListener('keydown', this.onKey, true); removeEventListener('pointermove', this.onMove); removeEventListener('pointerup', this.onUp);
     for (const v of this.views) v.dispose(); this.views = []; this.live = [];
     for (const p of this.panels) p.dispose(); this.panels = [];
@@ -276,7 +292,13 @@ export class TroopsScreen {
     for (const v of [...this.views]) if (D.port.contains(v.cv)) { v.dispose(); this.views.splice(this.views.indexOf(v), 1); }
     D.port.innerHTML = ''; D.info.innerHTML = ''; D.wounds.innerHTML = '';
     this.live = this.live.filter((f) => !(f as { det?: boolean }).det);
-    if (!t) { D.port.append(glyphCanvas('troops', 'dim', 6)); return; }
+    if (!t) {
+      D.port.append(glyphCanvas('troops', 'dim', 6));
+      // SCREENS v8: an empty record says how to fill it
+      const e = document.createElement('div'); e.className = 'k7-t16 trs-wrap trs-emptyt';
+      e.textContent = this.book.troops.length ? 'No unit chosen. Click a portrait on a squad plate to open its record.' : 'No units yet. Robots come from the FOUNDRY (right), workers are printed from LAB designs, and your crew joins as the story goes on.';
+      D.info.append(e); return;
+    }
     const s = this.book.stateOf(t);
     let v: ModelView | null = null;
     v = new ModelView(portraitBuild(t, { plinth: true }), { w: 120, h: 112, scale: 2, spin: 0.4, hotSpin: 1.8, pitch: 0.32, zoom: 1.0, shadow: [2, 2, 0.35], anim: (root) => holdLights(root, v?.yaw ?? 0) });
@@ -483,10 +505,10 @@ export class TroopsScreen {
     const kind = r.robot as string;
     const wrap = div('trs-opt');
     let fi: ReturnType<typeof floatIcon> | null = null;
-    fi = floatIcon({ build: bareBuild(() => robotBody(kind)), name: String(r.name ?? kind).toUpperCase().slice(0, 9), size: [44, 40], scale: 2, nameSize: 16, sound: '', view: { pitch: 0.35, spin: 0, yaw0: 0.6, zoom: 1.05, anim: (root) => holdLights(root, fi?.view?.yaw ?? 0) },
+    fi = floatIcon({ build: bareBuild(() => robotBody(kind)), name: String(r.name ?? kind).toUpperCase().slice(0, 9), size: [44, 40], scale: 2, nameSize: 16, sound: '', view: { pitch: 0.35, spin: 0, yaw0: 0.6, zoom: 1.05, anim: (root) => holdLights(root, (fi?.view as { yaw?: number } | null)?.yaw ?? 0) },
       onClick: () => { if (b && this.foundry.add(b, r.id)) { uiSfx('confirm', 0.5); pop(wrap, 0.5); after(); } else { uiSfx('error', 0.5); shake(wrap, 5); } } });
     wrap.append(fi.el);
-    if (fi.view) this.views.push(fi.view);
+    if (fi.view instanceof ModelView) this.views.push(fi.view);
     const tm = document.createElement('div'); tm.className = 'k7-t16 trs-dimt'; tm.textContent = `${r.t ?? '?'} S TO BUILD`; wrap.append(tm);
     wrap.append(this.bill(r.in ?? {}));
     const st = (STATS as Record<string, { name: string; hp: number; speed: number; weapon: { dmg: number; range: number } }>)[kind];
@@ -499,7 +521,7 @@ export class TroopsScreen {
     const wrap = div('trs-opt');
     const hive = this.g.veyr;
     let fi: ReturnType<typeof floatIcon> | null = null;
-    fi = floatIcon({ build: bareBuild(() => speciesBody(this.g, sp)), name: String(sp.name ?? 'DESIGN').toUpperCase().slice(0, 9), size: [44, 40], scale: 2, nameSize: 16, sound: '', view: { pitch: 0.3, spin: 0, yaw0: 0.7, zoom: 1.05, anim: (root) => holdLights(root, fi?.view?.yaw ?? 0) },
+    fi = floatIcon({ build: bareBuild(() => speciesBody(this.g, sp)), name: String(sp.name ?? 'DESIGN').toUpperCase().slice(0, 9), size: [44, 40], scale: 2, nameSize: 16, sound: '', view: { pitch: 0.3, spin: 0, yaw0: 0.7, zoom: 1.05, anim: (root) => holdLights(root, (fi?.view as { yaw?: number } | null)?.yaw ?? 0) },
       onClick: () => {
         const why = hive?.whyPrint?.(i);
         if (why) { uiSfx('error', 0.5); shake(wrap, 5); return; }
@@ -507,7 +529,7 @@ export class TroopsScreen {
         if (c) { uiSfx('confirm', 0.55); pop(wrap, 0.6); } else { uiSfx('error', 0.5); shake(wrap, 5); }
       } });
     wrap.append(fi.el);
-    if (fi.view) this.views.push(fi.view);
+    if (fi.view instanceof ModelView) this.views.push(fi.view);
     let cost: Record<string, number> = {}; try { cost = hive?.printCost?.(sp) ?? {}; } catch { /* */ }
     let rn = 'WORKER'; try { rn = String(workerProfile(sp.design).roleName ?? rn); } catch { /* no profile */ } const role = document.createElement('div'); role.className = 'k7-t16 trs-dimt'; role.textContent = rn.toUpperCase(); wrap.append(role);
     wrap.append(this.bill(cost));
@@ -657,6 +679,54 @@ function injectCSS() {
 .trs-bi img { image-rendering: pixelated; display: block; }
 .trs-bi .k7-t16 { color: #f2ead2; margin-left: -4px; }
 .trs-bi.short .k7-t16 { color: #ff8a70; }
+/* SCREENS v8: the breadcrumb, the short heads, and the COMPACT board (windows without room for 1840 x 1000) */
+.trs-crumb { display: flex; gap: 8px; align-items: center; align-self: flex-end; margin-bottom: 10px; }
+.trs-crumb .k7-t16 { color: #b8b8a0; } .trs-crumb .sep { color: #6a6a5a; } .trs-crumb .here { color: #f2c862; } .trs-crumb .dim { color: #8a8a78; }
+.trs-colh .short { display: none; }
+.trs.trs-compact { align-items: flex-start; padding-top: 8px; box-sizing: border-box; }
+.trs-compact .trs-colh .long { display: none; } .trs-compact .trs-colh .short { display: inline; }
+.trs-compact .trs-hd { height: 58px; gap: 18px; }
+.trs-compact .trs-hd .k7-t48 { font-size: 32px; line-height: 34px; text-shadow: 0 0 0 #000, 2px 0 0 #08090c, -2px 0 0 #08090c, 0 2px 0 #08090c, 0 -2px 0 #08090c, 2px 2px 0 #08090c, -2px 2px 0 #08090c, 2px -2px 0 #08090c, -2px -2px 0 #08090c, 2px 4px 0 #3a2a14; }
+.trs-compact .trs-crumb { margin-bottom: 6px; }
+.trs-compact .trs-back { top: -10px; }
+.trs-compact .trs-colh { top: 58px; }
+.trs-compact .trs-colh.a { left: 4px; } .trs-compact .trs-colh.b { left: calc(37% + 4px); } .trs-compact .trs-colh.c { left: calc(68.5% + 4px); }
+.trs-compact .trs-col { top: 84px; overflow: hidden auto; padding: 6px 8px 8px 6px; margin: -6px 0 0 -6px; box-sizing: border-box; scrollbar-width: thin; scrollbar-color: #8a7a4a #0a0c0e; }
+.trs-compact .trs-col.a { left: 0; width: calc(37% - 6px); }
+.trs-compact .trs-col.b { left: 37%; width: calc(31.5% - 6px); }
+.trs-compact .trs-col.c { left: 68.5%; width: 31.5%; }
+.trs-compact .trs-sq { height: 176px; }
+.trs-compact .trs-sq.pool { flex: none; height: 176px; min-height: 0; }
+.trs-compact .trs-name { width: 150px; }
+.trs-compact .trs-in { width: 120px; }
+.trs-compact .trs-sq-top { gap: 6px; }
+.trs-compact .trs-st canvas, .trs-compact .trs-area canvas, .trs-compact .trs-go canvas { width: 30px !important; height: 30px !important; }
+.trs-compact .trs-ex { white-space: normal; height: auto; max-height: 38px; line-height: 18px; overflow: hidden; }
+.trs-compact .trs-detail { height: auto; }
+.trs-compact .trs-detail > .kp-body { display: flex; flex-direction: column; gap: 6px; height: auto; }
+.trs-compact .trs-dport { position: relative !important; width: 100% !important; height: 168px !important; display: flex; justify-content: center; }
+.trs-compact .trs-dport canvas.k7-model { position: relative !important; left: auto !important; top: auto !important; transform: scale(.72); transform-origin: 50% 20%; }
+.trs-compact .trs-dport .trs-dport-sh { left: 50% !important; transform: translateX(-50%) scale(.72); bottom: 8px; }
+.trs-compact .trs-dinfo { position: relative !important; left: 0 !important; top: 0 !important; right: auto; }
+.trs-compact .trs-dcall.k7-t48 { font-size: 32px; line-height: 34px; text-shadow: 2px 0 0 #08090c, -2px 0 0 #08090c, 0 2px 0 #08090c, 0 -2px 0 #08090c, 2px 2px 0 #08090c, -2px 2px 0 #08090c, 2px -2px 0 #08090c, -2px -2px 0 #08090c, 2px 4px 0 #3a2a14; }
+.trs-compact .trs-dtype { margin-top: 0; white-space: normal; }
+.trs-compact .trs-gl { width: 84px; }
+.trs-compact .trs-hcap { position: relative !important; left: 0; top: 0; white-space: normal; }
+.trs-compact .trs-hist { position: relative !important; left: 0; right: 0; top: 0; height: auto; overflow: hidden; }
+.trs-compact .trs-hist canvas { width: 100% !important; height: auto !important; image-rendering: pixelated; }
+.trs-compact .trs-wounds { position: relative !important; left: 0; right: 0; top: 0; bottom: auto; }
+.trs-compact .trs-map { flex: none; min-height: 300px; }
+.trs-compact .trs-mapcap { white-space: normal; text-align: center; }
+.trs-compact .trs-prod.fdy { height: auto; }
+.trs-compact .trs-now { grid-template-columns: 96px 1fr; height: auto; min-height: 100px; }
+.trs-compact .trs-cur { width: 96px; height: 96px; }
+.trs-compact .trs-pbar { width: 100% !important; max-width: 240px; }
+.trs-compact .trs-opt { width: calc(50% - 4px); }
+.trs-compact .trs-opt .k7-fi { width: 112px; }
+.trs-compact .trs-bill { max-width: 100%; }
+.trs-compact .trs-sec { white-space: normal; }
+.trs-compact .trs-wrap { max-width: 100%; }
+.trs-emptyt { color: #d8ceb0; margin-top: 8px; }
 `;
   document.head.append(s);
 }
