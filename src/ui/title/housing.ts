@@ -74,9 +74,10 @@ function shootHousing(w: number, h: number, o: TOpts, pad: number): HTMLCanvasEl
   scene.add(new THREE.HemisphereLight(0xb0c0d8, 0x30281c, 0.5));
   scene.add(build(w, h, o));
   const cam = new THREE.OrthographicCamera(-pad, w + pad, pad, -(h + pad), -500, 500);
-  cam.position.set(0, 0, 200); cam.lookAt(0, 0, 0);
-  // a hair of obliquity so the bevels and lips catch the light like the console's
-  cam.rotation.set(0.04, -0.05, 0); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  // a hair of obliquity so the bevels and lips catch the light like the console's; the camera sits on its own
+  // view axis through the origin so the housing's face plane stays registered with the DOM box (no 8-10 px drift)
+  cam.rotation.set(0.04, -0.05, 0); cam.position.set(0, 0, 200).applyEuler(cam.rotation);
+  cam.updateProjectionMatrix(); cam.updateMatrixWorld();
   const c = r.domElement;
   if (c.width < W || c.height < H) r.setSize(Math.max(c.width, W), Math.max(c.height, H), false);
   r.setViewport(0, 0, W, H); r.setScissor(0, 0, W, H); r.setScissorTest(true); r.setClearColor(0x000000, 0); r.clear();
