@@ -61,7 +61,8 @@ svg.rt8-w { position: absolute; left: 0; top: 0; overflow: visible; pointer-even
 .rt8-w rect { shape-rendering: crispEdges; }
 .rt8-w .clp { fill: #5f696f; stroke: #050607; stroke-width: 1; }
 .rt8-w .plug { fill: #737c80; stroke: #050607; stroke-width: 1; }
-.rt8-w g.off .m { stroke: #343b40; } .rt8-w g.off .clp, .rt8-w g.off .plug { fill: #3b4348; }
+.rt8-w g.off { opacity: .6; } .rt8-w g.off .c { stroke-width: 4; } .rt8-w g.off .m { stroke: #3a4247; stroke-width: 2; }
+.rt8-w g.off.path { opacity: 1; } .rt8-w g.off .clp, .rt8-w g.off .plug { fill: #3b4348; }
 .rt8-w g.feed .k { stroke: #7a5418; }
 .rt8-w g.live .k { stroke: #c87a1c; }
 .rt8-w g.live .f { stroke: #ffe2a0; stroke-dasharray: 2 10; animation: rt8-flow 0.8s linear infinite; }

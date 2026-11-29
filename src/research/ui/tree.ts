@@ -352,7 +352,7 @@ export class SkillTree {
     const miss = rs.filter((r) => !r.ok);
     // the state line: what it is now, in a few words
     v.sw.textContent = ''; const i = document.createElement('i'); v.sw.append(i);
-    const word = st === 'owned' ? 'LEARNED' : st === 'open' ? 'READY TO LEARN' : st === 'poor' ? `MISSING ${miss.length}` : this.lockWord(rs);
+    const word = st === 'owned' ? 'LEARNED' : st === 'open' ? 'READY' : st === 'poor' ? `MISSING ${miss.length}` : this.lockWord(rs);
     v.sw.append(t16(word));
     setLed(v.bar, prog, st === 'owned' ? '#5ce070' : st === 'open' ? '#ffb02a' : st === 'poor' ? '#e8a050' : '#c85a40');
     // cost chips: knowledge, items, quest, bond (missing ones first), at most three and a count of the rest
@@ -640,8 +640,13 @@ export class SkillTree {
   }
   private centreOn(id: string, now = false) {
     const p = this.L.nodes.get(id); if (!p) return;
-    const hw = this.L.lv.headW;
+    const lv = this.L.lv, hw = lv.headW, step = lv.cw + lv.gx;
     this.panT.x = p.cx - (hw + (this.VW - hw) / 2); this.panT.y = p.cy - this.VH / 2;
+    // snap so the first column right of the pinned headers is whole (no card half under a header)
+    const c = Math.max(0, Math.round((this.panT.x + hw + lv.gx / 2 - this.L.X0) / step));
+    let x = this.L.X0 + c * step - hw - Math.round(lv.gx / 2);
+    if (p.x + lv.cw > x + this.VW - 8) x += step; if (p.x < x + hw) x -= step;
+    this.panT.x = c === 0 && x < 0 ? 0 : x;
     this.clampPan(now);
   }
   private ensureVisible(id: string) {

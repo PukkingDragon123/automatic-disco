@@ -402,27 +402,31 @@ export class LabFit {
    *  when one had to move away from its socket (SCREENS v8: they overlapped and ran off the bench) */
   private leaders: [number, number, number, number][] = [];
   private placeLabels(pts: ReturnType<LabFit['slotPts']>) {
+    // callout columns, like an exploded diagram: the left sockets' names right-aligned in a column left of every
+    // socket, the right ones in a column right of every socket, stacked, each with an elbow leader to its socket
     const BW = this.cw * S, BH = this.ch * S, LH = 22, out: { p: (typeof pts)[number]; lb: HTMLDivElement; w: number; side: number; y: number }[] = [];
     const cx = pts.reduce((a, p) => a + p.x, 0) / Math.max(1, pts.length) * S;
     for (const p of pts) {
       const s = this.sockets.get(p.s); if (!s) continue;
       if (!s.lb.dataset.w) s.lb.dataset.w = String(s.lb.offsetWidth || 120);
-      const w = Number(s.lb.dataset.w), x = p.x * S;
-      let side = x < cx ? -1 : 1;
-      if (side > 0 && x + 24 + w > BW - 4) side = -1; else if (side < 0 && x - 24 - w < 4) side = 1;
-      out.push({ p, lb: s.lb, w, side, y: p.y * S - LH / 2 });
+      out.push({ p, lb: s.lb, w: Number(s.lb.dataset.w), side: p.x * S < cx ? -1 : 1, y: p.y * S - LH / 2 });
     }
+    const L = out.filter((o) => o.side < 0), R = out.filter((o) => o.side > 0);
+    const wL = Math.max(0, ...L.map((o) => o.w)), wR = Math.max(0, ...R.map((o) => o.w));
+    // the columns sit just outside the sockets on their side, pulled in where the bench is too narrow
+    let colL = Math.min(...L.map((o) => o.p.x * S), cx) - 34, colR = Math.max(...R.map((o) => o.p.x * S), cx) + 34;
+    colL = clamp(colL, wL + 6, BW - 6); colR = clamp(colR, 6, BW - wR - 6);
     this.leaders = [];
-    for (const side of [-1, 1]) {
-      const g = out.filter((o) => o.side === side).sort((a, b) => a.y - b.y);
-      for (let i = 1; i < g.length; i++) g[i].y = Math.max(g[i].y, g[i - 1].y + LH + 2);
-      for (let i = g.length - 1; i >= 0; i--) g[i].y = Math.min(g[i].y, (i < g.length - 1 ? g[i + 1].y - LH - 2 : BH - LH - 4));
+    for (const [g, side] of [[L, -1], [R, 1]] as const) {
+      g.sort((a, b) => a.y - b.y);
+      for (let i = 1; i < g.length; i++) g[i].y = Math.max(g[i].y, g[i - 1].y + LH + 4);
+      for (let i = g.length - 1; i >= 0; i--) g[i].y = Math.min(g[i].y, i < g.length - 1 ? g[i + 1].y - LH - 4 : BH - LH - 4);
       for (const o of g) {
         o.y = Math.max(4, o.y);
-        const x = o.p.x * S, left = clamp(side > 0 ? x + 26 : x - 26 - o.w, 4, BW - o.w - 4);
+        const left = side > 0 ? colR : colL - o.w;
         o.lb.style.left = Math.round(left) + 'px'; o.lb.style.top = Math.round(o.y) + 'px';
-        const ly = o.y + LH / 2;
-        if (Math.abs(ly - o.p.y * S) > 6) this.leaders.push([(x + side * 20) / S, o.p.y, (side > 0 ? left : left + o.w) / S, ly / S]);
+        const sx = o.p.x * S + side * 21, edge = side > 0 ? left : left + o.w, ly = o.y + LH / 2;
+        if (side * (edge - sx) > 2) this.leaders.push([sx / S, o.p.y, edge / S, ly / S]);
       }
     }
   }
@@ -579,7 +583,11 @@ export class LabFit {
     // weld flashes, and sparks from the slot while the regrown body is on its way
     const c = this.oc; c.clearRect(0, 0, this.ov.width, this.ov.height);
     c.fillStyle = 'rgba(216,206,176,.55)';
-    for (const [x0, y0, x1, y1] of this.leaders) { const xm = Math.round(x1), ya = Math.round(y0), yb = Math.round(y1); c.fillRect(Math.min(Math.round(x0), xm), ya, Math.abs(xm - Math.round(x0)) + 1, 1); c.fillRect(xm, Math.min(ya, yb), 1, Math.abs(yb - ya) + 1); }
+    for (const [x0, y0, x1, y1] of this.leaders) {
+      const sd = x1 > x0 ? 1 : -1, xa = Math.round(x0), xe = Math.round(x1), xm = xe - sd * 4, ya = Math.round(y0), yb = Math.round(y1);
+      c.fillRect(Math.min(xa, xm), ya, Math.abs(xm - xa) + 1, 1); c.fillRect(xm, Math.min(ya, yb), 1, Math.abs(yb - ya) + 1); c.fillRect(Math.min(xm, xe), yb, Math.abs(xe - xm) + 1, 1);
+      c.fillRect(xa - 1, ya - 1, 2, 2);
+    }
     this.drawFloor();
     for (let i = this.flashes.length - 1; i >= 0; i--) {
       const f = this.flashes[i]; f.t -= dt; if (f.t <= 0) { this.flashes.splice(i, 1); continue; }
@@ -627,6 +635,7 @@ function labCSS() {
   const st = document.createElement('style'); st.id = 'lf8-css';
   st.textContent = `
 .lf8 { left: 0; top: 0; }
+.lf8 > .s7-veil { background: radial-gradient(ellipse at 50% 45%, rgba(10,12,14,.9), rgba(6,7,9,.985) 80%); }
 .lf8-hd { position: absolute; z-index: 4; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 18px; }
 .lf8-ti { display: flex; flex-direction: column; justify-content: center; padding: 0 14px; flex: none; }
 .lf8-ti .k7-t32 { color: #ffe39a; }
