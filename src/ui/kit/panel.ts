@@ -215,25 +215,29 @@ export function showTip(c: TipContent, at: { x: number; y: number } | Element) {
   if (c.status) b.append(status(c.status[0], c.status[1] ?? 'info').el);
   if (c.hint?.length) { const hh = document.createElement('div'); hh.className = 'kp-tip-hint'; for (const [k, a] of c.hint) hh.append(keyHint(k, a)); b.append(hh); }
   const el = p.el; el.classList.add('on');
+  // HUD v8: the tooltip scales with the HUD (--h8z: 2 from 2560 x 1440); positions below are in screen px
+  const z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--h8z')) || 1;
+  el.style.zoom = z === 1 ? '' : String(z);
   // width snaps to steps so the housing render is reused
   el.style.width = ''; const w0 = Math.min(360, Math.max(200, el.offsetWidth)); el.style.width = Math.ceil(w0 / 40) * 40 + 'px';
   el.style.minHeight = ''; const h0 = el.offsetHeight; el.style.minHeight = Math.ceil(h0 / 24) * 24 + 'px';
+  const TW = el.offsetWidth * z, TH = el.offsetHeight * z;
   let x: number, y: number;
   if (at instanceof Element) {
     const r = at.getBoundingClientRect();
     // low on the screen: above the element; otherwise beside it
-    if (r.top > innerHeight * 0.55) { x = Math.min(innerWidth - el.offsetWidth - 8, Math.max(8, r.left + r.width / 2 - el.offsetWidth / 2)); y = r.top - el.offsetHeight - 10; }
-    else { x = r.right + 10; y = r.top; if (x + el.offsetWidth > innerWidth - 8) x = r.left - el.offsetWidth - 10; }
+    if (r.top > innerHeight * 0.55) { x = Math.min(innerWidth - TW - 8, Math.max(8, r.left + r.width / 2 - TW / 2)); y = r.top - TH - 10; }
+    else { x = r.right + 10; y = r.top; if (x + TW > innerWidth - 8) x = r.left - TW - 10; }
   }
-  else { x = at.x + 18; y = at.y + 14; if (x + el.offsetWidth > innerWidth - 8) x = at.x - el.offsetWidth - 14; }
-  y = Math.max(8, Math.min(innerHeight - el.offsetHeight - 8, y));
-  el.style.left = Math.round(x) + 'px'; el.style.top = Math.round(y) + 'px';
+  else { x = at.x + 18; y = at.y + 14; if (x + TW > innerWidth - 8) x = at.x - TW - 14; }
+  y = Math.max(8, Math.min(innerHeight - TH - 8, y));
+  el.style.left = Math.round(x / z) + 'px'; el.style.top = Math.round(y / z) + 'px';
 }
 export function hideTip(from?: Element) { if (from && tipFor && from !== tipFor) return; tipP?.el.classList.remove('on'); tipFor = null; }
 /** give an element a tooltip (content is computed on hover, so it is always current) */
 export function bindTip(el: Element, content: () => TipContent | null, o: { follow?: boolean } = {}) {
   el.addEventListener('pointerenter', (e) => { const c = content(); if (!c) return; tipFor = el; showTip(c, o.follow ? { x: (e as PointerEvent).clientX, y: (e as PointerEvent).clientY } : el); });
-  if (o.follow) el.addEventListener('pointermove', (e) => { if (tipFor !== el || !tipP) return; const pe = e as PointerEvent, t = tipP.el; let x = pe.clientX + 18; if (x + t.offsetWidth > innerWidth - 8) x = pe.clientX - t.offsetWidth - 14; t.style.left = Math.round(x) + 'px'; t.style.top = Math.round(Math.max(8, Math.min(innerHeight - t.offsetHeight - 8, pe.clientY + 14))) + 'px'; });
+  if (o.follow) el.addEventListener('pointermove', (e) => { if (tipFor !== el || !tipP) return; const pe = e as PointerEvent, t = tipP.el, z = parseFloat(t.style.zoom) || 1, TW = t.offsetWidth * z, TH = t.offsetHeight * z; let x = pe.clientX + 18; if (x + TW > innerWidth - 8) x = pe.clientX - TW - 14; t.style.left = Math.round(x / z) + 'px'; t.style.top = Math.round(Math.max(8, Math.min(innerHeight - TH - 8, pe.clientY + 14)) / z) + 'px'; });
   el.addEventListener('pointerleave', () => hideTip(el));
 }
 

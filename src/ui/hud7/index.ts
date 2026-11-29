@@ -93,7 +93,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     },
     ping() { lastPing = performance.now(); },
     setVisible(on: boolean) { root.style.visibility = on ? '' : 'hidden'; },
-    dispose() { alive = false; removeEventListener('resize', sizeBar); offSet?.(); barFr?.dispose(); document.body.classList.remove('h7-off'); dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); corner?.dispose(); map?.dispose(); if (--liveHuds <= 0) { liveHuds = 0; document.body.classList.remove('h7'); } if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
+    dispose() { alive = false; removeEventListener('resize', sizeBar); offSet?.(); if (liveHuds <= 1) document.documentElement.style.removeProperty('--h8z'); barFr?.dispose(); document.body.classList.remove('h7-off'); dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); corner?.dispose(); map?.dispose(); if (--liveHuds <= 0) { liveHuds = 0; document.body.classList.remove('h7'); } if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
   };
   g.hud7 = hud;
   return hud;
