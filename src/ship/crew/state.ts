@@ -14,6 +14,8 @@ export interface CrewSave {
   silence: boolean;
   /** the intro has played (or was skipped) */
   intro: boolean;
+  /** SHIP TYCOON v8: the story beats that wait for a deck to open (the pod build, the bridge's monitor), seen once */
+  beats: Record<string, boolean>;
   /** the ship day (advanced by the hub's clock and by the planet) */
   day: number;
   save(): void;
@@ -26,7 +28,7 @@ export function crewState(): CrewSave {
   try { d = JSON.parse(localStorage.getItem(KEY) ?? '{}'); } catch { d = {}; }
   S = {
     dead: d.dead && typeof d.dead === 'object' ? d.dead : {}, mood: typeof d.mood === 'number' ? d.mood : 0.8, moodCap: typeof d.moodCap === 'number' ? d.moodCap : 0.85,
-    silence: !!d.silence, intro: !!d.intro, day: typeof d.day === 'number' ? d.day : 1,
+    silence: !!d.silence, intro: !!d.intro, day: typeof d.day === 'number' ? d.day : 1, beats: d.beats && typeof d.beats === 'object' ? d.beats : {},
     save() { try { const { save: _s, ...rest } = S!; void _s; localStorage.setItem(KEY, JSON.stringify(rest)); } catch { /* storage off */ } },
   };
   return S;

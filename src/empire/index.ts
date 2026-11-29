@@ -44,7 +44,7 @@ export function installEmpire(game: Game): Empire | null {
       injectCSS();
       // HUD v8: the survey window has its own EMPIRE key on its rail (badged below); older windows get the icon
       if (mini && !mini.querySelector('[data-k=empire]') && !mini.querySelector('.emp-mini-icon')) { const fi = mk(); fi.el.classList.add('emp-mini-icon'); mini.append(fi.el); }
-      if (rail && !rail.querySelector('.emp-rail-icon')) { const fi = mk(); fi.el.classList.add('emp-rail-icon'); rail.prepend(fi.el); }
+      if (rail && !rail.querySelector('[data-k=empire]') && !rail.querySelector('.emp-rail-icon')) { const fi = mk(); fi.el.classList.add('emp-rail-icon'); rail.prepend(fi.el); }
     };
     hook();
     const badgeMini = () => { try { g.hud7?.mini?.badge?.('empire', '!'); } catch { /* no survey window */ } };

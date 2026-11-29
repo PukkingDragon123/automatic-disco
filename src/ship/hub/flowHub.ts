@@ -10,6 +10,7 @@ import type { RoomAction } from './chrome';
 import { csfx } from '../../ui/cineAudio';
 import { toast } from '../../ui/kit';
 import type { RoomId } from './layout';
+import { runStore } from './tycoon/state';
 
 export interface HubFlowOpts { fromPlanet?: boolean; game?: Game | null; hasSave?: boolean; inside?: boolean; isNewGame?: boolean; onNew?: () => void; onContinue?: () => void }
 
@@ -23,7 +24,7 @@ export function makeHub(flow: Flow, o: HubFlowOpts = {}): ShipHub {
     bridge: [use('bridge', 'MAIN MONITOR', 'M'), ...(o.fromPlanet ? [{ id: 'down', label: 'BACK DOWN', key: 'B', run: () => { csfx('servo', 0.6); engine.pop(); } } as RoomAction] : [])],
     lab: [use('lab', 'GENE LAB', 'G')],
     medbay: [use('medbay', 'CREW HEALTH', 'H')],
-    core: [use('core', 'UNIT 07 CORE', 'U'), { id: 'save', label: 'SAVE MISSION', key: 'S', disabled: () => (flow.run ? false : 'NO MISSION RUNNING'), run: () => save() }],
+    core: [use('core', 'UNIT 07 CORE', 'U'), { id: 'save', label: 'SAVE MISSION', key: 'S', disabled: () => (flow.run ? (hub?.ty?.ty.sealed('core') ? 'THE CORE IS SEALED' : false) : 'NO MISSION RUNNING'), run: () => save() }],
     quarters: [use('quarters', 'CREW + MORALE', 'C')],
     workshop: [use('workshop', 'POD ASSEMBLY', 'P'), { id: 'pod', label: 'INSPECT POD', key: 'I', run: () => inspect() }],
     mess: [use('mess', 'GALLEY STORES', 'G')],
@@ -35,6 +36,8 @@ export function makeHub(flow: Flow, o: HubFlowOpts = {}): ShipHub {
   // a room's functions: the SHIP screen's panels unfold over the hub (src/ship/screen/hubPanel.ts; no consoles, no
   // hologram). The bridge's MONITOR picks the world and the landing site and plays the pod drop itself.
   hubUse = (id: RoomId) => {
+    const ty = hub.ty?.ty;
+    if (ty?.sealed(id)) { csfx('tick', 0.5); toast(`The ${id === 'workshop' ? 'hangar' : id} is sealed: repair it first.`, 'warn', 2400); return true; }
     if (!flow.run) flow.ensureRun();
     import('../screen/hubPanel').then((m) => m.openHubPanel(hub, id)).catch((e) => console.error('hub panel', e));
     return true;
@@ -42,6 +45,8 @@ export function makeHub(flow: Flow, o: HubFlowOpts = {}): ShipHub {
   hub = new ShipHub(engine, {
     hasSave: o.hasSave, inside: o.inside, fromPlanet: o.fromPlanet, isNewGame: o.isNewGame, actions,
     onNew: o.onNew, onContinue: o.onContinue,
+    // SHIP TYCOON v8: the ship's management travels with the mission save (run.flags)
+    store: runStore(flow as unknown as Parameters<typeof runStore>[0]),
   });
   hub.onUse((id) => hubUse(id));
   (hub as any).game = o.game ?? null;

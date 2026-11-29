@@ -75,7 +75,7 @@ function css() {
   const s = document.createElement('style');
   s.textContent = `
 .p7-veil { position: fixed; inset: 0; z-index: 9300; background: radial-gradient(ellipse at 50% 50%, rgba(8,9,12,.45), rgba(8,9,12,.82)); }
-.p7-panel { position: fixed !important; left: 50%; top: 50%; width: 460px; z-index: 9301; transform: translate(-50%, -50%); }
+.p7-panel { position: fixed !important; left: 50%; top: 50%; width: 460px; z-index: 9301; transform: translate(-50%, -50%); zoom: var(--h8z, 1); }
 .p7-keys { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 12px 0 6px; }
 .p7-hints { display: flex; gap: 16px; justify-content: center; margin-top: 6px; }
 `;

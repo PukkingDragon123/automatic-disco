@@ -23,7 +23,7 @@
 import type { Engine } from '../../app/engine';
 import { NODES, NODE, LANES, type UnlockNode } from '../unlocks';
 import type { NodeState, Req } from '../progress';
-import { panel, frame, pkey, keyHint, section, status, type Panel, type Frame, type PKey, type Status } from '../../ui/kit/panel';
+import { panel, frame, pkey, keyHint, section, status, kv, type Panel, type Frame, type Status } from '../../ui/kit/panel';
 import { setMxRes, mxRes, type HousingSpec, type Tone, type LampCol } from '../../ui/kit/machine';
 import { bitReady } from '../../ui/kit/bitfont';
 import { uiSfx } from '../../ui/kit/sound';
@@ -373,7 +373,7 @@ export class SkillTree {
     v.el.title = '';
   }
   private lockWord(rs: Req[]) {
-    const r = rs.find((q) => !q.ok && q.k === 'need'); if (r && r.k === 'need') return 'NEEDS ' + (NODE[r.id]?.name ?? r.id).toUpperCase();
+    const n = rs.filter((q) => !q.ok && q.k === 'need').length; if (n) return n > 1 ? `NEEDS ${n} NODES` : 'NEEDS 1 NODE';
     const q = rs.find((x) => !x.ok && x.k === 'quest'); if (q) return 'NEEDS QUEST';
     return 'NEEDS BOND';
   }
@@ -468,6 +468,17 @@ export class SkillTree {
     const ok = rs.filter((r) => r.ok).length;
     const prog = div('rt8-prog', t16('REQUIREMENTS'), led(progressOf(rs, st), st === 'owned' ? '#5ce070' : st === 'open' ? '#ffb02a' : '#e8a050'), t16(st === 'owned' ? 'all met' : `${ok} / ${rs.length} met`, 'v'));
     ds.append(prog);
+    // the node in numbers
+    const kn = DATA_KINDS.filter((k) => (n.know?.[k] ?? 0) > 0), kt = kn.reduce((a, k) => a + (n.know![k] ?? 0), 0);
+    const it = rs.filter((r) => r.k === 'item') as Extract<Req, { k: 'item' }>[], itn = it.reduce((a, r) => a + r.need, 0);
+    const stats = div('rt8-stats');
+    stats.append(
+      kv('Knowledge cost', kt ? `${kt} pts · ${kn.map((k) => `${DATA_NAME[k]} ${n.know![k]}`).join(', ')}` : 'none').el,
+      kv('Items paid', itn ? `${itn} (${it.length} kind${it.length === 1 ? '' : 's'})` : 'none').el,
+      kv('Also needs', [n.quest ? 'a quest' : '', n.close ? 'a bond' : '', n.needs.length ? `${n.needs.length} node${n.needs.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') || 'nothing').el,
+      kv('Opens', `${n.grants.length} feature${n.grants.length === 1 ? '' : 's'}`).el,
+    );
+    ds.append(stats);
     // REQUIREMENTS: a checklist with current values
     if (st !== 'owned' && rs.length) {
       ds.append(section('REQUIREMENTS', `${ok} / ${rs.length}`));

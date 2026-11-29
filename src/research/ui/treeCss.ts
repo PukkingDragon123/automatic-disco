@@ -151,6 +151,7 @@ svg.rt8-w { position: absolute; left: 0; top: 0; overflow: visible; pointer-even
 .rt8-badge .k7-t16 { color: var(--sc); }
 .rt8-prog { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; margin: 4px 0 6px; }
 .rt8-prog .k7-t16 { color: #d8a848; } .rt8-prog .k7-t16.v { color: #fff4d0; }
+.rt8-stats { margin: 2px 0 4px; } .rt8-stats .kp-kv-v { white-space: normal; }
 .rt8-req { display: grid; grid-template-columns: 14px 28px 1fr auto; column-gap: 8px; align-items: center; padding: 4px 6px; margin: 0 0 4px; background: rgba(0,0,0,.28); box-shadow: inset 0 0 0 1px rgba(255,255,255,.04); }
 .rt8-req.ok { background: rgba(60,120,70,.12); }
 .rt8-req > .ck { width: 13px; height: 9px; image-rendering: pixelated; }

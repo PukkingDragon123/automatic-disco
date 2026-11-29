@@ -17,7 +17,10 @@ export default function crewHubPlugin(hub: ShipHub) {
     }
     if (life && !started && h.isNewGame && !crewState().intro && inside) {
       started = true;
-      void import('../intro/intro').then((m) => m.playIntro(h, { life: life! }));
+      // SHIP TYCOON v8: on a managed ship the intro stops after the lab's repair and the breach's LOCKDOWN follows
+      const ty = (hub as unknown as { ty?: { ty: { s: { phase: string } }; lockdown(): Promise<void> } | null }).ty;
+      const managed = !!ty && ty.ty.s.phase === 'pre';
+      void import('../intro/intro').then((m) => m.playIntro(h, managed ? { life: life!, to: 'repair', onDone: () => { void ty!.lockdown(); } } : { life: life! }));
     }
   });
   h.onDispose?.(() => { off(); life?.dispose(); life = null; });

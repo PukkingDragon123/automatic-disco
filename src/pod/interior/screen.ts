@@ -25,7 +25,9 @@ import { uiSfx } from '../../ui/kit/sound';
 import { bitText, bitMeasure } from '../../ui/kit/bitfont';
 import { Px, P, bevel, cellBar, rivet, screw, glassWell, hex } from '../../ui/kit/px';
 import { shadowBlob, pxCanvas } from '../../ui/kit/mat';
-import { bindTip, type TipContent, type StatusKind } from '../../ui/kit/panel';
+import { bindTip, pkey, keyHint, type TipContent, type StatusKind } from '../../ui/kit/panel';
+import { frame8, type Frame8 } from '../../ui/hud7/frame8';
+import { hudIcon } from '../../ui/hud7/icons3d';
 import { gbuf } from '../../gfx/gbuf';
 import { itemIcon, ITEMS } from '../../factory/items';
 import { resolve, have, pay, give, anyG } from '../../research/util';
@@ -36,23 +38,29 @@ const V = THREE.Vector3;
 const CSS = `
 .pod7 { position: fixed; inset: 0; z-index: 610; pointer-events: none; }
 .pod7 canvas { image-rendering: pixelated; display: block; }
-.pod7 .p7-tray { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); pointer-events: auto; display: flex; align-items: flex-end; gap: 6px; padding: 0 12px 30px; }
-.pod7 .p7-rail { position: absolute; left: -12px; bottom: 4px; z-index: 0; }
-.pod7 .p7-card { position: relative; z-index: 1; cursor: pointer; display: flex; flex-direction: column; align-items: center; transition: transform .14s cubic-bezier(.3,1.6,.5,1); }
-.pod7 .p7-card .p7-model { animation: p7bob 3s ease-in-out infinite; animation-delay: var(--bob, 0s); filter: drop-shadow(0 0 0 transparent); }
+.pod7 .p7-tray { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); zoom: var(--h8z, 1); pointer-events: auto; padding: 36px 16px 14px; max-width: calc(100vw / var(--h8z, 1) - 24px); box-sizing: border-box; }
+.pod7 .p7-strip { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 8px; }
+.pod7 .p7-strip::-webkit-scrollbar { display: none; }
+.pod7 .p7-card { position: relative; z-index: 1; flex: none; width: 104px; height: 132px; box-sizing: border-box; padding: 2px 0 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; transition: transform .14s cubic-bezier(.3,1.6,.5,1); }
+.pod7 .p7-card::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s; background: radial-gradient(ellipse 70% 50% at 50% 45%, rgba(255,196,110,.25), rgba(255,196,110,0) 70%); }
+.pod7 .p7-card:hover::before, .pod7 .p7-card.on::before { opacity: 1; }
+.pod7 .p7-card .p7-model { width: 80px !important; height: 68px !important; transition: transform .2s cubic-bezier(.2,.9,.3,1.5); }
+.pod7 .p7-card .p7-nm { font-size: 16px; letter-spacing: 0; max-width: 100px; overflow: hidden; text-overflow: ellipsis; }
+.pod7 .p7-cost { display: flex; align-items: center; justify-content: center; gap: 4px; flex-wrap: wrap; max-width: 100px; min-height: 18px; }
+.pod7 .p7-joyc { color: #ffb0a0 !important; }
+.pod7 .p7-joyc { display: inline-flex; align-items: center; gap: 2px; }
+.pod7 .p7-joyc canvas { width: 16px; height: 14px; }
+.pod7 .p7-ci { display: inline-flex; align-items: center; gap: 1px; }
+.pod7 .p7-ci img { width: 16px; height: 16px; image-rendering: pixelated; }
+.pod7 .p7-ci.short b { color: #ff8a6a; }
+.pod7 .p7-oic { width: 24px; height: 24px; }
 @keyframes p7bob { 50% { transform: translateY(-4px); } }
-.pod7 .p7-card .p7-sh { margin-top: -6px; opacity: .8; }
-.pod7 .p7-card .p7-cost { margin-top: 2px; }
-.pod7 .p7-card:hover { transform: translateY(-10px); }
-.pod7 .p7-card:hover .p7-model { animation-play-state: paused; }
+.pod7 .p7-card:hover .p7-model { transform: translateY(-10px); }
 .pod7 .p7-card.poor .p7-model { filter: saturate(.3) brightness(.62); }
-.pod7 .p7-card.on { transform: translateY(-16px); }
-@media (max-width: 1600px) { .pod7 .p7-card { margin: 0 -12px; } .pod7 .p7-tray { gap: 4px; } }
+.pod7 .p7-card.on .p7-model { transform: translateY(-14px); }
 /* POLISH v8: under 1440 px the overlapped cards' costs ran into each other: the tray scales down instead */
-@media (max-width: 1439px) { .pod7 .p7-card { margin: 0; } .pod7 .p7-tray { zoom: .8; gap: 6px; } }
-.pod7 .p7-joy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); pointer-events: auto; }
-.pod7 .p7-out { position: absolute; left: 22px; top: 22px; pointer-events: auto; cursor: pointer; transition: transform .12s; }
-.pod7 .p7-out:hover { transform: translateY(-3px) scale(1.05); }
+.pod7 .p7-joy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); zoom: var(--h8z, 1); pointer-events: auto; }
+.pod7 .p7-out { position: absolute; left: 12px; top: 12px; zoom: var(--h8z, 1); pointer-events: auto; display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 12px; }
 body.pod7-on .qt7 { top: 150px; }
 `;
 interface Piece { p: Placed; obj: THREE.Group; def: DecorDef; sims?: (Cloth | Cluster)[]; hidden?: THREE.Object3D[]; col?: Col | null; box?: THREE.Box3 | null }
@@ -105,9 +113,12 @@ export class PodInterior implements Screen {
     this.ui = document.createElement('div'); this.ui.className = 'pod7';
     this.tray = document.createElement('div'); this.tray.className = 'p7-tray';
     this.joyCv = document.createElement('canvas'); this.joyCv.className = 'p7-joy';
+    // HUD v8: OUT is a push key on a small housing (with its key), the tray a console of bays like the HUD's own
     const out = document.createElement('div'); out.className = 'p7-out';
-    const oc = document.createElement('canvas'); out.append(oc); this.paintOut(oc);
-    out.addEventListener('click', () => this.leave()); out.addEventListener('pointerenter', () => uiSfx('hover', 0.6));
+    const ob = pkey('OUT', () => this.leave(), { h: 36, tone: 'cream', lamp: false, sound: 'back', icon: hudIcon('pod', 24, '', 'p7-oic') });
+    bindTip(ob, () => ({ title: 'LEAVE THE CABIN', desc: 'Zoom back out to the settlement. What you built stays.', hint: [['ESC', 'out']] }));
+    out.append(ob, keyHint('ESC', 'out'));
+    requestAnimationFrame(() => frame8(out, { tone: 'gun', seed: 13, guards: false, rivets: false, pad: 8 }));
     this.ui.append(this.tray, this.joyCv, out);
     document.body.append(this.ui); document.body.classList.add('pod7-on');
     this.buildTray();
@@ -134,67 +145,58 @@ export class PodInterior implements Screen {
     const pc: Piece = { p, obj, def }; this.pieces.push(pc); this.softify(pc); return pc;
   }
   // ---------------------------------------------------------------- the tray
-  /** the tray: every piece floats free over a thin machined rail (no boxes), a pixel shadow under it, its cost
-   *  line under that (a heart and the joy, the items with their counts, red when short) */
+  /** HUD v8: the tray is a console in the HUD's frame language (frame8.ts): a nameplate, and every piece in its own
+   *  sunk BAY: the model (turns on hover, lifts out of the bay), its name, the comfort it adds (a heart) and its bill
+   *  as item icons with counts, red when the stores are short; a bay that is full or unaffordable dims. The bays
+   *  scroll sideways when they do not fit (the wheel runs them). */
+  private trayFr: Frame8 | null = null;
   private buildTray() {
     this.tray.replaceChildren();
     for (const v of this.views) v.dispose(); this.views = [];
-    const rail = document.createElement('canvas'); rail.className = 'p7-rail'; this.tray.append(rail);
+    const strip = document.createElement('div'); strip.className = 'p7-strip'; strip.dataset.w8 = 'well';
+    this.tray.append(strip);
     DECOR.forEach((d, i) => {
       const card = document.createElement('div'); card.className = 'p7-card'; card.dataset.id = d.id; card.style.setProperty('--bob', (-(i * 0.37) % 3).toFixed(2) + 's');
-      const view = new ModelView(() => decorToon(d.id).then((o) => o ?? new THREE.Group()), { w: 52, h: 46, scale: 2, spin: 0, yaw0: 0.7 + (i % 3) * 0.3, hotSpin: 2.2, zoom: 1.1, pitch: 0.5, frames: 32 });
+      // every bay is the same small housing (rendered once, shared): a glass window for the model, a plate for its words
+      requestAnimationFrame(() => frame8(card, { tone: 'steel', seed: 7, guards: false, rivets: false, pad: 6, extra: (sp, w, h) => { sp.wins!.push({ x: 6, y: 6, w: w - 12, h: h - 50, back: true, cut: 4, lip: 3, lipTone: 'dark', screws: false }); } }));
+      const view = new ModelView(() => decorToon(d.id).then((o) => o ?? new THREE.Group()), { w: 40, h: 34, scale: 2, spin: 0, yaw0: 0.7 + (i % 3) * 0.3, hotSpin: 2.2, zoom: 1.1, pitch: 0.5, frames: 32 });
       view.cv.classList.add('p7-model');
-      const sh = pxCanvas(shadowBlob(30, 6, 0.55), 2, 'p7-sh');
-      const cost = document.createElement('canvas'); cost.className = 'p7-cost';
-      card.append(view.cv, sh, cost); this.views.push(view);
+      const nm = document.createElement('div'); nm.className = 'k8-label p7-nm'; nm.textContent = d.name.toUpperCase();
+      const cost = document.createElement('div'); cost.className = 'p7-cost';
+      card.append(view.cv, nm, cost); this.views.push(view);
       card.addEventListener('pointerenter', (e) => { view.hot(true); view.point(e.clientX, e.clientY); uiSfx('hover', 0.6); });
       card.addEventListener('pointermove', (e) => view.point(e.clientX, e.clientY));
       card.addEventListener('pointerleave', () => view.hot(false));
       card.addEventListener('pointerdown', (e) => { e.stopPropagation(); view.press(1); this.pick(d); this.dragFrom = [e.clientX, e.clientY]; });
-      this.tray.append(card);
+      strip.append(card);
       this.paintCost(card, cost, d);
       bindTip(card, () => this.decorTip(d));
     });
+    strip.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); strip.scrollLeft += (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: false });
     // the happiness gauge: what it is and what raises it
     bindTip(this.joyCv, () => {
       const h = this.home.happiness(), basics = ['bunk', 'heater', 'filter', 'lamp'].filter((k) => this.home.count(k) > 0).length;
       return { title: `CABIN COMFORT ${h} / 100`, sub: 'THE POD, YOUR CREW\'S ONLY SHELTER', desc: 'Every piece you build here adds comfort; repeats of the same piece count for less. Comfort lifts the crew\'s morale target, and a grim cabin breaks down sooner.', rows: [['Pieces placed', this.home.placed.length], ['Necessities (bunk, heater, filter, lamp)', `${basics} / 4`], ['Morale target from comfort', `+${Math.round(h * 0.22)}`, '%']], status: h < 30 ? ['Grim: build the necessities first', 'warn'] : h < 60 ? ['Livable: add furniture and decor', 'info'] : ['Homely: the crew rest well', 'ok'] };
     });
-    requestAnimationFrame(() => this.paintRail(rail));
+    requestAnimationFrame(() => { if (!this.trayFr) this.trayFr = frame8(this.tray, { tone: 'gun', plate: 'CABIN WORKS', lamps: ['green'], seed: 19, glands: 2, stencil: 'DRAG A PIECE ONTO THE DECK' }); });
   }
-  /** a thin machined rail: a gunmetal bar with a lit lip, a sunk amber light channel, bolted brackets and end caps */
-  private paintRail(cv: HTMLCanvasElement) {
-    const W = Math.round(this.tray.clientWidth / 2) + 24, H = 12, p = new Px(W, H);
-    bevel(p, 4, 3, W - 8, 7, P.steel, { chamfer: 1, base: 2 });
-    for (let x = 10; x < W - 10; x++) p.set(x, 6, (x >> 2) & 1 ? P.glowAmber[1] : P.glowAmber[2]);
-    for (let x = 10; x < W - 10; x += 6) p.set(x, 6, P.glowAmber[4]);
-    bevel(p, 0, 1, 8, 11, P.steel, { chamfer: 2 }); bevel(p, W - 8, 1, 8, 11, P.steel, { chamfer: 2 });
-    for (let x = 60; x < W - 40; x += 120) { bevel(p, x, 1, 10, 10, P.steel, { chamfer: 2, base: 4 }); rivet(p, x + 5, 6, 1); }
-    p.canvas(cv); cv.style.width = W * 2 + 'px'; cv.style.height = H * 2 + 'px';
-  }
-  private paintCost(card: HTMLElement, cv: HTMLCanvasElement, d: DecorDef) {
+  private paintCost(card: HTMLElement, el: HTMLElement, d: DecorDef) {
     const cost = resolve(d.cost), afford = Object.entries(cost).every(([id, n]) => have(this.g, id) >= n);
     const full = this.home.count(d.id) >= d.max;
     card.classList.toggle('poor', !afford || full);
-    const ids = Object.keys(cost).filter((id) => ITEMS[id]);
-    const W = 52, H = 30;
-    cv.width = W; cv.height = H; cv.style.width = W * 2 + 'px'; cv.style.height = H * 2 + 'px';
-    const c = cv.getContext('2d')!; c.imageSmoothingEnabled = false; c.clearRect(0, 0, W, H);
-    if (full) { bitText(c, 'MAX', W / 2, 1, { color: '#c8c0a8', align: 'center' }); return; }
-    // the joy, then each item: icon and count
-    const parts: { w: number; draw: (x: number) => void }[] = [];
-    parts.push({ w: 8 + bitMeasure('+' + d.joy), draw: (x) => { heart(c, x, 5, 1); bitText(c, '+' + d.joy, x + 8, 1, { color: '#ffc8b8' }); } });
-    for (const id of ids) {
-      const n = cost[id], ok = have(this.g, id) >= n, im = itemImg(id), t = String(n);
-      parts.push({ w: 11 + bitMeasure(t), draw: (x) => { const go = () => c.drawImage(im, x, 3, 10, 10); if (im.complete) go(); else im.addEventListener('load', go); bitText(c, t, x + 10, 1, { color: ok ? '#f4ecd6' : '#ff7a5a' }); } });
+    const sig = `${full}|${Object.entries(cost).map(([id, n]) => id + ':' + n + ':' + (have(this.g, id) >= n)).join(',')}`;
+    if (el.dataset.sig === sig) return; el.dataset.sig = sig;
+    el.replaceChildren();
+    if (full) { const m = document.createElement('span'); m.className = 'k8-cap'; m.textContent = 'FULL'; el.append(m); return; }
+    const joy = document.createElement('span'); joy.className = 'p7-joyc k8-val';
+    const hc = document.createElement('canvas'); hc.width = 16; hc.height = 14; heart(hc.getContext('2d')!, 1, 1, 2); joy.append(hc, document.createTextNode('+' + d.joy)); el.append(joy);
+    for (const id of Object.keys(cost).filter((x) => ITEMS[x])) {
+      const n = cost[id], ok = have(this.g, id) >= n;
+      const c = document.createElement('span'); c.className = 'p7-ci' + (ok ? '' : ' short');
+      const im = document.createElement('img'); im.src = itemIcon(id, 32); im.alt = ''; im.draggable = false;
+      const t = document.createElement('b'); t.className = 'k8-val'; t.textContent = String(n);
+      c.append(im, t); el.append(c);
     }
-    // the joy on the first line, the items on the second
-    parts[0].draw(Math.round((W - parts[0].w) / 2));
-    const rest = parts.slice(1), total = rest.reduce((s, q) => s + q.w + 2, -2);
-    c.save(); c.translate(0, 14);
-    let x = Math.max(0, Math.round((W - total) / 2));
-    for (const q of rest) { q.draw(x); x += q.w + 2; }
-    c.restore();
   }
   /** a tray piece's tooltip: what it is, what it does, its cost in words with what the stores hold */
   private decorTip(d: DecorDef): TipContent {
@@ -208,12 +210,7 @@ export class PodInterior implements Screen {
       status: placed >= d.max ? ['The cabin has room for no more of these', 'warn'] as [string, StatusKind] : short.length ? [`Short of ${short.map(([id]) => (ITEMS as Record<string, { name?: string }>)[id]?.name ?? id).join(', ')}`, 'bad'] as [string, StatusKind] : ['Ready: drag it onto the deck', 'ok'] as [string, StatusKind],
       hint: [['DRAG', 'place'], ['R / WHEEL', 'turn'], ['ESC', 'drop it']] };
   }
-  private refreshTray() { this.tray.querySelectorAll<HTMLElement>('.p7-card').forEach((card) => { const d = DECOR_BY[card.dataset.id ?? '']; const cv = card.querySelector('.p7-cost') as HTMLCanvasElement | null; if (d && cv) this.paintCost(card, cv, d); card.classList.toggle('on', this.carry?.def.id === d?.id); }); }
-  private paintOut(cv: HTMLCanvasElement) {
-    const ic = stepIcon('hatch'), W = 48, H = 52; cv.width = W; cv.height = H; cv.style.width = W * 2 + 'px'; cv.style.height = H * 2 + 'px';
-    const c = cv.getContext('2d')!; c.imageSmoothingEnabled = false; c.drawImage(ic, 6, 0, 36, 36);
-    bitText(c, 'OUT', W / 2, 34, { color: '#ffe2a0', extrude: [1, '#5a3a14'], align: 'center' });
-  }
+  private refreshTray() { this.tray.querySelectorAll<HTMLElement>('.p7-card').forEach((card) => { const d = DECOR_BY[card.dataset.id ?? '']; const cv = card.querySelector('.p7-cost') as HTMLElement | null; if (d && cv) this.paintCost(card, cv, d); card.classList.toggle('on', this.carry?.def.id === d?.id); }); }
   /** the happiness gauge: a clean machined gunmetal housing, four screws, a heart lamp, the number in a sunk glass
    *  window, a cell bar that fills, the teammates' faces with their morale pips */
   private paintJoy() {

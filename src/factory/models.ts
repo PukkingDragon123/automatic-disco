@@ -8,6 +8,8 @@ import type { FKind } from './defs';
 
 type V3 = [number, number, number];
 interface BoxO { rx?: number; ry?: number; rz?: number; glow?: number; uv?: number; label?: boolean; sharp?: boolean; b?: number }
+/** MODELS v8: the far level of detail is being built (no chamfers, bolts, gauges or thin rods; prism cylinders) */
+let LOW = false;
 /** MODELS v8: plate layers whose boxes get chamfered edges automatically (lamps, glass, belts and labels stay sharp) */
 const BEVEL = new Set<number>([L.OLIVE, L.GUN, L.STEEL, L.HAZARD, L.BRICK, L.CONCRETE, L.COPPER, L.RUST, L.CREAM, L.RED, L.WOOD, L.TREAD, L.BRASS, L.GRILLE]);
 export class MG {
@@ -26,7 +28,7 @@ export class MG {
     for (const i of [0, 1, 2, 0, 2, 3]) this.push(p[i], n, uvs[i][0], uvs[i][1], layer, glow);
   }
   box(c: V3, s: V3, layer: number, o: BoxO = {}) {
-    if (this.autoBevel && !o.sharp && !o.label && !o.glow && BEVEL.has(layer)) {
+    if (this.autoBevel && !LOW && !o.sharp && !o.label && !o.glow && BEVEL.has(layer)) {
       const mn = Math.min(s[0], s[1], s[2]);
       if (mn >= 0.1) { this.bbox(c, s, layer, { ...o, b: o.b ?? Math.min(0.045, Math.max(0.014, mn * 0.07)) }); return; }
     }
@@ -51,7 +53,7 @@ export class MG {
     let n = o.n ?? 8;
     const r1 = o.r1 ?? r0, ax = o.axis ?? 'y';
     // MODELS v8: round things are round (6+ sides grow with the radius, smooth-shaded); prisms below 6 sides stay
-    const round = this.autoBevel && !o.facet && n >= 6;
+    const round = this.autoBevel && !LOW && !o.facet && n >= 6;
     if (round) n = Math.max(n, Math.min(28, Math.round(7 + Math.max(r0, r1) * 30)));
     const rot = o.rot ?? Math.PI / n;
     const map = (x: number, y: number, z: number): THREE.Vector3 => ax === 'y' ? new THREE.Vector3(x, y, z) : ax === 'x' ? new THREE.Vector3(y, -x, z) : new THREE.Vector3(x, z, y);
@@ -106,7 +108,7 @@ export class MG {
   /** a box with chamfered edges (b metres): the lit lip on every edge reads as machined plate, not a primitive */
   bbox(c: V3, s: V3, layer: number, o: BoxO & { b?: number } = {}) {
     const b = Math.min(o.b ?? 0.035, s[0] * 0.3, s[1] * 0.3, s[2] * 0.3);
-    if (b < 0.004 || o.label) { this.box(c, s, layer, { ...o, sharp: true }); return; }
+    if (b < 0.004 || o.label || LOW) { this.box(c, s, layer, { ...o, sharp: true }); return; }
     this.e.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0); this.q.setFromEuler(this.e);
     const h = [s[0] / 2, s[1] / 2, s[2] / 2], C = new THREE.Vector3(...c), q = this.q, glow = o.glow ?? 0;
     // the point of corner (sx, sy, sz) that lies on the face across axis a
@@ -129,10 +131,20 @@ export class MG {
   }
   /** a hex bolt head with its washer, standing out of a face along normal n */
   bolt(c: V3, n: V3 = [0, 0, 1], r = 0.022, layer: number = L.STEEL) {
+    if (LOW) return;
     const ax = Math.abs(n[0]) > 0.7 ? 'x' : Math.abs(n[1]) > 0.7 ? 'y' : 'z';
     const off = (d: number): V3 => [c[0] + n[0] * d, c[1] + n[1] * d, c[2] + n[2] * d];
-    this.cyl(off(0.004), r * 1.45, 0.008, layer, { n: 8, axis: ax });
-    this.cyl(off(0.014), r, 0.016, layer, { n: 6, axis: ax });
+    // a hex head on a broad shoulder: sides and the top cap only (the face hides the bottom), 24 triangles
+    const N = new THREE.Vector3(...n).normalize(), qq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), N), C = new THREE.Vector3(...c);
+    const ring = (rr: number, h: number, rot: number) => Array.from({ length: 6 }, (_, i) => new THREE.Vector3(Math.cos(rot + (i / 6) * Math.PI * 2) * rr, h, Math.sin(rot + (i / 6) * Math.PI * 2) * rr).applyQuaternion(qq).add(C));
+    const b0 = ring(r * 1.25, 0, 0), b1 = ring(r, 0.007, Math.PI / 6), t1 = ring(r, 0.02, Math.PI / 6);
+    for (let i = 0; i < 6; i++) {
+      const j = (i + 1) % 6, sn = new THREE.Vector3().subVectors(t1[i].clone().add(t1[j]).multiplyScalar(0.5), C).sub(N.clone().multiplyScalar(0.02)).normalize();
+      this.poly([b1[i], b1[j], t1[j], t1[i]], sn, layer);
+      this.poly([b0[i], b0[j], b1[j], b1[i]], sn.clone().add(N).normalize(), layer);
+    }
+    this.poly([t1[0], t1[1], t1[2], t1[3]], N, layer); this.poly([t1[0], t1[3], t1[4], t1[5]], N, layer);
+    void ax; void off;
   }
   /** a row of bolts from a to b (inclusive) on a face with normal n */
   bolts(a: V3, b: V3, count: number, n: V3 = [0, 0, 1], r = 0.02, layer: number = L.STEEL) {
@@ -140,6 +152,8 @@ export class MG {
   }
   /** a round bar / pipe between two points (n sides), with optional end flanges */
   rod(a: V3, b: V3, r: number, layer: number, o: { n?: number; flange?: number; flangeLayer?: number; open?: boolean } = {}) {
+    if (LOW && r < 0.02) return;
+    if (LOW) o = { ...o, n: Math.min(o.n ?? 8, 6), flange: 0 };
     const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = new THREE.Vector3().subVectors(B, A), L0 = d.length();
     if (L0 < 1e-4) return;
     d.normalize();
@@ -180,7 +194,7 @@ export class MG {
     const s = Math.sin(ry), co = Math.cos(ry), at = (dx: number, dy: number, dz: number): V3 => [c[0] + co * dx + s * dz, c[1] + dy, c[2] - s * dx + co * dz];
     this.bbox(at(0, 0, -0.005), [w + 0.06, h + 0.06, 0.03], layer, { ry, b: 0.01 });
     this.box(at(0, 0, 0.008), [w, h, 0.01], L.INK, { ry });
-    const n = Math.max(2, Math.round(h / 0.07));
+    const n = LOW ? 0 : Math.max(2, Math.round(h / 0.07));
     for (let i = 0; i < n; i++) this.box(at(0, -h / 2 + (i + 0.5) * (h / n), 0.03), [w - 0.02, 0.012, (h / n) * 1.1], layer, { ry, rx: -0.7 });
   }
   /** a hinged access hatch with a handle and corner screws, facing +z then turned by ry */
@@ -202,6 +216,7 @@ export class MG {
   }
   /** a gauge: bezel, dial and needle (lit glass), facing +z then turned by ry */
   gauge(c: V3, r = 0.06, ry = 0) {
+    if (LOW) return;
     const s = Math.sin(ry), co = Math.cos(ry), at = (dz: number): V3 => [c[0] + s * dz, c[1], c[2] + co * dz];
     this.cyl(at(0.01), r * 1.2, 0.03, L.BRASS, { n: 10, axis: 'z', rot: ry });
     this.box(at(0.027), [r * 1.5, r * 1.5, 0.004], L.CREAM, { ry });
@@ -264,80 +279,172 @@ function intake(m: MG, x: number, y: number, d: number) {
   for (let k = -2; k <= 2; k++) m.box([x + k * 0.085, y + 0.17, z], [0.016, 0.02, 0.46], L.STEEL, { sharp: true });
 }
 
+/** MODELS v8: a cabinet housing: chamfered body, an overhanging cap plate, a base skirt, bolt columns at the corners */
+function housing(m: MG, c: V3, s: V3, layer: number, o: { cap?: number } = {}) {
+  m.bbox(c, s, layer, { b: 0.035 });
+  const top = c[1] + s[1] / 2, bot = c[1] - s[1] / 2;
+  if (o.cap !== 0) m.bbox([c[0], top + 0.025, c[2]], [s[0] + 0.07, 0.05, s[2] + 0.07], L.GUN, { b: 0.015 });
+  m.bbox([c[0], bot + 0.035, c[2]], [s[0] + 0.05, 0.07, s[2] + 0.05], L.GUN, { b: 0.012 });
+  const nB = Math.max(2, Math.round((s[1] - 0.15) / 0.22));
+  for (const sz of [1, -1]) for (const sx of [-1, 1]) {
+    const x = c[0] + sx * (s[0] / 2 - 0.06), z = c[2] + sz * (s[2] / 2 + 0.002);
+    m.bolts([x, bot + 0.12, z], [x, top - 0.08, z], nB, [0, 0, sz], 0.016);
+  }
+}
+/** MODELS v8: an I-beam skid frame under a machine (two runners and cross members) */
+function skid(m: MG, x: number, y: number, z: number, w: number, d: number) {
+  for (const s of [-1, 1]) m.ibeam([x + s * (w / 2 - 0.06), y, z], d, 'z', 0.1);
+  for (const t of [-0.42, 0, 0.42]) m.ibeam([x, y, z + t * d], w - 0.12, 'x', 0.08);
+}
+
 const MODELS: Partial<Record<string, (tier: number) => Model>> = {
   depot: () => {
+    // MODELS v8: a riveted receiving bin on a skid, four belt mouths with rubber flaps, a grilled funnel, the uplink
+    // mast (copper rungs on insulators, a beacon) wired down through a junction box with a gauge
     const m = new MG(); pad(m, 2, 2);
-    m.box([0, 0.55, 0], [1.5, 0.7, 1.5], L.OLIVE);
-    m.box([0, 0.93, 0], [1.6, 0.06, 1.6], L.STEEL);
+    skid(m, 0, 0.22, 0, 1.56, 1.56);
+    housing(m, [0, 0.58, 0], [1.5, 0.66, 1.5], L.OLIVE, { cap: 0 });
     m.hopper([0, 1.15, 0], 1.0, 1.5, 0.4, L.GUN);
-    m.box([0, 1.36, 0], [1.52, 0.04, 1.52], L.HAZARD);
-    for (const [x, z, r] of [[0, 0.78, 0], [0, -0.78, Math.PI], [0.78, 0, Math.PI / 2], [-0.78, 0, -Math.PI / 2]] as const) m.box([x, 0.35, z], [0.5, 0.25, 0.12], L.HAZARD, { ry: r });
-    m.label([0, 0.55, 0.76], 0.8, 0.5, 'CORE UPLINK');
-    m.cyl([0.62, 1.7, -0.62], 0.04, 1.6, L.COPPER, { n: 6 });
-    for (let k = 0; k < 3; k++) m.box([0.62, 1.4 + k * 0.4, -0.62], [0.28 - k * 0.06, 0.03, 0.03], L.COPPER);
-    m.lamp([0.62, 2.56, -0.62]);
-    return { base: m.geo(), parts: [], lamp: [0.62, 2.56, -0.62] };
+    m.box([0, 1.36, 0], [1.52, 0.04, 1.52], L.HAZARD, { sharp: true });
+    for (let k = -4; k <= 4; k++) { m.box([k * 0.15, 1.37, 0], [0.02, 0.03, 1.42], L.STEEL, { sharp: true }); }
+    m.box([0, 1.375, 0], [1.42, 0.03, 0.02], L.STEEL, { sharp: true });
+    for (const [x, z, r] of [[0, 0.78, 0], [0, -0.78, Math.PI], [0.78, 0, Math.PI / 2], [-0.78, 0, -Math.PI / 2]] as const) {
+      const s = Math.sin(r), c = Math.cos(r), at = (dx: number, dy: number, dz: number): V3 => [x + c * dx + s * dz, dy, z - s * dx + c * dz];
+      m.bbox(at(0, 0.42, 0.02), [0.56, 0.36, 0.08], L.GUN, { ry: r, b: 0.015 });
+      m.box(at(0, 0.4, 0.07), [0.44, 0.24, 0.02], L.INK, { ry: r });
+      for (let f = 0; f < 4; f++) m.box(at(-0.165 + f * 0.11, 0.4, 0.085), [0.1, 0.22, 0.01], L.BELT, { ry: r, rx: 0.08 });
+      m.band(at(0, 0.62, 0.06), [0.56, 0.04, 0.02], r);
+    }
+    m.label([-0.4, 0.68, 0.78], 0.56, 0.34, 'CORE UPLINK');
+    m.vent([0.35, 0.72, 0.775], 0.4, 0.22);
+    // the mast
+    const mx = 0.62, mz = -0.62;
+    m.box([mx, 0.98, mz], [0.22, 0.08, 0.22], L.GUN);
+    m.rod([mx, 0.98, mz], [mx, 2.5, mz], 0.04, L.COPPER, { n: 8 });
+    for (let k = 0; k < 4; k++) { const y = 1.35 + k * 0.32, w = 0.34 - k * 0.06; m.rod([mx - w, y, mz], [mx + w, y, mz], 0.014, L.COPPER, { n: 5 }); for (const s of [-1, 1]) m.cyl([mx + s * w, y, mz], 0.025, 0.06, L.CREAM, { n: 8 }); }
+    m.cyl([mx, 1.12, mz], 0.06, 0.12, L.CREAM, { n: 10 });
+    for (const a of [0.6, 2.7, 4.7]) m.rod([mx, 2.2, mz], [mx + Math.cos(a) * 0.5, 1.0, mz + Math.sin(a) * 0.5], 0.006, L.STEEL, { n: 4 });
+    m.lamp([mx, 2.62, mz]);
+    // junction box and its cable to the ground
+    m.bbox([-0.62, 1.0, -0.62], [0.3, 0.36, 0.2], L.GUN, { b: 0.02 });
+    m.gauge([-0.62, 1.04, -0.51], 0.06);
+    m.led([-0.52, 1.13, -0.515], true, 0.03);
+    m.pipe([[-0.62, 0.82, -0.62], [-0.62, 0.3, -0.62], [-0.62, 0.22, -0.88]], 0.025, L.INK);
+    return { base: m.geo(), parts: [], lamp: [mx, 2.62, mz] };
   },
   miner: (tier) => {
+    // MODELS v8: a braced drill derrick on a tracked crawler base: lattice legs with cross bracing and gussets, a
+    // motor head (cooling fins, a drive belt guard, a ladder and a railed platform), a hose loop to the bit, a gearbox
     const m = new MG(); pad(m, 2, 2);
     const H = 2.1 + tier * 0.3, body = tier === 3 ? L.CREAM : tier === 2 ? L.RED : L.OLIVE;
-    m.box([0, 0.33, 0], [1.8, 0.3, 1.8], L.TREAD);
-    m.box([0, 0.33, 0], [0.5, 0.31, 0.5], L.INK);
-    for (const [x, z] of [[-0.7, -0.7], [0.7, -0.7], [-0.7, 0.7], [0.7, 0.7]]) m.box([x, 0.5 + (H - 0.5) / 2, z], [0.12, H - 0.5, 0.12], L.GUN, { rx: z * -0.08, rz: x * 0.08 });
-    for (const y of [1.1, H - 0.4]) { m.box([0, y, -0.66], [1.4, 0.07, 0.07], L.GUN); m.box([0, y, 0.66], [1.4, 0.07, 0.07], L.GUN); m.box([-0.66, y, 0], [0.07, 0.07, 1.4], L.GUN); m.box([0.66, y, 0], [0.07, 0.07, 1.4], L.GUN); }
-    m.box([0, 0.8, -0.66], [1.3, 0.05, 0.05], L.GUN, { rz: 0.55 }); m.box([0, 0.8, 0.66], [1.3, 0.05, 0.05], L.GUN, { rz: -0.55 });
-    m.box([0, H, 0], [1.0, 0.6, 1.0], body);
-    m.box([0, H + 0.33, 0], [1.08, 0.06, 1.08], L.STEEL);
-    m.box([0.52, H, 0], [0.02, 0.36, 0.6], L.GRILLE);
+    // crawler base: two tracks and the deck
+    for (const s of [-1, 1]) {
+      m.bbox([s * 0.68, 0.36, 0], [0.34, 0.3, 1.86], L.INK, { b: 0.06 });
+      for (let k = 0; k < 5; k++) m.cyl([s * 0.68, 0.33, -0.66 + k * 0.33], 0.1, 0.36, L.GUN, { axis: 'x' });
+      m.bbox([s * 0.68, 0.48, 0], [0.38, 0.06, 1.7], L.GUN, { b: 0.015 });
+    }
+    m.bbox([0, 0.55, 0], [1.2, 0.14, 1.6], L.TREAD, { b: 0.02 });
+    m.box([0, 0.56, 0], [0.5, 0.15, 0.5], L.INK);
+    // the derrick: four raked legs, horizontal rings, X bracing on every face
+    const legs: [number, number][] = [[-0.62, -0.62], [0.62, -0.62], [-0.62, 0.62], [0.62, 0.62]];
+    const top = H - 0.32, inset = 0.26;
+    for (const [x, z] of legs) m.rod([x, 0.6, z], [x * (1 - inset), top, z * (1 - inset)], 0.045, L.GUN, { n: 6 });
+    const ring = (y: number) => { const k = 1 - inset * (y - 0.6) / (top - 0.6); return 0.62 * k; };
+    for (const y of [1.15, top - 0.05]) { const r = ring(y); for (const [a, b] of [[[-r, -r], [r, -r]], [[r, -r], [r, r]], [[r, r], [-r, r]], [[-r, r], [-r, -r]]] as [number, number][][]) m.rod([a[0], y, a[1]], [b[0], y, b[1]], 0.028, L.GUN, { n: 5 }); }
+    for (const [y0, y1] of [[0.62, 1.15], [1.15, top - 0.05]]) { const r0 = ring(y0), r1 = ring(y1); for (const [ax, az, bx, bz] of [[-1, -1, 1, -1], [1, -1, 1, 1], [1, 1, -1, 1], [-1, 1, -1, -1]]) { m.rod([ax * r0, y0, az * r0], [bx * r1, y1, bz * r1], 0.018, L.GUN, { n: 4 }); m.rod([bx * r0, y0, bz * r0], [ax * r1, y1, az * r1], 0.018, L.GUN, { n: 4 }); } }
+    // motor head
+    housing(m, [0, H, 0], [1.0, 0.6, 1.0], body);
+    for (let k = 0; k < 6; k++) m.box([0.52, H - 0.15 + k * 0.06, 0], [0.05, 0.02, 0.7], L.STEEL, { sharp: true });
     m.label([0, H, 0.51], 0.5, 0.36, 'MINER');
-    if (tier >= 2) { m.cyl([-0.35, H + 0.6, -0.25], 0.16, 0.5, L.CREAM, { n: 8 }); m.cyl([0.3, H + 0.55, -0.3], 0.08, 0.4, L.COPPER, { n: 6 }); }
-    if (tier >= 3) m.box([0, H - 0.36, 0], [1.1, 0.1, 1.1], L.HAZARD);
+    m.bbox([-0.36, H + 0.42, 0.1], [0.24, 0.22, 0.5], L.GUN, { b: 0.02 });  // belt guard
+    m.cyl([0.1, H + 0.42, 0.1], 0.18, 0.3, L.STEEL, { n: 14, axis: 'z' }); // motor
+    for (let k = 0; k < 5; k++) m.cyl([0.1, H + 0.42, -0.02 + k * 0.06], 0.21, 0.015, L.GUN, { n: 14, axis: 'z' });
+    m.gauge([0.3, H + 0.1, 0.51], 0.05);
+    m.led([-0.3, H + 0.18, 0.515], true, 0.03); m.led([-0.22, H + 0.18, 0.515], false, 0.03);
+    // platform rail on one side and a ladder up to it
+    m.box([0, H - 0.34, -0.62], [1.1, 0.03, 0.26], L.TREAD, { sharp: true });
+    for (const x of [-0.5, 0, 0.5]) m.rod([x, H - 0.33, -0.74], [x, H + 0.1, -0.74], 0.012, L.HAZARD, { n: 4 });
+    m.rod([-0.5, H + 0.1, -0.74], [0.5, H + 0.1, -0.74], 0.012, L.HAZARD, { n: 4 });
+    m.ladder(0.5, -0.78, 0.6, H - 0.34);
+    // hose loop from the head down to the bit collar
+    m.pipe([[0.35, H - 0.3, 0.35], [0.42, H - 0.7, 0.42], [0.3, 0.95, 0.3], [0.12, 0.82, 0.12]], 0.03, L.INK);
+    m.cyl([0, 0.8, 0], 0.16, 0.12, L.STEEL, { n: 12 });
+    if (tier >= 2) { m.cyl([-0.35, H + 0.62, -0.25], 0.16, 0.5, L.CREAM, { n: 12 }); m.cyl([-0.35, H + 0.88, -0.25], 0.17, 0.04, L.STEEL, { n: 12 }); m.cyl([0.3, H + 0.55, -0.3], 0.08, 0.4, L.COPPER, { n: 8 }); }
+    if (tier >= 3) { m.band([0, H - 0.36, 0], [1.1, 0.1, 1.1]); m.vent([0, H, -0.51], 0.6, 0.3, Math.PI); }
     chute(m, 0.45, 0.7, 2);
-    m.box([0.45, 0.55, 0.5], [0.3, 0.3, 0.3], L.GUN);
-    m.lamp([-0.42, H + 0.45, 0.42]);
+    m.bbox([0.45, 0.62, 0.5], [0.3, 0.2, 0.3], L.GUN, { b: 0.02 });
+    m.lamp([-0.42, H + 0.48, 0.42]);
     const drill = part((p) => {
-      p.cyl([0, H / 2 + 0.1, 0], 0.08, H - 0.2, L.STEEL, { n: 6 });
-      for (let y = 0.4; y < H - 0.4; y += 0.22) p.box([0, y, 0], [0.26, 0.04, 0.06], L.STEEL, { ry: y * 3.1 });
-      p.cyl([0, 0.15, 0], 0.18, 0.3, L.RUST, { r1: 0.04, n: 6 });
+      p.cyl([0, H / 2 + 0.1, 0], 0.07, H - 0.2, L.STEEL, { n: 10 });
+      // helical flights up the shaft
+      for (let y = 0.35; y < H - 0.5; y += 0.07) p.box([0, y, 0], [0.26, 0.018, 0.07], L.STEEL, { ry: y * 9, sharp: true });
+      p.cyl([0, 0.15, 0], 0.18, 0.3, L.RUST, { r1: 0.04, n: 6, facet: true });
+      for (let k = 0; k < 3; k++) p.box([Math.cos(k * 2.1) * 0.12, 0.12, Math.sin(k * 2.1) * 0.12], [0.05, 0.05, 0.05], L.BRASS, { sharp: true });
     }, [0, 0, 0], 'spin', 'y', 6 + tier * 3);
-    return { base: m.geo(), parts: [drill], lamp: [-0.42, H + 0.45, 0.42], smoke: tier === 3 ? [[-0.35, H + 0.9, -0.25]] : undefined };
+    return { base: m.geo(), parts: [drill], lamp: [-0.42, H + 0.48, 0.42], smoke: tier === 3 ? [[-0.35, H + 0.95, -0.25]] : undefined };
   },
   pump: () => {
+    // MODELS v8: a nodding-donkey pump: A-frame samson post with braces, walking beam with the horse head and bridle,
+    // counterweight crank on the gearbox, motor with belt guard, the wellhead with valves and a pressure gauge
     const m = new MG(); pad(m, 2, 2, 0.12);
-    m.box([0, 0.35, -0.5], [1.2, 0.5, 0.8], L.OLIVE);
-    m.cyl([0.55, 0.62, 0.35], 0.32, 0.9, L.CREAM, { n: 8 });
-    m.cyl([0.55, 1.12, 0.35], 0.32, 0.12, L.STEEL, { r1: 0.2, n: 8 });
-    m.box([-0.2, 0.95, 0], [0.12, 1.2, 0.12], L.GUN, { rz: 0.25 }); m.box([0.2, 0.95, 0], [0.12, 1.2, 0.12], L.GUN, { rz: -0.25 });
-    m.box([0, 1.58, 0], [0.5, 0.1, 0.2], L.STEEL);
-    m.cyl([-0.4, 0.3, 0.55], 0.1, 0.5, L.COPPER, { n: 6 });
-    m.label([0, 0.4, -0.09], 0.5, 0.32, 'WATER PUMP');
-    chute(m, -0.4, 0.5, 2);
-    m.lamp([-0.5, 0.75, -0.5]);
+    skid(m, 0, 0.16, -0.25, 1.5, 1.2);
+    housing(m, [0, 0.42, -0.55], [1.0, 0.44, 0.7], L.OLIVE);
+    m.vent([0.51, 0.42, -0.55], 0.4, 0.22, Math.PI / 2);
+    m.cyl([-0.3, 0.75, -0.55], 0.16, 0.36, L.STEEL, { n: 14, axis: 'x' });
+    m.bbox([0.25, 0.78, -0.55], [0.12, 0.3, 0.4], L.GUN, { b: 0.02 });
+    // wellhead
+    m.cyl([0, 0.25, 0.62], 0.16, 0.3, L.STEEL, { n: 12 });
+    m.cyl([0, 0.42, 0.62], 0.2, 0.05, L.STEEL, { n: 12 });
+    m.cyl([0, 0.6, 0.62], 0.08, 0.35, L.STEEL, { n: 10 });
+    m.pipe([[0, 0.5, 0.62], [0.35, 0.5, 0.62], [0.35, 0.3, 0.62], [0.35, 0.3, 0.9]], 0.05, L.COPPER, { collar: 0.02 });
+    m.cyl([0.18, 0.5, 0.62], 0.08, 0.04, L.RED, { n: 10, axis: 'x' });
+    m.gauge([-0.12, 0.5, 0.75], 0.05);
+    // samson post
+    for (const s of [-1, 1]) { m.rod([s * 0.32, 0.2, 0.15], [s * 0.06, 1.62, 0], 0.05, L.GUN, { n: 6 }); m.rod([s * 0.32, 0.2, -0.25], [s * 0.06, 1.62, 0], 0.035, L.GUN, { n: 6 }); }
+    m.rod([-0.25, 0.7, 0.1], [0.25, 0.7, 0.1], 0.025, L.GUN, { n: 5 });
+    m.bbox([0, 1.6, 0], [0.28, 0.1, 0.24], L.STEEL, { b: 0.015 });
+    m.label([0, 0.42, -0.19], 0.5, 0.3, 'WATER PUMP');
+    chute(m, -0.55, 0.5, 2);
+    m.lamp([-0.38, 0.86, -0.75]);
     const beam = part((p) => {
-      p.box([0, 1.7, 0], [0.12, 0.14, 1.9], L.RED);
-      p.box([0, 1.6, 0.95], [0.16, 0.5, 0.18], L.GUN, { rx: 0.2 });
-      p.box([0, 1.6, -0.9], [0.3, 0.3, 0.3], L.RUST);
-      p.box([0, 1.0, 0.95], [0.04, 1.1, 0.04], L.STEEL);
+      p.bbox([0, 1.72, -0.05], [0.12, 0.16, 1.8], L.RED, { b: 0.02 });
+      // horse head
+      p.bbox([0, 1.66, 0.88], [0.16, 0.44, 0.16], L.RED, { b: 0.02, rx: 0.2 });
+      p.rod([0, 1.45, 0.98], [0, 0.6, 0.62], 0.012, L.STEEL, { n: 4 });
+      p.bbox([0, 1.6, -0.88], [0.32, 0.32, 0.26], L.RUST, { b: 0.03 });
+      p.cyl([0, 1.72, 0], 0.09, 0.24, L.STEEL, { n: 10, axis: 'x' });
     }, [0, 1.65, 0], 'rock', 'x', 1.6, 0.28);
-    return { base: m.geo(), parts: [beam], lamp: [-0.5, 0.75, -0.5] };
+    return { base: m.geo(), parts: [beam], lamp: [-0.38, 0.86, -0.75] };
   },
   excavator: () => {
+    // MODELS v8: a bucket-wheel excavator: tracked chassis, the slewing cab with glazing, the boom on hydraulic rams,
+    // the wheel with real scoop buckets and teeth, an engine house with an exhaust and a radiator grille
     const m = new MG(); pad(m, 2, 2, 0.12);
-    m.box([0, 0.5, -0.35], [1.3, 0.7, 1.0], L.OLIVE);
-    m.box([0, 0.9, -0.35], [1.36, 0.06, 1.06], L.STEEL);
-    m.box([0.69, 0.5, -0.35], [0.02, 0.4, 0.7], L.GRILLE);
-    m.box([0, 1.05, -0.6], [0.5, 0.3, 0.4], L.CREAM);
-    m.box([0, 1.12, -0.38], [0.44, 0.18, 0.04], L.GLASS);
-    m.box([-0.55, 0.75, 0.35], [0.1, 0.9, 0.12], L.GUN, { rx: -0.4 }); m.box([0.55, 0.75, 0.35], [0.1, 0.9, 0.12], L.GUN, { rx: -0.4 });
-    m.label([0, 0.55, 0.16], 0.5, 0.32, 'EXCAVATOR');
+    for (const s of [-1, 1]) { m.bbox([s * 0.6, 0.3, -0.3], [0.3, 0.28, 1.3], L.INK, { b: 0.06 }); for (let k = 0; k < 4; k++) m.cyl([s * 0.6, 0.28, -0.8 + k * 0.33], 0.09, 0.32, L.GUN, { axis: 'x' }); }
+    housing(m, [0, 0.62, -0.38], [1.3, 0.4, 1.0], L.OLIVE);
+    m.vent([0.66, 0.62, -0.5], 0.5, 0.26, Math.PI / 2);
+    m.bbox([0, 1.05, -0.62], [0.52, 0.4, 0.44], L.CREAM, { b: 0.025 });
+    m.box([0, 1.1, -0.395], [0.44, 0.2, 0.02], L.GLASS);
+    m.box([0.265, 1.1, -0.62], [0.02, 0.2, 0.34], L.GLASS);
+    m.bbox([0, 1.27, -0.62], [0.56, 0.04, 0.48], L.GUN, { b: 0.012 });
+    m.rod([-0.45, 0.85, -0.75], [-0.45, 1.45, -0.75], 0.04, L.RUST, { n: 8 });
+    m.cyl([-0.45, 1.47, -0.75], 0.05, 0.04, L.STEEL, { n: 8 });
+    for (const s of [-1, 1]) {
+      m.bbox([s * 0.5, 0.8, 0.2], [0.08, 0.12, 0.9], L.GUN, { rx: -0.45, b: 0.015 });
+      m.rod([s * 0.42, 0.7, -0.1], [s * 0.42, 0.95, 0.4], 0.035, L.OLIVE, { n: 8 }); m.rod([s * 0.42, 0.95, 0.4], [s * 0.42, 1.0, 0.5], 0.018, L.STEEL, { n: 6 });
+    }
+    m.label([0, 0.6, 0.13], 0.5, 0.3, 'EXCAVATOR');
     chute(m, 0.6, 0.45, 2);
-    m.lamp([0.5, 1.1, -0.75]);
+    m.lamp([0.5, 1.12, -0.8]);
     const wheel = part((p) => {
-      p.cyl([0, 1.0, 0.62], 0.62, 0.16, L.RUST, { axis: 'x', n: 8 });
-      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; p.box([0, 1.0 + Math.sin(a) * 0.62, 0.62 + Math.cos(a) * 0.62], [0.36, 0.18, 0.18], L.STEEL, { rx: -a }); }
-      p.cyl([0, 1.0, 0.62], 0.1, 0.5, L.GUN, { axis: 'x', n: 6 });
+      p.cyl([0, 1.0, 0.62], 0.5, 0.1, L.RUST, { axis: 'x', n: 16 });
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2, y = 1.0 + Math.sin(a) * 0.5, z = 0.62 + Math.cos(a) * 0.5;
+        p.rod([0, 1.0, 0.62], [0, y, z], 0.02, L.STEEL, { n: 4 });
+        p.bbox([0, 1.0 + Math.sin(a) * 0.6, 0.62 + Math.cos(a) * 0.6], [0.32, 0.18, 0.2], L.STEEL, { rx: -a, b: 0.02 });
+        for (const tx of [-0.1, 0, 0.1]) p.box([tx, 1.0 + Math.sin(a + 0.22) * 0.72, 0.62 + Math.cos(a + 0.22) * 0.72], [0.04, 0.06, 0.04], L.RUST, { rx: -a, sharp: true }); }
+      p.cyl([0, 1.0, 0.62], 0.1, 0.4, L.GUN, { axis: 'x', n: 10 });
     }, [0, 1.0, 0.62], 'spin', 'x', 2.4);
-    return { base: m.geo(), parts: [wheel], lamp: [0.5, 1.1, -0.75] };
+    return { base: m.geo(), parts: [wheel], lamp: [0.5, 1.12, -0.8] };
   },
   belt: () => {
     const m = new MG();
@@ -345,20 +452,38 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     return { base: m.geo(), parts: [], lamp: [0, -9, 0] };
   },
   smelter: () => {
+    // MODELS v8: a firebrick furnace in a steel cage (corner angles, banding straps with bolts), a cast door frame
+    // round the lit porthole, a charging hopper, a tapered stack with a rain cap and guy straps, the blower and its duct
     const m = new MG(); pad(m, 2, 2);
-    m.box([0, 0.75, -0.05], [1.6, 1.2, 1.5], L.BRICK);
-    m.box([0, 1.4, -0.05], [1.7, 0.1, 1.6], L.STEEL);
-    for (const y of [0.45, 1.05]) m.box([0, y, -0.05], [1.64, 0.06, 1.54], L.RUST);
-    m.box([0, 1.6, -0.05], [1.3, 0.3, 1.2], L.BRICK);
-    m.cyl([-0.5, 2.25, -0.45], 0.2, 1.4, L.BRICK, { n: 6, r1: 0.16 });
-    m.cyl([-0.5, 2.98, -0.45], 0.2, 0.08, L.RUST, { n: 6 });
-    m.box([0.25, 0.75, 0.71], [0.6, 0.45, 0.04], L.GLASS, { glow: 1 });
-    m.box([0.25, 0.75, 0.70], [0.74, 0.58, 0.02], L.GUN);
-    m.label([-0.48, 0.95, 0.71], 0.42, 0.3, 'SMELTER');
-    intake(m, 0, 1.75, 2);
+    m.bbox([0, 0.78, -0.05], [1.56, 1.2, 1.46], L.BRICK, { b: 0.03 });
+    for (const [x, z] of [[-0.79, -0.79], [0.79, -0.79], [-0.79, 0.69], [0.79, 0.69]]) m.box([x, 0.78, z], [0.07, 1.24, 0.07], L.GUN, { sharp: true });
+    for (const y of [0.35, 0.78, 1.2]) { m.box([0, y, -0.05], [1.62, 0.05, 1.52], L.RUST, { sharp: true }); for (const s of [-1, 1]) m.bolts([s * 0.79, y, 0.72], [s * 0.79, y, 0.72], 1, [0, 0, 1], 0.016); }
+    m.bbox([0, 1.42, -0.05], [1.7, 0.1, 1.6], L.STEEL, { b: 0.02 });
+    m.bbox([0, 1.62, -0.05], [1.26, 0.3, 1.16], L.BRICK, { b: 0.025 });
+    // stack: tapered, banded, a rain cap on struts, straps to the roof
+    m.cyl([-0.5, 2.3, -0.45], 0.2, 1.4, L.BRICK, { r1: 0.15 });
+    for (const y of [1.9, 2.4, 2.9]) m.cyl([-0.5, y, -0.45], 0.2 - (y - 1.6) * 0.035 + 0.02, 0.05, L.RUST);
+    m.cyl([-0.5, 3.04, -0.45], 0.16, 0.06, L.RUST);
+    for (let k = 0; k < 3; k++) { const a = k * 2.1; m.rod([-0.5 + Math.cos(a) * 0.13, 3.05, -0.45 + Math.sin(a) * 0.13], [-0.5 + Math.cos(a) * 0.13, 3.22, -0.45 + Math.sin(a) * 0.13], 0.01, L.GUN, { n: 4 }); }
+    m.cyl([-0.5, 3.24, -0.45], 0.28, 0.08, L.GUN, { r1: 0.04 });
+    for (const [x, z] of [[0.1, -0.45], [-0.5, 0.15]]) m.rod([-0.5, 2.6, -0.45], [x, 1.78, z], 0.01, L.STEEL, { n: 4 });
+    // furnace door: a cast frame, the porthole, hinges and a latch lever
+    m.bbox([0.25, 0.76, 0.69], [0.78, 0.62, 0.06], L.GUN, { b: 0.02 });
+    m.box([0.25, 0.76, 0.73], [0.5, 0.36, 0.03], L.GLASS, { glow: 1 });
+    for (let k = 0; k < 4; k++) m.box([0.25 - 0.18 + k * 0.12, 0.76, 0.75], [0.02, 0.38, 0.02], L.GUN, { sharp: true });
+    for (const y of [0.6, 0.92]) m.cyl([-0.16, y, 0.71], 0.03, 0.1, L.STEEL);
+    m.rod([0.66, 0.66, 0.74], [0.7, 0.92, 0.78], 0.015, L.STEEL, { n: 5 });
+    m.bolts([-0.1, 1.05, 0.725], [0.6, 1.05, 0.725], 5, [0, 0, 1], 0.014); m.bolts([-0.1, 0.47, 0.725], [0.6, 0.47, 0.725], 5, [0, 0, 1], 0.014);
+    m.label([-0.5, 0.98, 0.71], 0.42, 0.3, 'SMELTER');
+    // blower and duct on the side
+    m.cyl([0.88, 0.45, -0.3], 0.2, 0.18, L.OLIVE, { axis: 'x', n: 16 });
+    m.pipe([[0.88, 0.45, -0.1], [0.88, 0.45, 0.2], [0.8, 0.45, 0.2]], 0.07, L.GUN, { collar: 0.02 });
+    m.cyl([0.99, 0.45, -0.3], 0.12, 0.05, L.GRILLE, { axis: 'x', n: 12 });
+    m.gauge([0.81, 0.95, 0.2], 0.05, Math.PI / 2);
+    intake(m, 0, 1.85, 2);
     chute(m, 0.25, 0.4, 2);
-    m.lamp([0.6, 1.62, 0.5]);
-    return { base: m.geo(), parts: [], lamp: [0.6, 1.62, 0.5], smoke: [[-0.5, 3.05, -0.45]] };
+    m.lamp([0.62, 1.66, 0.5]);
+    return { base: m.geo(), parts: [], lamp: [0.62, 1.66, 0.5], smoke: [[-0.5, 3.3, -0.45]] };
   },
   foundry: () => {
     const m = new MG(); pad(m, 3, 3);
@@ -375,23 +500,60 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     chute(m, 0, 0.85, 3);
     m.lamp([1.1, 1.0, 1.2]);
     const ladle = part((p) => { p.box([0, 1.85, 0.2], [0.12, 0.4, 0.12], L.STEEL); p.cyl([0, 1.5, 0.2], 0.28, 0.35, L.RUST, { r1: 0.34, n: 8 }); p.box([0, 1.66, 0.2], [0.5, 0.02, 0.5], L.GLASS, { glow: 1 }); }, [0, 2.05, 0.2], 'press', 'x', 0.5, 0.9);
+    // MODELS v8: steel cages and straps on the furnaces, cast door frames, stack bands and caps, the crucible
+    // runway with its trolley rails, a tuyere air main with branches, gauges and the control desk
+    for (const x of [-0.75, 0.75]) {
+      for (const [dx, dz] of [[-0.63, -1.1], [0.63, -1.1], [-0.63, 0.7], [0.63, 0.7]]) m.box([x + dx, 0.9, -0.2 + dz + 0.2], [0.07, 1.54, 0.07], L.GUN, { sharp: true });
+      for (const y of [0.4, 0.9, 1.4]) m.box([x, y, -0.2], [1.3, 0.05, 1.86], L.RUST, { sharp: true });
+      m.bbox([x, 0.8, 0.72], [0.66, 0.6, 0.05], L.GUN, { b: 0.015 });
+      m.bolts([x - 0.28, 1.06, 0.75], [x + 0.28, 1.06, 0.75], 4, [0, 0, 1], 0.013);
+      for (const y of [2.0, 2.6, 3.2]) m.cyl([x, y, -0.8], 0.24 - (y - 1.7) * 0.034 + 0.02, 0.05, L.RUST);
+      m.cyl([x, 3.52, -0.8], 0.24, 0.06, L.GUN, { r1: 0.05 });
+      m.gauge([x + 0.4, 1.35, 0.7], 0.05);
+    }
+    m.pipe([[-1.45, 0.5, -0.9], [-1.45, 1.55, -0.9], [1.45, 1.55, -0.9], [1.45, 0.5, -0.9]], 0.07, L.GUN, { collar: 0.02 });
+    for (const x of [-0.75, 0.75]) m.pipe([[x, 1.55, -0.9], [x, 1.3, -1.1]], 0.04, L.GUN);
+    for (const x of [-1.3, 1.3]) m.bolts([x, 0.2, 0.25], [x, 2.0, 0.25], 6, [0, 0, 1], 0.014);
+    m.box([0, 2.17, 0.2], [2.6, 0.03, 0.14], L.STEEL, { sharp: true });
+    m.bbox([0, 0.95, 1.0], [0.8, 0.2, 0.4], L.GUN, { rx: -0.4, b: 0.015 });
+    m.led([-0.25, 1.02, 1.14], true, 0.03); m.led([-0.15, 1.02, 1.14], false, 0.03);
+    m.vent([0.75, 0.6, 1.355], 0.5, 0.26);
     return { base: m.geo(), parts: [ladle], lamp: [1.1, 1.0, 1.2], smoke: [[-0.75, 3.55, -0.8], [0.75, 3.55, -0.8]] };
   },
   ctor: () => {
+    // MODELS v8: a C-frame press: the cast bed with T-slots, two columns with guide rails, the crown with the
+    // hydraulic cylinder, hoses to the power pack, a guard cage, the control pendant on a boom
     const m = new MG(); pad(m, 2, 2);
-    m.box([0, 0.45, 0], [1.6, 0.6, 1.6], L.OLIVE);
-    m.box([0, 0.78, 0.15], [0.9, 0.06, 1.2], L.TREAD);
-    for (const x of [-0.6, 0.6]) m.box([x, 1.3, 0.15], [0.16, 1.1, 0.3], L.OLIVE);
-    m.box([0, 1.92, 0.15], [1.4, 0.3, 0.4], L.OLIVE);
-    m.box([0, 2.1, 0.15], [1.44, 0.06, 0.44], L.HAZARD);
-    m.box([0, 1.1, -0.55], [1.1, 0.7, 0.4], L.CREAM);
-    m.box([0.3, 1.15, -0.34], [0.22, 0.22, 0.03], L.GLASS);
-    m.label([-0.3, 1.15, -0.34], 0.36, 0.28, 'CONSTRUCTOR');
-    m.box([0.81, 0.45, 0], [0.02, 0.3, 1.0], L.GRILLE);
+    housing(m, [0, 0.45, 0], [1.6, 0.56, 1.6], L.OLIVE, { cap: 0 });
+    m.bbox([0, 0.78, 0.15], [0.96, 0.08, 1.22], L.STEEL, { b: 0.02 });
+    for (let k = -2; k <= 2; k++) m.box([k * 0.16, 0.825, 0.15], [0.04, 0.012, 1.16], L.INK, { sharp: true });
+    for (const x of [-0.6, 0.6]) {
+      m.bbox([x, 1.32, 0.15], [0.18, 1.08, 0.3], L.OLIVE, { b: 0.025 });
+      m.box([x * 0.86, 1.32, 0.15], [0.03, 1.0, 0.08], L.STEEL, { sharp: true });
+      m.bolts([x + (x > 0 ? 0.091 : -0.091), 0.9, 0.05], [x + (x > 0 ? 0.091 : -0.091), 1.75, 0.05], 4, [x > 0 ? 1 : -1, 0, 0], 0.015);
+    }
+    m.bbox([0, 1.92, 0.15], [1.4, 0.3, 0.42], L.OLIVE, { b: 0.03 });
+    m.band([0, 2.1, 0.15], [1.44, 0.06, 0.46]);
+    m.cyl([0, 2.28, 0.15], 0.15, 0.3, L.STEEL);
+    m.cyl([0, 2.44, 0.15], 0.17, 0.04, L.GUN);
+    // power pack at the back: tank, motor, hoses up to the cylinder
+    m.bbox([0, 1.06, -0.56], [1.1, 0.7, 0.4], L.CREAM, { b: 0.03 });
+    m.box([0.3, 1.12, -0.355], [0.22, 0.22, 0.02], L.GLASS);
+    m.label([-0.25, 1.12, -0.35], 0.36, 0.28, 'CONSTRUCTOR');
+    m.gauge([0.3, 1.3, -0.35], 0.045);
+    m.cyl([0.4, 0.7, -0.6], 0.12, 0.3, L.STEEL, { axis: 'x' });
+    m.pipe([[0.12, 1.42, -0.5], [0.12, 2.0, -0.25], [0.06, 2.3, 0.05]], 0.025, L.INK);
+    m.pipe([[-0.12, 1.42, -0.5], [-0.12, 2.0, -0.25], [-0.06, 2.3, 0.05]], 0.025, L.INK);
+    m.vent([0.81, 0.45, 0.3], 0.5, 0.26, Math.PI / 2);
+    // pendant control on a boom
+    m.rod([-0.8, 1.6, -0.4], [-1.0, 1.75, 0.2], 0.02, L.GUN, { n: 5 });
+    m.cable([-1.0, 1.75, 0.2], [-1.0, 1.1, 0.25], 0.0, 0.01, L.INK, 2);
+    m.bbox([-1.0, 1.02, 0.25], [0.1, 0.18, 0.08], L.CREAM, { b: 0.012 });
+    m.led([-1.0, 1.06, 0.295], true, 0.025);
     intake(m, 0, 0.85, 2);
     chute(m, 0, 0.6, 2);
     m.lamp([-0.55, 1.6, -0.55]);
-    const press = part((p) => { p.box([0, 1.5, 0.15], [0.5, 0.3, 0.5], L.STEEL); p.box([0, 1.32, 0.15], [0.56, 0.06, 0.56], L.RUST); p.cyl([0, 1.75, 0.15], 0.07, 0.4, L.STEEL, { n: 6 }); }, [0, 1.5, 0.15], 'press', 'y', 2.2, 0.38);
+    const press = part((p) => { p.bbox([0, 1.5, 0.15], [0.5, 0.3, 0.5], L.STEEL, { b: 0.02 }); p.box([0, 1.33, 0.15], [0.56, 0.06, 0.56], L.RUST, { sharp: true }); p.cyl([0, 1.75, 0.15], 0.07, 0.4, L.STEEL); for (const [x, z] of [[-0.2, -0.05], [0.2, -0.05], [-0.2, 0.35], [0.2, 0.35]]) p.bolt([x, 1.65, z], [0, 1, 0], 0.016); }, [0, 1.5, 0.15], 'press', 'y', 2.2, 0.38);
     return { base: m.geo(), parts: [press], lamp: [-0.55, 1.6, -0.55] };
   },
   assembler: () => {
@@ -415,6 +577,18 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
       p.box([x + 0.5 * Math.sign(-x), 1.18, 0.4], [0.06, 0.4, 0.06], L.STEEL);
       p.box([x + 0.5 * Math.sign(-x), 0.98, 0.4], [0.2, 0.06, 0.12], L.GUN);
     }, [x, 2.0, 0.4], 'yaw', 'y', sp, 0.9);
+    // MODELS v8: bolted bed edges, belt rollers, a control console with a screen and lamps, cable trays to the robots,
+    // vents and doubler plates on the back cabinet, base rings on the robot columns
+    for (const s of [-1, 1]) m.bolts([s * 1.3, 0.55, -1.2], [s * 1.3, 0.55, 1.2], 6, [s, 0, 0], 0.016);
+    for (let z = -1.0; z <= 1.0; z += 0.5) m.cyl([0, 0.66, z], 0.04, 1.18, L.STEEL, { axis: 'x' });
+    for (const x of [-1.2, 1.2]) { m.cyl([x, 0.7, 0.4], 0.16, 0.06, L.STEEL); for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; m.bolt([x + Math.cos(a) * 0.13, 0.74, 0.4 + Math.sin(a) * 0.13], [0, 1, 0], 0.012); } }
+    m.vent([-0.6, 1.25, -1.31], 0.6, 0.4, Math.PI); m.vent([0.6, 1.25, -1.31], 0.6, 0.4, Math.PI);
+    m.bbox([1.0, 0.95, 1.05], [0.5, 0.3, 0.3], L.CREAM, { rx: -0.5, b: 0.02 });
+    m.box([1.0, 1.0, 1.15], [0.3, 0.14, 0.02], L.GLASS, { rx: -0.5 });
+    m.led([0.85, 0.93, 1.2], true, 0.03); m.led([1.15, 0.93, 1.2], false, 0.03);
+    m.pipe([[-1.2, 2.25, 0.4], [-1.2, 2.3, -0.8], [-1.0, 1.85, -1.0]], 0.025, L.INK);
+    m.pipe([[1.2, 2.25, 0.4], [1.2, 2.3, -0.8], [1.0, 1.85, -1.0]], 0.025, L.INK);
+    m.gauge([-0.1, 1.55, -0.79], 0.05);
     return { base: m.geo(), parts: [arm(-1.2, 1.7), arm(1.2, -2.1)], lamp: [1.05, 1.95, -1.05] };
   },
   manufacturer: () => {
@@ -436,6 +610,18 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     m.lamp([1.4, 2.65, 1.2]);
     const fan = part((p) => { p.cyl([-1.0, 2.6, -1.0], 0.06, 0.1, L.GUN, { n: 6 }); for (let k = 0; k < 4; k++) p.box([-1.0, 2.62, -1.0], [0.9, 0.02, 0.16], L.STEEL, { ry: k * Math.PI / 4 }); }, [-1.0, 2.6, -1.0], 'spin', 'y', 5);
     m.box([-1.0, 2.55, -1.0], [1.0, 0.12, 1.0], L.GRILLE);
+    // MODELS v8: wall panels with pilasters and bolts, a personnel door, downpipes and a rain gutter, roof vents and a
+    // rail, an exterior service pipe run with valves, the dock door's guide rails and bump stops
+    for (let k = 0; k < 5; k++) { const x = -1.8 + k * 0.9; m.box([x, 1.25, 1.41], [0.08, 2.2, 0.06], L.CREAM, { sharp: true }); m.bolts([x, 0.3, 1.45], [x, 2.25, 1.45], 6, [0, 0, 1], 0.014); }
+    for (let k = 0; k < 5; k++) { const x = -1.8 + k * 0.9; m.box([x, 1.25, -1.81], [0.08, 2.2, 0.06], L.CREAM, { sharp: true }); }
+    m.hatch([1.82, 0.95, 0.9], 0.6, 1.1, Math.PI / 2, L.GUN);
+    for (const x of [-1.85, 1.85]) m.rod([x, 2.38, 1.43], [x, 0.3, 1.43], 0.04, L.STEEL, { n: 8 });
+    m.box([0, 2.4, 1.48], [3.7, 0.06, 0.1], L.STEEL, { sharp: true });
+    for (const s of [-1, 1]) { m.box([s * 0.82, 1.0, 1.45], [0.06, 1.4, 0.06], L.STEEL, { sharp: true }); m.bbox([s * 0.85, 0.3, 1.52], [0.14, 0.14, 0.12], L.INK, { b: 0.02 }); }
+    m.pipe([[-1.85, 0.6, -1.0], [-1.85, 0.6, 1.0], [-1.85, 2.0, 1.0]], 0.06, L.COPPER, { collar: 0.02 });
+    m.cyl([-1.92, 0.6, 0], 0.08, 0.04, L.RED, { axis: 'x' });
+    for (const [x, z] of [[1.0, -1.2], [1.2, 0.5]]) { m.cyl([x, 2.6, z], 0.14, 0.2, L.STEEL); m.cyl([x, 2.74, z], 0.22, 0.06, L.STEEL, { r1: 0.04 }); }
+    m.gauge([1.82, 1.8, 0.2], 0.06, Math.PI / 2);
     return { base: m.geo(), parts: [fan], lamp: [1.4, 2.65, 1.2], smoke: [[1.0, 3.2, -1.2]] };
   },
   refinery: () => {
@@ -454,6 +640,18 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     intake(m, -0.8, 0.25, 3); intake(m, 0.8, 0.25, 3);
     chute(m, 0, 0.45, 3);
     m.lamp([0.3, 1.2, 0.8]);
+    // MODELS v8: tank hoops and a manway, platforms round the column with rails, a pipe rack with valves and
+    // flanges, sight glasses, gauges and a flare tip
+    for (const y of [0.5, 1.05, 1.6]) m.cyl([-0.75, y, -0.6], 0.62, 0.04, L.RUST);
+    m.cyl([-0.75, 1.0, 0.02], 0.14, 0.06, L.STEEL, { axis: 'z' });
+    for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; m.bolt([-0.75 + Math.cos(a) * 0.11, 1.0 + Math.sin(a) * 0.11, 0.05], [0, 0, 1], 0.01); }
+    for (const y of [1.4, 2.6]) { m.cyl([0.75, y, -0.7], 0.55, 0.05, L.TREAD); for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; m.rod([0.75 + Math.cos(a) * 0.52, y, -0.7 + Math.sin(a) * 0.52], [0.75 + Math.cos(a) * 0.52, y + 0.32, -0.7 + Math.sin(a) * 0.52], 0.01, L.HAZARD, { n: 4 }); } }
+    m.pipe([[-0.2, 2.0, -0.6], [0.3, 2.0, -0.6], [0.3, 2.0, -0.7], [0.45, 2.0, -0.7]], 0.05, L.COPPER, { collar: 0.02 });
+    m.pipe([[1.2, 0.3, -0.2], [1.2, 0.9, -0.2], [1.2, 0.9, -0.7], [1.05, 0.9, -0.7]], 0.05, L.STEEL, { collar: 0.02 });
+    m.cyl([1.2, 0.6, -0.2], 0.08, 0.04, L.RED);
+    m.box([-0.75 + 0.62, 1.2, -0.6], [0.04, 0.6, 0.05], L.GLASS);
+    m.gauge([0.75, 0.85, 1.16], 0.05);
+    m.rod([0.75, 3.35, -0.7], [0.75, 3.7, -0.7], 0.03, L.STEEL, { n: 8 });
     return { base: m.geo(), parts: [], lamp: [0.3, 1.2, 0.8], smoke: [[0.75, 3.45, -0.7]] };
   },
   shed: () => {
@@ -469,56 +667,125 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     intake(m, 0, 0.2, 3);
     chute(m, -0.6, 0.35, 3);
     m.lamp([1.2, 0.6, 1.2]);
+    // MODELS v8: glazing bars on the roof and the gables, a ridge vent, irrigation pipes with spray heads over the
+    // beds, a water tank on a stand and a door
+    for (let k = -2; k <= 2; k++) for (const s of [-1, 1]) m.box([s * 0.68, 1.62, k * 0.55], [1.5, 0.05, 0.03], L.STEEL, { rz: s * -0.5 + 0, sharp: true });
+    for (let k = -1; k <= 1; k++) for (const z of [-1.3, 1.3]) m.box([k * 0.65, 0.95, z], [0.03, 0.9, 0.04], L.STEEL, { sharp: true });
+    m.bbox([0, 2.05, 0], [0.24, 0.1, 2.7], L.GUN, { b: 0.015 });
+    for (const x of [-0.45, 0.45]) { m.rod([x, 1.45, -1.25], [x, 1.45, 1.25], 0.018, L.COPPER, { n: 5 }); for (let z = -1.0; z <= 1.0; z += 0.5) m.cyl([x, 1.4, z], 0.02, 0.05, L.BRASS, { n: 6 }); }
+    for (const [x, z] of [[1.42, -1.42], [1.42, -1.1]]) m.rod([x, 0.2, z], [x, 0.8, z], 0.02, L.GUN, { n: 4 });
+    m.cyl([1.55, 1.05, -1.25], 0.22, 0.5, L.CREAM);
+    m.pipe([[1.55, 0.85, -1.05], [1.55, 0.6, -0.9], [1.3, 0.6, -0.9]], 0.02, L.INK);
+    m.bbox([0, 0.85, 1.32], [0.5, 0.8, 0.03], L.GUN, { b: 0.01 });
     return { base: m.geo(), parts: [], lamp: [1.2, 0.6, 1.2] };
   },
   crate: () => {
+    // MODELS v8: a steel-framed plank crate on a pallet: corner angles with gussets, cross straps, lifting eyes, a
+    // stencilled plate, the lid hinges and hasp
     const m = new MG();
     m.box([0, 0.06, 0], [0.92, 0.12, 0.92], L.CONCRETE);
-    m.box([0, 0.5, 0], [0.82, 0.76, 0.82], L.WOOD);
-    for (const [x, z] of [[-0.41, -0.41], [0.41, -0.41], [-0.41, 0.41], [0.41, 0.41]]) m.box([x, 0.5, z], [0.07, 0.78, 0.07], L.STEEL);
-    m.box([0, 0.89, 0], [0.86, 0.04, 0.86], L.STEEL);
-    m.label([0, 0.5, 0.42], 0.44, 0.3, 'STORAGE');
-    m.lamp([0.3, 0.98, -0.3]);
-    return { base: m.geo(), parts: [], lamp: [0.3, 0.98, -0.3] };
+    for (const x of [-0.36, 0, 0.36]) m.box([x, 0.16, 0], [0.1, 0.08, 0.86], L.WOOD, { sharp: true });
+    m.box([0, 0.21, 0], [0.86, 0.025, 0.86], L.WOOD, { sharp: true });
+    m.bbox([0, 0.58, 0], [0.8, 0.72, 0.8], L.WOOD, { b: 0.012 });
+    for (const [x, z] of [[-0.41, -0.41], [0.41, -0.41], [-0.41, 0.41], [0.41, 0.41]]) { m.box([x, 0.58, z], [0.06, 0.76, 0.06], L.STEEL); for (const y of [0.3, 0.86]) m.box([x * 0.92, y, z * 0.92], [0.08, 0.05, 0.08], L.GUN, { sharp: true }); }
+    for (const s of [-1, 1]) { m.box([0, 0.58, s * 0.405], [0.82, 0.04, 0.012], L.GUN, { sharp: true }); m.box([s * 0.405, 0.58, 0], [0.012, 0.04, 0.82], L.GUN, { sharp: true }); }
+    m.bbox([0, 0.96, 0], [0.84, 0.05, 0.84], L.WOOD, { b: 0.01 });
+    for (const s of [-1, 1]) m.box([s * 0.25, 0.97, -0.41], [0.12, 0.04, 0.03], L.STEEL, { sharp: true });
+    m.box([0, 0.93, 0.415], [0.06, 0.1, 0.02], L.BRASS, { sharp: true });
+    for (const [x, z] of [[-0.36, -0.36], [0.36, 0.36]]) { m.cyl([x, 1.01, z], 0.035, 0.012, L.STEEL, { n: 10 }); }
+    m.label([0, 0.58, 0.405], 0.44, 0.3, 'STORAGE');
+    m.lamp([0.3, 1.12, -0.3]);
+    return { base: m.geo(), parts: [], lamp: [0.3, 1.12, -0.3] };
   },
   silo: () => {
+    // MODELS v8: a welded bulk tank on a braced four-leg stand, the cone with its discharge gate, hoops with bolted
+    // lugs, a caged ladder to a railed roof walk, a breather and a fill pipe, the level gauge strip
     const m = new MG(); pad(m, 2, 2);
-    for (const [x, z] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) m.box([x, 0.55, z], [0.12, 0.8, 0.12], L.GUN);
-    m.cyl([0, 2.3, 0], 0.85, 2.9, L.CREAM, { n: 12 });
-    m.cyl([0, 0.75, 0], 0.15, 0.6, L.CREAM, { r1: 0.85, n: 12 });
-    m.cyl([0, 3.95, 0], 0.85, 0.4, L.STEEL, { r1: 0.15, n: 12 });
-    for (const y of [1.3, 2.3, 3.3]) m.cyl([0, y, 0], 0.88, 0.06, L.RUST, { n: 12 });
+    for (const [x, z] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) { m.box([x, 0.6, z], [0.12, 0.86, 0.12], L.GUN); m.box([x, 0.22, z], [0.24, 0.03, 0.24], L.STEEL, { sharp: true }); m.bolt([x + 0.08, 0.235, z + 0.08], [0, 1, 0], 0.014); }
+    for (const [a, b] of [[[-0.6, -0.6], [0.6, -0.6]], [[0.6, -0.6], [0.6, 0.6]], [[0.6, 0.6], [-0.6, 0.6]], [[-0.6, 0.6], [-0.6, -0.6]]] as [number, number][][]) { m.rod([a[0], 0.3, a[1]], [b[0], 0.9, b[1]], 0.016, L.GUN, { n: 4 }); m.rod([b[0], 0.3, b[1]], [a[0], 0.9, a[1]], 0.016, L.GUN, { n: 4 }); }
+    m.cyl([0, 2.3, 0], 0.85, 2.9, L.CREAM);
+    m.cyl([0, 0.75, 0], 0.15, 0.6, L.CREAM, { r1: 0.85 });
+    m.cyl([0, 0.4, 0], 0.16, 0.1, L.STEEL);
+    m.bbox([0, 0.32, 0.12], [0.2, 0.08, 0.28], L.STEEL, { b: 0.01 });
+    m.cyl([0, 3.95, 0], 0.85, 0.4, L.STEEL, { r1: 0.15 });
+    for (const y of [1.3, 2.3, 3.3]) { m.cyl([0, y, 0], 0.88, 0.06, L.RUST); for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; m.bbox([Math.cos(a) * 0.89, y, Math.sin(a) * 0.89], [0.05, 0.1, 0.05], L.GUN, { b: 0.008 }); } }
+    m.box([0.62, 2.3, 0.6], [0.04, 2.4, 0.06], L.GLASS, { ry: -Math.PI / 4 });
+    // caged ladder and roof rail
     m.ladder(0.0, 0.9, 0.3, 3.8);
+    for (let y = 1.4; y < 3.9; y += 0.5) m.pipe([[-0.2, y, 0.9], [-0.25, y, 1.15], [0.25, y, 1.15], [0.2, y, 0.9]], 0.01, L.STEEL, { n: 4 });
+    for (const x of [-0.25, 0.25]) m.rod([x, 1.4, 1.15], [x, 3.9, 1.15], 0.01, L.STEEL, { n: 4 });
+    for (let k = 0; k < 10; k++) { const a = (k / 10) * Math.PI * 2; m.rod([Math.cos(a) * 0.7, 4.05, Math.sin(a) * 0.7], [Math.cos(a) * 0.7, 4.35, Math.sin(a) * 0.7], 0.01, L.HAZARD, { n: 4 }); }
+    for (let k = 0; k < 10; k++) { const a0 = (k / 10) * Math.PI * 2, a1 = ((k + 1) / 10) * Math.PI * 2; m.rod([Math.cos(a0) * 0.7, 4.35, Math.sin(a0) * 0.7], [Math.cos(a1) * 0.7, 4.35, Math.sin(a1) * 0.7], 0.012, L.HAZARD, { n: 4 }); }
+    m.pipe([[-0.3, 4.1, -0.3], [-0.3, 4.4, -0.3], [-0.42, 4.45, -0.3]], 0.04, L.STEEL);
+    m.pipe([[0.75, 0.3, -0.6], [0.95, 0.3, -0.6], [0.95, 3.6, -0.6], [0.7, 3.9, -0.45]], 0.05, L.COPPER, { collar: 0.02 });
     m.label([0.55, 2.6, 0.66], 0.5, 0.4, 'SILO', 0.7);
     m.lamp([0, 4.25, 0]);
     chute(m, 0, 0.35, 2);
     return { base: m.geo(), parts: [], lamp: [0, 4.25, 0] };
   },
   boiler: () => {
+    // MODELS v8: a riveted fire-tube boiler on a brick setting: the shell with hoops, a manhole and its yoke, the
+    // firebox door, the steam dome with the safety valve and whistle, a sight glass, a feed pump and pipes, the stack
     const m = new MG(); pad(m, 2, 2);
-    m.box([0, 0.45, 0], [1.5, 0.6, 1.7], L.BRICK);
-    m.cyl([0, 1.15, 0], 0.62, 1.7, L.OLIVE, { n: 10, axis: 'z' });
-    for (const z of [-0.6, 0, 0.6]) m.cyl([0, 1.15, z], 0.65, 0.06, L.RUST, { n: 10, axis: 'z' });
-    m.cyl([0.35, 2.2, -0.55], 0.14, 1.4, L.RUST, { n: 6 });
-    m.cyl([-0.3, 1.85, 0.3], 0.1, 0.3, L.BRASS, { n: 6 });
-    m.box([0, 0.5, 0.86], [0.5, 0.36, 0.04], L.GLASS, { glow: 1 });
-    m.label([-0.48, 1.15, 0.86], 0.4, 0.3, 'BOILER');
+    m.bbox([0, 0.45, 0], [1.5, 0.6, 1.7], L.BRICK, { b: 0.03 });
+    m.box([0, 0.77, 0], [1.54, 0.05, 1.74], L.RUST, { sharp: true });
+    m.cyl([0, 1.15, 0], 0.62, 1.7, L.OLIVE, { axis: 'z' });
+    for (const z of [-0.8, -0.4, 0, 0.4, 0.8]) m.cyl([0, 1.15, z], 0.64, 0.05, L.RUST, { axis: 'z' });
+    for (const z of [-0.85, 0.85]) for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; m.cyl([Math.cos(a) * 0.56, 1.15 + Math.sin(a) * 0.56, z + Math.sign(z) * 0.02], 0.018, 0.012, L.STEEL, { axis: 'z', n: 6, facet: true }); }
+    // steam dome, safety valve, whistle
+    m.cyl([0.0, 1.85, -0.2], 0.24, 0.28, L.OLIVE);
+    m.cyl([0.0, 2.0, -0.2], 0.27, 0.04, L.RUST);
+    m.cyl([0.1, 2.12, -0.15], 0.04, 0.2, L.BRASS); m.cyl([0.1, 2.24, -0.15], 0.06, 0.04, L.BRASS);
+    m.cyl([-0.12, 2.1, -0.25], 0.025, 0.16, L.BRASS); m.cyl([-0.12, 2.22, -0.25], 0.04, 0.08, L.BRASS);
+    // manhole on the shell top
+    m.bbox([0, 1.75, 0.45], [0.3, 0.06, 0.22], L.STEEL, { b: 0.015 });
+    m.rod([-0.12, 1.82, 0.45], [0.12, 1.82, 0.45], 0.015, L.STEEL, { n: 5 });
+    // stack
+    m.cyl([0.35, 2.2, -0.55], 0.14, 1.4, L.RUST);
+    m.cyl([0.35, 2.92, -0.55], 0.18, 0.06, L.RUST);
+    // firebox door and the sight glass
+    m.bbox([0, 0.5, 0.86], [0.62, 0.46, 0.04], L.GUN, { b: 0.015 });
+    m.box([0, 0.5, 0.89], [0.5, 0.34, 0.02], L.GLASS, { glow: 1 });
+    for (let k = 0; k < 3; k++) m.box([-0.15 + k * 0.15, 0.5, 0.905], [0.02, 0.36, 0.015], L.GUN, { sharp: true });
+    m.rod([0.36, 0.5, 0.92], [0.42, 0.62, 0.96], 0.014, L.STEEL, { n: 5 });
+    m.box([0.48, 1.32, 0.86], [0.04, 0.24, 0.03], L.GLASS);
+    m.gauge([0.25, 1.45, 0.8], 0.07);
+    m.label([-0.42, 1.15, 0.87], 0.36, 0.28, 'BOILER');
+    // feed pump and pipe
+    m.cyl([-0.85, 0.55, 0.4], 0.12, 0.3, L.STEEL, { axis: 'x' });
+    m.pipe([[-0.85, 0.65, 0.4], [-0.85, 1.0, 0.4], [-0.55, 1.0, 0.4]], 0.035, L.COPPER);
+    m.pipe([[0.0, 2.0, 0.0], [0.0, 2.1, 0.3], [0.62, 2.1, 0.3], [0.62, 1.2, 0.85]], 0.04, L.COPPER, { collar: 0.015 });
     intake(m, -0.4, 0.85, 2);
-    m.cyl([0, 1.15, 0.95], 0.18, 0.2, L.COPPER, { n: 6, axis: 'z' });
-    m.lamp([0.55, 1.9, 0.4]);
-    return { base: m.geo(), parts: [], lamp: [0.55, 1.9, 0.4], smoke: [[0.35, 2.95, -0.55]] };
+    m.lamp([0.55, 1.95, 0.4]);
+    return { base: m.geo(), parts: [], lamp: [0.55, 1.95, 0.4], smoke: [[0.35, 3.0, -0.55]] };
   },
   steamgen: () => {
+    // MODELS v8: a turbine and dynamo set: the turbine casing (bolted split flange, governor, steam chest with valve
+    // wheel), the coupling guard over the shaft, the dynamo with copper windings showing through its vents, the
+    // exciter, cable trays to a terminal box, the flywheel
     const m = new MG(); pad(m, 2, 3);
-    m.cyl([0, 0.8, -0.65], 0.55, 1.4, L.GUN, { n: 10, axis: 'z', r1: 0.42 });
-    m.box([0, 0.75, 0.55], [1.1, 0.9, 1.1], L.OLIVE);
-    m.box([0, 1.23, 0.55], [1.15, 0.06, 1.15], L.STEEL);
-    for (let k = 0; k < 4; k++) m.cyl([0.57, 0.6 + k * 0.12, 0.55], 0.05, 0.9, L.COPPER, { n: 5, axis: 'z' });
-    m.cyl([0, 0.8, -1.4], 0.2, 0.3, L.COPPER, { n: 6, axis: 'z' });
+    skid(m, 0, 0.22, 0, 1.4, 2.6);
+    m.cyl([0, 0.8, -0.65], 0.55, 1.3, L.GUN, { axis: 'z', r1: 0.42 });
+    m.box([0, 0.8, -0.65], [1.16, 0.05, 1.32], L.STEEL, { sharp: true });
+    for (let k = 0; k < 7; k++) for (const s of [-1, 1]) m.bolt([s * 0.58, 0.83, -1.2 + k * 0.18], [0, 1, 0], 0.016);
+    m.bbox([0.35, 1.38, -0.8], [0.3, 0.22, 0.4], L.GUN, { b: 0.02 });
+    m.cyl([0.35, 1.58, -0.8], 0.12, 0.02, L.RED, { n: 14 });
+    m.rod([0.35, 1.5, -0.8], [0.35, 1.58, -0.8], 0.015, L.STEEL, { n: 5 });
+    m.cyl([-0.3, 1.32, -0.95], 0.08, 0.2, L.BRASS);
+    m.pipe([[0, 0.8, -1.35], [0, 0.8, -1.55], [0, 1.6, -1.55], [0.35, 1.6, -1.0]], 0.09, L.COPPER, { collar: 0.03 });
+    // bearing pedestals either side of the flywheel
+    for (const z of [-0.18, 0.18]) { m.bbox([0, 0.5, z], [0.3, 0.5, 0.1], L.GUN, { b: 0.015 }); m.cyl([0, 0.8, z], 0.11, 0.1, L.STEEL, { axis: 'z' }); }
+    // dynamo
+    housing(m, [0, 0.75, 0.55], [1.1, 0.9, 1.1], L.OLIVE);
+    for (const s of [-1, 1]) { m.vent([s * 0.56, 0.78, 0.55], 0.6, 0.4, s * Math.PI / 2); for (let k = 0; k < 4; k++) m.cyl([s * 0.5, 0.64 + k * 0.09, 0.55], 0.04, 0.5, L.COPPER, { axis: 'z', n: 8 }); }
+    m.cyl([0, 0.75, 1.15], 0.22, 0.12, L.GUN, { axis: 'z' });
+    m.bbox([0.4, 1.42, 0.9], [0.3, 0.26, 0.2], L.GUN, { b: 0.015 });
+    m.gauge([0.4, 1.44, 1.005], 0.05);
+    m.pipe([[0.4, 1.28, 0.9], [0.4, 1.28, 1.25], [0.4, 0.3, 1.32]], 0.03, L.INK);
     m.label([-0.56, 0.75, 0.55], 0.5, 0.4, 'STEAM GEN.', -Math.PI / 2);
-    m.lamp([0.4, 1.4, 0.9]);
-    const fly = part((p) => { p.cyl([0, 0.8, 0.0], 0.6, 0.12, L.RED, { n: 10, axis: 'z' }); for (let k = 0; k < 3; k++) p.box([0, 0.8, 0.0], [1.1, 0.08, 0.04], L.STEEL, { rz: k * Math.PI / 3 }); }, [0, 0.8, 0.0], 'spin', 'z', 9);
-    return { base: m.geo(), parts: [fly], lamp: [0.4, 1.4, 0.9] };
+    m.lamp([0.4, 1.62, 0.9]);
+    const fly = part((p) => { p.cyl([0, 0.8, 0.0], 0.6, 0.12, L.RED, { axis: 'z' }); p.cyl([0, 0.8, 0.0], 0.48, 0.14, L.GUN, { axis: 'z' }); for (let k = 0; k < 6; k++) p.box([0, 0.8, 0.0], [0.95, 0.06, 0.05], L.STEEL, { rz: k * Math.PI / 6, sharp: true }); p.cyl([0, 0.8, 0], 0.1, 0.2, L.STEEL, { axis: 'z' }); }, [0, 0.8, 0.0], 'spin', 'z', 9);
+    return { base: m.geo(), parts: [fly], lamp: [0.4, 1.62, 0.9] };
   },
   reactor: () => {
     const m = new MG(); pad(m, 3, 3);
@@ -531,30 +798,65 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     m.label([0, 0.6, 1.51], 0.6, 0.4, 'ATOMIC PILE');
     intake(m, -0.8, 0.2, 3);
     m.lamp([0.9, 1.2, 1.2]);
+    // MODELS v8: prestress bands and buttresses round the shield, the control-rod drive house on the head with its
+    // drives, coolant loops with pumps and flanges, warning beacons, a ladder and a gallery rail
+    for (const y of [1.0, 1.7, 2.4]) m.cyl([0, y, 0], 1.3 - (y - 0.1) * 0.118 + 0.03, 0.06, L.STEEL);
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; m.bbox([Math.cos(a) * 1.25, 0.6, Math.sin(a) * 1.25], [0.2, 0.9, 0.2], L.CONCRETE, { ry: -a, b: 0.02 }); }
+    for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; m.cyl([Math.cos(a) * 0.4, 3.85, Math.sin(a) * 0.4], 0.07, 0.3, L.STEEL); m.cyl([Math.cos(a) * 0.4, 4.02, Math.sin(a) * 0.4], 0.09, 0.04, L.RED); }
+    for (const s of [-1, 1]) { m.pipe([[s * 1.0, 2.8, -0.4], [s * 1.45, 2.8, -0.4], [s * 1.45, 0.45, -0.4], [s * 1.2, 0.45, -0.9]], 0.08, L.STEEL, { collar: 0.03 }); m.cyl([s * 1.2, 0.45, -1.05], 0.16, 0.3, L.OLIVE, { axis: 'z' }); }
+    m.ladder(0, -1.25, 0.3, 3.2, Math.PI);
+    m.gauge([0.3, 0.75, 1.51], 0.06); m.led([-0.3, 0.85, 1.51], true, 0.04);
     return { base: m.geo(), parts: [], lamp: [0.9, 1.2, 1.2], smoke: [[0, 3.9, 0]] };
   },
   pole: () => {
+    // MODELS v8: a creosoted timber pole in a concrete footing with a steel boot, the crossarm on braces, glass
+    // insulators on pins, a pole-top transformer can with its bushings, a climbing-step row and a drop cable
     const m = new MG();
-    m.box([0, 0.08, 0], [0.4, 0.16, 0.4], L.CONCRETE);
-    m.cyl([0, 1.55, 0], 0.09, 2.9, L.WOOD, { n: 6, r1: 0.07 });
-    m.box([0, 2.8, 0], [0.9, 0.08, 0.1], L.WOOD);
-    for (const x of [-0.36, 0, 0.36]) m.cyl([x, 2.9, 0], 0.05, 0.12, L.GLASS, { n: 5 });
-    m.box([0, 2.4, 0.08], [0.2, 0.26, 0.12], L.OLIVE);
+    m.bbox([0, 0.08, 0], [0.4, 0.16, 0.4], L.CONCRETE, { b: 0.02 });
+    m.cyl([0, 0.3, 0], 0.11, 0.3, L.GUN, { n: 10 });
+    m.cyl([0, 1.6, 0], 0.09, 2.8, L.WOOD, { r1: 0.07, n: 10 });
+    m.bbox([0, 2.8, 0], [0.9, 0.08, 0.1], L.WOOD, { b: 0.012 });
+    for (const s of [-1, 1]) m.rod([0, 2.45, 0.02], [s * 0.3, 2.77, 0.02], 0.012, L.STEEL, { n: 4 });
+    for (const x of [-0.36, 0, 0.36]) { m.rod([x, 2.84, 0], [x, 2.9, 0], 0.01, L.STEEL, { n: 4 }); m.cyl([x, 2.94, 0], 0.045, 0.08, L.GLASS, { n: 8, facet: true }); m.cyl([x, 2.96, 0], 0.055, 0.015, L.GLASS, { n: 8, facet: true }); }
+    m.cyl([0, 2.25, 0.16], 0.1, 0.3, L.OLIVE, { n: 12 });
+    m.cyl([0, 2.41, 0.16], 0.11, 0.03, L.GUN, { n: 12 });
+    for (const x of [-0.04, 0.04]) m.cyl([x, 2.46, 0.16], 0.015, 0.07, L.CREAM, { n: 6 });
+    m.rod([0, 2.25, 0.08], [0, 2.25, 0.05], 0.03, L.GUN, { n: 6 });
+    for (let y = 0.8; y < 2.2; y += 0.3) m.rod([0, y, 0], [((y * 10) % 2 < 1 ? 0.16 : -0.16), y, 0.02], 0.012, L.STEEL, { n: 4 });
+    m.cable([0, 2.1, 0.17], [0.05, 0.4, 0.12], 0.0, 0.012, L.INK, 2);
     return { base: m.geo(), parts: [], lamp: [0, -9, 0] };
   },
   lab: () => {
+    // MODELS v8: a field laboratory cabin: enamel walls on a skid with steps, windows with frames and sills, a
+    // fume extractor on the roof, a gas bottle rack, a sample hatch, the tracking survey dish on its pedestal
     const m = new MG(); pad(m, 2, 2);
-    m.box([0, 0.75, 0], [1.7, 1.2, 1.6], L.CREAM);
-    m.box([0, 1.4, 0], [1.8, 0.1, 1.7], L.STEEL);
-    for (const x of [-0.45, 0.45]) m.box([x, 0.85, 0.81], [0.5, 0.36, 0.03], L.GLASS);
-    m.box([0, 0.5, 0.81], [1.2, 0.08, 0.03], L.RED);
-    m.label([0.0, 0.45, 0.84], 0.5, 0.28, 'RESEARCH');
-    m.cyl([0.5, 1.75, -0.4], 0.05, 0.6, L.STEEL, { n: 6 });
-    m.box([-0.5, 1.6, -0.4], [0.5, 0.3, 0.5], L.OLIVE);
+    housing(m, [0, 0.78, 0], [1.7, 1.14, 1.6], L.CREAM, { cap: 0 });
+    m.bbox([0, 1.4, 0], [1.82, 0.1, 1.72], L.STEEL, { b: 0.02 });
+    for (const x of [-0.45, 0.45]) { m.bbox([x, 0.9, 0.81], [0.56, 0.42, 0.04], L.GUN, { b: 0.012 }); m.box([x, 0.9, 0.83], [0.48, 0.34, 0.02], L.GLASS); m.box([x, 0.9, 0.845], [0.02, 0.34, 0.01], L.GUN, { sharp: true }); m.box([x, 0.67, 0.84], [0.56, 0.035, 0.07], L.STEEL, { sharp: true }); }
+    m.band([0, 0.5, 0.815], [1.2, 0.08, 0.03]);
+    m.label([0.0, 0.33, 0.84], 0.5, 0.24, 'RESEARCH');
+    // steps up the side
+    for (let k = 0; k < 3; k++) m.bbox([0.98, 0.28 + k * 0.12, 0.3], [0.2, 0.05, 0.5], L.TREAD, { b: 0.01 });
+    m.hatch([0.86, 0.8, 0.3], 0.5, 0.8, Math.PI / 2, L.GUN);
+    // gas bottles in a rack at the back
+    for (const x of [-0.5, -0.3]) { m.cyl([x, 0.62, -0.92], 0.08, 0.76, x < -0.4 ? L.RED : L.CREAM); m.cyl([x, 1.03, -0.92], 0.03, 0.06, L.BRASS); }
+    m.box([-0.4, 0.75, -0.86], [0.36, 0.03, 0.03], L.GUN, { sharp: true });
+    // fume extractor
+    m.cyl([-0.5, 1.6, -0.4], 0.14, 0.3, L.STEEL);
+    m.cyl([-0.5, 1.78, -0.4], 0.22, 0.06, L.STEEL, { r1: 0.05 });
+    m.vent([0.3, 1.0, -0.805], 0.4, 0.3, Math.PI);
+    // dish pedestal
+    m.cyl([0.5, 1.6, -0.4], 0.09, 0.3, L.GUN);
+    m.cyl([0.5, 1.78, -0.4], 0.05, 0.12, L.STEEL);
     intake(m, 0, 0.3, 2);
-    m.lamp([-0.5, 1.85, -0.4]);
-    const dish = part((p) => { p.cyl([0.5, 2.15, -0.4], 0.45, 0.16, L.STEEL, { r1: 0.1, n: 8, rot: 0 }); p.box([0.5, 2.25, -0.4], [0.03, 0.4, 0.03], L.STEEL); }, [0.5, 2.05, -0.4], 'yaw', 'y', 0.6, 3.14);
-    return { base: m.geo(), parts: [dish], lamp: [-0.5, 1.85, -0.4] };
+    m.lamp([-0.62, 1.95, 0.55]);
+    const dish = part((p) => {
+      p.cyl([0.5, 2.15, -0.4], 0.45, 0.16, L.STEEL, { r1: 0.1, rot: 0 });
+      p.cyl([0.5, 2.24, -0.4], 0.46, 0.03, L.GUN);
+      for (let k = 0; k < 3; k++) { const a = k * 2.1; p.rod([0.5 + Math.cos(a) * 0.38, 2.24, -0.4 + Math.sin(a) * 0.38], [0.5, 2.55, -0.4], 0.008, L.STEEL, { n: 4 }); }
+      p.cyl([0.5, 2.56, -0.4], 0.035, 0.06, L.BRASS);
+    }, [0.5, 2.05, -0.4], 'yaw', 'y', 0.6, 3.14);
+    return { base: m.geo(), parts: [dish], lamp: [-0.62, 1.95, 0.55] };
   },
   robotfab: () => {
     const m = new MG(); pad(m, 4, 4);
@@ -570,6 +872,15 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     for (const x of [-1.2, -0.4, 0.4, 1.2]) intake(m, x, 0.4, 4);
     m.lamp([1.4, 2.6, 1.45]);
     const crane = part((p) => { p.box([0, 3.15, -0.2], [0.3, 0.2, 3.4], L.HAZARD); p.box([0, 2.95, 0.3], [0.2, 0.3, 0.3], L.GUN); p.box([0, 2.5, 0.3], [0.04, 0.8, 0.04], L.STEEL); }, [0, 3.15, -0.2], 'press', 'x', 0.4, 0.0);
+    // MODELS v8: wall panels with pilasters, the dock door's rails and bump stops, roof extract fans, a gantry
+    // runway on the roof, an air main, a personnel door, downpipes and cable trays
+    for (let k = 0; k < 5; k++) { const x = -1.8 + k * 0.9; if (Math.abs(x) < 1.0) continue; m.box([x, 1.5, 1.41], [0.08, 2.7, 0.06], L.OLIVE, { sharp: true }); m.bolts([x, 0.3, 1.45], [x, 2.7, 1.45], 7, [0, 0, 1], 0.014); }
+    for (const s of [-1, 1]) { m.box([s * 1.08, 1.25, 1.45], [0.06, 2.0, 0.06], L.STEEL, { sharp: true }); m.bbox([s * 1.1, 0.3, 1.52], [0.14, 0.14, 0.12], L.INK, { b: 0.02 }); }
+    for (const [x, z] of [[1.0, -1.2], [0.2, -1.2]]) { m.cyl([x, 3.12, z], 0.2, 0.14, L.STEEL); m.cyl([x, 3.22, z], 0.24, 0.05, L.GRILLE); }
+    m.hatch([1.82, 0.85, 0.7], 0.6, 1.1, Math.PI / 2, L.GUN);
+    m.pipe([[1.85, 0.5, -1.6], [1.85, 2.6, -1.6], [1.85, 2.6, 0.2]], 0.06, L.COPPER, { collar: 0.02 });
+    for (const x of [-1.85, 1.85]) m.rod([x, 2.85, 1.43], [x, 0.3, 1.43], 0.04, L.STEEL, { n: 8 });
+    m.gauge([1.83, 1.6, -0.6], 0.06, Math.PI / 2);
     return { base: m.geo(), parts: [crane], lamp: [1.4, 2.6, 1.45], smoke: [[-1.2, 3.9, -1.2]] };
   },
   barracks: () => {
@@ -586,26 +897,48 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     return { base: m.geo(), parts: [], lamp: [-1.3, 1.05, 1.3] };
   },
   turret: () => {
+    // MODELS v8: a twin-gun emplacement: a sandbag-and-concrete ring, the slewing bearing with bolts, the armoured
+    // head with a sloped mantlet, cooled barrels with muzzle brakes, ammo boxes and the feed chute, a periscope
     const m = new MG(); pad(m, 2, 2, 0.12);
-    m.cyl([0, 0.45, 0], 0.9, 0.6, L.CONCRETE, { n: 8, r1: 0.75 });
-    m.cyl([0, 0.78, 0], 0.66, 0.08, L.HAZARD, { n: 8 });
-    m.box([0.65, 0.5, -0.55], [0.4, 0.3, 0.3], L.OLIVE);
+    m.cyl([0, 0.45, 0], 0.9, 0.6, L.CONCRETE, { r1: 0.75 });
+    for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; m.bbox([Math.cos(a) * 0.95, 0.22, Math.sin(a) * 0.95], [0.34, 0.16, 0.22], L.WOOD, { ry: -a + Math.PI / 2, b: 0.05 }); }
+    m.cyl([0, 0.78, 0], 0.66, 0.08, L.HAZARD);
+    for (let k = 0; k < 16; k++) { const a = (k / 16) * Math.PI * 2; m.bolt([Math.cos(a) * 0.6, 0.82, Math.sin(a) * 0.6], [0, 1, 0], 0.016); }
+    m.bbox([0.65, 0.55, -0.55], [0.4, 0.3, 0.3], L.OLIVE, { b: 0.02 });
+    m.bbox([0.6, 0.55, 0.62], [0.36, 0.26, 0.22], L.OLIVE, { b: 0.02 });
     m.label([0, 0.45, 0.82], 0.36, 0.24, 'TURRET', 0);
-    m.lamp([-0.6, 0.95, -0.55]);
+    m.lamp([-0.6, 1.0, -0.55]);
     const head = part((p) => {
-      p.cyl([0, 1.05, 0], 0.5, 0.45, L.OLIVE, { n: 8, r1: 0.4 });
-      p.box([0, 1.1, 0.35], [0.7, 0.32, 0.2], L.OLIVE);
-      for (const x of [-0.16, 0.16]) { p.cyl([x, 1.12, 0.85], 0.05, 0.9, L.GUN, { n: 6, axis: 'z' }); p.cyl([x, 1.12, 1.28], 0.07, 0.1, L.STEEL, { n: 6, axis: 'z' }); }
-      p.box([0, 1.32, -0.1], [0.3, 0.1, 0.3], L.GLASS);
+      p.cyl([0, 1.05, 0], 0.5, 0.45, L.OLIVE, { r1: 0.4 });
+      p.bbox([0, 1.1, 0.36], [0.72, 0.34, 0.24], L.OLIVE, { rx: -0.25, b: 0.03 });
+      p.bbox([0, 1.12, 0.48], [0.5, 0.22, 0.08], L.GUN, { b: 0.015 });
+      for (const x of [-0.16, 0.16]) {
+        p.cyl([x, 1.12, 0.85], 0.045, 0.9, L.GUN, { axis: 'z' });
+        p.cyl([x, 1.12, 0.62], 0.07, 0.36, L.STEEL, { axis: 'z' });
+        for (let k = 0; k < 5; k++) p.cyl([x, 1.12, 0.48 + k * 0.06], 0.075, 0.015, L.GUN, { axis: 'z' });
+        p.cyl([x, 1.12, 1.3], 0.065, 0.12, L.STEEL, { axis: 'z' });
+        p.box([x, 1.12, 1.3], [0.14, 0.02, 0.06], L.INK, { sharp: true });
+      }
+      p.bbox([-0.42, 1.05, -0.05], [0.18, 0.2, 0.32], L.OLIVE, { b: 0.015 });
+      p.pipe([[-0.36, 1.05, 0.1], [-0.25, 1.1, 0.3]], 0.03, L.INK);
+      p.cyl([0.12, 1.38, -0.1], 0.05, 0.14, L.GUN);
+      p.box([0.12, 1.45, -0.04], [0.08, 0.05, 0.03], L.GLASS);
+      p.bbox([0, 1.3, -0.25], [0.3, 0.08, 0.25], L.GUN, { b: 0.012 });
+      for (const [x, z] of [[-0.25, -0.2], [0.25, -0.2], [-0.25, 0.2], [0.25, 0.2]]) p.bolt([x, 1.28, z], [0, 1, 0], 0.014);
     }, [0, 1.0, 0], 'yaw', 'y', 0, 0);
-    return { base: m.geo(), parts: [head], lamp: [-0.6, 0.95, -0.55] };
+    return { base: m.geo(), parts: [head], lamp: [-0.6, 1.0, -0.55] };
   },
   wall: () => {
+    // MODELS v8: a cast panel wall: a footing, the panel with form-tie holes and a chamfered coping, a steel cap with
+    // a hazard band, drainage weep holes and a buttress on the inside
     const m = new MG();
-    m.box([0, 0.08, 0], [1.0, 0.16, 1.0], L.CONCRETE);
-    m.box([0, 0.75, 0], [1.0, 1.3, 0.6], L.CONCRETE);
-    m.box([0, 1.42, 0], [1.02, 0.06, 0.66], L.HAZARD);
-    m.box([0, 0.35, 0.32], [0.98, 0.3, 0.06], L.CONCRETE);
+    m.bbox([0, 0.08, 0], [1.0, 0.16, 1.0], L.CONCRETE, { b: 0.02 });
+    m.bbox([0, 0.75, 0], [1.0, 1.3, 0.6], L.CONCRETE, { b: 0.025 });
+    for (const [x, y] of [[-0.3, 0.55], [0.3, 0.55], [-0.3, 1.05], [0.3, 1.05]]) for (const s of [-1, 1]) m.cyl([x, y, s * 0.3], 0.018, 0.012, L.GUN, { axis: 'z', n: 6, facet: true });
+    for (const x of [-0.25, 0.25]) m.box([x, 0.2, 0.3], [0.05, 0.04, 0.012], L.INK, { sharp: true });
+    m.bbox([0, 1.43, 0], [1.02, 0.06, 0.66], L.GUN, { b: 0.015 });
+    m.band([0, 1.47, 0], [1.02, 0.025, 0.4]);
+    m.bbox([0, 0.45, -0.38], [0.2, 0.6, 0.18], L.CONCRETE, { b: 0.02 });
     return { base: m.geo(), parts: [], lamp: [0, -9, 0] };
   },
   found: () => {
@@ -616,21 +949,27 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     return { base: m.geo(), parts: [], lamp: [0, -9, 0] };
   },
   splitter: () => {
+    // MODELS v8: a diverter box over the belt: a bolted gearbox housing with an inspection window, three rubber
+    // curtains on the outlets, the flapper motor, a hazard top with lifting lugs
     const m = new MG();
     beltBody(m, 'straight');
-    m.box([0, 0.5, 0], [0.8, 0.5, 0.7], L.OLIVE);
-    m.box([0, 0.78, 0], [0.86, 0.05, 0.76], L.HAZARD);
-    for (const [x, z, r] of [[0, 0.36, 0], [0.4, 0, Math.PI / 2], [-0.4, 0, -Math.PI / 2]] as const) m.box([x, 0.42, z], [0.42, 0.26, 0.04], L.INK, { ry: r });
-    m.label([0, 0.55, -0.36], 0.4, 0.24, 'SPLITTER', Math.PI);
+    housing(m, [0, 0.5, 0], [0.8, 0.46, 0.7], L.OLIVE, { cap: 0 });
+    m.box([0, 0.76, 0], [0.86, 0.05, 0.76], L.HAZARD, { sharp: true });
+    for (const [x, z, r] of [[0, 0.36, 0], [0.4, 0, Math.PI / 2], [-0.4, 0, -Math.PI / 2]] as const) { const s = Math.sin(r), c = Math.cos(r); m.box([x, 0.42, z], [0.42, 0.26, 0.04], L.INK, { ry: r }); for (let k = 0; k < 4; k++) m.box([x + c * (-0.15 + k * 0.1) + s * 0.025, 0.42, z - s * (-0.15 + k * 0.1) + c * 0.025], [0.09, 0.24, 0.01], L.BELT, { ry: r }); }
+    m.cyl([0.22, 0.88, -0.15], 0.08, 0.16, L.STEEL);
+    for (const x of [-0.3, 0.3]) m.cyl([x, 0.82, 0.25], 0.03, 0.06, L.STEEL, { axis: 'z' });
+    m.box([-0.1, 0.55, -0.356], [0.2, 0.14, 0.012], L.GLASS);
+    m.label([0.18, 0.55, -0.36], 0.3, 0.2, 'SPLITTER', Math.PI);
     return { base: m.geo(), parts: [], lamp: [0, -9, 0] };
   },
   merger: () => {
     const m = new MG();
     beltBody(m, 'straight');
-    m.box([0, 0.5, 0], [0.8, 0.5, 0.7], L.GUN);
-    m.box([0, 0.78, 0], [0.86, 0.05, 0.76], L.HAZARD);
-    for (const [x, z, r] of [[0, -0.36, 0], [0.4, 0, Math.PI / 2], [-0.4, 0, -Math.PI / 2], [0, 0.36, 0]] as const) m.box([x, 0.42, z], [0.42, 0.26, 0.04], L.INK, { ry: r });
-    m.label([0, 0.55, 0.36], 0.4, 0.24, 'MERGER');
+    housing(m, [0, 0.5, 0], [0.8, 0.46, 0.7], L.GUN, { cap: 0 });
+    m.box([0, 0.76, 0], [0.86, 0.05, 0.76], L.HAZARD, { sharp: true });
+    for (const [x, z, r] of [[0, -0.36, 0], [0.4, 0, Math.PI / 2], [-0.4, 0, -Math.PI / 2], [0, 0.36, 0]] as const) { const s = Math.sin(r), c = Math.cos(r); m.box([x, 0.42, z], [0.42, 0.26, 0.04], L.INK, { ry: r }); for (let k = 0; k < 4; k++) m.box([x + c * (-0.15 + k * 0.1) + s * 0.025, 0.42, z - s * (-0.15 + k * 0.1) + c * 0.025], [0.09, 0.24, 0.01], L.BELT, { ry: r }); }
+    m.cyl([-0.22, 0.88, 0.15], 0.08, 0.16, L.STEEL);
+    m.label([0, 0.6, 0.36], 0.4, 0.2, 'MERGER');
     return { base: m.geo(), parts: [], lamp: [0, -9, 0] };
   },
   dam: () => {
@@ -640,6 +979,11 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     m.box([0, 0.55, -0.42], [1.0, 0.9, 0.2], L.CONCRETE, { rx: 0.35 });
     m.box([0, 1.82, 0], [1.02, 0.08, 0.76], L.STEEL);
     m.box([0, 1.4, 0.36], [1.0, 0.06, 0.02], L.HAZARD);
+    // MODELS v8: expansion joints, a spillway lip, form-tie holes, a walkway rail on top
+    for (const x of [-0.49, 0.49]) m.box([x, 0.95, 0.0], [0.02, 1.7, 0.72], L.INK, { sharp: true });
+    for (const [x, y] of [[-0.25, 0.6], [0.25, 0.6], [-0.25, 1.3], [0.25, 1.3]]) m.cyl([x, y, 0.35], 0.018, 0.012, L.GUN, { axis: 'z', n: 6, facet: true });
+    for (const x of [-0.4, 0.4]) m.rod([x, 1.86, -0.3], [x, 2.2, -0.3], 0.012, L.HAZARD, { n: 4 });
+    m.rod([-0.5, 2.2, -0.3], [0.5, 2.2, -0.3], 0.012, L.HAZARD, { n: 4 });
     return { base: m.geo(), parts: [], lamp: [0, -9, 0] };
   },
   sluice: () => {
@@ -651,6 +995,12 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     m.label([0, 2.0, 0.26], 0.4, 0.12, 'SLUICE');
     m.cyl([0, 2.2, 0.1], 0.05, 0.3, L.STEEL, { n: 6, axis: 'z' });
     m.lamp([0.4, 2.25, -0.2]);
+    // MODELS v8: gate guides with bolts, the rack and its handwheel (spokes), a walkway grating and a rail
+    for (const x of [-0.33, 0.33]) { m.box([x, 1.0, 0.0], [0.04, 1.9, 0.18], L.STEEL, { sharp: true }); m.bolts([x, 0.3, 0.1], [x, 1.8, 0.1], 5, [0, 0, 1], 0.014); }
+    for (let k = 0; k < 4; k++) m.box([0, 2.2, 0.13], [0.34, 0.025, 0.025], L.RED, { rz: k * Math.PI / 4, sharp: true });
+    m.box([0, 2.0, -0.35], [1.0, 0.03, 0.3], L.TREAD, { sharp: true });
+    for (const x of [-0.45, 0.45]) m.rod([x, 2.0, -0.48], [x, 2.4, -0.48], 0.012, L.HAZARD, { n: 4 });
+    m.rod([-0.45, 2.4, -0.48], [0.45, 2.4, -0.48], 0.012, L.HAZARD, { n: 4 });
     const gate = part((p) => { p.box([0, 0.9, 0], [0.7, 1.4, 0.12], L.RUST); for (let y = 0.4; y < 1.6; y += 0.3) p.box([0, y, 0.07], [0.7, 0.05, 0.03], L.STEEL); }, [0, 0.9, 0], 'press', 'y', 0, 0);
     return { base: m.geo(), parts: [gate], lamp: [0.4, 2.25, -0.2] };
   },
@@ -660,6 +1010,12 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     m.cyl([0, 0.6, 0], 0.06, 1.0, L.COPPER, { n: 6 });
     m.cyl([0, 0.15, 0], 0.16, 0.18, L.OLIVE, { n: 6 });
     m.lamp([0.18, 0.4, 0.0]);
+    // MODELS v8: a valve body with its handwheel, a pipe stub to the next run, a pressure gauge, braces to the base
+    m.cyl([0, 0.42, 0], 0.08, 0.14, L.BRASS);
+    m.cyl([0.1, 0.42, 0], 0.07, 0.015, L.RED, { axis: 'x' });
+    m.pipe([[0, 0.25, 0], [0, 0.25, -0.25]], 0.04, L.COPPER, { collar: 0.015 });
+    m.gauge([0, 0.6, 0.07], 0.035);
+    for (const a of [0.4, 2.5, 4.6]) m.rod([Math.cos(a) * 0.2, 0.12, Math.sin(a) * 0.2], [0, 0.45, 0], 0.012, L.GUN, { n: 4 });
     const head = part((p) => { p.cyl([0, 1.15, 0], 0.08, 0.12, L.BRASS, { n: 6 }); for (const sgn of [-1, 1]) { p.box([sgn * 0.25, 1.18, 0], [0.5, 0.04, 0.04], L.COPPER); p.box([sgn * 0.5, 1.2, 0], [0.06, 0.08, 0.06], L.BRASS); } }, [0, 1.15, 0], 'spin', 'y', 4);
     return { base: m.geo(), parts: [head], lamp: [0.18, 0.4, 0.0] };
   },
@@ -670,6 +1026,13 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     for (const [x, z] of [[-0.5, -0.7], [0.5, -0.7], [-0.5, 0.3], [0.5, 0.3]]) m.box([x, 0.45, z], [0.08, 0.7, 0.08], L.GUN);
     m.box([0, 0.35, 0.65], [0.5, 0.4, 0.4], L.CREAM);
     m.lamp([0.6, 0.7, 0.65]);
+    // MODELS v8: hopper bands with bolts, a sight window, the gearbox and motor, leg braces
+    for (const y of [0.95, 1.3]) m.box([0, y, -0.2], [0.4 + (y - 0.7) * 1.1, 0.03, 0.4 + (y - 0.7) * 1.1], L.RUST, { sharp: true });
+    m.box([0, 1.12, 0.22], [0.3, 0.2, 0.02], L.GLASS, { rx: -0.6 });
+    m.bbox([0, 0.78, -0.2], [0.26, 0.18, 0.26], L.GUN, { b: 0.015 });
+    m.cyl([0.24, 0.78, -0.2], 0.08, 0.2, L.STEEL, { axis: 'x' });
+    for (const s2 of [-1, 1]) m.rod([s2 * 0.5, 0.15, -0.7], [s2 * 0.5, 0.75, 0.3], 0.018, L.GUN, { n: 4 });
+    m.vent([0, 0.35, 0.851], 0.3, 0.2);
     const disc = part((p) => { p.cyl([0, 0.55, -0.2], 0.4, 0.05, L.STEEL, { n: 8 }); for (let k = 0; k < 4; k++) p.box([0, 0.6, -0.2], [0.7, 0.05, 0.04], L.RUST, { ry: k * 0.785 }); }, [0, 0.55, -0.2], 'spin', 'y', 6);
     return { base: m.geo(), parts: [disc], lamp: [0.6, 0.7, 0.65] };
   },
@@ -680,6 +1043,12 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     m.box([0.15, 0.55, 0.15], [0.3, 0.12, 0.52], L.HAZARD);
     m.box([-0.25, 0.9, -0.25], [0.08, 1.7, 0.08], L.GUN);
     m.lamp([0.4, 0.85, 0.15]);
+    // MODELS v8: tank bands, a filler cap, a pump with its hose up the mast, a pressure gauge
+    for (const y of [0.25, 0.55]) m.cyl([0.15, y, 0.15], 0.265, 0.03, L.RUST);
+    m.cyl([0.15, 0.74, 0.15], 0.06, 0.06, L.BRASS);
+    m.bbox([-0.12, 0.25, 0.3], [0.2, 0.2, 0.16], L.GUN, { b: 0.015 });
+    m.pipe([[-0.12, 0.36, 0.3], [-0.2, 0.6, -0.2], [-0.2, 1.6, -0.2]], 0.018, L.INK);
+    m.gauge([-0.12, 0.28, 0.385], 0.035);
     const boom = part((p) => { p.box([-0.25, 1.72, -0.25], [1.4, 0.05, 0.05], L.GUN); for (let k = -2; k <= 2; k++) p.box([-0.25 + k * 0.3, 1.66, -0.25], [0.05, 0.08, 0.05], L.BRASS); }, [-0.25, 1.72, -0.25], 'spin', 'y', 0.8);
     return { base: m.geo(), parts: [boom], lamp: [0.4, 0.85, 0.15] };
   },
@@ -690,6 +1059,11 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     for (const x of [-0.45, 0, 0.45]) m.hopper([x, 1.15, -0.3], 0.2, 0.42, 0.36, L.CREAM);
     m.box([0, 0.3, 0.55], [1.6, 0.12, 0.14], L.GUN);
     for (const x of [-0.6, -0.2, 0.2, 0.6]) m.box([x, 0.2, 0.62], [0.05, 0.25, 0.08], L.STEEL, { rx: 0.4 });
+    // MODELS v8: hopper lids, a seed metering drive with chain guard, coulter discs on springs, a hitch frame
+    for (const x of [-0.45, 0, 0.45]) { m.box([x, 1.34, -0.3], [0.44, 0.025, 0.44], L.GUN, { sharp: true }); m.cyl([x, 0.98, -0.3], 0.06, 0.08, L.STEEL); }
+    m.bbox([0.8, 0.55, -0.3], [0.08, 0.5, 0.6], L.HAZARD, { b: 0.012 });
+    for (const x of [-0.6, -0.2, 0.2, 0.6]) { m.cyl([x, 0.18, 0.66], 0.1, 0.02, L.STEEL, { axis: 'x' }); m.rod([x, 0.32, 0.55], [x, 0.24, 0.62], 0.015, L.RUST, { n: 4 }); }
+    m.bolts([-0.7, 0.75, 0.155], [0.7, 0.75, 0.155], 6, [0, 0, 1], 0.014);
     m.label([0, 0.55, 0.16], 0.5, 0.3, 'SEED DRILL');
     m.lamp([0.65, 1.0, -0.65]);
     return { base: m.geo(), parts: [], lamp: [0.65, 1.0, -0.65] };
@@ -736,6 +1110,11 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     m.box([0, 1.8, 0], [0.86, 0.12, 0.86], L.HAZARD);
     m.box([0, 0.95, 0], [0.5, 1.6, 0.5], L.BELT, { uv: 1 });
     m.box([0, 0.35, 0], [0.6, 0.5, 0.6], L.OLIVE);
+    // MODELS v8: X bracing on the tower faces, head and tail drums, a motor on the head, a ladder up the back
+    for (const z of [-0.36, 0.36]) { m.rod([-0.36, 0.2, z], [0.36, 0.6, z], 0.012, L.GUN, { n: 4 }); m.rod([0.36, 0.2, z], [-0.36, 0.6, z], 0.012, L.GUN, { n: 4 }); m.rod([-0.36, 0.6, z], [0.36, 1.2, z], 0.012, L.GUN, { n: 4 }); m.rod([0.36, 0.6, z], [-0.36, 1.2, z], 0.012, L.GUN, { n: 4 }); }
+    m.cyl([0, 1.68, 0], 0.12, 0.52, L.STEEL, { axis: 'x' });
+    m.cyl([0.38, 1.68, 0], 0.1, 0.18, L.OLIVE, { axis: 'x' });
+    m.ladder(0, -0.42, 0.2, 1.7, Math.PI);
     m.label([0, 0.35, 0.31], 0.36, 0.22, 'LIFT');
     return { base: m.geo(), parts: [], lamp: [0, -9, 0] };
   },
@@ -744,9 +1123,19 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
 export function beltBody(m: MG, shape: 'straight' | 'left' | 'right') {
   const W = 0.62, y = 0.3;
   if (shape === 'straight') {
+    // MODELS v8: the belt over its rollers between two channel stringers (lipped, bolted), a leg pair with a cross
+    // brace and feet, the return run underneath
     m.box([0, y, 0], [W, 0.04, 1.0], L.BELT);
-    for (const s of [-1, 1]) { m.box([s * (W / 2 + 0.04), y + 0.02, 0], [0.07, 0.12, 1.0], L.GUN); m.box([s * (W / 2 + 0.04), y / 2 - 0.02, 0.3], [0.05, y, 0.05], L.STEEL); }
-    m.box([0, y - 0.06, 0], [W, 0.06, 0.94], L.INK);
+    for (const s of [-1, 1]) {
+      m.box([s * (W / 2 + 0.04), y + 0.02, 0], [0.07, 0.12, 1.0], L.GUN);
+      m.box([s * (W / 2 + 0.07), y + 0.085, 0], [0.025, 0.012, 1.0], L.STEEL, { sharp: true });
+      m.bolts([s * (W / 2 + 0.077), y + 0.02, -0.38], [s * (W / 2 + 0.077), y + 0.02, 0.38], 3, [s, 0, 0], 0.013);
+      m.box([s * (W / 2 + 0.04), y / 2 - 0.02, 0.3], [0.05, y, 0.05], L.STEEL);
+      m.box([s * (W / 2 + 0.04), 0.012, 0.3], [0.1, 0.024, 0.1], L.GUN, { sharp: true });
+    }
+    m.rod([-(W / 2 + 0.04), 0.06, 0.3], [W / 2 + 0.04, y - 0.06, 0.3], 0.012, L.STEEL, { n: 4 });
+    for (const z of [-0.25, 0.25]) m.cyl([0, y - 0.035, z], 0.03, W - 0.02, L.STEEL, { axis: 'x', n: 8 });
+    m.box([0, y - 0.09, 0], [W - 0.04, 0.02, 0.94], L.BELT, { sharp: true });
     return;
   }
   // a quarter turn: from the side (local x = -/+0.5) to the front (z = +0.5), in 6 straight pieces along the arc
@@ -772,28 +1161,41 @@ export function beltPath(shape: 'straight' | 'left' | 'right', t: number): [numb
 export function pipeBody(m: MG, shape: 'straight' | 'left' | 'right') {
   const y = 0.42;
   m.box([0, y / 2 - 0.05, 0], [0.5, 0.06, 0.1], L.GUN); m.box([0, y / 2 - 0.1, 0], [0.06, y - 0.1, 0.06], L.GUN);
-  if (shape === 'straight') { m.cyl([0, y, 0], 0.13, 1.0, L.COPPER, { n: 6, axis: 'z', open: true }); m.cyl([0, y, 0.45], 0.17, 0.08, L.BRASS, { n: 6, axis: 'z' }); return; }
+  if (shape === 'straight') {
+    // MODELS v8: a round copper run with a bolted flange joint, a U-bolt clamp on the trestle saddle, a foot plate
+    m.cyl([0, y, 0], 0.13, 1.0, L.COPPER, { n: 6, axis: 'z', open: true });
+    m.cyl([0, y, 0.45], 0.17, 0.08, L.BRASS, { n: 6, axis: 'z' });
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2 + 0.5; m.bolt([Math.cos(a) * 0.15, y + Math.sin(a) * 0.15, 0.49], [0, 0, 1], 0.012); }
+    m.box([0, y - 0.15, 0], [0.32, 0.03, 0.1], L.GUN, { sharp: true });
+    m.cyl([0, y, 0], 0.145, 0.05, L.STEEL, { n: 10, axis: 'z' });
+    m.box([0, 0.012, 0], [0.24, 0.024, 0.16], L.GUN, { sharp: true });
+    return;
+  }
   const sx = shape === 'left' ? -1 : 1;
   m.cyl([sx * 0.25, y, 0], 0.13, 0.5, L.COPPER, { n: 6, axis: 'x', open: true });
   m.cyl([0, y, 0.25], 0.13, 0.5, L.COPPER, { n: 6, axis: 'z', open: true });
   m.box([0, y, 0], [0.3, 0.3, 0.3], L.BRASS);
 }
 const CACHE = new Map<string, Model>();
-export function modelFor(kind: FKind | string, model: string, hook?: (m: MG) => void): Model {
+/** MODELS v8: lod 'lo' = the far version (the renderer swaps to it when the camera is pulled back) */
+export function modelFor(kind: FKind | string, model: string, hook?: (m: MG) => void, lod: 'hi' | 'lo' = 'hi'): Model {
   const tier = kind === 'miner2' ? 2 : kind === 'miner3' ? 3 : 1;
-  const key = (hook ? 'hook:' + kind : model) + tier;
+  const key = (hook ? 'hook:' + kind : model) + tier + (lod === 'lo' ? ':lo' : '');
   let m = CACHE.get(key);
   if (!m) {
-    if (hook) { const g = new MG(); hook(g); m = { base: g.geo(), parts: [], lamp: [0, -9, 0] }; }
-    else m = (Object.prototype.hasOwnProperty.call(MODELS, model) ? MODELS[model]! : MODELS.crate!)(tier);
+    LOW = lod === 'lo';
+    try {
+      if (hook) { const g = new MG(); hook(g); m = { base: g.geo(), parts: [], lamp: [0, -9, 0] }; }
+      else m = (Object.prototype.hasOwnProperty.call(MODELS, model) ? MODELS[model]! : MODELS.crate!)(tier);
+    } finally { LOW = false; }
     CACHE.set(key, m);
   }
   return m;
 }
-export function beltGeo(shape: 'straight' | 'left' | 'right', pipe = false): THREE.BufferGeometry {
-  const key = (pipe ? 'pipe-' : 'belt-') + shape;
+export function beltGeo(shape: 'straight' | 'left' | 'right', pipe = false, lod: 'hi' | 'lo' = 'hi'): THREE.BufferGeometry {
+  const key = (pipe ? 'pipe-' : 'belt-') + shape + (lod === 'lo' ? ':lo' : '');
   let m = CACHE.get(key);
-  if (!m) { const g = new MG(); if (pipe) pipeBody(g, shape); else beltBody(g, shape); m = { base: g.geo(), parts: [], lamp: [0, -9, 0] }; CACHE.set(key, m); }
+  if (!m) { LOW = lod === 'lo'; try { const g = new MG(); if (pipe) pipeBody(g, shape); else beltBody(g, shape); m = { base: g.geo(), parts: [], lamp: [0, -9, 0] }; } finally { LOW = false; } CACHE.set(key, m); }
   return m.base;
 }
 /** an outcrop over a coal or copper seam */

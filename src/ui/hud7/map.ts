@@ -18,7 +18,7 @@ import { hudIcon, hudIconBitmap } from './icons3d';
 import * as THREE from 'three';
 import { panel, kv, keyHint, showTip, hideTip, bindTip, pkey, type Panel, type Kv, type PKey, type TipContent } from '../kit/panel';
 import { bitText, bitMeasure } from '../kit/bitfont';
-import { frame8, installFrame8CSS, type Frame8 } from './frame8';
+import { frame8, installFrame8CSS, vwz, vhz, hudZoom, type Frame8 } from './frame8';
 /** what each mark is (legend + tooltips) */
 const KIND_INFO: Partial<Record<MarkKind, [string, string]>> = {
   pod: ['POD', 'your landed pod: the settlement centre'], building: ['BUILDING', 'a settlement building'], struct: ['STRUCTURE', 'a settlement structure'],
@@ -92,7 +92,7 @@ export class MiniMap {
     this.cap = document.createElement('div'); this.cap.className = 'k8-cap m8-cap';
     box.append(row, this.cap);
     this.mapIcon = { el: this.btns.map };
-    const size = () => { const css = innerWidth < 1500 || innerHeight < 800 ? 168 : 200; if (css !== this.css) { this.css = css; this.acc = 0; } well.style.width = well.style.height = css + 'px'; const d = Math.max(1, Math.min(3, devicePixelRatio || 1)); this.cv.width = this.cv.height = Math.round(css * d); this.cv.style.width = this.cv.style.height = css + 'px'; };
+    const size = () => { const css = vwz() < 1500 || vhz() < 800 ? 168 : 200; if (css !== this.css) { this.css = css; this.acc = 0; } well.style.width = well.style.height = css + 'px'; const d = Math.max(1, Math.min(4, (devicePixelRatio || 1) * hudZoom())); this.cv.width = this.cv.height = Math.round(css * d); this.cv.style.width = this.cv.style.height = css + 'px'; };
     size(); addEventListener('resize', size);
     const name = String((g as unknown as { regionName?: string }).regionName ?? 'REGION').toUpperCase();
     requestAnimationFrame(() => { this.fr = frame8(box, { tone: 'gun', plate: 'SURVEY · ' + name, lamps: ['green'], seed: 29 }); });
@@ -185,17 +185,23 @@ export class MapScreen {
   constructor(readonly g: G) {
     installKitStyle(); injectMapCSS();
     const el = this.el = document.createElement('div'); el.className = 'h7-map';
+    // HUD v8: the map hangs in the HUD's housing (frame8.ts): a nameplate and lamp in the hood, the painted region in a
+    // glass well, and the layer and close keys built into the hood as push keys (they floated loose over the frame)
     const frame = document.createElement('div'); frame.className = 'h7-map-frame'; el.append(frame);
-    skin(frame, (w, h) => { const p = plate(w, h, { mat: 'gun', seed: 41, screws: true, rivets: true, wear: 0.9, chamfer: 8, hazard: 0, wells: [[14, 14, w - 28, h - 28, 'clear']] }); brassCorners(p, w, h, 18); return p; });
+    const well = document.createElement('div'); well.className = 'h7-map-well'; well.dataset.w8 = 'glass'; frame.append(well);
     this.cv = document.createElement('canvas'); this.cv.className = 'h7-map-cv';
     this.c = this.cv.getContext('2d')!;
-    frame.append(this.cv);
-    // the rail of floating icons over the frame: layers and close
+    well.append(this.cv);
     const rail = document.createElement('div'); rail.className = 'h7-map-rail'; frame.append(rail);
-    const lay = (k: keyof MapScreen['layers'], kind: MarkKind, name: string) => { const fi = floatIcon({ canvas: hudIcon(kind, 40, '', 'k7-model'), name, nameSize: 16, sound: 'toggle', onClick: () => { this.layers[k] = !this.layers[k]; fi.setOn(this.layers[k]); this.dirty = true; } }); fi.setOn(true); rail.append(fi.el); };
-    lay('marks', 'peak', 'LANDMARKS'); lay('units', 'worker', 'UNITS'); lay('fog', 'lake', 'FOG');
-    const close = floatIcon({ canvas: hudIcon('close', 40, '', 'k7-model'), name: 'CLOSE', hint: 'ESC', cls: 'k7-keyed', nameSize: 16, sound: 'back', onClick: () => this.open(false) });
-    rail.append(close.el);
+    // narrow screens: icon keys without their words (the tooltips say them)
+    const nar = innerWidth < 1440, L = (t: string) => (nar ? '' : t), KW = nar ? 40 : undefined;
+    const emp = pkey(L('EMPIRE'), () => { const s = this.g.empireScreen; if (!s?.open) { uiSfx('error', 0.4); return; } this.open(false); s.open(); }, { w: KW, h: 28, tone: 'cream', lamp: false, sound: 'open', icon: hudIcon('globe', 20, '', 'm8-kic') });
+    emp.dataset.k = 'empire'; bindTip(emp, () => ({ title: 'EMPIRE', desc: 'The planet with your settlements, links, routes and the rival blocs.', hint: [['O', 'open']] })); rail.append(emp);
+    const lay = (k: keyof MapScreen['layers'], kind: MarkKind, name: string, desc: string) => { const b = pkey(L(name), () => { this.layers[k] = !this.layers[k]; b.setOn(this.layers[k]); this.dirty = true; }, { w: KW ? KW + 10 : undefined, h: 28, tone: 'cream', lamp: 'green', sound: 'toggle', icon: hudIcon(kind, 20, '', 'm8-kic') }); b.setOn(true); bindTip(b, () => ({ title: name, desc, status: [this.layers[k] ? 'Shown: click to hide' : 'Hidden: click to show', 'info'] })); rail.append(b); };
+    lay('marks', 'peak', 'LANDMARKS', 'Peaks, springs, caves, seams and hazards, named.'); lay('units', 'worker', 'UNITS', 'Crew, drones, buildings, rivals and creatures.'); lay('fog', 'lake', 'FOG', 'Ground you have not surveyed stays under cloud.');
+    const close = pkey(L('CLOSE'), () => this.open(false), { w: KW, h: 28, tone: 'red', lamp: false, sound: 'back', icon: hudIcon('close', 20, '', 'm8-kic') });
+    bindTip(close, () => ({ title: 'CLOSE THE MAP', hint: [['ESC', 'close'], ['M', 'close']] })); rail.append(close);
+    requestAnimationFrame(() => { frame8(frame, { tone: 'gun', plate: 'SURVEY MAP · ' + String((g as unknown as { regionName?: string }).regionName ?? 'REGION').toUpperCase(), lamps: ['green', 'amber'], seed: 41, glands: 2, hood: 40 }); });
     this.tip = document.createElement('div'); this.tip.className = 'k7-tip k7-t16'; document.body.append(this.tip);
     // the LEGEND: every mark explained, the region in numbers, the controls
     this.leg = panel({ title: 'SURVEY MAP', tone: 'gun', serial: 'NAV', lamps: ['green'], glands: 1, cls: 'h7-map-leg' });
@@ -398,11 +404,13 @@ function injectMapCSS() {
 .h7-leg-x { display: flex; gap: 14px; margin-top: 4px; color: #e8dcb8; }
 .h7-leg-x i { display: inline-block; width: 10px; height: 10px; margin-right: 5px; box-shadow: 0 0 0 1px #060708; }
 .h7-leg-keys { display: flex; flex-wrap: wrap; row-gap: 6px; }
-.h7-map-frame { position: relative; width: min(1300px, calc(94vw - 330px)); height: min(900px, 86vh); }
-.h7-map-cv { position: absolute; left: 28px; top: 28px; right: 28px; bottom: 28px; width: calc(100% - 56px); height: calc(100% - 56px); z-index: 1; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
+.h7-map-frame { position: relative; width: min(1300px, calc(94vw - 360px)); height: min(900px, 88vh); }
+.h7-map-well { position: absolute !important; left: 18px; top: 48px; right: 18px; bottom: 18px; }
+.h7-map-cv { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; image-rendering: pixelated; cursor: crosshair; touch-action: none; }
 .h7-map-cv.grab { cursor: grabbing; }
-.h7-map-rail { position: absolute; right: 60px; top: -46px; z-index: 3; display: flex; gap: 18px; align-items: flex-end; }
-.h7-map-scale { position: absolute; bottom: 44px; z-index: 2; pointer-events: none; }
+.h7-map-rail { position: absolute !important; right: 64px; top: 7px; z-index: 3; display: flex; gap: 6px; align-items: center; }
+.h7-map-rail .m8-kic { width: 20px; height: 20px; }
+.h7-map-scale { position: absolute; bottom: 16px; z-index: 2; pointer-events: none; }
 `;
   document.head.append(s);
 }

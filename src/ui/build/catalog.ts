@@ -231,8 +231,11 @@ export class BuildCatalog {
     this.q = body.querySelector('input')!; this.thumb = body.querySelector('.bk-thumb')!; this.track = body.querySelector('.bk-track')!;
     // the tabs: every category, its name and count
     const tabs = body.querySelector('.bk-tabs')!;
+    // HUD v8: the tabs fit their column on narrow screens (they were 192 px in a 150 px column) and stay inside the
+    // catalogue's height on short ones
+    const TW = innerWidth < 1440 ? 168 : 192, TH = innerHeight < 880 ? 25 : 26;
     for (const c of BUILD_CATS) {
-      const k = pkey(c.name.toUpperCase(), () => this.setCat(c.k), { w: 192, h: 26, tone: 'steel', lamp: 'green', sound: 'tab' });
+      const k = pkey(c.name.toUpperCase(), () => this.setCat(c.k), { w: TW, h: TH, tone: 'steel', lamp: 'green', sound: 'tab' });
       const n = document.createElement('b'); n.className = 'bk-tab-n'; k.querySelector('.kkey-t')!.appendChild(n);
       k.classList.add('bk-tab'); k.dataset.cat = c.k;
       tabs.appendChild(k); this.tabs.set(c.k, k); this.tabN.set(c.k, n);
@@ -241,6 +244,10 @@ export class BuildCatalog {
     const sh = body.querySelector('.bk-show')!, so = body.querySelector('.bk-sort')!;
     for (const [s, l, tip] of SHOW) { const k = pkey(l, () => this.setShow(s), { h: 28, tone: 'cream', lamp: 'amber', sound: 'switch' }); sh.appendChild(k); this.showKeys.set(s, k); bindTip(k, () => ({ title: `SHOW: ${l}`, desc: tip })); }
     for (const [s, l, tip] of SORT) { const k = pkey(l, () => this.setSort(s), { h: 28, tone: 'cream', lamp: 'amber', sound: 'switch' }); so.appendChild(k); this.sortKeys.set(s, k); bindTip(k, () => ({ title: `SORT: ${l}`, desc: tip })); }
+    // HUD v8: narrow screens sort with ONE key that steps through the orders (the five keys ran off the panel)
+    const cyc = pkey('SORT: ' + SORT.find((x) => x[0] === this.sort)![1], () => { const i = SORT.findIndex((x) => x[0] === this.sort), n = SORT[(i + 1) % SORT.length]; this.setSort(n[0]); cyc.querySelector('.kkey-t')!.textContent = 'SORT: ' + n[1]; }, { w: 160, h: 28, tone: 'cream', lamp: false, sound: 'switch' });
+    cyc.classList.add('bk-sortc'); so.parentElement!.appendChild(cyc);
+    bindTip(cyc, () => ({ title: 'SORT ORDER', desc: SORT.find((x) => x[0] === this.sort)![2], status: ['Click for the next order', 'info'] }));
     // the search well: a sunk dark housing of its own
     const qw = body.querySelector('.bk-q') as HTMLElement;
     frame(qw, (w, h) => ({ w, h, tone: 'dark', seed: 5, depth: 3, cut: 3, cornerBolts: false, rivets: false, wins: [{ x: 2, y: 2, w: w - 4, h: h - 4, back: true, cut: 2, lip: 2, lipTone: 'dark', screws: false }] }), { pad: 6 });

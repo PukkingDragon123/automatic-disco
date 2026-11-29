@@ -15,7 +15,7 @@ import { shake, pop, Counter } from '../kit/juice';
 import { installKitStyle } from '../kit/style';
 import { paintHudIcon, hudIcon } from './icons3d';
 import { bindTip, pkey, status as kStatus, type PKey, type Status, type TipContent, type StatusKind } from '../kit/panel';
-import { frame8, deltaArrow, setArrow, installFrame8CSS, type Frame8 } from './frame8';
+import { frame8, deltaArrow, setArrow, installFrame8CSS, vhz, type Frame8 } from './frame8';
 import { Globe8 } from './globe8';
 import { makePlanet, type Planet } from '../../world/planet';
 import { empireHost } from '../../empire/host';
@@ -195,9 +195,10 @@ export class Corner {
     const net = v.gen - v.draw;
     this.setTile('power', v.battery, { lvl: L.power, dir: dir(net, 0.05), good: net >= 0, delta: tm.power != null ? mmss(tm.power) : `${net >= 0 ? '+' : ''}${net.toFixed(1)} kW`, icon: `battery#${Math.round(clamp01(v.battery / v.batteryCap) * 5)}|${L.power}|${L.power === 'crit' && Math.floor(this.t * 3) % 2 === 0}` });
     const o2r = this.trends.oxygen.perMin();
-    this.setTile('oxygen', v.o2, { lvl: L.oxygen, dir: dir(o2r, 0.05), good: o2r >= 0, delta: tm.oxygen != null ? mmss(tm.oxygen) : `${o2r >= 0 ? '+' : ''}${o2r.toFixed(1)}/min`, icon: `o2#${Math.round(clamp01(v.o2 / 100) * 12)}|${L.oxygen}` });
+    const perMin = (r: number) => (Math.abs(r) < 0.05 ? 'steady' : `${r >= 0 ? '+' : ''}${r.toFixed(1)}/min`);
+    this.setTile('oxygen', v.o2, { lvl: L.oxygen, dir: dir(o2r, 0.05), good: o2r >= 0, delta: tm.oxygen != null ? mmss(tm.oxygen) : perMin(o2r), icon: `o2#${Math.round(clamp01(v.o2 / 100) * 12)}|${L.oxygen}` });
     const fr = this.trends.food.perMin();
-    this.setTile('food', ok(v.food) ? Math.floor(v.food) : 0, { lvl: L.food, dir: dir(fr, 0.05), good: fr >= 0, delta: tm.food != null ? mmss(tm.food) : `${fr >= 0 ? '+' : ''}${fr.toFixed(1)}/min` });
+    this.setTile('food', ok(v.food) ? Math.floor(v.food) : 0, { lvl: L.food, dir: dir(fr, 0.05), good: fr >= 0, delta: tm.food != null ? mmss(tm.food) : perMin(fr) });
     const hr2 = this.trends.hull.perMin() * 100;
     this.setTile('hull', ok(v.integrity) ? clamp01(v.integrity) * 100 : 0, { lvl: L.integrity, dir: dir(hr2, 0.05), good: hr2 >= 0, delta: Math.abs(hr2) < 0.05 ? 'steady' : `${hr2 >= 0 ? '+' : ''}${hr2.toFixed(1)}/min` });
     const mr = this.trends.morale.perMin();
@@ -224,7 +225,7 @@ export class Corner {
   private drawAlerts() {
     type A = { id: number; text: string; level: string; t: number; real: number; at?: { x: number; z: number }; n: number };
     const c = this.g.colony, now = performance.now();
-    const max = innerHeight < 800 ? 2 : 3;
+    const max = vhz() < 800 ? 2 : 3;
     const list = ((c?.alerts ?? []) as A[]).filter((a) => now - a.real < 60000 && a.level !== 'info').slice(0, max);
     const key = list.map((a) => a.id + ':' + a.n).join();
     if (key === this.alertKey) { for (const e of Array.from(this.alerts.children) as (HTMLElement & { _a?: A })[]) e.classList.toggle('old', !!e._a && now - e._a.real > 25000); return; }
@@ -261,7 +262,7 @@ function injectCornerCSS() {
   if (css) return; css = true;
   const s = document.createElement('style');
   s.textContent = `
-.c8 { position: fixed; left: 12px; top: 12px; z-index: 35; width: 360px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.c8 { position: fixed; left: 12px; top: 12px; z-index: 35; width: 376px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 .c8-box { position: relative; padding: 36px 16px 14px; pointer-events: auto; }
 .c8-top { display: flex; gap: 14px; align-items: stretch; }

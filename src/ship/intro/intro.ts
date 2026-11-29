@@ -39,8 +39,10 @@ export interface IntroOpts {
   life?: CrewLife;
   /** called when it is over (skipped or not); default: the bridge opens (the main monitor) */
   onDone?: (skipped: boolean) => void;
-  /** start at a beat (QA) */
+  /** start at a beat (QA; SHIP TYCOON v8 plays the pod and monitor beats when their decks open) */
   from?: Beat;
+  /** SHIP TYCOON v8: stop after this beat (the new-game intro ends at 'repair', then the lockdown) */
+  to?: Beat;
   /** play the playable beats by themselves (QA, attract) */
   auto?: boolean;
 }
@@ -160,7 +162,7 @@ export async function playIntro(hub: IntroHub, o: IntroOpts = {}): Promise<boole
     const offTail = hub.onUpdate((dt) => { tail += dt; cine.update(dt); if (tail > 1.4 || (tail > 0.2 && cine.ui.fadeDone && cine.ui.fadeV === 0 && cine.ui.lb <= 0.001)) { offTail(); cine.ui.dispose(); } });
     frameFns.clear();
     unit.root.visible = true; unit.power = 1; unit.mood = 'calm'; unit.grav(null); unit.setSquint(0);
-    { const ms = hub.room('bridge')?.spots.monitor?.pos; unit.place(ms ? V(ms.x + 0.7, 1.7, ms.z - 1.6) : V(0, 1.7, 0)); }
+    { const ms = hub.room('bridge')?.spots.monitor?.pos, lc = hub.room('lab')?.spots.center?.pos, end = o.to === 'monitor' || !o.to ? (ms ? V(ms.x + 0.7, 1.7, ms.z - 1.6) : null) : o.to === 'pod' ? null : (lc ? V(lc.x - 0.6, 1.55, lc.z + 0.8) : null); if (end) unit.place(end); }
     life.scripted = false; life.resume();
     const st = crewState(); st.intro = true; st.save();
     hub.lockInput?.(false); hub.showChrome?.(true); hub.release?.();
@@ -168,7 +170,7 @@ export async function playIntro(hub: IntroHub, o: IntroOpts = {}): Promise<boole
     if (o.onDone) o.onDone(skipped); else hub.open?.('bridge');
   };
 
-  const from = BEATS.indexOf(o.from ?? 'boot');
+  const from = BEATS.indexOf(o.from ?? 'boot'), to = BEATS.indexOf(o.to ?? 'monitor');
   const skipped = await cine.play(async (c) => {
     c.onEnd(() => { /* the end state is applied after play() returns */ });
     room = c.loop('room', 0.35);
@@ -413,7 +415,7 @@ export async function playIntro(hub: IntroHub, o: IntroOpts = {}): Promise<boole
     // ================================================================ d. REPAIR
     const term = LS.terminal.pos.clone().setY(0), tf = LS.terminal.facing, tdir = V(Math.sin(tf), 0, Math.cos(tf)), tc = term.clone().addScaledVector(tdir, 0.7).setY(1.02);
     const tside = V(tdir.z, 0, -tdir.x); { const c0 = LB.getCenter(V()); if (tside.dot(V(c0.x - term.x, 0, c0.z - term.z)) < 0) tside.negate(); }
-    if (from <= 3) {
+    if (from <= 3 && to >= 3) {
       // the terminal shorted in the decompression: sparks, smoke, its pieces on the deck
       parts.forEach((g, i) => { add(g); g.position.copy(term).addScaledVector(tside, -0.35 + i * 0.4).addScaledVector(tdir, i % 2 ? -0.15 : 0.1).setY(0.03); g.rotation.set(0, i * 0.9, 0); });
       let sparking = true;
@@ -466,7 +468,7 @@ export async function playIntro(hub: IntroHub, o: IntroOpts = {}): Promise<boole
     }
     // ================================================================ e. POD
     const PC = shop.spots.pod_cradle.pos;
-    if (from <= 4) {
+    if (from <= 4 && to >= 4) {
       await c.fade(1, 0.8);
       const SB = shop.bounds, inShop = (p: THREE.Vector3, m = 0.55) => { p.x = Math.max(SB.min.x + m, Math.min(SB.max.x - m, p.x)); p.z = Math.max(SB.min.z + m, Math.min(SB.max.z - m, p.z)); return p; };
       { const a = inShop(V(PC.x + 1.9, 0, PC.z + 2.4)), b = inShop(V(PC.x - 1.6, 0, PC.z + 2.3)); put('solano', 'workshop', a.x, a.z, PC.x, PC.z); put('kowalczyk', 'workshop', b.x, b.z, PC.x, PC.z); }
@@ -517,6 +519,7 @@ export async function playIntro(hub: IntroHub, o: IntroOpts = {}): Promise<boole
       await line('quintero', 'Bridge here. Bring the new one up.');
     }
     // ================================================================ f. MONITOR
+    if (to < 5) return;
     await c.fade(1, 0.9);
     const MS = bridge.spots;
     put('solano', 'bridge', MS.monitor.pos.x - 0.9, MS.monitor.pos.z - 0.4, MS.monitor.pos.x - 0.9, MS.monitor.pos.z - 4, MS.monitor.pos.y);

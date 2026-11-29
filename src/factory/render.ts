@@ -19,7 +19,9 @@ class Batch {
   state: THREE.InstancedBufferAttribute; belt: THREE.InstancedBufferAttribute;
   list: FBuilding[] = [];
   dirty = true;
-  constructor(readonly geo: THREE.BufferGeometry, readonly mat: THREE.Material, readonly scene: THREE.Object3D, cap = 16) {
+  /** MODELS v8: the far geometry (same instance attributes), swapped in while the camera is pulled back */
+  private gHi!: THREE.BufferGeometry; private gLo: THREE.BufferGeometry | null = null; low = false;
+  constructor(readonly geo: THREE.BufferGeometry, readonly mat: THREE.Material, readonly scene: THREE.Object3D, cap = 16, readonly geoLo: THREE.BufferGeometry | null = null) {
     this.mesh = this.make(cap);
   }
   private make(cap: number) {
@@ -27,15 +29,18 @@ class Batch {
     this.state = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); this.state.setUsage(THREE.DynamicDrawUsage);
     this.belt = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1);
     g.setAttribute('aState', this.state); g.setAttribute('aBelt', this.belt);
-    const m = new THREE.InstancedMesh(g, this.mat, cap);
+    this.gHi = g; this.gLo?.dispose(); this.gLo = null;
+    if (this.geoLo) { const gl = this.geoLo.clone(); gl.setAttribute('aState', this.state); gl.setAttribute('aBelt', this.belt); this.gLo = gl; }
+    const m = new THREE.InstancedMesh(this.low && this.gLo ? this.gLo : g, this.mat, cap);
     m.count = 0; m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false;
     this.scene.add(m);
     return m;
   }
+  setLow(low: boolean) { if (low === this.low) return; this.low = low; this.mesh.geometry = low && this.gLo ? this.gLo : this.gHi; }
   ensure(n: number) {
     if (n <= this.mesh.instanceMatrix.count) return;
     let cap = this.mesh.instanceMatrix.count; while (cap < n) cap *= 2;
-    this.mesh.removeFromParent(); this.mesh.geometry.dispose();
+    this.mesh.removeFromParent(); this.gHi.dispose(); this.gLo?.dispose(); this.gLo = null;
     this.mesh = this.make(cap); this.dirty = true;
   }
 }
@@ -94,14 +99,15 @@ export class FactoryRender {
     if (isBelt(b.kind)) return (b.kind === 'pipe' ? 'pipe:' : 'belt:') + b.shape;
     return 'm:' + b.def.model + (b.def.model === 'miner' ? b.kind : '');
   }
-  private modelOf(b: FBuilding): Model { return modelFor(b.kind, b.def.model, b.def.hooks?.model); }
+  private modelOf(b: FBuilding, lod: 'hi' | 'lo' = 'hi'): Model { return modelFor(b.kind, b.def.model, b.def.hooks?.model, lod); }
   private batch(key: string, b: FBuilding): Batch {
     let bt = this.batches.get(key);
     if (!bt) {
       const geo = key.startsWith('belt:') ? beltGeo(key.slice(5) as 'straight') : key.startsWith('pipe:') ? beltGeo(key.slice(5) as 'straight', true) : this.modelOf(b).base;
-      bt = new Batch(geo, this.mat, this.group);
+      const lo = key.startsWith('belt:') ? beltGeo(key.slice(5) as 'straight', false, 'lo') : key.startsWith('pipe:') ? beltGeo(key.slice(5) as 'straight', true, 'lo') : this.modelOf(b, 'lo').base;
+      bt = new Batch(geo, this.mat, this.group, 16, lo);
       this.batches.set(key, bt);
-      if (!key.startsWith('belt:') && !key.startsWith('pipe:')) this.parts.set(key, this.modelOf(b).parts.map((p) => new Batch(p.geo, this.mat, this.group)));
+      if (!key.startsWith('belt:') && !key.startsWith('pipe:')) { const pl = this.modelOf(b, 'lo').parts; this.parts.set(key, this.modelOf(b).parts.map((p, i) => new Batch(p.geo, this.mat, this.group, 16, pl[i]?.geo ?? null))); }
     }
     return bt;
   }
@@ -169,8 +175,13 @@ export class FactoryRender {
     _p.premultiply(new THREE.Matrix4().makeTranslation(pv[0], pv[1], pv[2]));
     _p.premultiply(_m);
   }
+  /** MODELS v8: the camera's zoom picks the level of detail (the RTS view sees everything at about one distance) */
+  private low = false;
   update(dt: number) {
     this.t += dt; MU.uTime.value = this.f.time;
+    const dist = (this.f.g as unknown as { cam?: { dist?: number } }).cam?.dist ?? 42;
+    const low = this.low ? dist > 64 : dist > 72;
+    if (low !== this.low) { this.low = low; for (const bt of this.batches.values()) bt.setLow(low); for (const ps of this.parts.values()) for (const pb of ps) pb.setLow(low); }
     if (this.beltsDirty) this.rebatchBelts();
     const blink = Math.floor(this.t * 2.5) % 2 === 0;
     const hiddenSet = new Set<FBuilding>(); if (this.sel) hiddenSet.add(this.sel); if (this.hover) hiddenSet.add(this.hover);

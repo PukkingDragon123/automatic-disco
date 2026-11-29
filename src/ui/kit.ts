@@ -5,7 +5,7 @@ import { installTheme, cursorURL, segBarURL } from './machine';
 import { sfx } from '../audio/audio';
 import { uiScale, onSettings } from '../settings';
 import { installKitStyle } from './kit/style';
-import { skin, plate } from './kit/mat';
+import { frame8 } from './hud7/frame8';
 import { uiSfx } from './kit/sound';
 
 export let S = 2;
@@ -110,7 +110,8 @@ export function toast(html: string, kind: 'info' | 'warn' | 'good' | 'story' = '
   const t = el('div', `toast7 ${kind}`, toastBox);
   el('i', 'toast7-l', t);
   el('span', 'k7-t16 toast7-t', t, html);
-  skin(t, (w, h) => plate(w, h, { mat: kind === 'story' ? 'brass' : 'gun', seed: 31 + (w % 7), screws: true, wear: 0.5, chamfer: 3 }));
+  // HUD v8: the toast wears the HUD's housing (frame8: the same bevel, bolts and wear as every HUD element)
+  requestAnimationFrame(() => { if (t.isConnected) frame8(t, { tone: kind === 'story' ? 'brass' : kind === 'warn' ? 'red' : 'gun', seed: 31, guards: false, rivets: false, pad: 8 }); });
   if (kind === 'warn') uiSfx('error', 0.45); else uiSfx(kind === 'good' ? 'confirm' : 'tick', 0.3);
   setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 350); }, ms);
   while (toastBox.children.length > 4) toastBox.firstChild?.remove();
@@ -120,8 +121,8 @@ function toastCSS() {
   if (toastCSSDone) return; toastCSSDone = true;
   const st = document.createElement('style');
   st.textContent = `
-.toasts7 { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 9500; display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
-.toast7 { position: relative; display: flex; align-items: flex-start; gap: 10px; max-width: 620px; padding: 9px 18px 10px 14px; filter: drop-shadow(3px 4px 0 rgba(5,6,8,.45)); animation: toast7-in .28s cubic-bezier(.2,.9,.3,1.4); transition: opacity .3s, transform .3s; }
+.toasts7 { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 9500; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; zoom: var(--h8z, 1); }
+.toast7 { position: relative; display: flex; align-items: flex-start; gap: 10px; max-width: min(620px, calc(100vw / var(--h8z, 1) - 820px)); min-width: 220px; padding: 10px 18px 11px 14px; animation: toast7-in .28s cubic-bezier(.2,.9,.3,1.4); transition: opacity .3s, transform .3s; }
 .toast7.out { opacity: 0; transform: translateY(-14px); }
 .toast7 > * { position: relative; z-index: 1; }
 .toast7-l { flex: none; width: 8px; height: 8px; margin-top: 5px; background: #40f0e0; color: #40f0e0; box-shadow: 0 0 0 1px #050607, 0 0 6px currentColor; }
@@ -130,9 +131,9 @@ function toastCSS() {
 .toast7.story .toast7-l { background: #ffe08a; color: #ffe08a; }
 .toast7-t { white-space: normal; line-height: 18px; color: #ece4c8; }
 .toast7.warn .toast7-t { color: #ffd08a; }
-.toast7.story .toast7-t { color: #2a1c0a; text-shadow: none; }
+.toast7.story .toast7-t { color: #fff0c8; }
 .toast7-t b { color: #ffe39a; font-weight: normal; }
-.toast7.story .toast7-t b { color: #5a2a08; }
+.toast7.story .toast7-t b { color: #ffe08a; }
 @keyframes toast7-in { from { opacity: 0; transform: translateY(-18px); } to { opacity: 1; transform: none; } }
 `;
   document.head.append(st);

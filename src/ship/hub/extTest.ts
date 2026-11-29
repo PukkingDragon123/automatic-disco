@@ -21,7 +21,7 @@ const VIEWS: Record<string, View> = {
   hero34: { dir: [0.7, -0.2, 0.69], dist: 76, shift: 0.24, lift: 0.04 },
 };
 /** the recommended title light rig (SHIP EXTERIOR v8): a hard star, deep shade, a weak planetshine, a cool rim */
-export const RIG = { key: 4.6, hemi: 0.06, fill: 0.28, rim: 1.4, shadow: 42, map: 4096, kr: 0.35, ku: 1.0, kf: 1.0 };
+export const RIG = { key: 4.6, hemi: 0.06, fill: 0.3, rim: 1.4, shadow: 42, map: 4096, kr: 0.85, ku: 0.7, kf: -0.35 };
 
 export async function testShipExt(engine: Engine, P: URLSearchParams) {
   if (P.has('low')) settings.quality = 'low';

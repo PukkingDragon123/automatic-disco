@@ -4,6 +4,7 @@
 // its reach. The cannon is a turret on the same mounts (it aims in the cinematic barrel view, colony/cannon.ts).
 import * as THREE from 'three';
 import { Kit, std, glow, TAU } from './kit';
+import { matMaterial } from '../gfx/mat';
 import { armSheet, machSheet, hazardTex, COL } from './tex';
 import type { Hardpoint } from './podModel';
 import type { Colony } from './colony';
@@ -92,44 +93,65 @@ export class Arm {
 
   // ------------------------------------------------------------------ the model
   private build() {
-    const kind = this.kind, d = this.def, sheet = armSheet(d.paint, this.hpt.i + 1), mach = machSheet(5);
-    const paint = std(0xffffff, { map: sheet.map, bump: sheet.bump, bumpScale: 1.6, rough: 0.5, metal: 0.2 });
-    const dark = std(0xffffff, { map: mach.map, bump: mach.bump, bumpScale: 1.4, rough: 0.5, metal: 0.5 });
-    const steel = std(0x9a9d9e, { rough: 0.32, metal: 0.8 }), chrome = std(0xd0d4d6, { rough: 0.15, metal: 0.95 }), rubber = std(0x1d1f21, { rough: 0.9, metal: 0 });
-    const hazard = std(0xffffff, { map: hazardTex(), rough: 0.5 });
+    // MODELS v8: every surface from the MATERIAL LIBRARY (hd 2: the arms are seen close): the arm's enamel in its paint
+    // colour, dark anodised housings, machined steel, chrome rods, rubber hoses, hazard paint
+    const kind = this.kind, d = this.def;
+    const paint = matMaterial('enamel_white', { hd: 2, color: parseInt(d.paint.slice(1), 16) });
+    const dark = matMaterial('metal_dark', { hd: 2 }), steel = matMaterial('metal_machined', { hd: 2 }), chrome = matMaterial('chrome', { hd: 2, phong: true, shininess: 60, specular: 0x666666 }), rubber = matMaterial('rubber_black', { hd: 2 });
+    const hazard = matMaterial('hv_haz', { hd: 2 });
+    this.rubber = rubber; this.hazard = hazard;
+    void armSheet; void machSheet; void hazardTex; void std;
     this.mats = { paint, dark, steel, chrome };
     const R = this.root;
     // base: a slewing ring on the hardpoint flange, the turret housing with its drive motor
     R.add(this.turret);
     { const k = new Kit();
-      k.cyl(0.4, 0.44, 0.16, dark, { p: [0, 0, 0.06], r: [Math.PI / 2, 0, 0] }, 20);
+      k.cyl(0.4, 0.44, 0.16, dark, { p: [0, 0, 0.06], r: [Math.PI / 2, 0, 0] }, 24);
       k.tor(0.41, 0.03, steel, { p: [0, 0, 0.15] }, 6, 28);
+      k.boltRing([0, 0, 0.14], [0, 0, 1], 0.34, 10, steel, 0.018);
       R.add(k.build('arm-base')); }
     { const k = new Kit();
-      k.cyl(0.36, 0.36, 0.5, paint, { p: [0, 0.15, 0.3] }, 18);
-      k.box(0.5, 0.36, 0.46, paint, { p: [0, 0.36, 0.3] });
-      k.cyl(0.13, 0.13, 0.32, dark, { p: [0.33, 0.16, 0.22] }, 12);       // slew motor
-      k.cyl(0.07, 0.07, 0.36, steel, { p: [0.33, 0.36, 0.22] }, 8);
-      for (const s of [-1, 1]) k.box(0.08, 0.5, 0.42, paint, { p: [s * 0.22, 0.48, this.sz] });   // shoulder clevis cheeks
+      k.cyl(0.36, 0.36, 0.5, paint, { p: [0, 0.15, 0.3] }, 24);
+      k.cyl(0.38, 0.38, 0.05, dark, { p: [0, -0.08, 0.3] }, 24);
+      k.boltRing([0, -0.05, 0.3], [0, 1, 0], 0.32, 12, steel, 0.016);
+      k.rbox(0.5, 0.36, 0.46, paint, { p: [0, 0.36, 0.3] }, 0.04);
+      k.cyl(0.13, 0.13, 0.32, dark, { p: [0.33, 0.16, 0.22] }, 16);       // slew motor
+      for (let i = 0; i < 5; i++) k.cyl(0.145, 0.145, 0.018, steel, { p: [0.33, 0.04 + i * 0.06, 0.22] }, 16); // cooling fins
+      k.cyl(0.07, 0.07, 0.36, steel, { p: [0.33, 0.36, 0.22] }, 10);
+      k.rbox(0.12, 0.1, 0.1, dark, { p: [-0.3, 0.3, 0.22] }, 0.015);     // junction box
+      k.pipe([[-0.3, 0.25, 0.22], [-0.32, 0.05, 0.12], [-0.2, -0.05, 0.05]], 0.018, rubber, 10, 6);
+      for (const s of [-1, 1]) { k.rbox(0.08, 0.5, 0.42, paint, { p: [s * 0.22, 0.48, this.sz] }, 0.02); k.boltRing([s * 0.265, this.sy, this.sz], [s, 0, 0], 0.13, 6, steel, 0.014); }   // shoulder clevis cheeks
       k.box(0.46, 0.06, 0.16, hazard, { p: [0, 0.2, 0.56] });
+      k.sph(0.03, glow(0x7fd48a, 2), { p: [0.2, 0.5, 0.52] }, 8, 6);
       this.turret.add(k.build('turret')); }
     this.shoulder.position.set(0, this.sy, this.sz); this.turret.add(this.shoulder);
     const L1 = d.l1, L2 = d.l2;
     if (kind === 'cannon') { this.buildCannon(paint, dark, steel, chrome); return; }
-    // upper arm: a box boom with lightening holes and a cable run
+    // upper arm: a rounded box boom with side doubler plates, flanged lightening holes, a bolted joint hub, a cable
+    // drag chain and two hydraulic hoses with fittings
     { const k = new Kit();
-      k.cyl(0.18, 0.18, 0.5, dark, { r: [0, 0, Math.PI / 2] }, 14);
-      k.box(0.3, 0.34, L1 - 0.2, paint, { p: [0, 0, L1 / 2] });
-      k.box(0.32, 0.06, L1 - 0.6, dark, { p: [0, 0.2, L1 / 2] });
-      for (let i = 0; i < 3; i++) k.cyl(0.07, 0.07, 0.34, dark, { p: [0, -0.02, 0.5 + (i * (L1 - 1)) / 2], r: [0, 0, Math.PI / 2] }, 10);
-      k.pipe([[0.17, 0.12, 0.1], [0.2, 0.18, L1 * 0.5], [0.17, 0.12, L1 - 0.1]], 0.03, rubber, 10, 5);
+      k.cyl(0.18, 0.18, 0.5, dark, { r: [0, 0, Math.PI / 2] }, 18);
+      for (const s of [-1, 1]) { k.cyl(0.11, 0.11, 0.04, steel, { p: [s * 0.27, 0, 0], r: [0, 0, Math.PI / 2] }, 14); k.boltRing([s * 0.25, 0, 0], [s, 0, 0], 0.15, 8, steel, 0.014); }
+      k.rbox(0.3, 0.34, L1 - 0.2, paint, { p: [0, 0, L1 / 2] }, 0.045);
+      k.rbox(0.32, 0.06, L1 - 0.6, dark, { p: [0, 0.2, L1 / 2] }, 0.02);
+      for (const s of [-1, 1]) k.rbox(0.02, 0.24, L1 - 0.7, paint, { p: [s * 0.158, -0.02, L1 / 2] }, 0.008);
+      for (let i = 0; i < 3; i++) { const z = 0.5 + (i * (L1 - 1)) / 2; k.cyl(0.07, 0.07, 0.34, dark, { p: [0, -0.02, z], r: [0, 0, Math.PI / 2] }, 14); for (const s of [-1, 1]) k.tor(0.08, 0.012, steel, { p: [s * 0.172, -0.02, z], r: [0, Math.PI / 2, 0] }, 4, 14); }
+      for (let i = 0; i < Math.floor((L1 - 0.8) / 0.09); i++) k.box(0.07, 0.05, 0.075, rubber, { p: [-0.12, 0.25, 0.4 + i * 0.09] });
+      k.pipe([[0.17, 0.12, 0.1], [0.2, 0.18, L1 * 0.5], [0.17, 0.12, L1 - 0.1]], 0.03, rubber, 12, 6);
+      k.pipe([[0.19, 0.06, 0.12], [0.23, 0.08, L1 * 0.5], [0.19, 0.05, L1 - 0.12]], 0.022, rubber, 12, 6);
+      for (const z of [0.12, L1 - 0.12]) k.cyl(0.035, 0.035, 0.05, steel, { p: [0.18, 0.1, z], r: [Math.PI / 2, 0, 0] }, 6);
+      k.box(0.31, 0.05, 0.12, hazard, { p: [0, 0.15, 0.25] });
       this.shoulder.add(k.build('upper')); }
     this.elbow.position.set(0, 0, L1); this.shoulder.add(this.elbow);
     { const k = new Kit();
-      k.cyl(0.16, 0.16, 0.42, dark, { r: [0, 0, Math.PI / 2] }, 14);
-      k.box(0.24, 0.26, L2 - 0.25, paint, { p: [0, 0, L2 / 2] });
+      k.cyl(0.16, 0.16, 0.42, dark, { r: [0, 0, Math.PI / 2] }, 18);
+      for (const s of [-1, 1]) { k.cyl(0.1, 0.1, 0.04, steel, { p: [s * 0.23, 0, 0], r: [0, 0, Math.PI / 2] }, 14); k.boltRing([s * 0.21, 0, 0], [s, 0, 0], 0.13, 8, steel, 0.013); }
+      k.rbox(0.24, 0.26, L2 - 0.25, paint, { p: [0, 0, L2 / 2] }, 0.04);
       k.box(0.26, 0.05, L2 - 0.5, hazard, { p: [0, 0.14, L2 / 2] });
-      k.pipe([[-0.14, 0.08, 0.05], [-0.16, 0.12, L2 * 0.5], [-0.12, 0.05, L2 - 0.1]], 0.025, rubber, 10, 5);
+      for (let i = 0; i < 2; i++) { const z = 0.6 + i * (L2 - 1.1); k.cyl(0.055, 0.055, 0.26, dark, { p: [0, 0, z], r: [0, 0, Math.PI / 2] }, 12); }
+      k.pipe([[-0.14, 0.08, 0.05], [-0.16, 0.12, L2 * 0.5], [-0.12, 0.05, L2 - 0.1]], 0.025, rubber, 12, 6);
+      k.rbox(0.28, 0.2, 0.18, dark, { p: [0, 0, L2 - 0.12] }, 0.03);   // wrist actuator housing
+      k.boltRing([0, 0, L2 - 0.02], [0, 0, 1], 0.08, 6, steel, 0.012);
       this.elbow.add(k.build('fore')); }
     this.wrist.position.set(0, 0, L2); this.elbow.add(this.wrist);
     { const k = new Kit(); k.sph(0.15, dark, {}, 12, 8); k.cyl(0.13, 0.13, 0.2, steel, { p: [0, 0, 0.12], r: [Math.PI / 2, 0, 0] }, 12); this.wrist.add(k.build('wrist')); }
@@ -140,33 +162,37 @@ export class Arm {
     this.rams.push(new Ram(this.root, this.shoulder, new THREE.Vector3(0, 0.26, L1 * 0.55), this.elbow, new THREE.Vector3(0, 0.2, 0.45), 0.06, paint, chrome));
   }
   private mats!: { paint: THREE.Material; dark: THREE.Material; steel: THREE.Material; chrome: THREE.Material };
+  private rubber!: THREE.Material; private hazard!: THREE.Material;
   private buildHead(paint: THREE.Material, dark: THREE.Material, steel: THREE.Material, chrome: THREE.Material) {
     const H = this.head, k = new Kit();
     if (this.kind === 'manipulator') {
       k.cyl(0.2, 0.16, 0.24, paint, { p: [0, 0, 0.12], r: [Math.PI / 2, 0, 0] }, 12);
-      k.box(0.08, 0.08, 0.04, glow(0x7fd48a, 2), { p: [0.1, 0.12, 0.16] });
+      k.rbox(0.08, 0.08, 0.04, glow(0x7fd48a, 2), { p: [0.1, 0.12, 0.16] });
+      k.boltRing([0, 0, 0.245], [0, 0, 1], 0.15, 6, steel, 0.012);
       H.add(k.build('claw-palm'));
       for (let i = 0; i < 3; i++) {
         const f = new THREE.Group(); f.position.set(Math.sin((i / 3) * TAU) * 0.13, Math.cos((i / 3) * TAU) * 0.13, 0.24); f.rotation.z = -(i / 3) * TAU; H.add(f);
-        const fk = new Kit(); fk.box(0.07, 0.06, 0.26, steel, { p: [0, 0, 0.13] }); fk.box(0.06, 0.05, 0.2, dark, { p: [0, -0.04, 0.32], r: [0.5, 0, 0] }); fk.box(0.07, 0.03, 0.06, std(0x1d1f21, { rough: 0.9 }), { p: [0, -0.08, 0.4], r: [0.5, 0, 0] });
+        const fk = new Kit(); fk.rbox(0.07, 0.06, 0.26, steel, { p: [0, 0, 0.13] }); fk.rbox(0.06, 0.05, 0.2, dark, { p: [0, -0.04, 0.32], r: [0.5, 0, 0] }); fk.rbox(0.07, 0.03, 0.06, std(0x1d1f21, { rough: 0.9 }), { p: [0, -0.08, 0.4], r: [0.5, 0, 0] });
         f.add(fk.build('finger')); this.fingers.push(f);
       }
     } else if (this.kind === 'grabber') {
       k.cyl(0.24, 0.2, 0.3, paint, { p: [0, 0, 0.15], r: [Math.PI / 2, 0, 0] }, 14);
       k.tor(0.3, 0.07, dark, { p: [0, 0, 0.36] }, 8, 24);
-      for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; k.box(0.06, 0.06, 0.38, steel, { p: [Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.52] }); }
+      for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; k.rbox(0.06, 0.06, 0.38, steel, { p: [Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.52] }); }
       k.sph(0.12, glow(0xa080ff, 2.4), { p: [0, 0, 0.36] }, 10, 8);
       H.add(k.build('grab-head'));
     } else if (this.kind === 'drill') {
       k.cyl(0.26, 0.24, 0.5, paint, { p: [0, 0, 0.2], r: [Math.PI / 2, 0, 0] }, 16);
-      for (let i = 0; i < 6; i++) k.box(0.04, 0.5, 0.06, dark, { p: [Math.cos(i) * 0.26, Math.sin(i) * 0.26, 0.2], r: [Math.PI / 2, 0, -i] });
+      for (let i = 0; i < 6; i++) k.rbox(0.04, 0.5, 0.06, dark, { p: [Math.cos(i) * 0.26, Math.sin(i) * 0.26, 0.2], r: [Math.PI / 2, 0, -i] });
+      k.boltRing([0, 0, 0.46], [0, 0, 1], 0.2, 8, steel, 0.014);
+      k.pipe([[0.2, 0.15, 0.0], [0.3, 0.2, 0.2], [0.22, 0.12, 0.4]], 0.022, this.rubber, 10, 6);
       H.add(k.build('drill-motor'));
       const bk = new Kit();
       bk.cone(0.2, 0.9, steel, { p: [0, 0, 0.9], r: [Math.PI / 2, 0, 0] }, 12);
       for (let i = 0; i < 9; i++) bk.tor(0.18 - i * 0.018, 0.022, chrome, { p: [0, 0, 0.5 + i * 0.09], r: [0, 0, i * 0.7] }, 4, 10, Math.PI * 1.3);
       this.bit = new THREE.Group(); this.bit.add(bk.build('bit')); H.add(this.bit);
     } else if (this.kind === 'welder') {
-      k.box(0.24, 0.24, 0.34, paint, { p: [0, 0, 0.17] });
+      k.rbox(0.24, 0.24, 0.34, paint, { p: [0, 0, 0.17] });
       k.cyl(0.07, 0.04, 0.5, chrome, { p: [0, -0.02, 0.55], r: [Math.PI / 2, 0, 0] }, 10);
       k.cyl(0.035, 0.035, 0.1, std(0x6a4a2a, { rough: 0.5, metal: 0.8 }), { p: [0, -0.02, 0.84], r: [Math.PI / 2, 0, 0] }, 8);
       k.cyl(0.09, 0.09, 0.42, std(0x2b5884, { rough: 0.4 }), { p: [0.2, 0.06, 0.1], r: [Math.PI / 2, 0, 0] }, 10);
@@ -185,19 +211,20 @@ export class Arm {
   private buildCannon(paint: THREE.Material, dark: THREE.Material, steel: THREE.Material, chrome: THREE.Material) {
     // the shoulder is the trunnion; the barrel group pitches on it
     const k = new Kit();
-    k.box(0.9, 0.6, 1.0, paint, { p: [0, 0.05, 0.2] });
-    k.box(0.96, 0.12, 0.7, dark, { p: [0, 0.4, 0.15] });
+    k.rbox(0.9, 0.6, 1.0, paint, { p: [0, 0.05, 0.2] });
+    k.rbox(0.96, 0.12, 0.7, dark, { p: [0, 0.4, 0.15] });
     k.cyl(0.36, 0.36, 0.5, dark, { p: [-0.62, 0.05, 0.1], r: [0, 0, Math.PI / 2] }, 14); // capacitor drum
     for (let i = 0; i < 5; i++) k.tor(0.36, 0.02, steel, { p: [-0.45 - i * 0.08, 0.05, 0.1], r: [0, Math.PI / 2, 0] }, 4, 16);
+    k.boltRing([0.46, 0.05, 0.2], [1, 0, 0], 0.2, 8, steel, 0.016); k.boltRing([-0.46, 0.05, 0.2], [-1, 0, 0], 0.2, 8, steel, 0.016);
     this.shoulder.add(k.build('mantlet'));
     const b = new THREE.Group(); this.shoulder.add(b); this.barrel = b;
     const bk = new Kit();
     bk.cyl(0.17, 0.2, 3.2, dark, { p: [0, 0.05, 2.1], r: [Math.PI / 2, 0, 0] }, 14);
     for (let i = 0; i < 10; i++) bk.tor(0.21, 0.03, i % 3 ? steel : chrome, { p: [0, 0.05, 0.8 + i * 0.22] }, 5, 16);
-    bk.box(0.5, 0.36, 0.5, dark, { p: [0, 0.05, 3.8] });
-    for (const s of [-1, 1]) bk.box(0.06, 0.3, 0.42, steel, { p: [s * 0.28, 0.05, 3.8] });
-    bk.box(0.05, 0.05, 2.6, std(0x1d1f21, { rough: 0.9 }), { p: [0.24, 0.24, 1.6] });
-    bk.box(0.12, 0.16, 0.3, paint, { p: [0, 0.34, 1.0] });
+    bk.rbox(0.5, 0.36, 0.5, dark, { p: [0, 0.05, 3.8] });
+    for (const s of [-1, 1]) bk.rbox(0.06, 0.3, 0.42, steel, { p: [s * 0.28, 0.05, 3.8] });
+    bk.rbox(0.05, 0.05, 2.6, std(0x1d1f21, { rough: 0.9 }), { p: [0.24, 0.24, 1.6] });
+    bk.rbox(0.12, 0.16, 0.3, paint, { p: [0, 0.34, 1.0] });
     b.add(bk.build('barrel'));
     this.wrist.position.set(0, 0.05, 4.05); b.add(this.wrist); // the muzzle
   }

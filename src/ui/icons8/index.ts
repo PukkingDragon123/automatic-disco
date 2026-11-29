@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { bake, pbrify, type BakeOpts } from './studio';
 import { freeModel } from './kit';
 import { MODELS8 } from './models8';
+import { itemModel } from './items';
 
 export { bake, pbrify, IconLive, studio, type BakeOpts } from './studio';
 export const ICONS8_NAMES = Object.keys(MODELS8);
@@ -21,6 +22,7 @@ export function setLegacyIconBuilder(f: (name: string, state: string) => THREE.O
 /** a fresh model for an icon name (null: unknown) */
 export function iconModel(name: string, state = ''): THREE.Object3D | null {
   const f = MODELS8[name]; if (f) return f(state);
+  if (name.startsWith('item:')) return itemModel(name.slice(5));
   const old = legacy?.(name, state); if (!old) return null;
   return pbrify(old);
 }

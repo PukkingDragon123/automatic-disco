@@ -107,7 +107,7 @@ export class FStructure {
     F.g.cam.shake(Math.min(0.9, 0.2 + big * 0.15) * F.g.audible(this.x, this.z), 0.6);
     sfx('crack', 0.5, F.g.audible(this.x, this.z)); sfx('hit', 0.35, F.g.audible(this.x, this.z) * 0.8);
     // what is left: charred, slumped, lamps out
-    this.mat.color.setHex(0x3c3836); this.mat.emissive.setHex(0);
+    this.mat.color.multiplyScalar(0.25); this.mat.emissive.setHex(0);
     this.mesh.traverse((o) => { if ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).material !== this.mat && !(o as any).material?.map) o.visible = false; });
     this.wreckT = 0;
     this.owner.onStructureLost(this, by);

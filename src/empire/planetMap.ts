@@ -275,19 +275,22 @@ export class PlanetMap {
     }
   }
   private drawLabels() {
-    const e = this.e, c = this.c;
-    for (const r of e.planet.regions) {
+    const e = this.e, c = this.c, W = this.cv.width;
+    // HUD v8: names are kept inside the map (they ran off its edges) and never written over each other
+    const boxes: [number, number, number, number][] = [];
+    const put = (t: string, x: number, y: number, col: string, force = false) => {
+      const w = bitMeasure(t), lx = Math.round(Math.max(4, Math.min(W - w - 4, x - w / 2))), ly = Math.round(y);
+      if (!force && boxes.some(([a, b, bw, bh]) => lx < a + bw && lx + w > a && ly < b + bh && ly + 16 > b)) return;
+      boxes.push([lx, ly, w, 16]); bitText(c, t, lx, ly, { color: col });
+    };
+    const regs = [...e.planet.regions].sort((a, b) => Number(!!e.settlementAt(b.id)) - Number(!!e.settlementAt(a.id)));
+    for (const r of regs) {
       if (!this.known(r.id)) continue;
       const [x, y] = this.proj(r.c), s = e.settlementAt(r.id);
       if (s) {
-        const t = s.name.toUpperCase(), w = bitMeasure(t);
-        bitText(c, t, Math.round(x - w / 2), Math.round(y + 18), { color: '#ffe7a8' });
-        const t2 = `${TIER_NAME[s.tier].toUpperCase()} · ${Math.round(s.pop)} POP`, w2 = bitMeasure(t2);
-        bitText(c, t2, Math.round(x - w2 / 2), Math.round(y + 34), { color: '#c8d4c0' });
-      } else {
-        const t = r.name.toUpperCase(), w = bitMeasure(t);
-        bitText(c, t, Math.round(x - w / 2), Math.round(y + 12), { color: isSea(r) ? '#bfe4e0' : '#efe4c4' });
-      }
+        put(s.name.toUpperCase(), x, y + 18, '#ffe7a8', true);
+        put(`${TIER_NAME[s.tier].toUpperCase()} · ${Math.round(s.pop)} POP`, x, y + 34, '#c8d4c0', true);
+      } else put(r.name.toUpperCase(), x, y + 12, isSea(r) ? '#bfe4e0' : '#efe4c4');
     }
   }
   private hitTest() {

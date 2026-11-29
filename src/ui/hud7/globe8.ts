@@ -9,10 +9,11 @@ import * as THREE from 'three';
 import type { Planet } from '../../world/planet';
 import { planetHD, type PlanetHD } from '../title/planetHD';
 import { onFrame } from '../kit/juice';
+import { hudZoom } from './frame8';
 
 const TILT = 0.38;               // the axis leans toward the viewer (the northern half shows)
 const SUN_LON = -0.72;           // the subsolar meridian sits front left (3/4 day, a night crescent on the right)
-const dpr = () => Math.max(1, Math.min(3, devicePixelRatio || 1));
+const dpr = () => Math.max(1, Math.min(4, (devicePixelRatio || 1) * hudZoom()));
 
 function pinTexture(col: string, glow: string): THREE.CanvasTexture {
   const S = 64, cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d')!;

@@ -10,6 +10,20 @@
 import { frame, type Frame } from '../kit/panel';
 import { bitMeasure } from '../kit/bitfont';
 import type { HousingSpec, LampCol, Tone, Rect } from '../kit/machine';
+import { settings } from '../../settings';
+
+/** the HUD's scale: whole steps so the pixel art stays crisp (2x from 2560 x 1440 up: the 1280 x 720 layout drawn
+ *  twice as large); the player's UI SCALE setting overrides (2 = 1x, 3 = 1.5x, 4 = 2x) */
+export function hudZoom(): number {
+  const s = settings.uiScale;
+  if (s) return Math.max(1, s / 2);
+  return innerWidth >= 2400 && innerHeight >= 1300 ? 2 : 1;
+}
+/** the viewport in the HUD's own (zoomed) CSS px */
+export const vwz = () => innerWidth / hudZoom();
+export const vhz = () => innerHeight / hudZoom();
+/** the big layout (1080p class screens): larger bays, cells and turret */
+export const bigHud = () => vwz() >= 1700 && vhz() >= 950;
 
 export const CUT8 = 8;
 export interface Frame8Opts {

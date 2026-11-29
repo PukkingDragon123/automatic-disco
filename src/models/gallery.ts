@@ -69,7 +69,8 @@ async function colonySet(c: Ctx): Promise<Exhibit[]> {
 async function factorySet(c: Ctx): Promise<Exhibit[]> {
   const out: Exhibit[] = [];
   const { FDEFS, FKINDS } = await import('../factory/defs');
-  const { modelFor } = await import('../factory/models');
+  const { modelFor, beltGeo } = await import('../factory/models');
+  const { isBelt } = await import('../factory/defs');
   const { machineMaterial } = await import('../factory/tex');
   try { const { registerColonyBuildings } = await import('../logistics/catalog'); registerColonyBuildings(); } catch (e) { console.warn(e); }
   try { const { registerBioBuildings } = await import('../biotech/structures'); registerBioBuildings(); } catch (e) { console.warn(e); }
@@ -79,7 +80,7 @@ async function factorySet(c: Ctx): Promise<Exhibit[]> {
     if (only && !only.includes(kind)) continue;
     const def = FDEFS[kind];
     try {
-      const md = modelFor(kind, def.model, def.hooks?.model);
+      const md = isBelt(kind) ? { base: beltGeo('straight', kind === 'pipe'), parts: [] as ReturnType<typeof modelFor>['parts'] } : modelFor(kind, def.model, def.hooks?.model);
       const g = new THREE.Group(); g.name = 'fk:' + kind;
       const base = new THREE.Mesh(md.base, mat); base.castShadow = base.receiveShadow = true; g.add(base);
       const parts: { o: THREE.Object3D; p: typeof md.parts[number] }[] = [];
@@ -155,7 +156,7 @@ async function worldSet(c: Ctx): Promise<Exhibit[]> {
   try {
     const { pileGeo } = await import('../world/resources3d/piles');
     const { meshesOf } = await import('../world/resources3d/mats');
-    for (const [id, n] of [['log', 12], ['stone', 20], ['iron_ore', 20], ['soil', 30], ['plank', 16], ['iron_plate', 16], ['copper_ore', 14], ['crate', 6]] as const) {
+    for (const [id, n] of [['wood', 12], ['rock_granite', 20], ['ore', 20], ['soil', 30], ['plank', 16], ['iron_plate', 16], ['copper_ore', 14], ['concrete', 8]] as const) {
       try { const parts = pileGeo(id, n, 3) as any; const g = meshesOf(parts); out.push({ name: `pile ${id} x${n}`, obj: g, r: sizeOf(g).r, h: sizeOf(g).h }); } catch (e) { out.push(errEx('pile ' + id, e)); }
     }
   } catch (e) { out.push(errEx('piles', e)); }
@@ -225,7 +226,7 @@ export async function testModels(engine: Engine, input: Input, P: URLSearchParam
   const sun = new THREE.DirectionalLight(0xfff0dc, 2.7); sun.position.set(-14, 22, 12); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
   const sc = sun.shadow.camera as THREE.OrthographicCamera; sc.left = sc.bottom = -14; sc.right = sc.top = 14; sc.near = 0.5; sc.far = 90; sun.shadow.bias = -0.0005; scene.add(sun, sun.target);
   const rim = new THREE.DirectionalLight(0xa8c8d8, 0.8); rim.position.set(9, 6, -12); scene.add(rim);
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), matMaterial('soil', { uv: 'world' })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(600, 600), gbuf(new THREE.MeshLambertMaterial({ color: 0x7d7262 }), 1)); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   const fx = new Fx(fxs, scene);
   const colony = {
     g: { world: { scene, surfaceY: () => 0, time: 0 }, region: { heightAt: () => 0, N: 400, water: -10 }, fx, emit() { /* */ } },
@@ -250,7 +251,7 @@ export async function testModels(engine: Engine, input: Input, P: URLSearchParam
   const cols = Number(P.get('cols') ?? 8);
   let x = 0, z = 0, rowR = 0, n = 0;
   for (const e of ex) {
-    const r = Math.max(1, e.r) + 0.8;
+    const r = Math.max(1, e.r) * 1.25 + 2.5;
     if (n && n % cols === 0) { z += rowR * 2 + 1; x = 0; rowR = 0; }
     x += r; e.x = x; e.z = z; x += r; rowR = Math.max(rowR, r); n++;
     e.obj.position.set(e.x, e.obj.position.y, e.z);
@@ -272,7 +273,11 @@ export async function testModels(engine: Engine, input: Input, P: URLSearchParam
   const focus = (i: number, mode: 'play' | 'close' = 'close', yaw = 0.6) => {
     const e = ex[i]; if (!e) return null;
     if (mode === 'play') aim = { cx: e.x!, cz: e.z!, ty: 0, dist: 42, pitch: 0.965, yaw: Math.PI * 0.25 };
-    else { const R = Math.max(e.r, e.h * 0.6); aim = { cx: e.x!, cz: e.z!, ty: e.h * 0.45, dist: Math.max(1.6, R * 3.1), pitch: 0.32, yaw }; }
+    else {
+      // frame the bounding sphere (vertical fov 36: the tile crop keeps the frame's height)
+      const b = new THREE.Box3().setFromObject(e.obj), c = b.isEmpty() ? new THREE.Vector3(e.x, e.h / 2, e.z) : b.getCenter(new THREE.Vector3()), rho = b.isEmpty() ? e.h : b.getSize(new THREE.Vector3()).length() / 2;
+      aim = { cx: c.x, cz: c.z, ty: c.y, dist: Math.max(1.2, rho * 3.0), pitch: 0.36, yaw };
+    }
     label.textContent = `${i}: ${e.name}  ${JSON.stringify(trisOf(e.obj))}${e.err ? '\n' + e.err : ''}`;
     place(); return e.name;
   };

@@ -337,11 +337,14 @@ body.bp-view-normal .bp-card .bc-facts, body.bp-view-normal .bp-card .bc-keys { 
    under the data card and covered half the screen. It now fills the span left of the data card, the data card narrows
    under 1440 px, and short screens get a lower catalogue (the sub line folds away) with the data card raised. */
 @media (max-width: 1839px) { .bk { width: calc(100vw - 32px - 452px - 12px); } }
+.bk-sortc { display: none; }
 @media (max-width: 1439px) {
   .bd { width: 384px; }
   .bk { width: calc(100vw - 32px - 384px - 12px); }
-  .bk > .kp-body { grid-template-columns: 150px 1fr; }
-  .bk-q { width: 168px; }
+  .bk > .kp-body { grid-template-columns: 168px 1fr; }
+  .bk-q { width: 150px; }
+  .bk-sort { display: none; }
+  .bk-sortc { display: block; }
   .bk-lbl { display: none; }
   .bk-bar { flex-wrap: nowrap; overflow: hidden; }
   .bd-pic, .bd-pic canvas { width: 160px; height: 120px; }
@@ -351,5 +354,9 @@ body.bp-view-normal .bp-card .bc-facts, body.bp-view-normal .bp-card .bc-keys { 
   .bd { top: 150px; }
   .bv { top: 8px; }
 }
-/* short screens in build mode: the settlement status card steps aside with the rest of the HUD (it covered the map) */
-body.bp-on.h7-short .h7-status { display: none !important; }
+/* HUD v8: in build mode the top-left cluster folds to the planet, the clock and the time keys (the vitals, the status
+   line and the alerts step aside with the rest of the HUD) */
+body.bp-on .c8-grid, body.bp-on .c8-st, body.bp-on .c8-alerts { display: none !important; }
+body.bp-on .c8-box { padding-bottom: 16px; }
+/* the VIEW switch clears the folded cluster on narrow screens */
+@media (max-width: 1439px) { .bv { margin-left: -236px; } }

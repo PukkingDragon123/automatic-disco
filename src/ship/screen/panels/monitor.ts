@@ -164,11 +164,14 @@ export function monitorPanel(ctx: PanelCtx): Panel {
     back.title = 'Back down to your settlement: it resumes where you saved it.';
     const rf = div('s7-row-top', host); rf.style.marginTop = '6px'; rf.append(status(`Your settlement ${clean(home0.name)} waits on the surface.`, 'ok').el, back);
   }
+  // SHIP TYCOON v8: the pod sits sealed in the hangar until the hangar is repaired and the pod built
+  const block = (): string | null => (ctx.hub as { ty?: { ty?: { deployBlock?(): string | null } } } | null)?.ty?.ty?.deployBlock?.() ?? null;
   const paintStatus = () => {
-    if (!L) st.set('No mission link: deploying needs the mission flow (it runs from the ship hub).', 'warn');
+    if (block()) st.set(block()!, 'warn');
+    else if (!L) st.set('No mission link: deploying needs the mission flow (it runs from the ship hub).', 'warn');
     else if (site < 0) st.set('Pick a landing site: click its beacon on the globe or its line above.', 'info');
     else st.set(`Ready: DEPLOY drops a new pod on ${clean(sites[site].name)}.`, 'ok');
-    deploy.setDisabled(site < 0 || !L);
+    deploy.setDisabled(site < 0 || !L || !!block());
   };
   paintStatus();
   const pick = (k: number) => { site = k; uiSfx('select', 0.7); uiSfx('metalClose', 0.3); face(sites[k]); paintSites(); paintStatus(); pop(deploy, 0.6); };
@@ -195,6 +198,7 @@ export function monitorPanel(ctx: PanelCtx): Panel {
   };
   const go = async () => {
     const r = sites[site]; if (!r || !L) return;
+    if (block()) { uiSfx('error', 0.5); ctx.shake(1); return; }
     uiSfx('thudHeavy', 0.6); ctx.shake(1.5);
     zoom.target = fill() * 1.5; yaw.kick(-6);
     await new Promise((res) => setTimeout(res, 420));

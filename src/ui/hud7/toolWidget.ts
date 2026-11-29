@@ -67,10 +67,13 @@ export class ToolWidget {
     st.append(pxCanvas(shadowBlob(110, 14, 0.6), 2, 'h7-stage-sh'));
     this.ring = pxCanvas(holdRing(0), 2, 'h7-ring'); st.append(this.ring);
     const hint = document.createElement('span'); hint.className = 'k7-hint k7-t16 h7-hold'; hint.textContent = 'HOLD'; st.append(hint);
-    this.nameEl = document.createElement('div'); this.nameEl.className = 'k7-name k7-t32 h7-tname';
+    // HUD v8: the name sits on the console under the turret: TOOL, the tool's name, its level lamps and the keys
+    this.nameEl = document.createElement('div'); this.nameEl.className = 'k8-val h7-tname';
     this.lampCv = pxCanvas(lamps(1), 2, 'h7-lamps');
-    const nameRow = document.createElement('div'); nameRow.className = 'h7-trow'; nameRow.append(this.nameEl, this.lampCv);
-    const right = document.createElement('div'); right.className = 'h7-tright'; right.append(st, nameRow);
+    const tl = document.createElement('span'); tl.className = 'k8-label h7-tlab'; tl.textContent = 'TOOL';
+    const nameRow = document.createElement('div'); nameRow.className = 'h7-trow'; nameRow.append(tl, this.nameEl, this.lampCv);
+    const keysRow = document.createElement('div'); keysRow.className = 'h7-tk8'; keysRow.append(keyHint('F', 'use'), keyHint('G', 'arsenal'));
+    const right = document.createElement('div'); right.className = 'h7-tright'; right.append(st, nameRow, keysRow);
     // the TOOL CARD beside the turret: what it is, what it does, its numbers with units, who carries it, what to press
     this.card = panel({ title: 'TOOL', tone: 'gun', serial: 'QUICK SLOTS', lamps: ['green', 'amber'], glands: 1, vents: false, foot: 14, cls: 'h7-tcard' });
     this.cDesc = this.card.text('', { dim: true });
@@ -249,6 +252,24 @@ body.h7-short .h7-tool:hover .h7-tcard { display: block; position: absolute; rig
 .h7-stage.hot .h7-hold { opacity: 1; }
 .h7-trow { display: flex; align-items: center; gap: 8px; margin-top: -10px; }
 .h7-lamps { display: block; margin-top: 4px; }
+/* HUD v8: the tool section of the bottom console: the turret stands on the console's right end, rising above it */
+.b8 .h7-tool { position: relative; right: auto; bottom: auto; z-index: 2; width: 220px; align-self: stretch; pointer-events: none; }
+.b8.big .h7-tool { width: 268px; }
+.b8 .h7-tright { position: absolute; left: 0; right: 0; bottom: 0; top: 0; display: block; }
+.b8 .h7-stage { position: absolute; left: 50%; bottom: 40px; width: 216px; height: 184px; transform: translateX(-50%); pointer-events: auto; }
+.b8 .h7-stage .h7-tmodel { width: 216px !important; height: 184px !important; }
+.b8.big .h7-stage { width: 268px; height: 228px; bottom: 44px; }
+.b8.big .h7-stage .h7-tmodel { width: 268px !important; height: 228px !important; }
+.b8 .h7-stage-sh { bottom: 4px; }
+.b8 .h7-trow { position: absolute; left: 0; right: 0; bottom: 22px; margin: 0; justify-content: center; gap: 8px; pointer-events: auto; }
+.b8 .h7-tname { color: #ffe7a8; }
+.b8 .h7-lamps { margin-top: 0; }
+.b8 .h7-tk8 { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; pointer-events: none; }
+.b8 .h7-tk8 .kp-kh { margin-right: 8px; }
+.b8 .h7-tcard { position: absolute; right: 0; bottom: calc(100% + 150px); width: 300px; }
+.b8.big .h7-tcard { bottom: calc(100% + 196px); }
+body.h7-short .b8 .h7-tcard { display: none; }
+body.h7-short .b8 .h7-tool:hover .h7-tcard { display: block; position: absolute; right: calc(100% + 8px); bottom: 24px; margin: 0; }
 /* narrower screens: a smaller turret (its canvas is rendered at screen resolution, so it scales down cleanly) */
 @media (max-width: 1499px) {
   .h7-stage { width: 232px; height: 198px; }

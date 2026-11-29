@@ -20,6 +20,7 @@ import { PEOPLE } from '../../social/social';
 import { ITEMS } from '../../factory/items';
 import { NODE } from '../../research/unlocks';
 import { hudIcon } from './icons3d';
+import { bigHud } from './frame8';
 import { IconLive } from '../icons8/studio';
 import { DOCK8, DOCK8_ANIM } from '../icons8/dock';
 /** what each mode is for (tooltip) and its key */
@@ -70,29 +71,34 @@ export class Dock {
     installKitStyle(); injectDockCSS();
     const el = this.el = document.createElement('div');
     el.className = 'h7-dock';
+    // HUD v8: each slot is a BAY sunk in the bottom console (the bar's housing paints the well under it): the 3D icon
+    // stands in it and lifts out on hover, its name under it, its hotkey on a cream keycap on the lip, a status LED
+    // (dim green ready, bright on hover, amber while its mode is open, red and a padlock while locked)
+    const big = bigHud(), IW = big ? 100 : 80, IH = big ? 88 : 70;
     for (const id of DOCK_IDS) {
       // ICONS v8: each slot's hero prop is a studio still (detailed PBR model, rig, AO, thin ink) that turns while hovered
       const fi = floatIcon({
-        live: new IconLive(DOCK8[id], { w: 128, h: 116, hotSpin: id === 'build' ? 1.2 : 1.8, anim: DOCK8_ANIM[id] }), name: NAMES[id], size: [64, 58], scale: 2, sound: '',
+        live: new IconLive(DOCK8[id], { w: IW, h: IH, hotSpin: id === 'build' ? 1.2 : 1.8, anim: DOCK8_ANIM[id] }), name: NAMES[id], size: [IW / 2, IH / 2], scale: 2, sound: '', nameSize: 16,
         onClick: () => this.open(id),
       });
       fi.el.dataset.dock = id;
-      // its hotkey on a small cream keycap at the icon's shoulder, always there (brighter while hot)
-      const kc = document.createElement('b'); kc.className = 'h7-dkey k7-t16'; kc.textContent = INFO[id][1]; fi.el.querySelector('.k7-ic')?.append(kc);
+      const bay = document.createElement('div'); bay.className = 'd8-bay'; bay.dataset.w8 = 'win'; bay.dataset.bay = id;
+      const led = document.createElement('i'); led.className = 'd8-led';
+      const lk = hudIcon('lock', 22, '', 'd8-lock');
+      // its hotkey on a small cream keycap on the bay's lip, always there (brighter while hot)
+      const kc = document.createElement('b'); kc.className = 'h7-dkey k7-t16'; kc.textContent = INFO[id][1];
+      bay.append(fi.el, led, kc, lk);
       bindTip(fi.el, () => {
         const s = this.slots.get(id), locked = fi.el.classList.contains('lock'), on = fi.el.classList.contains('on');
         return { title: NAMES[id], desc: INFO[id][0], status: locked ? [this.lockWhy(id), 'warn'] : on ? ['Open now: click again (or Esc) to close it', 'ok'] : s?.open ? ['Click to open', 'ok'] : ['Opens a preview: this mode is still being built', 'info'], hint: locked ? undefined : [[INFO[id][1], on ? 'close' : 'open'], ['ESC', 'back to the settlement']] };
       });
-      el.append(fi.el);
+      el.append(bay);
       this.slots.set(id, { id, fi, open: null, kind: KIND[id] });
     }
     // narrower screens (under 1680 px) get a compact dock: slots as wide as their model, names at 16 px, so it fits
     // between the storage shelf and the tool turret down to about 1440 px
-    const fit = () => {
-      const compact = innerWidth < 1680;
-      el.classList.toggle('compact', compact);
-      for (const n of el.querySelectorAll<HTMLElement>('.k7-name')) { n.classList.toggle('k7-t16', compact); n.classList.toggle('k7-t32', !compact); }
-    };
+    // a window resized across the big layout keeps its icon renders and shows them at the bay's size
+    const fit = () => { const b = bigHud(); el.classList.toggle('big', b); for (const s of this.slots.values()) { const cv = s.fi.view?.cv; if (cv) { cv.style.width = (b ? 100 : 80) + 'px'; cv.style.height = (b ? 88 : 70) + 'px'; } } };
     fit(); addEventListener('resize', fit); this.offResize = () => removeEventListener('resize', fit);
     // events that raise a badge until the slot is opened
     const bump = (id: DockId) => { this.counts[id] = (this.counts[id] ?? 0) + 1; this.badge(id, this.counts[id]!); };
@@ -104,6 +110,8 @@ export class Dock {
   /** keep the dock clear of the storage shelf (left) and the tool turret (right): centred on the screen when it fits
    *  there, else centred in the free span between them (the HUD calls this every few frames) */
   place(left: number, right: number) {
+    // HUD v8: inside the bottom console the dock is laid out by the console itself
+    if (this.el.closest('.b8')) { if (this.el.style.left) this.el.style.left = ''; return; }
     const w = this.el.offsetWidth; if (!w) return;
     let x = innerWidth / 2 - w / 2;
     if (x < left + 8 || x + w > right - 8) x = left + Math.max(8, (right - left - w) / 2);
@@ -268,6 +276,29 @@ body.cine-on .h7-dock .h7-dkey { display: none; }
 .h7-dock.compact { gap: 0; }
 .h7-dock.compact .k7-fi { width: 100px; }
 .h7-dock.compact .k7-fi .k7-ic { margin: 0 -14px; }
+/* HUD v8: the dock in the bottom console */
+.b8 .h7-dock { position: relative; left: auto !important; bottom: auto; transform: none; display: flex; align-items: flex-end; gap: 8px; z-index: 1; pointer-events: auto; }
+.d8-bay { position: relative; width: 88px; height: 90px; flex: none; transition: box-shadow .2s; }
+.h7-dock.big .d8-bay { width: 108px; height: 108px; }
+.d8-bay::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .2s; background: radial-gradient(ellipse 70% 55% at 50% 78%, rgba(255,196,110,.30), rgba(255,196,110,0) 70%); }
+.d8-bay:hover::before, .d8-bay:has(.k7-fi.on)::before { opacity: 1; }
+.d8-bay:has(.k7-fi.lock)::before { opacity: 0; }
+.d8-bay .k7-fi { position: absolute; left: 0; right: 0; bottom: 0; top: -14px; width: auto !important; justify-content: flex-end; padding-bottom: 3px; z-index: 1; }
+.d8-bay .k7-fi .k7-bob, .d8-bay .k7-fi .k7-sh { animation: none; }
+.d8-bay .k7-fi .k7-sh { bottom: 2px; }
+.d8-bay .k7-fi .k7-name { transform: none !important; margin-top: -4px; color: #e8dcb8; letter-spacing: .03em; }
+.d8-bay .k7-fi.hot .k7-ic { transform: translateY(-10px); }
+.d8-bay .k7-fi.hot .k7-name, .d8-bay .k7-fi.on .k7-name { color: #ffe39a; }
+.d8-bay .k7-fi .k7-glow { bottom: 6px; }
+.d8-bay .k7-fi .k7-badge { right: -2px; top: 2px; }
+.d8-led { position: absolute; left: 6px; top: 6px; z-index: 3; width: 7px; height: 7px; background: #1f4a26; box-shadow: 0 0 0 1px #050607, inset 1px 1px 0 rgba(255,255,255,.25); transition: background .15s, box-shadow .15s; pointer-events: none; }
+.d8-bay:hover .d8-led { background: #5cff7a; box-shadow: 0 0 0 1px #050607, 0 0 6px #5cff7a; }
+.d8-bay:has(.k7-fi.on) .d8-led { background: #ffb02a; box-shadow: 0 0 0 1px #050607, 0 0 8px #ffb02a; animation: k8-led 1.2s ease-in-out infinite; }
+.d8-bay:has(.k7-fi.lock) .d8-led { background: #a0281a; box-shadow: 0 0 0 1px #050607, 0 0 4px #ff4a2a; }
+.d8-lock { position: absolute; right: 6px; bottom: 22px; z-index: 3; display: none; pointer-events: none; filter: drop-shadow(1px 1px 0 #08090c); }
+.d8-bay:has(.k7-fi.lock) .d8-lock { display: block; }
+.d8-bay:has(.k7-fi.lock) .k7-name { color: #8f8670 !important; }
+.b8 .h7-dock .h7-dkey { position: absolute; right: 5px; top: 3px; z-index: 3; }
 .h7-crumb { position: fixed; left: 50%; bottom: 2px; transform: translate(-50%, 12px); z-index: 9450; opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s cubic-bezier(.2,.9,.3,1.3); }
 .h7-crumb.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .h7-crumb .kp-body { display: flex; align-items: center; gap: 10px; white-space: nowrap; }

@@ -129,10 +129,10 @@ function css() {
   if (done) return; done = true;
   const s = document.createElement('style');
   s.textContent = `
-.h7-sel { position: fixed; left: 384px; top: 12px; z-index: 34; display: none; pointer-events: auto; }
+.h7-sel { position: fixed; left: 400px; top: 12px; z-index: 34; display: none; pointer-events: auto; }
 .h7-sel.on { display: block; }
 .h7-selp { width: 330px; }
-.h7-sel-body { max-height: calc(100vh - 340px); overflow: hidden auto; scrollbar-width: thin; }
+.h7-sel-body { max-height: calc(100vh / var(--h8z, 1) - 300px); overflow: hidden auto; scrollbar-width: thin; }
 .h7-sel-acts { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0 4px; }
 .h7-sel-work { display: flex; flex-direction: column; gap: 2px; margin: 4px 0; }
 `;

@@ -3,6 +3,7 @@
 // draw calls. Every material goes through gbuf (gfx/gbuf.ts).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { gbuf, type GFlag } from '../gfx/gbuf';
 
 export const TAU = Math.PI * 2;
@@ -53,6 +54,21 @@ export class Kit {
     return this;
   }
   box(w: number, h: number, d: number, mat: THREE.Material, t: T = {}) { return this.add(new THREE.BoxGeometry(w, h, d), mat, t); }
+  /** MODELS v8: a box with rounded (chamfered) edges, radius r */
+  rbox(w: number, h: number, d: number, mat: THREE.Material, t: T = {}, r = Math.min(w, h, d) * 0.15, seg = 2) { return this.add(new RoundedBoxGeometry(w, h, d, seg, Math.min(r, Math.min(w, h, d) / 2 - 1e-4)), mat, t); }
+  /** MODELS v8: a hex bolt head with its washer on a face, pointing along the unit vector n */
+  bolt(p: [number, number, number], n: [number, number, number], mat: THREE.Material, r = 0.02) {
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...n).normalize());
+    this.add(new THREE.CylinderGeometry(r * 1.45, r * 1.45, 0.008, 8), mat, { p: [p[0] + n[0] * 0.004, p[1] + n[1] * 0.004, p[2] + n[2] * 0.004], q });
+    return this.add(new THREE.CylinderGeometry(r, r, 0.018, 6), mat, { p: [p[0] + n[0] * 0.016, p[1] + n[1] * 0.016, p[2] + n[2] * 0.016], q });
+  }
+  /** MODELS v8: a ring of bolts round an axis (centre c, axis n, radius rr) */
+  boltRing(c: [number, number, number], n: [number, number, number], rr: number, count: number, mat: THREE.Material, r = 0.018) {
+    const N = new THREE.Vector3(...n).normalize(), u = new THREE.Vector3(1, 0, 0); if (Math.abs(N.x) > 0.9) u.set(0, 1, 0);
+    const a = new THREE.Vector3().crossVectors(N, u).normalize(), b = new THREE.Vector3().crossVectors(N, a);
+    for (let i = 0; i < count; i++) { const t = (i / count) * TAU, p = new THREE.Vector3(...c).addScaledVector(a, Math.cos(t) * rr).addScaledVector(b, Math.sin(t) * rr); this.bolt([p.x, p.y, p.z], n, mat, r); }
+    return this;
+  }
   cyl(rt: number, rb: number, h: number, mat: THREE.Material, t: T = {}, seg = 16, open = false) { return this.add(new THREE.CylinderGeometry(rt, rb, h, seg, 1, open), mat, t); }
   sph(r: number, mat: THREE.Material, t: T = {}, ws = 14, hs = 10, phiLen = TAU, thStart = 0, thLen = Math.PI) { return this.add(new THREE.SphereGeometry(r, ws, hs, 0, phiLen, thStart, thLen), mat, t); }
   tor(r: number, tube: number, mat: THREE.Material, t: T = {}, rs = 8, ts = 20, arc = TAU) { return this.add(new THREE.TorusGeometry(r, tube, rs, ts, arc), mat, t); }

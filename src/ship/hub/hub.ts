@@ -8,7 +8,9 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import type { Engine, Screen } from '../../app/engine';
 import { type Post, resetGrade } from '../../gfx/post';
 import { Bin, Mats, V3 } from './kit';
-import { ROOMS, ROOM_IDS, roomCam, overviewCam, type RoomId, type CamPreset } from './layout';
+import { ROOMS, ROOM_IDS, roomCam, overviewCam, viewDir, VIEW, type RoomId, type CamPreset } from './layout';
+import { installTycoon, type TycoonHub } from './tycoon';
+import type { Store } from './tycoon/state';
 import { buildInterior, type Interior } from './interior';
 import { buildExterior, type Exterior } from './exterior';
 import { HubChrome, type RoomAction } from './chrome';
@@ -44,7 +46,12 @@ export interface HubOpts {
   backdrop?: THREE.Object3D | null;
   /** the world under the ship (default: a fixed seed) */
   planetSeed?: number;
+  /** SHIP TYCOON v8: where the ship's management state is kept (the run's flags; default localStorage) */
+  store?: Store;
 }
+/** SHIP TYCOON v8: the deck alone (the overview frames the rooms, not the engines, while the tycoon UI is up) */
+const DECK_BOX = new THREE.Box3(new THREE.Vector3(-7.6, -0.4, -14.6), new THREE.Vector3(7.6, 3.4, 19.2));
+const ZMAX = 3.4;
 
 const hubs = new Set<(h: ShipHub) => void>();
 let current: ShipHub | null = null;
@@ -90,6 +97,16 @@ export class ShipHub implements Screen {
   private actions: Partial<Record<RoomId, RoomAction[]>>;
   /** 0 = roof on (exterior), 1 = cut away */
   private cut = 0; private cutGoal = 0;
+  /** SHIP TYCOON v8: the ship's management (sealed decks, the economy, its UI); null on a QA stand-in */
+  ty: TycoonHub | null = null;
+  /** SHIP TYCOON v8: the screen the UI covers (px, left right top bottom): the 3D centres in what is left */
+  insets = { l: 0, r: 0, t: 0, b: 0 };
+  private vo = { x: 0, y: 0 };
+  /** SHIP TYCOON v8: the RTS camera over the overview: zoom 1..ZMAX about the cursor, a pan on the deck */
+  private rts = { z: 1, zg: 1, pan: new V3(), pg: new V3() };
+  private drag: { x: number; y: number; cam: THREE.PerspectiveCamera; p: THREE.Vector3 | null; pan: THREE.Vector3; moved: boolean; btn: number } | null = null;
+  /** SHIP TYCOON v8: a light multiplier per room (sealed decks dark, fires flicker, levels brighter) */
+  lightK: ((id: RoomId) => number) | null = null;
 
   constructor(readonly engine: Engine, readonly opts: HubOpts = {}) {
     this.isNewGame = !!opts.isNewGame; this.fromPlanet = !!opts.fromPlanet;
@@ -152,13 +169,14 @@ export class ShipHub implements Screen {
     this.podBuild(shipState().pod);
     // the UI
     this.chrome = new HubChrome(this, { hasSave: !!opts.hasSave, fromPlanet: this.fromPlanet });
+    try { this.ty = installTycoon(this, opts.store); } catch (e) { console.error('tycoon', e); this.ty = null; }
     this.bindInput();
     // where we start
-    if (opts.inside || opts.fromPlanet) { this.mode = 'overview'; this.cut = this.cutGoal = 1; this.jump(overviewCam(this.aspect())); }
+    if (opts.inside || opts.fromPlanet) { this.mode = 'overview'; this.cut = this.cutGoal = 1; this.jump(this.ovCam()); }
     else { this.mode = 'exterior'; this.jump(this.exterior.heroCam()); }
     // dev and QA: ?hub=overview | <room id> starts inside; ?hub=exterior forces the title
     const hv = new URLSearchParams(location.search).get('hub');
-    if (hv && hv !== 'exterior') { this.cut = this.cutGoal = 1; if ((ROOM_IDS as string[]).includes(hv)) { this.mode = 'room'; this.focused = hv as RoomId; this.jump(this.rooms[hv as RoomId].cam); } else { this.mode = 'overview'; this.jump(overviewCam(this.aspect())); } }
+    if (hv && hv !== 'exterior') { this.cut = this.cutGoal = 1; if ((ROOM_IDS as string[]).includes(hv)) { this.mode = 'room'; this.focused = hv as RoomId; this.jump(this.rooms[hv as RoomId].cam); } else { this.mode = 'overview'; this.jump(this.ovCam()); } }
     this.exterior.setCut(this.cut);
     this.chrome.setMode(this.mode, this.focused);
     (window as any).__hub = this;
@@ -189,7 +207,7 @@ export class ShipHub implements Screen {
   focus(id: RoomId, o: { instant?: boolean } = {}): Promise<void> {
     this.focused = id; this.mode = 'room'; this.setCut(1);
     this.chrome.setMode('room', id);
-    return this.fly(this.rooms[id].cam, o.instant ? 0 : 0.85);
+    return this.fly(this.roomPreset(id), o.instant ? 0 : 0.85);
   }
   /** fly into a room and open its function */
   async open(id: RoomId) {
@@ -202,7 +220,7 @@ export class ShipHub implements Screen {
   overview(o: { instant?: boolean } = {}): Promise<void> {
     this.focused = null; this.mode = 'overview'; this.setCut(1);
     this.chrome.closePanel(); this.chrome.setMode('overview');
-    return this.fly(overviewCam(this.aspect()), o.instant ? 0 : 0.85);
+    return this.fly(this.ovCam(), o.instant ? 0 : 0.85);
   }
   /** back out to the exterior title shot */
   outside(): Promise<void> {
@@ -216,7 +234,7 @@ export class ShipHub implements Screen {
     this.mode = 'boarding'; this.chrome.setMode('boarding');
     csfx('servo', 0.6); csfx('steam', 0.4);
     this.setCut(1);
-    await this.fly(overviewCam(this.aspect()), 2.6);
+    await this.fly(this.ovCam(), 2.6);
     this.mode = 'overview'; this.chrome.setMode('overview');
     this.emit('board', { newGame: this.isNewGame });
   }
@@ -247,6 +265,51 @@ export class ShipHub implements Screen {
 
   // ================================================================ camera
   aspect() { return Math.max(0.5, this.engine.w / Math.max(1, this.engine.h)); }
+  /** SHIP TYCOON v8: the part of the screen the UI leaves to the ship (css px) */
+  private free() { const W = innerWidth, H = innerHeight, i = this.insets; return { W, H, w: Math.max(240, W - i.l - i.r), h: Math.max(200, H - i.t - i.b) }; }
+  /** the overview fitted to what the UI leaves free (the deck alone while the tycoon UI is up), before the RTS zoom */
+  private ovBase(): CamPreset {
+    if (!this.ty?.uiOn()) return overviewCam(this.aspect());
+    const f = this.free();
+    return overviewCam(f.w / f.h, DECK_BOX, viewDir(), VIEW.fov, 1.02 * f.H / f.h);
+  }
+  /** the overview with the RTS zoom and pan on it */
+  ovCam(z = this.rts.zg, pan = this.rts.pg): CamPreset {
+    const b = this.ovBase(), look = b.look.clone().add(pan);
+    return { pos: look.clone().add(b.pos.clone().sub(b.look).multiplyScalar(1 / z)), look, fov: b.fov };
+  }
+  /** a room's close-up, pulled back so it fits what the UI leaves free */
+  roomPreset(id: RoomId): CamPreset {
+    const c = this.rooms[id].cam; if (!this.ty?.uiOn()) return c;
+    const f = this.free(), k = Math.max(1, Math.min(1.6, Math.max(f.W / f.w, f.H / f.h) * 0.86));
+    return { pos: c.look.clone().add(c.pos.clone().sub(c.look).multiplyScalar(k)), look: c.look.clone(), fov: c.fov };
+  }
+  /** the deck point under a screen point (y = h), seen through a camera */
+  deckAt(x: number, y: number, cam: THREE.Camera = this.camera, h = 0.8): THREE.Vector3 | null {
+    this.ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), cam);
+    const p = new V3(); return this.ray.ray.intersectPlane(new THREE.Plane(new V3(0, 1, 0), -h), p) ? p : null;
+  }
+  /** keep the pan on the deck (more room to roam the closer in) */
+  private clampPan(p: THREE.Vector3, z: number) {
+    const k = Math.min(1, (z - 1) / 1.2 + 0.25);
+    p.x = Math.max(-7 * k, Math.min(7 * k, p.x)); p.z = Math.max(-17 * k, Math.min(17 * k, p.z)); p.y = 0;
+    return p;
+  }
+  /** zoom the overview about a screen point (f > 1 in) */
+  zoomAt(x: number, y: number, f: number) {
+    if (this.mode === 'room' && f < 1) { this.overview(); return; }
+    if (this.mode !== 'overview') return;
+    const z0 = this.rts.zg, z1 = Math.max(1, Math.min(ZMAX, z0 * f));
+    if (Math.abs(z1 - z0) < 1e-3) return;
+    const P = this.deckAt(x, y, this.camera) ?? this.ovCam().look;
+    const L = this.ovCam().look;
+    const L1 = P.clone().add(L.clone().sub(P).multiplyScalar(z0 / z1));
+    this.rts.zg = z1; this.rts.pg.copy(this.clampPan(L1.sub(this.ovBase().look), z1));
+    csfx('tick', 0.15);
+  }
+  /** pan the overview by a deck vector */
+  panBy(d: THREE.Vector3) { if (this.mode !== 'overview') return; this.rts.pg.copy(this.clampPan(this.rts.pg.clone().add(d), this.rts.zg)); }
+  resetView() { this.rts.zg = 1; this.rts.pg.set(0, 0, 0); }
   private jump(c: CamPreset) { this.cam.pos.copy(c.pos); this.cam.look.copy(c.look); this.cam.fov = c.fov; this.to.pos.copy(c.pos); this.to.look.copy(c.look); this.to.fov = c.fov; this.camT = 1; this.applyCam(); }
   private fly(c: CamPreset, dur: number): Promise<void> {
     this.camDone?.();
@@ -265,7 +328,10 @@ export class ShipHub implements Screen {
       const d = this.cam.pos.distanceTo(this.cam.look) * (this.mode === 'exterior' ? 0.03 : 0.012);
       c.position.addScaledVector(right, this.par.x * d).addScaledVector(new V3(0, 1, 0), -this.par.y * d * 0.6);
     }
-    c.fov = this.cam.fov; c.aspect = this.aspect(); c.updateProjectionMatrix();
+    c.fov = this.cam.fov; c.aspect = this.aspect();
+    // SHIP TYCOON v8: the picture's centre moves into the part of the screen the UI leaves free
+    if (Math.abs(this.vo.x) > 0.5 || Math.abs(this.vo.y) > 0.5) c.setViewOffset(innerWidth, innerHeight, -this.vo.x, -this.vo.y, innerWidth, innerHeight); else if (c.view?.enabled) c.clearViewOffset();
+    c.updateProjectionMatrix();
     c.lookAt(this.cam.look); c.updateMatrixWorld();
   }
 
@@ -273,6 +339,7 @@ export class ShipHub implements Screen {
   private bindInput() {
     const cv = this.engine.canvas;
     const move = (e: PointerEvent) => {
+      if (drag(e) && this.drag?.moved) return;
       this.ptrIn = true; this.ptr.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
       if (!this.locked && (this.mode === 'overview' || this.mode === 'room')) this.setHover(this.pick(), e.clientX, e.clientY);
       else if (this.hovered) this.setHover(null);
@@ -283,34 +350,76 @@ export class ShipHub implements Screen {
       this.engine.canvas.style.cursor = hot || prop ? 'pointer' : '';
     };
     const leave = () => { this.ptrIn = false; this.setHover(null); };
-    const down = (e: PointerEvent) => {
-      if (this.locked) return;
-      if (e.button === 2) { this.back(); return; }
-      if (this.mode === 'exterior') return;
+    const click = () => {
       // inside a room, its key prop opens the room's function; other props do their little thing
       if (this.mode === 'room' && this.focused && this.pickKey()) { csfx('button', 0.6); this.useRoom(this.focused); return; }
       if (this.mode === 'room' && this.focused && this.clickProp()) return;
       const id = this.pick();
-      if (id && (this.mode === 'overview' || (this.mode === 'room' && id !== this.focused))) { csfx('button', 0.5); this.open(id); }
+      if (id && (this.mode === 'overview' || (this.mode === 'room' && id !== this.focused))) { csfx('button', 0.5); this.open(id); return; }
+      if (!id) this.ty?.clickEmpty();
+    };
+    const down = (e: PointerEvent) => {
+      if (this.locked) return;
+      if (e.button === 2) { this.back(); return; }
+      if (this.mode === 'exterior') return;
+      // SHIP TYCOON v8: a drag pans the overview (left or middle button); a click is a press without a drag
+      if (this.ty?.uiOn() && (this.mode === 'overview' || this.mode === 'room')) {
+        const cam = this.camera.clone();
+        this.drag = { x: e.clientX, y: e.clientY, cam, p: this.deckAt(e.clientX, e.clientY, cam), pan: this.rts.pg.clone(), moved: false, btn: e.button };
+        try { cv.setPointerCapture(e.pointerId); } catch { /* gone */ }
+        return;
+      }
+      if (e.button === 0) click();
+    };
+    const drag = (e: PointerEvent) => {
+      const d = this.drag; if (!d) return false;
+      if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6) { d.moved = true; if (this.mode === 'room') { this.rts.pg.copy(this.clampPan(this.rooms[this.focused!].cam.look.clone().sub(this.ovBase().look), Math.max(this.rts.zg, 2))); this.rts.zg = Math.max(this.rts.zg, 2); this.overview(); d.cam = this.camera.clone(); d.p = this.deckAt(e.clientX, e.clientY, d.cam); d.pan = this.rts.pg.clone(); } }
+      if (d.moved && d.p && this.mode === 'overview') { const q = this.deckAt(e.clientX, e.clientY, d.cam); if (q) { this.rts.pg.copy(this.clampPan(d.pan.clone().sub(q.sub(d.p)), this.rts.zg)); } this.engine.canvas.style.cursor = 'grabbing'; }
+      return true;
+    };
+    const up = (e: PointerEvent) => {
+      const d = this.drag; if (!d) return; this.drag = null;
+      try { cv.releasePointerCapture(e.pointerId); } catch { /* gone */ }
+      this.engine.canvas.style.cursor = '';
+      if (!d.moved && d.btn === 0 && !this.locked) click();
+    };
+    const wheel = (e: WheelEvent) => {
+      if (this.locked || !this.ty?.uiOn() || (this.mode !== 'overview' && this.mode !== 'room')) return;
+      e.preventDefault();
+      this.zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.15 : 1 / 1.15);
     };
     const key = (e: KeyboardEvent) => {
       if (this.locked || (e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (e.key === 'Escape') { this.back(); e.preventDefault(); }
+      // SHIP TYCOON v8: the keys are the game's own (space pause, 1 2 3 speed, WASD / arrows pan, + - zoom)
+      if (this.ty?.uiOn()) { if (this.ty.key(e)) e.preventDefault(); return; }
       const n = Number(e.key);
       if (n >= 1 && n <= 9 && this.mode !== 'exterior') { const id = ROOM_IDS.find((r) => ROOMS[r].code === '0' + n); if (id) this.open(id); }
       if (this.mode === 'exterior' && (e.key === 'Enter' || e.key === ' ')) this.chrome.titleDefault();
     };
     const ctx = (e: Event) => e.preventDefault();
     cv.addEventListener('pointermove', move); cv.addEventListener('pointerleave', leave); cv.addEventListener('pointerdown', down); cv.addEventListener('contextmenu', ctx);
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('wheel', wheel, { passive: false });
     addEventListener('keydown', key);
-    this.off.push(() => { cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerleave', leave); cv.removeEventListener('pointerdown', down); cv.removeEventListener('contextmenu', ctx); removeEventListener('keydown', key); });
+    this.off.push(() => { cv.removeEventListener('pointermove', move); cv.removeEventListener('pointerleave', leave); cv.removeEventListener('pointerdown', down); cv.removeEventListener('contextmenu', ctx); cv.removeEventListener('pointerup', up); cv.removeEventListener('pointercancel', up); cv.removeEventListener('wheel', wheel); removeEventListener('keydown', key); });
   }
   back() {
     if (closeTerminal()) return;
     if (this.chrome.closeOverlay()) return;
+    if (this.ty?.back()) return;
     if (this.mode === 'room') { csfx('tick', 0.6); this.overview(); }
+    else if (this.mode === 'overview' && (this.rts.zg > 1.05 || this.rts.pg.lengthSq() > 0.5) && this.ty?.uiOn()) { csfx('tick', 0.5); this.resetView(); }
+    else if (this.mode === 'overview' && this.fromPlanet) { csfx('servo', 0.6); this.engine.pop(); }
     else if (this.mode === 'overview' && !this.fromPlanet) { csfx('tick', 0.6); this.outside(); }
   }
+  /** SHIP TYCOON v8: the room under a screen point (drag and drop from the UI) */
+  roomAtScreen(x: number, y: number): RoomId | null {
+    this.ray.setFromCamera(new THREE.Vector2((x / innerWidth) * 2 - 1, -(y / innerHeight) * 2 + 1), this.camera);
+    const hits = this.ray.intersectObjects(ROOM_IDS.map((id) => this.interior.rooms[id].pick), false);
+    return (hits[0]?.object.userData.room as RoomId) ?? null;
+  }
+  /** light a room's floor as if hovered (a drop target) */
+  hoverRoom(id: RoomId | null) { this.hovered = id; }
   /** the focused room's key prop under the pointer */
   private pickKey(): boolean {
     if (!this.ptrIn || !this.focused) return false;
@@ -366,6 +475,16 @@ export class ShipHub implements Screen {
       if (this.camT >= 1) { const d = this.camDone; this.camDone = null; d?.(); }
     }
     if (this.ptrIn) { this.par.x += (this.ptr.x - this.par.x) * Math.min(1, dt * 2); this.par.y += (this.ptr.y - this.par.y) * Math.min(1, dt * 2); }
+    // SHIP TYCOON v8: the overview follows the RTS zoom and pan; the picture's centre eases into the free area
+    if (this.mode === 'overview' && this.camT >= 1 && this.ty?.uiOn()) {
+      const c = this.ovCam(), k = 1 - Math.exp(-dt * 9);
+      this.cam.pos.lerp(c.pos, k); this.cam.look.lerp(c.look, k); this.cam.fov += (c.fov - this.cam.fov) * k;
+    }
+    {
+      const on = this.ty?.uiOn() && (this.mode === 'overview' || this.mode === 'room'), i = this.insets;
+      const gx = on ? (i.l - i.r) / 2 : 0, gy = on ? (i.t - i.b) / 2 : 0, k = this.mode === 'shot' || this.mode === 'exterior' ? 1 : 1 - Math.exp(-dt * 5);
+      this.vo.x += (gx - this.vo.x) * k; this.vo.y += (gy - this.vo.y) * k;
+    }
     this.applyCam();
     // the roof
     if (Math.abs(this.cut - this.cutGoal) > 1e-4) { this.cut += Math.sign(this.cutGoal - this.cut) * Math.min(Math.abs(this.cutGoal - this.cut), dt / 2.2); this.exterior.setCut(this.cut); }
@@ -390,7 +509,7 @@ export class ShipHub implements Screen {
       const hk = id === this.hovered ? 1 : id === this.focused ? 0.35 : 0;
       const gm = r.glow.material as THREE.MeshBasicMaterial;
       gm.color.setHex(ROOMS[id].light).multiplyScalar(0.18 * hk);
-      r.light.intensity = r.baseK * (0.25 + 0.75 * ins) * (this.alarmOn ? 0.5 : 1) * this.powerK(id);
+      r.light.intensity = r.baseK * (0.25 + 0.75 * ins) * (this.alarmOn ? 0.5 : 1) * this.powerK(id) * (this.lightK?.(id) ?? 1);
       const kl = this.keyLines[id]; kl.visible = this.mode === 'room' && this.focused === id && !this.locked;
       if (kl.visible) (kl.material as THREE.LineBasicMaterial).color.setHex(0x7fe0a0).multiplyScalar(this.keyHot ? 2.4 : 0.7 + Math.sin(t * 3) * 0.3);
     }
@@ -409,7 +528,7 @@ export class ShipHub implements Screen {
   }
   resize(w: number, h: number) {
     this.camera.aspect = w / Math.max(1, h); this.camera.updateProjectionMatrix();
-    if (this.mode === 'overview' && this.camT >= 1) this.jump(overviewCam(this.aspect()));
+    if (this.mode === 'overview' && this.camT >= 1) this.jump(this.ovCam());
   }
   suspend() { this.chrome.visible(false); this.hum?.stop?.(); }
   resume() { this.chrome.visible(true); current = this; this.hum = cloop('room', 0.3); }

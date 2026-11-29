@@ -3,6 +3,7 @@
 // primitives into one vertex-coloured, flat-shaded geometry per model (plus one decal and one lamp geometry).
 import * as THREE from 'three';
 import { gbuf } from '../../gfx/gbuf';
+import { matMaterial, matPixels } from '../../gfx/mat';
 import { RAMPS } from '../../art/palette';
 import type { FactionId } from './plan';
 
@@ -180,10 +181,21 @@ export function decalMat(f: FactionId, name = ''): THREE.Material {
 }
 let LAMP: THREE.Material | null = null;
 export function lampMat() { return (LAMP ??= gbuf(new THREE.MeshBasicMaterial({ vertexColors: true }), 32)); }
+/** MODELS v8: the library surface under the livery colours (panel seams, anodised grain): its mean colour is divided
+ *  out (material colour = 1 / mean, linear) so the vertex colours keep their hue and value and only gain the grain */
+const BODY_LIB = 'panel_anodised_grey';
+let NEUTRAL: THREE.Color | null = null;
+function neutral(name: string) {
+  if (NEUTRAL) return NEUTRAL;
+  const p = matPixels(name, 1), lin = (v: number) => Math.pow(v / 255, 2.2);
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < p.data.length; i += 4) { r += lin(p.data[i]); g += lin(p.data[i + 1]); b += lin(p.data[i + 2]); n++; }
+  return (NEUTRAL = new THREE.Color().setRGB(n / Math.max(1e-3, r), n / Math.max(1e-3, g), n / Math.max(1e-3, b)).multiplyScalar(0.96));
+}
 /** a structure's own body material (it flashes when hit and chars when wrecked) */
 export function bodyMat(): THREE.MeshLambertMaterial {
-  const m = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  gbuf(m, 1);
+  const m = matMaterial(BODY_LIB, { hd: 2 }) as THREE.MeshLambertMaterial;
+  m.vertexColors = true; m.flatShading = true; m.color.copy(neutral(BODY_LIB));
   return m;
 }
 const SHARED = new Map<string, THREE.MeshLambertMaterial>();

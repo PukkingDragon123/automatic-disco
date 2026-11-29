@@ -9,8 +9,8 @@
 // trade deals, gifts, pact, war and peace) and LOG (what happened, by sol).
 import type { Empire, EmpireStats } from './empire';
 import { panel, pkey, kv, para, section, status, bindTip, meter, keyHint, hideTip, type Panel, type Kv, type PKey, type Status, type Meter } from '../ui/kit/panel';
-import { floatIcon } from '../ui/kit/floatIcon';
 import { pxCanvas } from '../ui/kit/mat';
+import { frame8 } from '../ui/hud7/frame8';
 import { uiSfx } from '../ui/kit/sound';
 import { onFrame, Counter, pop, shake } from '../ui/kit/juice';
 import { transition } from '../ui/kit/transitions';
@@ -93,9 +93,11 @@ export class EmpireScreen {
     const g = e.g; if (g) { g.render = () => { /* covered by the empire board */ }; }
     // ---- header: the name floating, the stats strip, the icons
     const hd = div('emp-hd', el);
+    // HUD v8: the title sits on a housing like everything else (it floated): EMPIRE on its plate, the mandate and the
+    // sol under it
     const tt = div('emp-tt', hd);
-    div('k7-name k7-t48', tt, 'EMPIRE');
     const sub = t16('', 'emp-sub', tt), sub2 = t16('', 'emp-sub', tt);
+    requestAnimationFrame(() => frame8(tt, { tone: 'gun', plate: 'EMPIRE', lamps: ['green', 'amber'], seed: 37, guards: false }));
     const strip = panel({ tone: 'dark', head: 8, foot: 8, side: 8, lamps: [], hazard: false, glands: 0, vents: false, cls: 'emp-strip' }); this.panels.push(strip);
     hd.append(strip.el);
     const chips: [string, HTMLCanvasElement, (s: EmpireStats) => number, string, string][] = [
@@ -119,11 +121,14 @@ export class EmpireScreen {
       bindTip(ch, () => { const s = e.stats(); return { title: label, desc: tip, rows: label === 'POWER' ? [['Generation', s.power.gen, 'kW'], ['Draw', s.power.draw, 'kW']] : label === 'FOOD' ? [['In store', s.food, 'meals'], ['Eaten', Math.round(s.meals * 10) / 10, 'meals/min']] : label === 'CREDITS' ? [['Taxes', s.tax, 'CR/min']] : label === 'POPULATION' ? [['Crew', s.crew], ['Robots and drones', s.robots], ['Settlements', s.settlements]] : undefined }; });
     }
     const icons = div('emp-ics', hd);
-    const reg = floatIcon({ canvas: hudIcon('compass', 44, '', 'k7-model'), name: 'REGION MAP', hint: 'M', nameSize: 16, sound: 'open', onClick: () => { this.close(false); const g = e.g; g?.map7?.open?.(true, this.from); } });
-    const back = floatIcon({ canvas: hudIcon('close', 44, '', 'k7-model'), name: 'BACK', hint: 'ESC', cls: 'k7-keyed', nameSize: 16, sound: 'back', onClick: () => this.close() });
-    bindTip(reg.el, () => ({ title: 'REGION MAP', desc: 'The painted survey map of the region you are in.', hint: [['M', 'region map']] }));
-    bindTip(back.el, () => ({ title: 'BACK', desc: 'Back to the settlement.', hint: [['ESC', 'close'], ['O', 'close']] }));
-    icons.append(reg.el, back.el);
+    // HUD v8: the header's keys are push keys like every other control (they were loose floating icons)
+    const nar = innerWidth < 1600;
+    const reg = pkey(nar ? '' : 'REGION MAP', () => { this.close(false); const g = e.g; g?.map7?.open?.(true, this.from); }, { w: nar ? 44 : undefined, h: 36, tone: 'cream', lamp: false, sound: 'open', icon: hudIcon('compass', 22, '', 'emp-kic') });
+    const back = pkey(nar ? '' : 'BACK', () => this.close(), { w: nar ? 44 : undefined, h: 36, tone: 'red', lamp: false, sound: 'back', icon: hudIcon('close', 22, '', 'emp-kic') });
+    bindTip(reg, () => ({ title: 'REGION MAP', desc: 'The painted survey map of the region you are in.', hint: [['M', 'region map']] }));
+    bindTip(back, () => ({ title: 'BACK', desc: 'Back to the settlement.', hint: [['ESC', 'close'], ['O', 'close']] }));
+    const esc = document.createElement('span'); esc.className = 'emp-esc'; esc.append(keyHint('ESC', ''));
+    icons.append(reg, back, esc);
     // ---- the three columns
     const body = div('emp-body', el);
     const L = div('emp-l', body), C = div('emp-c', body), R = div('emp-r', body);
@@ -151,8 +156,8 @@ export class EmpireScreen {
     // live
     let acc = 0;
     const tick = () => {
-      sub.textContent = `UNAA MANDATE OF ${e.planet.name.toUpperCase()}`;
-      sub2.textContent = `SOL ${e.sol()} · ${e.d.settlements.length} SETTLEMENT${e.d.settlements.length === 1 ? '' : 'S'} · ${e.d.convoys.length} ON THE ROAD`;
+      sub.textContent = `${e.planet.name.toUpperCase()} · SOL ${e.sol()}`;
+      sub2.textContent = `${e.d.settlements.length} SETTLEMENT${e.d.settlements.length === 1 ? '' : 'S'} · ${e.d.convoys.length} ON THE ROAD`;
       const s = e.stats(); for (const [c, f] of ctrs) c.set(Math.round(f(s)));
     };
     tick();
@@ -522,9 +527,9 @@ function injectCSS() {
 .emp { position: fixed; inset: 0; z-index: 9350; box-sizing: border-box; padding: 12px 18px 16px; display: flex; flex-direction: column; gap: 10px; color: #e8e2c8;
   background: radial-gradient(ellipse at 50% 40%, rgba(16,20,24,.94), rgba(6,7,9,.98)); }
 body.emp-on .h7-root, body.emp-on .hud { visibility: hidden; }
-.emp-hd { display: flex; align-items: center; gap: 18px; flex: none; height: 92px; }
-.emp-tt { display: flex; flex-direction: column; gap: 2px; flex: none; width: 300px; }
-.emp-sub { color: #c8c0a0; white-space: nowrap; }
+.emp-hd { display: flex; align-items: center; gap: 18px; flex: none; min-height: 92px; }
+.emp-tt { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 2px; flex: none; width: 300px; box-sizing: border-box; padding: 34px 14px 10px; align-self: stretch; }
+.emp-sub { color: #c8c0a0; white-space: normal; line-height: 18px; }
 .emp-strip { flex: 1; min-width: 0; }
 .emp-strip .kp-body { display: flex; justify-content: space-between; gap: 6px; }
 .emp-chip { display: flex; align-items: center; gap: 8px; padding: 2px 4px; cursor: default; }
@@ -534,8 +539,9 @@ body.emp-on .h7-root, body.emp-on .hud { visibility: hidden; }
 .emp-chip-n { color: #fff0c0; line-height: 32px; height: 32px; overflow: hidden; }
 .emp-chip-u { color: #a8a890; white-space: nowrap; }
 .emp-chip-l { color: #d8a848; font-size: 16px; white-space: nowrap; }
-.emp-ics { display: flex; gap: 14px; align-items: flex-end; flex: none; }
-.emp-ics .k7-fi { width: 96px; }
+.emp-ics { display: flex; gap: 8px; align-items: center; flex: none; }
+.emp-ics .emp-kic { width: 22px; height: 22px; }
+.emp-esc .kp-kh { margin: 0; }
 .emp-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 350px minmax(0, 1fr) 452px; gap: 16px; }
 .emp-l, .emp-c, .emp-r { min-height: 0; display: flex; flex-direction: column; gap: 12px; }
 .emp-led { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -567,7 +573,7 @@ body.emp-on .h7-root, body.emp-on .hud { visibility: hidden; }
 .emp-bc .emp-bc-n { color: #f2ecd4; }
 .emp-bc.short .emp-bc-n { color: #ff9a7a; }
 .emp-bill { margin: 4px 0; }
-.emp-tabs { display: flex; gap: 6px; flex: none; }
+.emp-tabs { display: flex; flex-wrap: wrap; gap: 6px; flex: none; }
 .emp-tabb { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #6a6250 #101214; }
 .emp-tabp { flex: none; }
 .emp-tabb > .emp-tabp:only-child { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -610,16 +616,15 @@ body.emp-on .h7-root, body.emp-on .hud { visibility: hidden; }
    selection card's four columns were crushed): the chips keep icon + number (tooltips name them), the side columns
    narrow, the selection card stacks in two columns */
 @media (max-width: 1599px) {
-  .emp-tt { width: 236px; }
+  .emp-tt { width: 260px; }
   .emp-chip-l, .emp-chip-u { display: none; }
   .emp-chip { gap: 4px; padding: 2px 0; }
   .emp-chip .emp-chip-ic { width: 32px !important; height: 32px !important; }
-  .emp-ics { gap: 4px; }
-  .emp-ics .k7-fi { width: 84px; }
+  .emp-ics { gap: 6px; }
+  .emp-esc { display: none; }
   .emp-body { grid-template-columns: 300px minmax(0, 1fr) 380px; }
   .emp-sc { grid-template-columns: auto minmax(0, 1fr); }
 }
-@media (max-width: 1299px) { .emp-hd .emp-tt .k7-t48 { font-size: 32px; line-height: 34px; } }
 `;
   document.head.append(s);
 }

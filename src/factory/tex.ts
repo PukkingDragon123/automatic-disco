@@ -28,11 +28,11 @@ const H = (x: number, y: number, s = 0) => { let h = (x * 374761393 + y * 668265
 
 /** the library material behind each surface layer (HD 2), with an optional multiply tint */
 export const LAYER_MATS: Record<number, { name: string; tint?: number }> = {
-  [L.OLIVE]: { name: 'enamel_olive' }, [L.GUN]: { name: 'panel_anodised_grey' }, [L.STEEL]: { name: 'metal_machined' },
-  [L.HAZARD]: { name: 'q_hazard' }, [L.GRILLE]: { name: 'grate' }, [L.BRICK]: { name: 'p_brick_fire' }, [L.CONCRETE]: { name: 'concrete' },
-  [L.BELT]: { name: 'rubber_black' }, [L.COPPER]: { name: 'q_pipe_copper' }, [L.RUST]: { name: 'metal_rusty' }, [L.CREAM]: { name: 'enamel_cream' },
+  [L.OLIVE]: { name: 'enamel_olive' }, [L.GUN]: { name: 'metal_dark' }, [L.STEEL]: { name: 'metal_machined' },
+  [L.HAZARD]: { name: 'hv_haz' }, [L.GRILLE]: { name: 'v_grille' }, [L.BRICK]: { name: 'p_brick_fire' }, [L.CONCRETE]: { name: 'concrete' },
+  [L.BELT]: { name: 'ix_belt' }, [L.COPPER]: { name: 'metal_brushed', tint: 0xe09a6a }, [L.RUST]: { name: 'metal_rusty' }, [L.CREAM]: { name: 'enamel_cream' },
   [L.RED]: { name: 'enamel_red' }, [L.WOOD]: { name: 'wood_crate' }, [L.TREAD]: { name: 'deck_plate' }, [L.COAL]: { name: 'q_rock_dark' },
-  [L.CUORE]: { name: 'q_rock' }, [L.MOSS]: { name: 'ec_moss' }, [L.INK]: { name: 'rubber_seal', tint: 0x6a6a6a }, [L.BRASS]: { name: 'metal_brass' },
+  [L.CUORE]: { name: 'q_rock' }, [L.MOSS]: { name: 'ec_moss' }, [L.INK]: { name: 'rubber_black' }, [L.BRASS]: { name: 'hv_brass' },
 };
 /** a layer filled with whole repeats of a library material (wrapping), optionally tinted; alpha forced opaque */
 function libLayer(name: string, tint?: number): Pix {

@@ -54,9 +54,32 @@ const PROP_FOR: Partial<Record<Act, string>> = { coffee: 'mug', cook: 'ladle', r
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const h1 = (i: number, s = 0) => { const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };
 
+/** SHIP TYCOON v8: what the ship's management decides for the crew (sealed decks, posts, jobs); null = the old life */
+export interface CrewGate {
+  /** a deck they may walk into (sealed decks are not) */
+  canEnter(room: RoomId): boolean;
+  /** the spine corridor is passable (else nobody leaves the room they are in) */
+  corridor(): boolean;
+  /** the room they are posted to (they work there in their work blocks) */
+  post(id: CrewId): RoomId | null;
+  /** the sealed deck they are trapped in (they wait there) */
+  trapped(id: CrewId): RoomId | null;
+  /** a job: walk to a point and work there (repairs, salvage, alarms); key changes when the job does */
+  task(id: CrewId): { key: string; room: RoomId; p: THREE.Vector3; facing: number; act: Act } | null;
+  /** what a post's work looks like */
+  jobAct(room: RoomId): Act;
+  /** they reached the job's point */
+  arrived?(id: CrewId): void;
+  /** a click on a crew member (the tycoon selects them); return true to skip the old ID tag */
+  click?(id: CrewId): boolean;
+}
+/** the acts that are work (a posted crew member does them at the post) */
+const WORK: Set<Act> = new Set(['work', 'study', 'repair', 'tend', 'cook', 'treat', 'pilot', 'inventory', 'patrol']);
+interface Want { key: string; room: RoomId; act: Act; with?: CrewId; spot?: THREE.Vector3; facing?: number }
+
 interface Agent {
   id: CrewId; m: CrewModel; actor: Actor;
-  room: RoomId; block: Block | null; act: Act;
+  room: RoomId; block: Block | null; act: Act; wantKey: string; taskAt: string;
   path: THREE.Vector3[]; spot: string; spotP: THREE.Vector3; facing: number;
   posture: '' | 'sit' | 'lie'; floorY: number;
   actT: number; actName: string; actDur: number;
@@ -117,11 +140,64 @@ export class CrewLife {
     const proxy = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.85, 8), new THREE.MeshBasicMaterial({ visible: false }));
     proxy.position.y = 0.92; proxy.userData.crewId = id; m.rig.root.add(proxy);
     ag = {
-      id, m, actor, room: r.id, block: null, act: blk.act, path: [], spot: '', spotP: V(), facing: 0, posture: '', floorY: 0,
+      id, m, actor, room: r.id, block: null, act: blk.act, wantKey: '', taskAt: '', path: [], spot: '', spotP: V(), facing: 0, posture: '', floorY: 0,
       actT: 0, actName: '', actDur: 4, lineT: 8 + h1(CREW_IDS.indexOf(id), 3) * 25, bubble: null, bubT: 0, hold: 0, holdLook: null, proxy, travelT: 0,
     };
     this.agents.set(id, ag);
-    this.enter(ag, blk, true);
+    if (this.gate) this.go(ag, this.want(ag), true); else this.enter(ag, blk, true);
+  }
+  /** SHIP TYCOON v8: the management's say over the crew (sealed decks, posts, jobs); set it and they re-plan */
+  gate: CrewGate | null = null;
+  setGate(g: CrewGate | null) { this.gate = g; for (const ag of this.agents.values()) ag.wantKey = ''; }
+  /** where a crew member wants to be now: a job, a trapped deck, their post in a work block, else their routine,
+   *  kept to the decks they can reach */
+  private want(ag: Agent): Want {
+    const b = this.blockAt(ag.id, this.hour);
+    let room = ROOM_OF[b.room], act = b.act, key = `${b.from}|${b.room}|${b.act}`;
+    const G = this.gate; if (!G) return { key, room, act, with: b.with };
+    const tk = G.task(ag.id);
+    if (tk) return { key: 'task|' + tk.key, room: tk.room, act: tk.act, spot: tk.p, facing: tk.facing };
+    const tr = G.trapped(ag.id);
+    if (tr) return { key: 'trap|' + tr, room: tr, act: 'read' };
+    const post = G.post(ag.id);
+    if (post && WORK.has(act)) { room = post; act = G.jobAct(post); key = 'post|' + post + '|' + b.from; }
+    if (!G.canEnter(room) || (room !== ag.room && !G.corridor())) {
+      // somewhere they cannot reach: stay put (their post if they are in it), passing the time
+      const here = G.canEnter(ag.room) ? ag.room : post && G.canEnter(post) ? post : 'lab';
+      room = here; act = act === 'sleep' ? 'read' : WORK.has(act) ? (post === here ? G.jobAct(here) : 'read') : act === 'eat' || act === 'coffee' ? 'chat' : act;
+      key = 'stay|' + here + '|' + act + '|' + b.from;
+    }
+    return { key, room, act, with: b.with };
+  }
+  /** go after a want (walk there by the corridor, or appear there at once) */
+  private go(ag: Agent, w: Want, instant = false) {
+    ag.wantKey = w.key; ag.block = { from: 0, to: 24, room: 'lab', act: w.act, with: w.with };
+    ag.act = w.act; ag.taskAt = '';
+    const to = w.room;
+    const tgt = w.spot ? (this.release(ag), { name: 'task', p: w.spot.clone(), facing: w.facing ?? 0 }) : this.pick(ag, to, w.act);
+    ag.spot = tgt.name; ag.spotP.copy(tgt.p); ag.facing = tgt.facing;
+    this.stand(ag);
+    const trapped = w.key.startsWith('trap|');
+    if (instant || trapped && ag.room !== to || ag.room === to && ag.actor.x === 0 && ag.actor.z === 0) {
+      if (ag.room !== to) this.reparent(ag, to);
+      this.arrive(ag, true);
+      return;
+    }
+    const path: THREE.Vector3[] = [];
+    const inCorr = Math.abs(ag.actor.x) < 1.15;
+    if (ag.room !== to || inCorr || w.spot) {
+      const d0 = inCorr ? null : this.room(ag.room).spots.door?.pos, d1 = this.room(to).spots.door?.pos;
+      // a job in the corridor (at a sealed door): out of this room, along the spine, to the point
+      const toCorr = !!w.spot && Math.abs(w.spot.x) < 1.15;
+      if (ag.room !== to || toCorr || inCorr) {
+        if (d0) { path.push(d0.clone()); path.push(V(0, 0, d0.z)); }
+        if (toCorr) { path.push(V(0, 0, w.spot!.z)); }
+        else if (d1 && (ag.room !== to || inCorr)) { path.push(V(0, 0, d1.z)); path.push(d1.clone()); }
+      }
+    }
+    path.push(tgt.p.clone().setY(0));
+    ag.path = path; ag.travelT = 0;
+    this.nextLeg(ag);
   }
   /** the block of a member's routine at an hour */
   blockAt(id: CrewId, hour: number): Block {
@@ -219,6 +295,7 @@ export class CrewLife {
     ag.m.showProp(prop && ag.m.props[prop] ? prop : null, prop === 'mug' ? 'R' : undefined);
     if (ag.m.props.tablet && !prop) ag.m.showProp('tablet', 'L');
     ag.actT = 0; ag.actDur = 0;
+    if (ag.spot === 'task' && this.gate?.arrived && ag.taskAt !== ag.wantKey) { ag.taskAt = ag.wantKey; this.gate.arrived(ag.id); }
   }
 
   // ------------------------------------------------------------------ per frame
@@ -250,9 +327,9 @@ export class CrewLife {
       return;
     }
     // the moment of silence after a death: everyone at the plaque in the mess
-    if (this.silence > 0) { this.silenceTick(ag, dt); return; }
-    const blk = this.blockAt(ag.id, this.hour);
-    if (blk !== ag.block) { this.enter(ag, blk); return; }
+    if (this.silence > 0 && (!this.gate || this.gate.canEnter('mess') && this.gate.corridor())) { this.silenceTick(ag, dt); return; }
+    if (this.gate) { const w = this.want(ag); if (w.key !== ag.wantKey) { this.go(ag, w); return; } }
+    else { const blk = this.blockAt(ag.id, this.hour); if (blk !== ag.block) { this.enter(ag, blk); return; } }
     if (a.moving) return;
     if (ag.path.length) { this.nextLeg(ag); return; }
     // the act: pick an action every few seconds
@@ -263,7 +340,7 @@ export class CrewLife {
       const pick = list[Math.floor(h1(this.t * 3.7, CREW_IDS.indexOf(ag.id)) * list.length)] ?? '';
       ag.actName = pick; ag.actDur = 3 + h1(this.t, CREW_IDS.indexOf(ag.id) + 5) * 5;
       a.action = ag.posture === 'lie' ? '' : pick;
-      if (ag.act === 'patrol' && !ag.posture) {
+      if (ag.act === 'patrol' && !ag.posture && ag.spot !== 'task') {
         const nxt = this.pick(ag, ag.room, 'patrol'); ag.spot = nxt.name; ag.spotP.copy(nxt.p); ag.facing = nxt.facing;
         a.walkTo(nxt.p.x, nxt.p.z, 0.9);
       }
@@ -365,10 +442,11 @@ export class CrewLife {
     if (this.scripted || e.button !== 0 || document.body.classList.contains('cine-on')) return;
     const ag = this.pickAt(e); if (!ag) return;
     e.stopImmediatePropagation(); e.preventDefault();
+    if (this.gate?.click?.(ag.id)) { this.react(ag.id, false); return; }
     this.react(ag.id);
   }
   /** the reaction to a click: stop, turn to UNIT 07, a line and a gesture */
-  react(id: CrewId) {
+  react(id: CrewId, tag = true) {
     const ag = this.agents.get(id); if (!ag || ag.m.dead) return;
     const d = ag.m.def, st = crewState();
     const grief = Object.keys(st.dead).length > 0 && st.mood < 0.6 && h1(this.t, 1) < 0.5;
@@ -381,9 +459,8 @@ export class CrewLife {
       if (d.clickGesture === 'salute') ag.m.rig.playEmote('salute'); else ag.m.rig.gesture(d.clickGesture as never, d.clickGesture === 'point' ? { at: u } : {});
     }
     ag.m.rig.setExpression(grief ? 'sad' : d.id === 'kristiansen' ? 'neutral' : 'smile', 3);
-    this.tag?.c.remove();
-    const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;z-index:4;pointer-events:none;image-rendering:pixelated'; this.bubbleRoot.appendChild(c);
-    this.tag = { c, id, t: 0, boil: -1 };
+    this.tag?.c.remove(); this.tag = null;
+    if (tag) { const c = document.createElement('canvas'); c.style.cssText = 'position:fixed;z-index:4;pointer-events:none;image-rendering:pixelated'; this.bubbleRoot.appendChild(c); this.tag = { c, id, t: 0, boil: -1 }; }
     this.unit.lookAt(V(ag.actor.x, ag.actor.y + 1.55, ag.actor.z));
     if (this.unit.pos.distanceTo(V(ag.actor.x, 1.5, ag.actor.z)) > 3) this.unit.moveTo(V(ag.actor.x + 0.9, 1.55, ag.actor.z + 0.9), 3);
   }
@@ -425,7 +502,7 @@ export class CrewLife {
   model(id: CrewId) { return this.agents.get(id)?.m ?? null; }
   /** take a crew member out of the routine for a while (seconds; Infinity until resume) */
   hold(id: CrewId, sec = Infinity) { const ag = this.agents.get(id); if (ag) { ag.hold = sec; ag.path = []; } }
-  resume(id?: CrewId) { for (const ag of this.agents.values()) if (!id || ag.id === id) { ag.hold = 0; ag.block = null; } }
+  resume(id?: CrewId) { for (const ag of this.agents.values()) if (!id || ag.id === id) { ag.hold = 0; ag.block = null; ag.wantKey = ''; } }
   /** move an actor to a room at once (keeps routines off until resume) */
   put(id: CrewId, room: RoomId, x: number, z: number, yaw = 0, y = 0) {
     const ag = this.agents.get(id); if (!ag) return null;
