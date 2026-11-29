@@ -259,7 +259,8 @@ export class Looks {
       s.flick -= dt; if (s.flick < -2 - h1(SEC_IDS.indexOf(s.id), Math.floor(t)) * 5) s.flick = 0.25;
       const fl = s.flick > 0 ? (Math.sin(t * 60) > 0 ? 0.2 : 0) : 0;
       const th = 0.5 + 0.5 * Math.sin(t * 2.2 + SEC_IDS.indexOf(s.id));
-      s.sm.color.setRGB(0.006 + 0.03 * th * th, 0.007, 0.011);
+      // a near-black smoke, the faintest red throb (the screen's exposure lifts any hue in it a long way)
+      s.sm.color.setRGB(0.004 + 0.006 * th * th, 0.0045, 0.007);
       s.sm.opacity = (0.9 - fl) * s.k;
       s.lm.color.setRGB(Math.sin(t * 5 + SEC_IDS.indexOf(s.id)) > 0 ? 0.95 : 0.18, 0.08, 0.04);
       s.smoke.visible = s.k > 0.01;

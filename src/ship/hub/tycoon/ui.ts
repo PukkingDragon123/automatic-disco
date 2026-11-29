@@ -30,7 +30,7 @@ let UZ = 1;
 const ic = (name: string, css: number, state = '', cls = '') => { const c = hudIcon(name, Math.round(css * UZ), state, cls); c.style.width = c.style.height = css + 'px'; return c; };
 import { pkey, section, para, status, bindTip, hideTip, showTip, type PKey, type Status, type TipContent } from '../../../ui/kit/panel';
 import { installKitStyle } from '../../../ui/kit/style';
-import { setMxRes } from '../../../ui/kit/machine';
+import { setMxRes, mxRes } from '../../../ui/kit/machine';
 import { uiSfx } from '../../../ui/kit/sound';
 import { Counter, pop, shake, squash, floatUp, burst, tween, ease } from '../../../ui/kit/juice';
 import { P } from '../../../ui/kit/px';
@@ -61,6 +61,7 @@ export class TycoonUI {
   private pins = new Map<string, { el: HTMLElement; at: THREE.Vector3; bar: HTMLElement | null; f: Frame8 | null; key: string }>();
   private pinLayer: HTMLDivElement;
   sel: Sel = null;
+  private prevRes = 1;
   private buildOpen = false;
   private shown = false;
   private acc = 0; private t = 0;
@@ -70,6 +71,10 @@ export class TycoonUI {
   constructor(readonly hub: ShipHub, readonly ty: Tycoon, readonly looks: Looks) {
     installKitStyle(); installFrame8CSS(); css();
     UZ = Math.max(1, Math.min(2, Math.floor(Math.min(innerWidth / 1280, innerHeight / 720) * 4) / 4)); setFaceZoom(UZ);
+    // the kit draws keys and housings at the resolution set when they are made: set it before any are (and give the
+    // previous one back on the way out, like the other zoomed screens)
+    this.prevRes = mxRes();
+    setMxRes(Math.max(1, (devicePixelRatio || 1) * UZ));
     this.root = el('div', 'ty8', hub.chrome.root);
     this.pinLayer = el('div', 'ty8-pins', this.root);
     // ---- the top bar
@@ -180,7 +185,7 @@ export class TycoonUI {
   visible(on: boolean) {
     this.shown = on; this.hub.chrome.root.classList.toggle('ty8-vis', on);
     this.root.style.display = on ? '' : 'none';
-    if (!on) { hideTip(); this.hub.insets = { l: 0, r: 0, t: 0, b: 0 }; }
+    if (!on) { hideTip(); this.hub.insets = { l: 0, r: 0, t: 0, b: 0 }; setMxRes(this.prevRes); }
     else { this.layout(); for (const f of [this.barF, this.rosterF, this.deckF, this.objF, this.cardF]) f?.repaint(); }
   }
 
@@ -242,7 +247,7 @@ export class TycoonUI {
       else if (j) s.set(`${j.crew ? crew.member(j.crew).short : 'Crew'}: ${jobWord(j.kind, j.mod)} ${Math.round((j.t / j.dur) * 100)}%${j.arrived ? '' : ' (on the way)'}`, 'busy');
       else if (!st.on) s.set('Switched off: it draws nothing and makes nothing.', 'warn');
       else if (o?.why.length) s.set(o.why.join(', ') + '.', 'warn');
-      else s.set(d.role, 'ok');
+      else s.set(o && d.skill && !o.posts.length ? 'Online, nobody posted: automation alone (35%).' : 'Online.', 'ok');
     };
     paintS(); this.cardLive.push(paintS);
     void job; void al;
@@ -262,7 +267,6 @@ export class TycoonUI {
       }
     }
     // power and condition
-    b.append(section('SYSTEMS'));
     const pw = el('div', 'ty8-sys', b);
     el('span', 'k8-label', pw, 'POWER');
     const bars = el('span', 'ty8-bars', pw);
@@ -348,7 +352,7 @@ export class TycoonUI {
     }
     const acts = id === 'corridor' ? [] : this.hub.getActions(id as RoomId);
     if (acts.length) {
-      const fr = el('div', 'ty8-fns', b);
+      const fr = foot;
       for (const a of acts) {
         const why = a.disabled?.();
         const k = pkey(a.label, () => { if (a.disabled?.()) { uiSfx('error', 0.4); return; } a.run(); }, { h: 28, tone: a.primary ? 'yellow' : 'cream', lamp: a.primary ? 'green' : 'amber', sound: 'confirm' });
@@ -511,7 +515,9 @@ export class TycoonUI {
       if (!d.on) return;
       d.ghost.style.left = ev.clientX / this.z - 24 + 'px'; d.ghost.style.top = ev.clientY / this.z - 24 + 'px';
       // over a post in the card, or a room in the cutaway
-      const hit = document.elementFromPoint(ev.clientX, ev.clientY) as HTMLElement | null;
+      // the first thing under the pointer that matters: one of this UI's panels (a post takes the drop) or the 3D view
+      let hit: HTMLElement | null = null;
+      for (const e of document.elementsFromPoint(ev.clientX, ev.clientY) as HTMLElement[]) { if (e === this.hub.engine.canvas || e.closest?.('.ty8 .pe')) { hit = e; break; } }
       const post = hit?.closest<HTMLElement>('[data-post]')?.dataset.post as SecId | undefined;
       const room = post ?? (hit === this.hub.engine.canvas ? this.hub.roomAtScreen(ev.clientX, ev.clientY) : null);
       if (room !== d.over) { d.over = room ?? null; this.hub.hoverRoom(room && room !== 'corridor' ? room as RoomId : null); if (room) uiSfx('tick', 0.3); }
@@ -569,7 +575,7 @@ export class TycoonUI {
     this.shotT += dt;
     if (this.shot && this.sel?.k === 'sec' && this.shotT > 2) {
       this.shotT = 0;
-      try { roomShot(this.hub.engine.renderer, this.hub.scene, this.sel.id, this.shot, 336, 120, this.z); } catch (e) { console.warn('room shot', e); this.shot = null; }
+      try { roomShot(this.hub.engine.renderer, this.hub.scene, this.sel.id, this.shot, 336, 104, this.z); } catch (e) { console.warn('room shot', e); this.shot = null; }
     }
     this.paintPins();
   }
@@ -761,7 +767,7 @@ export class TycoonUI {
     const m = crew.member(c), sk = CREW_SKILLS[c];
     return { title: m.name, sub: m.job, rows: (Object.keys(sk.skills) as Skill[]).filter((k) => sk.skills[k] > 0).map((k) => [SKILL_NAME[k], `${sk.skills[k]} / 5`] as [string, string]), desc: sk.traits.map((t) => TRAIT[t].name).join(' · '), hint: [['DRAG', 'onto a room to post'], ['CLICK', 'their card']] };
   }
-  dispose() { for (const f of this.off) f(); for (const p of this.pins.values()) p.f?.dispose(); for (const f of [this.barF, this.rosterF, this.deckF, this.objF, this.cardF]) f?.dispose(); this.root.remove(); hideTip(); setMxRes(1); }
+  dispose() { for (const f of this.off) f(); for (const p of this.pins.values()) p.f?.dispose(); for (const f of [this.barF, this.rosterF, this.deckF, this.objF, this.cardF]) f?.dispose(); this.root.remove(); hideTip(); setMxRes(this.prevRes); }
   back(): boolean {
     if (this.buildOpen) { this.buildOpen = false; this.cardKey = ''; this.paintCard(); uiSfx('back', 0.4); return true; }
     if (this.sel && this.hub.mode !== 'room') { this.select(null); uiSfx('back', 0.4); return true; }
@@ -859,11 +865,11 @@ function css() {
 .ty8-x { position: absolute !important; right: 50px; top: 6px; }
 .ty8-ch { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin: 0 0 6px; }
 .ty8-cht { color: #ffe7a8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ty8-shot { position: relative; width: 336px; height: 120px; margin: 4px 0 8px 2px; overflow: hidden; background: #05070c; box-shadow: 0 0 0 2px #000, 0 0 0 4px #4a5056, 0 0 0 5px #121518, 2px 3px 0 5px rgba(0,0,0,.45); }
+.ty8-shot { position: relative; width: 336px; height: 104px; margin: 4px 0 8px 2px; overflow: hidden; background: #05070c; box-shadow: 0 0 0 2px #000, 0 0 0 4px #4a5056, 0 0 0 5px #121518, 2px 3px 0 5px rgba(0,0,0,.45); }
 .ty8-shot::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, rgba(200,230,255,.10) 0 22%, transparent 22% 100%); box-shadow: inset 0 0 18px rgba(0,0,0,.65); }
 .ty8-well { background: #07090b; box-shadow: inset 2px 2px 0 #000, inset -1px -1px 0 #3c444a, 0 0 0 1px #15191c; }
 .ty8-glass { background: #0e1216; box-shadow: 0 0 0 2px #000, 0 0 0 4px #4a5056, 0 0 0 5px #121518, inset 0 0 12px rgba(0,0,0,.7); }
-.ty8-shotc { width: 336px; height: 120px; }
+.ty8-shotc { width: 336px; height: 104px; }
 .ty8-shoto { position: absolute; left: 6px; right: 6px; top: 4px; display: flex; justify-content: space-between; align-items: center; }
 .ty8-shoto .k8-cap { color: #9fe0b0; }
 .ty8-lv { display: flex; gap: 3px; } .ty8-lv i { width: 10px; height: 6px; background: #2a2e30; box-shadow: 0 0 0 1px #050607; transform: skewX(-20deg); } .ty8-lv i.on { background: #ffc850; }
@@ -884,7 +890,7 @@ function css() {
 .ty8-bay { width: 46px; height: 46px; display: grid; place-items: center; cursor: pointer; }
 .ty8-bay.full { cursor: default; } .ty8-bay.busy canvas { opacity: .55; animation: k8-led .8s steps(2) infinite; }
 .ty8-bi { width: 34px; height: 34px; }
-.ty8-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 4px; }
+.ty8-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 8px 0 2px; }
 .ty8-fns { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 2px; }
 .ty8-cost { display: inline-flex; gap: 8px; align-items: center; }
 .ty8-cc { display: inline-flex; gap: 2px; align-items: center; } .ty8-cc canvas { width: 18px; height: 18px; } .ty8-cc.short .k8-val { color: var(--k8-bad); }

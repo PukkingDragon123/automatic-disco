@@ -148,7 +148,7 @@ export class CrewLife {
   }
   /** SHIP TYCOON v8: the management's say over the crew (sealed decks, posts, jobs); set it and they re-plan */
   gate: CrewGate | null = null;
-  setGate(g: CrewGate | null) { this.gate = g; for (const ag of this.agents.values()) ag.wantKey = ''; }
+  setGate(g: CrewGate | null) { this.gate = g; for (const ag of this.agents.values()) { ag.wantKey = ''; if (g) { ag.bubble?.dispose(); ag.bubble = null; } } }
   /** where a crew member wants to be now: a job, a trapped deck, their post in a work block, else their routine,
    *  kept to the decks they can reach */
   private want(ag: Agent): Want {
@@ -402,6 +402,8 @@ export class CrewLife {
     if (ag.bubble) {
       ag.bubT = Math.max(0, ag.bubT - dt);
       if (ag.bubT <= 0) ag.bubble.hide();
+      // a hidden balloon still takes clicks: drop it once it has faded on a managed ship
+      if (ag.bubT <= 0 && this.quiet()) { ag.bubble.dispose(); ag.bubble = null; return; }
       const hp = ag.m.rig.j.head.getWorldPosition(V()); hp.y += 0.32;
       const v = hp.clone().project(cam);
       const on = v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
