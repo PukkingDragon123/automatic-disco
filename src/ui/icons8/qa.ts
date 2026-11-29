@@ -1,6 +1,6 @@
 // ICONS v8 QA: /src/ui/icons8/qa.html?set=hud|ship|marks|research|all [&names=a,b] [&old=0] [&sizes=24,32,48,96] [&cols=n]
 // [&oldsz=48] each cell: the name, the OLD render (toon pixel-art, 48 css px) and the NEW studio render at each size (device px)
-import { iconBitmap, ICONS8_NAMES } from './index';
+import { iconBitmap, ICONS8_NAMES, IconLive, iconModel } from './index';
 import { legacyHudIconBitmap, MARK_NAMES, ICON3D_STATE } from '../hud7/icons3d';
 import { MORE_NAMES } from '../hud7/icons3dMore';
 
@@ -36,3 +36,10 @@ function step() {
 }
 requestAnimationFrame(step);
 void ICONS8_NAMES;
+// &live=name: a hovered IconLive turning (checks the live path), beside its still
+const live = P.get('live');
+if (live) {
+  const box = document.createElement('div'); box.style.cssText = 'position:fixed;right:10px;bottom:10px;display:flex;gap:10px;background:#141a18;padding:8px';
+  const a = new IconLive(() => iconModel(live)!, { w: 128, h: 116 }), b = new IconLive(() => iconModel(live)!, { w: 128, h: 116 });
+  box.append(a.cv, b.cv); document.body.append(box); setTimeout(() => b.hot(true), 500);
+}
