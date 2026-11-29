@@ -10,7 +10,7 @@ import type { SKind } from './models';
 import { spawnUnit, StubUnit, type Unit } from './units';
 import { Rand, clamp } from '../../core/rand';
 import { compass } from './brain';
-import { panel, el, ui, Btn, toast } from '../../ui/kit';
+import { toast } from '../../ui/kit';
 import { floatText } from '../../ui/floatText';
 import { sfx } from '../../audio/audio';
 import { Creature } from '../creature';
@@ -87,20 +87,26 @@ export class Expedition implements SOwner {
     const c = this.cost, res = g.run.res;
     const afford = res.ore >= c.ore && res.carbon >= c.carbon;
     g.storyBlock = true;
-    const p = this.dialog = panel('choice', ui(), 'dark');
-    el('div', 'hdr ch-title', p, 'A VOICE ON THE OPEN BAND');
-    el('div', 'small ch-sub', p, `"${this.site.name} expedition to the UNAA machine. We came for the ore, not for a war. Pay our way and we keep off your works."`);
-    el('div', 'small', p, `They ask ${c.ore} ore and ${c.carbon} carbon. You hold ${Math.floor(res.ore)} ore, ${Math.floor(res.carbon)} carbon.`);
-    el('div', 'small', p, `${this.units.length} rifles and engineers at their capsule.`);
-    const row = el('div', 'ch-row', p);
     const fin = (pay: boolean) => {
-      p.remove(); this.dialog = null; g.storyBlock = false;
+      this.dialog = null; g.storyBlock = false;
       if (pay && afford) { res.ore -= c.ore; res.carbon -= c.carbon; this.truce(); }
       else this.hostile();
     };
-    const pay = new Btn(row, { icon: 'min', label: 'PAY FOR A TRUCE', size: 'big', disabled: () => (afford ? false : 'Not enough in the hold'), tip: () => `<h4>Pay them off</h4>${c.ore} ore and ${c.carbon} carbon. They keep to their side and lift off in a few minutes.` }, () => fin(true));
-    new Btn(row, { icon: 'attack', label: 'SEND THEM PACKING', size: 'big', tip: () => '<h4>Refuse</h4>They pitch camp and go for your buildings and creatures. Kill most of the team or wreck their capsule to be rid of them.' }, () => fin(false));
-    pay.refresh();
+    const box = { remove() { /* replaced once the panel is up */ } } as { remove(): void };
+    this.dialog = box as unknown as HTMLElement;
+    void import('../../ui/hud7/pause').then((m) => {
+      const h = m.openChoice({
+        title: 'OPEN BAND', sub: `${this.site.name.toUpperCase()} EXPEDITION`,
+        lines: [`"${this.site.name} expedition to the UNAA machine. We came for the ore, not for a war. Pay our way and we keep off your works."`,
+          `They ask ${c.ore} ore and ${c.carbon} carbon. You hold ${Math.floor(res.ore)} ore, ${Math.floor(res.carbon)} carbon.`,
+          `${this.units.length} rifles and engineers at their capsule.`],
+        keys: [
+          { label: 'PAY FOR A TRUCE', tone: 'yellow', off: afford ? false : 'not enough in the hold', tip: `${c.ore} ore and ${c.carbon} carbon. They keep to their side and lift off in a few minutes.`, run: () => fin(true) },
+          { label: 'SEND THEM PACKING', tone: 'red', tip: 'They pitch camp and go for your buildings and creatures. Kill most of the team or wreck their capsule to be rid of them.', run: () => fin(false) },
+        ],
+      });
+      box.remove = () => h.close();
+    });
   }
   private truce() {
     const F = this.F;

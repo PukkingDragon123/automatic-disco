@@ -152,6 +152,12 @@ export class BuildMode {
     const d = this.detail.root.getBoundingClientRect(), c = this.catalog.root.getBoundingClientRect();
     if (this.detail.isOpen && d.width && x + w > d.left - 8) x = d.left - 8 - w;
     if (this.catalog.isOpen && c.width && x < c.right && y + h > c.top - 8) y = c.top - 8 - h;
+    // never under the view switch at the top: below it, or beside it when there is no room below
+    const v = this.vp.el.getBoundingClientRect();
+    if (v.width && x + w > v.left && x < v.right && y < v.bottom + 8) {
+      if (v.bottom + 8 + h <= (this.catalog.isOpen && c.width && x < c.right ? c.top - 8 : innerHeight - 8)) y = v.bottom + 8;
+      else x = v.left - 8 - w >= 8 ? v.left - 8 - w : v.right + 8;
+    }
     return [Math.max(8, x), Math.max(8, y)];
   }
 

@@ -172,7 +172,7 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 /* the ghost's panel and the selection's plate */
 .bp-cost .bp-card { width: 400px; }
 .bp-acts { flex-direction: column; align-items: center; gap: 4px; }
-.bp-acts .bp-acts-row { display: flex; gap: 12px; }
+.bp-acts .bp-acts-row { display: flex; gap: 20px; }
 .bp-acts .bp-card { width: 420px; }
 .bp-acts .bfi-t { font-size: 16px; }
 
@@ -213,7 +213,7 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bk-q { display: flex; align-items: center; gap: 6px; width: 300px; height: 30px; padding: 0 9px; box-sizing: border-box; flex: none; cursor: text; }
 .bk-q img { width: 24px; height: 24px; image-rendering: pixelated; opacity: .8; flex: none; }
 .bk-q input { flex: 1; min-width: 0; background: none; border: 0; outline: none; padding: 0; color: #f2ecd4; caret-color: #f2c862; }
-.bk-q input::placeholder { color: #6e746a; text-shadow: none; }
+.bk-q input::placeholder { color: #9aa294; opacity: 1; }
 .bk-q:focus-within > .kp-cv { filter: drop-shadow(0 0 3px rgba(242,200,98,.7)); }
 .bk-lbl { color: #d8a848; margin-left: 8px; }
 .bk-show, .bk-sort { display: flex; gap: 3px; }

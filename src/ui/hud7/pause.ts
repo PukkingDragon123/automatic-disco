@@ -96,3 +96,28 @@ export function openResult(o: { title: string; sub: string; lines: string[]; key
   document.body.append(veil, p.el);
   uiSfx('bong', 0.5);
 }
+
+/** a choice the game puts to you (a rival's demand, a story fork): a kit panel with the situation in words and one
+ *  push key per answer (a disabled one says why); returns a handle to close it from outside */
+export function openChoice(o: { title: string; sub: string; lines: string[]; keys: { label: string; tone?: 'yellow' | 'cream' | 'red' | 'blue'; tip?: string; off?: string | false; run(): void }[] }) {
+  installKitStyle(); css();
+  const veil = document.createElement('div'); veil.className = 'p7-veil';
+  const p: Panel = panel({ title: o.title, tone: 'gun', lamps: ['amber', 'red'], toggles: 2, hazard: true });
+  p.el.classList.add('p7-panel'); p.el.style.width = '560px';
+  p.section(o.sub);
+  for (const l of o.lines) p.text(l);
+  const keys = document.createElement('div'); keys.className = 'p7-keys'; keys.style.flexDirection = 'row'; keys.style.justifyContent = 'center'; keys.style.gap = '12px'; p.body.append(keys);
+  let done = false;
+  const close = () => { if (done) return; done = true; p.dispose(); veil.remove(); };
+  for (const k of o.keys) {
+    const b = pkey(k.label, () => { if (k.off) { uiSfx('error', 0.5); return; } close(); k.run(); }, { tone: k.tone ?? 'cream', lamp: k.off ? 'red' : 'green', sound: 'confirm', h: 34 });
+    if (k.off) b.setDisabled(true);
+    b.title = k.off ? `${k.tip ?? ''} (${k.off})`.trim() : (k.tip ?? '');
+    keys.append(b);
+  }
+  const why = o.keys.filter((k) => k.off).map((k) => `${k.label}: ${k.off}`);
+  if (why.length) p.status(why.join(' · '), 'warn');
+  document.body.append(veil, p.el);
+  uiSfx('bong', 0.5); uiSfx('glitch', 0.3);
+  return { close };
+}
