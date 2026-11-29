@@ -100,7 +100,7 @@ export class Looks {
     leaf.position.copy(d.p).setY((d.h - 0.04) / 2); leaf.userData.y0 = (d.h - 0.04) / 2; leaf.rotation.y = ry; leaf.castShadow = true; root.add(leaf);
     for (const s of [-1, 1]) { const e = new THREE.Mesh(bin.g(box(0.11, d.h - 0.1, 0.1)), this.haz); e.position.set(0, 0, s * (d.w / 2 - 0.08)); leaf.add(e); }
     const win = new THREE.Mesh(bin.g(box(0.115, 0.16, d.w * 0.5)), this.dark); win.position.y = d.h * 0.18; leaf.add(win);
-    const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3020).multiplyScalar(1.4) }); gbuf(lm, 32); bin.m(lm);
+    const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3020) }); gbuf(lm, 1); bin.m(lm);
     const lamp = new THREE.Mesh(bin.g(box(0.1, 0.1, 0.22)), lm); lamp.position.copy(d.p).addScaledVector(id === 'corridor' ? d.out.clone().negate() : d.out, 0.12).setY(Math.min(d.h + 0.12, WALL_H - 0.1)); lamp.rotation.y = ry; root.add(lamp);
     // hazard tape crossed over the doorway on the corridor side
     const tape: THREE.Mesh[] = [];
@@ -133,6 +133,7 @@ export class Looks {
       const corridorBlock = id === 'corridor' && sealed;
       s.goal = sealed ? 1 : 0;
       if (instant) { s.k = s.goal; this.applySeal(s); }
+      if (s.anim === 0) { s.lamp.visible = sealed; for (const t of s.tape) t.visible = sealed; }
       s.root.visible = sealed || s.k > 0.01 || s.anim > 0;
       s.debris.visible = sealed && !this.ty.sec(id).salvaged;
       void corridorBlock;
@@ -260,7 +261,7 @@ export class Looks {
       const th = 0.5 + 0.5 * Math.sin(t * 2.2 + SEC_IDS.indexOf(s.id));
       s.sm.color.setRGB(0.006 + 0.03 * th * th, 0.007, 0.011);
       s.sm.opacity = (0.9 - fl) * s.k;
-      s.lm.color.setRGB(Math.sin(t * 5 + SEC_IDS.indexOf(s.id)) > 0 ? 1.4 : 0.2, 0.08, 0.04);
+      s.lm.color.setRGB(Math.sin(t * 5 + SEC_IDS.indexOf(s.id)) > 0 ? 0.95 : 0.18, 0.08, 0.04);
       s.smoke.visible = s.k > 0.01;
       if (s.id !== 'corridor') this.lightK.set(s.id as RoomId, (1 - 0.94 * s.k) + fl * 0.6);
       // a spark spits from the shut door now and then

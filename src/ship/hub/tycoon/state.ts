@@ -274,7 +274,7 @@ export class Tycoon {
     const c = d.repair.cost;
     if (c.parts) lines.push({ k: 'parts', text: `${Math.floor(Math.min(this.s.res.parts, c.parts))} / ${c.parts} PARTS`, ok: this.s.res.parts >= c.parts });
     if (c.data) lines.push({ k: 'data', text: `${Math.floor(Math.min(this.s.res.data, c.data))} / ${c.data} DATA`, ok: this.s.res.data >= c.data });
-    if (d.repair.power) { const free = r.power.cap - r.power.draw; lines.push({ k: 'power', text: `${d.repair.power} FREE POWER BAR${d.repair.power > 1 ? 'S' : ''} (${Math.max(0, free)} FREE)`, ok: free >= d.repair.power }); }
+    if (d.repair.power) { const free = r.power.cap - r.power.draw; lines.push({ k: 'power', text: `${Math.max(0, Math.min(free, d.repair.power))} / ${d.repair.power} POWER BAR${d.repair.power > 1 ? 'S' : ''} FREE`, ok: free >= d.repair.power }); }
     const busy = this.jobsAt(id).some((j) => j.kind === 'repair');
     if (!st.open && !busy) lines.push({ k: 'crew', text: 'A CREW MEMBER TO WORK', ok: !!this.freeCrew('eng') });
     return { ok: !st.open && !busy && lines.every((l) => l.ok), lines };
