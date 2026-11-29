@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import type { PanelCtx, TitlePanel, PadBtn } from './title';
 import { VERSION } from './title';
-import { panel, pkey, section, para, kv, keyHint } from '../kit/panel';
+import { panel, section, para, kv, keyHint } from '../kit/panel';
+import { mkey } from './mkit';
 import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { portraitHD, stillHD, PlanetView } from './pview';
@@ -19,11 +20,11 @@ import CREDITS from '../../../CREDITS.md?raw';
 
 const div = (cls: string, parent?: HTMLElement | null, text?: string) => { const e = document.createElement('div'); e.className = cls; if (text !== undefined) e.textContent = text; parent?.append(e); return e; };
 const CSS = `
-.cx-cols { grid-template-columns: 230px minmax(0, 1fr); }
+.cx-cols { grid-template-columns: calc(230px * var(--fk, 1)) minmax(0, 1fr); }
 .cx-list { display: flex; flex-direction: column; gap: 2px; }
 .cx-e { padding: 5px 10px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.55); background: rgba(255,255,255,.02); }
 .cx-e .k7-t16 { color: #d8d2bc; }
-.cx-e .s.k7-t16 { color: #8a9490; display: block; white-space: normal; line-height: 16px; }
+.cx-e .s.k7-t16 { color: #8a9490; display: block; white-space: normal; line-height: calc(var(--f16, 16px) * 1.05); }
 .cx-e:hover { background: rgba(255,200,110,.06); }
 .cx-e.on { background: linear-gradient(90deg, rgba(255,176,72,.22), rgba(255,176,72,.03)); box-shadow: inset 3px 0 0 #ffb040, inset 0 0 0 1px rgba(0,0,0,.55); }
 .cx-e.on .k7-t16:first-child { color: #fff0c8; }
@@ -31,14 +32,14 @@ const CSS = `
 .cx-fig { position: relative; width: 220px; height: 220px; display: grid; place-items: center; overflow: hidden; background: radial-gradient(circle at 50% 42%, #1c2a36, #05070a 72%) !important; }
 .cx-fig canvas { display: block; position: relative; }
 .cx-fig .cap.k7-t16 { position: absolute; left: 8px; bottom: 6px; color: #ffd890; }
-.cx-crew { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 6px; margin-top: 6px; }
+.cx-crew { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(170px * var(--fk, 1)), 1fr)); gap: 6px; margin-top: 6px; }
 .cx-cm { display: grid; grid-template-columns: 48px 1fr; gap: 8px; align-items: center; }
 .cx-cm .ph { width: 48px; height: 48px; background: radial-gradient(circle at 40% 35%, #2a3440, #0c1014); box-shadow: inset 0 0 0 2px #07080b; }
-.cx-cm .k7-t16 { white-space: normal; line-height: 16px; }
+.cx-cm .k7-t16 { white-space: normal; line-height: calc(var(--f16, 16px) * 1.05); }
 .cx-cm .r.k7-t16 { color: #9aa294; }
 .cr-sec { margin-top: 4px; }
-.cr-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 90px; gap: 10px; padding: 2px 0; box-shadow: 0 1px 0 rgba(255,255,255,.03); }
-.cr-row .k7-t16 { white-space: normal; line-height: 17px; color: #ddd8c2; overflow-wrap: anywhere; }
+.cr-row { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) calc(90px * var(--fk, 1)); gap: 10px; padding: 2px 0; box-shadow: 0 1px 0 rgba(255,255,255,.03); }
+.cr-row .k7-t16 { white-space: normal; line-height: calc(var(--f16, 16px) * 1.08); color: #ddd8c2; overflow-wrap: anywhere; }
 .cr-row .a.k7-t16 { color: #9fd0d8; } .cr-row .l.k7-t16 { color: #b8e0a0; text-align: right; }
 `;
 let styled = false;
@@ -91,8 +92,8 @@ export function codexPanel(ctx: PanelCtx): TitlePanel {
   const P = tpanel({ title: 'CODEX & CREDITS', tone: 'gun', serial: 'ARCHIVE' });
   P.el.style.flex = '1';
   const tabs = div('tt-tabs', P.body);
-  const tCodex = pkey('CODEX', () => show('codex'), { tone: 'cream', lamp: 'green', w: 120, h: 34, sound: 'tab' });
-  const tCred = pkey('CREDITS', () => show('credits'), { tone: 'cream', lamp: 'green', w: 120, h: 34, sound: 'tab' });
+  const tCodex = mkey('CODEX', () => show('codex'), { tone: 'cream', lamp: 'green', w: 120, h: 34, sound: 'tab' });
+  const tCred = mkey('CREDITS', () => show('credits'), { tone: 'cream', lamp: 'green', w: 120, h: 34, sound: 'tab' });
   tabs.append(tCodex, tCred); const th = div('tt-tabhint', tabs); th.append(keyHint('LB / RB', 'tab'));
   const body = div('tt-col', P.body); body.style.flex = '1'; body.style.minHeight = '0';
   const views: { dispose(): void }[] = [];

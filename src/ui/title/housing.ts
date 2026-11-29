@@ -7,14 +7,16 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { stage, pbr, PBR, envMap } from './stage3d';
-import { DPR } from './pview';
+import { pbr, PBR, flatShot } from './stage3d';
+import { onUiZoom, uiFont } from './pview';
 import { section, para, kv, status, type Panel, type TextOpts, type KvOpts, type StatusKind } from '../kit/panel';
 
 export interface TOpts { title?: string; serial?: string; head?: number; foot?: number; side?: number; tone?: 'gun' | 'dark' | 'steel'; cls?: string; lamps?: boolean; hazard?: boolean }
 const TONE = { gun: 0x4a535c, dark: 0x2e343a, steel: 0x7a828a };
-const cache = new Map<string, HTMLCanvasElement>();
 
+/** the brass nameplate's width for a title (Alagard caps run about 12 css px a letter at 16 px; more when the title's
+ *  text draws bigger to stay crisp, uiFont) */
+const plateW = (w: number, t: string) => Math.round(Math.min(w * 0.6, t.length * 12 * uiFont().k + 36));
 function build(w: number, h: number, o: TOpts): THREE.Group {
   const g = new THREE.Group();
   const head = o.head ?? (o.title ? 40 : 14), foot = o.foot ?? 16, side = o.side ?? 12, D = 16;
@@ -43,7 +45,7 @@ function build(w: number, h: number, o: TOpts): THREE.Group {
     // vent slots on the hood, right of the middle
     if (w > 360) { const vs: THREE.BufferGeometry[] = []; const n = Math.min(10, Math.floor(w / 90)); for (let i = 0; i < n; i++) { const b = new THREE.BoxGeometry(3.2, Math.max(8, head - 22), 2); b.translate(w * 0.58 + i * 8, -(head / 2 - 3), 0.6); vs.push(b); } g.add(new THREE.Mesh(mergeGeometries(vs), pbr({ color: 0x050607, metal: 0.2, rough: 0.9, env: 0.1 }))); }
     // the nameplate
-    if (o.title) { const pw = Math.min(w * 0.6, o.title.length * 12 + 36); at(new THREE.Mesh(rb(pw, 24, 4, 3), PBR.brass(1)), r + 14 + pw / 2, head / 2 - 2, 1.5); }
+    if (o.title) { const pw = plateW(w, o.title); at(new THREE.Mesh(rb(pw, 24, 4, 3), PBR.brass(1)), r + 14 + pw / 2, head / 2 - 2, 1.5); }
   }
   // bolts in the corners and rivet rows along the hood and the foot
   const bolts: THREE.BufferGeometry[] = [], rivets: THREE.BufferGeometry[] = [];
@@ -63,31 +65,7 @@ function build(w: number, h: number, o: TOpts): THREE.Group {
 }
 
 /** render a housing of w x h css px (pad around it for the bevel and shadow) into a canvas at the device ratio */
-function shootHousing(w: number, h: number, o: TOpts, pad: number): HTMLCanvasElement | null {
-  const k = DPR(), key = `${w}x${h}|${k}|` + JSON.stringify(o);
-  const hit = cache.get(key); if (hit) return hit;
-  const r = stage(); if (!r) return null;
-  const W = Math.round((w + pad * 2) * k), H = Math.round((h + pad * 2) * k);
-  const scene = new THREE.Scene(); scene.environment = envMap();
-  const key1 = new THREE.DirectionalLight(0xfff0dc, 2.2); key1.position.set(-0.5, 0.8, 1); scene.add(key1);
-  const rim = new THREE.DirectionalLight(0x9ac0ff, 1.2); rim.position.set(0.7, -0.4, 0.6); scene.add(rim);
-  scene.add(new THREE.HemisphereLight(0xb0c0d8, 0x30281c, 0.5));
-  scene.add(build(w, h, o));
-  const cam = new THREE.OrthographicCamera(-pad, w + pad, pad, -(h + pad), -500, 500);
-  // a hair of obliquity so the bevels and lips catch the light like the console's; the camera sits on its own
-  // view axis through the origin so the housing's face plane stays registered with the DOM box (no 8-10 px drift)
-  cam.rotation.set(0.04, -0.05, 0); cam.position.set(0, 0, 200).applyEuler(cam.rotation);
-  cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-  const c = r.domElement;
-  if (c.width < W || c.height < H) r.setSize(Math.max(c.width, W), Math.max(c.height, H), false);
-  r.setViewport(0, 0, W, H); r.setScissor(0, 0, W, H); r.setScissorTest(true); r.setClearColor(0x000000, 0); r.clear();
-  r.render(scene, cam); r.setScissorTest(false);
-  const out = document.createElement('canvas'); out.width = W; out.height = H;
-  out.getContext('2d')!.drawImage(c, 0, c.height - H, W, H, 0, 0, W, H);
-  scene.traverse((m) => { const me = m as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
-  cache.set(key, out); if (cache.size > 40) cache.delete(cache.keys().next().value as string);
-  return out;
-}
+const shootHousing = (w: number, h: number, o: TOpts, pad: number) => flatShot('housing|' + JSON.stringify(o), w, h, pad, () => build(w, h, o));
 
 let css = false;
 function installCss() {
@@ -121,16 +99,20 @@ export function tpanel(o: TOpts = {}): Panel {
     cv.width = img.width; cv.height = img.height; cv.getContext('2d')!.drawImage(img, 0, 0);
     cv.style.left = -pad + 'px'; cv.style.top = -pad + 'px'; cv.style.width = w + pad * 2 + 'px'; cv.style.height = h + pad * 2 + 'px';
     const r = Math.min(14, Math.min(w, h) * 0.08);
-    tl.textContent = title; tl.style.left = r + 14 + 18 + 'px'; tl.style.top = Math.round(head / 2 - 2 - 9) + 'px';
-    sr.textContent = o.serial ?? ''; sr.style.left = r + 14 + Math.min(w * 0.6, title.length * 12 + 36) + 14 + 'px'; sr.style.top = Math.round(head / 2 - 2 - 9) + 'px';
+    // the title centred on the plate, whatever size the text draws at
+    const pw = plateW(w, title), mid = head / 2 - 2;
+    tl.textContent = title; tl.style.left = r + 14 + 'px'; tl.style.width = pw + 'px'; tl.style.textAlign = 'center'; tl.style.top = `calc(${mid}px - var(--l16, 18px) / 2)`;
+    sr.textContent = o.serial ?? ''; sr.style.left = r + 14 + pw + 14 + 'px'; sr.style.top = `calc(${mid}px - var(--l16, 18px) / 2)`;
   };
   let raf = 0;
   const ro = new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => paint()); }); ro.observe(el);
+  // another UI step: the same css size at a new resolution (and the nameplate fits the new text size)
+  const unzoom = onUiZoom(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => paint(true)); });
   requestAnimationFrame(() => paint());
   const api: Panel = {
     el: el as HTMLDivElement, body, frame: null,
     lamp: () => {}, setTitle: (t) => { if (t !== title) { title = t; paint(true); } }, repaint: () => paint(true),
-    dispose: () => { ro.disconnect(); el.remove(); },
+    dispose: () => { ro.disconnect(); unzoom(); el.remove(); },
     section: (t: string, r?: string) => { const e = section(t, r); body.append(e); return e; },
     text: (t: string, oo?: TextOpts) => { const e = para(t, oo); body.append(e); return e; },
     kv: (k: string, v: string | number, oo?: KvOpts) => { const e = kv(k, v, oo); body.append(e.el); return e; },

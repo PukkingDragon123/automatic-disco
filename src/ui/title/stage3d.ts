@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { matPixels, matInfo } from '../../gfx/mat';
 import { onFrame } from '../kit/juice';
-import { DPR } from './pview';
+import { DPR, onUiZoom } from './pview';
 
 let R: THREE.WebGLRenderer | null = null, ENV: THREE.Texture | null = null, dead = false;
 export function stage(): THREE.WebGLRenderer | null {
@@ -84,7 +84,7 @@ export class LiveView {
   readonly g: CanvasRenderingContext2D;
   /** set true while something moves (else the last frame stays) */
   live = true;
-  private stop: () => void; private dead = false; private acc = 0; private seen = 0; private vis = true;
+  private stop: () => void; private unzoom: () => void; private dead = false; private acc = 0; private seen = 0; private vis = true;
   t = 0;
   onUpdate: ((dt: number, t: number) => void) | null = null;
   constructor(readonly w: number, readonly h: number, o: { fov?: number; fps?: number } = {}) {
@@ -94,6 +94,8 @@ export class LiveView {
     this.g = this.cv.getContext('2d')!;
     this.cam = new THREE.PerspectiveCamera(o.fov ?? 24, w / h, 0.05, 200);
     const fps = o.fps ?? 30;
+    // a resize to another UI step (or another screen) redraws at the new resolution, same css size
+    this.unzoom = onUiZoom(() => this.resize());
     this.stop = onFrame((dt) => {
       if (this.dead) return false;
       this.t += dt;
@@ -105,6 +107,12 @@ export class LiveView {
       this.draw();
       return true;
     });
+  }
+  /** repaint at the current drawing resolution (DPR x UI zoom), keeping the css size */
+  resize() {
+    const d = DPR(), W = Math.round(this.w * d), H = Math.round(this.h * d);
+    if (W === this.cv.width && H === this.cv.height) return;
+    this.cv.width = W; this.cv.height = H; this.draw();
   }
   draw() {
     const r = stage(); if (!r) return;
@@ -118,8 +126,43 @@ export class LiveView {
     this.g.drawImage(c, 0, c.height - H, W, H, 0, 0, W, H);
   }
   dispose() {
-    this.dead = true; this.stop();
+    this.dead = true; this.stop(); this.unzoom();
     this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry?.dispose(); });
     this.cv.remove();
   }
+}
+
+// ------------------------------------------------------------------ flat parts: panels, keys, sliders
+const shots = new Map<string, HTMLCanvasElement>();
+/** a flat UI part modelled in css px (x right, y down, its face plane at z 0) rendered once at the drawing
+ *  resolution (DPR) with `pad` css px around it for bevels and shadow; `frames` renders stack vertically, `setFrame(i)`
+ *  changes the scene between them (a key's idle / hot / down / on / off). Cached by key and resolution. */
+export function flatShot(key: string, w: number, h: number, pad: number, build: () => THREE.Group, o: { frames?: number; setFrame?: (i: number) => void } = {}): HTMLCanvasElement | null {
+  const k = DPR(), ck = `${key}|${w}x${h}|${pad}|${k}`;
+  const hit = shots.get(ck); if (hit) return hit;
+  const r = stage(); if (!r) return null;
+  const W = Math.round((w + pad * 2) * k), H = Math.round((h + pad * 2) * k), F = o.frames ?? 1;
+  const scene = new THREE.Scene(); scene.environment = envMap();
+  const key1 = new THREE.DirectionalLight(0xfff0dc, 2.2); key1.position.set(-0.5, 0.8, 1); scene.add(key1);
+  const rim = new THREE.DirectionalLight(0x9ac0ff, 1.2); rim.position.set(0.7, -0.4, 0.6); scene.add(rim);
+  scene.add(new THREE.HemisphereLight(0xb0c0d8, 0x30281c, 0.5));
+  scene.add(build());
+  const cam = new THREE.OrthographicCamera(-pad, w + pad, pad, -(h + pad), -500, 500);
+  // a hair of obliquity so bevels and lips catch the light; the camera sits on its own view axis through the origin
+  // so the face plane stays registered with the DOM box
+  cam.rotation.set(0.04, -0.05, 0); cam.position.set(0, 0, 200).applyEuler(cam.rotation);
+  cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+  const c = r.domElement;
+  if (c.width < W || c.height < H) r.setSize(Math.max(c.width, W), Math.max(c.height, H), false);
+  const out = document.createElement('canvas'); out.width = W; out.height = H * F;
+  const g = out.getContext('2d')!;
+  for (let f = 0; f < F; f++) {
+    o.setFrame?.(f);
+    r.setViewport(0, 0, W, H); r.setScissor(0, 0, W, H); r.setScissorTest(true); r.setClearColor(0x000000, 0); r.clear();
+    r.render(scene, cam); r.setScissorTest(false);
+    g.drawImage(c, 0, c.height - H, W, H, 0, f * H, W, H);
+  }
+  scene.traverse((m) => { const me = m as THREE.Mesh; if (me.isMesh) me.geometry.dispose(); });
+  shots.set(ck, out); if (shots.size > 90) shots.delete(shots.keys().next().value as string);
+  return out;
 }

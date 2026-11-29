@@ -9,10 +9,28 @@ import { buildCrewModel } from '../../ship/crew/model';
 import type { CrewId } from '../../ship/crew/roster';
 import { onFrame } from '../kit/juice';
 
-let uiZoom = 1;
-/** the title's CSS zoom (its canvases paint at device ratio x zoom, so they stay sharp at 2x UI) */
-export function setUiZoom(z: number) { uiZoom = Math.max(1, z); }
+let uiZoom = 1, lastDpr = 0;
+const zoomFns = new Set<() => void>();
+/** the title's CSS zoom (its canvases paint at device ratio x zoom, so they stay sharp at 2x UI); when the drawing
+ *  resolution changes (a resize to another step, a move to another screen) every subscriber repaints */
+export function setUiZoom(z: number) {
+  uiZoom = Math.max(1, z);
+  const d = DPR(); if (lastDpr && d !== lastDpr) zoomFns.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
+  lastDpr = d;
+}
 export const DPR = () => Math.max(1, Math.min(4, (devicePixelRatio || 1) * uiZoom));
+/** call fn whenever the title's drawing resolution changes; returns the unsubscribe */
+export function onUiZoom(fn: () => void): () => void { zoomFns.add(fn); return () => zoomFns.delete(fn); }
+/** Alagard is a pixel face on a 16 px grid: it is crisp only at whole multiples of 16 device px. The title's text
+ *  sizes, in css px under its zoom, snapped to those: 16 px text takes the nearest multiple (1.5x UI: 32 device px,
+ *  21.33 css), 32 px text the one at or under (1.5x: 48 device px, 32 css); `k` is how much bigger the small text
+ *  draws than its 16 css px (layouts that hold text widen by it) */
+export function uiFont(z = uiZoom) {
+  const s = Math.max(1, (devicePixelRatio || 1) * Math.max(1, z));
+  const m16 = Math.max(1, Math.round(s)), m32 = Math.max(1, Math.floor(2 * s + 1e-6));
+  const f16 = (16 * m16) / s, f32 = (16 * m32) / s;
+  return { f16, l16: (16 * m16 + 2 * m16) / s, p16: m16 / s, f32, l32: (16 * m32 + m32) / s, p32: m32 / s, k: f16 / 16 };
+}
 
 export class PlanetView {
   readonly cv: HTMLCanvasElement;
@@ -20,7 +38,7 @@ export class PlanetView {
   private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(34, 1, 0.1, 50);
   private p: PlanetHD | null = null; private world: Planet | null = null;
   private want = new THREE.Quaternion(); private turning = false; private yaw = 0;
-  private stop: () => void; private dead = false; private t = 0;
+  private stop: () => void; private unzoom: () => void; private dead = false; private t = 0;
   private stars: THREE.Points;
   constructor(readonly w: number, readonly h: number) {
     const cv = this.cv = document.createElement('canvas');
@@ -38,6 +56,10 @@ export class PlanetView {
     this.stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0x9aa8c0, size: 1.4 * d, sizeAttenuation: false }));
     this.scene.add(this.stars);
     this.stop = onFrame((dt) => { this.frame(dt); return !this.dead; });
+    this.unzoom = onUiZoom(() => {
+      const k = DPR(); cv.width = Math.round(w * k); cv.height = Math.round(h * k); this.r?.setSize(cv.width, cv.height, false);
+      (this.stars.material as THREE.PointsMaterial).size = 1.4 * k;
+    });
   }
   /** QA: the baked maps of the world on show, drawn into a canvas on the page (window.__pview.dump()) */
   dump() {
@@ -79,7 +101,7 @@ export class PlanetView {
     this.r.render(this.scene, this.cam);
   }
   dispose() {
-    this.dead = true; this.stop();
+    this.dead = true; this.stop(); this.unzoom();
     this.p?.dispose(); this.stars.geometry.dispose(); (this.stars.material as THREE.Material).dispose();
     this.r?.dispose(); this.r?.forceContextLoss?.(); this.r = null;
   }

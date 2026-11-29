@@ -4,6 +4,14 @@ export const TITLE_CSS = /* css */`
 .tt { position: fixed; inset: 0; z-index: 3; pointer-events: none; color: #e8e2c8; font-family: 'Alagard', monospace; }
 .tt > * { pointer-events: auto; }
 .tt .tt-scrim, .tt .tt-grain { pointer-events: none; }
+/* Alagard snapped to whole multiples of its 16 px grid on the device (title.zoom sets the sizes; 1.5x UI: the small
+   text draws at 32 device px, the large at 48), the ink outline in whole device px */
+.tt .k7-t16 { font-size: var(--f16, 16px); line-height: var(--l16, 18px); text-shadow: var(--ts16); }
+.tt .k7-t32 { font-size: var(--f32, 32px); line-height: var(--l32, 34px); text-shadow: var(--ts32); }
+/* key hints: little machined keycaps (dark anodised, a lit top edge) like the panels' keys */
+.tt .kp-kh b.k7-t16 { color: #efe6cc; text-shadow: var(--ts16); padding: 0 calc(6px * var(--fk, 1)); background: linear-gradient(180deg, #6a737c 0%, #434b53 18%, #343b42 70%, #2a3036 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.38), inset 0 -2px 0 rgba(0,0,0,.45), inset 1px 0 0 rgba(255,255,255,.12), 0 0 0 1px #0a0b0c, 0 2px 0 1px #07080a, 0 3px 4px rgba(0,0,0,.4); border-radius: 2px; }
+.tt .kp-kh span.k7-t16 { color: #b8bcae; }
 .tt-scrim { position: absolute; inset: 0;
   background: linear-gradient(90deg, rgba(1,2,5,.86) 0%, rgba(1,2,5,.62) 22%, rgba(1,2,5,.18) 44%, rgba(1,2,5,0) 58%),
               linear-gradient(0deg, rgba(1,2,5,.65) 0%, rgba(1,2,5,0) 18%),
@@ -88,7 +96,7 @@ export const TITLE_CSS = /* css */`
 .tt-crow { display: flex; justify-content: flex-end; gap: 14px; margin-top: 12px; }
 /* a well for pictures and fields: a sunk recess */
 .tt-well { background: #05070a; box-shadow: inset 0 0 0 2px #07080b, inset 0 2px 0 3px #161a1e, 0 1px 0 rgba(255,255,255,.08); }
-.tt-input { font-family: 'Alagard', monospace; font-size: 32px; line-height: 34px; height: 40px; padding: 0 12px; color: #ffe8a8; background: #05070a; border: 0; outline: 0; letter-spacing: 3px; text-transform: uppercase; box-shadow: inset 0 0 0 2px #07080b, inset 0 3px 0 3px #14181c, 0 1px 0 rgba(255,255,255,.1); text-shadow: 0 0 8px rgba(255,200,90,.45); caret-color: #ffc860; -webkit-font-smoothing: none; }
+.tt-input { font-family: 'Alagard', monospace; font-size: var(--f32, 32px); line-height: var(--l32, 34px); height: calc(var(--l32, 34px) + 6px); padding: 0 12px; color: #ffe8a8; background: #05070a; border: 0; outline: 0; letter-spacing: 3px; text-transform: uppercase; box-shadow: inset 0 0 0 2px #07080b, inset 0 3px 0 3px #14181c, 0 1px 0 rgba(255,255,255,.1); text-shadow: 0 0 8px rgba(255,200,90,.45); caret-color: #ffc860; -webkit-font-smoothing: none; }
 .tt-input::placeholder { color: #5a5444; }
 .tt-input:focus { box-shadow: inset 0 0 0 2px #07080b, inset 0 3px 0 3px #14181c, 0 0 0 2px #c89a40, 0 0 14px rgba(255,180,70,.35); }
 `;

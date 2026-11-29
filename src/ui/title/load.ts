@@ -4,7 +4,8 @@
 // everything known about it; LOAD puts it back as the live save and goes; DELETE asks first.
 import type { PanelCtx, TitlePanel, PadBtn } from './title';
 import { DIFF_NAME } from './title';
-import { panel, pkey, section, para, kv, status, keyHint, type Panel } from '../kit/panel';
+import { panel, section, para, kv, status, keyHint, type Panel } from '../kit/panel';
+import { mkey } from './mkit';
 import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { pop } from '../kit/juice';
@@ -14,7 +15,7 @@ import { planetStill } from './pview';
 
 const div = (cls: string, parent?: HTMLElement | null, text?: string) => { const e = document.createElement('div'); e.className = cls; if (text !== undefined) e.textContent = text; parent?.append(e); return e; };
 const CSS = `
-.ld-cols { grid-template-columns: minmax(0, 1fr) 380px; }
+.ld-cols { grid-template-columns: minmax(0, 1fr) calc(380px * var(--fk, 1)); }
 .ld-list { display: flex; flex-direction: column; gap: 8px; padding: 4px 2px 8px; }
 .ld-card { cursor: pointer; transition: transform .18s cubic-bezier(.3,1.5,.5,1); }
 .ld-card:hover { transform: translateX(4px); }
@@ -57,7 +58,7 @@ export function loadPanel(ctx: PanelCtx): TitlePanel {
   if (!slots.length) {
     const e = div('ld-empty', body);
     e.append(para('No expeditions filed yet.'));
-    const k = pkey('NEW EXPEDITION', () => ctx.title.open('new'), { tone: 'yellow', lamp: 'green', w: 200, h: 40 }); e.append(k);
+    const k = mkey('NEW EXPEDITION', () => ctx.title.open('new'), { tone: 'yellow', lamp: 'green', w: 200, h: 40 }); e.append(k);
     return { el: P.el, dispose() { P.dispose(); } };
   }
   const cols = div('tt-cols ld-cols', body);
@@ -68,8 +69,8 @@ export function loadPanel(ctx: PanelCtx): TitlePanel {
   const big = div('ld-big tt-well', right);
   const dt = div('', right);
   const keys = div('ld-keys', right);
-  const bLoad = pkey('LOAD', () => load(), { tone: 'yellow', lamp: 'green', w: 170, h: 42, sound: 'confirm' });
-  const bDel = pkey('DELETE', () => del(), { tone: 'red', lamp: false, w: 130, h: 42 });
+  const bLoad = mkey('LOAD', () => load(), { tone: 'yellow', lamp: 'green', w: 170, h: 42, sound: 'confirm' });
+  const bDel = mkey('DELETE', () => del(), { tone: 'red', lamp: false, w: 130, h: 42 });
   keys.append(bLoad, bDel);
   const st = status('', 'info'); right.append(st.el);
   const paintDetail = () => {

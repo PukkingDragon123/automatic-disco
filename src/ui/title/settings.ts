@@ -6,7 +6,8 @@
 //   CONTROLS  the keys the game listens for, by mode
 //   GAMEPLAY  pause on focus loss, tooltip detail, autosave interval
 import type { PanelCtx, TitlePanel, PadBtn } from './title';
-import { panel, pkey, section, status, keyHint, meter, bindTip, type PKey } from '../kit/panel';
+import { panel, section, status, keyHint, bindTip, type PKey } from '../kit/panel';
+import { mkey, mslider, mkeyText } from './mkit';
 import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { settings, setSettings, resetSettings, onSettings, qualityProfile, MOTION_BLUR_LEVELS, type Settings, type Quality } from '../../settings';
@@ -18,19 +19,17 @@ import { KEY_SLOTS, RESERVED, bindingOf, bind, resetKeys, anyRebound, keyName } 
 const div = (cls: string, parent?: HTMLElement | null, text?: string) => { const e = document.createElement('div'); e.className = cls; if (text !== undefined) e.textContent = text; parent?.append(e); return e; };
 const CSS = `
 .st-body { flex: 1; min-height: 0; }
-.st-row { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 4px 16px; padding: 7px 4px 8px; box-shadow: 0 2px 0 -1px #060708, 0 3px 0 -1px rgba(150,160,150,.12); align-items: center; }
+.st-row { display: grid; grid-template-columns: calc(210px * var(--fk, 1)) minmax(0, 1fr); gap: 4px 16px; padding: 7px 4px 8px; box-shadow: 0 2px 0 -1px #060708, 0 3px 0 -1px rgba(150,160,150,.12); align-items: center; }
 .st-l.k7-t16 { color: #f2c862; letter-spacing: .04em; }
 .st-c { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .st-v.k7-t16 { color: #9fd0d8; margin-left: 8px; }
-.st-d.k7-t16 { grid-column: 2; color: #9aa294; white-space: normal; line-height: 18px; }
+.st-d.k7-t16 { grid-column: 2; color: #9aa294; white-space: normal; line-height: var(--l16, 18px); }
 .st-sl { display: inline-flex; cursor: ew-resize; padding: 2px; }
-.st-sl .kmeter { grid-template-columns: 0 auto 56px; gap: 10px; }
-.st-sl .kmeter-l { display: none; }
-.st-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 4px 24px; }
-.st-k { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 8px; padding: 3px 0; }
+.st-keys { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(300px * var(--fk, 1)), 1fr)); gap: 4px 24px; }
+.st-k { display: grid; grid-template-columns: calc(150px * var(--fk, 1)) 1fr; align-items: center; gap: 8px; padding: 3px 0; }
 .st-k .kp-kh { margin: 0; justify-self: start; }
 .st-k .a.k7-t16 { color: #ddd8c2; white-space: normal; }
-.st-k.st-bind { grid-template-columns: 104px 1fr; padding: 2px 4px; }
+.st-k.st-bind { grid-template-columns: calc(104px * var(--fk, 1)) 1fr; padding: 2px 4px; }
 .st-k.st-bind.on { background: linear-gradient(90deg, rgba(255,176,72,.22), rgba(255,176,72,0)); }
 .st-dft.k7-t16 { color: #8a9490; }
 `;
@@ -49,7 +48,7 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
   P.el.style.flex = '1';
   let tab: Tab = 'display';
   const tabs = div('tt-tabs', P.body);
-  const tkeys = TABS.map(([id, name]) => { const k = pkey(name, () => show(id), { tone: 'cream', lamp: 'green', w: 128, h: 34, sound: 'tab' }); tabs.append(k); return k; });
+  const tkeys = TABS.map(([id, name]) => { const k = mkey(name, () => show(id), { tone: 'cream', lamp: 'green', w: 128, h: 34, sound: 'tab' }); tabs.append(k); return k; });
   const th = div('tt-tabhint', tabs); th.append(keyHint('LB / RB', 'tab'));
   const body = div('st-body tt-scroll', P.body);
   const off: (() => void)[] = [];
@@ -63,16 +62,16 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
     return r;
   };
   const choice = <T>(c: HTMLElement, opts: [T, string][], cur: () => T, set: (v: T) => void, w = 0) => {
-    const ks: [T, PKey][] = opts.map(([v, l]) => { const k = pkey(l, () => { set(v); uiSfx('toggle', 0.6); paint(); }, { tone: 'cream', lamp: 'green', w: w || Math.max(64, l.length * 10 + 30), h: 32 }); c.append(k); return [v, k]; });
+    const ks: [T, PKey][] = opts.map(([v, l]) => { const k = mkey(l, () => { set(v); uiSfx('toggle', 0.6); paint(); }, { tone: 'cream', lamp: 'green', w: w || Math.max(64, l.length * 10 + 30), h: 32 }); c.append(k); return [v, k]; });
     const paint = () => ks.forEach(([v, k]) => k.setOn(v === cur()));
     paint(); return paint;
   };
   const slider = (c: HTMLElement, get: () => number, set: (v: number) => void, col: 'amber' | 'teal' | 'green' = 'amber') => {
     const wrap = div('st-sl', c); wrap.dataset.nav = '1'; wrap.dataset.slider = '1'; wrap.tabIndex = -1;
     const pct = () => `${Math.round(get() * 100)}%`;
-    const m = meter('', get(), { w: 300, segs: 25, col, value: pct() });
+    const m = mslider(get(), { w: 300, segs: 25, col, value: pct() });
     wrap.append(m.el);
-    const cv = m.el.querySelector('canvas') as HTMLCanvasElement;
+    const cv = m.hit;
     const apply = (v: number) => { v = Math.max(0, Math.min(1, Math.round(v * 100) / 100)); if (Math.abs(v - get()) < 1e-3) return; set(v); m.set(v, pct()); };
     const at = (e: PointerEvent) => { const r = cv.getBoundingClientRect(); apply((e.clientX - r.left - 3) / Math.max(1, r.width - 6)); };
     let drag = false;
@@ -90,7 +89,7 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
   const listen = (slot: string, cap: HTMLElement, row: HTMLElement) => {
     if (listening && capEl) capEl.closest('.st-bind')?.classList.remove('on');
     listening = slot; capEl = cap; row.classList.add('on');
-    const t = cap.querySelector('.kkey-t'); if (t) t.textContent = 'PRESS';
+    mkeyText(cap, 'PRESS');
     st.set(`Press the new key for: ${KEY_SLOTS.find((x) => x.key === slot)?.does}. Esc cancels.`, 'busy');
   };
   const onKey = (e: KeyboardEvent) => {
@@ -142,7 +141,7 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
     } else if (t === 'controls') {
       const head = div('tt-row', body); head.style.justifyContent = 'space-between'; head.style.marginBottom = '4px';
       head.append(keyHint('CLICK', 'a key, then press the new one'));
-      const rk = pkey('RESET KEYS', () => { resetKeys(); listening = null; uiSfx('back', 0.5); st.set('Every key is back on its default.', 'ok'); show('controls'); }, { tone: 'cream', lamp: false, w: 130, h: 32 });
+      const rk = mkey('RESET KEYS', () => { resetKeys(); listening = null; uiSfx('back', 0.5); st.set('Every key is back on its default.', 'ok'); show('controls'); }, { tone: 'cream', lamp: false, w: 130, h: 32 });
       rk.setDisabled(!anyRebound()); head.append(rk);
       let group = '';
       let g: HTMLElement = body;
@@ -150,7 +149,7 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
         if (sl.group !== group) { group = sl.group; body.append(section(group)); g = div('st-keys', body); }
         const r = div('st-k st-bind', g);
         const b = bindingOf(sl.key), moved = b !== sl.key;
-        const cap = pkey(keyName(b), () => listen(sl.key, cap, r), { tone: moved ? 'yellow' : 'cream', lamp: false, w: 96, h: 30, sound: 'select' });
+        const cap = mkey(keyName(b), () => listen(sl.key, cap, r), { tone: moved ? 'yellow' : 'cream', lamp: false, w: 96, h: 30, sound: 'select' });
         cap.dataset.nav = '1'; r.append(cap);
         const a = div('k7-t16 a', r, sl.does);
         if (moved) { const dft = document.createElement('span'); dft.className = 'k7-t16 st-dft'; dft.textContent = `  (was ${keyName(sl.key)})`; a.append(dft); }
@@ -172,7 +171,7 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
   // ---- foot
   const foot = div('tt-foot2', P.body);
   const st = status('Changes apply at once.', 'ok'); foot.append(st.el);
-  const def = pkey('DEFAULTS', () => ctx.title.confirm({ title: 'RESTORE DEFAULTS', text: 'Put every setting (display, audio, gameplay) back to its default?', yes: 'RESTORE', no: 'CANCEL', tone: 'yellow', then: () => { resetSettings(); show(tab); } }), { tone: 'cream', lamp: false, w: 140, h: 38 });
+  const def = mkey('DEFAULTS', () => ctx.title.confirm({ title: 'RESTORE DEFAULTS', text: 'Put every setting (display, audio, gameplay) back to its default?', yes: 'RESTORE', no: 'CANCEL', tone: 'yellow', then: () => { resetSettings(); show(tab); } }), { tone: 'cream', lamp: false, w: 140, h: 38 });
   foot.append(def);
   show('display');
   const cycle = (d: number) => { const i = TABS.findIndex(([id]) => id === tab); show(TABS[(i + d + TABS.length) % TABS.length][0]); uiSfx('tab', 0.5); };

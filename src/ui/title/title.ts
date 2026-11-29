@@ -17,7 +17,8 @@ import { MenuAmbience } from './audio';
 import { ruleCanvas } from './logo';
 import { type NavId, NavIcon } from './icons';
 import { MechLogo } from './mechLogo';
-import { panel, para, kv, status, keyHint, pkey, bindTip, type Panel, hideTip } from '../kit/panel';
+import { panel, para, kv, status, keyHint, bindTip, type Panel, hideTip } from '../kit/panel';
+import { mkey } from './mkit';
 import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { installKitStyle } from '../kit/style';
@@ -31,7 +32,7 @@ import { makeHub } from '../../ship/hub/flowHub';
 import { shipLander } from '../../ship/hub/index';
 import { settledLanding } from '../../empire/host';
 import { TITLE_CSS } from './style';
-import { DPR, setUiZoom, planetStill } from './pview';
+import { DPR, setUiZoom, uiFont, planetStill } from './pview';
 import { setMxRes } from '../kit/machine';
 import { newGamePanel } from './newgame';
 import { loadPanel } from './load';
@@ -128,12 +129,21 @@ export class TitleScreen implements Screen {
     const auto = Math.max(1, Math.min(2, Math.floor(Math.min(innerWidth / 1280, innerHeight / 720) * 4) / 4));
     const z = settings.uiScale ? Math.max(1, settings.uiScale / 2) : auto;
     this.root.style.zoom = String(z);
+    // Alagard is crisp only at whole multiples of its 16 px grid on the device: the text sizes snap (uiFont), with
+    // the ink outline in whole device px; --fk widens the columns that hold text when it draws bigger
+    const F = uiFont(z), st = this.root.style;
+    const ink = (p: number) => { const o: string[] = []; for (const y of [-p, 0, p]) for (const x of [-p, 0, p]) if (x || y) o.push(`${x}px ${y}px 0 var(--k7-ink)`); return o.join(', ') + `, ${p}px ${p * 2}px 0 var(--k7-ink)`; };
+    st.setProperty('--f16', F.f16 + 'px'); st.setProperty('--l16', F.l16 + 'px'); st.setProperty('--ts16', ink(F.p16));
+    st.setProperty('--f32', F.f32 + 'px'); st.setProperty('--l32', F.l32 + 'px'); st.setProperty('--ts32', ink(F.p32));
+    st.setProperty('--fk', String(F.k));
+    // the 3D views and housings repaint themselves at the new resolution (onUiZoom); the logo's rules here
     setUiZoom(z);
     setMxRes(Math.max(1, (devicePixelRatio || 1) * z));
-    if (this.z && z !== this.z && this.repaintLogo) this.repaintLogo();
-    this.z = z;
+    const key = z * (devicePixelRatio || 1);
+    if (this.z && key !== this.z) this.repaintRules?.();
+    this.z = key;
   }
-  private repaintLogo: (() => void) | null = null;
+  private repaintRules: (() => void) | null = null;
   private rescale() {
     const e = this.flow.engine, dpr = Math.max(1, devicePixelRatio || 1);
     e.scale = Math.max(renderScale(), settings.quality === 'low' ? 1 : Math.min(dpr, settings.quality === 'high' ? 2 : 1.5)); e.resize();
@@ -146,9 +156,9 @@ export class TitleScreen implements Screen {
     const wrap = div('tt-wm', this.logo);
     try { this.mech = new MechLogo(620, 132); wrap.append(this.mech.view.cv); } catch (e) { console.error('mech logo', e); }
     const sub = div('tt-subl', this.logo);
-    sub.append(ruleCanvas(64, true, DPR()));
-    div('k7-t16 tt-prog', sub, 'UNAA COLONISATION PROGRAMME');
-    sub.append(ruleCanvas(64, false, DPR()));
+    let l = ruleCanvas(64, true, DPR()), r = ruleCanvas(64, false, DPR());
+    sub.append(l); div('k7-t16 tt-prog', sub, 'UNAA COLONISATION PROGRAMME'); sub.append(r);
+    this.repaintRules = () => { const l2 = ruleCanvas(64, true, DPR()), r2 = ruleCanvas(64, false, DPR()); l.replaceWith(l2); r.replaceWith(r2); l = l2; r = r2; };
   }
 
   private buildNav() {
@@ -289,8 +299,8 @@ export class TitleScreen implements Screen {
     veil.append(p.el);
     p.body.append(para(o.text));
     const row = div('tt-crow', p.body);
-    const no = pkey(o.no ?? 'STAY', () => done(false), { tone: 'cream', lamp: false, w: 150, h: 38 });
-    const yes = pkey(o.yes, () => done(true), { tone: o.tone ?? 'red', lamp: 'red', w: 190, h: 38, hazard: true });
+    const no = mkey(o.no ?? 'STAY', () => done(false), { tone: 'cream', lamp: false, w: 150, h: 38 });
+    const yes = mkey(o.yes, () => done(true), { tone: o.tone ?? 'red', lamp: 'red', w: 190, h: 38, hazard: true });
     row.append(no, yes);
     const done = (ok: boolean) => { veil.remove(); this.confirmEl = null; uiSfx(ok ? 'confirm' : 'back', 0.5); if (ok) o.then(); };
     veil.addEventListener('pointerdown', (e) => { if (e.target === veil) done(false); });

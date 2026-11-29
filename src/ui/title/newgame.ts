@@ -9,7 +9,8 @@
 //   START       BOARD THE MERIDIAN (the story aboard, then the bridge monitor) or DROP NOW (the pod falls on the site)
 import type { PanelCtx, TitlePanel, PadBtn } from './title';
 import { DIFF_NAME } from './title';
-import { panel, pkey, section, para, kv, status, keyHint, slot, bindTip, type PKey } from '../kit/panel';
+import { panel, section, para, kv, status, keyHint, slot, bindTip, type PKey } from '../kit/panel';
+import { mkey } from './mkit';
 import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { pop } from '../kit/juice';
@@ -27,7 +28,7 @@ export const DIFFS = [
 ];
 const div = (cls: string, parent?: HTMLElement | null, text?: string) => { const e = document.createElement('div'); e.className = cls; if (text !== undefined) e.textContent = text; parent?.append(e); return e; };
 const CSS = `
-.ng-cols { grid-template-columns: minmax(0, 1fr) 430px; }
+.ng-cols { grid-template-columns: minmax(0, 1fr) calc(430px * (0.4 + 0.6 * var(--fk, 1))); }
 .ng-seed { display: flex; gap: 10px; align-items: center; }
 .ng-seed .tt-input { width: 230px; }
 .ng-diffs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
@@ -36,8 +37,8 @@ const CSS = `
 .ng-cc:hover { transform: translateY(-3px); }
 .ng-cc .ph { width: 44px; height: 44px; background: radial-gradient(circle at 40% 35%, #2a3440, #0c1014); box-shadow: inset 0 0 0 2px #07080b; display: grid; place-items: center; overflow: hidden; }
 .ng-cc .ph canvas { display: block; }
-.ng-cc .n.k7-t16 { color: #f2e6c4; white-space: normal; line-height: 16px; }
-.ng-cc .r.k7-t16 { color: #9aa294; white-space: normal; line-height: 16px; }
+.ng-cc .n.k7-t16 { color: #f2e6c4; white-space: normal; line-height: calc(var(--f16, 16px) * 1.05); }
+.ng-cc .r.k7-t16 { color: #9aa294; white-space: normal; line-height: calc(var(--f16, 16px) * 1.05); }
 .ng-cc.down .ph { box-shadow: inset 0 0 0 2px #07080b, 0 0 0 2px #4ab8c8, 0 0 8px rgba(80,200,220,.5); }
 .ng-world { display: grid; grid-template-columns: 210px 1fr; gap: 12px; align-items: start; }
 .ng-prev { position: relative; width: 210px; height: 210px; }
@@ -80,7 +81,7 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
   const sr = div('ng-seed', left);
   const inp = document.createElement('input'); inp.className = 'tt-input'; inp.maxLength = 9; inp.spellcheck = false; inp.autocapitalize = 'characters'; inp.placeholder = 'SEED';
   sr.append(inp);
-  const roll = pkey('ROLL', () => { S.seed = Math.floor(Math.random() * 36 ** 6); inp.value = seedText(S.seed); uiSfx('scroll', 0.6); recharted(); }, { tone: 'cream', lamp: false, w: 90, h: 38 });
+  const roll = mkey('ROLL', () => { S.seed = Math.floor(Math.random() * 36 ** 6); inp.value = seedText(S.seed); uiSfx('scroll', 0.6); recharted(); }, { tone: 'cream', lamp: false, w: 90, h: 38 });
   sr.append(roll);
   inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 9); uiSfx('tick', 0.35, 1.2); });
   inp.addEventListener('change', () => { S.seed = seedOf(inp.value); recharted(); });
@@ -89,7 +90,7 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
   // ---------------------------------------------------------------- difficulty
   left.append(section('DIFFICULTY'));
   const dRow = div('ng-diffs', left);
-  const dKeys: PKey[] = DIFFS.map((d) => { const k = pkey(d.name, () => { S.diff = d.k; uiSfx('toggle', 0.6); paintDiff(); paintStatus(); }, { tone: d.k >= 150 ? 'red' : d.k >= 125 ? 'yellow' : 'cream', lamp: 'green', w: 128, h: 32 }); bindTip(k, () => ({ title: d.name, desc: d.line, rows: [['Random events', d.ev], ["Earth's directives", d.quota], ['Rival programmes', d.rival]], status: ['Harder regions add their own danger on top.', 'info'] })); dRow.append(k); return k; });
+  const dKeys: PKey[] = DIFFS.map((d) => { const k = mkey(d.name, () => { S.diff = d.k; uiSfx('toggle', 0.6); paintDiff(); paintStatus(); }, { tone: d.k >= 150 ? 'red' : d.k >= 125 ? 'yellow' : 'cream', lamp: 'green', w: 128, h: 32 }); bindTip(k, () => ({ title: d.name, desc: d.line, rows: [['Random events', d.ev], ["Earth's directives", d.quota], ['Rival programmes', d.rival]], status: ['Harder regions add their own danger on top.', 'info'] })); dRow.append(k); return k; });
   const dEv = kv('Random events', ''), dQ = kv("Earth's directives", ''), dR = kv('Rival programmes', '');
   left.append(dEv.el, dQ.el, dR.el);
   const paintDiff = () => {
@@ -176,13 +177,13 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
   // ---------------------------------------------------------------- start
   const foot = div('tt-foot2', P.body);
   const mode = div('ng-mode', foot);
-  const mBoard = pkey('BOARD THE MERIDIAN', () => { S.mode = 'board'; uiSfx('toggle', 0.6); paintStatus(); }, { tone: 'cream', lamp: 'green', w: 196, h: 36 });
-  const mDrop = pkey('DROP NOW', () => { S.mode = 'drop'; uiSfx('toggle', 0.6); paintStatus(); }, { tone: 'cream', lamp: 'green', w: 120, h: 36 });
+  const mBoard = mkey('BOARD THE MERIDIAN', () => { S.mode = 'board'; uiSfx('toggle', 0.6); paintStatus(); }, { tone: 'cream', lamp: 'green', w: 196, h: 36 });
+  const mDrop = mkey('DROP NOW', () => { S.mode = 'drop'; uiSfx('toggle', 0.6); paintStatus(); }, { tone: 'cream', lamp: 'green', w: 120, h: 36 });
   mode.append(mBoard, mDrop);
   bindTip(mBoard, () => ({ title: 'BOARD THE MERIDIAN', desc: 'Start aboard: Dr. Solano wakes Unit 07, you meet the crew, then choose the landing on the bridge monitor. This world is already set as the target.', status: [intro ? 'You have seen the opening; it plays again for a new crew.' : 'Recommended for your first expedition.', 'info'] }));
   bindTip(mDrop, () => ({ title: 'DROP NOW', desc: 'Skip the ship: the pod falls straight onto the landing site you picked. The ship stays a click away (SHIP AI LINK).', status: ['For players who know the opening.', 'info'] }));
   const st = status('', 'ok'); foot.append(st.el);
-  const go = pkey('LAUNCH EXPEDITION', () => launch(), { tone: 'yellow', lamp: 'red', hazard: true, w: 230, h: 44, sound: 'confirm' });
+  const go = mkey('LAUNCH EXPEDITION', () => launch(), { tone: 'yellow', lamp: 'red', hazard: true, w: 230, h: 44, sound: 'confirm' });
   go.classList.add('ng-launch'); foot.append(go);
   const paintStatus = () => {
     mBoard.setOn(S.mode === 'board'); mDrop.setOn(S.mode === 'drop');
