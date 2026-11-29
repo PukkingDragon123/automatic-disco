@@ -98,7 +98,7 @@ export class StorageWidget {
     } }
     this.byCat = by;
     const tot = Object.values(out).reduce((a, b) => a + b, 0);
-    const cap = `${fmt(tot)} items · ${n} ${n === 1 ? 'box' : 'boxes'}`;
+    const cap = `${fmt(tot)} items`; void n;
     if (this.total.textContent !== cap) this.total.textContent = cap;
     return out;
   }
