@@ -4,7 +4,7 @@
 //   portraitHD(renderer, id, css)   a crew member's head and shoulders rendered from their own rig (src/ship/crew)
 import * as THREE from 'three';
 import type { Planet } from '../../world/planet';
-import { planetHD, type PlanetHD } from './planetHD';
+import { planetHD, bakePlanet, type PlanetHD } from './planetHD';
 import { buildCrewModel } from '../../ship/crew/model';
 import type { CrewId } from '../../ship/crew/roster';
 import { onFrame } from '../kit/juice';
@@ -39,11 +39,21 @@ export class PlanetView {
     this.scene.add(this.stars);
     this.stop = onFrame((dt) => { this.frame(dt); return !this.dead; });
   }
+  /** QA: the baked maps of the world on show, drawn into a canvas on the page (window.__pview.dump()) */
+  dump() {
+    if (!this.r || !this.world) return null;
+    const b = bakePlanet(this.r, this.world, 1024), out = document.createElement('canvas'); out.width = 1024; out.height = 1024;
+    const g = out.getContext('2d')!;
+    b.rts.slice(0, 2).forEach((rt, k) => { const px = new Uint8Array(rt.width * rt.height * 4); this.r!.readRenderTargetPixels(rt, 0, 0, rt.width, rt.height, px); const im = g.createImageData(rt.width, rt.height); im.data.set(px); g.putImageData(im, 0, k * 512); });
+    out.style.cssText = 'position:fixed;left:0;top:0;width:1024px;height:1024px;z-index:99999'; document.body.append(out);
+    return [b.rts[0].width, b.rts[0].height];
+  }
   setWorld(p: Planet) {
+    (window as unknown as { __pview: PlanetView }).__pview = this;
     if (!this.r || this.world?.seed === p.seed) return;
     this.world = p;
     if (this.p) { this.scene.remove(this.p.group); this.p.dispose(); }
-    this.p = planetHD(this.r, p, { gb: false, size: 1024, segs: 96, expo: 0.95, bump: 1.6 });
+    this.p = planetHD(this.r, p, { gb: false, size: 1024, segs: 96, expo: 0.95, bump: 8 });
     this.p.sun.set(-0.82, 0.38, 0.42).normalize();
     this.p.group.rotation.set(0.25, this.yaw, 0);
     this.scene.add(this.p.group);
@@ -168,7 +178,7 @@ export function planetStill(p: Planet, w: number, h: number): HTMLCanvasElement 
     }
     const r = sharedR; r.setSize(W, H, false); r.setClearColor(0x03050a, 1);
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 60);
-    const pl = planetHD(r, p, { gb: false, size: 1024, segs: 128, expo: 1.0, bump: 2.5 });
+    const pl = planetHD(r, p, { gb: false, size: 1024, segs: 128, expo: 1.0, bump: 8 });
     pl.sun.set(-0.75, 0.42, 0.5).normalize(); pl.group.rotation.set(0.3, (p.seed % 628) / 100, 0.1); pl.update(0.016, 3);
     scene.add(pl.group);
     const n = 300, P = new Float32Array(n * 3);
@@ -194,7 +204,7 @@ export function planetGlobe(p: Planet, css: number): HTMLCanvasElement | null {
     planetStill(p, 8, 8); // makes the shared renderer
     const r = sharedR!; r.setSize(S, S, false); r.setClearColor(0x000000, 0);
     const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(43, 1, 0.1, 20);
-    const pl = planetHD(r, p, { gb: false, size: 1024, segs: 96, expo: 1.0, bump: 1.5 });
+    const pl = planetHD(r, p, { gb: false, size: 1024, segs: 96, expo: 1.0, bump: 8 });
     pl.sun.set(-0.7, 0.45, 0.55).normalize(); pl.group.rotation.set(0.35, (p.seed % 628) / 100, 0.1); pl.update(0.016, 3);
     scene.add(pl.group); cam.position.set(0, 0, 3.1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
     r.render(scene, cam);

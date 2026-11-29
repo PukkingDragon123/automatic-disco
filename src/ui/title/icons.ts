@@ -71,18 +71,18 @@ function beacon(): [THREE.Group, Anim] {
   const g = new THREE.Group();
   add(g, M(cyl(0.16, 0.22, 0.12, 24), PBR.gun()), 0, 0.06);
   for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; const l = add(g, M(cyl(0.022, 0.018, 0.5, 10), PBR.machined()), Math.sin(a) * 0.24, 0.02, Math.cos(a) * 0.24); l.rotation.set(Math.cos(a) * 1.1, 0, -Math.sin(a) * 1.1); add(g, M(cyl(0.05, 0.06, 0.02, 12), PBR.dark()), Math.sin(a) * 0.44, -0.07, Math.cos(a) * 0.44); }
-  add(g, M(cyl(0.028, 0.03, 1.5, 16), PBR.chrome()), 0, 0.85);
-  for (const y of [0.2, 0.9, 1.45]) add(g, M(cyl(0.045, 0.045, 0.05, 16), PBR.brass()), 0, y);
+  add(g, M(cyl(0.035, 0.038, 1.2, 16), PBR.chrome()), 0, 0.7);
+  for (const y of [0.2, 0.8, 1.22]) add(g, M(cyl(0.05, 0.05, 0.05, 16), PBR.brass()), 0, y);
   // the flag
-  const fg = new THREE.PlaneGeometry(0.72, 0.45, 18, 8); fg.translate(0.36, 0, 0);
+  const fg = new THREE.PlaneGeometry(0.9, 0.56, 18, 8); fg.translate(0.45, 0, 0);
   const base = Float32Array.from((fg.attributes.position as THREE.BufferAttribute).array as Float32Array);
-  const flag = add(g, M(fg, new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: 0.85, metalness: 0 })), 0.03, 1.28);
+  const flag = add(g, M(fg, new THREE.MeshStandardMaterial({ map: flagTex(), side: THREE.DoubleSide, roughness: 0.85, metalness: 0 })), 0.04, 0.98);
   // the beacon lamp: a caged glass dome
   const lampM = PBR.lamp(0xffb040, 1.2);
-  add(g, M(new THREE.SphereGeometry(0.06, 16, 12), lampM), 0, 1.68);
-  add(g, M(new THREE.SphereGeometry(0.085, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), pbr({ color: 0xffe0b0, metal: 0, rough: 0.05, opacity: 0.35, env: 1.5 })), 0, 1.64);
-  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; add(g, M(cyl(0.006, 0.006, 0.12, 6), PBR.brass()), Math.sin(a) * 0.088, 1.68, Math.cos(a) * 0.088); }
-  add(g, M(cyl(0.07, 0.07, 0.03, 16), PBR.brass()), 0, 1.62);
+  add(g, M(new THREE.SphereGeometry(0.06, 16, 12), lampM), 0, 1.4);
+  add(g, M(new THREE.SphereGeometry(0.085, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), pbr({ color: 0xffe0b0, metal: 0, rough: 0.05, opacity: 0.35, env: 1.5 })), 0, 1.36);
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; add(g, M(cyl(0.006, 0.006, 0.12, 6), PBR.brass()), Math.sin(a) * 0.088, 1.4, Math.cos(a) * 0.088); }
+  add(g, M(cyl(0.07, 0.07, 0.03, 16), PBR.brass()), 0, 1.34);
   let ph = 0;
   return [g, (_r, t, hot, dt) => {
     ph += dt * (2 + hot * 5);

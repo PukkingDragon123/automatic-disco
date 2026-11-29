@@ -34,10 +34,10 @@ export const TITLE_CSS = /* css */`
 /* ---- the nav */
 .tt-nav { position: absolute; left: 40px; top: 236px; width: 360px; transition: top .5s cubic-bezier(.2,.9,.25,1.05); }
 .tt.tt-open .tt-nav { top: 104px; }
-.tt-item { position: relative; display: grid; grid-template-columns: 64px 1fr; align-items: center; column-gap: 8px; padding: 2px 8px 2px 10px; cursor: pointer;
+.tt-item { position: relative; display: grid; grid-template-columns: 72px 1fr; align-items: center; column-gap: 8px; padding: 0 8px 0 8px; cursor: pointer;
   opacity: 0; transform: translateX(-36px); transition: opacity .45s calc(var(--i) * 70ms), transform .55s calc(var(--i) * 70ms) cubic-bezier(.2,.9,.25,1.25); }
 .tt.s-nav .tt-item { opacity: 1; transform: none; }
-.tt-ic { width: 60px; height: 60px; display: grid; place-items: center; transition: transform .25s cubic-bezier(.3,1.6,.5,1), filter .2s; filter: drop-shadow(1px 0 0 #07080b) drop-shadow(-1px 0 0 #07080b) drop-shadow(0 1px 0 #07080b) drop-shadow(0 -1px 0 #07080b) drop-shadow(0 5px 6px rgba(0,0,0,.6)); }
+.tt-ic { width: 68px; height: 68px; display: grid; place-items: center; transition: transform .25s cubic-bezier(.3,1.6,.5,1), filter .2s; filter: drop-shadow(1px 0 0 #07080b) drop-shadow(-1px 0 0 #07080b) drop-shadow(0 1px 0 #07080b) drop-shadow(0 -1px 0 #07080b) drop-shadow(0 5px 6px rgba(0,0,0,.6)); }
 .tt-ic canvas { display: block; }
 .tt-tx { min-width: 0; transition: transform .22s cubic-bezier(.3,1.5,.5,1); }
 .tt-nm.k7-t32 { position: relative; display: inline-flex; align-items: center; gap: 10px; color: #cfc8b0; transition: color .15s; }

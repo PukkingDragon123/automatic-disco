@@ -163,7 +163,7 @@ export class TitleScreen implements Screen {
       el.dataset.id = d.id;
       const ic = div('tt-ic', el);
       let view: NavIcon | null = null;
-      try { view = new NavIcon(d.id, 60); ic.append(view.cv); } catch { view = null; }
+      try { view = new NavIcon(d.id, 68); ic.append(view.cv); } catch { view = null; }
       const tx = div('tt-tx', el);
       div('k7-t32 tt-nm', tx, d.label);
       const it: Item = { ...d, el, view };

@@ -43,6 +43,8 @@ export class MechLogo {
     ];
     letters.forEach(([, f], i) => { x += f(x, i) + gap; });
     this.width = x - gap;
+    // each part's home (the assembly flies it in relative to this)
+    for (const p of this.parts) { p.to.copy(p.g.position); p.rot.copy(p.g.rotation); }
     this.word.position.x = -this.width / 2; this.word.position.y = -0.55;
     // frame the word: fit the width with a margin, a slight look down so the depth shows
     const fov = THREE.MathUtils.degToRad(13), asp = cssW / cssH;
@@ -149,10 +151,10 @@ export class MechLogo {
       const s = this.part(li);
       const p0 = new THREE.Vector3(a[0] + (b[0] - a[0]) * 0.42, a[1] + (b[1] - a[1]) * 0.42, 0), p1 = new THREE.Vector3(c[0] + (b[0] - c[0]) * 0.42, c[1] + (b[1] - c[1]) * 0.42, 0);
       const dir = p1.clone().sub(p0), L = dir.length(); dir.normalize();
-      const helix = new THREE.CatmullRomCurve3(Array.from({ length: 141 }, (_, i) => { const t = i / 140; return new THREE.Vector3(Math.cos(t * Math.PI * 2 * 7) * 0.035, t * L - L / 2, Math.sin(t * Math.PI * 2 * 7) * 0.035); }));
-      const m = new THREE.Mesh(new THREE.TubeGeometry(helix, 220, 0.009, 6, false), PBR.chrome());
+      const helix = new THREE.CatmullRomCurve3(Array.from({ length: 141 }, (_, i) => { const t = i / 140; return new THREE.Vector3(Math.cos(t * Math.PI * 2 * 6) * 0.05, t * L - L / 2, Math.sin(t * Math.PI * 2 * 6) * 0.05); }));
+      const m = new THREE.Mesh(new THREE.TubeGeometry(helix, 220, 0.015, 8, false), PBR.chrome());
       m.position.copy(p0).add(p1).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir); s.add(m);
-      for (const p of [p0, p1]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 12), PBR.machined()); e.position.copy(p); e.quaternion.copy(m.quaternion); s.add(e); }
+      for (const p of [p0, p1]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 12), PBR.machined()); e.position.copy(p); e.quaternion.copy(m.quaternion); s.add(e); }
     }
     return 1.4;
   }
@@ -209,12 +211,12 @@ export class MechLogo {
       p.landed = false;
       p.from.set(rnd(-0.6, 0.6), rnd(0.5, 1.4) * (Math.random() < 0.5 ? 1 : -1), rnd(1.2, 3.2));
       p.fromRot.set(rnd(-1.2, 1.2), rnd(-1.4, 1.4), rnd(-1.6, 1.6));
-      p.g.position.copy(p.from); p.g.rotation.copy(p.fromRot); p.g.scale.setScalar(0.001);
+      p.g.position.copy(p.to).add(p.from); p.g.rotation.set(p.rot.x + p.fromRot.x, p.rot.y + p.fromRot.y, p.rot.z + p.fromRot.z); p.g.scale.setScalar(0.001);
     }
     this.view.live = true;
   }
   /** everything in place now */
-  done() { this.at = -1; this.assembled = true; for (const p of this.parts) { p.landed = true; p.g.position.set(0, 0, 0); p.g.rotation.set(0, 0, 0); p.g.scale.setScalar(1); } }
+  done() { this.at = -1; this.assembled = true; for (const p of this.parts) { p.landed = true; p.g.position.copy(p.to); p.g.rotation.copy(p.rot); p.g.scale.setScalar(1); } }
   private tick(dt: number, t: number) {
     if (this.at >= 0) {
       this.at += dt;
@@ -223,8 +225,8 @@ export class MechLogo {
         const k = (this.at - p.delay) / 0.42;
         if (k <= 0) { all = false; continue; }
         const e = easeBack(k);
-        p.g.position.copy(p.from).multiplyScalar(1 - e);
-        p.g.rotation.set(p.fromRot.x * (1 - e), p.fromRot.y * (1 - e), p.fromRot.z * (1 - e));
+        p.g.position.copy(p.to).addScaledVector(p.from, 1 - e);
+        p.g.rotation.set(p.rot.x + p.fromRot.x * (1 - e), p.rot.y + p.fromRot.y * (1 - e), p.rot.z + p.fromRot.z * (1 - e));
         p.g.scale.setScalar(Math.min(1, 0.2 + k * 1.6));
         if (k >= 1 && !p.landed) { p.landed = true; if (this.sounds < 14) { this.sounds++; uiSfx(p.heavy ? 'metal' : 'clunk', p.heavy ? 0.32 : 0.22, 0.85 + Math.random() * 0.45); } }
         if (k < 1) all = false;

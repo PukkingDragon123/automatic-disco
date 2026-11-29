@@ -39,7 +39,7 @@ void main() {
     vec3 w = vec3(fbm(q, 4), fbm(q + 7.3, 4), fbm(q + 13.1, 4));
     float c = fbm(n * 3.4 + w * 1.4 + uSeed, 7);
     float band = 0.55 + 0.45 * cos(n.y * 9.0 + fbm(n * 2.0, 3) * 2.0);
-    float d = smoothstep(0.1, 0.5, c * 0.9 + band * 0.14 - 0.06);
+    float d = smoothstep(0.16, 0.56, c * 0.9 + band * 0.12 - 0.06);
     float fine = fbm(n * 22.0 + w * 3.0, 4) * 0.5 + 0.5;
     d *= 0.7 + 0.35 * fine;
     d *= 1.0 - smoothstep(0.92, 0.99, abs(n.y)) * 0.6;
@@ -52,12 +52,12 @@ void main() {
   int i1 = int(uBi[k1] + 0.5), i2 = int(uBi[k2] + 0.5);
   float edge = b1 - b2, t = smoothstep(0.0, 0.09, edge) * 0.5 + 0.5;
   vec4 P = mix(uP[i2], uP[i1], t);
-  float cont = fbm(n * 1.7 + uSeed, 6) * 0.62 + fbm(n * 4.6 + uSeed * 1.3, 5) * 0.3 + fbm(n * 14.0, 3) * 0.08;
+  float cont = fbm(n * 1.35 + uSeed, 6) * 0.72 + fbm(n * 3.4 + uSeed * 1.3, 5) * 0.22 + fbm(n * 11.0, 3) * 0.05;
   float h = cont + P.x;
   float lat = abs(n.y) + fbm(n * 6.0 + 3.0, 3) * 0.07;
-  float ice = smoothstep(0.86, 0.9, lat);
+  float ice = smoothstep(0.88, 0.94, lat);
   float rid = ridged(n * 4.2 + uSeed * 0.7, 6);
-  float mount = pow(rid, 2.2) * P.y * smoothstep(0.02, 0.3, h);
+  float mount = pow(rid, 3.2) * P.y * smoothstep(0.06, 0.4, h);
   float elev = h > 0.0 ? h + mount * 0.6 : h;
   if (uMode > 0.5) {
     // data: elevation (0.5 = sea level), region id, border, the night glow mask
@@ -69,19 +69,19 @@ void main() {
   vec3 col;
   if (h < 0.0) {
     float dep = -h;
-    col = mix(uShelf, uSea, smoothstep(0.0, 0.07, dep));
-    col = mix(col, uDeep, smoothstep(0.08, 0.5, dep));
+    col = mix(uShelf, uSea, smoothstep(0.0, 0.12, dep));
+    col = mix(col, uDeep, smoothstep(0.1, 0.55, dep));
     col *= 0.94 + fbm(n * 30.0, 3) * 0.08;
   } else {
     vec3 A = mix(uA[i2], uA[i1], t), B = mix(uB[i2], uB[i1], t);
     float m1 = fbm(n * 9.0 + uSeed, 5), m2 = fbm(n * 38.0 + uSeed * 2.0, 4);
-    col = A * (0.86 + m1 * 0.22 + m2 * 0.1);
+    col = A * (0.9 + m1 * 0.16 + m2 * 0.05);
     float veg = P.z * smoothstep(-0.15, 0.35, fbm(n * 7.0 + uSeed + 5.0, 5));
-    col = mix(col, B * (0.8 + m2 * 0.3), clamp(veg, 0.0, 1.0));
+    col = mix(col, B * (0.85 + m2 * 0.15), clamp(veg, 0.0, 1.0) * 0.85);
     // beaches, bare rock on the ridges, snow on the high peaks
-    col = mix(col, uSand, smoothstep(0.035, 0.0, h) * 0.75);
-    col = mix(col, uRock * (0.8 + m2 * 0.35), clamp(mount * 1.6, 0.0, 0.85));
-    col = mix(col, uSnow, smoothstep(0.42, 0.55, elev + m2 * 0.06));
+    col = mix(col, uSand, smoothstep(0.03, 0.0, h) * 0.55);
+    col = mix(col, uRock * (0.8 + m2 * 0.25), clamp(mount * 1.2, 0.0, 0.6));
+    col = mix(col, uSnow, smoothstep(0.62, 0.8, elev + m2 * 0.04) * 0.9);
     // ashland lava seams and crystal glints get their colour here, their glow from the data map
     if (P.w > 0.8) col = mix(col, vec3(0.35, 0.1, 0.03), smoothstep(0.03, 0.0, abs(fbm(n * 9.0 + uSeed, 5))) * 0.8);
     // rivers from the uplands
@@ -146,27 +146,29 @@ export function bakePlanet(renderer: THREE.WebGLRenderer, p: Planet, W = 2048): 
 }
 
 const SURF_V = /* glsl */`
-varying vec2 vUv; varying vec3 vNw; varying vec3 vWp;
-void main() { vUv = uv; vNw = normalize(mat3(modelMatrix) * normal); vec4 wp = modelMatrix * vec4(position, 1.0); vWp = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
+varying vec2 vUv; varying vec3 vNw; varying vec3 vWp; varying vec3 vUp;
+void main() { vUv = uv; vNw = normalize(mat3(modelMatrix) * normal); vUp = normalize(mat3(modelMatrix) * vec3(0.0, 1.0, 0.0)); vec4 wp = modelMatrix * vec4(position, 1.0); vWp = wp.xyz; gl_Position = projectionMatrix * viewMatrix * wp; }`;
 const SURF_F = (gb: boolean) => /* glsl */`
 ${gb ? GN_DECL : ''}
 uniform sampler2D tAlb, tData, tCloud;
 uniform vec3 uSun, uSunCol, uAir, uBio;
 uniform float uT, uCloudU, uSel, uExpo, uBump, uNight;
-varying vec2 vUv; varying vec3 vNw; varying vec3 vWp;
+varying vec2 vUv; varying vec3 vNw; varying vec3 vWp; varying vec3 vUp;
 ${SNOISE}
 void main() {
   vec3 Ns = normalize(vNw);
   vec3 V = normalize(cameraPosition - vWp);
   vec3 alb = pow(texture2D(tAlb, vUv).rgb, vec3(2.2));
   vec4 dat = texture2D(tData, vUv);
-  // relief: the elevation's screen-space slope tilts the normal (three.js perturbNormalArb)
-  float hgt = max(dat.r, 0.5);
-  vec2 dH = vec2(dFdx(hgt), dFdy(hgt)) * uBump;
-  vec3 sx = dFdx(vWp), sy = dFdy(vWp);
-  vec3 R1 = cross(sy, Ns), R2 = cross(Ns, sx);
-  float det = dot(sx, R1);
-  vec3 N = normalize(abs(det) * Ns - sign(det) * (dH.x * R1 + dH.y * R2));
+  // relief: central differences of the elevation along the sphere's east and north, the spacing following the screen
+  // footprint (smooth at any size: no per-pixel-quad derivative blocks); the sea stays flat
+  vec2 ts = vec2(1.0 / 1024.0, 1.0 / 512.0);
+  vec2 e = max(ts, fwidth(vUv) * 0.75);
+  float hE = max(texture2D(tData, vUv + vec2(e.x, 0.0)).r, 0.5), hW = max(texture2D(tData, vUv - vec2(e.x, 0.0)).r, 0.5);
+  float hN = max(texture2D(tData, vUv + vec2(0.0, e.y)).r, 0.5), hS = max(texture2D(tData, vUv - vec2(0.0, e.y)).r, 0.5);
+  vec3 Te = normalize(cross(vUp, Ns) + vec3(1e-5, 0.0, 0.0)), Bn = cross(Ns, Te);
+  vec2 sl = vec2((hE - hW) * ts.x / e.x, (hN - hS) * ts.y / e.y) * uBump * 2.0;
+  vec3 N = normalize(Ns - (sl.x * Te + sl.y * Bn));
   bool sea = dat.r < 0.5;
   float ndl = dot(N, uSun), ndlS = dot(Ns, uSun);
   // cloud shadows: the deck above, offset toward the sun
