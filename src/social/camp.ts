@@ -138,7 +138,7 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
       tp.setZ(i, -sag);
     }
     tg.computeVertexNormals();
-    const tarp = new THREE.Mesh(tg, M('q_tent_fabric', { side: THREE.DoubleSide }));
+    const tarp = new THREE.Mesh(tg, M('fabric_grey', { side: THREE.DoubleSide, color: 0xa4a070 }));
     const mid = top1.clone().lerp(top2, 0.5);
     tarp.position.set(mid.x, mid.y - 0.95, mid.z - 0.88); tarp.rotation.set(-Math.PI / 2 + 0.86, 0, 0); put(tarp);
     // a patch sewn over a tear, and the front flap tied up

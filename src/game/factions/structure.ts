@@ -57,6 +57,7 @@ export class FStructure {
     this.faction = fid;
     this.def = SDEF[kind];
     this.M = structureModel(fid, kind, o.name ?? '');
+    if (kind === 'tent') { this.mat.dispose(); this.mat = bodyMat('fabric_grey'); } // MODELS v8: canvas, not plate
     this.maxHp = kind === 'lander' ? LANDER_HP[fid] : this.def.hp;
     this.radius = kind === 'lander' ? LANDER_R[fid] : this.def.r;
     this.height = this.M.height;

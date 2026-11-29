@@ -129,7 +129,7 @@ async function rivalSet(c: Ctx): Promise<Exhibit[]> {
   for (const f of ['soviet', 'prc'] as const) for (const k of ['lander', 'miner', 'factory', 'bunker', 'artillery', 'tower', 'mast', 'depot', 'tent'] as const) {
     try {
       const M = structureModel(f, k, 'TEST');
-      const g = new THREE.Group(); const main = kitMesh(M.main, f, 'TEST', bodyMat()); g.add(main);
+      const g = new THREE.Group(); const main = kitMesh(M.main, f, 'TEST', bodyMat(k === 'tent' ? 'fabric_grey' : undefined)); g.add(main);
       if (M.turn) { const t = kitMesh(M.turn, f, 'TEST', bodyMat()); t.position.set(...M.turnAt!); main.add(t); }
       out.push({ name: `${f} ${k}`, obj: g, r: sizeOf(g).r, h: M.height });
     } catch (e) { out.push(errEx(`${f} ${k}`, e)); }
