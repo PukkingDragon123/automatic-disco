@@ -376,7 +376,11 @@ export function pbrify(root: THREE.Object3D): THREE.Object3D {
 }
 
 // ------------------------------------------------------------------ live (hovered) icons
-const dpr = () => Math.max(1, Math.min(3, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
+/** the UI's own zoom on top of the device ratio (the HUD registers hudZoom: drawn at 2x on 2560-class screens) */
+let uiZoom = () => 1;
+export function setUiZoom(f: () => number) { uiZoom = f; }
+/** device pixels per css pixel for a studio canvas: the device ratio x the UI zoom */
+export const dpr = () => Math.max(1, Math.min(4, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) * uiZoom()));
 export interface LiveOpts extends BakeOpts {
   /** css size (w, h) */
   w: number; h?: number;

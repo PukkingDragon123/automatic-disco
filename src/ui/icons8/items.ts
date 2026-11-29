@@ -11,7 +11,7 @@ import { colorTex, emitTex, hasMat } from '../../world/resources3d/paint';
 import { keyCode } from '../../world/resources3d/mats';
 import { colorOf, cFlags, F_EMIT, F_GLOSS, F_METAL, F_GLASS } from '../../world/resources3d/codes';
 import { setItemPicture } from '../../factory/items';
-import { bake } from './studio';
+import { bake, dpr } from './studio';
 import { freeModel } from './kit';
 
 const mats = new Map<string, THREE.Material>();
@@ -44,7 +44,7 @@ export const ITEM_IDS = Object.keys(FORMS);
 
 // ------------------------------------------------------------------ the game's itemIcon through the studio
 
-const dprI = () => Math.max(1, Math.min(3, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
+const dprI = dpr;
 const masters = new Map<string, string>(), pics = new Map<string, string>();
 /** the item's picture as a PNG data URL, m x m device px (cached) */
 function master(id: string, m: number): string | null {

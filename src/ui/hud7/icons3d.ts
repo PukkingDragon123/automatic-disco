@@ -14,6 +14,8 @@ import { mPadlock, mPod, mMeal, mBadge, mFlask, mScroll, mMedkit, mFilm } from '
 import { mCrate, TOOL_MODELS } from '../kit/models';
 import { moreModel } from './icons3dMore';
 import { iconBitmap, setLegacyIconBuilder } from '../icons8';
+import { setUiZoom } from '../icons8/studio';
+import { hudZoom } from './frame8';
 
 type M = THREE.Material;
 const PI = Math.PI;
@@ -293,7 +295,9 @@ function build(name: string, state: string): THREE.Object3D | null {
   const g = m(); if (!g.userData.iconPose) g.userData.iconPose = { yaw: 0.55, pitch: 0.5 };
   return g;
 }
-const dpr = () => Math.max(1, Math.min(3, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
+// the HUD is drawn zoomed on big screens (frame8 hudZoom): icons render at device ratio x that zoom
+setUiZoom(hudZoom);
+const dpr = () => Math.max(1, Math.min(4, (typeof devicePixelRatio === 'number' ? devicePixelRatio : 1) * hudZoom()));
 // ICONS v8: the studio (src/ui/icons8) renders every icon now: detailed PBR models, a lighting rig, AO, a thin outline;
 // the models above stay as the fallback for names not rebuilt there (converted to physically based materials)
 setLegacyIconBuilder((name, state) => build(name, state));

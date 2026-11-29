@@ -6,8 +6,11 @@ import atlasUrl from '../art/icons.png';
 import atlasIdx from '../art/icons.json';
 import { hudIconBitmap, ICON3D_ALIAS, ICON3D_STATE } from '../../ui/hud7/icons3d';
 import { prewarm } from '../../ui/icons8';
+import { dpr as studioRes } from '../../ui/icons8/studio';
+/** the atlas icons' render size: the cell at the screen's resolution x the UI zoom (at least 2x) */
+const cellPx = () => Math.round(AIDX.cell * Math.max(2, studioRes()));
 // ICONS v8: the research atlas icons are baked in idle time after boot (the tree opens without a stall)
-prewarm([...new Set(Object.values(ICON3D_ALIAS))].map((n) => [n, 96, ICON3D_STATE[n] ?? ''] as [string, number, string]), 9000);
+setTimeout(() => prewarm([...new Set(Object.values(ICON3D_ALIAS))].map((n) => [n, cellPx(), ICON3D_STATE[n] ?? ''] as [string, number, string])), 9000);
 type Pt = [number, number];
 type Op = ['r', number, number, number, number, number] | ['p', Pt[], number] | ['l', number, number, number, number, number] | ['x', number, number, number] | ['c', number, number, number, number];
 const S = 24;
@@ -177,7 +180,7 @@ export function iconCanvas(name: string, pal: PalKey | Pal = 'phos'): HTMLCanvas
   // POLISH v8: a render of the icon's 3D model (hud7/icons3d) at the atlas cell size; locked / dim states re-inked
   const m3 = ICON3D_ALIAS[name];
   // ICONS v8: the studio render at 2x the atlas cell (every caller draws it at an explicit size), so it stays sharp on dense screens
-  if (m3) { const bm = hudIconBitmap(m3, AIDX.cell * 2, ICON3D_STATE[m3] ?? ''); if (bm) { const r = reink(bm, pal); cache.set(key, r); return r; } }
+  if (m3) { const bm = hudIconBitmap(m3, cellPx(), ICON3D_STATE[m3] ?? ''); if (bm) { const r = reink(bm, pal); cache.set(key, r); return r; } }
   const fa = fromAtlas(name, pal); if (fa) { cache.set(key, fa); return fa; }
   const P = typeof pal === 'string' ? PAL[pal] : pal, ops = ART[name] ?? ART.gear;
   const g = raster(ops);
