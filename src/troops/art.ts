@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Px, P, INK, stamp, shadeSprite, upscaleRows, mixHex, type Ramp } from '../ui/kit/px';
 import { toon, fitRoot, type ModelView } from '../ui/kit/model3d';
+import { hudIcon } from '../ui/hud7/icons3d';
 import { tex } from '../ui/kit/tex3d';
 import type { Troop } from './units';
 
@@ -77,8 +78,12 @@ export function glyph(name: string, pal: keyof typeof GPAL | [number, number, nu
   gcache.set(key, p);
   return p;
 }
+const G3: Record<string, string> = { troops: 'worker', area: 'pin', build: 'wrench', stop: 'close', heart: 'medkit' };
 /** a glyph canvas at whole-pixel scale */
 export function glyphCanvas(name: string, pal: keyof typeof GPAL | [number, number, number] = 'cream', scale = 2, up = 1): HTMLCanvasElement {
+  // POLISH v8: the object glyphs are icons rendered from 3D models (hud7/icons3d); the pure signs stay drawn
+  const m3 = G3[name];
+  if (m3) { const g = glyph(name, pal, up); return hudIcon(m3, Math.round(Math.max(g.w, g.h) * scale * 1.15)); }
   const cv = glyph(name, pal, up).canvas();
   cv.style.width = cv.width * scale + 'px'; cv.style.height = cv.height * scale + 'px'; cv.style.imageRendering = 'pixelated';
   return cv;
