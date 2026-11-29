@@ -17,6 +17,12 @@ import { LOGOS, LOGO_NAME } from '../../inv/logos';
 import { injectCrateCSS } from './style';
 import { panelURL, plainURL, ctlURL, cardURL, lampURL, loadMats, onMats, gaugeRect, GLYPH, MAT, Pen, type PanelLayout } from './mat';
 import { RAMPS } from '../../art/palette';
+import { frame, panelSpec, type Frame } from '../kit/panel';
+import type { Tone } from '../kit/machine';
+import { Px, bevel, glassWell, P as KP } from '../kit/px';
+import { libFill } from '../kit/libmat';
+import { pxCanvas } from '../kit/mat';
+import { hudIconBitmap } from '../hud7/icons3d';
 import { sfx } from '../../audio/audio';
 
 const SORTS: { k: SortKey; g: string; tip: string }[] = [{ k: 'type', g: 'type', tip: 'Sort by kind' }, { k: 'name', g: 'name', tip: 'Sort A-Z' }, { k: 'count', g: 'count', tip: 'Sort by count' }, { k: 'value', g: 'value', tip: 'Sort by value' }, { k: 'fresh', g: 'fresh', tip: 'Stalest first' }];
@@ -27,6 +33,10 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 export type InvEvent = 'opened' | 'sorted' | 'filtered' | 'split' | 'moved' | 'merged' | 'settings' | 'priority' | 'filterset' | 'closed';
 /** art-pixel layout (shown at --ik): frame, header band, controls row, grid of 36 px cells, foot */
 const F = 8, HEAD = 20, CTRL = 16, GAP = 3, CELL = 36, FOOT = 12, MINW = 236;
+/** the kit housing's tone for each kind of container */
+const KIT_TONE: Partial<Record<string, Tone>> = { hold: 'gun', crate: 'brass', st_bin: 'olive', st_pit: 'dark', st_bunker: 'steel', st_freezer: 'blue', st_tank: 'teal', silo: 'cream', st_cabinet: 'red', st_vault: 'brass' };
+const i3 = new Map<string, string>();
+const icon3dURL = (n: string) => { let u = i3.get(n); if (!u) { u = hudIconBitmap(n, 48)?.toDataURL('image/png') ?? ''; i3.set(n, u); } return u; };
 export function layoutOf(c: Container, fill = 0): PanelLayout {
   const w = 2 * F + Math.max(c.W * CELL, MINW), gx = F + Math.floor((w - 2 * F - c.W * CELL) / 2), ctrlY = F + HEAD + GAP, gy = ctrlY + CTRL + GAP + 2;
   return { w, h: gy + c.H * CELL + 2 + GAP + FOOT + F, head: HEAD, gx, gy, cols: c.W, rows: c.H, cell: CELL, fill, frame: F, ctrlY };
@@ -104,7 +114,11 @@ class InvWindow {
     if (look === this.look) return;
     this.look = look;
     const L = (this.L = layoutOf(this.c, this.c.fill())), k = ik(), r = this.root;
-    Object.assign(r.style, { width: L.w * k + 'px', height: L.h * k + 'px', backgroundImage: `url(${panelURL(this.c.kind, L, this.c.id)})`, backgroundSize: `${L.w * k}px ${L.h * k}px` });
+    // POLISH v8: the window is a kit housing (machine.ts: the 3D-drawn box every other panel uses, its tone by the
+    // container's kind) over sunk kit cell wells, instead of the flat painted plate
+    Object.assign(r.style, { width: L.w * k + 'px', height: L.h * k + 'px', backgroundImage: 'none' });
+    if (!this.fr) { const kind = this.c.kind, seed = this.c.id; this.fr = frame(r, (w, h) => panelSpec(w, h, { tone: KIT_TONE[kind] ?? 'steel', seed: 40 + (seed % 50), well: 'none', lamps: [], glands: 0, vents: false, hazard: false, guards: w > 260, head: Math.round(HEAD * k) + Math.round(F * k), foot: 10, side: 6 }), { pad: 10 }); }
+    this.paintCells(L, k);
     const head = r.querySelector<HTMLDivElement>('.inv-head')!;
     Object.assign(head.style, { left: px(F), top: px(F), width: px(L.w - 2 * F), height: px(HEAD) });
     drawLogoBadge(this.plate.getContext('2d')!, this.c.logo, this.c.color, 16, 16);
@@ -123,12 +137,28 @@ class InvWindow {
     Object.assign(this.note.style, { left: px(L.gx + 2), top: px(L.gy + L.rows * CELL - 16) });
     this.paintCtls();
   }
+  private fr: Frame | null = null; private cellsCv: HTMLCanvasElement | null = null; private cellsKey = '';
+  /** the grid's cells as sunk kit wells: a steel cup, a dark rubber bed, a lit lip (art px at the window's scale) */
+  private paintCells(L: PanelLayout, k: number) {
+    const key = `${L.cols}x${L.rows}|${k}`; if (key === this.cellsKey) return; this.cellsKey = key;
+    const W = L.cols * CELL, H = L.rows * CELL, p = new Px(W, H);
+    libFill(p, 'gun', { k: 0.7 });
+    for (let y = 0; y < L.rows; y++) for (let x = 0; x < L.cols; x++) {
+      const X = x * CELL, Y = y * CELL;
+      bevel(p, X + 1, Y + 1, CELL - 2, CELL - 2, KP.steel, { sunk: true, chamfer: 2 });
+      glassWell(p, X + 3, Y + 3, CELL - 6, CELL - 6, 0x161a1c, { glare: false });
+    }
+    const cv = pxCanvas(p, k, 'inv-cells');
+    if (this.cellsCv) this.cellsCv.replaceWith(cv); else this.gridEl.prepend(cv);
+    this.cellsCv = cv;
+  }
   /** the material tabs: sort (active one stamped), gear and close */
   private paintCtls() {
     const kind = this.c.kind, r = this.root;
     this.srt.querySelectorAll<HTMLImageElement>('img').forEach((b, i) => { const s = SORTS[i]; b.src = ctlURL(kind, 16, 16, this.sortKey === s.k ? 2 : b.matches(':hover') ? 1 : 0, GLYPH[s.g], i + 1); });
     const g = r.querySelector<HTMLImageElement>('.gear')!, x = r.querySelector<HTMLImageElement>('.x')!;
-    g.src = ctlURL(kind, 16, 16, this.settings ? 2 : 0, GLYPH.gear, 7); x.src = ctlURL(kind, 16, 16, 0, GLYPH.close, 8);
+    // settings and close: icons rendered from 3D models (the gear and the kit's close disc), like every other panel
+    g.src = icon3dURL('gear'); x.src = icon3dURL('close'); g.style.filter = this.settings ? 'drop-shadow(0 0 3px #ffd27a)' : ''; for (const e of [g, x]) e.style.imageRendering = 'auto';
     this.searchEl.style.backgroundImage = `url(${ctlURL(kind, 64, 16, this.query ? 2 : 0, undefined, 9)})`;
   }
   /** a stamped tab per kind of thing held (its item stands for it) */
@@ -162,6 +192,7 @@ class InvWindow {
         `<img src="${itemIcon(s.item, 64)}" style="left:${(w * C - sp) / 2}px;top:${(h * C - sp) / 2}px;width:${sp}px;height:${sp}px;${turned}">${s.n > 1 ? `<span class="cnt">${s.n}</span>` : ''}${fr}</div>`;
     });
     this.gridEl.innerHTML = html;
+    if (this.cellsCv) this.gridEl.prepend(this.cellsCv);
     this.gridEl.appendChild(this.drop);
     this.gridEl.querySelectorAll<HTMLDivElement>('.inv-stack').forEach((el) => this.bindStack(el));
     this.applyFilter();
@@ -267,7 +298,7 @@ class InvWindow {
   hideDrop() { this.drop.style.display = 'none'; }
   liftStack(s: Stack | null) { this.gridEl.querySelectorAll<HTMLDivElement>('.inv-stack').forEach((el) => el.classList.toggle('lift', !!s && this.c.stacks[Number(el.dataset.i)] === s)); }
   get screenEl() { return this.gridEl; }
-  dispose() { this.root.remove(); }
+  dispose() { this.fr?.dispose(); this.root.remove(); }
 }
 const fmtKg = (kg: number) => (kg >= 1000 ? (kg / 1000).toFixed(1) + 't' : kg >= 10 ? Math.round(kg) + 'kg' : (Math.round(kg * 10) / 10) + 'kg');
 const small = new Map<string, string>();

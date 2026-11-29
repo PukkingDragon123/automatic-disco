@@ -54,6 +54,7 @@ const CSS = `
 
 /* the grid: sprites at whole-number scale, counts in Body with a hard outline, a freshness tick */
 .inv-grid { position: absolute; }
+.inv-grid > .inv-cells { position: absolute; left: 0; top: 0; pointer-events: none; image-rendering: pixelated; }
 .inv-stack { position: absolute; cursor: grab; }
 .inv-stack img, .inv-ghost img { position: absolute; }
 .inv-stack:hover img { filter: brightness(1.18); }
