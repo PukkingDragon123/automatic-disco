@@ -17,7 +17,9 @@ export const TS = 128;
 const LS = 64;
 export const L = {
   OLIVE: 0, GUN: 1, STEEL: 2, HAZARD: 3, GRILLE: 4, BRICK: 5, CONCRETE: 6, BELT: 7, COPPER: 8, GLASS: 9, RUST: 10,
-  CREAM: 11, RED: 12, WOOD: 13, LAMP: 14, TEAL: 15, TREAD: 16, COAL: 17, CUORE: 18, MOSS: 19, INK: 20, BRASS: 21, LABEL0: 22,
+  CREAM: 11, RED: 12, WOOD: 13, LAMP: 14, TEAL: 15, TREAD: 16, COAL: 17, CUORE: 18, MOSS: 19, INK: 20, BRASS: 21,
+  /** MODELS v8: clear window glazing (unlit) */
+  PANE: 22, LABEL0: 23,
 } as const;
 /** name plates, in this order, from layer LABEL0 */
 export const LABELS = ['CORE UPLINK', 'MINER', 'WATER PUMP', 'EXCAVATOR', 'SMELTER', 'FOUNDRY', 'CONSTRUCTOR', 'ASSEMBLER', 'MANUFACTURER', 'REFINERY',
@@ -32,7 +34,7 @@ export const LAYER_MATS: Record<number, { name: string; tint?: number }> = {
   [L.HAZARD]: { name: 'hv_haz' }, [L.GRILLE]: { name: 'v_grille' }, [L.BRICK]: { name: 'p_brick_fire' }, [L.CONCRETE]: { name: 'concrete' },
   [L.BELT]: { name: 'ix_belt' }, [L.COPPER]: { name: 'metal_brushed', tint: 0xe09a6a }, [L.RUST]: { name: 'metal_rusty' }, [L.CREAM]: { name: 'enamel_cream' },
   [L.RED]: { name: 'enamel_red' }, [L.WOOD]: { name: 'wood_crate' }, [L.TREAD]: { name: 'deck_plate' }, [L.COAL]: { name: 'q_rock_dark' },
-  [L.CUORE]: { name: 'q_rock' }, [L.MOSS]: { name: 'ec_moss' }, [L.INK]: { name: 'rubber_black' }, [L.BRASS]: { name: 'hv_brass' },
+  [L.CUORE]: { name: 'q_rock' }, [L.MOSS]: { name: 'ec_moss' }, [L.INK]: { name: 'rubber_black' }, [L.BRASS]: { name: 'hv_brass', tint: 0xb89870 }, [L.PANE]: { name: 'glass_dark' },
 };
 /** a layer filled with whole repeats of a library material (wrapping), optionally tinted; alpha forced opaque */
 function libLayer(name: string, tint?: number): Pix {

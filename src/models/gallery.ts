@@ -270,13 +270,13 @@ export async function testModels(engine: Engine, input: Input, P: URLSearchParam
     sun.target.position.set(aim.cx, 0, aim.cz); sun.position.set(aim.cx - 14, 22, aim.cz + 12);
     const k = Math.min(60, Math.max(8, aim.dist * 0.5)); sc.left = sc.bottom = -k; sc.right = sc.top = k; sc.updateProjectionMatrix();
   };
-  const focus = (i: number, mode: 'play' | 'close' = 'close', yaw = 0.6) => {
+  const focus = (i: number, mode: 'play' | 'close' = 'close', yaw = 0.6, k = 1) => {
     const e = ex[i]; if (!e) return null;
     if (mode === 'play') aim = { cx: e.x!, cz: e.z!, ty: 0, dist: 42, pitch: 0.965, yaw: Math.PI * 0.25 };
     else {
       // frame the bounding sphere (vertical fov 36: the tile crop keeps the frame's height)
       const b = new THREE.Box3().setFromObject(e.obj), c = b.isEmpty() ? new THREE.Vector3(e.x, e.h / 2, e.z) : b.getCenter(new THREE.Vector3()), rho = b.isEmpty() ? e.h : b.getSize(new THREE.Vector3()).length() / 2;
-      aim = { cx: c.x, cz: c.z, ty: c.y, dist: Math.max(1.2, rho * 3.0), pitch: 0.36, yaw };
+      aim = { cx: c.x, cz: c.z, ty: c.y, dist: Math.max(1.2, rho * 2.3 * k), pitch: 0.36, yaw };
     }
     label.textContent = `${i}: ${e.name}  ${JSON.stringify(trisOf(e.obj))}${e.err ? '\n' + e.err : ''}`;
     place(); return e.name;
@@ -294,14 +294,14 @@ export async function testModels(engine: Engine, input: Input, P: URLSearchParam
   // a CONTACT SHEET: each exhibit rendered full frame through the post pipeline, copied into a tile (cols x rows) of an
   // overlay canvas with its name; `sheet([i...], mode, cols)`; `unsheet()` removes it
   let over: HTMLCanvasElement | null = null;
-  const sheet = (ids: number[], mode: 'play' | 'close' = 'close', cols = 3, yaw = 0.6) => {
+  const sheet = (ids: number[], mode: 'play' | 'close' = 'close', cols = 3, yaw = 0.6, k = 1) => {
     const W = innerWidth, H = innerHeight, rows = Math.ceil(ids.length / cols), tw = Math.floor(W / cols), th = Math.floor(H / rows);
     if (!over) { over = document.createElement('canvas'); over.style.cssText = 'position:fixed;left:0;top:0;z-index:9;pointer-events:none'; document.body.appendChild(over); }
     over.width = W; over.height = H; const g = over.getContext('2d')!;
     g.fillStyle = '#111'; g.fillRect(0, 0, W, H);
     label.textContent = '';
     ids.forEach((id, k) => {
-      if (!focus(id, mode, yaw)) return;
+      if (!focus(id, mode, yaw, k)) return;
       label.textContent = '';
       engine.step(1 / 30); engine.step(1 / 30);
       // crop the middle of the frame to the tile's aspect

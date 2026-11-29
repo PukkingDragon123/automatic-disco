@@ -176,7 +176,12 @@ const MODELS: Record<string, (m: MG) => void> = {
   planterbox: (m) => {
     m.box([0, 0.25, 0], [0.9, 0.5, 0.9], L.WOOD);
     m.box([0, 0.48, 0], [0.8, 0.04, 0.8], L.MOSS);
-    for (const [x, z, r] of [[-0.2, -0.15, 0.3], [0.15, 0.1, -0.2], [0.05, -0.25, 0.1], [-0.1, 0.22, -0.35]] as const) m.box([x, 0.72, z], [0.08, 0.5, 0.08], L.MOSS, { rz: r, rx: r * 0.6 });
+    // MODELS v8: a leafy shrub (clustered leaf cones round a stem) instead of four green sticks
+    m.cyl([0, 0.62, 0], 0.025, 0.25, L.WOOD, { n: 5, facet: true });
+    for (const [x, y, z, r] of [[0, 0.86, 0, 0.2], [-0.16, 0.72, 0.08, 0.15], [0.15, 0.74, -0.06, 0.16], [0.04, 0.7, 0.2, 0.13], [-0.06, 0.73, -0.19, 0.14], [0.02, 1.0, 0.02, 0.12]] as const) {
+      m.cyl([x, y, z], r, r * 1.1, L.MOSS, { n: 5, r1: r * 0.25, facet: true, rot: x * 7 });
+      m.cyl([x, y - r * 0.5, z], r * 0.3, r * 0.5, L.MOSS, { n: 5, r1: r, facet: true, rot: z * 5 });
+    }
   },
   signpost: (m) => {
     m.box([0, 0.06, 0], [0.4, 0.12, 0.4], L.CONCRETE);
