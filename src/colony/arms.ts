@@ -119,10 +119,9 @@ export class Arm {
       for (let i = 0; i < 5; i++) k.cyl(0.145, 0.145, 0.018, steel, { p: [0.33, 0.04 + i * 0.06, 0.22] }, 16); // cooling fins
       k.cyl(0.07, 0.07, 0.36, steel, { p: [0.33, 0.36, 0.22] }, 10);
       k.rbox(0.12, 0.1, 0.1, dark, { p: [-0.3, 0.3, 0.22] }, 0.015);     // junction box
-      k.pipe([[-0.3, 0.25, 0.22], [-0.32, 0.05, 0.12], [-0.2, -0.05, 0.05]], 0.018, rubber, 10, 6);
+      k.pipe([[-0.3, 0.25, 0.22], [-0.32, 0.05, 0.12], [-0.2, -0.05, 0.05]], 0.018, dark, 10, 6);
       for (const s of [-1, 1]) { k.rbox(0.08, 0.5, 0.42, paint, { p: [s * 0.22, 0.48, this.sz] }, 0.02); k.boltRing([s * 0.265, this.sy, this.sz], [s, 0, 0], 0.13, 6, steel, 0.014); }   // shoulder clevis cheeks
       k.box(0.46, 0.06, 0.16, hazard, { p: [0, 0.2, 0.56] });
-      k.sph(0.03, glow(0x7fd48a, 2), { p: [0.2, 0.5, 0.52] }, 8, 6);
       this.turret.add(k.build('turret')); }
     this.shoulder.position.set(0, this.sy, this.sz); this.turret.add(this.shoulder);
     const L1 = d.l1, L2 = d.l2;
@@ -131,27 +130,26 @@ export class Arm {
     // drag chain and two hydraulic hoses with fittings
     { const k = new Kit();
       k.cyl(0.18, 0.18, 0.5, dark, { r: [0, 0, Math.PI / 2] }, 18);
-      for (const s of [-1, 1]) { k.cyl(0.11, 0.11, 0.04, steel, { p: [s * 0.27, 0, 0], r: [0, 0, Math.PI / 2] }, 14); k.boltRing([s * 0.25, 0, 0], [s, 0, 0], 0.15, 8, steel, 0.014); }
+      for (const s of [-1, 1]) { k.cyl(0.11, 0.11, 0.04, dark, { p: [s * 0.27, 0, 0], r: [0, 0, Math.PI / 2] }, 14); k.boltRing([s * 0.25, 0, 0], [s, 0, 0], 0.15, 8, dark, 0.014); }
       k.rbox(0.3, 0.34, L1 - 0.2, paint, { p: [0, 0, L1 / 2] }, 0.045);
       k.rbox(0.32, 0.06, L1 - 0.6, dark, { p: [0, 0.2, L1 / 2] }, 0.02);
       for (const s of [-1, 1]) k.rbox(0.02, 0.24, L1 - 0.7, paint, { p: [s * 0.158, -0.02, L1 / 2] }, 0.008);
-      for (let i = 0; i < 3; i++) { const z = 0.5 + (i * (L1 - 1)) / 2; k.cyl(0.07, 0.07, 0.34, dark, { p: [0, -0.02, z], r: [0, 0, Math.PI / 2] }, 14); for (const s of [-1, 1]) k.tor(0.08, 0.012, steel, { p: [s * 0.172, -0.02, z], r: [0, Math.PI / 2, 0] }, 4, 14); }
+      for (let i = 0; i < 3; i++) { const z = 0.5 + (i * (L1 - 1)) / 2; k.cyl(0.07, 0.07, 0.34, dark, { p: [0, -0.02, z], r: [0, 0, Math.PI / 2] }, 14); for (const s of [-1, 1]) k.tor(0.08, 0.012, dark, { p: [s * 0.172, -0.02, z], r: [0, Math.PI / 2, 0] }, 4, 14); }
       for (let i = 0; i < Math.floor((L1 - 0.8) / 0.09); i++) k.box(0.07, 0.05, 0.075, rubber, { p: [-0.12, 0.25, 0.4 + i * 0.09] });
       k.pipe([[0.17, 0.12, 0.1], [0.2, 0.18, L1 * 0.5], [0.17, 0.12, L1 - 0.1]], 0.03, rubber, 12, 6);
       k.pipe([[0.19, 0.06, 0.12], [0.23, 0.08, L1 * 0.5], [0.19, 0.05, L1 - 0.12]], 0.022, rubber, 12, 6);
-      for (const z of [0.12, L1 - 0.12]) k.cyl(0.035, 0.035, 0.05, steel, { p: [0.18, 0.1, z], r: [Math.PI / 2, 0, 0] }, 6);
-      k.box(0.31, 0.05, 0.12, hazard, { p: [0, 0.15, 0.25] });
+      for (const z of [0.12, L1 - 0.12]) k.cyl(0.035, 0.035, 0.05, dark, { p: [0.18, 0.1, z], r: [Math.PI / 2, 0, 0] }, 6);
       this.shoulder.add(k.build('upper')); }
     this.elbow.position.set(0, 0, L1); this.shoulder.add(this.elbow);
     { const k = new Kit();
       k.cyl(0.16, 0.16, 0.42, dark, { r: [0, 0, Math.PI / 2] }, 18);
-      for (const s of [-1, 1]) { k.cyl(0.1, 0.1, 0.04, steel, { p: [s * 0.23, 0, 0], r: [0, 0, Math.PI / 2] }, 14); k.boltRing([s * 0.21, 0, 0], [s, 0, 0], 0.13, 8, steel, 0.013); }
+      for (const s of [-1, 1]) { k.cyl(0.1, 0.1, 0.04, dark, { p: [s * 0.23, 0, 0], r: [0, 0, Math.PI / 2] }, 14); k.boltRing([s * 0.21, 0, 0], [s, 0, 0], 0.13, 8, dark, 0.013); }
       k.rbox(0.24, 0.26, L2 - 0.25, paint, { p: [0, 0, L2 / 2] }, 0.04);
       k.box(0.26, 0.05, L2 - 0.5, hazard, { p: [0, 0.14, L2 / 2] });
       for (let i = 0; i < 2; i++) { const z = 0.6 + i * (L2 - 1.1); k.cyl(0.055, 0.055, 0.26, dark, { p: [0, 0, z], r: [0, 0, Math.PI / 2] }, 12); }
       k.pipe([[-0.14, 0.08, 0.05], [-0.16, 0.12, L2 * 0.5], [-0.12, 0.05, L2 - 0.1]], 0.025, rubber, 12, 6);
       k.rbox(0.28, 0.2, 0.18, dark, { p: [0, 0, L2 - 0.12] }, 0.03);   // wrist actuator housing
-      k.boltRing([0, 0, L2 - 0.02], [0, 0, 1], 0.08, 6, steel, 0.012);
+      k.boltRing([0, 0, L2 - 0.02], [0, 0, 1], 0.08, 6, dark, 0.012);
       this.elbow.add(k.build('fore')); }
     this.wrist.position.set(0, 0, L2); this.elbow.add(this.wrist);
     { const k = new Kit(); k.sph(0.15, dark, {}, 12, 8); k.cyl(0.13, 0.13, 0.2, steel, { p: [0, 0, 0.12], r: [Math.PI / 2, 0, 0] }, 12); this.wrist.add(k.build('wrist')); }

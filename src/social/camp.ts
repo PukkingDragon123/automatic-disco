@@ -77,7 +77,7 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
     wreck.add(shell); shell.rotation.z = Math.PI / 2;
     const tear = (y: number, a: number) => (y > LEN / 2 - 0.01 ? -(0.15 + hash(Math.round(a * 30), 3) * 0.45 + Math.sin(a * 5) * 0.12) : 0);
     // skin: outer (painted hull plate) and inner (the insulation quilt), the torn end jagged
-    for (const [rr, mat] of [[R, M('panel_hull_white', { color: 0xc9c2b0 })], [R - 0.07, M('quilt_insulation', { side: THREE.BackSide })]] as const) {
+    for (const [rr, mat] of [[R, M('panel_hull_white', { color: 0xc9c2b0, side: THREE.DoubleSide })]] as const) {
       const g = new THREE.CylinderGeometry(rr, rr, LEN, 30, 8, true, a0, arc), p = g.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < p.count; i++) {
         const px = p.getX(i), py = p.getY(i), pz = p.getZ(i), a = Math.atan2(px, pz);
@@ -94,18 +94,17 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
       const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.006, R + 0.006, h, 30, 1, true, 0.25, 1.75), M('enamel_white', { color: col }));
       band.position.y = y; shell.add(band);
     }
-    for (let k = 0; k < 4; k++) { const a = 0.35 + k * 0.42, s = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.008, R + 0.008, 0.7, 4, 1, true, a, 0.12), M('hd_rust')); s.position.y = 0.05; shell.add(s); }
     // frames (rings) and stringers inside
     for (const y of [-1.4, -0.5, 0.4, 1.25]) { const fg = new THREE.TorusGeometry(R - 0.1, 0.045, 5, 30, arc); fg.rotateX(-Math.PI / 2); fg.rotateY(a0 - Math.PI / 2); const fr = new THREE.Mesh(fg, rust); fr.position.y = y; shell.add(fr); }
     for (let k = 0; k < 7; k++) { const a = a0 + 0.2 + (k / 6) * (arc - 0.4), st = new THREE.Mesh(new THREE.BoxGeometry(0.05, LEN - 0.4, 0.09), rust); st.position.set(Math.sin(a) * (R - 0.14), -0.15, Math.cos(a) * (R - 0.14)); st.rotation.y = a; shell.add(st); }
     // rivet rows along the band edges and the frames (one merged geometry)
     { const geos: THREE.BufferGeometry[] = [];
       for (const y of [0.39, 1.01, -0.5, 0.4]) for (let k = 0; k < 26; k++) { const a = 0.27 + (k / 25) * 1.7, s = new THREE.SphereGeometry(0.018, 5, 3, 0, TAU, 0, Math.PI / 2); s.rotateX(Math.PI / 2); s.rotateY(a); s.translate(Math.sin(a) * (R + 0.004), y, Math.cos(a) * (R + 0.004)); geos.push(s); }
-      import('three/examples/jsm/utils/BufferGeometryUtils.js').then(({ mergeGeometries }) => { const g = mergeGeometries(geos); if (g) { const rv = new THREE.Mesh(g, M('metal_machined')); shell.add(rv); rv.castShadow = true; } }); }
+      import('three/examples/jsm/utils/BufferGeometryUtils.js').then(({ mergeGeometries }) => { const g = mergeGeometries(geos); if (g) { const rv = new THREE.Mesh(g, sheet); shell.add(rv); rv.castShadow = true; } }); }
     // the closed end: a bulkhead with a round hatch and its wheel
-    { const bh = new THREE.Mesh(new THREE.CircleGeometry(R - 0.02, 30), M('metal_anodised_grey')); bh.position.y = -LEN / 2; bh.rotation.x = Math.PI / 2; shell.add(bh);
-      const hf = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 6, 20), M('metal_machined')); hf.position.y = -LEN / 2 - 0.03; hf.rotation.x = Math.PI / 2; shell.add(hf);
-      const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 20), M('metal_anodised_grey')); hd.position.y = -LEN / 2 - 0.04; shell.add(hd);
+    { const bh = new THREE.Mesh(new THREE.CircleGeometry(R - 0.02, 30), rust); bh.position.y = -LEN / 2; bh.rotation.x = Math.PI / 2; shell.add(bh);
+      const hf = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.05, 6, 20), sheet); hf.position.y = -LEN / 2 - 0.03; hf.rotation.x = Math.PI / 2; shell.add(hf);
+      const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.05, 20), rust); hd.position.y = -LEN / 2 - 0.04; shell.add(hd);
       const wh = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.022, 5, 16), rust); wh.position.y = -LEN / 2 - 0.11; wh.rotation.x = Math.PI / 2; shell.add(wh);
       for (let k = 0; k < 3; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.02, 0.02), rust); sp.position.y = -LEN / 2 - 0.11; sp.rotation.y = (k / 3) * Math.PI; shell.add(sp); } }
     // insulation quilt and a cable loom spilling out of the torn end
@@ -121,7 +120,7 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
       const g = new THREE.BoxGeometry(0.7 + hash(k, 1) * 0.6, 0.035, 0.5 + hash(k, 2) * 0.4, 4, 1, 3), p = g.attributes.position as THREE.BufferAttribute;
       for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + Math.sin(p.getX(i) * 3 + k) * 0.05 * hash(k, 6));
       g.computeVertexNormals();
-      const pl = new THREE.Mesh(g, k % 2 ? M('panel_hull_white', { color: 0xc9c2b0 }) : rust); pl.rotation.set(hash(k, 3) * 0.4 - 0.2, hash(k, 4) * 3, hash(k, 5) * 0.3); add(pl, -1.5 - k * 0.45, -3.8 + k * 0.55, 0.05);
+      const pl = new THREE.Mesh(g, k % 2 ? M('panel_hull_white', { color: 0xc9c2b0, side: THREE.DoubleSide }) : rust); pl.rotation.set(hash(k, 3) * 0.4 - 0.2, hash(k, 4) * 3, hash(k, 5) * 0.3); add(pl, -1.5 - k * 0.45, -3.8 + k * 0.55, 0.05);
     }
   }
   // ---- the lean-to: two lashed branch poles and a ridge; the patched canvas sags from it to pegs at the back
@@ -142,14 +141,14 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
     const mid = top1.clone().lerp(top2, 0.5);
     tarp.position.set(mid.x, mid.y - 0.95, mid.z - 0.88); tarp.rotation.set(-Math.PI / 2 + 0.86, 0, 0); put(tarp);
     // a patch sewn over a tear, and the front flap tied up
-    const patch = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.5), M('fabric_brown', { side: THREE.DoubleSide })); patch.position.copy(tarp.position).add(new V(0.4, 0.12, 0.1)); patch.rotation.copy(tarp.rotation); patch.translateZ(0.01); put(patch);
+    const patch = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.5), M('q_wool_blanket')); patch.position.copy(tarp.position).add(new V(0.4, 0.12, 0.1)); patch.rotation.copy(tarp.rotation); patch.translateZ(0.01); put(patch);
     // guy ropes to pegs at the back corners and the ridge ends
     for (const [a, b] of [[top1.clone().add(new V(0.3, 0, 0)), at(2.6, 0.08, -0.6)], [top2.clone().add(new V(-0.3, 0, 0)), at(-1.4, 0.08, -0.6)], [at(1.85, 0.05, -2.95), at(2.3, 0.1, -3.4)], [at(-0.65, 0.05, -2.95), at(-1.1, 0.1, -3.4)]] as const) {
       put(rod(a, b, 0.008, 0.008, rope, 4));
       put(rod(b.clone().add(new V(0, -0.18, 0)), b.clone().add(new V(0, 0.05, 0)), 0.02, 0.014, poleWood, 5));
     }
     // a hull plate propped as a windbreak on the east side
-    const wb = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.2, 1.6), M('panel_hull_white', { color: 0xc9c2b0 })); wb.rotation.set(0, 0.2, -0.25); add(wb, 2.15, -2.2, 0.55);
+    const wb = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.2, 1.6), M('panel_hull_white', { color: 0xc9c2b0, side: THREE.DoubleSide })); wb.rotation.set(0, 0.2, -0.25); add(wb, 2.15, -2.2, 0.55);
     const wbr = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.4, 1.6), M('enamel_white', { color: 0xd07a3a })); wbr.rotation.copy(wb.rotation); add(wbr, 2.12, -2.2, 0.85);
   }
   // ---- the sleeping bag and the rolled blanket under the canvas, a pillow of folded clothes
@@ -185,7 +184,7 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
   }
   const flames: THREE.Mesh[] = [];
   const flameM = [glowMat(0xffa030, 2.2), glowMat(0xffd070, 2.6), glowMat(0xff6020, 1.8)];
-  for (let k = 0; k < 5; k++) {
+  for (let k = 0; k < 3; k++) {
     const g = new THREE.ConeGeometry(0.09 + (k % 3) * 0.04, 0.42 + (k % 2) * 0.18, 6, 3), p = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) { const y = p.getY(i); p.setX(i, p.getX(i) + Math.sin(y * 9 + k) * 0.025); p.setZ(i, p.getZ(i) + Math.cos(y * 7 + k) * 0.02); }
     const f = new THREE.Mesh(g, flameM[k % 3]); f.castShadow = false; root.add(f);
@@ -219,7 +218,7 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
   // ---- a salvaged pipe mast on guy wires with the dead dish, a rag; a cracked solar panel cabled to the radio
   const mastBase = at(-2.6, 0, 0.9), mastTop = mastBase.clone().setY(mastBase.y + 3.4);
   put(rod(mastBase, mastTop, 0.06, 0.04, rust, 8));
-  put(rod(mastBase.clone().add(new V(0, 1.1, 0)), mastBase.clone().add(new V(0, 1.4, 0)), 0.075, 0.075, M('metal_machined'), 8));
+  put(rod(mastBase.clone().add(new V(0, 1.1, 0)), mastBase.clone().add(new V(0, 1.4, 0)), 0.075, 0.075, sheet, 8));
   for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU + 0.5, peg = at(-2.6 + Math.cos(a) * 1.5, 0.05, 0.9 + Math.sin(a) * 1.5); put(rod(mastTop.clone().add(new V(0, -0.3, 0)), peg, 0.006, 0.006, M('rubber_black'), 3)); put(rod(peg.clone().add(new V(0, -0.15, 0)), peg.clone().add(new V(0, 0.08, 0)), 0.02, 0.015, poleWood, 5)); }
   {
     const dish = new THREE.Group();
@@ -227,13 +226,13 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
     const dg = new THREE.LatheGeometry(prof, 18); dish.add(new THREE.Mesh(dg, M('metal_sheet', { side: THREE.DoubleSide })));
     const drim = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.018, 4, 22), rust); drim.rotation.x = Math.PI / 2; drim.position.y = 0.225; dish.add(drim);
     for (let k = 0; k < 3; k++) { const a = (k / 3) * TAU; dish.add(rod(new V(Math.cos(a) * 0.45, 0.2, Math.sin(a) * 0.45), new V(0, 0.48, 0), 0.008, 0.008, sheet, 4)); }
-    const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.1, 8), M('metal_machined')); horn.position.y = 0.5; dish.add(horn);
+    const horn = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 0.1, 8), sheet); horn.position.y = 0.5; dish.add(horn);
     dish.rotation.set(2.1, 0.3, 0); add(dish, -2.42, 0.9, 3.05);
   }
   const rag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.32, 4, 2), M('fabric_red', { side: THREE.DoubleSide })); add(rag, -2.35, 0.9, 3.0);
   {
     const panel = new THREE.Group();
-    const fr = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.6), M('metal_anodised_grey')); panel.add(fr);
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.04, 0.6), rust); panel.add(fr);
     const cells = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.012, 0.54), M('metal_anodised_blue')); cells.position.y = 0.024; panel.add(cells);
     panel.add(rod(new V(-0.3, -0.02, 0.25), new V(-0.3, -0.42, 0.55), 0.015, 0.015, sheet, 5)); panel.add(rod(new V(0.3, -0.02, 0.25), new V(0.3, -0.42, 0.55), 0.015, 0.015, sheet, 5));
     panel.rotation.set(-0.85, 0.7, 0); add(panel, -1.7, 0.75, 0.45);

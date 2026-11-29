@@ -37,7 +37,7 @@ export function crashDebris(scene: THREE.Object3D, x: number, z: number, dirX: n
     o.traverse((c) => { if ((c as THREE.Mesh).isMesh) { c.castShadow = true; c.receiveShadow = true; } });
     return o;
   };
-  const shield = M('metal_rusty', 0x8a7f78), hull = M('panel_hull_white', 0xd2ccbc), band = M('enamel_white', 0xe0803a), steel = M('metal_machined'), chrome = M('chrome'), rubber = M('rubber_black'), foil = M('foil_gold', undefined, THREE.DoubleSide);
+  const shield = M('metal_rusty', 0x8a7f78), hull = M('panel_hull_white', 0xd2ccbc), band = M('enamel_white', 0xe0803a), steel = M('metal_machined'), chrome = M('metal_machined'), rubber = M('rubber_black'), foil = M('foil_gold', undefined, THREE.DoubleSide);
   // heat-shield tiles along the skid, charred, half buried
   for (let k = 0; k < 7; k++) {
     const along = -2.6 - k * 1.05 - hash(k, seed) * 0.5, side = (hash(k, 2, seed) - 0.5) * 2.6;
