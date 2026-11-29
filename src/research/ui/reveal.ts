@@ -75,7 +75,8 @@ async function play(id: string, onLanded?: () => void) {
   uiSfx('bong', 0.8); uiSfx('confirm', 0.9);
   burst(cx, cy, { n: 50, ramp: P.glowAmber, speed: 380, life: 0.9, gravity: 260 });
   void tween(300, (k) => { name.style.opacity = String(k); name.style.transform = `translateY(${Math.round((1 - k) * 18)}px)`; }, ease.outCubic);
-  for (let i = 0; i < 30 && !skip; i++) await wait(60);
+  // a 1.8 s hold on the wall clock (counting timer ticks stretched it to minutes on a slow machine)
+  { const t0 = performance.now(); while (!skip && performance.now() - t0 < 1800) await wait(60); }
   // out: the model flies into its slot, the dock takes it
   const [dx, dy] = dockSlotAt(id);
   uiSfx('swishOut', 0.7);

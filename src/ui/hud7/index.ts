@@ -35,13 +35,15 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
   for (const x of [dock, corner, storage, tool, mini]) if (x) root.append(x.el);
   if (dock) { g.dock = dock; (window as unknown as { __dock: Dock }).__dock = dock; }
   if (map) g.map7 = map;
-  let alive = true, lastPing = -1, lastFrame = performance.now(), frameMs = 16, qtN = 0, qtY = -1;
+  let alive = true, lastPing = -1, qtN = 0, qtY = -1;
   onFrame((dt) => {
     if (!alive) return false;
-    // 'pinged' = the game drew a frame lately; on a slow machine a frame can take longer than any fixed window, so the
-    // window follows the real frame time (a fixed 300 ms hid the whole HUD, dock included, below ~4 fps)
-    const now = performance.now(); frameMs += (Math.min(3000, now - lastFrame) - frameMs) * 0.3; lastFrame = now;
-    const c = g.colony, pinged = lastPing < 0 || now - lastPing < Math.max(300, frameMs * 3);
+    // on top = the game is the engine's live screen (the ship hub, the pod interior, a lab pushed over it hide the HUD).
+    // Asked directly: the old 'pinged lately' timer hid the whole HUD, dock included, on any frame slower than its window
+    // (a shader-compile hitch, a slow machine). Stand-ins without an engine (QA pages) keep the ping.
+    const now = performance.now(), eng = (g as unknown as { engine?: { screen?: unknown; stack?: unknown[] } }).engine;
+    const live = !!eng && (eng.screen === g || !!eng.stack?.includes(g));
+    const c = g.colony, pinged = live ? eng!.screen === g : lastPing < 0 || now - lastPing < 1000;
     const show = pinged && (!c || (c.ready !== false && !c.fail$?.on && c.ctl?.k !== 'cannon'));
     root.style.display = show ? '' : 'none';
     if (!show) return true;
@@ -58,7 +60,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     },
     ping() { lastPing = performance.now(); },
     setVisible(on: boolean) { root.style.visibility = on ? '' : 'hidden'; },
-    dispose() { alive = false; root.remove(); map?.el.remove(); document.body.classList.remove('h7'); if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
+    dispose() { alive = false; dock?.dispose(); root.remove(); map?.el.remove(); document.body.classList.remove('h7'); if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
   };
   g.hud7 = hud;
   return hud;

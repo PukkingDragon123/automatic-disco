@@ -62,12 +62,22 @@ export class Dock {
       el.append(fi.el);
       this.slots.set(id, { id, fi, open: null, kind: KIND[id] });
     }
+    // narrower screens (under 1680 px) get a compact dock: slots as wide as their model, names at 16 px, so it fits
+    // between the storage shelf and the tool turret down to about 1440 px
+    const fit = () => {
+      const compact = innerWidth < 1680;
+      el.classList.toggle('compact', compact);
+      for (const n of el.querySelectorAll<HTMLElement>('.k7-name')) { n.classList.toggle('k7-t16', compact); n.classList.toggle('k7-t32', !compact); }
+    };
+    fit(); addEventListener('resize', fit); this.offResize = () => removeEventListener('resize', fit);
     // events that raise a badge until the slot is opened
     const bump = (id: DockId) => { this.counts[id] = (this.counts[id] ?? 0) + 1; this.badge(id, this.counts[id]!); };
     g?.on?.('scan', () => bump('research'));
     g?.on?.('specimen-delivered', () => bump('lab'));
     g?.on?.('sample', () => bump('lab'));
   }
+  private offResize: (() => void) | null = null;
+  dispose() { this.offResize?.(); this.offResize = null; }
   /** plug a mode in: open(ctx) runs while the slot's transition covers the screen */
   register(id: DockId, open: DockOpen, o: { transition?: TransitionKind | 'none' } = {}) {
     const s = this.slots.get(id); if (!s) return;
@@ -157,6 +167,8 @@ function injectDockCSS() {
   s.textContent = `
 .h7-dock { position: fixed; left: 50%; bottom: 6px; transform: translateX(-50%); z-index: 40; display: flex; align-items: flex-end; gap: 30px; pointer-events: none; }
 .h7-dock .k7-fi { width: 150px; }
+.h7-dock.compact { gap: 0; }
+.h7-dock.compact .k7-fi { width: 128px; }
 .h7-stub { position: fixed; inset: 0; z-index: 9400; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 45%, rgba(8,9,12,.55), rgba(8,9,12,.88)); }
 .h7-stub-card { position: relative; width: 560px; height: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .h7-stub-card > * { position: relative; z-index: 1; }
