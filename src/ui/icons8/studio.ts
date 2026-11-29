@@ -350,7 +350,7 @@ export class IconLive {
   constructor(private build: () => THREE.Object3D | Promise<THREE.Object3D | null>, private o: LiveOpts) {
     this.cv = document.createElement('canvas'); this.cv.className = 'k7-model i8-live';
     const W = o.w, H = o.h ?? o.w, d = dpr();
-    this.cv.width = Math.round(W * d); this.cv.height = Math.round(H * d); this.cv.style.width = W + 'px'; this.cv.style.height = H + 'px';
+    this.cv.width = Math.round(W * d); this.cv.height = Math.round(H * d); this.cv.style.width = W + 'px'; this.cv.style.height = H + 'px'; this.cv.style.imageRendering = 'auto';
     this.rest = o.still ?? null;
     if (this.rest) this.blit(this.rest);
     else this.ensure().then(() => this.shoot(0));
@@ -363,8 +363,8 @@ export class IconLive {
   private shoot(ang: number) {
     if (!this.root) return;
     this.o.anim?.(this.root, this.t, this.hotK);
-    const y0 = (this.o.yaw ?? (this.root.userData.iconPose?.yaw ?? DEF_POSE.yaw));
-    const c = bake(this.root, this.cv.width, this.cv.height, { ...this.o, yaw: y0 + ang, pitch: (this.o.pitch ?? this.root.userData.iconPose?.pitch ?? DEF_POSE.pitch) - this.pressK * 0.12, fill: (this.o.fill ?? 0.8) * (1 + this.pokeK * 0.04 - this.pressK * 0.05) });
+    const ip = (this.root.userData.iconPose ?? {}) as BakeOpts, y0 = this.o.yaw ?? ip.yaw ?? DEF_POSE.yaw;
+    const c = bake(this.root, this.cv.width, this.cv.height, { ...this.o, yaw: y0 + ang, pitch: (this.o.pitch ?? ip.pitch ?? DEF_POSE.pitch) - this.pressK * 0.12, fill: (this.o.fill ?? ip.fill ?? 0.8) * (1 + this.pokeK * 0.04 - this.pressK * 0.05) });
     if (ang === 0 && !this.rest && !this.isHot) this.rest = c;
     this.blit(c);
   }

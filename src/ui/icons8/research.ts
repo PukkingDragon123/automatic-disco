@@ -249,11 +249,25 @@ export const RESEARCH8: Record<string, () => THREE.Group> = {
     return pose(g, 0.4, 0.3);
   },
   ingot: () => {
-    const g = new THREE.Group(), ing = mat({ color: 0xd8dce0, metal: 1, rough: 0.25 });
-    const bar = () => new THREE.CylinderGeometry(0.2, 0.28, 0.2, 4, 1);
-    for (const [x, y, z, ry] of [[-0.3, 0.1, 0, 0], [0.3, 0.1, 0, 0], [0, 0.31, 0, PI / 2]]) { const b = put(g, mesh(bar(), ing), [x, y, z], [0, PI / 4 + ry, 0]); b.scale.set(0.9, 1, 2.3); }
-    decal(g, textDecal('ing', 'Fe', { w: 64, h: 64, fg: '#5a5e64', size: 0.7 }), 0.12, 0.12, [0, 0.415, 0], [-PI / 2, 0, PI / 2]);
-    return pose(g, 0.6, 0.45);
+    const g = new THREE.Group(), ing = mat({ color: 0xd8dce2, metal: 1, rough: 0.22, env: 1.6 }), cu = mat({ color: 0xe89060, metal: 1, rough: 0.25, env: 1.6 });
+    // a trapezoid bar (wide foot, narrow top), bevelled, laid along z
+    const bar = extrude(roundPoly([[-0.2, 0], [0.2, 0], [0.15, 0.16], [-0.15, 0.16]], 0.02), 0.62, 0.025, 2);
+    for (const [x, y, z, ry, m] of [[-0.22, 0, 0, 0, ing], [0.22, 0, 0, 0, ing], [0, 0.185, 0, PI / 2, cu]] as [number, number, number, number, THREE.Material][]) put(g, mesh(bar, m), [x, y, z], [0, ry, 0]);
+    decal(g, textDecal('ing', 'Fe', { w: 64, h: 64, fg: '#4a4e54', size: 0.7 }), 0.11, 0.11, [-0.22, 0.08, 0.338], [0, 0, 0], { metal: 0.8 });
+    decal(g, textDecal('ing2', 'Cu', { w: 64, h: 64, fg: '#6a3a20', size: 0.7 }), 0.11, 0.11, [0.1, 0.373, 0], [-PI / 2, 0, 0], { metal: 0.8 });
+    return pose(g, 0.6, 0.48);
+  },
+  wheat: () => {
+    const g = new THREE.Group(), stalk = M.matte(0xd8b060, 0.6), grain = mat({ color: 0xe8b850, rough: 0.5, sheen: 0.4 });
+    for (let i = 0; i < 7; i++) {
+      const a = (i - 3) * 0.13, x = (i - 3) * 0.05, top: V3 = [x + Math.sin(a) * 0.9, 0.95 + Math.cos(a) * 0.02, (i % 2) * 0.05];
+      put(g, mesh(tube([[x * 0.3, 0, 0], [x * 0.6 + Math.sin(a) * 0.4, 0.45, 0], top], 0.014, 16, 5), stalk));
+      const ear = grp(g, top, [0, 0, -a]);
+      for (let k = 0; k < 7; k++) for (const s of [-1, 1]) put(ear, mesh(sph(0.04, 10, 8), grain), [s * 0.028, k * 0.05, 0], [0, 0, s * 0.4], [0.75, 1.3, 0.75]);
+      put(ear, mesh(cyl(0.004, 0.002, 0.18, 4), stalk), [0, 0.42, 0]);
+    }
+    put(g, mesh(tor(0.08, 0.025, 8, 24), M.matte(0xb02a1a, 0.6)), [0, 0.32, 0], [PI / 2, 0, 0], [1.2, 1, 1]);
+    return pose(g, 0.3, 0.2);
   },
   log: () => {
     const g = new THREE.Group();
@@ -272,10 +286,19 @@ export const RESEARCH8: Record<string, () => THREE.Group> = {
     return pose(g, 0.3, 0.2);
   },
   muscle: () => {
-    const g = new THREE.Group(), red = M.flesh(0xb83a30), red2 = M.flesh(0xd85040);
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * TAU; put(g, mesh(lathe([[0.0, -0.5], [0.04, -0.4], [0.1, -0.1], [0.11, 0.05], [0.08, 0.35], [0.03, 0.48], [0, 0.5]], 24), i % 2 ? red : red2), [Math.cos(a) * 0.1, 0.62, Math.sin(a) * 0.1]); }
-    for (const s of [-1, 1]) put(g, mesh(bcyl(0.05, 0.08, 0.26, 0.01, 16), M.ceramic(0xf0e8d8)), [0, 0.62 + s * 0.6, 0]);
-    return pose(g, 0.4, 0.2, { roll: 0.5 });
+    // a flexed arm: upper arm with a bulging biceps, forearm up, a fist, a steel bracer with a lamp (bio + machine)
+    const g = new THREE.Group(), sk = M.flesh(0xd89070), sk2 = M.flesh(0xc87a5c);
+    put(g, mesh(tube([[-0.5, 0.1, 0], [-0.2, 0.12, 0], [0.12, 0.14, 0]], 0.13, 16, 16), sk));
+    put(g, mesh(sph(0.2, 32, 20), sk), [-0.18, 0.24, 0.02], [0, 0, 0.1], [1.5, 0.85, 0.9]);
+    put(g, mesh(sph(0.15, 24, 16), sk2), [-0.42, 0.1, 0], [0, 0, 0], [1, 1, 1]);
+    put(g, mesh(tube([[0.12, 0.14, 0], [0.2, 0.4, 0], [0.22, 0.72, 0]], 0.11, 16, 16), sk));
+    put(g, mesh(sph(0.13, 24, 16), sk), [0.12, 0.15, 0]);
+    put(g, mesh(rbox(0.26, 0.24, 0.22, 0.09, 4), sk2), [0.23, 0.86, 0], [0, 0, -0.15]);
+    for (let k = 0; k < 4; k++) put(g, mesh(rbox(0.05, 0.04, 0.06, 0.02, 2), sk), [0.14 + k * 0.06, 0.95, 0.1]);
+    put(g, mesh(bcyl(0.135, 0.135, 0.2, 0.03, 32), M.steel()), [0.21, 0.52, 0]);
+    for (const y of [0.44, 0.6]) put(g, mesh(tor(0.137, 0.012, 6, 32), M.dark()), [0.21, y, 0], [PI / 2, 0, 0]);
+    led(g, [0.21, 0.52, 0.135], 0x50e0ff, 0.025);
+    return pose(g, 0.15, 0.12);
   },
   nodes: () => {
     const g = new THREE.Group(), p: V3[] = [[-0.42, 0.3, 0.1], [0.42, 0.28, 0.12], [0, 0.82, -0.05], [0.05, 0.2, -0.36]];
@@ -413,9 +436,15 @@ export const RESEARCH8: Record<string, () => THREE.Group> = {
   },
   swarm: () => {
     const g = new THREE.Group();
-    const dr = (pos: V3, s: number) => { const d = grp(g, pos, [0.2, pos[0] * 2, 0]); d.scale.setScalar(s); put(d, mesh(rbox(0.16, 0.06, 0.16, 0.03), M.paint(0xe8a030))); for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2; put(d, mesh(cyl(0.07, 0.07, 0.008, 16), mat({ color: 0x202024, rough: 0.5, opacity: 0.7 })), [Math.cos(a) * 0.14, 0.04, Math.sin(a) * 0.14]); } put(d, mesh(sph(0.015, 8, 6), M.lamp(0x50e0ff, 3)), [0, -0.035, 0.07]); };
-    for (const [x, y, z, s] of [[0, 0.6, 0, 1.3], [-0.42, 0.4, 0.1, 1], [0.42, 0.44, -0.05, 1.05], [-0.2, 0.9, -0.1, 0.9], [0.26, 0.88, 0.1, 0.85], [0.0, 0.18, 0.2, 0.9]] as number[][]) dr([x, y, z], s);
-    return pose(g, 0.4, 0.3);
+    const dr = (pos: V3, sc: number, ry: number) => {
+      const d = grp(g, pos, [0.15, ry, 0.05]); d.scale.setScalar(sc);
+      put(d, mesh(rbox(0.22, 0.08, 0.22, 0.04, 3), M.paint(0xe8a030)));
+      put(d, mesh(rbox(0.14, 0.05, 0.14, 0.02), M.gun()), [0, 0.06, 0]);
+      for (let i = 0; i < 4; i++) { const a = PI / 4 + i * PI / 2; put(d, mesh(rbox(0.16, 0.025, 0.035, 0.01), M.dark()), [Math.cos(a) * 0.12, 0.02, Math.sin(a) * 0.12], [0, -a, 0]); put(d, mesh(tor(0.08, 0.008, 6, 24), M.paint(0xe8a030)), [Math.cos(a) * 0.2, 0.05, Math.sin(a) * 0.2], [PI / 2, 0, 0]); put(d, mesh(cyl(0.075, 0.075, 0.004, 20), mat({ color: 0x18181c, rough: 0.6, opacity: 0.55 })), [Math.cos(a) * 0.2, 0.055, Math.sin(a) * 0.2]); }
+      put(d, mesh(sph(0.025, 10, 8), M.lamp(0x50e0ff, 3.5)), [0, -0.03, 0.1]);
+    };
+    dr([0, 0.62, 0.1], 1.4, 0.3); dr([-0.5, 0.32, -0.1], 1.0, -0.4); dr([0.5, 0.36, -0.12], 1.0, 0.8); dr([-0.12, 1.02, -0.2], 0.85, 1.2);
+    return pose(g, 0.4, 0.32);
   },
   switch: () => {
     const g = new THREE.Group();
@@ -433,7 +462,7 @@ export const RESEARCH8: Record<string, () => THREE.Group> = {
     cable(g, [[0, 0.82, -0.02], [0.05, 1.0, -0.06], [0.3, 1.04, -0.1]], 0.025);
     return pose(g, 0.4, 0.2);
   },
-  template: () => { const g = mBuild(); const h = g.children.find((c) => c instanceof THREE.Group && c.position.x < 0 && c.position.z > 0.1); if (h) g.remove(h); return pose(g, 0.35, 0.75); },
+  template: () => { const g = mBuild(); const h = g.getObjectByName('hat'); if (h) h.removeFromParent(); return pose(g, 0.35, 0.7); },
   telescope: () => {
     const g = new THREE.Group();
     for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + 0.3; put(g, mesh(tube([[0, 0.62, 0], [Math.cos(a) * 0.36, 0.0, Math.sin(a) * 0.36]], 0.025, 4, 8), M.woodD())); put(g, mesh(cyl(0.035, 0.03, 0.04, 10), M.brass()), [Math.cos(a) * 0.36, 0.02, Math.sin(a) * 0.36]); }

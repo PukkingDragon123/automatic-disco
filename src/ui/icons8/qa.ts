@@ -1,5 +1,5 @@
 // ICONS v8 QA: /src/ui/icons8/qa.html?set=hud|ship|marks|research|all [&names=a,b] [&old=0] [&sizes=24,32,48,96] [&cols=n]
-// each cell: the name, the OLD render (toon pixel-art, 48 css px) and the NEW studio render at each size (device px)
+// [&oldsz=48] each cell: the name, the OLD render (toon pixel-art, 48 css px) and the NEW studio render at each size (device px)
 import { iconBitmap, ICONS8_NAMES } from './index';
 import { legacyHudIconBitmap, MARK_NAMES, ICON3D_STATE } from '../hud7/icons3d';
 import { MORE_NAMES } from '../hud7/icons3dMore';
@@ -14,7 +14,7 @@ const SETS: Record<string, string[]> = {
 SETS.all = [...new Set([...SETS.hud, ...SETS.ship, ...SETS.marks, ...SETS.research])];
 const names = P.get('names')?.split(',') ?? SETS[P.get('set') ?? 'hud'] ?? SETS.hud;
 const sizes = (P.get('sizes') ?? '24,32,48,96').split(',').map(Number);
-const showOld = P.get('old') !== '0';
+const showOld = P.get('old') !== '0', oldSz = Number(P.get('oldsz') ?? 48);
 const dpr = Math.min(3, devicePixelRatio || 1);
 const app = document.getElementById('app')!;
 app.style.cssText = `display:grid;grid-template-columns:repeat(${P.get('cols') ?? 4},auto);gap:6px 18px;padding:10px;align-items:end`;
@@ -29,7 +29,7 @@ const t0 = performance.now();
 function step() {
   const c = cells[i++]; if (!c) { (window as unknown as { __done: number }).__done = performance.now() - t0; document.title = 'done'; return; }
   const st = ICON3D_STATE[c.n] ?? '';
-  if (showOld) { put(legacyHudIconBitmap(c.n, Math.round(48 * dpr), st), 48, c.el); const sep = document.createElement('div'); sep.style.cssText = 'width:1px;height:48px;background:#3a4440'; c.el.append(sep); }
+  if (showOld) { put(legacyHudIconBitmap(c.n, Math.round(oldSz * dpr), st), oldSz, c.el); const sep = document.createElement('div'); sep.style.cssText = `width:1px;height:${oldSz}px;background:#3a4440`; c.el.append(sep); }
   for (const s of sizes) put(iconBitmap(c.n, Math.round(s * dpr), st), s, c.el);
   requestAnimationFrame(step);
 }

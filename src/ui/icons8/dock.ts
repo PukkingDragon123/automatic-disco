@@ -27,7 +27,7 @@ export function mBuild(): THREE.Group {
   put(g, mesh(bcyl(0.07, 0.07, 1.1, 0.01, 32), M.blueprint(1)), [0.1, 0.07, 0.52], [0, 0, PI / 2]);
   put(g, mesh(tor(0.071, 0.01, 6, 24), M.matte(0xc83020, 0.6)), [0.35, 0.07, 0.52], [0, PI / 2, 0]);
   // the hard hat (the slot's hero: big, yellow, its ridge over the crown, a lamp at the front)
-  const hat = grp(g, [-0.1, 0.02, 0.1], [0, 0.35, 0]); hat.scale.setScalar(1.25);
+  const hat = grp(g, [-0.1, 0.02, 0.1], [0, 0.35, 0]); hat.scale.setScalar(1.25); hat.name = 'hat';
   const yel = M.paint(0xf2b81e, 1);
   put(hat, mesh(lathe([[0, 0.46], [0.12, 0.455], [0.24, 0.41], [0.32, 0.32], [0.36, 0.2], [0.37, 0.08], [0.37, 0.05], [0, 0.05]], 48), yel), [0, 0, 0], [0, 0, 0], [1, 1, 1.18]);
   put(hat, mesh(lathe([[0.34, 0.03], [0.46, 0.0], [0.5, 0.02], [0.5, 0.05], [0.37, 0.07], [0.34, 0.07]], 48), yel), [0, 0, 0], [0, 0, 0], [1, 1, 1.18]);
