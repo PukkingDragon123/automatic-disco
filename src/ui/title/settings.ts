@@ -6,7 +6,7 @@
 //   CONTROLS  the keys the game listens for, by mode
 //   GAMEPLAY  pause on focus loss, tooltip detail, autosave interval
 import type { PanelCtx, TitlePanel, PadBtn } from './title';
-import { panel, pkey, section, para, status, keyHint, meter, type PKey } from '../kit/panel';
+import { panel, pkey, section, status, keyHint, meter, bindTip, type PKey } from '../kit/panel';
 import { uiSfx } from '../kit/sound';
 import { settings, setSettings, resetSettings, onSettings, qualityProfile, MOTION_BLUR_LEVELS, type Settings, type Quality } from '../../settings';
 import { displayModes, displayMode, setDisplayMode, onDisplayMode, lastSavedAt } from './services';
@@ -16,7 +16,7 @@ import { agoText } from './saves';
 const div = (cls: string, parent?: HTMLElement | null, text?: string) => { const e = document.createElement('div'); e.className = cls; if (text !== undefined) e.textContent = text; parent?.append(e); return e; };
 const CSS = `
 .st-body { flex: 1; min-height: 0; }
-.st-row { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 4px 16px; padding: 9px 4px 10px; box-shadow: 0 2px 0 -1px #060708, 0 3px 0 -1px rgba(150,160,150,.12); align-items: center; }
+.st-row { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 4px 16px; padding: 7px 4px 8px; box-shadow: 0 2px 0 -1px #060708, 0 3px 0 -1px rgba(150,160,150,.12); align-items: center; }
 .st-l.k7-t16 { color: #f2c862; letter-spacing: .04em; }
 .st-c { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; }
 .st-v.k7-t16 { color: #9fd0d8; margin-left: 8px; }
@@ -54,8 +54,12 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
   const off: (() => void)[] = [];
   const sliders: { el: HTMLElement; get(): number; set(v: number): void }[] = [];
 
+  // a row: its name and its control; what it does is in the tooltip on the name (little text on the panels)
   const row = (label: string, desc: string, build: (c: HTMLElement) => void) => {
-    const r = div('st-row', body); div('k7-t16 st-l', r, label); const c = div('st-c', r); build(c); div('k7-t16 st-d', r, desc); return r;
+    const r = div('st-row', body); const l = div('k7-t16 st-l', r, label); const c = div('st-c', r); build(c);
+    const d = div('k7-t16 st-d', r, desc); d.style.display = 'none';
+    bindTip(l, () => ({ title: label, desc: d.textContent ?? '' })); bindTip(c, () => ({ title: label, desc: d.textContent ?? '' }));
+    return r;
   };
   const choice = <T>(c: HTMLElement, opts: [T, string][], cur: () => T, set: (v: T) => void, w = 0) => {
     const ks: [T, PKey][] = opts.map(([v, l]) => { const k = pkey(l, () => { set(v); uiSfx('toggle', 0.6); paint(); }, { tone: 'cream', lamp: 'green', w: w || Math.max(64, l.length * 10 + 30), h: 32 }); c.append(k); return [v, k]; });
@@ -105,15 +109,13 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
       row('UI SCALE', 'The size of the interface. AUTO follows the window height; larger sizes suit TVs and very dense screens.', (c) => { choice<number>(c, [[0, 'AUTO'], [2, '1X'], [3, '1.5X'], [4, '2X']], () => settings.uiScale, (v) => setSettings({ uiScale: v })); });
       row('SCREEN SHAKE', 'Shake on impacts, heavy placements and explosions.', (c) => { choice<boolean>(c, [[true, 'ON'], [false, 'OFF']], () => settings.shake, (v) => setSettings({ shake: v })); });
     } else if (t === 'audio') {
-      body.append(section('VOLUME', 'DRAG, OR ARROWS ON A SELECTED SLIDER'));
+      body.append(section('VOLUME'));
       const vol = (label: string, k: keyof Settings, desc: string, col: 'amber' | 'teal' | 'green') => row(label, desc, (c) => { const p = slider(c, () => settings[k] as number, (v) => setSettings({ [k]: v } as Partial<Settings>), col); off.push(onSettings((_s, ch) => { if (ch.includes(k)) p(); })); });
       vol('MASTER', 'master', 'Everything at once.', 'amber');
       vol('MUSIC', 'music', 'The score and ambient beds, like the pad on this screen.', 'teal');
       vol('EFFECTS', 'sfx', 'The world, machines, creatures and the interface.', 'green');
       vol('VOICES', 'voice', 'Spoken lines from the crew, Teo Barrera and the radio.', 'green');
-      body.append(para('Sound is recorded CC0 material (see CODEX & CREDITS). Volumes are kept on this computer.', { dim: true }));
     } else if (t === 'controls') {
-      body.append(para('The keys the game listens for. Rebinding is not offered yet; a controller drives every menu.', { dim: true }));
       for (const [name, list] of CONTROLS) {
         body.append(section(name));
         const g = div('st-keys', body);
@@ -130,7 +132,7 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
   };
   // ---- foot
   const foot = div('tt-foot2', P.body);
-  const st = status('Changes apply at once and are kept on this computer.', 'ok'); foot.append(st.el);
+  const st = status('Changes apply at once.', 'ok'); foot.append(st.el);
   const def = pkey('DEFAULTS', () => ctx.title.confirm({ title: 'RESTORE DEFAULTS', text: 'Put every setting (display, audio, gameplay) back to its default?', yes: 'RESTORE', no: 'CANCEL', tone: 'yellow', then: () => { resetSettings(); show(tab); } }), { tone: 'cream', lamp: false, w: 140, h: 38 });
   foot.append(def);
   show('display');

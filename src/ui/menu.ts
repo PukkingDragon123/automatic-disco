@@ -113,7 +113,7 @@ export class AscendScreen implements Screen {
     this.flipped = this.order.length; this.globe.refresh(); this.globe.mat.uniforms.uAsc.value = 1; this.flag.scale.setScalar(1);
     this.finished = true;
     // the way out: a kit push key at the foot (the archive is the title's LOAD and CODEX now)
-    const b = pkey('BACK TO THE TITLE', () => { csfx('button'); this.dispose(); this.done(); }, { tone: 'yellow', lamp: 'green', hazard: true, w: 240, h: 44, sound: 'confirm' });
+    const b = pkey('BACK TO THE TITLE', () => { this.dispose(); this.done(); }, { tone: 'yellow', lamp: 'green', hazard: true, w: 240, h: 44, sound: 'confirm' });
     b.style.cssText = 'position:absolute;left:50%;bottom:36px;transform:translateX(-50%)';
     this.root.append(b);
   }

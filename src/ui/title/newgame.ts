@@ -12,13 +12,11 @@ import { DIFF_NAME } from './title';
 import { panel, pkey, section, para, kv, status, keyHint, slot, bindTip, type PKey } from '../kit/panel';
 import { uiSfx } from '../kit/sound';
 import { pop } from '../kit/juice';
-import { renderModel, fitRoot } from '../kit/model3d';
 import { systemWorlds, type World } from '../../ship/hub/monitor';
 import { ROSTER, CREW_IDS, TEAMMATES, type CrewId } from '../../ship/crew/roster';
 import { crewState } from '../../ship/crew/state';
 import { BIOMES } from '../../world/region';
-import { PlanetView, portraitHD } from './pview';
-import { worldModel } from './models';
+import { PlanetView, portraitHD, planetGlobe } from './pview';
 
 export const DIFFS = [
   { k: 70, name: 'SURVEY', line: 'A gentle first landing: room to learn the planet and to make mistakes.', ev: 'every 7 to 13 min', quota: 'asks x0.7, deadlines +20%', rival: '75% output and raid size' },
@@ -77,28 +75,26 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
   const cleanup: (() => void)[] = [];
 
   // ---------------------------------------------------------------- seed
-  const seedSec = section('EXPEDITION SEED', ''); left.append(seedSec);
+  const seedSec = section('SEED', ''); left.append(seedSec);
   const sr = div('ng-seed', left);
   const inp = document.createElement('input'); inp.className = 'tt-input'; inp.maxLength = 9; inp.spellcheck = false; inp.autocapitalize = 'characters'; inp.placeholder = 'SEED';
   sr.append(inp);
   const roll = pkey('ROLL', () => { S.seed = Math.floor(Math.random() * 36 ** 6); inp.value = seedText(S.seed); uiSfx('scroll', 0.6); recharted(); }, { tone: 'cream', lamp: false, w: 90, h: 38 });
   sr.append(roll);
-  left.append(para('The seed charts the star system: the same seed finds the same five worlds and rival claims.', { dim: true }));
   inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 9); uiSfx('tick', 0.35, 1.2); });
   inp.addEventListener('change', () => { S.seed = seedOf(inp.value); recharted(); });
   inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { S.seed = seedOf(inp.value); recharted(); inp.blur(); } if (e.key === 'Escape') inp.blur(); });
 
   // ---------------------------------------------------------------- difficulty
-  left.append(section('DIFFICULTY', 'APPLIES TO THE WHOLE EXPEDITION'));
+  left.append(section('DIFFICULTY'));
   const dRow = div('ng-diffs', left);
   const dKeys: PKey[] = DIFFS.map((d) => { const k = pkey(d.name, () => { S.diff = d.k; uiSfx('toggle', 0.6); paintDiff(); paintStatus(); }, { tone: d.k >= 150 ? 'red' : d.k >= 125 ? 'yellow' : 'cream', lamp: 'green', w: 128, h: 32 }); bindTip(k, () => ({ title: d.name, desc: d.line, rows: [['Random events', d.ev], ["Earth's directives", d.quota], ['Rival programmes', d.rival]], status: ['Harder regions add their own danger on top.', 'info'] })); dRow.append(k); return k; });
-  const dLine = para(''); left.append(dLine);
   const dEv = kv('Random events', ''), dQ = kv("Earth's directives", ''), dR = kv('Rival programmes', '');
   left.append(dEv.el, dQ.el, dR.el);
   const paintDiff = () => {
     const d = DIFFS.find((x) => x.k === S.diff)!;
     dKeys.forEach((k, i) => k.setOn(DIFFS[i].k === S.diff));
-    dLine.textContent = d.line; dEv.set(d.ev); dQ.set(d.quota); dR.set(d.rival);
+    dEv.set(d.ev); dQ.set(d.quota); dR.set(d.rival);
   };
   paintDiff();
 
@@ -115,7 +111,7 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
     cleanup.push(() => clearTimeout(t));
   });
   const team = TEAMMATES.map((id) => `${ROSTER[id].name.replace(/^(Dr\.|Capt\.|Lt\.|Sgt\.) /, '')} (${ROSTER[id].job.toLowerCase()})`).join(' and ');
-  left.append(para(`Surface team with Unit 07: ${team}. The rest keep the ship. Point at a face for who they are.`, { dim: true }));
+  void team;
 
   // ---------------------------------------------------------------- world
   right.append(section('TARGET WORLD', ''));
@@ -127,7 +123,6 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
   const worldsRow = div('ng-worlds', right);
   right.append(section('LANDING SITE', 'SAFEST FIRST'));
   const sites = div('ng-sites', right);
-  const siteNote = para('', { dim: true }); right.append(siteNote);
 
   const paintWorld = () => {
     const w = worlds[S.wi]; if (!w) return;
@@ -137,7 +132,6 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
     facts.textContent = '';
     facts.append(kv('Difficulty', DIFF_WORD[w.diff] ?? '', { color: w.diff >= 4 ? '#ffb090' : w.diff >= 3 ? '#ffe09a' : '#b8f0a0' }).el);
     for (const [k, v] of w.facts) facts.append(kv(k[0] + k.slice(1).toLowerCase(), v).el);
-    facts.append(para(w.tag, { dim: true }));
     // the sites
     sites.textContent = '';
     const list = w.planet.regions.slice().sort((a, b) => a.danger - b.danger);
@@ -157,7 +151,7 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
     [...sites.children].forEach((c, i) => { const list = w.planet.regions.slice().sort((a, b) => a.danger - b.danger); c.classList.toggle('on', list[i]?.id === S.site); });
     view.setSel(w.planet, S.site);
     const r = w.planet.regions.find((x) => x.id === S.site);
-    siteNote.textContent = r ? `${r.name}: ${BIOME_NAME(r.biome).toLowerCase()}, danger ${r.danger}. The pod comes down on its landing field.` : '';
+    void r;
   };
   let slots: ReturnType<typeof slot>[] = [];
   const recharted = () => {
@@ -169,8 +163,7 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
     worldsRow.textContent = '';
     slots = worlds.map((w, i) => {
       const s = slot(58, { tone: 'gun', title: w.planet.name, onClick: () => { S.wi = i; S.site = null; uiSfx('select', 0.6); paintWorld(); paintStatus(); pop(prevBox, 0.5); } });
-      const ic = document.createElement('canvas'); ic.width = ic.height = 88; ic.style.width = ic.style.height = '44px';
-      try { renderModel(fitRoot(worldModel(w.planet, { beacon: false })), ic.getContext('2d')!, 88, 88, { yaw: 0.6 + i, pitch: 0.3, ink: 2, zoom: 1.1 }); } catch { /* no GL */ }
+      const ic = planetGlobe(w.planet, 44) ?? document.createElement('canvas');
       s.set({ icon: ic, count: w.diff <= Math.min(...worlds.map((x) => x.diff)) ? '*' : '', state: i === S.wi ? 3 : 1 });
       bindTip(s.el, () => ({ title: w.planet.name, sub: `${DIFF_WORD[w.diff]} · ${w.tag}`, rows: w.facts.map(([k, v]) => [k[0] + k.slice(1).toLowerCase(), v] as [string, string]), status: [w.diff <= Math.min(...worlds.map((x) => x.diff)) ? 'Recommended for a first landing.' : 'Pick it to see its regions.', 'info'] }));
       worldsRow.append(s.el);
@@ -194,7 +187,7 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
     mBoard.setOn(S.mode === 'board'); mDrop.setOn(S.mode === 'drop');
     const w = worlds[S.wi], r = w?.planet.regions.find((x) => x.id === S.site);
     if (!w) { st.set('Charting the system...', 'busy'); return; }
-    st.set(S.mode === 'drop' ? `Unit 07 drops on ${r?.name ?? 'the safest site'}, ${w.planet.name}. ${DIFF_NAME[S.diff]}.` : `Board the MERIDIAN over ${w.planet.name}; land from the bridge. ${DIFF_NAME[S.diff]}.`, 'ok');
+    st.set(S.mode === 'drop' ? `Drop on ${r?.name ?? 'the safest site'}, ${w.planet.name}.` : `Board the MERIDIAN over ${w.planet.name}.`, 'ok');
   };
   const launch = () => {
     const w = worlds[S.wi]; if (!w) { uiSfx('error', 0.5); return; }

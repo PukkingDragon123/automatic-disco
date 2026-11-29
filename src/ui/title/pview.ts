@@ -185,3 +185,22 @@ export function planetStill(p: Planet, w: number, h: number): HTMLCanvasElement 
   } catch (e) { console.warn('planet still', e); return null; }
 }
 const copyWH = (c: HTMLCanvasElement, w: number, h: number) => { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d')!.drawImage(c, 0, 0); o.style.width = w + 'px'; o.style.height = h + 'px'; o.style.display = 'block'; return o; };
+const globes = new Map<string, HTMLCanvasElement>();
+/** a world as a small full globe (its air's halo round it, lit from the side), css px square, cached */
+export function planetGlobe(p: Planet, css: number): HTMLCanvasElement | null {
+  const d = DPR(), S = Math.round(css * d), key = p.seed + '|' + S;
+  const hit = globes.get(key); if (hit) return copyWH(hit, css, css);
+  try {
+    planetStill(p, 8, 8); // makes the shared renderer
+    const r = sharedR!; r.setSize(S, S, false); r.setClearColor(0x000000, 0);
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(43, 1, 0.1, 20);
+    const pl = planetHD(r, p, { gb: false, size: 1024, segs: 96, expo: 1.0, bump: 1.5 });
+    pl.sun.set(-0.7, 0.45, 0.55).normalize(); pl.group.rotation.set(0.35, (p.seed % 628) / 100, 0.1); pl.update(0.016, 3);
+    scene.add(pl.group); cam.position.set(0, 0, 3.1); cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+    r.render(scene, cam);
+    const out = document.createElement('canvas'); out.width = S; out.height = S; out.getContext('2d')!.drawImage(r.domElement, 0, 0, S, S, 0, 0, S, S);
+    pl.dispose(); r.setClearColor(0x03050a, 1);
+    globes.set(key, out);
+    return copyWH(out, css, css);
+  } catch (e) { console.warn('planet globe', e); return null; }
+}

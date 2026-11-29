@@ -143,7 +143,7 @@ export function codexPanel(ctx: PanelCtx): TitlePanel {
       const pg = div('cx-page', page);
       const fig = div('cx-fig tt-well', pg); const txt = div('', pg);
       setTimeout(() => { try { e.fig(fig); } catch (err) { console.warn('codex figure', e.id, err); } }, 30);
-      for (const t of e.text) txt.append(para(t));
+      txt.append(para(e.text[0]));
       for (const [k, v] of e.facts ?? []) txt.append(kv(k, v).el);
       e.extra?.(page);
     };
@@ -154,7 +154,7 @@ export function codexPanel(ctx: PanelCtx): TitlePanel {
     body.textContent = '';
     const sc = div('tt-scroll', body); sc.style.flex = '1';
     sc.append(section(`ODDWORLD ${VERSION}`, desktop ? 'DESKTOP BUILD' : 'BROWSER BUILD'));
-    sc.append(para('Every asset below is credited with its author and licence. Code: three.js (MIT), Vite (MIT), Electron for the desktop build (MIT); the title\'s procedural noise after webgl-noise by Ashima Arts and Stefan Gustavson (MIT). Font: Alagard by Hewett Tsoi.', { dim: true }));
+    sc.append(kv('Font', 'Alagard by Hewett Tsoi').el, kv('Code', 'three.js, Vite, Electron (MIT)').el, kv('Noise', 'webgl-noise: Ashima Arts, Stefan Gustavson (MIT)').el);
     const clean = (s: string) => s.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[`*_]/g, '').replace(/<([^>]+)>/g, '$1').trim();
     let rows: HTMLElement | null = null;
     for (const raw of String(CREDITS).split('\n')) {

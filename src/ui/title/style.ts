@@ -14,15 +14,14 @@ export const TITLE_CSS = /* css */`
 /* ---- the logo */
 .tt-logo { position: absolute; left: 50px; top: 34px; transform-origin: 0 0; transition: transform .55s cubic-bezier(.2,.9,.25,1.05), opacity .4s; opacity: 0; pointer-events: none !important; }
 .tt.s-logo .tt-logo { opacity: 1; }
-.tt-wm { position: relative; clip-path: inset(0 100% 0 0); }
-.tt.s-logo .tt-wm { animation: tt-wipe 1.25s cubic-bezier(.4,.0,.2,1) forwards; }
-@keyframes tt-wipe { 0% { clip-path: inset(0 100% 0 0); filter: brightness(2.2) blur(2px); } 60% { filter: brightness(1.3) blur(0); } 100% { clip-path: inset(0 0 0 0); filter: none; } }
+.tt-wm { position: relative; margin-left: -14px; }
+.tt-mech { filter: drop-shadow(0 6px 10px rgba(0,0,0,.65)) drop-shadow(0 0 1px rgba(0,0,0,.9)); }
 .tt-wm-cv { display: block; }
 .tt-glint { position: absolute; left: 0; top: 0; pointer-events: none; mix-blend-mode: screen; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
   background: linear-gradient(100deg, rgba(255,255,255,0) 42%, rgba(255,244,214,.75) 49%, rgba(255,255,255,.95) 50%, rgba(255,232,190,.6) 51.5%, rgba(255,255,255,0) 58%) no-repeat;
   background-size: 260% 100%; background-position: 160% 0; animation: tt-glint 9s 2.2s infinite; }
 @keyframes tt-glint { 0% { background-position: 160% 0; } 16% { background-position: -60% 0; } 100% { background-position: -60% 0; } }
-.tt-subl { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -4px 0 0 10px; opacity: 0; transform: translateY(6px); transition: opacity .7s, transform .7s cubic-bezier(.2,.9,.3,1.2); }
+.tt-subl { width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -2px 0 0 18px; opacity: 0; transform: translateY(6px); transition: opacity .7s, transform .7s cubic-bezier(.2,.9,.3,1.2); }
 .tt-subl canvas { flex: 1 1 auto; min-width: 20px; }
 .tt.s-sub .tt-subl { opacity: 1; transform: none; }
 .tt-prog.k7-t16 { color: #f0b860; letter-spacing: 4px; white-space: nowrap; }
@@ -33,12 +32,12 @@ export const TITLE_CSS = /* css */`
 .tt.tt-open .tt-shipl { opacity: 0; }
 
 /* ---- the nav */
-.tt-nav { position: absolute; left: 40px; top: 232px; width: 360px; transition: top .5s cubic-bezier(.2,.9,.25,1.05); }
-.tt.tt-open .tt-nav { top: 116px; }
-.tt-item { position: relative; display: grid; grid-template-columns: 56px 1fr; align-items: center; column-gap: 10px; padding: 4px 8px 4px 12px; cursor: pointer;
+.tt-nav { position: absolute; left: 40px; top: 236px; width: 360px; transition: top .5s cubic-bezier(.2,.9,.25,1.05); }
+.tt.tt-open .tt-nav { top: 104px; }
+.tt-item { position: relative; display: grid; grid-template-columns: 64px 1fr; align-items: center; column-gap: 8px; padding: 2px 8px 2px 10px; cursor: pointer;
   opacity: 0; transform: translateX(-36px); transition: opacity .45s calc(var(--i) * 70ms), transform .55s calc(var(--i) * 70ms) cubic-bezier(.2,.9,.25,1.25); }
 .tt.s-nav .tt-item { opacity: 1; transform: none; }
-.tt-ic { width: 52px; height: 52px; display: grid; place-items: center; transition: transform .25s cubic-bezier(.3,1.6,.5,1), filter .2s; filter: drop-shadow(0 4px 5px rgba(0,0,0,.6)); }
+.tt-ic { width: 60px; height: 60px; display: grid; place-items: center; transition: transform .25s cubic-bezier(.3,1.6,.5,1), filter .2s; filter: drop-shadow(1px 0 0 #07080b) drop-shadow(-1px 0 0 #07080b) drop-shadow(0 1px 0 #07080b) drop-shadow(0 -1px 0 #07080b) drop-shadow(0 5px 6px rgba(0,0,0,.6)); }
 .tt-ic canvas { display: block; }
 .tt-tx { min-width: 0; transition: transform .22s cubic-bezier(.3,1.5,.5,1); }
 .tt-nm.k7-t32 { position: relative; display: inline-flex; align-items: center; gap: 10px; color: #cfc8b0; transition: color .15s; }
@@ -47,7 +46,7 @@ export const TITLE_CSS = /* css */`
 .tt-item.on .tt-nm { color: #fff6da; }
 .tt-item.on .tt-kc { opacity: 1; transform: none; }
 .tt-item.on .tt-tx { transform: translateX(10px); }
-.tt-item.on .tt-ic { transform: scale(1.14) translateY(-2px); filter: drop-shadow(0 6px 8px rgba(0,0,0,.65)) drop-shadow(0 0 10px rgba(255,170,70,.25)); }
+.tt-item.on .tt-ic { transform: translateY(-2px); filter: drop-shadow(1px 0 0 #07080b) drop-shadow(-1px 0 0 #07080b) drop-shadow(0 1px 0 #07080b) drop-shadow(0 -1px 0 #07080b) drop-shadow(0 6px 8px rgba(0,0,0,.65)) drop-shadow(0 0 12px rgba(255,170,70,.35)); }
 .tt-item.on .tt-ds { max-height: 56px; opacity: 1; margin-top: 2px; }
 .tt-item.dis .tt-nm { color: #6c6e66; }
 .tt-item.dis .tt-ic { filter: grayscale(1) brightness(.55); }

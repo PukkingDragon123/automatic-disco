@@ -1,24 +1,22 @@
 // THE TITLE (MENU v8). The cinematic backdrop (backdrop.ts: the MERIDIAN over the run's world, full resolution, through
-// the game's post pipeline) behind a 2D kit UI, as V7 asks (a 2D menu with 3D elements, never a 3D room as the menu):
-//   the ODDWORLD wordmark (logo.ts) and the programme line, top left;
-//   the NAV column: CONTINUE, NEW EXPEDITION, LOAD, SETTINGS, CODEX & CREDITS, QUIT (desktop build only), each a
-//     floating 3D icon (models.ts through the kit's ModelView) with its name and a line saying what it does; the focused
-//     one lifts, lights and spins its icon; CONTINUE shows the last save's card (picture, world, settlement, numbers);
-//   SUB-PANELS (kit panels) slide in beside the nav: NEW EXPEDITION (newgame.ts), LOAD (load.ts), SETTINGS
-//     (settings.ts), CODEX & CREDITS (codex.ts); a confirm box for QUIT;
-//   the footer (version, build, the keys) and the TRANSMISSION card (what is new in this build).
-// Intro: from black the camera pushes in, the wordmark resolves under a light sweep, the nav slides in; any key or
-// click skips it. Mouse, keyboard (arrows / WASD, Enter, Esc, hotkeys) and a controller (d-pad / stick, A, B, LB / RB)
-// all work. Leaving: the UI slides away, the camera runs in at the hangar door, black, then the flow takes over.
+// the game's post pipeline) behind a 2D kit UI, as V7 asks (a 2D menu with 3D elements, never a 3D room as the menu).
+// Little text, by the user's direction: the ODDWORLD wordmark built from machined parts in 3D (mechLogo.ts: it
+// assembles itself on the first reveal) over the programme line; the NAV: CONTINUE, NEW EXPEDITION, LOAD, SETTINGS,
+// CODEX & CREDITS, QUIT (desktop only), each its name and a live PBR 3D icon (icons.ts) that spins up and lights when
+// focused; CONTINUE shows the last save's card (picture and numbers); SUB-PANELS (kit panels) slide in beside the nav:
+// NEW EXPEDITION (newgame.ts), LOAD (load.ts), SETTINGS (settings.ts), CODEX & CREDITS (codex.ts); a kit confirm box.
+// Intro: from black the camera pushes in, the wordmark assembles, the nav slides in; any key or click skips it.
+// Mouse, keyboard (arrows / WASD, Enter, Esc, hotkeys) and a controller (d-pad / stick, A, B, X, LB / RB) all work.
+// Leaving: the UI slides away, the camera runs in at the hangar door, black, then the flow takes over.
 import * as THREE from 'three';
 import type { Screen } from '../../app/engine';
 import type { Post } from '../../gfx/post';
 import type { Flow } from '../../flow';
 import { TitleBackdrop } from './backdrop';
 import { MenuAmbience } from './audio';
-import { paintWordmark, ruleCanvas } from './logo';
-import { navModel, navAnim, type NavId } from './models';
-import { ModelView } from '../kit/model3d';
+import { ruleCanvas } from './logo';
+import { type NavId, NavIcon } from './icons';
+import { MechLogo } from './mechLogo';
 import { panel, para, kv, status, keyHint, pkey, type Panel, hideTip } from '../kit/panel';
 import { uiSfx } from '../kit/sound';
 import { installKitStyle } from '../kit/style';
@@ -46,7 +44,7 @@ export const VERSION = (pkg as { version?: string }).version ?? '0.0.0';
 /** the difficulty presets (x100 multipliers on events, Earth's quotas and the rival programmes) */
 export const DIFF_NAME: Record<number, string> = { 70: 'SURVEY', 100: 'STANDARD', 125: 'FRONTIER', 150: 'LAST LIGHT' };
 
-interface Item { id: NavId; label: string; key: string; desc: () => string; on: () => boolean; el: HTMLElement; view: ModelView | null; why?: () => string }
+interface Item { id: NavId; label: string; key: string; desc: () => string; on: () => boolean; el: HTMLElement; view: NavIcon | null; why?: () => string }
 
 let styled = false, qaDone = false;
 function style() { if (styled) return; styled = true; installKitStyle(); const s = document.createElement('style'); s.id = 'tt-css'; s.textContent = TITLE_CSS; document.head.append(s); }
@@ -58,7 +56,7 @@ export class TitleScreen implements Screen {
   readonly bd: TitleBackdrop;
   readonly amb = new MenuAmbience();
   readonly root: HTMLDivElement;
-  private logo: HTMLDivElement; private nav: HTMLDivElement; private sel: HTMLDivElement; private card: HTMLDivElement; private news: HTMLDivElement; private foot: HTMLDivElement; private host: HTMLDivElement;
+  private logo: HTMLDivElement; private nav: HTMLDivElement; private sel: HTMLDivElement; private card: HTMLDivElement; private foot: HTMLDivElement; private host: HTMLDivElement;
   private items: Item[] = [];
   private focus = 0;
   phase: 'intro' | 'menu' | 'panel' | 'leave' = 'intro';
@@ -68,7 +66,7 @@ export class TitleScreen implements Screen {
   private off: (() => void)[] = [];
   private closed = false;
   private prevScale: number;
-  private cardP: Panel | null = null; private newsP: Panel | null = null;
+  private cardP: Panel | null = null;
   private last: SlotMeta | null;
   private padPrev: Record<string, boolean> = {}; private padRep = 0;
   private confirmEl: HTMLDivElement | null = null;
@@ -99,10 +97,9 @@ export class TitleScreen implements Screen {
     this.buildNav();
     // ---- the continue card, the news, the footer, the panel host
     this.card = div('tt-card', this.root) as HTMLDivElement;
-    this.news = div('tt-news', this.root) as HTMLDivElement;
     this.foot = div('tt-foot', this.root) as HTMLDivElement;
     this.host = div('tt-host', this.root) as HTMLDivElement;
-    this.buildCard(); this.buildNews(); this.buildFoot();
+    this.buildCard(); this.buildFoot();
     // ---- the intro
     let seen = false; try { seen = sessionStorage.getItem('tt.seen') === '1'; sessionStorage.setItem('tt.seen', '1'); } catch { /* private mode */ }
     const P = new URLSearchParams(location.search);
@@ -136,28 +133,14 @@ export class TitleScreen implements Screen {
   }
 
   // ================================================================== building
+  private mech: MechLogo | null = null;
   private buildLogo() {
     const wrap = div('tt-wm', this.logo);
-    const paint = () => {
-      wrap.textContent = '';
-      const wm = paintWordmark('ODDWORLD', 6, DPR());
-      wm.cv.className = 'tt-wm-cv'; wm.cv.style.width = wm.cssW + 'px'; wm.cv.style.height = wm.cssH + 'px';
-      wrap.style.width = wm.cssW + 'px'; wrap.style.height = wm.cssH + 'px';
-      wrap.append(wm.cv);
-      const gl = div('tt-glint', wrap); gl.style.width = wm.cssW + 'px'; gl.style.height = wm.cssH + 'px';
-      gl.style.maskImage = gl.style.webkitMaskImage = `url(${wm.mask})`;
-      (gl.style as unknown as Record<string, string>).webkitMaskSize = gl.style.maskSize = '100% 100%';
-      const sub = this.logo.querySelector('.tt-subl') as HTMLElement | null; if (sub) sub.style.width = Math.round(wm.cssW - 26) + 'px';
-    };
-    // the face must be loaded before its glyphs are cut
-    const fs = (document as Document & { fonts?: FontFaceSet }).fonts;
-    void (fs?.load ? fs.load("16px 'Alagard'") : Promise.resolve()).then(() => { if (!this.closed) { paint(); this.repaintLogo = paint; } });
+    try { this.mech = new MechLogo(620, 132); wrap.append(this.mech.view.cv); } catch (e) { console.error('mech logo', e); }
     const sub = div('tt-subl', this.logo);
-    sub.append(ruleCanvas(54, true, DPR()));
+    sub.append(ruleCanvas(64, true, DPR()));
     div('k7-t16 tt-prog', sub, 'UNAA COLONISATION PROGRAMME');
-    sub.append(ruleCanvas(54, false, DPR()));
-    const ship = div('k7-t16 tt-shipl', this.logo);
-    ship.innerHTML = '<b>MERIDIAN</b> RV-07 &nbsp;·&nbsp; UNIT 07 &nbsp;·&nbsp; KEPLER-442 SURVEY';
+    sub.append(ruleCanvas(64, false, DPR()));
   }
 
   private buildNav() {
@@ -175,23 +158,17 @@ export class TitleScreen implements Screen {
     const world = last ? makePlanet(last.planet) : this.bd.world;
     defs.forEach((d, i) => {
       const el = div('tt-item' + (d.on() ? '' : ' dis'), this.nav);
+      el.setAttribute('role', 'button'); el.setAttribute('aria-label', `${d.label}. ${d.desc()}`);
       el.style.setProperty('--i', String(i));
       el.dataset.id = d.id;
       const ic = div('tt-ic', el);
-      let view: ModelView | null = null;
-      try {
-        view = new ModelView(() => navModel(d.id, world), { w: 104, h: 104, scale: 0.5, spin: d.id === 'continue' ? 0.35 : 0, rock: 0.35, yaw0: 0.55, hotSpin: d.id === 'settings' ? 0.6 : 2.2, ink: 2, pitch: 0.42, zoom: d.id === 'continue' ? 1.45 : 1.05, anim: navAnim(d.id), liveFps: d.id === 'settings' || d.id === 'continue' ? 15 : 0 });
-        view.cv.style.imageRendering = 'auto';
-        ic.append(view.cv);
-      } catch { view = null; }
+      let view: NavIcon | null = null;
+      try { view = new NavIcon(d.id, 60); ic.append(view.cv); } catch { view = null; }
       const tx = div('tt-tx', el);
-      const nm = div('k7-t32 tt-nm', tx, d.label);
-      const kc = div('k7-t16 tt-kc', nm, d.key); void kc;
-      div('k7-t16 tt-ds', tx, d.desc());
+      div('k7-t32 tt-nm', tx, d.label);
       const it: Item = { ...d, el, view };
       this.items.push(it);
-      el.addEventListener('pointerenter', (e) => { if (this.phase === 'leave' || this.phase === 'intro') return; this.setFocus(i, true); view?.point((e as PointerEvent).clientX, (e as PointerEvent).clientY); });
-      el.addEventListener('pointermove', (e) => view?.point((e as PointerEvent).clientX, (e as PointerEvent).clientY));
+      el.addEventListener('pointerenter', () => { if (this.phase === 'leave' || this.phase === 'intro') return; this.setFocus(i, true); });
       el.addEventListener('click', () => { if (this.phase === 'intro') { this.skip(); return; } this.setFocus(i, false); this.activate(); });
     });
     this.focus = this.items.findIndex((x) => x.on());
@@ -212,49 +189,20 @@ export class TitleScreen implements Screen {
     }
     div('tt-shot-tag k7-t16', shot, m.tier === 'ship' ? 'ABOARD' : m.tier.toUpperCase());
     const name = para(m.place); name.classList.add('tt-cname'); p.body.append(name);
-    p.body.append(para(`${m.world} · ${m.landings ? `landing ${m.landings}` : 'in orbit'} · ${DIFF_NAME[m.difficulty] ?? 'CUSTOM'}`, { dim: true }));
+    p.body.append(para(`${m.world} · ${DIFF_NAME[m.difficulty] ?? 'CUSTOM'}`, { dim: true }));
     p.body.append(kv('Played', playedText(m.played)).el);
     p.body.append(kv('Settlements', m.settlements || '—').el);
     p.body.append(kv('Population', m.population || '—').el);
-    p.body.append(kv('Buildings', m.buildings || '—').el);
     p.body.append(kv('Saved', agoText(m.saved)).el);
-    p.body.append(status(m.landings ? 'Enter picks up where you left the settlement.' : 'Enter takes you back aboard the MERIDIAN.', 'ok').el);
-  }
-
-  /** TRANSMISSION: what is new in this build (real changes, newest first), one at a time, turning every 7 s */
-  private buildNews() {
-    const p = panel({ title: 'TRANSMISSION', tone: 'gun', serial: `BUILD ${VERSION}`, lamps: ['amber', 'green'], glands: 0, vents: false, hazard: false, head: 30, foot: 12, cls: 'tt-newsp' });
-    this.newsP = p; this.news.append(p.el);
-    const lines: [string, string][] = [
-      ['NEW', 'Expedition setup: pick the world, the landing site and the odds before you launch, or drop straight in.'],
-      ['NEW', 'Every expedition files its own save: a picture, play time, settlements and population.'],
-      ['V7', 'Empire: found outposts by convoy or pod drop, join them by road and rail, trade with the blocs.'],
-      ['V7', 'Build mode: normal and blueprint views, a catalogue with search, filters and sort.'],
-      ['V7', 'Troops: select, box-select and order your crew, robots and drones; squads, stances, formations.'],
-    ];
-    const box = div('tt-news-box', p.body);
-    const page = div('k7-t16 tt-news-pg', p.body);
-    let i = 0;
-    const show = (k: number) => {
-      const [tag, t] = lines[k];
-      const r = div('tt-news-r in', box); div('k7-t16 tt-news-k' + (tag === 'NEW' ? ' new' : ''), r, tag); r.append(para(t));
-      const old = [...box.children].filter((c) => c !== r);
-      old.forEach((c) => { c.classList.remove('in'); c.classList.add('out'); setTimeout(() => c.remove(), 500); });
-      page.textContent = lines.map((_, j) => (j === k ? '\u25C6' : '\u25C7')).join(' ');
-    };
-    show(0);
-    const tm = setInterval(() => { if (this.phase === 'menu') { i = (i + 1) % lines.length; show(i); } }, 7000);
-    this.off.push(() => clearInterval(tm));
-    p.el.addEventListener('click', () => { i = (i + 1) % lines.length; show(i); uiSfx('tick', 0.4); });
   }
 
   private buildFoot() {
     const f = this.foot;
     const ver = div('k7-t16 tt-ver', f);
-    ver.textContent = `ODDWORLD ${VERSION} · ${desktop ? `DESKTOP ${desktop.platform?.toUpperCase?.() ?? ''}` : 'BROWSER'} BUILD · UNAA NET LINK`;
+    ver.textContent = `ODDWORLD ${VERSION} · ${desktop ? 'DESKTOP' : 'BROWSER'}`;
     div('tt-lnk', ver);
     const keys = div('tt-keys', f);
-    keys.append(keyHint('↑ ↓', 'choose'), keyHint('ENTER', 'open'), keyHint('ESC', 'back'), keyHint('A / B', 'controller'));
+    keys.append(keyHint('↑ ↓', 'choose'), keyHint('ENTER', 'open'), keyHint('ESC', 'back'));
   }
 
   // ================================================================== focus and activation
@@ -273,7 +221,7 @@ export class TitleScreen implements Screen {
   private activate() {
     const it = this.items[this.focus]; if (!it || this.phase === 'leave') return;
     if (!it.on()) { uiSfx('error', 0.5); it.el.classList.remove('deny'); void it.el.offsetWidth; it.el.classList.add('deny'); return; }
-    it.view?.press(1); it.view?.poke(10);
+    it.view?.poke(10);
     uiSfx('confirm', 0.6);
     if (it.id === 'continue') this.resume();
     else if (it.id === 'quit') this.confirmQuit();
@@ -494,11 +442,11 @@ export class TitleScreen implements Screen {
 
   // ================================================================== the intro
   /** jump the intro to its end */
-  skip() { if (this.phase !== 'intro') return; this.introT = this.introDur; this.applyStage(9); }
+  skip() { if (this.phase !== 'intro') return; this.introT = this.introDur; this.applyStage(9); this.mech?.done(); }
   private applyStage(n: number) {
     while (this.stage < n) {
       this.stage++;
-      if (this.stage === 1) this.root.classList.add('s-logo');
+      if (this.stage === 1) { this.root.classList.add('s-logo'); if (n < 9 && this.introDur > 2) this.mech?.assemble(); }
       if (this.stage === 2) this.root.classList.add('s-sub');
       if (this.stage === 3) { this.root.classList.add('s-nav'); }
       if (this.stage === 4) { this.root.classList.add('s-foot'); this.phase = this.panel ? 'panel' : 'menu'; this.setFocus(this.focus, false); }
@@ -535,7 +483,7 @@ export class TitleScreen implements Screen {
     hideTip();
     try { this.panel?.dispose(); } catch { /* */ }
     for (const it of this.items) it.view?.dispose();
-    this.cardP?.dispose(); this.newsP?.dispose();
+    this.cardP?.dispose(); this.mech?.dispose();
     this.root.remove();
     this.bd.dispose();
     const e = this.flow.engine;

@@ -25,7 +25,8 @@ function pod(): [THREE.Group, Anim] {
   const body = M(new THREE.LatheGeometry([[0.55, 0.16], [0.53, 0.3], [0.42, 0.78], [0.33, 0.96], [0.2, 1.08], [0.06, 1.13], [0, 1.135]].map(([r, y]) => new THREE.Vector2(r, y)), 48), PBR.hull(2));
   g.add(body);
   add(g, M(cyl(0.505, 0.5, 0.1, 48), PBR.orange()), 0, 0.36);
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; add(g, M(new THREE.BoxGeometry(0.012, 0.62, 0.015), PBR.gun()), Math.sin(a) * 0.475, 0.62, Math.cos(a) * 0.475, -0.2 * Math.cos(a) * 0, a, 0).rotation.set(Math.cos(a) * 0.19, a, -Math.sin(a) * 0 ); }
+  // panel seams round the hull
+  for (const [y, r] of [[0.56, 0.47], [0.82, 0.38]]) add(g, M(new THREE.TorusGeometry(r, 0.008, 6, 64), PBR.gun()), 0, y, 0, Math.PI / 2);
   // the port, lit from inside
   const port = new THREE.Group(); add(g, port, 0, 0.66, 0.43, -0.25);
   const glow = pbr({ color: 0x1a3440, metal: 0.1, rough: 0.1, emissive: 0x58e0ff, emissiveK: 0.6 });

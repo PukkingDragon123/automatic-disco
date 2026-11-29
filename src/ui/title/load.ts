@@ -55,7 +55,7 @@ export function loadPanel(ctx: PanelCtx): TitlePanel {
   const body = P.body;
   if (!slots.length) {
     const e = div('ld-empty', body);
-    e.append(para('No expeditions filed yet.'), para('Every expedition files itself here when it is saved: on the ship (the AI core), from the pause panel, and by the autosave.', { dim: true }));
+    e.append(para('No expeditions filed yet.'));
     const k = pkey('NEW EXPEDITION', () => ctx.title.open('new'), { tone: 'yellow', lamp: 'green', w: 200, h: 40 }); e.append(k);
     return { el: P.el, dispose() { P.dispose(); } };
   }
@@ -80,7 +80,7 @@ export function loadPanel(ctx: PanelCtx): TitlePanel {
     dt.append(kv('World', m.world).el, kv('Landings', m.landings || 'none yet').el, kv('Played', playedText(m.played)).el);
     dt.append(kv('Settlements', m.settlements || '—').el, kv('Population', m.population || '—').el, kv('Buildings', m.buildings || '—').el);
     dt.append(kv('Difficulty', DIFF_NAME[m.difficulty] ?? `x${(m.difficulty / 100).toFixed(2)}`).el, kv('Started', dateText(m.created)).el, kv('Last saved', dateText(m.saved)).el, kv('System seed', m.run.toString(36).toUpperCase()).el);
-    st.set(m.id === live ? 'This is the expedition CONTINUE resumes.' : `Loading makes this the live expedition; ${live ? 'the current one stays filed here.' : 'nothing else is lost.'}`, m.id === live ? 'ok' : 'info');
+    st.set(m.id === live ? 'The expedition CONTINUE resumes.' : 'Filed. LOAD makes it the live expedition.', m.id === live ? 'ok' : 'info');
   };
   const build = () => {
     list.textContent = ''; cards.forEach((c) => c.dispose()); cards.length = 0;
