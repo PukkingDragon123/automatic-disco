@@ -347,8 +347,9 @@ body.bp-view-normal .bp-card .bc-facts, body.bp-view-normal .bp-card .bc-keys { 
   .bd-pic, .bd-pic canvas { width: 160px; height: 120px; }
 }
 @media (max-height: 879px) {
-  .bk { height: 330px; }
   .bk-sub.k7-t16 { display: none; }
   .bd { top: 150px; }
   .bv { top: 8px; }
 }
+/* short screens in build mode: the settlement status card steps aside with the rest of the HUD (it covered the map) */
+body.bp-on.h7-short .h7-status { display: none !important; }

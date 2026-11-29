@@ -50,6 +50,9 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     const c = g.colony, pinged = live ? eng!.screen === g : lastPing < 0 || now - lastPing < 1000;
     const show = pinged && (!c || (c.ready !== false && !c.fail$?.on && c.ctl?.k !== 'cannon'));
     root.style.display = show ? '' : 'none';
+    // the game's other floating layers (quest tracker, subtitles, people's marks) follow: they floated over the ship hub
+    // and the workshop pushed over the game
+    const off = !pinged; if (document.body.classList.contains('h7-off') !== off) document.body.classList.toggle('h7-off', off);
     if (!show) return true;
     // the body class that hides the old HUD's pieces (the logistics hotbar, the crate plate) must hold while this HUD
     // is live: the game it replaced removed it on dispose after this one was built (a continue, a travel)
@@ -70,7 +73,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     },
     ping() { lastPing = performance.now(); },
     setVisible(on: boolean) { root.style.visibility = on ? '' : 'hidden'; },
-    dispose() { alive = false; dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); corner?.dispose(); map?.dispose(); if (--liveHuds <= 0) { liveHuds = 0; document.body.classList.remove('h7'); } if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
+    dispose() { alive = false; document.body.classList.remove('h7-off'); dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); corner?.dispose(); map?.dispose(); if (--liveHuds <= 0) { liveHuds = 0; document.body.classList.remove('h7'); } if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
   };
   g.hud7 = hud;
   return hud;
@@ -94,6 +97,7 @@ body.h7 .hud .cx-sel { display: none !important; }
 body.h7 .hud .cx-pausebar { display: none !important; }
 body.h7 .hud .cx-ctl { top: 22px !important; }
 body.h7 .hud .cx-count { display: none !important; }
+body.h7-off:not(.pod7-on) .qt7, body.h7-off:not(.pod7-on) .sub7, body.h7-off .npc7, body.h7-off .bond7 { visibility: hidden !important; }
 `;
   document.head.append(s);
 }
