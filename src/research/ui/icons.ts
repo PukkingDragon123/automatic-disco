@@ -4,6 +4,7 @@
 // and a glint where the form turns. Rendered in a ramp chosen by state (phosphor on the CRT, amber when owned).
 import atlasUrl from '../art/icons.png';
 import atlasIdx from '../art/icons.json';
+import { hudIconBitmap, ICON3D_ALIAS, ICON3D_STATE } from '../../ui/hud7/icons3d';
 type Pt = [number, number];
 type Op = ['r', number, number, number, number, number] | ['p', Pt[], number] | ['l', number, number, number, number, number] | ['x', number, number, number] | ['c', number, number, number, number];
 const S = 24;
@@ -136,6 +137,18 @@ export const iconsReady: Promise<void> = new Promise((res) => {
 });
 const DIM_RAMP = [0x3a342c, 0x524a40, 0x6a6256, 0x8a8174, 0xa89e8e, 0xc4bba8];
 const RED_RAMP = [0x1c0907, 0x34100d, 0x521915, 0x72241d, 0x942e25, 0xb8382e, 0xcc6252];
+/** a copy of a full-colour icon, re-inked into the dim or red ramp for those states */
+function reink(src: HTMLCanvasElement, pal: PalKey | Pal): HTMLCanvasElement {
+  const C = src.width, cv = document.createElement('canvas'); cv.width = C; cv.height = src.height;
+  const g = cv.getContext('2d')!; g.imageSmoothingEnabled = false; g.drawImage(src, 0, 0);
+  const ink = pal === 'dim' || Array.isArray(pal) ? DIM_RAMP : pal === 'red' ? RED_RAMP : null;
+  if (ink) {
+    const img = g.getImageData(0, 0, C, cv.height), d = img.data;
+    for (let i = 0; i < d.length; i += 4) { if (!d[i + 3]) continue; const l = (d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11) / 255, c = ink[Math.min(ink.length - 1, Math.floor(l * ink.length * 1.1))]; d[i] = (c >> 16) & 255; d[i + 1] = (c >> 8) & 255; d[i + 2] = c & 255; }
+    g.putImageData(img, 0, 0);
+  }
+  return cv;
+}
 function fromAtlas(name: string, pal: PalKey | Pal): HTMLCanvasElement | null {
   const j = AIDX.index[name]; if (!atlas || j === undefined) return null;
   const C = AIDX.cell, cv = document.createElement('canvas'); cv.width = C; cv.height = C;
@@ -158,6 +171,9 @@ function fromAtlas(name: string, pal: PalKey | Pal): HTMLCanvasElement | null {
 export function iconCanvas(name: string, pal: PalKey | Pal = 'phos'): HTMLCanvasElement {
   const key = name + ':' + (typeof pal === 'string' ? pal : pal.join(','));
   let cv = cache.get(key); if (cv) return cv;
+  // POLISH v8: a render of the icon's 3D model (hud7/icons3d) at the atlas cell size; locked / dim states re-inked
+  const m3 = ICON3D_ALIAS[name];
+  if (m3) { const bm = hudIconBitmap(m3, AIDX.cell, ICON3D_STATE[m3] ?? ''); if (bm) { const r = reink(bm, pal); cache.set(key, r); return r; } }
   const fa = fromAtlas(name, pal); if (fa) { cache.set(key, fa); return fa; }
   const P = typeof pal === 'string' ? PAL[pal] : pal, ops = ART[name] ?? ART.gear;
   const g = raster(ops);

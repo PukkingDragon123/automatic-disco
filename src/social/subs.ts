@@ -147,12 +147,14 @@ export class Subs {
   dispose() { removeEventListener('keydown', this.onKey, true); if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.q = []; this.cur = null; const p = this.pick; this.pick = null; p?.(-1); this.el.remove(); }
 }
 /** a floating choice: the icon over its word, extruded a little */
+/** the talk verbs as objects: TALK a scroll of what he knows, LEAVE the close disc */
+const CHOICE3D: Record<string, string> = { brain: 'scroll', telescope: 'close' };
 function choiceArt(c: Choice, n: number): HTMLCanvasElement {
   const word = c.label.toUpperCase(), w = Math.max(40, bitMeasure(word) + 8), cv = document.createElement('canvas');
   // drawn at 2x (the text keeps its pixels, the icon gets the full resolution of its 3D render)
   cv.width = w * 2; cv.height = 104;
   const g = cv.getContext('2d')!; g.imageSmoothingEnabled = false;
-  const m3 = typeof c.icon === 'string' ? ICON3D_ALIAS[c.icon] : null, b3 = m3 ? hudIconBitmap(m3, 64) : null;
+  const m3 = typeof c.icon === 'string' ? (CHOICE3D[c.icon] ?? ICON3D_ALIAS[c.icon]) : null, b3 = m3 ? hudIconBitmap(m3, 64) : null;
   const ic = b3 ?? (typeof c.icon === 'string' ? iconCanvas(c.icon, 'phos') : c.icon);
   const isz = 32;
   if (ic) { g.imageSmoothingEnabled = !!b3 || ic.width > isz; g.drawImage(ic, Math.round((w - isz) / 2) * 2, 0, isz * 2, isz * 2); g.imageSmoothingEnabled = false; }

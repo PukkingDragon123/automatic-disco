@@ -12,6 +12,7 @@ import { toon } from '../kit/model3d';
 import { renderIcon, type IconOpts } from '../../tools/models/icon';
 import { mPadlock, mPod, mMeal, mBadge, mFlask, mScroll, mMedkit, mFilm } from '../../ship/screen/icons3d';
 import { mCrate, TOOL_MODELS } from '../kit/models';
+import { moreModel } from './icons3dMore';
 
 type M = THREE.Material;
 const PI = Math.PI;
@@ -150,8 +151,10 @@ function mGlobe(): THREE.Group {
 }
 function mWrench(): THREE.Group {
   const g = new THREE.Group(), m = C.steel();
-  box(0.16, 1.0, 0.08, m, g, 0, 0.5, 0);
-  slab([[-0.3, 0], [-0.1, 0], [-0.1, 0.18], [0.1, 0.18], [0.1, 0], [0.3, 0], [0.3, 0.3], [-0.3, 0.3]], 0.1, m, g).position.y = 0.95;
+  box(0.14, 0.9, 0.07, m, g, 0, 0.45, 0);
+  // the open jaw: a C of steel round the nut's gap
+  const jaw = tor(0.2, 0.08, m, g, PI * 1.45); jaw.position.y = 1.05; jaw.rotation.z = -PI * 0.22;
+  const ring = tor(0.12, 0.05, m, g); ring.position.y = -0.04;
   g.rotation.z = -0.6; g.userData.iconPose = { yaw: 0.2, pitch: 0.35 };
   return g;
 }
@@ -252,9 +255,17 @@ export const MARK_NAMES = Object.keys(MARKS);
 /** the research / quest icon names that have a 3D model here (story/icons.ts, the talk choices) */
 export const ICON3D_ALIAS: Record<string, string> = {
   flask: 'flask', vial: 'flask', crate: 'crate', hammer: 'wrench', wrench: 'wrench', plant: 'bush', sapling: 'tree', bunk: 'bunk', hatch: 'pod', gift: 'gift',
-  lens: 'scanner', telescope: 'close', arms: 'worker', boot: 'worker', dna: 'helix', pick: 'pick', arcs: 'bolt', bolt: 'bolt', sensor: 'dish', brain: 'scroll',
+  lens: 'scanner', telescope: 'telescope', arms: 'arm', boot: 'worker', dna: 'helix', pick: 'pick', arcs: 'bolt', bolt: 'bolt', sensor: 'dish', brain: 'brain',
   lock: 'lock', meal: 'meal', badge: 'badge', scroll: 'scroll', medkit: 'medkit',
+  // every name in the research atlas (src/research/art/icons.json)
+  arm: 'arm', armsocket: 'armsocket', auto: 'auto', battery: 'battery', belt: 'belt', blast: 'blast', bubbles: 'bubbles', capacitor: 'capacitor', chip: 'chip',
+  claw: 'claw', core: 'core', cross: 'cross', drill: 'drill', drone: 'drone', drop: 'drop', factory: 'factory', fibre: 'fibre', flame: 'flame', furnace: 'furnace',
+  gauge: 'gauge', gear: 'gear', globe: 'globe', harvester: 'harvester', heart: 'heart', hive: 'hive', ingot: 'ingot', log: 'log', moon: 'moon', muscle: 'muscle',
+  nodes: 'nodes', piston: 'piston', pole: 'pole', pond: 'lake', regrow: 'regrow', resin: 'resin', rods: 'rods', roots: 'roots', shaft: 'shaft', shield: 'shield',
+  slag: 'slag', socket: 'socket', spore: 'spore', sprout: 'sprout', steam: 'steam', swarm: 'swarm', switch: 'switch', template: 'template', tree: 'tree', wheat: 'wheat',
 };
+/** the state a model needs when it is shown as a plain icon */
+export const ICON3D_STATE: Record<string, string> = { battery: '4|ok|false' };
 
 function build(name: string, state: string): THREE.Object3D | null {
   if (name === 'pause' || name === 'x1' || name === 'x2' || name === 'x3') return mTimeKey(name, state === 'on');
@@ -276,6 +287,7 @@ function build(name: string, state: string): THREE.Object3D | null {
   const ship: Record<string, () => THREE.Group> = { meal: mMeal, badge: mBadge, flask: mFlask, scroll: mScroll, medkit: mMedkit, film: mFilm, crate: mCrate };
   if (ship[name]) { const g = new THREE.Group(); g.add(ship[name]()); g.userData.iconPose = { yaw: 0.5, pitch: 0.45 }; return g; }
   if (name === 'lock') { const g = new THREE.Group(); g.add(mPadlock()); g.userData.iconPose = { yaw: 0.35, pitch: 0.25 }; return g; }
+  const mm = moreModel(name); if (mm) return mm;
   const m = MARKS[name]; if (!m) return null;
   const g = m(); if (!g.userData.iconPose) g.userData.iconPose = { yaw: 0.55, pitch: 0.5 };
   return g;
