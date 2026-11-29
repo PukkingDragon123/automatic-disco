@@ -266,8 +266,8 @@ body.h7-short .h7-tool:hover .h7-tcard { display: block; position: absolute; rig
 .b8 .h7-lamps { margin-top: 0; }
 .b8 .h7-tk8 { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; pointer-events: none; }
 .b8 .h7-tk8 .kp-kh { margin-right: 8px; }
-.b8 .h7-tcard { position: absolute; right: 0; bottom: calc(100% + 150px); width: 300px; }
-.b8.big .h7-tcard { bottom: calc(100% + 196px); }
+.b8 .h7-tcard { position: absolute; right: 0; bottom: calc(100% + 132px); width: 300px; }
+.b8.big .h7-tcard { bottom: calc(100% + 170px); }
 body.h7-short .b8 .h7-tcard { display: none; }
 body.h7-short .b8 .h7-tool:hover .h7-tcard { display: block; position: absolute; right: calc(100% + 8px); bottom: 24px; margin: 0; }
 /* narrower screens: a smaller turret (its canvas is rendered at screen resolution, so it scales down cleanly) */

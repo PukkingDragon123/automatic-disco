@@ -16,7 +16,7 @@ import { NODE } from '../research/unlocks';
 import { frame8, installFrame8CSS, type Frame8 } from '../ui/hud7/frame8';
 import { installKitStyle } from '../ui/kit/style';
 
-const CSS = `.qt7 { position: fixed; left: var(--qt7-x, 12px); top: var(--qt7-y, 120px); z-index: 600; width: 376px; pointer-events: none; transition: opacity .3s; }
+const CSS = `.qt7 { position: fixed; left: var(--qt7-x, 12px); top: var(--qt7-y, 120px); z-index: 600; width: 400px; pointer-events: none; transition: opacity .3s; }
 .qt7.empty { display: none; }
 .qt7 .q8-box { position: relative; padding: 34px 16px 12px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
 .qt7 .qr { position: relative; display: flex; flex-direction: column; gap: 3px; transition: transform .35s cubic-bezier(.25,1.4,.5,1), opacity .35s; }

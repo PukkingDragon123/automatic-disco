@@ -88,7 +88,8 @@ export class FactoryUI {
     const g = this.f.g as unknown as { act: boolean; harvest: { blocking: boolean }; storyBlock: boolean };
     if (!g.act || g.harvest.blocking || g.storyBlock || e.ctrlKey || e.metaKey) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    if (k === 'o') this.toggleStats();
+    // HUD v8: O is the EMPIRE overview; the old works ledger only takes it where there is no empire board
+    if (k === 'o') { if (!(this.f.g as unknown as { empireScreen?: unknown }).empireScreen) this.toggleStats(); }
     else if (k === 'n') { if (this.b.active) this.b.close(); this.nodes.toggle(); }
     else if (k === 'i') { const bb = this.b.pick(this.f.g.input.mx, this.f.g.input.my); this.inspect(bb); this.f.render.sel = bb; }
     void 0;

@@ -359,4 +359,4 @@ body.bp-view-normal .bp-card .bc-facts, body.bp-view-normal .bp-card .bc-keys { 
 body.bp-on .c8-grid, body.bp-on .c8-st, body.bp-on .c8-alerts { display: none !important; }
 body.bp-on .c8-box { padding-bottom: 16px; }
 /* the VIEW switch clears the folded cluster on narrow screens */
-@media (max-width: 1439px) { .bv { margin-left: -236px; } }
+@media (max-width: 1439px) { .bv { margin-left: -216px; } }

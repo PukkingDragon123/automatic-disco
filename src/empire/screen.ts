@@ -588,7 +588,9 @@ body.emp-on .h7-root, body.emp-on .hud { visibility: hidden; }
 .emp-card-nm { color: #ffe7a8; }
 .emp-card-tier { color: #b8b8a0; }
 .emp-card-tier.on { color: #9ae0a0; }
-.emp-card-s { color: #9aa294; }
+.emp-card-s { color: #9aa294; white-space: normal; }
+/* HUD v8: scrolling columns fade out at their foot (more below) instead of cutting a line in half */
+.emp-led .kp-body, .emp-selp > .kp-body, .emp-tabp .kp-body { -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); mask-image: linear-gradient(to bottom, #000 calc(100% - 22px), transparent); padding-bottom: 14px; }
 .emp-card-k { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
 .emp-card-o { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
 .emp-card-sh { color: #ffb08a; }

@@ -122,7 +122,7 @@ function toastCSS() {
   const st = document.createElement('style');
   st.textContent = `
 .toasts7 { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 9500; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; zoom: var(--h8z, 1); }
-.toast7 { position: relative; display: flex; align-items: flex-start; gap: 10px; max-width: min(620px, calc(100vw / var(--h8z, 1) - 820px)); min-width: 220px; padding: 10px 18px 11px 14px; animation: toast7-in .28s cubic-bezier(.2,.9,.3,1.4); transition: opacity .3s, transform .3s; }
+.toast7 { position: relative; display: flex; align-items: flex-start; gap: 10px; max-width: min(620px, calc(100vw / var(--h8z, 1) - 880px)); min-width: 220px; padding: 10px 18px 11px 14px; animation: toast7-in .28s cubic-bezier(.2,.9,.3,1.4); transition: opacity .3s, transform .3s; }
 .toast7.out { opacity: 0; transform: translateY(-14px); }
 .toast7 > * { position: relative; z-index: 1; }
 .toast7-l { flex: none; width: 8px; height: 8px; margin-top: 5px; background: #40f0e0; color: #40f0e0; box-shadow: 0 0 0 1px #050607, 0 0 6px currentColor; }

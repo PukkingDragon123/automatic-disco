@@ -262,7 +262,7 @@ function injectCornerCSS() {
   if (css) return; css = true;
   const s = document.createElement('style');
   s.textContent = `
-.c8 { position: fixed; left: 12px; top: 12px; z-index: 35; width: 376px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.c8 { position: fixed; left: 12px; top: 12px; z-index: 35; width: 400px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 .c8-box { position: relative; padding: 36px 16px 14px; pointer-events: auto; }
 .c8-top { display: flex; gap: 14px; align-items: stretch; }
