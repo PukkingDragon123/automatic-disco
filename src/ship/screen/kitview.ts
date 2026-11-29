@@ -44,7 +44,9 @@ export class KitView {
     const a = new THREE.Vector3(nx, ny, -1).unproject(this.cam).applyMatrix4(inv), b = new THREE.Vector3(nx, ny, 1).unproject(this.cam).applyMatrix4(inv);
     return new THREE.Ray(a, b.sub(a).normalize());
   }
+  /** o.res: canvas px per art px (a hi-res canvas for the same art-sized view; project/ray stay in art px) */
   draw(ctx: CanvasRenderingContext2D, v: KView, o: ShotOpts = {}) {
-    return renderModel(this.root, ctx, v.w, v.h, { ink: 2, ...this.shot, ...o, yaw: v.yaw, pitch: v.pitch, zoom: v.zoom, lift: v.lift });
+    const k = o.res ?? 1;
+    return renderModel(this.root, ctx, Math.round(v.w * k), Math.round(v.h * k), { ink: 2, ...this.shot, ...o, yaw: v.yaw, pitch: v.pitch, zoom: v.zoom, lift: v.lift, res: k });
   }
 }

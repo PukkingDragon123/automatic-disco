@@ -15,6 +15,7 @@ import { icon3d } from './icons3d';
 import { PANELS, type Panel, type PanelCtx } from './panels';
 import { panel, pkey, meter, status, section, para, kv, showTip, hideTip, type Panel as KPanel, type PKey, type Meter, type Status } from '../../ui/kit/panel';
 import { hash, mixHex } from '../../ui/kit/px';
+import { uiRes } from '../../ui/kit/model3d';
 import { uiSfx } from '../../ui/kit/sound';
 import { onFrame, tween, ease, pop, Spring, shake } from '../../ui/kit/juice';
 
@@ -33,6 +34,8 @@ export class ShipScreen {
   private bayBody: HTMLDivElement;
   private mini: ShipMini | null = null;
   private vw = 0; private vh = 0;
+  /** canvas px per art px for the ship model (screen resolution) */
+  private mk = uiRes(S);
   private zoom = new Spring(0.75, { k: 34, d: 11 });
   private tx = new Spring(SHIP_CENTRE.x, { k: 34, d: 11 }); private ty = new Spring(SHIP_CENTRE.y, { k: 34, d: 11 }); private tz = new Spring(SHIP_CENTRE.z, { k: 34, d: 11 });
   private drag: { x: number; y: number; t: THREE.Vector3; p: THREE.Vector3 | null; moved: boolean } | null = null;
@@ -76,7 +79,7 @@ export class ShipScreen {
   }
   async ready(): Promise<void> {
     try { this.mini = await shipMini(); } catch (e) { console.error('ship model', e); }
-    this.mini?.fitShip(this.miniCv.width, this.miniCv.height);
+    this.mini?.fitShip(this.vw, this.vh);
     for (const [sp, k] of [[this.tx, 'x'], [this.ty, 'y'], [this.tz, 'z']] as [Spring, 'x' | 'y' | 'z'][]) { sp.x = sp.target = SHIP_CENTRE[k]; }
     this.refreshLocks(); this.directory(); this.paintStatus();
     this.renderMini(true);
@@ -92,7 +95,7 @@ export class ShipScreen {
   }
 
   // ---------------------------------------------------------------- layout
-  private onResize = () => { this.layout(); this.mini?.fitShip(this.miniCv.width, this.miniCv.height); if (!this.sel) this.aim(SHIP_CENTRE, this.zoom.target, true); this.renderMini(true); this.panelReflow(); };
+  private onResize = () => { this.layout(); this.mini?.fitShip(this.vw, this.vh); if (!this.sel) this.aim(SHIP_CENTRE, this.zoom.target, true); this.renderMini(true); this.panelReflow(); };
   private layout() {
     const W = innerWidth, H = innerHeight, m = 14, bw = Math.max(520, Math.min(660, Math.round(W * 0.34)));
     const lw = W - bw - m * 3;
@@ -104,10 +107,12 @@ export class ShipScreen {
     const bwid = lw - 32, bh = H - m * 2 - 64;
     this.vw = Math.floor(bwid / S); this.vh = Math.floor(bh / S);
     for (const c of [this.space, this.miniCv, this.ov]) { c.width = this.vw; c.height = this.vh; c.style.left = '0'; c.style.top = '0'; c.style.width = this.vw * S + 'px'; c.style.height = this.vh * S + 'px'; c.getContext('2d')!.imageSmoothingEnabled = false; }
+    // the ship itself renders at the screen's real resolution (its ink keeps the art weight); space and the overlay stay art px
+    this.miniCv.width = Math.round(this.vw * this.mk); this.miniCv.height = Math.round(this.vh * this.mk); this.miniCv.style.imageRendering = 'auto';
     this.paintSpace();
     for (const id of ROOM_IDS) if (!this.pins.has(id)) this.makePin(id);
   }
-  private get view(): MiniView { return { w: this.miniCv.width, h: this.miniCv.height, zoom: this.zoom.x, tx: this.tx.x, ty: this.ty.x, tz: this.tz.x }; }
+  private get view(): MiniView { return { w: this.vw, h: this.vh, zoom: this.zoom.x, tx: this.tx.x, ty: this.ty.x, tz: this.tz.x }; }
   /** deep space behind the ship: a nebula's dithered haze, stars, the planet's lit limb */
   private paintSpace() {
     const w = this.vw, h = this.vh, c = this.space.getContext('2d')!, img = c.createImageData(w, h), d = img.data;
@@ -155,7 +160,7 @@ export class ShipScreen {
     const v = this.view, key = [v.w, v.h, v.zoom.toFixed(3), v.tx.toFixed(2), v.ty.toFixed(2), v.tz.toFixed(2)].join('|');
     if (!force && key === this.last) return;
     this.last = key;
-    this.mini.draw(this.miniCv.getContext('2d')!, v);
+    this.mini.draw(this.miniCv.getContext('2d')!, v, this.mk);
   }
   private frame(dt: number) {
     if (!this.el.isConnected) return;

@@ -17,7 +17,7 @@ import { libColor } from '../kit/libmat';
 import { bitText, bitReady } from '../kit/bitfont';
 import { uiSfx } from '../kit/sound';
 import { onFrame, tween, ease, pop, burst, floatUp, Spring, shake, placeDust, squash } from '../kit/juice';
-import { ModelView, toon, fitRoot } from '../kit/model3d';
+import { ModelView, toon, fitRoot, uiRes } from '../kit/model3d';
 import { toonify } from '../kit/models';
 import { floatIcon } from '../kit/floatIcon';
 import { buildSpeciesModel, type SpeciesModel } from '../../life/creatureMesh';
@@ -184,7 +184,11 @@ export class LabFit {
     Object.assign(this.rack.el.style, { left: m * 3 + lw + cw + 'px', top: m + 'px', width: rw + 'px', height: H - m * 2 + 'px' });
     this.cw = Math.floor((cw - 32) / S); this.ch = Math.floor((H - m * 2 - 64) / S);
     for (const c of [this.cv, this.ov]) { c.width = this.cw; c.height = this.ch; c.style.left = '0'; c.style.top = '0'; c.style.width = this.cw * S + 'px'; c.style.height = this.ch * S + 'px'; c.getContext('2d')!.imageSmoothingEnabled = false; }
+    // the creature renders at the screen's real resolution (the overlay and the hotspot maths stay in art px)
+    this.cv.width = Math.round(this.cw * this.mk); this.cv.height = Math.round(this.ch * this.mk); this.cv.style.imageRendering = 'auto'; this.dirty = true;
   }
+  /** canvas px per art px for the creature */
+  private mk = uiRes(S);
   private parts(): CyberPart[] { const sl = slotsFor(this.d.plan); return CYBER_PARTS.filter((p) => sl.includes(p.slot) && (!p.plans || p.plans.includes(this.d.plan))); }
   /** the rack: every part that fits, each in a slot with its icon rendered from its model and its name under it */
   private buildRack() {
@@ -434,7 +438,7 @@ export class LabFit {
     if (this.spec?.poll()) { this.kv = this.viewOf(this.spec); this.dirty = true; }
     const moving = !this.yaw.settled || !this.pitch.settled || !this.zoom.settled || !this.sq.settled;
     this.acc += dt;
-    if (this.kv && (this.dirty || (moving && this.acc > 1 / 30))) { this.acc = 0; this.dirty = false; this.kv.draw(this.cv.getContext('2d')!, this.view, { squash: this.sq.x * 0.03 }); }
+    if (this.kv && (this.dirty || (moving && this.acc > 1 / 30))) { this.acc = 0; this.dirty = false; this.kv.draw(this.cv.getContext('2d')!, this.view, { squash: this.sq.x * 0.03, res: this.mk }); }
     this.placeSockets();
     // weld flashes, and sparks from the slot while the regrown body is on its way
     const c = this.oc; c.clearRect(0, 0, this.ov.width, this.ov.height);

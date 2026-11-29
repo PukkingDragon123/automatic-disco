@@ -186,10 +186,11 @@ export class ShipMini {
     return ([[r.x0, r.z0], [r.x1, r.z0], [r.x1, r.z1], [r.x0, r.z1]] as [number, number][]).map(([x, z]) => this.project(x, y, z, v));
   }
   centre(id: RoomId): THREE.Vector3 { const r = ROOMS[id]; return new THREE.Vector3((r.x0 + r.x1) / 2, 1.2, id === 'bridge' ? 15.2 : (r.z0 + r.z1) / 2); }
-  draw(ctx: CanvasRenderingContext2D, v: MiniView) {
+  /** draw into ctx; k = canvas px per art px (a hi-res canvas of the same art-sized view) */
+  draw(ctx: CanvasRenderingContext2D, v: MiniView, k = 1) {
     for (let i = this.pending.length - 1; i >= 0; i--) { const c = this.pending[i]; if (hasData(c)) { c.needsUpdate = true; this.pending.splice(i, 1); } }
     this.root.position.copy(this.offset(v));
-    const ok = renderModel(this.root, ctx, v.w, v.h, { yaw: MINI_YAW0, pitch: MINI_PITCH0, zoom: v.zoom * this.fit1, ink: 2, edge: 0.018 / Math.sqrt(v.zoom), shadow: [3, 4, 0.5], rimK: 0.8 });
+    const ok = renderModel(this.root, ctx, Math.round(v.w * k), Math.round(v.h * k), { yaw: MINI_YAW0, pitch: MINI_PITCH0, zoom: v.zoom * this.fit1, ink: 2, edge: 0.018 / Math.sqrt(v.zoom), shadow: [3, 4, 0.5], rimK: 0.8, res: k });
     this.root.position.set(0, 0, 0);
     return ok;
   }

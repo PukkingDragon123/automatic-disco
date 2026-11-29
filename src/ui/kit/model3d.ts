@@ -111,6 +111,7 @@ export function toon(o: ToonOpts = {}): THREE.ShaderMaterial {
 const POST_VERT = /* glsl */`varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
 const POST_FRAG = /* glsl */`
 uniform sampler2D tSrc; uniform sampler2D tDepth; uniform vec2 uRes; uniform vec2 uScale; uniform float uEdge; uniform vec2 uShadow; uniform float uShadowA; uniform float uInk; uniform float uRimK;
+uniform float uK; uniform float uInkN; uniform float uLine;
 varying vec2 vUv;
 float bay(vec2 p) {
   vec2 q = mod(p, 4.0); float x = q.x, y = q.y;
@@ -120,6 +121,13 @@ float bay(vec2 p) {
 }
 float A(vec2 uv) { return texture2D(tSrc, uv).a; }
 float Z(vec2 uv) { return texture2D(tDepth, uv).x; }
+// coverage of the 4 (or 8) neighbours r pixels away
+float ring(vec2 uv, vec2 px, float r, bool diag) {
+  vec2 p = px * r;
+  float n = max(max(A(uv + vec2(p.x, 0.0)), A(uv - vec2(p.x, 0.0))), max(A(uv + vec2(0.0, p.y)), A(uv - vec2(0.0, p.y))));
+  if (diag) { vec2 q = p * 0.7071; n = max(n, max(max(A(uv + q), A(uv - q)), max(A(uv + vec2(q.x, -q.y)), A(uv + vec2(-q.x, q.y))))); }
+  return n;
+}
 void main() {
   vec2 px = 1.0 / uRes;
   vec2 uv = vUv * uScale;
@@ -127,22 +135,25 @@ void main() {
   float a = c.a;
   vec3 INKC = vec3(0.027, 0.03, 0.04);
   if (a < 0.4) {
-    float n = max(max(A(uv + vec2(px.x, 0.0)), A(uv - vec2(px.x, 0.0))), max(A(uv + vec2(0.0, px.y)), A(uv - vec2(0.0, px.y))));
-    if (uInk > 1.5) n = max(n, max(max(A(uv + px), A(uv - px)), max(A(uv + vec2(px.x, -px.y)), A(uv + vec2(-px.x, px.y)))));
+    // the outline: uInkN pixels wide (a hi-res render keeps the art-pixel weight), 8-way past the first pixel
+    float n = ring(uv, px, 1.0, uInk > 1.5);
+    for (int i = 2; i <= 4; i++) { if (float(i) > uInkN) break; n = max(n, ring(uv, px, float(i), true)); }
     if (n > 0.4) { gl_FragColor = vec4(INKC, 1.0); return; }
-    vec2 so = uv + vec2(-px.x * uShadow.x, px.y * uShadow.y);
-    if (uShadowA > 0.0 && A(so) > 0.4 && so.x > 0.0 && so.y < uScale.y && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, uShadowA); return; }
+    vec2 so = uv + vec2(-px.x * uShadow.x * uK, px.y * uShadow.y * uK);
+    if (uShadowA > 0.0 && A(so) > 0.4 && so.x > 0.0 && so.y < uScale.y && mod(floor(gl_FragCoord.x / uK) + floor(gl_FragCoord.y / uK), 2.0) < 1.0) { gl_FragColor = vec4(0.0, 0.0, 0.0, uShadowA); return; }
     gl_FragColor = vec4(0.0); return;
   }
   vec3 col = c.rgb;
-  // ink contours: a nearer part's edge over a farther one (a depth step, not a slope)
-  float d0 = Z(uv), dl = Z(uv - vec2(px.x, 0.0)), dr = Z(uv + vec2(px.x, 0.0)), dd = Z(uv - vec2(0.0, px.y)), du = Z(uv + vec2(0.0, px.y));
+  // ink contours: a nearer part's edge over a farther one (a depth step, not a slope); uLine px wide
+  vec2 lx = vec2(px.x * uLine, 0.0), ly = vec2(0.0, px.y * uLine);
+  float d0 = Z(uv), dl = Z(uv - lx), dr = Z(uv + lx), dd = Z(uv - ly), du = Z(uv + ly);
   float near = d0 - min(min(dl, dr), min(dd, du));
   float lap = max(abs(dl + dr - 2.0 * d0), abs(dd + du - 2.0 * d0));
   if (near > uEdge && lap > uEdge * 0.8) { gl_FragColor = vec4(mix(INKC, col, 0.12), 1.0); return; }
   // the rim: upper-left silhouette pixels catch the light, lower-right ones drop into shade
-  float ul = min(A(uv + vec2(-px.x, px.y)), min(A(uv + vec2(0.0, px.y)), A(uv - vec2(px.x, 0.0))));
-  float lr = min(A(uv + vec2(px.x, -px.y)), min(A(uv - vec2(0.0, px.y)), A(uv + vec2(px.x, 0.0))));
+  vec2 rx = vec2(px.x * uLine, 0.0), ry = vec2(0.0, px.y * uLine);
+  float ul = min(A(uv - rx + ry), min(A(uv + ry), A(uv - rx)));
+  float lr = min(A(uv + rx - ry), min(A(uv - ry), A(uv + rx)));
   if (ul < 0.4) col = col * (1.0 + 0.28 * uRimK) + vec3(0.12, 0.1, 0.05) * uRimK;
   else if (lr < 0.4) col *= 1.0 - 0.26 * uRimK;
   float dth = bay(floor(gl_FragCoord.xy)) - 0.5;
@@ -168,7 +179,7 @@ function gl(): THREE.WebGLRenderer | null {
     cv.addEventListener('webglcontextlost', (e) => e.preventDefault());
     const mat = new THREE.ShaderMaterial({
       vertexShader: POST_VERT, fragmentShader: POST_FRAG, depthTest: false, depthWrite: false, transparent: false,
-      uniforms: { tSrc: { value: null }, tDepth: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uScale: { value: new THREE.Vector2(1, 1) }, uEdge: { value: 0.02 }, uShadow: { value: new THREE.Vector2(2, 2) }, uShadowA: { value: 0 }, uInk: { value: 1 }, uRimK: { value: 1 } },
+      uniforms: { tSrc: { value: null }, tDepth: { value: null }, uRes: { value: new THREE.Vector2(1, 1) }, uScale: { value: new THREE.Vector2(1, 1) }, uEdge: { value: 0.02 }, uShadow: { value: new THREE.Vector2(2, 2) }, uShadowA: { value: 0 }, uInk: { value: 1 }, uRimK: { value: 1 }, uK: { value: 1 }, uInkN: { value: 1 }, uLine: { value: 1 } },
     });
     const ps = new THREE.Scene(), q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); q.frustumCulled = false; ps.add(q);
     post = { scene: ps, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mat };
@@ -208,6 +219,9 @@ export interface ShotOpts {
   /** contour threshold (fraction of the model's depth span) */
   edge?: number;
   rimK?: number;
+  /** output px per art px (a hi-res render of an art-sized frame: the outline, contours, rim and shadow keep their
+   *  art weight while the model itself gets the full detail); w and h are then the output size */
+  res?: number;
 }
 const pivot = new THREE.Group(); scene.add(pivot);
 /** render one frame of a fitted model (fitRoot) into a 2D context at (dx, dy), w x h art pixels */
@@ -247,11 +261,23 @@ export function renderModel(root: THREE.Object3D, out: CanvasRenderingContext2D,
   const sh = o.shadow; u.uShadow.value.set(sh?.[0] ?? 2, sh?.[1] ?? 2); u.uShadowA.value = sh ? sh[2] : 0;
   u.uEdge.value = (o.edge ?? 0.06) * (R0 * 2) / (cam.far - cam.near);
   u.uInk.value = o.ink ?? 1; u.uRimK.value = o.rimK ?? 1;
+  // hi-res: the silhouette ink stays about one art pixel (8-way past the first ring), contour lines and the lit lip
+  // half that, so the model reads as the same bold outlined object, only sharper
+  const k = Math.max(1, o.res ?? 1);
+  u.uK.value = k; u.uInkN.value = Math.min(4, Math.max(1, Math.round(k * 0.85))); u.uLine.value = Math.max(1, Math.round(k * 0.5));
   r.render(post.scene, post.cam);
   out.clearRect(dx, dy, w, h);
   out.drawImage(cv, 0, cv.height - h, w, h, dx, dy, w, h);
   m3Stats.draws++; m3Stats.ms += performance.now() - t0;
   return true;
+}
+
+/** canvas px per art px for a view shown at `scale` screen px per art px: the screen's real resolution (capped at 3,
+ *  memory), unless `res` asks for a set one */
+export function uiRes(scale = 2, res?: number): number {
+  if (res && res > 0) return res;
+  const dpr = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  return Math.max(1, Math.min(3, Math.round(scale * dpr * 2) / 2));
 }
 
 // ------------------------------------------------------------------ live interactive views
@@ -263,6 +289,9 @@ export interface ViewOpts {
   w?: number; h?: number;
   /** screen px per art px */
   scale?: number;
+  /** canvas px per art px (default: scale x devicePixelRatio, at most 3: full screen resolution); 1 = the old
+   *  art-resolution look, blown up by scale */
+  res?: number;
   pitch?: number;
   /** idle turn (rad/s; 0 = a slow rock either side of yaw0) */
   spin?: number;
@@ -296,14 +325,19 @@ export class ModelView {
   yaw: number; private vy = 0; private t = Math.random() * 10; private isHot = false; private dirty = true; private last = '';
   private sq = new Spring(0, { k: 300, d: 13 }); private tx = new Spring(0, { k: 90, d: 12 }); private tz = new Spring(0, { k: 90, d: 12 });
   private cache = new Map<number, HTMLCanvasElement>(); private seenT = 0; private visible = true; private liveAcc = 0;
+  /** the frame in art px (the layout unit callers size with) */
   readonly w: number; readonly h: number;
+  /** canvas px per art px, and the canvas size: the model renders at the screen's real resolution (its CSS size x
+   *  devicePixelRatio), not at art size blown up 2x (the user: "not lazy low res art") */
+  readonly k: number; readonly pw: number; readonly ph: number;
   private pointer: { x: number; y: number } | null = null;
   constructor(build: () => THREE.Object3D | Promise<THREE.Object3D | null>, readonly o: ViewOpts = {}) {
     this.w = o.w ?? 64; this.h = o.h ?? 64;
     const cv = this.cv = document.createElement('canvas');
-    cv.width = this.w; cv.height = this.h; cv.className = 'k7-model' + (o.cls ? ' ' + o.cls : '');
     const sc = o.scale ?? 2;
-    cv.style.width = this.w * sc + 'px'; cv.style.height = this.h * sc + 'px'; cv.style.imageRendering = 'pixelated';
+    this.k = uiRes(sc, o.res); this.pw = Math.round(this.w * this.k); this.ph = Math.round(this.h * this.k);
+    cv.width = this.pw; cv.height = this.ph; cv.className = 'k7-model' + (o.cls ? ' ' + o.cls : '');
+    cv.style.width = this.w * sc + 'px'; cv.style.height = this.h * sc + 'px'; { const up = (sc * (devicePixelRatio || 1)) / this.k; cv.style.imageRendering = up > 1.01 && Math.abs(up - Math.round(up)) < 0.01 ? 'pixelated' : 'auto'; }
     this.c = cv.getContext('2d')!; this.c.imageSmoothingEnabled = false;
     this.yaw = o.yaw0 ?? 0.6;
     void Promise.resolve(build()).then((obj) => { if (!obj) return; this.root = obj.userData.fitR ? obj as THREE.Group : fitRoot(obj); this.dirty = true; this.cache.clear(); this.frame(0); });
@@ -352,16 +386,17 @@ export class ModelView {
     const fps = STATIC ? 0 : o.liveFps ?? (selfAnim ? 12 : 0);
     const live = animating || !!fps;
     if (fps && !animating) { this.liveAcc += dt; if (this.liveAcc < 1 / fps) return; this.liveAcc = 0; }
-    const N = o.frames ?? 48;
+    // the idle turntable cache: fewer frames for big hi-res canvases (memory)
+    const N = o.frames ?? (this.pw * this.ph > 40000 ? 32 : 48);
     if (!live) {
       // idle: a cached frame per 1/N turn
       const f = ((Math.round((this.yaw / (Math.PI * 2)) * N) % N) + N) % N, key = 'f' + f;
       if (key === this.last && !this.dirty) return;
       this.last = key; this.dirty = false;
       const hit = this.cache.get(f);
-      if (hit) { this.c.clearRect(0, 0, this.w, this.h); this.c.drawImage(hit, 0, 0); return; }
+      if (hit) { this.c.clearRect(0, 0, this.pw, this.ph); this.c.drawImage(hit, 0, 0); return; }
       this.draw((f / N) * Math.PI * 2, 0, 0, 0);
-      const cc = document.createElement('canvas'); cc.width = this.w; cc.height = this.h; cc.getContext('2d')!.drawImage(this.cv, 0, 0); this.cache.set(f, cc);
+      const cc = document.createElement('canvas'); cc.width = this.pw; cc.height = this.ph; cc.getContext('2d')!.drawImage(this.cv, 0, 0); this.cache.set(f, cc);
       return;
     }
     if (y0 === this.yaw && !animating && !this.dirty && !fps) return;
@@ -377,7 +412,7 @@ export class ModelView {
     const up = (root.children[0]?.userData?.update ?? root.userData.update) as ((dt: number, t: number) => void) | undefined;
     if (up) { const dt = Math.min(0.1, this.t - this.lastDraw); try { up(dt, this.t); } catch { /* its own business */ } }
     this.lastDraw = this.t;
-    renderModel(root, this.c, this.w, this.h, { yaw, pitch: (o.pitch ?? 0.45) + tiltX, roll: tiltZ, squash, zoom: o.zoom, shadow: o.shadow, ink: o.ink, lift: o.lift });
+    renderModel(root, this.c, this.pw, this.ph, { yaw, pitch: (o.pitch ?? 0.45) + tiltX, roll: tiltZ, squash, zoom: o.zoom, shadow: o.shadow, ink: o.ink, lift: o.lift, res: this.k });
   }
 }
 
