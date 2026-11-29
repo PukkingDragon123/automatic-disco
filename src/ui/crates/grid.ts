@@ -337,7 +337,7 @@ export class InvUI {
     this.fire('closed', w.c);
   }
   closeAll() { for (const w of [...this.wins]) this.close(w, true); }
-  front(w: InvWindow) { for (const o of this.wins) o.root.style.zIndex = o === w ? '41' : '40'; }
+  front(w: InvWindow) { for (const o of this.wins) o.root.style.zIndex = o === w ? '651' : '650'; } // above the world's marks and the subtitle strip (they floated over the grid)
   /** one panel: centred; two: side by side, tops level, an even gap, on the pixel grid */
   layout() {
     if (this.moved && this.wins.length === 1) return;

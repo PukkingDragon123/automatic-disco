@@ -104,8 +104,11 @@ export class Arsenal {
     this.isOpen = on;
     if (on) {
       if (!this.el.isConnected) document.body.append(this.el);
-      // narrower than the 1320 px rack: the rack scales to the screen (its 3D is rendered at screen resolution)
-      const k = Math.min(1, (innerWidth - 24) / 1320); this.rack.style.zoom = k < 0.999 ? k.toFixed(3) : '';
+      // smaller than the rack (1320 x 500) over the bays' belt (1440 x 200): both scale to the screen (their 3D is
+      // rendered at screen resolution); the HUD behind steps away (its counters showed through the belt's labels)
+      const k = Math.min(1, (innerWidth - 24) / 1440, (innerHeight - 56) / 706), z = k < 0.999 ? k.toFixed(3) : '';
+      this.rack.style.zoom = z; (this.el.querySelector('.h7-belt') as HTMLElement | null)?.style.setProperty('zoom', z);
+      document.body.classList.add('h7-ars-open');
       this.build();
       this.el.classList.add('on');
       this.liftK.snap(0); this.liftK.target = 1;
@@ -117,6 +120,7 @@ export class Arsenal {
       addEventListener('keydown', this.key, true);
       this.live = onFrame((dt) => { this.step(dt); return this.isOpen; });
     } else {
+      document.body.classList.remove('h7-ars-open');
       removeEventListener('keydown', this.key, true);
       uiSfx('swishOut', 0.5);
       this.liftK.target = 0;
@@ -301,6 +305,7 @@ function injectArsenalCSS() {
 .h7-arw:hover { transform: scale(1.15); filter: brightness(1.25) drop-shadow(0 0 6px rgba(255,200,110,.6)); }
 .h7-ars-card { position: absolute; right: 24px; top: 24px; width: 320px; pointer-events: auto; }
 .h7-ars-guide { position: absolute; left: 24px; top: 24px; width: 300px; pointer-events: auto; }
+body.h7-ars-open .h7-root, body.h7-ars-open .sub7, body.h7-ars-open .qt7 { visibility: hidden; }
 /* short screens: the guide folds away (the rack, the data card and the keys say the same) and the card stays clear */
 body.h7-short .h7-ars-guide { display: none; }
 body.h7-short .h7-ars-card { top: 10px; width: 300px; }

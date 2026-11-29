@@ -107,6 +107,7 @@ export class MapScreen {
   private anchor: { sx: number; sy: number; ax: number; ay: number } | null = null;
   private layers = { marks: true, units: true, fog: true };
   private leg!: Panel; private legRows: Record<string, Kv> = {};
+  dispose() { this.tip.remove(); }
   constructor(readonly g: G) {
     installKitStyle(); injectMapCSS();
     const el = this.el = document.createElement('div'); el.className = 'h7-map';

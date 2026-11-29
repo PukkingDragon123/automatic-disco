@@ -48,6 +48,8 @@ const CSS = `
 .pod7 .p7-card.poor .p7-model { filter: saturate(.3) brightness(.62); }
 .pod7 .p7-card.on { transform: translateY(-16px); }
 @media (max-width: 1600px) { .pod7 .p7-card { margin: 0 -12px; } .pod7 .p7-tray { gap: 4px; } }
+/* POLISH v8: under 1440 px the overlapped cards' costs ran into each other: the tray scales down instead */
+@media (max-width: 1439px) { .pod7 .p7-card { margin: 0; } .pod7 .p7-tray { zoom: .8; gap: 6px; } }
 .pod7 .p7-joy { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); pointer-events: auto; }
 .pod7 .p7-out { position: absolute; left: 22px; top: 22px; pointer-events: auto; cursor: pointer; transition: transform .12s; }
 .pod7 .p7-out:hover { transform: translateY(-3px) scale(1.05); }

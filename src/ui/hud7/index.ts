@@ -19,6 +19,7 @@ export interface Hud7 {
   /** the game HUD calls this every frame it runs: without it (another screen on top) the HUD v7 hides */
   ping(): void;
 }
+let liveHuds = 0;
 export const HUD7_ON = typeof location === 'undefined' || !location.search.includes('hud6');
 
 export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
@@ -26,7 +27,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
   const g = game as G, want = (k: string) => !o.only || o.only === k || (o.only === 'arsenal' || o.only === 'bench' ? k === 'tool' : false) || (o.only === 'storage' && k === 'storage');
   const root = document.createElement('div'); root.className = 'h7-root';
   document.body.append(root);
-  document.body.classList.add('h7');
+  document.body.classList.add('h7'); liveHuds++;
   const dock = want('dock') ? new Dock(game) : null;
   const corner = want('corner') || !o.only ? new Corner(g) : null;
   const storage = want('storage') ? new StorageWidget(g) : null;
@@ -50,6 +51,9 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     const show = pinged && (!c || (c.ready !== false && !c.fail$?.on && c.ctl?.k !== 'cannon'));
     root.style.display = show ? '' : 'none';
     if (!show) return true;
+    // the body class that hides the old HUD's pieces (the logistics hotbar, the crate plate) must hold while this HUD
+    // is live: the game it replaced removed it on dispose after this one was built (a continue, a travel)
+    if (!document.body.classList.contains('h7')) document.body.classList.add('h7');
     corner?.update(dt); storage?.update(dt); tool?.update(dt); try { sel?.update(dt); } catch (e) { console.error('selection panel', e); }
     // the dock sits in the free span between the storage shelf and the tool turret (narrow screens)
     if (dock && storage && tool && (qtN < 3 || qtN % 10 === 5)) { const a = storage.el.getBoundingClientRect(), b = (tool.el.querySelector('.h7-stage') ?? tool.el).getBoundingClientRect(); if (a.width && b.width) dock.place(a.right, b.left); }
@@ -66,7 +70,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     },
     ping() { lastPing = performance.now(); },
     setVisible(on: boolean) { root.style.visibility = on ? '' : 'hidden'; },
-    dispose() { alive = false; dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); document.body.classList.remove('h7'); if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
+    dispose() { alive = false; dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); corner?.dispose(); map?.dispose(); if (--liveHuds <= 0) { liveHuds = 0; document.body.classList.remove('h7'); } if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
   };
   g.hud7 = hud;
   return hud;

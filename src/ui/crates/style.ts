@@ -29,7 +29,7 @@ const CSS = `
 .inv-card .ok { color: ${MOSS}; }
 
 /* ---------------- the panel ---------------- */
-.inv-win { position: fixed; z-index: 40; user-select: none; filter: drop-shadow(0 ${a(4)} 0 rgba(8,9,10,.45)); }
+.inv-win { position: fixed; z-index: 650; user-select: none; filter: drop-shadow(0 ${a(4)} 0 rgba(8,9,10,.45)); }
 .inv-win.pop { animation: inv-pop 240ms steps(5) both; }
 @keyframes inv-pop { 0% { opacity: 0; transform: translateY(${a(8)}); } 100% { opacity: 1; transform: none; } }
 .inv-win > div { position: absolute; }
@@ -97,7 +97,7 @@ const CSS = `
 .inv-set .w b { color: ${RED}; cursor: pointer; margin-left: ${a(3)}; font-weight: normal; }
 
 /* the item card and the one-line tip */
-.inv-card, .inv-tip { position: fixed; z-index: 70; pointer-events: none; display: none; color: ${INK}; }
+.inv-card, .inv-tip { position: fixed; z-index: 670; pointer-events: none; display: none; color: ${INK}; }
 .inv-tip { padding: ${a(4)} ${a(6)}; white-space: nowrap; box-sizing: border-box; }
 .inv-card { box-sizing: border-box; padding: ${a(5)}; }
 .inv-card .big { position: absolute; left: ${a(5)}; top: ${a(5)}; width: ${a(48)}; height: ${a(48)}; }
@@ -106,7 +106,7 @@ const CSS = `
 .inv-card .nums { display: grid; grid-template-columns: 1fr 1fr; row-gap: ${a(2)}; }
 .inv-card .nums span { display: flex; align-items: center; gap: ${a(2)}; white-space: nowrap; }
 .inv-card .gl, .inv-hudcard .gl { flex: none; }
-.inv-ghost { position: fixed; z-index: 60; pointer-events: none; filter: drop-shadow(${a(2)} ${a(3)} 0 rgba(8,9,10,.5)); }
+.inv-ghost { position: fixed; z-index: 660; pointer-events: none; filter: drop-shadow(${a(2)} ${a(3)} 0 rgba(8,9,10,.5)); }
 
 /* ---------------- the HUD: a gunmetal plate of three badges, bottom left ---------------- */
 .crate-hud { position: fixed; left: 16px; bottom: var(--crate-bottom); z-index: 30; user-select: none; touch-action: pan-y; filter: drop-shadow(0 ${a(3)} 0 rgba(8,9,10,.4)); }
@@ -132,7 +132,7 @@ const CSS = `
 .crate-hud .dots { flex: 1; display: flex; justify-content: center; gap: ${a(2)}; }
 .crate-hud .dots img { width: ${a(7)}; height: ${a(7)}; cursor: pointer; }
 .crate-hud .row .n { ${OUT} }
-.inv-hudcard { position: fixed; z-index: 70; pointer-events: none; display: none; color: ${INK}; box-sizing: border-box; padding: ${a(5)} ${a(6)}; }
+.inv-hudcard { position: fixed; z-index: 670; pointer-events: none; display: none; color: ${INK}; box-sizing: border-box; padding: ${a(5)} ${a(6)}; }
 .inv-hudcard .hd { display: flex; align-items: center; gap: ${a(4)}; margin-bottom: ${a(3)}; }
 .inv-hudcard .hd span { flex: 1; text-align: right; }
 .inv-hudcard .inv-t, .inv-card .inv-t { color: ${INK}; }
@@ -143,16 +143,16 @@ const CSS = `
 .inv-hudcard .mu { opacity: .6; }
 
 /* ---------------- the coach ---------------- */
-.inv-coach { position: fixed; z-index: 82; box-sizing: border-box; padding: ${a(6)} ${a(7)} ${a(6)}; color: ${INK}; display: flex; flex-direction: column; align-items: flex-start; gap: ${a(4)}; }
+.inv-coach { position: fixed; z-index: 682; box-sizing: border-box; padding: ${a(6)} ${a(7)} ${a(6)}; color: ${INK}; display: flex; flex-direction: column; align-items: flex-start; gap: ${a(4)}; }
 .inv-coach .t { display: flex; align-items: center; gap: ${a(5)}; }
 .inv-coach .n { flex: none; width: ${a(14)}; height: ${a(14)}; display: flex; align-items: center; justify-content: center; background: ${INK}; color: ${AMBER}; }
 .inv-coach .say { white-space: nowrap; }
 .inv-coach .keys { display: flex; gap: ${a(2)}; }
 .inv-coach .k { padding: 0 ${a(3)}; background: ${INK}; color: ${LIGHT}; white-space: nowrap; }
 .inv-coach .skip { flex: none; width: ${a(12)}; height: ${a(12)}; cursor: pointer; margin-left: ${a(2)}; }
-.inv-coach-arrow { position: fixed; z-index: 83; pointer-events: none; image-rendering: pixelated; animation: coach-bob 900ms steps(4) infinite; }
+.inv-coach-arrow { position: fixed; z-index: 683; pointer-events: none; image-rendering: pixelated; animation: coach-bob 900ms steps(4) infinite; }
 .inv-coach-arrow.l { --bx: ${a(-4)}; --by: 0px; } .inv-coach-arrow.r { --bx: ${a(4)}; --by: 0px; } .inv-coach-arrow.u { --bx: 0px; --by: ${a(-4)}; } .inv-coach-arrow.d { --bx: 0px; --by: ${a(4)}; }
 @keyframes coach-bob { 0%, 100% { transform: none; } 50% { transform: translate(var(--bx), var(--by)); } }
-.inv-coach-ring { position: fixed; z-index: 81; pointer-events: none; box-sizing: border-box; border: ${a(2)} dashed ${AMBER}; animation: coach-ring 1200ms steps(2) infinite; }
+.inv-coach-ring { position: fixed; z-index: 681; pointer-events: none; box-sizing: border-box; border: ${a(2)} dashed ${AMBER}; animation: coach-ring 1200ms steps(2) infinite; }
 @keyframes coach-ring { 50% { border-color: ${LIGHT}; } }
 `;

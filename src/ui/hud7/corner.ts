@@ -102,6 +102,7 @@ export class Corner {
       gg.el.addEventListener('pointerleave', () => this.tip.classList.remove('on'));
     }
   }
+  dispose() { this.tip.remove(); this.card.dispose?.(); }
   private powerTip() { const v = this.g.colony?.vitals; return v ? `${Math.round(v.battery)} / ${v.batteryCap} KWH   ${v.gen >= v.draw ? '+' : ''}${(v.gen - v.draw).toFixed(1)} KW` : ''; }
   private o2Tip() { const v = this.g.colony?.vitals; return v ? `OXYGEN ${Math.round(v.o2)}%` : ''; }
   /** the status card: time, speed, every vital with its unit, and the most urgent thing to do */
