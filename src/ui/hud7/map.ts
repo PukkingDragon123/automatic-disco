@@ -16,8 +16,9 @@ import { paintTerrain, paintFog, type Landmark } from './mapPaint';
 import { type MarkKind } from './glyphs';
 import { hudIcon, hudIconBitmap } from './icons3d';
 import * as THREE from 'three';
-import { panel, kv, keyHint, showTip, hideTip, type Panel, type Kv } from '../kit/panel';
-import { bitText } from '../kit/bitfont';
+import { panel, kv, keyHint, showTip, hideTip, bindTip, pkey, type Panel, type Kv, type PKey, type TipContent } from '../kit/panel';
+import { bitText, bitMeasure } from '../kit/bitfont';
+import { frame8, installFrame8CSS, type Frame8 } from './frame8';
 /** what each mark is (legend + tooltips) */
 const KIND_INFO: Partial<Record<MarkKind, [string, string]>> = {
   pod: ['POD', 'your landed pod: the settlement centre'], building: ['BUILDING', 'a settlement building'], struct: ['STRUCTURE', 'a settlement structure'],
@@ -47,51 +48,124 @@ function dotsOf(g: G): Dot[] {
 }
 
 // ================================================================== the survey window (minimap)
+// HUD v8: the survey window in the HUD's housing (frame8.ts): a nameplate (SURVEY and the region), the map in a glass
+// well at the screen's resolution with the names of the nearest landmarks written on it, and its controls built into
+// the housing's side rail as push keys: MAP (M), EMPIRE (O), LAYERS (cycles everything / ground / people), ZOOM + and -.
+// A caption strip under the glass: the layer shown, how much is surveyed, the zoom. Anno 1800's and Manor Lords'
+// minimaps have their buttons on the bezel the same way.
+type Layer8 = 'all' | 'ground' | 'people';
+const LAYER8: Record<Layer8, [string, string]> = { all: ['ALL', 'Everything: ground, landmarks, seams, people and buildings'], ground: ['GROUND', 'The land only: landmarks, ore and crystal seams'], people: ['PEOPLE', 'Your crew, drones, buildings, rivals and creatures'] };
 export class MiniMap {
   readonly el: HTMLDivElement;
   private cv: HTMLCanvasElement; private c: CanvasRenderingContext2D;
-  private base: HTMLCanvasElement | null = null; private fog: HTMLCanvasElement | null = null; private fogT = 0; private t = 0; private acc = 0;
-  readonly mapIcon: ReturnType<typeof floatIcon>;
+  private base: HTMLCanvasElement | null = null; private marks: Landmark[] = []; private fog: HTMLCanvasElement | null = null; private fogT = 0; private t = 0; private acc = 0;
+  private css = 192; private zoom = 1; private layer: Layer8 = 'all'; private cap: HTMLDivElement; private box: HTMLDivElement; private fr: Frame8 | null = null;
+  private btns: Record<string, PKey> = {}; private badges: Record<string, HTMLElement> = {};
+  /** kept for older callers (the empire hook, QA): the MAP key */
+  readonly mapIcon: { el: HTMLElement };
   constructor(readonly g: G, readonly openFull: (from: { x: number; y: number }) => void) {
-    installKitStyle(); injectMapCSS();
+    installKitStyle(); installFrame8CSS(); injectMapCSS();
     const el = this.el = document.createElement('div'); el.className = 'h7-mini';
-    const frame = document.createElement('div'); frame.className = 'h7-mini-frame'; el.append(frame);
-    skin(frame, (w, h) => { const p = plate(w, h, { mat: 'gun', seed: 23, screws: true, wear: 0.7, chamfer: 5, wells: [[8, 8, w - 16, h - 16, 'clear']] }); brassCorners(p, w, h); return p; });
-    this.cv = document.createElement('canvas'); this.cv.width = this.cv.height = MINI; this.cv.className = 'h7-mini-cv';
-    this.c = this.cv.getContext('2d')!; this.c.imageSmoothingEnabled = false;
-    frame.append(this.cv);
-    this.mapIcon = floatIcon({ canvas: hudIcon('compass', 52, '', 'k7-model'), name: 'MAP', nameSize: 16, sound: 'open', hint: 'M', onClick: () => { const r = this.cv.getBoundingClientRect(); this.openFull({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); } });
-    this.mapIcon.el.classList.add('h7-mini-icon');
-    el.append(this.mapIcon.el);
-    const at = (e: MouseEvent) => { const r = this.cv.getBoundingClientRect(), N = g.region?.N ?? 160; return { x: ((e.clientX - r.left) / r.width) * N, z: ((e.clientY - r.top) / r.height) * N }; };
+    const box = this.box = document.createElement('div'); box.className = 'm8-box'; el.append(box);
+    const row = document.createElement('div'); row.className = 'm8-row';
+    const well = document.createElement('div'); well.className = 'm8-well'; well.dataset.w8 = 'glass';
+    this.cv = document.createElement('canvas'); this.cv.className = 'h7-mini-cv';
+    this.c = this.cv.getContext('2d')!;
+    well.append(this.cv);
+    const rail = document.createElement('div'); rail.className = 'm8-rail';
+    const from = () => { const r = this.cv.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+    const key = (id: string, icon: string | null, label: string, fn: () => void, tip: () => TipContent) => {
+      const ic = icon ? hudIcon(icon, 24, '', 'm8-kic') : undefined;
+      const b = pkey(icon ? '' : label, fn, { w: 40, h: 34, tone: 'cream', lamp: false, sound: 'click', icon: ic });
+      b.dataset.k = id; b.setAttribute('aria-label', label);
+      b.addEventListener('pointerdown', (e) => e.stopPropagation());
+      bindTip(b, tip);
+      const bd = document.createElement('i'); bd.className = 'm8-badge'; b.append(bd); this.badges[id] = bd;
+      this.btns[id] = b; rail.append(b); return b;
+    };
+    key('map', 'compass', 'MAP', () => this.openFull(from()), () => ({ title: 'SURVEY MAP', desc: 'The whole region painted large: every landmark named, seams, buildings, rivals, units and the fog, with zoom and pan.', hint: [['M', 'open']] }));
+    key('empire', 'globe', 'EMPIRE', () => { const s = this.g.empireScreen; if (s?.open) { this.badge('empire', null); s.open(from()); } else uiSfx('error', 0.4); }, () => { const n = this.g.empire?.d?.settlements?.length ?? 1; return { title: 'EMPIRE', sub: `${n} SETTLEMENT${n === 1 ? '' : 'S'}`, desc: 'The planet map with your settlements, roads and rail, trade routes, the rival blocs\' ground, the empire\'s numbers and diplomacy.', hint: [['O', 'open']] }; });
+    key('layer', 'lake', 'LAYERS', () => { const order: Layer8[] = ['all', 'ground', 'people']; this.layer = order[(order.indexOf(this.layer) + 1) % 3]; this.acc = 0; this.caption(); pop(this.cap, 0.4); }, () => ({ title: `LAYERS: ${LAYER8[this.layer][0]}`, desc: LAYER8[this.layer][1] + '.', status: ['Click to show the next layer', 'info'] }));
+    key('in', null, '+', () => this.setZoom(this.zoom + 1), () => ({ title: 'ZOOM IN', desc: 'Closer on the camera\'s view.', rows: [['Zoom', `${this.zoom}x`]] }));
+    key('out', null, '-', () => this.setZoom(this.zoom - 1), () => ({ title: 'ZOOM OUT', desc: 'Back to the whole region.', rows: [['Zoom', `${this.zoom}x`]] }));
+    row.append(well, rail);
+    this.cap = document.createElement('div'); this.cap.className = 'k8-cap m8-cap';
+    box.append(row, this.cap);
+    this.mapIcon = { el: this.btns.map };
+    const size = () => { const css = innerWidth < 1500 || innerHeight < 800 ? 168 : 200; if (css !== this.css) { this.css = css; this.acc = 0; } well.style.width = well.style.height = css + 'px'; const d = Math.max(1, Math.min(3, devicePixelRatio || 1)); this.cv.width = this.cv.height = Math.round(css * d); this.cv.style.width = this.cv.style.height = css + 'px'; };
+    size(); addEventListener('resize', size);
+    const name = String((g as unknown as { regionName?: string }).regionName ?? 'REGION').toUpperCase();
+    requestAnimationFrame(() => { this.fr = frame8(box, { tone: 'gun', plate: 'SURVEY · ' + name, lamps: ['green'], seed: 29 }); });
+    box.addEventListener('pointerdown', (e) => e.stopPropagation());
+    const at = (e: MouseEvent) => { const r = this.cv.getBoundingClientRect(), v = this.view(); return { x: v.x0 + ((e.clientX - r.left) / r.width) * v.span, z: v.z0 + ((e.clientY - r.top) / r.height) * v.span }; };
     this.cv.addEventListener('pointerdown', (e) => { e.stopPropagation(); const p = at(e); if (e.button === 2) { order(g, p.x, p.z); return; } g.cam?.lookAt?.(p.x, p.z); uiSfx('tick', 0.4); });
     this.cv.addEventListener('contextmenu', (e) => e.preventDefault());
-    this.cv.addEventListener('dblclick', () => { const r = this.cv.getBoundingClientRect(); this.openFull({ x: r.left + r.width / 2, y: r.top + r.height / 2 }); });
+    this.cv.addEventListener('dblclick', () => this.openFull(from()));
+    this.cv.addEventListener('wheel', (e) => { e.preventDefault(); this.setZoom(this.zoom + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
+    bindTip(well, () => ({ title: name, sub: 'SURVEY WINDOW', desc: 'Click to look there; right-click sends the selected units; the wheel zooms; double-click opens the survey map.', hint: [['M', 'survey map'], ['O', 'empire']] }));
+    this.caption();
     onFrame((dt) => { if (!this.el.isConnected) return false; this.update(dt); return true; });
+  }
+  /** a badge on one of the rail's keys (the empire's news) */
+  badge(id: string, n: number | string | null) { const b = this.badges[id]; if (!b) return; b.textContent = n === null ? '' : String(n); b.classList.toggle('on', n !== null && n !== 0 && n !== ''); }
+  private setZoom(z: number) { const n = Math.max(1, Math.min(3, z)); if (n === this.zoom) { uiSfx('error', 0.25); return; } this.zoom = n; this.acc = 0; uiSfx('tick', 0.45, 0.8 + n * 0.1); this.caption(); this.btns.in?.setDisabled(n >= 3); this.btns.out?.setDisabled(n <= 1); }
+  private seenK = 0;
+  private caption() { const t = `${LAYER8[this.layer][0]} · ${this.seenK}% SURVEYED · ${this.zoom}x`; if (this.cap.textContent !== t) this.cap.textContent = t; }
+  /** the region square shown (world metres): the whole region at 1x, round the camera's view closer in */
+  private view() {
+    const N = this.g.region?.N ?? 160, span = N / this.zoom;
+    if (this.zoom === 1) return { x0: 0, z0: 0, span };
+    const q = viewQuad(this.g); let cx = N / 2, cz = N / 2;
+    if (q) { cx = q.reduce((a, p) => a + p[0], 0) / 4; cz = q.reduce((a, p) => a + p[1], 0) / 4; } else if (this.g.colony?.pod) { cx = this.g.colony.pod.x; cz = this.g.colony.pod.z; }
+    return { x0: Math.max(0, Math.min(N - span, cx - span / 2)), z0: Math.max(0, Math.min(N - span, cz - span / 2)), span };
   }
   private update(dt: number) {
     this.t += dt; this.acc -= dt; this.fogT -= dt;
     if (this.acc > 0) return; this.acc = 0.25;
     const g = this.g, R = g.region; if (!R) return;
-    if (!this.base) this.base = paintTerrain(R, R.pal, MK).px.canvas();
-    if (this.fogT <= 0 || !this.fog) { this.fogT = 2; this.fog = paintFog(R, g.vision?.seen ?? null, MK).canvas(); }
-    const c = this.c; c.clearRect(0, 0, MINI, MINI);
-    c.drawImage(this.base, 0, 0); c.drawImage(this.fog, 0, 0);
-    const k = MINI / R.N;
-    // the control ring: a dashed red circle
+    if (!this.base) { const t = paintTerrain(R, R.pal, MK); this.base = t.px.canvas(); this.marks = t.marks; }
+    if (this.fogT <= 0 || !this.fog) {
+      this.fogT = 2; this.fog = paintFog(R, g.vision?.seen ?? null, MK).canvas();
+      const sv = g.vision?.seen; let n = 0, all = 0; if (sv) for (let i = 0; i < sv.length; i += 7) { all++; if (sv[i] > 0) n++; }
+      this.seenK = sv ? Math.round((n / Math.max(1, all)) * 100) : 100; this.caption();
+    }
+    const W = this.cv.width, c = this.c, v = this.view(), k = W / v.span, d = W / this.css;
+    c.imageSmoothingEnabled = false; c.clearRect(0, 0, W, W);
+    const sx = v.x0 * MK, sy = v.z0 * MK, ss = v.span * MK;
+    c.drawImage(this.base, sx, sy, ss, ss, 0, 0, W, W);
+    if (this.layer !== 'people') c.drawImage(this.fog, sx, sy, ss, ss, 0, 0, W, W); else { c.drawImage(this.fog, sx, sy, ss, ss, 0, 0, W, W); c.fillStyle = 'rgba(8,10,14,0.35)'; c.fillRect(0, 0, W, W); }
+    const P2 = (x: number, z: number): [number, number] => [Math.round((x - v.x0) * k), Math.round((z - v.z0) * k)];
+    const sn = g.vision?.seen, NN = R.N, seen = (x: number, z: number) => !sn || sn[Math.max(0, Math.min(NN - 1, Math.floor(z))) * NN + Math.max(0, Math.min(NN - 1, Math.floor(x)))] > 0;
     const col = g.colony;
-    if (col?.pod) ring(c, col.pod.x * k, col.pod.z * k, (col.controlRadius ?? 30) * k, P.ruby[4], 2);
-    // seams
-    const sn = g.vision?.seen, NN = R.N;
-    for (const d of R.deposits) if (!d.hidden && d.amount > 0 && (!sn || sn[Math.floor(d.z) * NN + Math.floor(d.x)])) { const x = Math.round(d.x * k), y = Math.round(d.z * k); c.fillStyle = hex(INK); c.fillRect(x - 2, y - 2, 5, 5); c.fillStyle = hex(d.kind === 'crystal' ? P.glowTeal[3] : P.copper[5]); c.fillRect(x - 1, y - 1, 3, 3); }
-    for (const d of dotsOf(g)) {
-      const x = Math.round(d.x * k), y = Math.round(d.z * k);
-      if (d.kind === 'pod') { const gl = hudIconBitmap('pod', 26); if (gl) c.drawImage(gl, x - 13, y - 15); continue; }
-      const cc = d.kind === 'beast' ? P.coral[5] : d.kind === 'rival' ? P.ruby[5] : d.kind === 'worker' ? P.sapphire[5] : d.kind === 'drone' ? P.ochre[6] : P.bone[5];
-      const b = d.kind === 'building' ? 1 : 0; c.fillStyle = hex(INK); c.fillRect(x - 2, y - 2, 5 + b * 2, 5 + b * 2); c.fillStyle = hex(cc); c.fillRect(x - 1, y - 1, 3 + b * 2, 3 + b * 2);
+    if (col?.pod) { const [x, y] = P2(col.pod.x, col.pod.z); ring(c, x, y, (col.controlRadius ?? 30) * k, P.ruby[4], Math.max(1, Math.round(d * 1.5))); }
+    const dot = (x: number, y: number, cc: number, s: number) => { const r = Math.round(s * d); c.fillStyle = hex(INK); c.fillRect(x - r - 1, y - r - 1, r * 2 + 3, r * 2 + 3); c.fillStyle = hex(cc); c.fillRect(x - r, y - r, r * 2 + 1, r * 2 + 1); };
+    if (this.layer !== 'people') {
+      for (const dp of R.deposits) if (!dp.hidden && dp.amount > 0 && seen(dp.x, dp.z)) { const [x, y] = P2(dp.x, dp.z); dot(x, y, dp.kind === 'crystal' ? P.glowTeal[3] : P.copper[5], 1.2); }
+      for (const m of this.marks) if (m.kind !== 'peak' && seen(m.x, m.z)) { const [x, y] = P2(m.x, m.z); const gl = hudIconBitmap(m.kind, Math.round(18 * d)); if (gl) c.drawImage(gl, x - gl.width / 2, y - gl.height / 2); }
+    }
+    if (this.layer !== 'ground') for (const dd of dotsOf(g)) {
+      const [x, y] = P2(dd.x, dd.z);
+      if (dd.kind === 'pod') { const gl = hudIconBitmap('pod', Math.round(24 * d)); if (gl) c.drawImage(gl, x - gl.width / 2, y - gl.height * 0.6); continue; }
+      const cc = dd.kind === 'beast' ? P.coral[5] : dd.kind === 'rival' ? P.ruby[5] : dd.kind === 'worker' ? P.sapphire[5] : dd.kind === 'drone' ? P.ochre[6] : P.bone[5];
+      dot(x, y, cc, dd.kind === 'building' ? 2 : 1.4);
     }
     // the camera's view
-    const q = viewQuad(g); if (q) { c.strokeStyle = hex(P.snow[5]); c.lineWidth = 2; c.beginPath(); q.forEach(([x, z], i) => { const X = Math.round(x * k), Y = Math.round(z * k); if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); c.closePath(); c.stroke(); }
+    const q = viewQuad(g); if (q) { c.strokeStyle = hex(P.snow[5]); c.lineWidth = Math.max(1, Math.round(1.5 * d)); c.beginPath(); q.forEach(([x, z], i) => { const [X, Y] = P2(x, z); if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); c.closePath(); c.stroke(); }
+    // the names of the nearest seen landmarks, written on the glass (Alagard, inked), never over each other
+    if (this.layer !== 'people') {
+      const pod = col?.pod, boxes: [number, number, number, number][] = [];
+      const near = this.marks.filter((m) => seen(m.x, m.z) && (m.kind !== 'peak' || m.big)).map((m) => ({ m, dd: pod ? Math.hypot(m.x - pod.x, m.z - pod.z) : 0 })).sort((a, b) => a.dd - b.dd).slice(0, 4);
+      for (const { m } of near) {
+        const [x, y] = P2(m.x, m.z); if (x < 0 || y < 0 || x > W || y > W) continue;
+        const tw = bitMeasure(m.name) * d, th = 18 * d; let tx = Math.round(x + 10 * d), ty = Math.round(y - 9 * d);
+        if (tx + tw > W - 4 * d) tx = Math.round(x - 10 * d - tw); tx = Math.max(Math.round(3 * d), tx); ty = Math.max(Math.round(2 * d), Math.min(W - th, ty));
+        if (boxes.some(([a, b, w2, h2]) => tx < a + w2 && tx + tw > a && ty < b + h2 && ty + th > b)) continue;
+        boxes.push([tx, ty, tw, th]);
+        bitText(c, m.name, tx, ty, { scale: d, color: m.kind === 'danger' ? '#ff9a7a' : m.kind === 'ore' || m.kind === 'crystal' ? '#ffd98a' : '#efe4c4' });
+      }
+    }
+    // north
+    bitText(c, 'N', W - Math.round(16 * d), Math.round(4 * d), { scale: d, color: '#ffd98a' });
   }
 }
 
@@ -303,10 +377,17 @@ function injectMapCSS() {
   if (css) return; css = true;
   const s = document.createElement('style');
   s.textContent = `
-.h7-mini { position: fixed; right: 12px; top: 12px; z-index: 35; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
-.h7-mini-frame { position: relative; width: 276px; height: 276px; pointer-events: auto; }
-.h7-mini-cv { position: absolute; left: 10px; top: 10px; width: 256px; height: 256px; z-index: 1; cursor: crosshair; }
-.h7-mini-icon { position: absolute !important; left: -56px; bottom: -10px; z-index: 2; }
+.h7-mini { position: fixed; right: 12px; top: 12px; z-index: 35; pointer-events: none; }
+.m8-box { position: relative; padding: 36px 14px 12px 16px; pointer-events: auto; }
+.m8-row { display: flex; gap: 12px; align-items: flex-start; }
+.m8-well { position: relative; flex: none; }
+.h7-mini-cv { display: block; cursor: crosshair; image-rendering: pixelated; }
+.m8-rail { display: flex; flex-direction: column; gap: 6px; }
+.m8-rail .kkey-ic { width: 24px; height: 24px; }
+.m8-rail .kkey .kkey-t.k7-t16 { font-size: 16px; }
+.m8-badge { position: absolute; right: -6px; top: -6px; z-index: 3; display: none; min-width: 16px; height: 16px; padding: 0 3px; font: 16px/16px 'Alagard', monospace; font-style: normal; color: #fff4d8; text-align: center; background: #c8301e; box-shadow: 0 0 0 1px #08090c, 1px 2px 0 #08090c; }
+.m8-badge.on { display: block; animation: k7-pulse 1.1s ease-in-out infinite; }
+.m8-cap { margin-top: 8px; text-align: left; }
 .h7-map { position: fixed; inset: 0; z-index: 9300; display: none; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 50%, rgba(6,7,9,.6), rgba(6,7,9,.92)); }
 .h7-map.on { display: flex; gap: 22px; }
 .h7-map-leg { width: 336px; flex: none; align-self: center; }

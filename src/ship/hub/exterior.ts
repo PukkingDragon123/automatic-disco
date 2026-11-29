@@ -105,9 +105,9 @@ function shipMats(M: Mats, env: THREE.Texture | null) {
     vent: P('vent', { lib: 'grate', hd: 2, scale: 0.5, color: 0x9aa0a4, rough: 0.5, metal: 0.6 }),
     box: P('box', { lib: 'metal_sheet', hd: 2, scale: 0.45, color: 0xffffff, rough: 0.55, metal: 0.25, vertexColors: true }),
     // shared vertex-coloured stand-ins (full detail): every paint, every bare metal, every grey panel in one draw each
-    paintVC: P('paintVC', { lib: 'enamel_white', hd: 4, color: 0xffffff, rough: 0.44, metal: 0.06, bump: 0.25, roughMap: true, vertexColors: true }),
+    paintVC: P('paintVC', { bumpLib: 'enamel_white', hd: 4, bumpTile: 1.5, bump: 0.3, color: 0xffffff, rough: 0.42, metal: 0.06, roughMap: true, vertexColors: true }),
     metalVC: P('metalVC', { lib: 'metal_brushed', hd: 4, color: 0xffffff, rough: 0.34, metal: 0.85, envK: 1.3, roughMap: true, vertexColors: true }),
-    panelVC: P('panelVC', { lib: 'panel_anodised_grey', hd: 4, scale: 1.5, color: 0xffffff, rough: 0.46, metal: 0.25, bump: 0.45, roughMap: true, vertexColors: true }),
+    panelVC: P('panelVC', { lib: 'metal_grey', hd: 4, scale: 2, bumpLib: 'panel_anodised_grey', bumpTile: 1.5, bump: 0.5, color: 0xffffff, rough: 0.44, metal: 0.3, roughMap: true, vertexColors: true }),
     soot: P('soot', { lib: 'p_soot', hd: 2, scale: 2, color: 0xb0a898, rough: 0.85, metal: 0.15 }),
   };
 }
@@ -1042,8 +1042,8 @@ function spine(C: Ctx, hi: boolean) {
   gbuf(plume, 0); C.bin.m(plume);
   const plumes = new Batch(C.bin);
   const plumeGeo = () => {
-    const g = new THREE.CylinderGeometry(1.1, 2.3, 7.5, 32, 8, true), p = g.attributes.position as THREE.BufferAttribute, c = new Float32Array(p.count * 3), hot = new THREE.Color(0xff9a50), cool = new THREE.Color(0x5a7aff);
-    for (let i = 0; i < p.count; i++) { const t = 0.5 - p.getY(i) / 7.5, k = Math.pow(1 - t, 2.2) * 0.32, q = hot.clone().lerp(cool, t * 0.8).multiplyScalar(k); c[i * 3] = q.r; c[i * 3 + 1] = q.g; c[i * 3 + 2] = q.b; }
+    const g = new THREE.CylinderGeometry(1.1, 1.9, 5, 32, 8, true), p = g.attributes.position as THREE.BufferAttribute, c = new Float32Array(p.count * 3), hot = new THREE.Color(0xffc890), cool = new THREE.Color(0x6a7aff);
+    for (let i = 0; i < p.count; i++) { const t = 0.5 - p.getY(i) / 5, k = Math.pow(1 - t, 3) * 0.1, q = hot.clone().lerp(cool, t * 0.8).multiplyScalar(k); c[i * 3] = q.r; c[i * 3 + 1] = q.g; c[i * 3 + 2] = q.b; }
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     return g;
   };
@@ -1062,7 +1062,7 @@ function spine(C: Ctx, hi: boolean) {
     B.add(tube([new V3(bx + ox, by + 0.3, zb + 0.2), new V3(bx + ox * 0.6, by + 0.5, zT), new V3(bx * 0.4, AY + (by - AY) * 0.4, z1 + 0.2)], 0.07, 6, true), X.steel);
     for (const s2 of [-1, 1]) { const ax = bx + s2 * 0.6, ay = by + (s2 > 0 ? 0.4 : -0.4); B.add(tube([new V3(ax * 1.3, AY + (ay - AY) * 1.3, zT), new V3(ax, ay, zb - 0.9)], 0.06, 6, false), X.steel); B.add(cyl(0.09, 0.09, 0.5, 8), X.gun, { x: ax * 1.15, y: AY + (ay - AY) * 1.15, z: zT - 0.4, rx: H }); }
     throats.add(new THREE.CircleGeometry(0.34, 24), throat, { x: bx, y: by, z: zb - 0.05, ry: PI });
-    if (hi) plumes.add(plumeGeo(), plume, { x: bx, y: by, z: zb - 3.3 - 3.75, rx: H });
+    if (hi) plumes.add(plumeGeo(), plume, { x: bx, y: by, z: zb - 3.3 - 2.5, rx: H });
   }
   // RCS quads on the thrust frame's corners
   for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {

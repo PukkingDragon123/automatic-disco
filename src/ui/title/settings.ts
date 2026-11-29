@@ -7,6 +7,7 @@
 //   GAMEPLAY  pause on focus loss, tooltip detail, autosave interval
 import type { PanelCtx, TitlePanel, PadBtn } from './title';
 import { panel, pkey, section, status, keyHint, meter, bindTip, type PKey } from '../kit/panel';
+import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { settings, setSettings, resetSettings, onSettings, qualityProfile, MOTION_BLUR_LEVELS, type Settings, type Quality } from '../../settings';
 import { displayModes, displayMode, setDisplayMode, onDisplayMode, lastSavedAt } from './services';
@@ -44,7 +45,7 @@ const FIXED: [string, [string, string][]][] = [
 
 export function settingsPanel(ctx: PanelCtx): TitlePanel {
   if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); }
-  const P = panel({ title: 'SETTINGS', tone: 'gun', serial: 'SYS CONFIG', lamps: ['green', 'amber'], glands: 2, toggles: 3, knobs: 2, stencil: 'UNIT 07 CORE PARAMETERS' });
+  const P = tpanel({ title: 'SETTINGS', tone: 'gun', serial: 'SYS CONFIG' });
   P.el.style.flex = '1';
   let tab: Tab = 'display';
   const tabs = div('tt-tabs', P.body);

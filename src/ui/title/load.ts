@@ -5,6 +5,7 @@
 import type { PanelCtx, TitlePanel, PadBtn } from './title';
 import { DIFF_NAME } from './title';
 import { panel, pkey, section, para, kv, status, keyHint, type Panel } from '../kit/panel';
+import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { pop } from '../kit/juice';
 import { listSlots, loadSlot, deleteSlot, thumbOf, playedText, agoText, dateText, liveId, type SlotMeta } from './saves';
@@ -32,7 +33,7 @@ const CSS = `
 .ld-t .m { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
 .ld-t .m span.k7-t16 { color: #c8c2aa; }
 .ld-t .m span b { color: #f0b860; font-weight: normal; }
-.ld-card.on .kp-cv { filter: brightness(1.18) drop-shadow(0 0 8px rgba(255,180,70,.35)); }
+.ld-card.on .tp-cv { filter: brightness(1.25) drop-shadow(0 0 10px rgba(255,180,70,.45)); }
 .ld-big { position: relative; height: 200px; margin-bottom: 8px; display: grid; place-items: center; overflow: hidden; }
 .ld-big img { width: 100%; height: 100%; object-fit: cover; }
 .ld-keys { display: flex; gap: 8px; margin-top: 10px; }
@@ -42,7 +43,7 @@ let styled = false;
 
 export function loadPanel(ctx: PanelCtx): TitlePanel {
   if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); }
-  const P = panel({ title: 'LOAD EXPEDITION', tone: 'gun', serial: 'MISSION LOGS', lamps: ['green', 'amber'], glands: 2, toggles: 1, knobs: 2, stencil: 'CORE ARCHIVE UNIT 07' });
+  const P = tpanel({ title: 'LOAD EXPEDITION', tone: 'gun', serial: 'MISSION LOGS' });
   P.el.style.flex = '1';
   let slots = listSlots(), pick = 0;
   const cards: Panel[] = [];
@@ -85,7 +86,7 @@ export function loadPanel(ctx: PanelCtx): TitlePanel {
   const build = () => {
     list.textContent = ''; cards.forEach((c) => c.dispose()); cards.length = 0;
     slots.forEach((m, i) => {
-      const c = panel({ tone: i === pick ? 'steel' : 'gun', head: 10, foot: 10, side: 8, lamps: [], hazard: false, glands: 0, vents: false, guards: false, cls: 'ld-card' });
+      const c = tpanel({ tone: 'dark', head: 10, foot: 10, side: 8, lamps: false, hazard: false, cls: 'ld-card' });
       cards.push(c); list.append(c.el); c.el.dataset.nav = '1';
       const pc = div('ld-pic', c.body); pic(m, 150, 84, pc);
       if (m.id === live) div('ld-live k7-t16', pc, 'LIVE');

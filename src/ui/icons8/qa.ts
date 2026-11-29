@@ -10,8 +10,9 @@ const SETS: Record<string, string[]> = {
   ship: ['meal', 'badge', 'flask', 'scroll', 'medkit', 'film', 'crate', 'cross', 'core', 'gear', 'scanner'],
   marks: MARK_NAMES,
   research: MORE_NAMES,
+  dock: ['dock_build', 'dock_research', 'dock_troops', 'dock_lab', 'dock_ship'],
 };
-SETS.all = [...new Set([...SETS.hud, ...SETS.ship, ...SETS.marks, ...SETS.research])];
+SETS.all = [...new Set([...SETS.dock, ...SETS.hud, ...SETS.ship, ...SETS.marks, ...SETS.research])];
 const names = P.get('names')?.split(',') ?? SETS[P.get('set') ?? 'hud'] ?? SETS.hud;
 const sizes = (P.get('sizes') ?? '24,32,48,96').split(',').map(Number);
 const showOld = P.get('old') !== '0', oldSz = Number(P.get('oldsz') ?? 48);

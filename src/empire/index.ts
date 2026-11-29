@@ -35,19 +35,21 @@ export function installEmpire(game: Game): Empire | null {
     const scr = new EmpireScreen(e); g.empireScreen = scr;
     // the EMPIRE icons: beside the survey window and on the full map's rail
     const icons: FloatIcon[] = [];
-    const open = (fi?: FloatIcon) => { const r = fi?.el.getBoundingClientRect(); for (const f of icons) f.setBadge(null); if (g.map7?.isOpen) g.map7.open(false); scr.open(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : undefined); };
+    const open = (fi?: FloatIcon) => { const r = fi?.el.getBoundingClientRect(); for (const f of icons) f.setBadge(null); try { g.hud7?.mini?.badge?.('empire', null); } catch { /* none */ } if (g.map7?.isOpen) g.map7.open(false); scr.open(r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : undefined); };
     const mk = () => { const fi: FloatIcon = floatIcon({ canvas: hudIcon('globe', 54, '', 'k7-model'), name: 'EMPIRE', nameSize: 16, sound: 'open', hint: 'O', onClick: () => open(fi) }); bindTip(fi.el, () => ({ title: 'EMPIRE', sub: `${e.d.settlements.length} settlement${e.d.settlements.length === 1 ? '' : 's'}`, desc: 'The planet map with your settlements, roads and rail, trade routes, the rival blocs\' ground, the empire\'s numbers and diplomacy.', hint: [['O', 'open']] })); icons.push(fi); return fi; };
     let tries = 0;
     const hook = () => {
       const mini = g.hud7?.mini?.el as HTMLElement | undefined, rail = g.map7?.el?.querySelector?.('.h7-map-rail') as HTMLElement | null;
       if ((!mini || !rail) && tries++ < 30) { requestAnimationFrame(hook); return; }
       injectCSS();
-      if (mini && !mini.querySelector('.emp-mini-icon')) { const fi = mk(); fi.el.classList.add('emp-mini-icon'); mini.append(fi.el); }
+      // HUD v8: the survey window has its own EMPIRE key on its rail (badged below); older windows get the icon
+      if (mini && !mini.querySelector('[data-k=empire]') && !mini.querySelector('.emp-mini-icon')) { const fi = mk(); fi.el.classList.add('emp-mini-icon'); mini.append(fi.el); }
       if (rail && !rail.querySelector('.emp-rail-icon')) { const fi = mk(); fi.el.classList.add('emp-rail-icon'); rail.prepend(fi.el); }
     };
     hook();
-    e.on('tier', (x: { up: boolean }) => { if (x?.up) for (const f of icons) f.setBadge('!'); });
-    e.on('log', () => { if (!scr.isOpen) for (const f of icons) f.setBadge('!'); });
+    const badgeMini = () => { try { g.hud7?.mini?.badge?.('empire', '!'); } catch { /* no survey window */ } };
+    e.on('tier', (x: { up: boolean }) => { if (x?.up) { for (const f of icons) f.setBadge('!'); badgeMini(); } });
+    e.on('log', () => { if (!scr.isOpen) { for (const f of icons) f.setBadge('!'); badgeMini(); } });
     // O opens the overview (from the game view or from over the region map)
     const key = (ev: KeyboardEvent) => {
       if (ev.key.toLowerCase() !== 'o' || ev.ctrlKey || ev.metaKey || ev.altKey || scr.isOpen) return;

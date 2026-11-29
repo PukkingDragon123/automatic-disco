@@ -78,7 +78,7 @@ export class NavConsole {
       const well = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr * 0.92, 0.08, 40), pbr({ color: 0x07090b, metal: 0.3, rough: 0.8 })); well.rotation.x = Math.PI / 2; well.position.z = 0.1; sock.add(well);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(rr + 0.02, 0.035, 12, 48), PBR.brass()); ring.position.z = 0.14; sock.add(ring);
       for (const a of [0.8, 2.4, 3.9, 5.5]) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 6), PBR.chrome()); s.rotation.x = Math.PI / 2; s.position.set(Math.cos(a) * (SOCK * 0.42), Math.sin(a) * (Math.max(h, SOCK * 0.92) * 0.42), 0.14); sock.add(s); }
-      const [icon, anim] = iconModel(id, rr * 0.9); icon.position.z = 0.32; sock.add(icon);
+      const [icon, anim] = iconModel(id, rr * 1.3); icon.position.z = 0.42; sock.add(icon);
       this.ents.push({ id, g, wing, sock, icon, anim, foot, face, sheen, h, y, hot: 0, out: 0, off: false, press: 0 });
       y -= h / 2 + GAP;
     });

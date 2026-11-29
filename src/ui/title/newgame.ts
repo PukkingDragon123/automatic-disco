@@ -10,6 +10,7 @@
 import type { PanelCtx, TitlePanel, PadBtn } from './title';
 import { DIFF_NAME } from './title';
 import { panel, pkey, section, para, kv, status, keyHint, slot, bindTip, type PKey } from '../kit/panel';
+import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { pop } from '../kit/juice';
 import { systemWorlds, type World } from '../../ship/hub/monitor';
@@ -66,7 +67,7 @@ const DIFF_WORD = ['', 'GENTLE', 'MILD', 'HARSH', 'SEVERE', 'HOSTILE'];
 
 export function newGamePanel(ctx: PanelCtx): TitlePanel {
   if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); }
-  const P = panel({ title: 'NEW EXPEDITION', tone: 'gun', serial: 'MISSION PLAN', lamps: ['green', 'amber'], glands: 2, toggles: 2, knobs: 2, stencil: 'UNAA COLONISATION PROGRAMME' });
+  const P = tpanel({ title: 'NEW EXPEDITION', tone: 'gun', serial: 'MISSION PLAN' });
   const intro = !!crewState().intro;
   const S = { seed: Math.floor(Math.random() * 36 ** 6), diff: 100, wi: 0, site: null as number | null, mode: (intro ? 'drop' : 'board') as 'board' | 'drop' };
   let worlds: World[] = [];

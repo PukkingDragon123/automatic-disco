@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { PanelCtx, TitlePanel, PadBtn } from './title';
 import { VERSION } from './title';
 import { panel, pkey, section, para, kv, keyHint } from '../kit/panel';
+import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { portraitHD, stillHD, PlanetView } from './pview';
 import { ROSTER, CREW_IDS, type CrewId } from '../../ship/crew/roster';
@@ -87,7 +88,7 @@ interface Entry { id: string; name: string; sub: string; fig: (host: HTMLElement
 export function codexPanel(ctx: PanelCtx): TitlePanel {
   if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); }
   const R = ctx.flow.engine.renderer;
-  const P = panel({ title: 'CODEX & CREDITS', tone: 'gun', serial: 'ARCHIVE', lamps: ['green', 'amber'], glands: 2, knobs: 2, stencil: 'UNAA COLONISATION PROGRAMME' });
+  const P = tpanel({ title: 'CODEX & CREDITS', tone: 'gun', serial: 'ARCHIVE' });
   P.el.style.flex = '1';
   const tabs = div('tt-tabs', P.body);
   const tCodex = pkey('CODEX', () => show('codex'), { tone: 'cream', lamp: 'green', w: 120, h: 34, sound: 'tab' });

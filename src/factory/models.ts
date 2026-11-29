@@ -7,8 +7,12 @@ import { L, labelLayer } from './tex';
 import type { FKind } from './defs';
 
 type V3 = [number, number, number];
-interface BoxO { rx?: number; ry?: number; rz?: number; glow?: number; uv?: number; label?: boolean }
+interface BoxO { rx?: number; ry?: number; rz?: number; glow?: number; uv?: number; label?: boolean; sharp?: boolean; b?: number }
+/** MODELS v8: plate layers whose boxes get chamfered edges automatically (lamps, glass, belts and labels stay sharp) */
+const BEVEL = new Set<number>([L.OLIVE, L.GUN, L.STEEL, L.HAZARD, L.BRICK, L.CONCRETE, L.COPPER, L.RUST, L.CREAM, L.RED, L.WOOD, L.TREAD, L.BRASS, L.GRILLE]);
 export class MG {
+  /** MODELS v8: chamfer every plate box of 10 cm and up, and round every cylinder of 6+ sides (smooth-shaded) */
+  autoBevel = true;
   pos: number[] = []; nor: number[] = []; uv: number[] = []; lay: number[] = []; glw: number[] = [];
   private q = new THREE.Quaternion(); private e = new THREE.Euler(); private v = new THREE.Vector3(); private n = new THREE.Vector3();
   private push(p: THREE.Vector3, n: THREE.Vector3, u: number, v: number, layer: number, glow: number) {
@@ -22,6 +26,10 @@ export class MG {
     for (const i of [0, 1, 2, 0, 2, 3]) this.push(p[i], n, uvs[i][0], uvs[i][1], layer, glow);
   }
   box(c: V3, s: V3, layer: number, o: BoxO = {}) {
+    if (this.autoBevel && !o.sharp && !o.label && !o.glow && BEVEL.has(layer)) {
+      const mn = Math.min(s[0], s[1], s[2]);
+      if (mn >= 0.1) { this.bbox(c, s, layer, { ...o, b: o.b ?? Math.min(0.045, Math.max(0.014, mn * 0.07)) }); return; }
+    }
     this.e.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0); this.q.setFromEuler(this.e);
     const hs = [s[0] / 2, s[1] / 2, s[2] / 2], k = o.uv ?? 1;
     // faces: normal, u axis, v axis
@@ -39,8 +47,13 @@ export class MG {
     }
   }
   /** an n-sided prism / frustum along an axis (radius r0 at the bottom, r1 at the top), capped */
-  cyl(c: V3, r0: number, h: number, layer: number, o: { r1?: number; n?: number; axis?: 'x' | 'y' | 'z'; cap?: number; glow?: number; rot?: number; open?: boolean } = {}) {
-    const n = o.n ?? 8, r1 = o.r1 ?? r0, ax = o.axis ?? 'y', rot = o.rot ?? Math.PI / n;
+  cyl(c: V3, r0: number, h: number, layer: number, o: { r1?: number; n?: number; axis?: 'x' | 'y' | 'z'; cap?: number; glow?: number; rot?: number; open?: boolean; facet?: boolean } = {}) {
+    let n = o.n ?? 8;
+    const r1 = o.r1 ?? r0, ax = o.axis ?? 'y';
+    // MODELS v8: round things are round (6+ sides grow with the radius, smooth-shaded); prisms below 6 sides stay
+    const round = this.autoBevel && !o.facet && n >= 6;
+    if (round) n = Math.max(n, Math.min(28, Math.round(7 + Math.max(r0, r1) * 30)));
+    const rot = o.rot ?? Math.PI / n;
     const map = (x: number, y: number, z: number): THREE.Vector3 => ax === 'y' ? new THREE.Vector3(x, y, z) : ax === 'x' ? new THREE.Vector3(y, -x, z) : new THREE.Vector3(x, z, y);
     const C = new THREE.Vector3(...c);
     const per = 2 * Math.PI * Math.max(r0, r1);
@@ -48,14 +61,16 @@ export class MG {
       const a0 = rot + (i / n) * Math.PI * 2, a1 = rot + ((i + 1) / n) * Math.PI * 2;
       const p = [map(Math.cos(a0) * r0, -h / 2, Math.sin(a0) * r0), map(Math.cos(a1) * r0, -h / 2, Math.sin(a1) * r0), map(Math.cos(a1) * r1, h / 2, Math.sin(a1) * r1), map(Math.cos(a0) * r1, h / 2, Math.sin(a0) * r1)].map((v) => v.add(C));
       const am = (a0 + a1) / 2, nn = map(Math.cos(am), (r0 - r1) / h, Math.sin(am)).normalize();
+      const n0 = round ? map(Math.cos(a0), (r0 - r1) / h, Math.sin(a0)).normalize() : nn, n1 = round ? map(Math.cos(a1), (r0 - r1) / h, Math.sin(a1)).normalize() : nn;
+      const vn = [n0, n1, n1, n0];
       const u0 = (i / n) * per, u1 = ((i + 1) / n) * per;
       const uvs = [[u0, 0], [u1, 0], [u1, h], [u0, h]];
-      for (const k of [0, 2, 1, 0, 3, 2]) this.push(p[k], nn, uvs[k][0], uvs[k][1], layer, o.glow ?? 0);
+      for (const k of ax === 'z' ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) this.push(p[k], vn[k], uvs[k][0], uvs[k][1], layer, o.glow ?? 0);
       if (!o.open) for (const [yy, rr, sgn] of [[h / 2, r1, 1], [-h / 2, r0, -1]] as const) {
         if (rr <= 0.001) continue;
         const q0 = map(Math.cos(a0) * rr, yy, Math.sin(a0) * rr).add(C), q1 = map(Math.cos(a1) * rr, yy, Math.sin(a1) * rr).add(C), cc = map(0, yy, 0).add(C);
         const cn = map(0, sgn, 0);
-        const tri = sgn > 0 ? [cc, q1, q0] : [cc, q0, q1];
+        const tri = (sgn > 0) !== (ax === 'z') ? [cc, q1, q0] : [cc, q0, q1];
         for (const t of tri) { const l = t.clone().sub(C); this.push(t, cn, ax === 'y' ? l.x : l.z, ax === 'y' ? l.z : l.y, o.cap ?? layer, o.glow ?? 0); }
       }
     }
@@ -70,12 +85,130 @@ export class MG {
   }
   /** a bolted label plate facing +z (or rotated) */
   label(c: V3, w: number, h: number, name: string, ry = 0) { this.box(c, [w, h, 0.04], labelLayer(name), { ry, label: true }); }
-  /** the status lamp: a small cage with a lens that takes the instance's status colour */
+  /** the status lamp: a beacon on a short stub, a ribbed lens that takes the instance's status colour, a cage over it */
   lamp(c: V3) {
-    this.box([c[0], c[1] - 0.09, c[2]], [0.1, 0.06, 0.1], L.GUN);
-    this.box([c[0], c[1], c[2]], [0.13, 0.13, 0.13], L.LAMP, { glow: 2 });
-    this.box([c[0], c[1] + 0.09, c[2]], [0.16, 0.04, 0.16], L.GUN);
+    this.cyl([c[0], c[1] - 0.13, c[2]], 0.03, 0.1, L.GUN, { n: 6 });
+    this.cyl([c[0], c[1] - 0.075, c[2]], 0.075, 0.035, L.GUN, { n: 10 });
+    this.cyl([c[0], c[1] + 0.005, c[2]], 0.06, 0.13, L.LAMP, { n: 8, glow: 2, facet: true });
+    for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4; this.box([c[0] + Math.cos(a) * 0.066, c[1], c[2] + Math.sin(a) * 0.066], [0.012, 0.15, 0.012], L.GUN, { sharp: true }); }
+    this.cyl([c[0], c[1] + 0.085, c[2]], 0.078, 0.025, L.GUN, { n: 10 });
   }
+  // ------------------------------------------------------------------ MODELS v8: the detail kit
+  /** a polygon (3 or 4 points, any order round its rim) with an outward normal; uvs by planar projection in metres */
+  poly(pts: THREE.Vector3[], n: THREE.Vector3, layer: number, glow = 0) {
+    const a = new THREE.Vector3().subVectors(pts[1], pts[0]), b = new THREE.Vector3().subVectors(pts[2], pts[0]);
+    if (a.cross(b).dot(n) < 0) pts = [...pts].reverse();
+    const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+    const uvOf = (p: THREE.Vector3): [number, number] => ay >= ax && ay >= az ? [p.x, n.y < 0 ? p.z : -p.z] : ax >= az ? [n.x < 0 ? p.z : -p.z, p.y] : [n.z < 0 ? -p.x : p.x, p.y];
+    const idx = pts.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2];
+    for (const i of idx) { const [u, v] = uvOf(pts[i]); this.push(pts[i], n, u, v, layer, glow); }
+  }
+  /** a box with chamfered edges (b metres): the lit lip on every edge reads as machined plate, not a primitive */
+  bbox(c: V3, s: V3, layer: number, o: BoxO & { b?: number } = {}) {
+    const b = Math.min(o.b ?? 0.035, s[0] * 0.3, s[1] * 0.3, s[2] * 0.3);
+    if (b < 0.004 || o.label) { this.box(c, s, layer, { ...o, sharp: true }); return; }
+    this.e.set(o.rx ?? 0, o.ry ?? 0, o.rz ?? 0); this.q.setFromEuler(this.e);
+    const h = [s[0] / 2, s[1] / 2, s[2] / 2], C = new THREE.Vector3(...c), q = this.q, glow = o.glow ?? 0;
+    // the point of corner (sx, sy, sz) that lies on the face across axis a
+    const P = (a: number, sg: number[]) => { const v = [0, 0, 0]; for (let k = 0; k < 3; k++) v[k] = sg[k] * (k === a ? h[k] : h[k] - b); return new THREE.Vector3(v[0], v[1], v[2]).applyQuaternion(q).add(C); };
+    const N = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).normalize().applyQuaternion(q);
+    // faces
+    for (let a = 0; a < 3; a++) for (const sa of [-1, 1]) {
+      const u = (a + 1) % 3, w = (a + 2) % 3, pts: THREE.Vector3[] = [];
+      for (const [su, sw] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const sg = [0, 0, 0]; sg[a] = sa; sg[u] = su; sg[w] = sw; pts.push(P(a, sg)); }
+      const nv = [0, 0, 0]; nv[a] = sa; this.poly(pts, N(nv[0], nv[1], nv[2]), layer, glow);
+    }
+    // edges: along axis a, between the faces across u and w
+    for (let a = 0; a < 3; a++) for (const su of [-1, 1]) for (const sw of [-1, 1]) {
+      const u = (a + 1) % 3, w = (a + 2) % 3, pts: THREE.Vector3[] = [];
+      for (const [sa, f] of [[-1, u], [-1, w], [1, w], [1, u]] as const) { const sg = [0, 0, 0]; sg[a] = sa; sg[u] = su; sg[w] = sw; pts.push(P(f, sg)); }
+      const nv = [0, 0, 0]; nv[u] = su; nv[w] = sw; this.poly(pts, N(nv[0], nv[1], nv[2]), layer, glow);
+    }
+    // corners
+    for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) { const sg = [sx, sy, sz]; this.poly([P(0, sg), P(1, sg), P(2, sg)], N(sx, sy, sz), layer, glow); }
+  }
+  /** a hex bolt head with its washer, standing out of a face along normal n */
+  bolt(c: V3, n: V3 = [0, 0, 1], r = 0.022, layer: number = L.STEEL) {
+    const ax = Math.abs(n[0]) > 0.7 ? 'x' : Math.abs(n[1]) > 0.7 ? 'y' : 'z';
+    const off = (d: number): V3 => [c[0] + n[0] * d, c[1] + n[1] * d, c[2] + n[2] * d];
+    this.cyl(off(0.004), r * 1.45, 0.008, layer, { n: 8, axis: ax });
+    this.cyl(off(0.014), r, 0.016, layer, { n: 6, axis: ax });
+  }
+  /** a row of bolts from a to b (inclusive) on a face with normal n */
+  bolts(a: V3, b: V3, count: number, n: V3 = [0, 0, 1], r = 0.02, layer: number = L.STEEL) {
+    for (let i = 0; i < count; i++) { const t = count === 1 ? 0.5 : i / (count - 1); this.bolt([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t], n, r, layer); }
+  }
+  /** a round bar / pipe between two points (n sides), with optional end flanges */
+  rod(a: V3, b: V3, r: number, layer: number, o: { n?: number; flange?: number; flangeLayer?: number; open?: boolean } = {}) {
+    const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = new THREE.Vector3().subVectors(B, A), L0 = d.length();
+    if (L0 < 1e-4) return;
+    d.normalize();
+    const n = o.n ?? 8, qq = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
+    // a side axis to ring round the rod
+    const ring = (t: number, rr: number) => { const out: THREE.Vector3[] = []; for (let i = 0; i <= n; i++) { const an = (i / n) * Math.PI * 2; out.push(new THREE.Vector3(Math.cos(an) * rr, t, Math.sin(an) * rr).applyQuaternion(qq).add(A)); } return out; };
+    const seg = (t0: number, t1: number, rr: number, lay: number, cap: boolean) => {
+      const r0 = ring(t0, rr), r1 = ring(t1, rr);
+      const nr = (i: number) => { const an = (i / n) * Math.PI * 2; return new THREE.Vector3(Math.cos(an), 0, Math.sin(an)).applyQuaternion(qq); };
+      for (let i = 0; i < n; i++) {
+        const na = nr(i), nb = nr(i + 1);
+        const u0 = (i / n) * Math.PI * 2 * rr, u1 = ((i + 1) / n) * Math.PI * 2 * rr;
+        const P0 = r0[i], P1 = r0[i + 1], P2 = r1[i + 1], P3 = r1[i];
+        for (const [p, nn, u, v] of [[P0, na, u0, t0], [P2, nb, u1, t1], [P1, nb, u1, t0], [P0, na, u0, t0], [P3, na, u0, t1], [P2, nb, u1, t1]] as const) this.push(p, nn, u, v, lay, 0);
+      }
+      if (cap) for (const [t, rs, sg] of [[t0, r0, -1], [t1, r1, 1]] as const) {
+        const cc = new THREE.Vector3(0, t, 0).applyQuaternion(qq).add(A), cn = d.clone().multiplyScalar(sg);
+        for (let i = 0; i < n; i++) this.poly([cc, rs[i], rs[i + 1]], cn, lay);
+      }
+    };
+    seg(0, L0, r, layer, !o.open);
+    if (o.flange) for (const t of [0.02, L0 - 0.02]) seg(t - 0.02, t + 0.02, r + o.flange, o.flangeLayer ?? L.STEEL, true);
+  }
+  /** a pipe run through points (elbow collars at the bends) */
+  pipe(pts: V3[], r: number, layer: number, o: { n?: number; collar?: number; collarLayer?: number } = {}) {
+    for (let i = 0; i + 1 < pts.length; i++) this.rod(pts[i], pts[i + 1], r, layer, { n: o.n ?? 8 });
+    for (let i = 1; i + 1 < pts.length; i++) { const p = pts[i]; this.rod([p[0], p[1] - r * 1.2, p[2]], [p[0], p[1] + r * 1.2, p[2]], r * 1.3, o.collarLayer ?? L.STEEL, { n: o.n ?? 8 }); }
+    if (o.collar) for (const p of [pts[0], pts[pts.length - 1]]) this.cyl(p, r + o.collar, 0.05, o.collarLayer ?? L.STEEL, { n: o.n ?? 8 });
+  }
+  /** a hanging cable between two points, sagging by `sag` metres */
+  cable(a: V3, b: V3, sag: number, r = 0.018, layer: number = L.INK, segs = 6) {
+    const pts: V3[] = [];
+    for (let i = 0; i <= segs; i++) { const t = i / segs; pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (b[2] - a[2]) * t]); }
+    for (let i = 0; i < segs; i++) this.rod(pts[i], pts[i + 1], r, layer, { n: 5, open: true });
+  }
+  /** a louvred vent on a face (centre, width, height), facing +z then turned by ry */
+  vent(c: V3, w: number, h: number, ry = 0, layer: number = L.GUN) {
+    const s = Math.sin(ry), co = Math.cos(ry), at = (dx: number, dy: number, dz: number): V3 => [c[0] + co * dx + s * dz, c[1] + dy, c[2] - s * dx + co * dz];
+    this.bbox(at(0, 0, -0.005), [w + 0.06, h + 0.06, 0.03], layer, { ry, b: 0.01 });
+    this.box(at(0, 0, 0.008), [w, h, 0.01], L.INK, { ry });
+    const n = Math.max(2, Math.round(h / 0.07));
+    for (let i = 0; i < n; i++) this.box(at(0, -h / 2 + (i + 0.5) * (h / n), 0.03), [w - 0.02, 0.012, (h / n) * 1.1], layer, { ry, rx: -0.7 });
+  }
+  /** a hinged access hatch with a handle and corner screws, facing +z then turned by ry */
+  hatch(c: V3, w: number, h: number, ry = 0, layer: number = L.GUN) {
+    const s = Math.sin(ry), co = Math.cos(ry), at = (dx: number, dy: number, dz: number): V3 => [c[0] + co * dx + s * dz, c[1] + dy, c[2] - s * dx + co * dz];
+    this.bbox(at(0, 0, 0.008), [w, h, 0.016], layer, { ry, b: 0.006 });
+    this.box(at(w * 0.32, 0, 0.026), [0.03, h * 0.32, 0.02], L.STEEL, { ry });
+    const nn: V3 = [s, 0, co];
+    for (const [dx, dy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) this.bolt(at(dx * (w / 2 - 0.035), dy * (h / 2 - 0.035), 0.016), nn, 0.012);
+  }
+  /** a hazard-striped kerb or band (the HAZARD layer on a thin bevelled strip) */
+  band(c: V3, s: V3, ry = 0) { this.bbox(c, s, L.HAZARD, { ry, b: 0.008 }); }
+  /** an I-beam (flanges and web) from a to b along y, x or z */
+  ibeam(c: V3, len: number, axis: 'x' | 'y' | 'z', w = 0.12, layer: number = L.GUN) {
+    const t = 0.02;
+    if (axis === 'y') { this.box(c, [t, len, w], layer); this.box([c[0] - w / 2, c[1], c[2]], [t, len, w], layer); this.box([c[0] + w / 2, c[1], c[2]], [t, len, w], layer); this.box(c, [w, len, t], layer); }
+    else if (axis === 'x') { this.box([c[0], c[1] + w / 2, c[2]], [len, t, w], layer); this.box([c[0], c[1] - w / 2, c[2]], [len, t, w], layer); this.box(c, [len, w, t], layer); }
+    else { this.box([c[0], c[1] + w / 2, c[2]], [w, t, len], layer); this.box([c[0], c[1] - w / 2, c[2]], [w, t, len], layer); this.box(c, [t, w, len], layer); }
+  }
+  /** a gauge: bezel, dial and needle (lit glass), facing +z then turned by ry */
+  gauge(c: V3, r = 0.06, ry = 0) {
+    const s = Math.sin(ry), co = Math.cos(ry), at = (dz: number): V3 => [c[0] + s * dz, c[1], c[2] + co * dz];
+    this.cyl(at(0.01), r * 1.2, 0.03, L.BRASS, { n: 10, axis: 'z', rot: ry });
+    this.box(at(0.027), [r * 1.5, r * 1.5, 0.004], L.CREAM, { ry });
+    this.box(at(0.031), [0.01, r * 1.1, 0.004], L.RED, { ry, rz: 0.6 });
+  }
+  /** an indicator LED (lit while working; `status` takes the instance's status colour) */
+  led(c: V3, status = false, s = 0.035) { this.box(c, [s, s, s], L.LAMP, { glow: status ? 2 : 1 }); }
   geo(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
@@ -98,20 +231,37 @@ function part(build: (m: MG) => void, pivot: V3, mode: Part['mode'], axis: Part[
 }
 /** a concrete pad under every machine (it sits on its foundation) */
 function pad(m: MG, w: number, d: number, h = 0.18) {
-  m.box([0, h / 2 - 0.06, 0], [w - 0.04, h + 0.12, d - 0.04], L.CONCRETE);
+  // MODELS v8: a poured plinth with a chamfered edge, cast-in anchor bolts at the corners, a drain grate and the
   // hazard-painted kerb along the output face
-  m.box([0, h + 0.005, d / 2 - 0.1], [w - 0.2, 0.012, 0.14], L.HAZARD);
+  m.bbox([0, h / 2 - 0.06, 0], [w - 0.04, h + 0.12, d - 0.04], L.CONCRETE, { b: 0.04 });
+  m.band([0, h + 0.006, d / 2 - 0.1], [w - 0.2, 0.014, 0.14]);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const x = sx * (w / 2 - 0.13), z = sz * (d / 2 - 0.13);
+    m.box([x, h + 0.008, z], [0.12, 0.016, 0.12], L.STEEL);
+    m.bolt([x, h + 0.016, z], [0, 1, 0], 0.024);
+  }
+  if (w >= 2) { m.box([-w / 2 + 0.32, h + 0.004, -d / 2 + 0.26], [0.26, 0.01, 0.16], L.INK); m.box([-w / 2 + 0.32, h + 0.009, -d / 2 + 0.26], [0.24, 0.006, 0.14], L.GRILLE); }
 }
-/** an output chute on the front face */
+/** an output chute on the front face: a bolted steel trough on brackets with a rubber flap */
 function chute(m: MG, x: number, y: number, d: number) {
-  m.box([x, y, d / 2 - 0.12], [0.42, 0.06, 0.34], L.STEEL, { rx: 0.35 });
-  m.box([x - 0.22, y + 0.06, d / 2 - 0.12], [0.03, 0.14, 0.34], L.GUN, { rx: 0.35 });
-  m.box([x + 0.22, y + 0.06, d / 2 - 0.12], [0.03, 0.14, 0.34], L.GUN, { rx: 0.35 });
+  const z = d / 2 - 0.12;
+  m.box([x, y, z], [0.42, 0.04, 0.36], L.STEEL, { rx: 0.35, sharp: true });
+  for (const s of [-1, 1]) {
+    m.box([x + s * 0.22, y + 0.06, z], [0.03, 0.14, 0.36], L.GUN, { rx: 0.35 });
+    m.bolts([x + s * 0.24, y + 0.06, z - 0.12], [x + s * 0.24, y + 0.0, z + 0.06], 2, [s, 0, 0], 0.012);
+  }
+  m.box([x, y - 0.08, z + 0.17], [0.4, 0.12, 0.012], L.INK, { rx: 0.1 });
+  m.rod([x - 0.18, y - 0.2, z - 0.1], [x - 0.18, y - 0.02, z - 0.02], 0.015, L.GUN, { n: 5 });
+  m.rod([x + 0.18, y - 0.2, z - 0.1], [x + 0.18, y - 0.02, z - 0.02], 0.015, L.GUN, { n: 5 });
 }
-/** an intake hopper on the back face */
+/** an intake hopper on the back face: a funnel with a bolted collar, a hazard rim and a grille over its mouth */
 function intake(m: MG, x: number, y: number, d: number) {
-  m.hopper([x, y, -d / 2 + 0.22], 0.34, 0.5, 0.3, L.GUN);
-  m.box([x, y + 0.16, -d / 2 + 0.22], [0.52, 0.03, 0.52], L.HAZARD);
+  const z = -d / 2 + 0.22;
+  m.hopper([x, y, z], 0.34, 0.5, 0.3, L.GUN);
+  m.box([x, y + 0.16, z], [0.52, 0.03, 0.52], L.HAZARD, { sharp: true });
+  m.box([x, y - 0.17, z], [0.3, 0.06, 0.3], L.STEEL);
+  for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.bolt([x + a * 0.2, y + 0.175, z + b * 0.2], [0, 1, 0], 0.012);
+  for (let k = -2; k <= 2; k++) m.box([x + k * 0.085, y + 0.17, z], [0.016, 0.02, 0.46], L.STEEL, { sharp: true });
 }
 
 const MODELS: Partial<Record<string, (tier: number) => Model>> = {

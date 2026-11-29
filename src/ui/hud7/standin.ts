@@ -64,6 +64,7 @@ export async function makeStandIn(P: URLSearchParams): Promise<Game> {
       { id: 1, text: 'Rival scouts seen to the north-east.', level: 'bad', t: 60, real: performance.now(), n: 1 },
     ] : [],
     workers: () => [],
+  };
   colony.slots = new ToolSlots(colony as never);
   colony.slots.slots[3].tool = 'drill';
   fg.colony = colony;

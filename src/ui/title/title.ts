@@ -18,6 +18,7 @@ import { ruleCanvas } from './logo';
 import { type NavId, NavIcon } from './icons';
 import { MechLogo } from './mechLogo';
 import { panel, para, kv, status, keyHint, pkey, type Panel, hideTip } from '../kit/panel';
+import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { installKitStyle } from '../kit/style';
 import { ui } from '../kit';
@@ -170,7 +171,7 @@ export class TitleScreen implements Screen {
       el.style.setProperty('--i', String(i));
       el.dataset.id = d.id;
       const tx = div('tt-tx', el);
-      div((i === primary ? 'k7-t48' : 'k7-t32') + ' tt-nm', tx, d.label);
+      div('k7-t32 tt-nm', tx, d.label);
       // the primary entry says where it leads (one short line)
       if (i === primary) div('k7-t16 tt-sub', tx, d.id === 'continue' && last ? `${last.place} · ${last.world} · ${agoText(last.saved)}` : 'Pick a world and drop');
       this.console?.setOff(i, !d.on());
@@ -187,7 +188,7 @@ export class TitleScreen implements Screen {
   /** the last save's card beside CONTINUE: its picture, the world and the settlement, the numbers */
   private buildCard() {
     const m = this.last; if (!m) return;
-    const p = panel({ title: 'LAST EXPEDITION', tone: 'dark', serial: 'LOG ' + String(m.run % 100000).padStart(5, '0'), lamps: ['green'], glands: 0, vents: false, knobs: 0, cls: 'tt-cardp' });
+    const p = tpanel({ title: 'LAST EXPEDITION', tone: 'dark', serial: 'LOG ' + String(m.run % 100000).padStart(5, '0'), hazard: false, cls: 'tt-cardp' });
     this.cardP = p; this.card.append(p.el);
     const shot = div('tt-shot', p.body);
     const th = thumbOf(m.id);
@@ -206,7 +207,7 @@ export class TitleScreen implements Screen {
   }
 
   private buildFoot() {
-    const fp = panel({ tone: 'dark', head: 8, foot: 8, side: 8, lamps: [], hazard: false, glands: 0, vents: false, guards: false, cls: 'tt-footp' });
+    const fp = tpanel({ tone: 'dark', head: 8, foot: 8, side: 10, lamps: false, hazard: false, cls: 'tt-footp' });
     this.foot.append(fp.el);
     const f = fp.body;
     const ver = div('k7-t16 tt-ver', f);
@@ -282,7 +283,7 @@ export class TitleScreen implements Screen {
   confirm(o: { title: string; text: string; yes: string; no?: string; tone?: 'red' | 'yellow'; then: () => void }) {
     this.confirmEl?.remove();
     const veil = div('tt-veil', this.root) as HTMLDivElement; this.confirmEl = veil;
-    const p = panel({ title: o.title, tone: 'gun', lamps: ['red', 'amber'], hazard: true, glands: 1, cls: 'tt-confirm' });
+    const p = tpanel({ title: o.title, tone: 'gun', cls: 'tt-confirm' });
     veil.append(p.el);
     p.body.append(para(o.text));
     const row = div('tt-crow', p.body);

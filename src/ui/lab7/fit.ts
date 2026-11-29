@@ -9,7 +9,10 @@
 import * as THREE from 'three';
 import { shipCSS, div, S, clean } from '../../ship/screen/ui';
 import { partIcon } from '../../ship/screen/icons3d';
-import { panel, pkey, slot, meter, section, para, kv, status, bindTip, showTip, hideTip, type Panel as KPanel, type PKey, type Slot as KSlot, type Status } from '../kit/panel';
+import { panel, pkey, slot, meter, section, para, kv, status, bindTip, showTip, hideTip, frame, keyHint, type Panel as KPanel, type PKey, type Slot as KSlot, type Status } from '../kit/panel';
+import { setMxRes, mxRes } from '../kit/machine';
+import { hudIconBitmap } from '../hud7/icons3d';
+import { itemIcon } from '../../factory/items';
 import { KitView, type KView } from '../../ship/screen/kitview';
 import { plate, strip } from '../kit/mat';
 import { Px, P, INK, hex, bevel, rivet, screw, mixHex, glassWell } from '../kit/px';
@@ -115,7 +118,7 @@ export class LabFit {
   private worker: KPanel; private bench: KPanel; private rack: KPanel;
   private cv: HTMLCanvasElement; private ov: HTMLCanvasElement; private oc: CanvasRenderingContext2D;
   private sockets = new Map<Slot, { sl: KSlot; lb: HTMLDivElement }>();
-  private stat!: Status; private info: HTMLDivElement; private fileKey!: PKey;
+  private stat!: Status; private info: HTMLDivElement; private fileKey: PKey | null = null; private billEl: HTMLDivElement | null = null;
   private bases: Design[] = []; private bi = 0;
   private d!: Design; private start!: Design;
   private spec: Specimen | null = null; private prevSpec: Specimen | null = null; private kv: KitView | null = null;
@@ -129,20 +132,31 @@ export class LabFit {
   private prof: WorkerProfile | null = null; private lastStats: number[] | null = null;
   private off: (() => void)[] = []; private closing = false; private wasPaused = false; private t = 0; private dirty = true; private acc = 0;
   private cw = 0; private ch = 0;
+  // SCREENS v8: a header bar (title, breadcrumb, the worker being fitted, counts, close), whole-step UI zoom (2 at
+  // 2560 x 1440) so Alagard stays crisp, a turntable under the creature, labels that never overlap or leave the bench,
+  // part costs on the rack, the FILE key in the worker panel's foot
+  private Z = 1; private LW = 0; private LH = 0; private prevRes = 1;
+  private hd!: HTMLDivElement; private hdWho!: HTMLSpanElement; private hdFit!: HTMLSpanElement; private hdFiled!: HTMLSpanElement;
+  private floor: HTMLCanvasElement; private infoFoot!: HTMLDivElement;
+  private get SZ() { return S * this.Z; }
   constructor(readonly game: any, readonly o: LabFitOpts = {}) {
     LabFit.current = this; (window as unknown as { __lab7?: LabFit }).__lab7 = this;
-    shipCSS();
-    this.el = div('s7'); div('s7-veil', this.el);
-    this.worker = panel({ title: 'THE WORKER', tone: 'gun', lamps: ['green', 'amber'], knobs: 1 });
+    shipCSS(); labCSS();
+    this.el = div('s7 lf8'); div('s7-veil', this.el);
+    this.prevRes = mxRes(); this.zoomUi();
+    this.buildHeader();
+    this.worker = panel({ title: 'WORKER', tone: 'gun', lamps: ['green', 'amber'], knobs: 1 });
     this.bench = panel({ title: 'FITTING BENCH', tone: 'gun', serial: 'LAB-2', lamps: ['green', 'amber', 'red'], stencil: 'DRAG A PART ONTO ITS SOCKET', handles: true });
     this.rack = panel({ title: 'PARTS RACK', tone: 'olive', lamps: ['amber'], toggles: 2 });
     for (const p of [this.worker, this.bench, this.rack]) { p.el.style.position = 'absolute'; this.el.append(p.el); p.body.style.height = '100%'; }
     const bb = this.bench.body; bb.style.overflow = 'hidden';
+    this.floor = document.createElement('canvas'); this.floor.className = 's7-abs lf8-floor'; bb.append(this.floor);
     this.cv = document.createElement('canvas'); this.cv.className = 's7-abs s7-mini'; bb.append(this.cv);
     this.ov = document.createElement('canvas'); this.ov.className = 's7-abs s7-ov'; bb.append(this.ov); this.oc = this.ov.getContext('2d')!;
     for (const c of [this.cv, this.ov]) c.style.imageRendering = 'pixelated';
-    const back = pkey('BACK  [ESC]', () => this.back(), { tone: 'red', lamp: false, sound: 'back', h: 24 }); Object.assign(back.style, { position: 'absolute', right: '84px', top: '17px' }); this.el.append(back);
-    this.info = div('', this.worker.body); this.info.style.height = '100%'; this.info.style.overflow = 'hidden auto';
+    const wb = this.worker.body; wb.style.display = 'flex'; wb.style.flexDirection = 'column';
+    this.info = div('lf8-scroll', wb);
+    this.infoFoot = div('lf8-foot', wb);
     document.body.append(this.el);
     if (game) { this.wasPaused = !!game.paused; game.paused = true; }
     this.bases = this.candidates();
@@ -176,15 +190,43 @@ export class LabFit {
   }
 
   // ---------------------------------------------------------------- layout
-  private onResize = () => { this.layout(); this.dirty = true; };
+  private onResize = () => { this.zoomUi(); this.layout(); this.paintInfo(); this.dirty = true; };
+  /** whole-step UI zoom (Alagard on its pixel grid): 1 up to 1920 x 1080, 2 at 2560 x 1440; the kit's boxes drawn at it */
+  private zoomUi() {
+    this.Z = innerWidth >= 2400 && innerHeight >= 1300 ? 2 : 1; this.LW = Math.floor(innerWidth / this.Z); this.LH = Math.floor(innerHeight / this.Z);
+    Object.assign(this.el.style, { zoom: String(this.Z), width: this.LW + 'px', height: this.LH + 'px', right: 'auto', bottom: 'auto' });
+    setMxRes(Math.max(1, (devicePixelRatio || 1) * this.Z));
+    this.mk = Math.min(4, S * (devicePixelRatio || 1) * this.Z);
+  }
+  private buildHeader() {
+    const hd = this.hd = div('lf8-hd', this.el);
+    const ti = div('lf8-ti', hd); const t = document.createElement('span'); t.className = 'k7-t32'; t.textContent = 'LAB'; ti.append(t);
+    const cr = div('lf8-cr', ti); for (const [s, c] of [[String(this.game?.regionName ?? 'SETTLEMENT').toUpperCase(), ''], ['>', 'sep'], ['LAB', ''], ['>', 'sep'], ['FITTING BENCH', 'here']]) { const e = document.createElement('span'); e.className = 'k7-t16 ' + c; e.textContent = s; cr.append(e); }
+    const chip = (label: string) => { const c = div('lf8-chip', hd); const l = document.createElement('span'); l.className = 'k7-t16 lab'; l.textContent = label; const v = document.createElement('span'); v.className = 'k7-t16 val'; c.append(l, v); frame(c, (w, h) => ({ w, h, seed: 33 + label.length, tone: 'dark', depth: 4, cut: 4, rivets: false, cornerBolts: false, guards: false }), { pad: 6 }); return v; };
+    this.hdWho = chip('ON THE BENCH'); this.hdFit = chip('PARTS FITTED'); this.hdFiled = chip('DESIGNS FILED');
+    const keys = div('lf8-keys', hd); keys.append(keyHint('DRAG', 'turn'), keyHint('WHEEL', 'zoom'), keyHint('< >', 'worker'));
+    const close = div('lf8-close', hd); const ic = hudIconBitmap('close', Math.round(40 * Math.max(1, (devicePixelRatio || 1) * this.Z)));
+    if (ic) { ic.style.width = ic.style.height = '40px'; close.append(ic); }
+    const esc = document.createElement('b'); esc.className = 'k7-t16 lf8-esc'; esc.textContent = 'ESC'; close.append(esc);
+    close.title = 'Close the lab (Esc)'; close.addEventListener('click', () => this.back()); close.addEventListener('pointerenter', () => uiSfx('hover', 0.5));
+    frame(hd, (w, h) => ({ w, h, seed: 23, tone: 'gun', depth: 8, cut: 8, guards: true, plates: [{ x: 12, y: 8, w: Math.max(140, ti.offsetWidth + 10), h: h - 16, text: '', ground: 'brass' }], lamps: [{ x: w - 70, y: 10, r: 2.6, col: 'green', on: true }], stencils: [{ text: 'LAB-2 FITTING', x: w - 76, y: h - 6, align: 'right', tiny: true, color: 0xd8c060, alpha: 0.6 }] }), { pad: 10 });
+  }
+  private paintHeader() {
+    if (!this.hdWho) return;
+    this.hdWho.textContent = `${clean(this.d.name || 'Specimen')} (${this.bi + 1} / ${this.bases.length})`;
+    this.hdFit.textContent = `${(this.d.fit ?? []).length} / ${slotsFor(this.d.plan).length}`;
+    const reg = this.game?.run?.reg?.list ?? []; this.hdFiled.textContent = String(reg.filter((s: any) => s.owner === 'veyr' && s.role === 'design').length);
+  }
   private layout() {
-    const W = innerWidth, H = innerHeight, m = 14, lw = 400, rw = Math.max(420, Math.min(520, Math.round(W * 0.27)));
-    const cw = W - lw - rw - m * 4;
-    Object.assign(this.worker.el.style, { left: m + 'px', top: m + 'px', width: lw + 'px', height: H - m * 2 + 'px' });
-    Object.assign(this.bench.el.style, { left: m * 2 + lw + 'px', top: m + 'px', width: cw + 'px', height: H - m * 2 + 'px' });
-    Object.assign(this.rack.el.style, { left: m * 3 + lw + cw + 'px', top: m + 'px', width: rw + 'px', height: H - m * 2 + 'px' });
-    this.cw = Math.floor((cw - 32) / S); this.ch = Math.floor((H - m * 2 - 64) / S);
-    for (const c of [this.cv, this.ov]) { c.width = this.cw; c.height = this.ch; c.style.left = '0'; c.style.top = '0'; c.style.width = this.cw * S + 'px'; c.style.height = this.ch * S + 'px'; c.getContext('2d')!.imageSmoothingEnabled = false; }
+    const W = this.LW, H = this.LH, m = 12, hdH = 64, top = m + hdH + 10, bot = 52;
+    Object.assign(this.hd.style, { left: m + 'px', top: m + 'px', width: W - m * 2 + 'px', height: hdH + 'px' });
+    const lw = clamp(Math.round(W * 0.27), 330, 420), rw = clamp(Math.round(W * 0.27), 340, 500);
+    const cw = W - lw - rw - m * 4, ph = H - top - bot;
+    Object.assign(this.worker.el.style, { left: m + 'px', top: top + 'px', width: lw + 'px', height: ph + 'px' });
+    Object.assign(this.bench.el.style, { left: m * 2 + lw + 'px', top: top + 'px', width: cw + 'px', height: ph + 'px' });
+    Object.assign(this.rack.el.style, { left: m * 3 + lw + cw + 'px', top: top + 'px', width: rw + 'px', height: ph + 'px' });
+    this.cw = Math.floor((cw - 32) / S); this.ch = Math.floor((ph - 64) / S);
+    for (const c of [this.cv, this.ov, this.floor]) { c.width = this.cw; c.height = this.ch; c.style.left = '0'; c.style.top = '0'; c.style.width = this.cw * S + 'px'; c.style.height = this.ch * S + 'px'; c.getContext('2d')!.imageSmoothingEnabled = false; }
     // the creature renders at the screen's real resolution (the overlay and the hotspot maths stay in art px)
     this.cv.width = Math.round(this.cw * this.mk); this.cv.height = Math.round(this.ch * this.mk); this.cv.style.imageRendering = 'auto'; this.dirty = true;
   }
@@ -200,10 +242,18 @@ export class LabFit {
     for (const pt of this.parts()) {
       const cell = div('', grid); cell.style.display = 'flex'; cell.style.flexDirection = 'column'; cell.style.alignItems = 'center'; cell.dataset.part = pt.id;
       const sl = slot(64, { title: clean(pt.name) });
-      void partIcon(pt.id, 48).then((ic) => sl.set({ icon: ic }));
+      void partIcon(pt.id, Math.round(48 * Math.min(2, Math.max(1, (devicePixelRatio || 1) * this.Z)))).then((ic) => { ic.style.width = ic.style.height = '48px'; sl.set({ icon: ic }); });
       sl.set({ state: (this.d.fit ?? []).includes(pt.id) ? 3 : 1, n: SLOT_TAG[pt.slot] });
       cell.append(sl.el);
       const nm = para(clean(pt.name)); nm.style.textAlign = 'center'; nm.style.margin = '2px 0 0'; nm.style.fontSize = '16px'; cell.append(nm);
+      // its cost under its name: item icons and counts, red where the stores are short (SCREENS v8)
+      const cost = div('lf8-cost', cell);
+      for (const [it, n] of Object.entries(pt.cost)) {
+        if (!(n > 0)) continue;
+        const short = !!this.game && have(this.game, it) < n, c = div('lf8-cc' + (short ? ' no' : ''), cost);
+        const im = new Image(); im.src = itemIcon(it, 32); im.width = im.height = 18; im.style.imageRendering = 'pixelated'; c.append(im);
+        const t = document.createElement('span'); t.className = 'k7-t16'; t.textContent = String(n); c.append(t);
+      }
       bindTip(sl.el, () => this.partTip(pt));
       sl.el.addEventListener('pointerenter', () => { this.wantSlot = pt.slot; this.dirty = true; });
       sl.el.addEventListener('pointerleave', () => { if (!this.drag) { this.wantSlot = null; this.dirty = true; } });
@@ -236,7 +286,7 @@ export class LabFit {
     if (this.ghost) { this.ghost.removeFromParent(); this.ghost = null; this.ghostSlot = null; }
     this.kv = this.viewOf(s);
     this.prof = workerProfile(this.d); this.paintInfo();
-    this.bench.setTitle(`FITTING BENCH : ${clean(this.d.name || 'SPECIMEN').toUpperCase().slice(0, 22)}`);
+    this.paintHeader();
     this.dirty = true;
   }
   private viewOf(s: Specimen) { s.group.removeFromParent(); s.group.position.set(0, 0, 0); s.group.rotation.set(0, 0, 0); s.group.updateMatrixWorld(true); return new KitView(s.group, { ink: 2, edge: 0.05, rimK: 1, shadow: [3, 4, 0.45] }); }
@@ -252,7 +302,7 @@ export class LabFit {
     }
     return out;
   }
-  slotScreen(s: Slot): [number, number] | null { const p = this.slotPts().find((q) => q.s === s); if (!p) return null; const c = this.cv.getBoundingClientRect(); return [Math.round(c.left + p.x * S), Math.round(c.top + p.y * S)]; }
+  slotScreen(s: Slot): [number, number] | null { const p = this.slotPts().find((q) => q.s === s); if (!p) return null; const c = this.cv.getBoundingClientRect(); return [Math.round(c.left + p.x * this.SZ), Math.round(c.top + p.y * this.SZ)]; }
   /** the worker housing: the job explained, its numbers with units, its skills, its upkeep, what to do next, FILE */
   private paintInfo() {
     const p = this.prof; if (!p) return;
@@ -273,8 +323,9 @@ export class LabFit {
     const top = (Object.entries(p.skills) as [string, number][]).sort((a, c) => c[1] - a[1]).slice(0, 3);
     for (const [k, n] of top) b.append(meter((SKILL_NAME[k] ?? k).toUpperCase(), n / 10, { w: 140, segs: 10, col: 'green', value: `${Math.round(n)}/10` }).el);
     b.append(section('UPKEEP'), kv('Food', p.needs.food.toFixed(1), { unit: 'biomass/min' }).el, kv('Works then rests', `${Math.round(p.needs.work)} / ${Math.round(p.needs.rest)}`, { unit: 'min' }).el, kv('Part wear', (p.needs.maint * 100).toFixed(0), { unit: '%/h' }).el);
-    this.stat = status('', 'info'); b.append(this.stat.el);
-    this.fileKey = pkey('FILE THE DESIGN', () => this.file(), { tone: 'yellow', lamp: 'green', hazard: true, sound: 'confirm' }); b.append(this.fileKey);
+    // the new parts' bill: each item with what the stores hold (SCREENS v8)
+    this.billEl = div('lf8-bill'); b.append(section('NEW PARTS BILL'), this.billEl);
+    this.stat = status('', 'info'); this.infoFoot.replaceChildren(this.stat.el);
     this.paintStatus();
     if (prev) vals.forEach(([, , , n], i) => { const dd = n - prev[i]; if (Math.abs(dd) > 0.05) setTimeout(() => { const r = kvs[i].el.getBoundingClientRect(); floatUp(r.right - 30, r.top - 4, (dd > 0 ? '+' : '') + (Math.abs(dd) < 3 ? dd.toFixed(1) : Math.round(dd)), { color: dd > 0 ? '#b8f0a0' : '#ffa090', size: 16 }); pop(kvs[i].el, 0.6); }, 60 + i * 50); });
     this.lastStats = vals.map((v) => v[3]);
@@ -285,13 +336,32 @@ export class LabFit {
     if (!np.length) this.stat.set('Drag a part from the rack onto its socket. Click a fitted socket to take the part off.', 'info');
     else if (short.length) this.stat.set(`Short of ${short.map(([k, x]) => `${x - have(this.game, k)} ${clean(ITEMS[k]?.name ?? k)}`).join(', ')}: the stores cannot pay for the new parts yet.`, 'warn');
     else this.stat.set(`${np.length} new part${np.length > 1 ? 's' : ''}: FILE pays ${n} items from the stores and files this worker as a new design.`, 'ok');
-    this.fileKey.setDisabled(!!this.fileOff());
+    // the bill, item by item
+    if (this.billEl) {
+      this.billEl.replaceChildren();
+      const ents = Object.entries(bl).filter(([, x]) => x > 0);
+      if (!ents.length) this.billEl.append(para('No new parts yet: fitted parts are paid for when you file the design.', { dim: true }));
+      for (const [k, x] of ents) {
+        const h = this.game ? have(this.game, k) : x, ok = h >= x, r = div('lf8-br ' + (ok ? 'ok' : 'no'), this.billEl);
+        const im = new Image(); im.src = itemIcon(k, 32); im.width = im.height = 24; im.style.imageRendering = 'pixelated'; r.append(im);
+        const nm = document.createElement('span'); nm.className = 'k7-t16 n'; nm.textContent = clean(ITEMS[k]?.name ?? k);
+        const v = document.createElement('span'); v.className = 'k7-t16 v'; v.textContent = `${x} needed · ${h} in stores`;
+        r.append(nm, v);
+      }
+    }
+    // FILE: in the worker panel's foot, as wide as the panel, its words saying why when it cannot file
+    const off = this.fileOff(), w = Math.max(160, (this.infoFoot.clientWidth || 300));
+    this.fileKey?.remove();
+    this.fileKey = pkey(off ? (off === 'NOTHING FITTED' ? 'FIT A PART TO FILE' : 'STORES SHORT OF PARTS') : 'FILE THE DESIGN', () => this.file(), { w, h: 40, tone: off ? 'steel' : 'yellow', lamp: off ? 'red' : 'green', hazard: !off, sound: 'confirm' });
+    this.fileKey.setDisabled(!!off);
+    this.infoFoot.append(this.fileKey);
+    this.paintHeader();
   }
 
   // ---------------------------------------------------------------- input
   private bindInput() {
     const cv = this.cv;
-    const local = (e: PointerEvent | WheelEvent) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / S, (e.clientY - r.top) / S] as [number, number]; };
+    const local = (e: PointerEvent | WheelEvent) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / this.SZ, (e.clientY - r.top) / this.SZ] as [number, number]; };
     cv.addEventListener('pointerdown', (e) => { if (e.button > 0) return; const [x, y] = local(e); this.turn = { x, y, yaw: this.yaw.target, pitch: this.pitch.target, moved: false }; cv.setPointerCapture(e.pointerId); });
     cv.addEventListener('pointermove', (e) => {
       const [x, y] = local(e);
@@ -320,19 +390,84 @@ export class LabFit {
       if (!p.fitted && s.sl.el.dataset.fit) { s.sl.el.dataset.fit = ''; s.sl.set({ icon: null }); }
       s.sl.el.style.left = Math.round(p.x * S - 20) + 'px'; s.sl.el.style.top = Math.round(p.y * S - 20) + 'px';
       s.sl.el.style.opacity = p.facing || on || want ? '1' : '0.55';
-      s.lb.textContent = p.fitted ? `${SLOT_SHORT[p.s]}: ${clean(CYBER[p.fitted]?.name ?? '')}` : SLOT_SHORT[p.s];
-      s.lb.style.left = Math.round(p.x * S + 24) + 'px'; s.lb.style.top = Math.round(p.y * S - 9) + 'px';
+      const txt = p.fitted ? `${SLOT_SHORT[p.s]}: ${clean(CYBER[p.fitted]?.name ?? '')}` : SLOT_SHORT[p.s];
+      if (s.lb.textContent !== txt) { s.lb.textContent = txt; s.lb.dataset.w = ''; }
+      s.lb.classList.add('lf8-lb');
       s.lb.style.color = on ? '#fff0c0' : p.fitted ? '#ffd890' : '#d8d0b8'; s.lb.style.opacity = p.facing || on || want ? '1' : '0.5';
     }
     for (const [k, s] of this.sockets) if (!seen.has(k)) { s.sl.el.remove(); s.lb.remove(); this.sockets.delete(k); }
+    this.placeLabels(pts);
+  }
+  /** the socket names: on the outer side of each socket, stacked so none overlap, kept inside the bench; a leader line
+   *  when one had to move away from its socket (SCREENS v8: they overlapped and ran off the bench) */
+  private leaders: [number, number, number, number][] = [];
+  private placeLabels(pts: ReturnType<LabFit['slotPts']>) {
+    const BW = this.cw * S, BH = this.ch * S, LH = 22, out: { p: (typeof pts)[number]; lb: HTMLDivElement; w: number; side: number; y: number }[] = [];
+    const cx = pts.reduce((a, p) => a + p.x, 0) / Math.max(1, pts.length) * S;
+    for (const p of pts) {
+      const s = this.sockets.get(p.s); if (!s) continue;
+      if (!s.lb.dataset.w) s.lb.dataset.w = String(s.lb.offsetWidth || 120);
+      const w = Number(s.lb.dataset.w), x = p.x * S;
+      let side = x < cx ? -1 : 1;
+      if (side > 0 && x + 24 + w > BW - 4) side = -1; else if (side < 0 && x - 24 - w < 4) side = 1;
+      out.push({ p, lb: s.lb, w, side, y: p.y * S - LH / 2 });
+    }
+    this.leaders = [];
+    for (const side of [-1, 1]) {
+      const g = out.filter((o) => o.side === side).sort((a, b) => a.y - b.y);
+      for (let i = 1; i < g.length; i++) g[i].y = Math.max(g[i].y, g[i - 1].y + LH + 2);
+      for (let i = g.length - 1; i >= 0; i--) g[i].y = Math.min(g[i].y, (i < g.length - 1 ? g[i + 1].y - LH - 2 : BH - LH - 4));
+      for (const o of g) {
+        o.y = Math.max(4, o.y);
+        const x = o.p.x * S, left = clamp(side > 0 ? x + 26 : x - 26 - o.w, 4, BW - o.w - 4);
+        o.lb.style.left = Math.round(left) + 'px'; o.lb.style.top = Math.round(o.y) + 'px';
+        const ly = o.y + LH / 2;
+        if (Math.abs(ly - o.p.y * S) > 6) this.leaders.push([(x + side * 20) / S, o.p.y, (side > 0 ? left : left + o.w) / S, ly / S]);
+      }
+    }
+  }
+  /** the bench floor: a pool of work-lamp light and a machined turntable the worker stands on (its bolt ring turns
+   *  with the creature), drawn in art pixels by scanlines so every edge is crisp */
+  private floorKey = '';
+  private drawFloor() {
+    const sp = this.spec, kv = this.kv; if (!sp || !kv) return;
+    const v = this.view, key = [v.yaw.toFixed(3), v.pitch.toFixed(3), v.zoom.toFixed(3), this.cw, this.ch, this.sq.x.toFixed(2)].join('|');
+    if (key === this.floorKey) return; this.floorKey = key;
+    const c = this.floor.getContext('2d')!, W = this.cw, H = this.ch; c.clearRect(0, 0, W, H);
+    sp.mesh.geometry.computeBoundingBox(); const bb = sp.mesh.geometry.boundingBox!;
+    const [gx, gy] = kv.project(new THREE.Vector3(0, bb.min.y, (bb.min.z + bb.max.z) / 2), v);
+    const [ax] = kv.project(new THREE.Vector3(0, bb.min.y, bb.max.z), v), [bx] = kv.project(new THREE.Vector3(0, bb.min.y, bb.min.z), v);
+    const [, cy0] = kv.project(new THREE.Vector3(0, bb.min.y, bb.max.z), v), [, cy1] = kv.project(new THREE.Vector3(0, bb.min.y, bb.min.z), v);
+    const rx = clamp(Math.max(Math.abs(ax - bx), Math.abs(cy0 - cy1) * 2) * 0.62 + 18, 46, W * 0.46), ry = Math.max(8, rx * clamp(Math.sin(v.pitch) * 0.9, 0.16, 0.5));
+    // the light pool from the work lamp overhead
+    const g = c.createRadialGradient(gx, gy - ry * 2, 4, gx, gy, rx * 1.6); g.addColorStop(0, 'rgba(255,226,170,0.16)'); g.addColorStop(0.6, 'rgba(255,210,150,0.06)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    const fillE = (ex: number, ey: number, a: number, b: number, col: string) => { c.fillStyle = col; for (let y = Math.ceil(-b); y <= Math.floor(b); y++) { const w = Math.round(a * Math.sqrt(Math.max(0, 1 - (y * y) / (b * b)))); c.fillRect(Math.round(ex - w), Math.round(ey + y), w * 2 + 1, 1); } };
+    const th = 5; // plinth thickness, art px
+    fillE(gx + 3, gy + th + 3, rx + 2, ry + 2, 'rgba(0,0,0,0.45)'); // its shadow
+    fillE(gx, gy + th, rx + 1, ry + 1, '#08090c'); fillE(gx, gy + th, rx, ry, '#262b30'); // the plinth's side
+    for (let y = 0; y < th; y++) fillE(gx, gy + y, rx, ry, y < 1 ? '#3a4248' : '#2c3237');
+    fillE(gx, gy, rx + 1, ry + 1, '#08090c'); fillE(gx, gy, rx, ry, '#5a646a'); fillE(gx - 1, gy - 1, rx - 2, ry - 1, '#6c767c');
+    fillE(gx, gy, rx * 0.78, ry * 0.78, '#3c4449'); fillE(gx, gy, rx * 0.78 - 1, ry * 0.78 - 1, '#56606a');
+    fillE(gx, gy, rx * 0.36, ry * 0.36, '#3c4449'); fillE(gx, gy, rx * 0.36 - 1, ry * 0.36 - 1, '#7a8288');
+    // the bolt ring and the index mark turn with the worker
+    for (let i = 0; i < 12; i++) {
+      const a = v.yaw + (i * Math.PI) / 6, x = Math.round(gx + Math.cos(a) * rx * 0.89), y = Math.round(gy + Math.sin(a) * ry * 0.89);
+      c.fillStyle = '#08090c'; c.fillRect(x - 1, y - 1, 3, 2); c.fillStyle = Math.sin(a) < 0 ? '#9aa4a8' : '#b8c0c2'; c.fillRect(x - 1, y - 1, 2, 1);
+    }
+    const ia = v.yaw + Math.PI / 2, ix = Math.round(gx + Math.cos(ia) * rx * 0.62), iy = Math.round(gy + Math.sin(ia) * ry * 0.62);
+    c.fillStyle = '#08090c'; c.fillRect(ix - 2, iy - 1, 5, 3); c.fillStyle = '#ffb02a'; c.fillRect(ix - 1, iy, 3, 1);
+    // the bench lamps: two small amber diodes on the plinth's front
+    for (const dx of [-0.5, 0.5]) { const x = Math.round(gx + rx * dx), y = Math.round(gy + ry * Math.sqrt(1 - dx * dx) + th / 2); c.fillStyle = '#08090c'; c.fillRect(x - 1, y - 1, 3, 3); c.fillStyle = this.t % 1.2 < 0.6 || dx > 0 ? '#ffc048' : '#7a4a10'; c.fillRect(x, y, 1, 1); }
   }
   private grab(e: PointerEvent, id: string, from: HTMLElement) {
     if (e.button > 0 || this.closing) return;
     e.preventDefault(); hideTip();
     // the part lifts off the rack as a floating, outlined 3D model that follows the pointer
-    const v = new ModelView(partModel(id), { w: 56, h: 52, scale: S, spin: 1.2, hotSpin: 3, pitch: 0.45, zoom: 1.0, shadow: [3, 5, 0.45] });
+    const v = new ModelView(partModel(id), { w: 56, h: 52, scale: S, res: this.mk, spin: 1.2, hotSpin: 3, pitch: 0.45, zoom: 1.0, shadow: [3, 5, 0.45] });
     const g = div('', this.el); g.style.position = 'fixed'; g.style.zIndex = '9500'; g.style.pointerEvents = 'none'; g.append(v.cv);
-    const put = (cx: number, cy: number) => { g.style.left = Math.round(cx - 56) + 'px'; g.style.top = Math.round(cy - 52) + 'px'; };
+    // client px in, logical px out (the screen is zoomed by Z)
+    let gx = 0, gy = 0; const put = (cx: number, cy: number) => { gx = cx; gy = cy; g.style.left = Math.round(cx / this.Z - 56) + 'px'; g.style.top = Math.round(cy / this.Z - 52) + 'px'; };
     put(e.clientX, e.clientY);
     this.drag = { id, v, el: g }; this.wantSlot = CYBER[id].slot; uiSfx('pluck', 0.6); v.hot(true); v.press(0.8);
     from.setPointerCapture(e.pointerId);
@@ -340,7 +475,7 @@ export class LabFit {
     const move = (ev: PointerEvent) => {
       if (!moved && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 4) { moved = true; uiSfx('swishIn', 0.3); }
       put(ev.clientX, ev.clientY); v.point(ev.clientX, ev.clientY);
-      const c = this.cv.getBoundingClientRect(), lx = (ev.clientX - c.left) / S, ly = (ev.clientY - c.top) / S;
+      const c = this.cv.getBoundingClientRect(), lx = (ev.clientX - c.left) / this.SZ, ly = (ev.clientY - c.top) / this.SZ;
       const tgt = this.slotPts().find((p) => p.s === CYBER[id].slot), near = !!tgt && Math.hypot(tgt.x - lx, tgt.y - ly) < 50;
       if ((near ? tgt!.s : null) !== this.hotSlot) { this.hotSlot = near ? tgt!.s : null; if (near) uiSfx('tick', 0.5, 1.3); }
     };
@@ -350,11 +485,11 @@ export class LabFit {
       const drop = this.hotSlot === CYBER[id].slot, tgt = this.slotPts().find((p) => p.s === CYBER[id].slot);
       this.drag = null;
       if ((drop || !moved) && tgt) {
-        const c = this.cv.getBoundingClientRect(), tx = c.left + tgt.x * S, ty = c.top + tgt.y * S, sx = parseFloat(g.style.left) + 56, sy = parseFloat(g.style.top) + 52;
+        const c = this.cv.getBoundingClientRect(), tx = c.left + tgt.x * this.SZ, ty = c.top + tgt.y * this.SZ, sx = gx, sy = gy;
         void tween(moved ? 140 : 300, (k) => put(sx + (tx - sx) * k, sy + (ty - sy) * k), ease.inCubic).then(() => { v.dispose(); g.remove(); this.fit(id, tgt.x, tgt.y); });
       } else {
         uiSfx('back', 0.4);
-        const r = from.getBoundingClientRect(), sx = parseFloat(g.style.left) + 56, sy = parseFloat(g.style.top) + 52, tx = r.left + r.width / 2, ty = r.top + r.height / 2;
+        const r = from.getBoundingClientRect(), sx = gx, sy = gy, tx = r.left + r.width / 2, ty = r.top + r.height / 2;
         void tween(300, (k) => put(sx + (tx - sx) * k, sy + (ty - sy) * k), ease.outCubic).then(() => { v.dispose(); g.remove(); });
       }
       this.hotSlot = null; this.wantSlot = null;
@@ -365,7 +500,7 @@ export class LabFit {
     const pt = CYBER[id]; if (!pt) return;
     const was = (this.d.fit ?? []).find((f) => CYBER[f]?.slot === pt.slot);
     this.d.fit = fitPart(this.d.fit, id);
-    const c = this.cv.getBoundingClientRect(), sx = c.left + x * S, sy = c.top + y * S;
+    const c = this.cv.getBoundingClientRect(), sx = c.left + x * this.SZ, sy = c.top + y * this.SZ;
     burst(sx, sy, { n: 34, ramp: P.glowAmber, kind: 'spark', layer: 'ui', speed: 260, life: 0.7 });
     burst(sx, sy, { n: 10, ramp: P.steel, kind: 'chip', layer: 'ui', speed: 160 });
     placeDust(sx, sy + 6, 0.25, { ground: 'metal', layer: 'ui', sound: false });
@@ -393,7 +528,7 @@ export class LabFit {
   }
   private strip(id: string, x: number, y: number) {
     this.d.fit = unfitPart(this.d.fit, id);
-    const c = this.cv.getBoundingClientRect(), sx = c.left + x * S, sy = c.top + y * S;
+    const c = this.cv.getBoundingClientRect(), sx = c.left + x * this.SZ, sy = c.top + y * this.SZ;
     burst(sx, sy, { n: 14, ramp: P.steel, kind: 'chip', layer: 'ui', speed: 200 });
     uiSfx('clunk', 0.6); uiSfx('metalClose', 0.4);
     floatUp(sx, sy - 16, `REMOVED: ${clean(CYBER[id]?.name ?? '').toUpperCase()}`, { color: '#c8c0a8', size: 16 });
@@ -443,6 +578,9 @@ export class LabFit {
     this.placeSockets();
     // weld flashes, and sparks from the slot while the regrown body is on its way
     const c = this.oc; c.clearRect(0, 0, this.ov.width, this.ov.height);
+    c.fillStyle = 'rgba(216,206,176,.55)';
+    for (const [x0, y0, x1, y1] of this.leaders) { const xm = Math.round(x1), ya = Math.round(y0), yb = Math.round(y1); c.fillRect(Math.min(Math.round(x0), xm), ya, Math.abs(xm - Math.round(x0)) + 1, 1); c.fillRect(xm, Math.min(ya, yb), 1, Math.abs(yb - ya) + 1); }
+    this.drawFloor();
     for (let i = this.flashes.length - 1; i >= 0; i--) {
       const f = this.flashes[i]; f.t -= dt; if (f.t <= 0) { this.flashes.splice(i, 1); continue; }
       const k = f.t / 0.35, r = 4 + (1 - k) * 22;
@@ -451,7 +589,7 @@ export class LabFit {
       c.fillRect(Math.round(f.x - r * 0.3), Math.round(f.y - r * 0.3), Math.round(r * 0.6), Math.round(r * 0.6));
       c.globalAlpha = 1;
     }
-    if (this.prevSpec && this.ghostSlot && Math.random() < 0.3) { const q = this.slotPts().find((s) => s.s === this.ghostSlot); if (q) { const r = this.cv.getBoundingClientRect(); burst(r.left + q.x * S, r.top + q.y * S, { n: 3, ramp: P.glowAmber, kind: 'spark', layer: 'ui', speed: 160, life: 0.4 }); } }
+    if (this.prevSpec && this.ghostSlot && Math.random() < 0.3) { const q = this.slotPts().find((s) => s.s === this.ghostSlot); if (q) { const r = this.cv.getBoundingClientRect(); burst(r.left + q.x * this.SZ, r.top + q.y * this.SZ, { n: 3, ramp: P.glowAmber, kind: 'spark', layer: 'ui', speed: 160, life: 0.4 }); } }
   }
   private onKey = (e: KeyboardEvent) => {
     if (!this.el.isConnected || this.closing) return;
@@ -472,7 +610,7 @@ export class LabFit {
     this.off = [];
     this.spec?.dispose(); this.prevSpec?.dispose();
     this.worker.dispose(); this.bench.dispose(); this.rack.dispose();
-    this.el.remove();
+    this.el.remove(); setMxRes(this.prevRes);
     if (this.game) this.game.paused = this.wasPaused;
     if (LabFit.current === this) LabFit.current = null;
   }
@@ -481,6 +619,38 @@ const SLOT_TAG: Record<Slot, string> = { head: 'HD', collar: 'CL', tool: 'TL', b
 const SLOT_DESC_: Partial<Record<Slot, string>> = SLOT_DESC as Partial<Record<Slot, string>>;
 const SLOT_SHORT_PLAN = (plan: string) => `${slotsFor(plan as never).length} SOCKETS`;
 void showTip; void Px;
+
+// SCREENS v8: the lab's own styles (header bar, label plates, bill rows, rack costs, legible disabled keys)
+let labCss = false;
+function labCSS() {
+  if (labCss) return; labCss = true;
+  const st = document.createElement('style'); st.id = 'lf8-css';
+  st.textContent = `
+.lf8 { left: 0; top: 0; }
+.lf8-hd { position: absolute; z-index: 4; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 14px 0 18px; }
+.lf8-ti { display: flex; flex-direction: column; justify-content: center; padding: 0 14px; flex: none; }
+.lf8-ti .k7-t32 { color: #ffe39a; }
+.lf8-cr { display: flex; gap: 8px; } .lf8-cr .k7-t16 { color: #b8b8a0; } .lf8-cr .sep { color: #6a6a5a; } .lf8-cr .here { color: #f2c862; }
+.lf8-chip { position: relative; box-sizing: border-box; height: 44px; padding: 4px 12px; display: flex; flex-direction: column; justify-content: center; min-width: 0; flex: 0 1 auto; }
+.lf8-chip .lab { color: #d8a848; } .lf8-chip .val { color: #fff4d0; overflow: hidden; text-overflow: ellipsis; }
+.lf8-keys { display: flex; gap: 2px; margin-left: auto; flex: none; }
+.lf8-close { display: flex; flex-direction: column; align-items: center; cursor: pointer; flex: none; transition: transform .15s; }
+.lf8-close:hover { transform: translateY(-2px); filter: brightness(1.2); }
+.lf8-esc { color: #1a1408 !important; text-shadow: none !important; background: #d8ceb0; padding: 0 5px; line-height: 18px; margin-top: -2px; box-shadow: inset -1px -2px 0 #8a8068, inset 1px 1px 0 #fff4d8, 0 0 0 1px #0a0b0c, 1px 2px 0 #0a0b0c; }
+.lf8-scroll { flex: 1 1 auto; min-height: 0; overflow: hidden auto; padding-right: 4px; scrollbar-width: thin; scrollbar-color: #8a7a4a #0a0c0e; }
+.lf8-foot { flex: none; padding-top: 8px; margin-top: 6px; box-shadow: 0 -2px 0 #060708, 0 -3px 0 rgba(150,160,150,.18); display: flex; flex-direction: column; gap: 8px; }
+.lf8 .kkey.dis .kkey-t.k7-t16 { color: #d8d0b8; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000 !important; }
+.lf8-lb { background: rgba(8,9,12,.78); padding: 2px 6px; box-shadow: 0 0 0 1px #2a3036, 1px 2px 0 rgba(0,0,0,.5); line-height: 18px !important; }
+.lf8-floor { pointer-events: none; image-rendering: pixelated; }
+.lf8-bill { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.lf8-br { display: grid; grid-template-columns: 24px 1fr; column-gap: 8px; align-items: center; padding: 3px 6px; background: rgba(0,0,0,.25); }
+.lf8-br .n { color: #ece4c8; } .lf8-br .v { grid-column: 2; color: #9ae8a4; } .lf8-br.no .v { color: #ffab90; }
+.lf8-cost { display: flex; gap: 4px; justify-content: center; flex-wrap: wrap; margin-top: 2px; }
+.lf8-cc { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px 0 1px; height: 22px; background: #0b0d0f; box-shadow: inset 0 0 0 1px #1d2226; }
+.lf8-cc .k7-t16 { color: #e8e0c0; } .lf8-cc.no .k7-t16 { color: #ff9a80; }
+`;
+  document.head.append(st);
+}
 
 export async function openLabFit(game: any, o: LabFitOpts = {}): Promise<LabFit | null> {
   if (LabFit.current) return LabFit.current;

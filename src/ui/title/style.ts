@@ -68,7 +68,7 @@ export const TITLE_CSS = /* css */`
 .tt-pane { position: relative; flex: 0 1 1180px; max-width: 1180px; min-width: 0; display: flex; flex-direction: column; opacity: 0; transform: translateX(70px); transition: transform .42s cubic-bezier(.2,.9,.25,1.08), opacity .3s; }
 .tt-pane.in { opacity: 1; transform: none; }
 .tt-pane.out { opacity: 0; transform: translateX(50px); transition: transform .26s cubic-bezier(.5,0,.8,.3), opacity .22s; }
-.tt-pane > .kp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tt-pane > .kp-body, .tt-pane > .tp-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 .tt-scroll { overflow-y: auto; overflow-x: hidden; min-height: 0; scrollbar-width: thin; scrollbar-color: #8a7040 #0a0c0e; padding-right: 6px; }
 .tt-scroll::-webkit-scrollbar { width: 8px; } .tt-scroll::-webkit-scrollbar-track { background: #07090b; box-shadow: inset 0 0 0 1px #1c2024; } .tt-scroll::-webkit-scrollbar-thumb { background: linear-gradient(90deg, #6a5228, #c8a050, #6a5228); box-shadow: inset 0 0 0 1px #07080b; }
 .tt-cols { display: grid; gap: 18px; flex: 1; min-height: 0; }
