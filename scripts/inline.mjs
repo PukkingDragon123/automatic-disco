@@ -57,7 +57,7 @@ code = code.replace(/data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]{1400,})/
   return `__OWA_${i}__`;
 });
 // the runtime files from public/ (vite copies it into dist-artifact)
-const RUNTIME = [/^sfx\/.+\.mp3$/, /^inv\/[^/]+\.glb$/, /^inv\/ui\/.+\.png$/, /^models\/.+\.glb$/, /^icons\/colony\/.+\.png$/, /^ui\/build\/art\/.+\.png$/];
+const RUNTIME = [/^sfx\/.+\.mp3$/, /^music\/.+\.mp3$/, /^inv\/[^/]+\.glb$/, /^inv\/ui\/.+\.png$/, /^models\/.+\.glb$/, /^icons\/colony\/.+\.png$/, /^ui\/build\/art\/.+\.png$/];
 const walk = (d, pre = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name), pre + e.name + '/') : [pre + e.name]));
 const pub = walk(dir).filter((f) => RUNTIME.some((re) => re.test(f)));
 let pubBytes = 0;

@@ -33,29 +33,29 @@ interface Def {
   /** a second layer played with it */ l?: string[]; lg?: number; lr?: number;
 }
 const D: Record<string, Def> = {
-  hover: { f: [U + 'ui_tick_1', U + 'ui_tick_2'], g: 0.2, r: 1.1 },
-  click: { f: vars(U + 'ui_click_', 3), g: 0.42 },
-  deny: { f: vars(U + 'ui_error_', 4), g: 0.42 },
-  open: { f: [U + 'ui_open_1', U + 'ui_max_1', U + 'ui_max_2'], g: 0.42 },
-  close: { f: [U + 'ui_close_1', U + 'ui_min_1', U + 'ui_min_2'], g: 0.42 },
-  done: { f: vars(U + 'ui_confirm_', 4), g: 0.42 },
+  hover: { f: [U + 'ui_tick_1', U + 'ui_tick_2'], g: 0.3, r: 1.1 },
+  click: { f: vars(U + 'ui_click_', 3), g: 0.7 },
+  deny: { f: vars(U + 'ui_error_', 4), g: 0.5 },
+  open: { f: [U + 'ui_open_1', U + 'ui_max_1', U + 'ui_max_2'], g: 0.5 },
+  close: { f: [U + 'ui_close_1', U + 'ui_min_1', U + 'ui_min_2'], g: 0.5 },
+  done: { f: vars(U + 'ui_confirm_', 4), g: 0.3 },
   'qte-good': { f: [U + 'ui_confirm_2', U + 'ui_select_2'], g: 0.48 },
   'qte-bad': { f: [U + 'ui_error_2', U + 'ui_error_4'], g: 0.48 },
   'qte-tick': { f: [U + 'ui_tick_3'], g: 0.28, r: 1.2 },
   'spawn-alarm': { f: [G + 'alarm_1'], g: 0.2, j: 0.02 },
-  squelch: { f: vars(G + 'squelch_', 4), g: 0.42, e: 0.7 },
+  squelch: { f: vars(G + 'squelch_', 4), g: 0.85, e: 0.7 },
   grow: { f: vars(G + 'grow_', 3), g: 0.36 },
-  crack: { f: vars(G + 'crack_', 4), g: 0.42, e: 0.6 },
-  hit: { f: vars(G + 'hit_', 4), g: 0.46, e: 0.6 },
-  zap: { f: vars(G + 'zap_', 3), g: 0.32 },
+  crack: { f: vars(G + 'crack_', 4), g: 0.9, e: 0.6 },
+  hit: { f: vars(G + 'hit_', 4), g: 0.8, e: 0.6 },
+  zap: { f: vars(G + 'zap_', 3), g: 0.48 },
   pulse: { f: vars(G + 'pulse_', 2), g: 0.5, j: 0.06 },
   tendril: { f: vars(G + 'tendril_', 2), g: 0.38 },
   absorb: { f: vars(G + 'absorb_', 2), g: 0.34 },
   build: { f: vars(G + 'build_', 3), g: 0.4 },
-  birth: { f: vars(G + 'birth_', 2), g: 0.36, l: vars(G + 'call_s_', 5), lg: 0.2, lr: 1.3 },
+  birth: { f: vars(G + 'birth_', 2), g: 0.65, l: vars(G + 'call_s_', 5), lg: 0.2, lr: 1.3 },
   death: { f: vars(G + 'die_', 4), g: 0.42, e: 0.55 },
   roar: { f: vars(G + 'roar_', 4), g: 0.5, r: 0.88, j: 0.08 },
-  callS: { f: vars(G + 'call_s_', 5), g: 0.3, e: 0.5 },
+  callS: { f: vars(G + 'call_s_', 5), g: 0.36, e: 0.5 },
   callL: { f: vars(G + 'call_l_', 5), g: 0.36, e: 0.45 },
 };
 const ALL = Object.values(D).flatMap((d) => [...d.f, ...(d.l ?? [])]).concat(vars(V + 'm_', 8), vars(V + 'f_', 8));
@@ -77,8 +77,9 @@ export function unlockAudio() {
   if (ctx && ctx.state === 'suspended') ctx.resume();
   if (ctx && !started) { started = true; bank.preload(ALL); }
 }
-addEventListener('pointerdown', unlockAudio, { once: false });
-addEventListener('keydown', unlockAudio, { once: false });
+// (capture: a screen that stops a click's propagation must not keep the game silent)
+addEventListener('pointerdown', unlockAudio, { capture: true });
+addEventListener('keydown', unlockAudio, { capture: true });
 export function setVolumes() { if (!ctx) return; master.gain.value = vol.master; sfxBus.gain.value = vol.sfx; musicBus.gain.value = vol.music; ambBus.gain.value = vol.amb; }
 
 const now = () => ctx!.currentTime;
@@ -111,7 +112,7 @@ export function voice(text: string, pitch = 1) {
     const syl = Math.max(1, Math.round(w.replace(/[^aeiouy]/gi, '').length * 0.8));
     for (let s = 0; s < syl; s++) {
       const q = w.endsWith('?') && s === syl - 1 ? 1.12 : 1;
-      bank.play(pick(set, 'voice'), sfxBus, { vol: 0.3, rate: base * q * jit(0.1), at: t, dur: 0.16, attack: 0.006, release: 0.05 });
+      bank.play(pick(set, 'voice'), sfxBus, { vol: fem ? 0.5 : 0.65, rate: base * q * jit(0.1), at: t, dur: 0.16, attack: 0.006, release: 0.05 });
       t += 0.085 + Math.random() * 0.03;
     }
     t += /[.,!?]$/.test(w) ? 0.16 : 0.05;

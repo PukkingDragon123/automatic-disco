@@ -26,44 +26,44 @@ interface Def {
 }
 const D: Record<CineSfx, Def> = {
   klaxon: { f: [C + 'klaxon_1'], g: 0.5, k: 'p', j: 0.02, dur: 1.55, release: 0.25 },
-  lever: { f: vars(C + 'lever_', 2), g: 0.45, k: 'p', l: vars(C + 'leverlock_', 2), lg: 0.6, la: 0.24 },
-  leverLock: { f: vars(C + 'leverlock_', 2), g: 0.55 },
-  relay: { f: vars(C + 'relay_', 4), g: 0.42, k: 'p' },
-  switch: { f: vars(U + 'switch_', 3), g: 0.5, k: 'p' },
-  cover: { f: [C + 'cover_1'], g: 0.5, j: 0.12 },
-  button: { f: vars(C + 'button_', 2), g: 0.5, k: 'p' },
-  servo: { f: vars(C + 'servo_', 3), g: 0.42, k: 'p' },
+  lever: { f: vars(C + 'lever_', 2), g: 0.63, k: 'p', l: vars(C + 'leverlock_', 2), lg: 0.76, la: 0.24 },
+  leverLock: { f: vars(C + 'leverlock_', 2), g: 0.76 },
+  relay: { f: vars(C + 'relay_', 4), g: 0.8, k: 'p' },
+  switch: { f: vars(U + 'switch_', 3), g: 0.8, k: 'p' },
+  cover: { f: [C + 'cover_1'], g: 0.85, j: 0.12 },
+  button: { f: vars(C + 'button_', 2), g: 1.0, k: 'p' },
+  servo: { f: vars(C + 'servo_', 3), g: 0.9, k: 'p' },
   hover: { f: [U + 'ui_tick_1', U + 'ui_tick_2'], g: 0.22, k: 'p', r: 1.2 },
   tick: { f: vars(U + 'ui_tick_', 3), g: 0.32 },
-  beep: { f: vars(C + 'beep_', 3), g: 0.4, k: 'p', j: 0.02 },
-  beepHi: { f: vars(C + 'beephi_', 2), g: 0.42, k: 'p', j: 0.02 },
+  beep: { f: vars(C + 'beep_', 3), g: 0.64, k: 'p', j: 0.02 },
+  beepHi: { f: vars(C + 'beephi_', 2), g: 0.67, k: 'p', j: 0.02 },
   ignite: { f: [C + 'ignite_1'], g: 0.8, j: 0.04 },
   launch: { f: [C + 'launch_1'], g: 0.75, j: 0.03 },
-  thrust: { f: vars(C + 'thrust_', 2), g: 0.5, k: 'd', d: 1.0, release: 0.4 },
-  boom: { f: vars(C + 'boom_', 4), g: 0.75, j: 0.1 },
+  thrust: { f: vars(C + 'thrust_', 2), g: 0.66, k: 'd', d: 1.0, release: 0.4 },
+  boom: { f: vars(C + 'boom_', 4), g: 1.2, j: 0.1 },
   whoosh: { f: [C + 'whoosh_1', C + 'whoosh_4'], g: 0.45, k: 's' },
   squelch: { f: vars(C + 'rsquelch_', 3), g: 0.4 },
-  static: { f: vars(C + 'static_', 2), g: 0.4, k: 'd', d: 0.9, release: 0.25, j: 0.04 },
-  geiger: { f: vars(C + 'geiger_', 4), g: 0.5, j: 0.06 },
+  static: { f: vars(C + 'static_', 2), g: 0.64, k: 'd', d: 0.9, release: 0.25, j: 0.04 },
+  geiger: { f: vars(C + 'geiger_', 4), g: 0.9, j: 0.06 },
   geigerHot: { f: vars(C + 'geigerhot_', 2), g: 0.45, j: 0.06 },
   heart: { f: vars(C + 'heart_', 2), g: 0.7, j: 0.04 },
   sting: { f: vars(C + 'sting_', 2), g: 0.55, k: 'p', j: 0.01 },
   stingDark: { f: vars(C + 'stingdark_', 2), g: 0.55, k: 'p', j: 0.01 },
   impact: { f: vars(C + 'impact_', 2), g: 0.7, k: 'p' },
-  card: { f: vars(C + 'card_', 2), g: 0.4 },
-  cardFeed: { f: vars(C + 'cardfeed_', 2), g: 0.42 },
+  card: { f: vars(C + 'card_', 2), g: 0.68 },
+  cardFeed: { f: vars(C + 'cardfeed_', 2), g: 0.68 },
   steam: { f: vars(C + 'steam_', 3), g: 0.45, k: 'd', d: 0.95, release: 0.3 },
-  clamp: { f: vars(C + 'clamp_', 2), g: 0.6 },
+  clamp: { f: vars(C + 'clamp_', 2), g: 0.9 },
   hum: { f: ['sfx/menu/bed_hum'], g: 0.4, dur: 1.4, attack: 0.2, release: 0.5, j: 0.02 },
-  crunch: { f: vars(C + 'crunch_', 2), g: 0.5 },
+  crunch: { f: vars(C + 'crunch_', 2), g: 1.1 },
   roar: { f: vars(G + 'roar_', 4), g: 0.6, k: 'p', r: 0.85 },
   scream: { f: vars(C + 'scream_', 2), g: 0.45 },
-  splat: { f: vars(C + 'splat_', 2), g: 0.5 },
-  thud: { f: [U + 'hit_3', U + 'fall_1', U + 'fall_2'], g: 0.6, k: 'p' },
-  type: { f: vars(C + 'type_', 4), g: 0.35, k: 'p', dur: 0.28, release: 0.08 },
-  page: { f: [C + 'page_1', C + 'card_2'], g: 0.4 },
-  wind: { f: [C + 'gust_1'], g: 0.45, k: 'd', d: 3, release: 0.9 },
-  glass: { f: vars(C + 'glass_', 2), g: 0.45 },
+  splat: { f: vars(C + 'splat_', 2), g: 0.68 },
+  thud: { f: [U + 'hit_3', U + 'fall_1', U + 'fall_2'], g: 1.0, k: 'p' },
+  type: { f: vars(C + 'type_', 4), g: 0.57, k: 'p', dur: 0.28, release: 0.08 },
+  page: { f: [C + 'page_1', C + 'card_2'], g: 0.68 },
+  wind: { f: [C + 'gust_1'], g: 0.72, k: 'd', d: 3, release: 0.9 },
+  glass: { f: vars(C + 'glass_', 2), g: 0.77 },
   chime: { f: [C + 'chime_1'], g: 0.4, k: 'p', j: 0.02 },
   deny: { f: vars(U + 'ui_error_', 4), g: 0.45 },
   swell: { f: vars(C + 'swell_', 2), g: 0.5, k: 's' },
@@ -90,9 +90,9 @@ function unlock() {
   init(); if (ctx && ctx.state === 'suspended') ctx.resume();
   if (ctx && !preloaded) { preloaded = true; bank.preload([...Object.values(D).flatMap((d) => [...d.f, ...(d.l ?? [])]), ...VOICE]); }
 }
-addEventListener('pointerdown', unlock);
-addEventListener('keydown', unlock);
-addEventListener('touchstart', unlock, { passive: true });
+addEventListener('pointerdown', unlock, { capture: true });
+addEventListener('keydown', unlock, { capture: true });
+addEventListener('touchstart', unlock, { passive: true, capture: true });
 
 const ok = () => !!ctx && ctx.state === 'running';
 const clampR = (r: number) => Math.max(0.35, Math.min(3, r));
@@ -154,7 +154,7 @@ export function cvoice(text: string, pitch = 1, radio = false) {
     const syl = Math.max(1, Math.round(w.replace(/[^aeiouy]/gi, '').length * 0.8));
     for (let s = 0; s < syl; s++) {
       const q = w.endsWith('?') && s === syl - 1 ? 1.12 : 1;
-      bank.play(pick(set, 'cvoice'), dest, { vol: 0.32, rate: clampR(base * q * jit(0.1)), at: t, dur: 0.16, attack: 0.006, release: 0.05 });
+      bank.play(pick(set, 'cvoice'), dest, { vol: fem ? 0.5 : 0.65, rate: clampR(base * q * jit(0.1)), at: t, dur: 0.16, attack: 0.006, release: 0.05 });
       t += 0.085 + Math.random() * 0.03;
     }
     t += /[.,!?]$/.test(w) ? 0.16 : 0.05;

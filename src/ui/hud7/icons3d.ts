@@ -13,6 +13,7 @@ import { renderIcon, type IconOpts } from '../../tools/models/icon';
 import { mPadlock, mPod, mMeal, mBadge, mFlask, mScroll, mMedkit, mFilm } from '../../ship/screen/icons3d';
 import { mCrate, TOOL_MODELS } from '../kit/models';
 import { moreModel } from './icons3dMore';
+import { iconBitmap, setLegacyIconBuilder } from '../icons8';
 
 type M = THREE.Material;
 const PI = Math.PI;
@@ -293,9 +294,12 @@ function build(name: string, state: string): THREE.Object3D | null {
   return g;
 }
 const dpr = () => Math.max(1, Math.min(3, typeof devicePixelRatio === 'number' ? devicePixelRatio : 1));
+// ICONS v8: the studio (src/ui/icons8) renders every icon now: detailed PBR models, a lighting rig, AO, a thin outline;
+// the models above stay as the fallback for names not rebuilt there (converted to physically based materials)
+setLegacyIconBuilder((name, state) => build(name, state));
 const cache = new Map<string, HTMLCanvasElement>();
-/** the cached bitmap of an icon at px pixels */
-export function hudIconBitmap(name: string, px: number, state = '', o: IconOpts = {}): HTMLCanvasElement | null {
+/** the older look (toon models through the pixel-art renderIcon), kept for before / after comparisons */
+export function legacyHudIconBitmap(name: string, px: number, state = '', o: IconOpts = {}): HTMLCanvasElement | null {
   px = Math.max(8, Math.round(px));
   const key = `${name}|${state}|${px}|${o.yaw ?? ''}|${o.pitch ?? ''}`;
   const hit = cache.get(key); if (hit) return hit;
@@ -304,6 +308,10 @@ export function hudIconBitmap(name: string, px: number, state = '', o: IconOpts 
   root.traverse((n) => { const m = n as THREE.Mesh; if (m.isMesh) m.geometry.dispose(); });
   cache.set(key, cv);
   return cv;
+}
+/** the cached bitmap of an icon at px pixels (the ICONS v8 studio) */
+export function hudIconBitmap(name: string, px: number, state = '', o: IconOpts = {}): HTMLCanvasElement | null {
+  return iconBitmap(name, px, state, { ...(o.yaw !== undefined ? { yaw: o.yaw } : {}), ...(o.pitch !== undefined ? { pitch: o.pitch } : {}) });
 }
 /** repaint a canvas with an icon (css px square; rendered at the screen's resolution) */
 export function paintHudIcon(cv: HTMLCanvasElement, name: string, css: number, state = '', o: IconOpts = {}) {
