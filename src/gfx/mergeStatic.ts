@@ -29,7 +29,7 @@ export function mergeStatic(root: THREE.Object3D, o: { keep?: (obj: THREE.Object
     if (!obj.visible) return;
     const m = obj as THREE.Mesh;
     if (m.isMesh && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh && !(m as unknown as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(m.material)
-      && !m.geometry.morphAttributes?.position && !Object.keys(m.userData).length && m.geometry.attributes.position && !(m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry
+      && !m.geometry.morphAttributes?.position && !Object.values(m.userData).some((v) => v !== undefined) && m.geometry.attributes.position && !(m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry
       && !m.customDepthMaterial && !m.customDistanceMaterial && m.onBeforeRender === THREE.Object3D.prototype.onBeforeRender /* no per-mesh hooks */
       && new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld).determinant() > 0 /* mirrored parts keep their own winding */) {
       const key = matSig(m.material as THREE.Material) + '|' + sig(m.geometry) + '|' + m.renderOrder;
