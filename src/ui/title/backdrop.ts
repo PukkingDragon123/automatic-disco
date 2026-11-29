@@ -56,7 +56,7 @@ export class TitleBackdrop {
     // light: the sun (warm key with shadows) from behind the limb, a cool rim, the planet's blue bounce from below
     this.key = new THREE.DirectionalLight(0xfff0dc, 3.1);
     this.key.castShadow = true; this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.04;
-    const sc = this.key.shadow.camera as THREE.OrthographicCamera; sc.left = -34; sc.right = 34; sc.top = 34; sc.bottom = -34; sc.near = 1; sc.far = 160;
+    const sc = this.key.shadow.camera as THREE.OrthographicCamera; sc.left = -44; sc.right = 44; sc.top = 44; sc.bottom = -44; sc.near = 1; sc.far = 200;
     this.rim = new THREE.DirectionalLight(0x9ac0ff, 0.9);
     this.hemi = new THREE.HemisphereLight(0x22304a, 0x3a6a9a, 0.9);
     // planetshine: the day side's light thrown back up onto her keel and near flank
@@ -82,7 +82,7 @@ export class TitleBackdrop {
   }
 
   /** the composition's numbers (QA: __title.bd.tune({...}) then layout) */
-  T = { dist: 80, camDir: [0.74, -0.15, 0.64] as [number, number, number], shift: 0.28, lift: 0.06, shipYaw: 0.0, PR: 3300, D: 6000, pa: 0.68, pb: -0.32, prot: [0.4, 2.2, 0.15] as [number, number, number], sr: 0.3, su: 0.04, sf: 0.95, kr: 0.8, ku: 0.85, kf: 0.45 };
+  T = { dist: 86, camDir: [0.74, -0.15, 0.64] as [number, number, number], shift: 0.28, lift: 0.06, shipYaw: 0.0, PR: 3300, D: 6000, pa: 0.68, pb: -0.32, prot: [0.4, 2.2, 0.15] as [number, number, number], sr: 0.3, su: 0.04, sf: 0.95, kr: 0.8, ku: 0.85, kf: 0.45 };
   tune(o: Partial<TitleBackdrop['T']>) { Object.assign(this.T, o); this.layout(this.cam.aspect); }
   /** compose the shot for the screen's shape: the ship right of centre, the limb across the bottom, the sun on it */
   layout(aspect: number) {
@@ -112,7 +112,7 @@ export class TitleBackdrop {
     this.space.orient(right.clone().multiplyScalar(0.62).addScaledVector(up, -0.78), fwd.clone().addScaledVector(right, 0.6).addScaledVector(up, 0.5));
     // the key on the hull is cheated off the sun (as a film would): raking along her flank from the stern, so every
     // plate seam, rib and greeble shows; the sun in the frame still rims her top edges
-    this.key.position.copy(right).multiplyScalar(T.kr).addScaledVector(up, T.ku).addScaledVector(fwd, -T.kf).normalize().multiplyScalar(80); this.key.target.position.set(0, 0, 0);
+    this.key.position.copy(right).multiplyScalar(T.kr).addScaledVector(up, T.ku).addScaledVector(fwd, -T.kf).normalize().multiplyScalar(100); this.key.target.position.set(0, 0, 0);
     this.rim.position.copy(fwd).multiplyScalar(0.6).addScaledVector(right, -1).addScaledVector(up, 0.5).normalize().multiplyScalar(60);
     this.fill.position.copy(fwd).multiplyScalar(-0.7).addScaledVector(right, 0.35).addScaledVector(up, -0.6).normalize().multiplyScalar(60);
   }

@@ -12,6 +12,7 @@ import { settings, setSettings, resetSettings, onSettings, qualityProfile, MOTIO
 import { displayModes, displayMode, setDisplayMode, onDisplayMode, lastSavedAt } from './services';
 import { desktop } from '../../desktop';
 import { agoText } from './saves';
+import { KEY_SLOTS, RESERVED, bindingOf, bind, resetKeys, anyRebound, keyName } from './keys';
 
 const div = (cls: string, parent?: HTMLElement | null, text?: string) => { const e = document.createElement('div'); e.className = cls; if (text !== undefined) e.textContent = text; parent?.append(e); return e; };
 const CSS = `
@@ -28,18 +29,17 @@ const CSS = `
 .st-k { display: grid; grid-template-columns: 150px 1fr; align-items: center; gap: 8px; padding: 3px 0; }
 .st-k .kp-kh { margin: 0; justify-self: start; }
 .st-k .a.k7-t16 { color: #ddd8c2; white-space: normal; }
+.st-k.st-bind { grid-template-columns: 104px 1fr; padding: 2px 4px; }
+.st-k.st-bind.on { background: linear-gradient(90deg, rgba(255,176,72,.22), rgba(255,176,72,0)); }
+.st-dft.k7-t16 { color: #8a9490; }
 `;
 let styled = false;
 type Tab = 'display' | 'audio' | 'controls' | 'gameplay';
 const TABS: [Tab, string][] = [['display', 'DISPLAY'], ['audio', 'AUDIO'], ['controls', 'CONTROLS'], ['gameplay', 'GAMEPLAY']];
-const CONTROLS: [string, [string, string][]][] = [
-  ['CAMERA', [['W A S D', 'pan the view (or the arrows, or the screen edges)'], ['Q / E', 'turn the view'], ['WHEEL', 'zoom in and out'], ['MIDDLE DRAG', 'pan'], ['ALT + DRAG', 'orbit']]],
-  ['TIME AND MENUS', [['SPACE', 'pause / resume (orders still work)'], ['1  2  3', 'game speed'], ['ESC', 'pause panel; back out of any screen']]],
-  ['MODES', [['B', 'BUILD mode'], ['V', 'normal / blueprint view (build mode)'], ['K', 'RESEARCH: the skill tree'], ['T', 'TROOPS roster'], ['M', 'the survey map'], ['O', 'EMPIRE overview']]],
-  ['TOOLS', [['CLICK', 'use the current tool'], ['HOLD / G', 'the arsenal (right-click too)'], ['[  ]', 'previous / next tool'], ['1 - 4', 'dock a tool to a quick slot (arsenal)']]],
-  ['TROOPS', [['CLICK / DRAG', 'select, box-select'], ['RIGHT-CLICK', 'the order under the pointer'], ['SHIFT', 'queue orders'], ['CTRL + 1-9', 'set a control group; 1-9 recalls it'], ['A  S  H  P', 'attack-move, stop, hold, patrol'], ['F', 'next formation']]],
-  ['BUILD MODE', [['CLICK', 'take a building, set it down'], ['R', 'turn it a quarter'], ['X', 'take-down tool'], ['DEL', 'take down the selection']]],
-  ['CONTROLLER (MENUS)', [['D-PAD / STICK', 'move between entries'], ['A', 'open / confirm'], ['B', 'back'], ['LB / RB', 'switch tabs or worlds']]],
+// what cannot be rebound (mouse, fixed keys, the controller): listed under the rebindable slots
+const FIXED: [string, [string, string][]][] = [
+  ['FIXED KEYS AND MOUSE', [['ESC', 'pause panel; back out of any screen'], ['1  2  3', 'game speed (1 - 9 recall a troop group)'], ['CTRL + 1-9', 'set a troop group'], ['SHIFT', 'queue orders'], ['ARROWS', 'pan the view'], ['DEL', 'take down the selection (build mode)'], ['CLICK', 'select, use the tool, place'], ['RIGHT-CLICK', 'order / the arsenal'], ['WHEEL', 'zoom']]],
+  ['CONTROLLER (MENUS)', [['D-PAD / STICK', 'move'], ['A', 'open / confirm'], ['B', 'back'], ['LB / RB', 'tabs or worlds']]],
 ];
 
 export function settingsPanel(ctx: PanelCtx): TitlePanel {
@@ -84,6 +84,29 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
     return () => m.set(get(), pct());
   };
 
+  // ---- rebinding: the next key pressed takes the slot (Esc cancels; a key in use swaps with its slot)
+  let listening: string | null = null; let capEl: HTMLElement | null = null;
+  const listen = (slot: string, cap: HTMLElement, row: HTMLElement) => {
+    if (listening && capEl) capEl.closest('.st-bind')?.classList.remove('on');
+    listening = slot; capEl = cap; row.classList.add('on');
+    const t = cap.querySelector('.kkey-t'); if (t) t.textContent = 'PRESS';
+    st.set(`Press the new key for: ${KEY_SLOTS.find((x) => x.key === slot)?.does}. Esc cancels.`, 'busy');
+  };
+  const onKey = (e: KeyboardEvent) => {
+    if (!listening) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const slot = listening; listening = null;
+    if (e.key === 'Escape') { uiSfx('back', 0.5); st.set('Unchanged.', 'info'); show('controls'); return; }
+    if (RESERVED.has(e.key) || e.key.length > 1 && !/^(F[1-9]|F10|PageUp|PageDown|Home|End|Insert)$/.test(e.key)) { uiSfx('error', 0.5); st.set(`${keyName(e.key)} is kept for menus, groups and speeds. Pick another key.`, 'warn'); show('controls'); return; }
+    const was = bindingOf(slot), { swapped } = bind(slot, e.key);
+    uiSfx('confirm', 0.5);
+    const what = KEY_SLOTS.find((x) => x.key === slot)?.does ?? slot;
+    if (swapped) st.set(`${keyName(e.key)} was in use (${KEY_SLOTS.find((x) => x.key === swapped)?.does}): it moved to ${keyName(was)}.`, 'warn');
+    else st.set(`${what}: ${keyName(e.key)}.`, 'ok');
+    show('controls');
+  };
+  addEventListener('keydown', onKey, { capture: true });
+  off.push(() => removeEventListener('keydown', onKey, { capture: true }));
   const show = (t: Tab) => {
     tab = t; tkeys.forEach((k, i) => k.setOn(TABS[i][0] === t));
     body.textContent = ''; sliders.length = 0; body.scrollTop = 0;
@@ -116,10 +139,25 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
       vol('EFFECTS', 'sfx', 'The world, machines, creatures and the interface.', 'green');
       vol('VOICES', 'voice', 'Spoken lines from the crew, Teo Barrera and the radio.', 'green');
     } else if (t === 'controls') {
-      for (const [name, list] of CONTROLS) {
+      const head = div('tt-row', body); head.style.justifyContent = 'space-between'; head.style.marginBottom = '4px';
+      head.append(keyHint('CLICK', 'a key, then press the new one'));
+      const rk = pkey('RESET KEYS', () => { resetKeys(); listening = null; uiSfx('back', 0.5); st.set('Every key is back on its default.', 'ok'); show('controls'); }, { tone: 'cream', lamp: false, w: 130, h: 32 });
+      rk.setDisabled(!anyRebound()); head.append(rk);
+      let group = '';
+      let g: HTMLElement = body;
+      for (const sl of KEY_SLOTS) {
+        if (sl.group !== group) { group = sl.group; body.append(section(group)); g = div('st-keys', body); }
+        const r = div('st-k st-bind', g);
+        const b = bindingOf(sl.key), moved = b !== sl.key;
+        const cap = pkey(keyName(b), () => listen(sl.key, cap, r), { tone: moved ? 'yellow' : 'cream', lamp: false, w: 96, h: 30, sound: 'select' });
+        cap.dataset.nav = '1'; r.append(cap);
+        const a = div('k7-t16 a', r, sl.does);
+        if (moved) { const dft = document.createElement('span'); dft.className = 'k7-t16 st-dft'; dft.textContent = `  (was ${keyName(sl.key)})`; a.append(dft); }
+      }
+      for (const [name, list] of FIXED) {
         body.append(section(name));
-        const g = div('st-keys', body);
-        for (const [k, a] of list) { const r = div('st-k', g); r.append(keyHint(k, '')); div('k7-t16 a', r, a); }
+        const fg = div('st-keys', body);
+        for (const [k, a] of list) { const r = div('st-k', fg); r.append(keyHint(k, '')); div('k7-t16 a', r, a); }
       }
     } else {
       body.append(section('PLAY'));

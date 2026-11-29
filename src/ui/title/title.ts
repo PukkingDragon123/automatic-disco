@@ -31,6 +31,7 @@ import { shipLander } from '../../ship/hub/index';
 import { settledLanding } from '../../empire/host';
 import { TITLE_CSS } from './style';
 import { DPR, setUiZoom, planetStill } from './pview';
+import { setMxRes } from '../kit/machine';
 import { newGamePanel } from './newgame';
 import { loadPanel } from './load';
 import { settingsPanel } from './settings';
@@ -120,9 +121,14 @@ export class TitleScreen implements Screen {
 
   private z = 0;
   private zoom() {
-    const z = settings.uiScale ? Math.max(1, settings.uiScale / 2) : innerHeight >= 1400 && innerWidth >= 2400 ? 2 : 1;
+    // the UI scales with the window in quarter steps (1280 x 720 = 1, 1600 x 900 = 1.25, 1920 x 1080 = 1.5,
+    // 2560 x 1440 = 2); everything is drawn at that scale, not stretched: the 3D canvases at device ratio x zoom
+    // (setUiZoom), the kit's boxes too (setMxRes), the text by the browser at its size
+    const auto = Math.max(1, Math.min(2, Math.floor(Math.min(innerWidth / 1280, innerHeight / 720) * 4) / 4));
+    const z = settings.uiScale ? Math.max(1, settings.uiScale / 2) : auto;
     this.root.style.zoom = String(z);
     setUiZoom(z);
+    setMxRes(Math.max(1, (devicePixelRatio || 1) * z));
     if (this.z && z !== this.z && this.repaintLogo) this.repaintLogo();
     this.z = z;
   }
@@ -163,7 +169,7 @@ export class TitleScreen implements Screen {
       el.dataset.id = d.id;
       const ic = div('tt-ic', el);
       let view: NavIcon | null = null;
-      try { view = new NavIcon(d.id, 68); ic.append(view.cv); } catch { view = null; }
+      try { view = new NavIcon(d.id, 58); ic.append(view.cv); } catch { view = null; }
       const tx = div('tt-tx', el);
       div('k7-t32 tt-nm', tx, d.label);
       const it: Item = { ...d, el, view };
@@ -308,6 +314,8 @@ export class TitleScreen implements Screen {
     f.startRun(cfg.seed);
     f.run!.flags['difficulty'] = cfg.difficulty;
     f.run!.flags['meta.created'] = Math.round(Date.now() / 1000);
+    // the landing site goes with the run: DROP NOW uses it at once, BOARD hands it to the bridge monitor (prefSite)
+    if (cfg.region !== null) { f.run!.flags['site.world'] = cfg.world; f.run!.flags['site.region'] = cfg.region + 1; }
     f.choosePlanet(cfg.world);
     const region = cfg.region !== null ? f.planet!.regions.find((r) => r.id === cfg.region) ?? null : null;
     this.leave('launch', () => {
@@ -486,6 +494,7 @@ export class TitleScreen implements Screen {
     this.cardP?.dispose(); this.mech?.dispose();
     this.root.remove();
     this.bd.dispose();
+    setMxRes(1); setUiZoom(1);
     const e = this.flow.engine;
     e.post.U.uFade.value = 0;
     e.scale = renderScale(); void this.prevScale;

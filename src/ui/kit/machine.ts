@@ -293,13 +293,19 @@ function ensureRT(w: number, h: number) {
   rt = new THREE.WebGLRenderTarget(nw, nh, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, depthTexture: dt, generateMipmaps: false });
   post!.mat.uniforms.tDepth.value = dt; post!.mat.uniforms.uRes.value.set(nw, nh);
 }
-export interface ShotOpts { shear?: [number, number]; shadow?: [number, number]; shadowA?: number; edge?: number }
+export interface ShotOpts { shear?: [number, number]; shadow?: [number, number]; shadowA?: number; edge?: number; /** device px per scene px (default mxRes()) */ res?: number }
+/** the render resolution of housings: device px per CSS px. 1 (the art size) unless a screen raises it while it is up
+ *  (MENU v8: the title sets device ratio x its UI zoom, so its kit boxes are drawn at the scale they are shown) */
+let MXRES = 1;
+export function setMxRes(k: number) { MXRES = Math.max(1, Math.min(4, k || 1)); }
+export function mxRes() { return MXRES; }
 export const SHEAR: [number, number] = [-0.22, -0.36];
 const _sh = new THREE.Matrix4();
 /** render `root` (scene units = px, y up; the element's top-left at 0,0) over x -pad..w+pad into ctx at (dx, dy) */
 export function shoot(root: THREE.Object3D, w: number, h: number, pad: number, out: CanvasRenderingContext2D, dx = 0, dy = 0, o: ShotOpts = {}): boolean {
   const r = ctx(); if (!r || !post) return false;
-  const t0 = performance.now(), tw = Math.max(1, Math.round(w + pad * 2)), th = Math.max(1, Math.round(h + pad * 2));
+  const k = o.res ?? MXRES;
+  const t0 = performance.now(), tw = Math.max(1, Math.round((w + pad * 2) * k)), th = Math.max(1, Math.round((h + pad * 2) * k));
   ensureRT(tw, th);
   const cv = r.domElement;
   if (cv.width < tw || cv.height < th) r.setSize(Math.max(cv.width, Math.ceil(tw / 128) * 128), Math.max(cv.height, Math.ceil(th / 128) * 128), false);
@@ -317,7 +323,7 @@ export function shoot(root: THREE.Object3D, w: number, h: number, pad: number, o
   r.setRenderTarget(null); r.setScissorTest(false); r.setViewport(0, 0, tw, th); r.setClearColor(0x000000, 0); r.clear(true, false, false);
   const u = post.mat.uniforms;
   u.tSrc.value = target.texture; u.uScale.value.set(tw / target.width, th / target.height);
-  const sh = o.shadow ?? [2, 3]; u.uShadow.value.set(sh[0], sh[1]); u.uShadowA.value = o.shadowA ?? 0.42; u.uEdge.value = o.edge ?? 1.6;
+  const sh = o.shadow ?? [2, 3]; u.uShadow.value.set(sh[0] * k, sh[1] * k); u.uShadowA.value = o.shadowA ?? 0.42; u.uEdge.value = (o.edge ?? 1.6) / k;
   r.render(post.scene, post.cam);
   out.drawImage(cv, 0, cv.height - th, tw, th, dx, dy, tw, th);
   mxStats.draws++; mxStats.ms += performance.now() - t0;
@@ -337,12 +343,13 @@ export function disposeTree(root: THREE.Object3D) {
 const sheets = new Map<string, HTMLCanvasElement>(); let sheetBytes = 0;
 /** a vertical strip of `frames` renders of one part (each (w + 2 pad) x (h + 2 pad)); cached by key */
 export function sheet(key: string, w: number, h: number, pad: number, frames: number, build: (f: number) => THREE.Object3D, o: ShotOpts = {}): HTMLCanvasElement | null {
-  const hit = sheets.get(key); if (hit) return hit;
+  const k = o.res ?? MXRES, K = k === 1 ? key : key + '@' + k;
+  const hit = sheets.get(K); if (hit) return hit;
   if (!ctx()) return null;
-  const fw = Math.round(w + pad * 2), fh = Math.round(h + pad * 2), cv = document.createElement('canvas'); cv.width = fw; cv.height = fh * frames;
+  const fw = Math.round((w + pad * 2) * k), fh = Math.round((h + pad * 2) * k), cv = document.createElement('canvas'); cv.width = fw; cv.height = fh * frames;
   const c = cv.getContext('2d')!;
-  for (let f = 0; f < frames; f++) { const root = build(f); shoot(root, w, h, pad, c, 0, f * fh, o); disposeTree(root); }
-  sheetBytes += cv.width * cv.height * 4; sheets.set(key, cv);
+  for (let f = 0; f < frames; f++) { const root = build(f); shoot(root, w, h, pad, c, 0, f * fh, { ...o, res: k }); disposeTree(root); }
+  sheetBytes += cv.width * cv.height * 4; sheets.set(K, cv);
   while (sheetBytes > 96e6 && sheets.size > 1) { const [k0, v0] = sheets.entries().next().value as [string, HTMLCanvasElement]; sheets.delete(k0); sheetBytes -= v0.width * v0.height * 4; }
   return cv;
 }

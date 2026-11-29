@@ -10,6 +10,8 @@ export interface Settings {
   /** MENU v8: spoken lines (0..1); the render resolution (0 = native CSS px, else a scale 0.5..2 of it); pause when the
    *  window loses focus; tooltip detail (0 off, 1 brief, 2 full); autosave every n minutes (0 = off) */
   voice: number; renderScale: number; pauseOnBlur: boolean; tips: number; autosave: number;
+  /** MENU v8: key rebinding, logical key -> the physical key the player chose (only changed ones; src/ui/title/keys.ts) */
+  keys: Record<string, string>;
 }
 /** the motion blur steps a settings row offers (label, strength) */
 export const MOTION_BLUR_LEVELS: [string, number][] = [['OFF', 0], ['LOW', 0.3], ['MEDIUM', 0.55], ['HIGH', 0.8], ['MAX', 1]];
@@ -29,7 +31,7 @@ function guessQuality(): Quality {
     return /intel|mali|adreno|powervr|swiftshader|llvmpipe|software/.test(r) ? 'medium' : 'high';
   } catch { return 'medium'; }
 }
-const DEFAULTS: Settings = { master: 0.8, music: 0.55, sfx: 0.9, quality: guessQuality(), uiScale: 0, shake: true, motionBlur: reducedMotion() || coarse() ? 0 : 0.8, voice: 1, renderScale: 0, pauseOnBlur: true, tips: 2, autosave: 5 };
+const DEFAULTS: Settings = { master: 0.8, music: 0.55, sfx: 0.9, quality: guessQuality(), uiScale: 0, shake: true, motionBlur: reducedMotion() || coarse() ? 0 : 0.8, voice: 1, renderScale: 0, pauseOnBlur: true, tips: 2, autosave: 5, keys: {} };
 
 function load(): Settings {
   try {
@@ -43,6 +45,7 @@ function load(): Settings {
       motionBlur: num(d.motionBlur, DEFAULTS.motionBlur, 0, 1),
       voice: num(d.voice, DEFAULTS.voice, 0, 1), renderScale: num(d.renderScale, 0, 0, 2), pauseOnBlur: typeof d.pauseOnBlur === 'boolean' ? d.pauseOnBlur : DEFAULTS.pauseOnBlur,
       tips: num(d.tips, DEFAULTS.tips, 0, 2) | 0, autosave: num(d.autosave, DEFAULTS.autosave, 0, 60) | 0,
+      keys: d.keys && typeof d.keys === 'object' ? Object.fromEntries(Object.entries(d.keys).filter(([a, b]) => typeof a === 'string' && typeof b === 'string' && b.length > 0 && b.length < 12)) : {},
     };
   } catch { return { ...DEFAULTS }; }
 }

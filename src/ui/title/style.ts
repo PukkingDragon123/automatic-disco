@@ -26,11 +26,14 @@ export const TITLE_CSS = /* css */`
 /* ---- the nav */
 .tt-nav { position: absolute; left: 40px; top: 236px; width: 360px; transition: top .5s cubic-bezier(.2,.9,.25,1.05); }
 .tt.tt-open .tt-nav { top: 104px; }
-.tt-item { position: relative; display: grid; grid-template-columns: 72px 1fr; align-items: center; column-gap: 8px; padding: 0 8px 0 8px; cursor: pointer;
+.tt-item { position: relative; display: grid; grid-template-columns: 66px 1fr; align-items: center; column-gap: 8px; padding: 0 8px 0 8px; cursor: pointer;
   opacity: 0; transform: translateX(-36px); transition: opacity .45s calc(var(--i) * 70ms), transform .55s calc(var(--i) * 70ms) cubic-bezier(.2,.9,.25,1.25); }
 .tt.s-nav .tt-item { opacity: 1; transform: none; }
-.tt-ic { width: 68px; height: 68px; display: grid; place-items: center; transition: transform .25s cubic-bezier(.3,1.6,.5,1), filter .2s; filter: drop-shadow(1px 0 0 #07080b) drop-shadow(-1px 0 0 #07080b) drop-shadow(0 1px 0 #07080b) drop-shadow(0 -1px 0 #07080b) drop-shadow(0 5px 6px rgba(0,0,0,.6)); }
-.tt-ic canvas { display: block; }
+.tt-ic { position: relative; width: 60px; height: 60px; display: grid; place-items: center; transition: transform .25s cubic-bezier(.3,1.6,.5,1), filter .2s; filter: drop-shadow(1px 0 0 #07080b) drop-shadow(-1px 0 0 #07080b) drop-shadow(0 1px 0 #07080b) drop-shadow(0 -1px 0 #07080b) drop-shadow(0 5px 6px rgba(0,0,0,.6)); }
+.tt-ic canvas { display: block; position: relative; }
+/* a soft backlight behind each icon so it reads against the dark sky */
+.tt-ic::before { content: ''; position: absolute; inset: -6px; border-radius: 50%; background: radial-gradient(closest-side, rgba(150,185,235,.20), rgba(150,185,235,.07) 55%, rgba(150,185,235,0)); transition: background .25s; }
+.tt-item.on .tt-ic::before { background: radial-gradient(closest-side, rgba(255,190,110,.32), rgba(255,170,80,.10) 55%, rgba(255,170,80,0)); }
 .tt-tx { min-width: 0; transition: transform .22s cubic-bezier(.3,1.5,.5,1); }
 .tt-nm.k7-t32 { position: relative; display: inline-flex; align-items: center; gap: 10px; color: #cfc8b0; transition: color .15s; }
 .tt-kc.k7-t16 { color: #1a1408; text-shadow: none; background: #d8ceb0; padding: 0 5px; line-height: 16px; box-shadow: inset -1px -2px 0 #8a8068, inset 1px 1px 0 #fff4d8, 0 0 0 1px #0a0b0c, 1px 2px 0 #0a0b0c; opacity: 0; transform: translateY(2px); transition: opacity .15s, transform .15s; }

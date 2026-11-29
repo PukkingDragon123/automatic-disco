@@ -111,10 +111,15 @@ export function monitorPanel(ctx: PanelCtx): Panel {
   let dirty = true, acc = 0, t = 0;
   const draw = () => { kvw.draw(gcv.getContext('2d')!, view()); dirty = false; };
   let sites: PRegion[] = [], site = -1;
-  const pickSites = () => { sites = worlds[wi].planet.regions.filter((r) => r.state !== 'veyr' && r.state !== 'lost' && r.seed !== homeSeed).sort((a, b) => a.danger - b.danger).slice(0, 3); site = -1; };
+  const pickSites = () => {
+    sites = worlds[wi].planet.regions.filter((r) => r.state !== 'veyr' && r.state !== 'lost' && r.seed !== homeSeed).sort((a, b) => a.danger - b.danger).slice(0, 3); site = -1;
+    // MENU v8: the site picked on the title's NEW EXPEDITION comes selected (it joins the list when it is not among the safest)
+    const pref = L?.prefSite?.();
+    if (pref && pref.world === worlds[wi].seed) { const r = worlds[wi].planet.regions.find((x) => x.id === pref.region); if (r && r.state !== 'veyr' && r.state !== 'lost' && r.seed !== homeSeed) { if (!sites.includes(r)) sites = [r, ...sites.slice(0, 2)]; site = sites.indexOf(r); } }
+  };
   pickSites();
   const face = (r: PRegion | null) => { if (!r) return; const [x, , z] = r.c, a = Math.atan2(-x, z); yaw.target = a + Math.round((yaw.target - a) / (Math.PI * 2)) * Math.PI * 2; pitch.target = 0.35 + r.c[1] * 0.5; };
-  face(sites[0] ?? null);
+  face(sites[site] ?? sites[0] ?? null);
   const homeR = (): PRegion | null => (homeSeed !== null && here && worlds[wi].seed === here.seed ? here.regions.find((r) => r.seed === homeSeed) ?? null : null);
   const paintFacts = () => {
     const wd = worlds[wi], f = Object.fromEntries(wd.facts);
@@ -167,7 +172,7 @@ export function monitorPanel(ctx: PanelCtx): Panel {
   };
   paintStatus();
   const pick = (k: number) => { site = k; uiSfx('select', 0.7); uiSfx('metalClose', 0.3); face(sites[k]); paintSites(); paintStatus(); pop(deploy, 0.6); };
-  const reskin = () => { build(); pickSites(); paintFacts(); paintSites(); paintStatus(); slots.forEach((sl, i) => sl.set({ state: i === wi ? 3 : 1 })); pop(facts, 0.5); yaw.kick(14); zoom.x = fill() * 0.7; zoom.target = fill(); face(sites[0] ?? null); dirty = true; };
+  const reskin = () => { build(); pickSites(); paintFacts(); paintSites(); paintStatus(); slots.forEach((sl, i) => sl.set({ state: i === wi ? 3 : 1 })); pop(facts, 0.5); yaw.kick(14); zoom.x = fill() * 0.7; zoom.target = fill(); face(sites[site] ?? sites[0] ?? null); dirty = true; };
   // ---- input on the globe
   let drag: { x: number; y: number; yaw: number; pitch: number; moved: boolean } | null = null;
   const local = (e: PointerEvent) => { const r = gcv.getBoundingClientRect(); return [(e.clientX - r.left) / S, (e.clientY - r.top) / S]; };

@@ -55,7 +55,9 @@ export class Flow {
   constructor(readonly engine: Engine, readonly input: Input) {
     setShipHubOpener((fp) => this.openShipHub(fp));
     // v7: the SHIP screen's MONITOR panel picks the world and the landing site (src/ship/screen/panels/monitor.ts)
-    setShipLander({ runSeed: () => { this.ensureRun(); return this.run!.seed; }, planet: () => this.planet, land: (seed, r) => { this.choosePlanet(seed); this.landAt(r, AUTO_PIN); }, homes: () => { const p = this.planet; return p ? p.regions.filter((r) => !!settledLanding(this.run, r)).map((r) => r.seed) : []; } });
+    setShipLander({ runSeed: () => { this.ensureRun(); return this.run!.seed; }, planet: () => this.planet, land: (seed, r) => { this.choosePlanet(seed); this.landAt(r, AUTO_PIN); }, homes: () => { const p = this.planet; return p ? p.regions.filter((r) => !!settledLanding(this.run, r)).map((r) => r.seed) : []; },
+      // MENU v8: the site picked on the title's NEW EXPEDITION
+      prefSite: () => { const f = this.run?.flags, w = Number(f?.['site.world'] ?? 0), g = Number(f?.['site.region'] ?? 0); return w && g ? { world: w, region: g - 1 } : null; } });
     // v7: the empire travels between its settlements (src/empire/travel.ts) and saves with the run
     setEmpireHost({ planet: () => this.planet, run: () => this.run, game: () => this.game, save: () => this.persist(), visit: (r, o) => this.land(r, o.drop, o.opts ?? {}) });
   }

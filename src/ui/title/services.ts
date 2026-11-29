@@ -6,6 +6,7 @@
 import type { Flow } from '../../flow';
 import { settings, onSettings } from '../../settings';
 import { desktop, DISPLAY_MODES, type DisplayMode } from '../../desktop';
+import { installKeyRemap } from './keys';
 
 let installed = false;
 let lastSave = Date.now();
@@ -34,6 +35,8 @@ export function installServices(flow: Flow) {
   };
   addEventListener('blur', blur);
   document.addEventListener('visibilitychange', () => { if (document.hidden) blur(); });
+  // the player's key bindings (SETTINGS > CONTROLS), in play on the planet only
+  installKeyRemap(() => !!live());
   // the render resolution
   const apply = () => { const k = renderScale(); if (Math.abs(e.scale - k) > 1e-3 && !(e.screen as unknown as { isTitle?: boolean })?.isTitle) { e.scale = k; e.resize(); } };
   onSettings((_s, ch) => { if (ch.includes('renderScale')) apply(); });

@@ -12,13 +12,20 @@
 //   meter(label, frac, o)                       a readout: a glass well with lit LED segments and a rolling number
 //   pkey(label, fn, o)                          a push key in a bezel with a lamp (hardware keys on a panel: tabs, toggles)
 // The standard look for everyone: panel() for boxes, slot() for anything an item sits in, meter() for numbers.
-import { housing, shoot, disposeTree, sheet, socketPart, keyPart, keyLayout, KEY_Z, setLamp, mxOk, tinyText, tinyW, type HousingSpec, type Tone, type LampCol, type SlotState, type KeyState, type Rect } from './machine';
+import { housing, shoot, disposeTree, sheet, socketPart, keyPart, keyLayout, KEY_Z, setLamp, mxOk, mxRes, tinyText, tinyW, type HousingSpec, type Tone, type LampCol, type SlotState, type KeyState, type Rect } from './machine';
 import { bitText, bitMeasure, bitReady } from './bitfont';
 import { uiSfx, type UiSfx } from './sound';
 import { Counter } from './juice';
 import { settings } from '../../settings';
 
 // ------------------------------------------------------------------ the frame hook
+/** the device px per CSS px an element's housing is drawn at: 1 (art size) unless a screen raised mxRes (setMxRes);
+ *  then the element's effective zoom x the device ratio, so a zoomed UI is drawn at its size, not stretched */
+function resOf(el: Element | null): number {
+  const k = mxRes(); if (k === 1) return 1;
+  const z = (el as unknown as { currentCSSZoom?: number } | null)?.currentCSSZoom;
+  return typeof z === 'number' && z > 0 ? Math.max(1, Math.min(4, (devicePixelRatio || 1) * z)) : k;
+}
 const HCACHE = new Map<string, HTMLCanvasElement>();
 export interface Frame { cv: HTMLCanvasElement; repaint(): void; dispose(): void; lamp(i: number, on: boolean): void; readonly size: { w: number; h: number } }
 /** hang a 3D housing behind `el`; spec(w, h) gives the housing for the element's current size */
@@ -31,15 +38,16 @@ export function frame(el: HTMLElement, spec: (w: number, h: number) => HousingSp
   const draw = () => {
     if (!built) return;
     const { w, h, s } = built, lamps = (s.lamps ?? []).map((l, i) => ({ ...l, on: lampOn[i] ?? l.on }));
-    const W2 = w + pad * 2, H2 = h + pad * 2;
+    // drawn at the scale it is shown when a screen asks for it (mxRes > 1: the element's own zoom x device ratio)
+    const k = resOf(el), W2 = Math.round((w + pad * 2) * k), H2 = Math.round((h + pad * 2) * k);
     if (cv.width !== W2 || cv.height !== H2) { cv.width = W2; cv.height = H2; }
     const c = cv.getContext('2d')!; c.clearRect(0, 0, W2, H2);
     // housings of the same size and spec are rendered once (tooltips, repeated cards)
-    const key = `${w}x${h}|${pad}|` + JSON.stringify({ ...s, lamps });
+    const key = `${w}x${h}|${pad}|${k}|` + JSON.stringify({ ...s, lamps });
     const hit = HCACHE.get(key);
     if (hit) { c.drawImage(hit, 0, 0); return; }
     const H = housing({ ...s, lamps });
-    shoot(H.root, w, h, pad, c, 0, 0, { shadow: [3, 4], shadowA: 0.5 });
+    shoot(H.root, w, h, pad, c, 0, 0, { shadow: [3, 4], shadowA: 0.5, res: k });
     disposeTree(H.root);
     const cp = document.createElement('canvas'); cp.width = W2; cp.height = H2; cp.getContext('2d')!.drawImage(cv, 0, 0);
     HCACHE.set(key, cp); if (HCACHE.size > 60) HCACHE.delete(HCACHE.keys().next().value as string);
@@ -237,7 +245,8 @@ export function slot(S = 52, o: { n?: string; tone?: Tone; onClick?: (e: MouseEv
   installPanelCSS();
   const el = document.createElement('button'); el.type = 'button'; el.className = 'kslot'; el.style.width = el.style.height = S + 'px';
   if (o.title) el.setAttribute('aria-label', o.title);
-  const cv = document.createElement('canvas'); cv.className = 'kslot-cv'; cv.width = cv.height = S + SPAD * 2; cv.style.left = cv.style.top = -SPAD + 'px'; cv.style.width = cv.style.height = S + SPAD * 2 + 'px';
+  const k = mxRes(), FS = Math.round((S + SPAD * 2) * k);
+  const cv = document.createElement('canvas'); cv.className = 'kslot-cv'; cv.width = cv.height = FS; cv.style.left = cv.style.top = -SPAD + 'px'; cv.style.width = cv.style.height = S + SPAD * 2 + 'px';
   const icon = document.createElement('div'); icon.className = 'kslot-ic';
   const lip = Math.max(5, Math.round(S * 0.12)); icon.style.inset = `${lip}px`;
   const cnt = document.createElement('span'); cnt.className = 'kslot-n k7-t16';
@@ -245,8 +254,8 @@ export function slot(S = 52, o: { n?: string; tone?: Tone; onClick?: (e: MouseEv
   let st: SlotState = 0, n = o.n ?? '';
   const draw = () => {
     const sh = slotSheet(S, o.tone ?? 'gun'), c = cv.getContext('2d')!; c.clearRect(0, 0, cv.width, cv.height);
-    if (sh) c.drawImage(sh, 0, st * (S + SPAD * 2), S + SPAD * 2, S + SPAD * 2, 0, 0, S + SPAD * 2, S + SPAD * 2);
-    if (n) tinyText(c, n, SPAD + 2 + Math.round((tinyW(n) + 6 - tinyW(n)) / 2), SPAD + 2 + 3, st === 3 ? '#1a1408' : '#e8c440', null);
+    if (sh) c.drawImage(sh, 0, st * FS, FS, FS, 0, 0, FS, FS);
+    if (n) { c.save(); c.scale(k, k); tinyText(c, n, SPAD + 2 + Math.round((tinyW(n) + 6 - tinyW(n)) / 2), SPAD + 2 + 3, st === 3 ? '#1a1408' : '#e8c440', null); c.restore(); }
     el.classList.toggle('picked', st === 3); el.classList.toggle('locked', st === 4); el.classList.toggle('hot', st === 2);
   };
   draw();
@@ -280,7 +289,8 @@ export function meter(label: string, frac: number, o: { w?: number; segs?: numbe
   const W = o.w ?? 150, H = 22, segs = o.segs ?? 12;
   const el = document.createElement('div'); el.className = 'kmeter';
   const lab = document.createElement('span'); lab.className = 'kmeter-l k7-t16'; lab.textContent = label;
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.className = 'kmeter-cv';
+  const mk = mxRes();
+  const cv = document.createElement('canvas'); cv.width = Math.round(W * mk); cv.height = Math.round(H * mk); cv.style.width = W + 'px'; cv.style.height = H + 'px'; cv.className = 'kmeter-cv';
   const num = document.createElement('span'); num.className = 'kmeter-v k7-t16';
   const counter = typeof o.value === 'number' ? new Counter(num, { size: 16 }) : null;
   if (counter) counter.set(o.value as number, true);
@@ -290,7 +300,7 @@ export function meter(label: string, frac: number, o: { w?: number; segs?: numbe
   const hx = (c: number) => '#' + c.toString(16).padStart(6, '0');
   let cur = -1;
   const paint = (f: number) => {
-    const c = cv.getContext('2d')!; c.clearRect(0, 0, W, H);
+    const c = cv.getContext('2d')!; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(mk, 0, 0, mk, 0, 0);
     // the well: a black recess, a lit lower lip, a dark upper lip (an inner bevel), glass glare
     c.fillStyle = '#060708'; c.fillRect(0, 0, W, H);
     c.fillStyle = '#2c3238'; c.fillRect(0, H - 1, W, 1); c.fillRect(W - 1, 0, 1, H);
@@ -315,7 +325,8 @@ export function pkey(label: string, fn: () => void, o: { w?: number; h?: number;
   const w = o.w ?? Math.max(70, bitMeasure(label) + 40 + (o.icon ? 26 : 0)), h = o.h ?? 34;
   const spec = { w, h, tone: o.tone ?? 'cream', lamp: o.lamp === undefined ? 'amber' as LampCol : o.lamp, hazard: o.hazard, seed: label.length * 7 };
   const b = document.createElement('button') as PKey; b.type = 'button'; b.className = 'kkey'; b.style.width = w + 'px'; b.style.height = h + 'px';
-  const cv = document.createElement('canvas'); cv.className = 'kkey-cv'; cv.width = w + KPAD * 2; cv.height = h + KPAD * 2; cv.style.left = cv.style.top = -KPAD + 'px';
+  const kr = mxRes(), KW = Math.round((w + KPAD * 2) * kr), KH = Math.round((h + KPAD * 2) * kr);
+  const cv = document.createElement('canvas'); cv.className = 'kkey-cv'; cv.width = KW; cv.height = KH; cv.style.left = cv.style.top = -KPAD + 'px'; cv.style.width = w + KPAD * 2 + 'px'; cv.style.height = h + KPAD * 2 + 'px';
   const L = keyLayout(spec);
   const leg = document.createElement('span'); leg.className = 'kkey-t k7-t16'; leg.textContent = label;
   leg.style.left = L.cap.x + 'px'; leg.style.width = L.cap.w + 'px'; leg.style.top = L.cap.y + 'px'; leg.style.height = L.cap.h + 'px';
@@ -326,7 +337,7 @@ export function pkey(label: string, fn: () => void, o: { w?: number; h?: number;
   const draw = () => {
     const s = st(), sh = sheet(`key|${w}|${h}|${spec.tone}|${spec.lamp}|${!!o.hazard}`, w, h, KPAD, 5, (f) => keyPart(spec, f as KeyState), { shadow: [2, 2], shadowA: 0.4 });
     const c = cv.getContext('2d')!; c.clearRect(0, 0, cv.width, cv.height);
-    if (sh) c.drawImage(sh, 0, s * (h + KPAD * 2), w + KPAD * 2, h + KPAD * 2, 0, 0, w + KPAD * 2, h + KPAD * 2);
+    if (sh) c.drawImage(sh, 0, s * KH, KW, KH, 0, 0, KW, KH);
     // the legend rides on the cap (the oblique camera slides a raised face up-left)
     const z = KEY_Z[s]; leg.style.transform = `translate(${Math.round(-0.22 * z)}px, ${Math.round(-0.36 * z)}px)`;
     b.classList.toggle('dis', dis);

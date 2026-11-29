@@ -21,6 +21,8 @@ export interface ShipLander {
   land(planetSeed: number, r: import('../../world/planet').PRegion): void;
   /** the region seeds on this world that already hold a settlement you have been to (a CONTINUE goes back down there) */
   homes?(): number[];
+  /** MENU v8: the landing site picked on the title's NEW EXPEDITION (the monitor selects it on that world) */
+  prefSite?(): { world: number; region: number } | null;
 }
 let lander: ShipLander | null = null;
 /** flow.ts registers it */
