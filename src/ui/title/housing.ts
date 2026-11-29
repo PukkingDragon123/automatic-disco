@@ -31,11 +31,17 @@ function build(w: number, h: number, o: TOpts): THREE.Group {
   if (ww > 10 && wh > 10) {
     at(new THREE.Mesh(rb(ww + 10, wh + 10, 6, 9), pbr({ tex: 'metal_machined', color: 0xd0d6dc, metal: 0.95, rough: 0.25, scale: 2 })), w / 2, head + wh / 2, 2.5);
     at(new THREE.Mesh(rb(ww, wh, 6, 6), pbr({ color: 0x040507, metal: 0, rough: 1, env: 0.05 })), w / 2, head + wh / 2, 3.2);
+    // screws at the lip's corners
+    const sc: THREE.BufferGeometry[] = [];
+    for (const [x, y] of [[w / 2 - ww / 2 - 1, head - 1], [w / 2 + ww / 2 + 1, head - 1], [w / 2 - ww / 2 - 1, head + wh + 1], [w / 2 + ww / 2 + 1, head + wh + 1]]) { const c = new THREE.CylinderGeometry(3, 3, 2, 12); c.rotateX(Math.PI / 2); c.translate(x, -y, 6); sc.push(c); }
+    g.add(new THREE.Mesh(mergeGeometries(sc), PBR.chrome()));
   }
   // the hood: the edge light and the lamps
   if (head >= 24) {
     at(new THREE.Mesh(rb(w - r * 2 - 20, 2.2, 2, 1), PBR.lamp(0xffa030, 1.6)), w / 2, head - 6, 1);
     if (o.lamps !== false && w > 200) for (const [k, c] of [[0, 0x4cff78], [1, 0xffb030]] as [number, number][]) at(new THREE.Mesh(new THREE.SphereGeometry(4.2, 14, 10), PBR.lamp(c, k === 0 ? 1.8 : 0.5)), w - r - 18 - k * 14, head / 2 - 2, 2);
+    // vent slots on the hood, right of the middle
+    if (w > 360) { const vs: THREE.BufferGeometry[] = []; const n = Math.min(10, Math.floor(w / 90)); for (let i = 0; i < n; i++) { const b = new THREE.BoxGeometry(3.2, Math.max(8, head - 22), 2); b.translate(w * 0.58 + i * 8, -(head / 2 - 3), 0.6); vs.push(b); } g.add(new THREE.Mesh(mergeGeometries(vs), pbr({ color: 0x050607, metal: 0.2, rough: 0.9, env: 0.1 }))); }
     // the nameplate
     if (o.title) { const pw = Math.min(w * 0.6, o.title.length * 12 + 36); at(new THREE.Mesh(rb(pw, 24, 4, 3), PBR.brass(1)), r + 14 + pw / 2, head / 2 - 2, 1.5); }
   }
