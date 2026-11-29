@@ -6,3 +6,4 @@ scripts/out
 dist-artifact
 /shots/
 /*.png
+/release/

@@ -1,0 +1,41 @@
+# ODDWORLD desktop packaging (electron-builder). npm run desktop:win -> release/ODDWORLD-<version>-win-x64.zip
+# (a portable build: unzip, run ODDWORLD.exe). npm run desktop:win:installer -> an NSIS setup .exe (on Linux this
+# needs wine; on Windows it does not). Saves are not in the app folder: %APPDATA%\ODDWORLD (Local Storage).
+appId: com.oddworld.game
+productName: ODDWORLD
+copyright: Copyright (c) 2026 ODDWORLD
+directories:
+  output: release
+  buildResources: electron/build
+# the game is fully bundled by Vite into dist/; no node_modules ship (three is inside the bundle)
+files:
+  - package.json
+  - electron/main.cjs
+  - electron/preload.cjs
+  - electron/build/icon.png
+  - electron/build/icon.ico
+  - dist/**/*
+  - "!node_modules/**/*"
+asar: true
+compression: normal
+electronLanguages: [en-US]
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+win:
+  icon: electron/build/icon.ico
+  target:
+    - target: zip
+      arch: [x64]
+  # the .exe's icon and version resources are written with resedit (pure JS): no wine needed on Linux
+  signAndEditExecutable: true
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: ODDWORLD
+  deleteAppDataOnUninstall: false
+linux:
+  icon: electron/build/icon.png
+  target: [dir]
+  category: Game

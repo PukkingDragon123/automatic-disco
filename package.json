@@ -1,21 +1,31 @@
 {
   "name": "oddworld",
+  "productName": "ODDWORLD",
   "version": "0.1.0",
   "private": true,
   "description": "ODDWORLD: a speculative-evolution roguelike RTS. You are the Veyr, a living asteroid that eats life and becomes a planet.",
+  "author": "ODDWORLD",
+  "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p ."
+    "typecheck": "tsc --noEmit -p .",
+    "desktop:dev": "node electron/dev.mjs",
+    "desktop:build": "vite build && electron-builder --config electron/electron-builder.yml --dir",
+    "desktop:win": "vite build && electron-builder --config electron/electron-builder.yml --win zip --x64",
+    "desktop:win:installer": "vite build && electron-builder --config electron/electron-builder.yml --win nsis --x64",
+    "desktop:icon": "electron electron/icon/make-icon.cjs"
   },
   "dependencies": {
     "three": "0.186.1"
   },
   "devDependencies": {
-    "@types/three": "0.186.0",
     "@types/node": "22.20.5",
+    "@types/three": "0.186.0",
+    "electron": "43.4.1",
+    "electron-builder": "26.15.7",
     "typescript": "5.9.3",
     "vite": "8.3.4"
   }

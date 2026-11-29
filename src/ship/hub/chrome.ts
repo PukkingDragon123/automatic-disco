@@ -11,6 +11,7 @@ import { settingsStamps, type Stamp } from './settings';
 import { csfx } from '../../ui/cineAudio';
 import { ui } from '../../ui/kit';
 import { plate, railURL, buttonURL, toggleURL, lampURL, dialURL, ROOM_PLATE, K, type PlateKind } from './plates';
+import { desktop, quitGame } from '../../desktop';
 
 export interface RoomAction { id: string; label: string; key?: string; run: () => void; disabled?: () => string | false; primary?: boolean; hint?: string }
 
@@ -127,6 +128,7 @@ export class HubChrome {
     if (o.hasSave) this.titleKeys.push({ id: 'continue', label: 'CONTINUE', key: 'C', run: () => (this.hub.opts.onContinue ? this.hub.opts.onContinue() : this.hub.board()) });
     this.titleKeys.push({ id: 'new', label: 'NEW MISSION', key: 'N', run: () => (this.hub.opts.onNew ? this.hub.opts.onNew() : this.hub.board()) });
     this.titleKeys.push({ id: 'settings', label: 'SETTINGS', key: 'O', run: () => this.openSettings() });
+    if (desktop) this.titleKeys.push({ id: 'quit', label: 'QUIT', run: () => quitGame() }); // the desktop build only
     const row = div('row', this.titleEl);
     this.titleKeys.forEach((k, i) => this.stamp(row, { label: k.label, key: k.key, run: k.run, hot: i === 0 }, i, 'enamelBone'));
     this.cardEl = div('card pe', this.root);
