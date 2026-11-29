@@ -54,13 +54,15 @@ export class TitleBackdrop {
     this.ship.rotation.set(0.05, -0.62, -0.06);
     this.scene.add(this.ship);
     // light: the sun (warm key with shadows) from behind the limb, a cool rim, the planet's blue bounce from below
-    this.key = new THREE.DirectionalLight(0xfff0dc, 3.1);
-    this.key.castShadow = true; this.key.shadow.mapSize.set(2048, 2048); this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.04;
-    const sc = this.key.shadow.camera as THREE.OrthographicCamera; sc.left = -44; sc.right = 44; sc.top = 44; sc.bottom = -44; sc.near = 1; sc.far = 200;
-    this.rim = new THREE.DirectionalLight(0x9ac0ff, 0.9);
-    this.hemi = new THREE.HemisphereLight(0x22304a, 0x3a6a9a, 0.9);
+    // the ship agent's title rig (V7.md SHIP EXTERIOR v8, extTest.ts RIG): a hard key raking her flank from the upper
+    // right and a little behind, a thin sky fill, a cool rim, the world's faint planetshine; her night side falls dark
+    this.key = new THREE.DirectionalLight(0xfff0dc, 4.6);
+    this.key.castShadow = true; const sm = settings.quality === 'high' ? 4096 : 2048; this.key.shadow.mapSize.set(sm, sm); this.key.shadow.bias = -0.0004; this.key.shadow.normalBias = 0.04;
+    const sc = this.key.shadow.camera as THREE.OrthographicCamera; sc.left = -42; sc.right = 42; sc.top = 42; sc.bottom = -42; sc.near = 1; sc.far = 200;
+    this.rim = new THREE.DirectionalLight(0x9ac0ff, 1.4);
+    this.hemi = new THREE.HemisphereLight(0x22304a, 0x3a6a9a, 0.06);
     // planetshine: the day side's light thrown back up onto her keel and near flank
-    this.fill = new THREE.DirectionalLight(0x9cc4ff, 1.1);
+    this.fill = new THREE.DirectionalLight(0x9cc4ff, 0.3);
     this.scene.add(this.key, this.key.target, this.rim, this.fill, this.hemi);
     // the world below and the sky
     this.world = makePlanet(planetSeed);
@@ -82,7 +84,7 @@ export class TitleBackdrop {
   }
 
   /** the composition's numbers (QA: __title.bd.tune({...}) then layout) */
-  T = { dist: 86, camDir: [0.74, -0.15, 0.64] as [number, number, number], shift: 0.28, lift: 0.06, shipYaw: 0.0, PR: 3300, D: 6000, pa: 0.68, pb: -0.32, prot: [0.4, 2.2, 0.15] as [number, number, number], sr: 0.3, su: 0.04, sf: 0.95, kr: 0.8, ku: 0.85, kf: 0.45 };
+  T = { dist: 76, camDir: [0.7, -0.2, 0.69] as [number, number, number], shift: 0.24, lift: 0.04, shipYaw: 0.0, PR: 3300, D: 6000, pa: 0.68, pb: -0.32, prot: [0.4, 2.2, 0.15] as [number, number, number], sr: 0.3, su: 0.04, sf: 0.95, kr: 0.85, ku: 0.7, kf: -0.35 };
   tune(o: Partial<TitleBackdrop['T']>) { Object.assign(this.T, o); this.layout(this.cam.aspect); }
   /** compose the shot for the screen's shape: the ship right of centre, the limb across the bottom, the sun on it */
   layout(aspect: number) {
