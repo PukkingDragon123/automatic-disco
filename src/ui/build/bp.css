@@ -202,15 +202,15 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 /* ---------------------------------------------------------------- the BUILD CATALOGUE (catalog.ts): a kit housing */
 .bk { position: fixed; left: 16px; bottom: 14px; width: 1308px; height: 378px; z-index: 806; visibility: hidden; transform: translateY(calc(100% + 40px)); }
 .bk.on { visibility: visible; transform: none; transition: transform .55s cubic-bezier(.2,.9,.3,1.12); }
-.bk.out { visibility: visible; transform: translateY(calc(100% + 40px)); transition: transform .3s cubic-bezier(.55,0,.85,.35), visibility 0s .3s; }
-.bk > .kp-body { display: grid; grid-template-columns: 192px 1fr; gap: 10px; height: 100%; }
+.bk.out { visibility: hidden; transform: translateY(calc(100% + 40px)); transition: transform .3s cubic-bezier(.55,0,.85,.35), visibility 0s .3s; } /* HUD v8: hidden once it has slid out (it stayed visible off screen) */
+.bk > .kp-body { display: grid; grid-template-columns: 204px 1fr; gap: 10px; height: 100%; }
 .bk-tabs { display: flex; flex-direction: column; gap: 2px; }
-.bk-tab .kkey-t { justify-content: space-between !important; padding: 0 8px 0 10px; box-sizing: border-box; }
+.bk-tab .kkey-t { justify-content: space-between !important; padding: 0 6px 0 8px; box-sizing: border-box; }
 .bk-tab .bk-tab-n { font-weight: normal; color: #6a4a18; }
 .bk-tab.dead .kkey-t.k7-t16 { color: #6e6450; }
 .bk-main { display: flex; flex-direction: column; min-width: 0; }
 .bk-bar { display: flex; align-items: center; gap: 6px; height: 36px; flex: none; }
-.bk-q { display: flex; align-items: center; gap: 6px; width: 300px; height: 30px; padding: 0 9px; box-sizing: border-box; flex: none; cursor: text; }
+.bk-q { display: flex; align-items: center; gap: 6px; width: 240px; height: 30px; padding: 0 9px; box-sizing: border-box; flex: none; cursor: text; }
 .bk-q img { width: 24px; height: 24px; image-rendering: pixelated; opacity: .8; flex: none; }
 .bk-q input { flex: 1; min-width: 0; background: none; border: 0; outline: none; padding: 0; color: #f2ecd4; caret-color: #f2c862; }
 .bk-q input::placeholder { color: #9aa294; opacity: 1; }
@@ -273,7 +273,7 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 /* ---------------------------------------------------------------- the BUILDING DATA card (detail.ts) */
 .bd { position: fixed; right: 16px; top: 156px; bottom: 14px; width: 452px; z-index: 806; visibility: hidden; transform: translateX(calc(100% + 40px)); }
 .bd.on { visibility: visible; transform: none; transition: transform .55s .08s cubic-bezier(.2,.9,.3,1.1); }
-.bd.out { visibility: visible; transform: translateX(calc(100% + 40px)); transition: transform .3s cubic-bezier(.55,0,.85,.35), visibility 0s .3s; }
+.bd.out { visibility: hidden; transform: translateX(calc(100% + 40px)); transition: transform .3s cubic-bezier(.55,0,.85,.35), visibility 0s .3s; }
 .bd > .kp-body { height: 100%; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; scrollbar-color: #c89838 #0a0c0e; padding-right: 4px; box-sizing: border-box; }
 .bd.flip .bd-top, .bd.flip .bd-body { animation: bd-flip .28s cubic-bezier(.2,.9,.3,1.2) both; }
 .bd.flip .bd-pic { animation: bd-pic .34s cubic-bezier(.2,1.5,.4,1) both; }
@@ -313,7 +313,7 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 /* ---------------------------------------------------------------- the VIEW switch */
 .bv { position: fixed; left: 50%; top: 18px; width: 520px; height: 126px; margin-left: -260px; z-index: 807; visibility: hidden; transform: translateY(-170px); }
 .bv.on { visibility: visible; transform: none; transition: transform .5s .12s cubic-bezier(.2,.9,.3,1.25); }
-.bv.out { visibility: visible; transform: translateY(-170px); transition: transform .28s cubic-bezier(.55,0,.85,.35), visibility 0s .28s; }
+.bv.out { visibility: hidden; transform: translateY(-170px); transition: transform .28s cubic-bezier(.55,0,.85,.35), visibility 0s .28s; }
 .bv-keys { display: flex; gap: 8px; justify-content: center; }
 .bv-t.k7-t16 { text-align: center; margin-top: 8px; color: #ddd8c2; }
 
@@ -341,8 +341,8 @@ body.bp-view-normal .bp-card .bc-facts, body.bp-view-normal .bp-card .bc-keys { 
 @media (max-width: 1439px) {
   .bd { width: 384px; }
   .bk { width: calc(100vw - 32px - 384px - 12px); }
-  .bk > .kp-body { grid-template-columns: 168px 1fr; }
-  .bk-q { width: 150px; }
+  .bk > .kp-body { grid-template-columns: 184px 1fr; }
+  .bk-q { width: 140px; }
   .bk-sort { display: none; }
   .bk-sortc { display: block; }
   .bk-lbl { display: none; }

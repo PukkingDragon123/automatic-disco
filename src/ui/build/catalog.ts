@@ -233,7 +233,7 @@ export class BuildCatalog {
     const tabs = body.querySelector('.bk-tabs')!;
     // HUD v8: the tabs fit their column on narrow screens (they were 192 px in a 150 px column) and stay inside the
     // catalogue's height on short ones
-    const TW = innerWidth < 1440 ? 168 : 192, TH = innerHeight < 880 ? 25 : 26;
+    const TW = innerWidth < 1440 ? 184 : 204, TH = innerHeight < 880 ? 25 : 26;
     for (const c of BUILD_CATS) {
       const k = pkey(c.name.toUpperCase(), () => this.setCat(c.k), { w: TW, h: TH, tone: 'steel', lamp: 'green', sound: 'tab' });
       const n = document.createElement('b'); n.className = 'bk-tab-n'; k.querySelector('.kkey-t')!.appendChild(n);
