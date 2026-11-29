@@ -69,7 +69,7 @@ function ffHook(engine: Engine) {
 }
 export async function testMenu(engine: Engine) {
   ffHook(engine);
-  const { MenuScreen, AscendScreen } = await import('./menu');
+  const { AscendScreen } = await import('./menu');
   (await import('./kit')).setupUI();
   if (new URLSearchParams(location.search).has('ascend')) {
     const { makePlanet } = await import('../world/planet');
@@ -78,9 +78,8 @@ export async function testMenu(engine: Engine) {
     engine.start();
     return;
   }
-  engine.setScreen(new MenuScreen({
-    hasSave: true, archive: [{ seed: 4242, name: 'Kessel Prime', date: '2026-11-01', species: 14, genes: ['legs4', 'jaws'], regions: 6 }, { seed: 77, name: 'Ottoline', date: '2026-11-05', species: 9, genes: [], regions: 5 }],
-    onNew: (s) => console.log('onNew', s), onContinue: () => console.log('onContinue'), onLaunch: (e) => console.log('onLaunch', e.name), onMirror: (back) => { console.log('onMirror'); setTimeout(back, 500); },
-  }));
+  // MENU v8: the title (src/ui/title) needs the flow
+  const { Flow } = await import('../flow');
+  new Flow(engine, null as never).title();
   engine.start();
 }

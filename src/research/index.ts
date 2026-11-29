@@ -90,6 +90,8 @@ export function installProgression(game: Game) {
   const P = new URLSearchParams(location.search);
   // harder planets press harder: danger 1..3 sets tighter quotas and more frequent events
   if (G.opts?.danger) director.difficulty = mission.difficulty = Math.max(0.8, Math.min(1.4, 0.8 + 0.2 * Number(G.opts.danger)));
+  // MENU v8: the expedition's difficulty preset (run.flags.difficulty, x100) scales the region's own pressure
+  { const dk = Number((G as { run?: { flags?: Record<string, number> } }).run?.flags?.['difficulty'] ?? 100) / 100; if (dk > 0 && Math.abs(dk - 1) > 0.01) director.difficulty = mission.difficulty = Math.max(0.5, Math.min(2.2, director.difficulty * dk)); }
   if (P.has('difficulty')) director.difficulty = mission.difficulty = Math.max(0.6, Math.min(1.6, Number(P.get('difficulty')) || 1));
 
   // ---------------------------------------------------------------- learning by doing

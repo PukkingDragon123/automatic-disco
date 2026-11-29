@@ -11,8 +11,7 @@ import { PlanetScreen } from './ui/planetScreen';
 import { DeployScreen } from './ui/deploy';
 import { GameDescent, bonusFor } from './game/descent';
 import type { Region } from './world/region';
-import { MenuScreen, AscendScreen, type ArchiveEntry } from './ui/menu';
-import { BabyEditor } from './ui/babyEditor';
+import { AscendScreen, type ArchiveEntry } from './ui/menu';
 import { loadLook } from './game/babyLook';
 import { makePlanet, owned, type Planet, type PRegion, type RState } from './world/planet';
 import { Run, type PlantPrefab } from './game/run';
@@ -63,16 +62,9 @@ export class Flow {
 
   /** MENU v8: the title screen (src/ui/title): NEW EXPEDITION, CONTINUE, LOAD, SETTINGS, CODEX, QUIT */
   title(o: { quick?: boolean } = {}) { this.game = null; void import('./ui/title/index').then((m) => m.openTitle(this, o)); }
-  /** the ship hub (src/ship/hub): the cutaway with every room's function */
-  menu() {
-    const save = read<Save | null>(SK, null);
-    const hub = makeHub(this, {
-      hasSave: !!save,
-      onNew: () => { this.startRun(Math.floor(Math.random() * 1e9)); hub.isNewGame = true; hub.board(); },
-      onContinue: () => { if (this.loadSave()) hub.board(); },
-    });
-    this.engine.setScreen(hub);
-  }
+  /** the ship hub (src/ship/hub): the cutaway with every room's function ("BACK TO THE SHIP"); backing out of the
+   *  ship to its exterior brings the title back (MENU v8: src/ui/title) */
+  menu() { void import('./ui/title/title').then((m) => m.boardShip(this, { inside: true })); }
   /** the SHIP AI LINK: from the planet the hub goes over the paused game (BACK DOWN pops it) */
   openShipHub(fromPlanet = false) {
     if (!fromPlanet || !this.game) { this.menu(); return; }
@@ -110,16 +102,6 @@ export class Flow {
     for (const d of s.run.designs) run.reg.add(d, 'veyr', null, 'design', 0);
     this.run = run; this.landings = s.landings;
     return true;
-  }
-  /** the old void menu (kept for ?test=menu) */
-  oldMenu() {
-    const save = read<Save | null>(SK, null);
-    this.engine.setScreen(new MenuScreen({
-      hasSave: !!save, archive: read<ArchiveEntry[]>(AK, []),
-      onNew: (s) => this.newWorld(s, []), onContinue: () => this.resume(),
-      onLaunch: (e) => { const g = [...e.genes].sort(() => Math.random() - 0.5).slice(0, 3); this.newWorld(Math.floor(Math.random() * 1e6), g); },
-      onMirror: (back) => this.engine.push(new BabyEditor(loadLook(), () => { this.engine.pop(); back(); })),
-    }));
   }
   newWorld(seed: number, inherit: string[]) {
     this.planet = makePlanet(seed); this.run = new Run(seed); this.landings = 0; this.inherit = inherit;
@@ -229,7 +211,7 @@ export class Flow {
     r.state = 'lost'; g.paused = true; sfx('crack', 2, 1);
     if (!owned(p)) {
       write(SK, null);
-      this.result('SETTLEMENT LOST', `${r.name} failed and nothing else on this world holds. The mission is over.`, this.stats(g), 'BACK TO THE TITLE', () => { this.game = null; this.menu(); }, 'red');
+      this.result('SETTLEMENT LOST', `${r.name} failed and nothing else on this world holds. The mission is over.`, this.stats(g), 'BACK TO THE TITLE', () => { this.game = null; this.title(); }, 'red');
     } else {
       this.run!.helix = g.veyr.res.helix; this.persist();
       this.result('SETTLEMENT LOST', `${r.name} failed. Your other settlements still hold.`, this.stats(g), 'BACK TO THE SHIP', () => { this.game = null; this.menu(); }, 'red');
@@ -242,12 +224,12 @@ export class Flow {
       const a = read<ArchiveEntry[]>(AK, []);
       a.push({ seed: p.seed, name: p.name, date: new Date().toISOString().slice(0, 10), species: run.reg.list.length, genes: [...run.genes.keys()], regions: owned(p) });
       write(AK, a); write(SK, null);
-      this.menu();
+      this.title();
     }));
   }
   /** Esc on the planet: the v7 pause panel (src/ui/hud7/pause.ts: RESUME, SAVE, SHIP LINK, QUIT TO TITLE) */
   private pause(g: Game, r: PRegion) {
-    void import('./ui/hud7/pause').then((m) => m.openPause(g, { region: r.name, save: () => { this.run!.helix = g.veyr.res.helix; g.colony?.save?.(); this.persist(); }, quit: () => { this.game = null; this.menu(); } }));
+    void import('./ui/hud7/pause').then((m) => m.openPause(g, { region: r.name, save: () => { this.run!.helix = g.veyr.res.helix; g.colony?.save?.(); this.persist(); }, quit: () => { this.game = null; this.title(); } }));
   }
 
 }

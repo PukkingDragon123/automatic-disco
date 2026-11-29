@@ -5,7 +5,7 @@
 // and the window mode outside the desktop build (the browser's fullscreen; the desktop build has its own API).
 import type { Flow } from '../../flow';
 import { settings, onSettings } from '../../settings';
-import { desktop, type DisplayMode } from '../../desktop';
+import { desktop, DISPLAY_MODES, type DisplayMode } from '../../desktop';
 
 let installed = false;
 let lastSave = Date.now();
@@ -42,7 +42,7 @@ export function installServices(flow: Flow) {
 
 // ------------------------------------------------------------------ the window mode
 export function displayModes(): [DisplayMode, string][] {
-  return desktop ? [['windowed', 'WINDOW'], ['borderless', 'BORDERLESS'], ['fullscreen', 'FULLSCREEN']] : [['windowed', 'WINDOW'], ['fullscreen', 'FULLSCREEN']];
+  return desktop ? DISPLAY_MODES : DISPLAY_MODES.filter(([m]) => m !== 'borderless');
 }
 export function displayMode(): DisplayMode {
   if (desktop) return desktop.getDisplayMode();

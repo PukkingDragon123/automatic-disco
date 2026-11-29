@@ -56,7 +56,9 @@ export class Factions {
     this.test = !!o.test;
     const danger = (g.opts as any).danger ?? 2;
     this.plan = o.plan ?? planFactions(g.opts.seed, danger, g.region.N);
-    this.diff = o.diff ?? 0.85 + danger * 0.1;
+    // MENU v8: the expedition's difficulty preset (run.flags.difficulty, x100) scales the blocs' output and raids
+    const dk = Number((g as unknown as { run?: { flags?: Record<string, number> } }).run?.flags?.['difficulty'] ?? 100) / 100;
+    this.diff = o.diff ?? (0.85 + danger * 0.1) * (dk > 0 ? dk : 1);
     this.grace = g.opts.story !== false ? 60 : 0;
     this.shells = new Shells(this); this.boom = new Boom(this); this.radio = new Radio(g);
     for (const s of this.plan) {

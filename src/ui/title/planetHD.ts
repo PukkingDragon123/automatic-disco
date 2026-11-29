@@ -95,7 +95,7 @@ void main() {
 }`;
 
 interface Baked { alb: THREE.Texture; data: THREE.Texture; cloud: THREE.Texture; rts: THREE.WebGLRenderTarget[] }
-const bakes = new Map<string, Baked>();
+const bakesBy = new WeakMap<THREE.WebGLRenderer, Map<string, Baked>>();
 
 function uniformsOf(p: Planet) {
   const pal = PALETTES.find((x) => x.key === p.palKey) ?? PALETTES[0];
@@ -121,7 +121,8 @@ function uniformsOf(p: Planet) {
 
 /** bake (once per world and size) the albedo, data and cloud maps on the given renderer */
 export function bakePlanet(renderer: THREE.WebGLRenderer, p: Planet, W = 2048): Baked {
-  const key = p.seed + '|' + W + '|' + (renderer as unknown as { id?: number }).id;
+  let bakes = bakesBy.get(renderer); if (!bakes) { bakes = new Map(); bakesBy.set(renderer, bakes); }
+  const key = p.seed + '|' + W;
   const hit = bakes.get(key); if (hit) return hit;
   const H = W / 2;
   const u = uniformsOf(p);
@@ -201,7 +202,7 @@ void main() {
   vec3 haze = mix(uAir, vec3(1.0, 0.5, 0.25), term * 0.8) * smoothstep(-0.35, 0.3, ndlS);
   col = mix(col, haze * 0.9, fres * 0.75);
   gl_FragColor = vec4(col * uExpo, 1.0);
-  ${gb ? 'gNormal = vec4(Ns * 0.5 + 0.5, 0.0);' : ''}
+  ${gb ? 'gNormal = vec4(Ns * 0.5 + 0.5, 0.0);' : 'gl_FragColor = linearToOutputTexel(gl_FragColor);'}
 }`;
 const CLOUD_F = (gb: boolean) => /* glsl */`
 ${gb ? GN_DECL : ''}
@@ -220,7 +221,7 @@ void main() {
   float lit = smoothstep(-0.12, 0.35, ndl);
   vec3 col = mix(vec3(0.92, 0.94, 1.0), vec3(1.0, 0.58, 0.36), term * 0.85) * uSunCol * lit * (0.75 + c.g * 0.4) * 1.25 + uAir * 0.02;
   gl_FragColor = vec4(col * uExpo, a * 0.92);
-  ${gb ? 'gNormal = vec4(0.0);' : ''}
+  ${gb ? 'gNormal = vec4(0.0);' : 'gl_FragColor = linearToOutputTexel(gl_FragColor);'}
 }`;
 const ATMO_V = /* glsl */`
 varying vec3 vWp; varying vec3 vC; varying float vR;
@@ -247,7 +248,7 @@ void main() {
   float fwd = pow(max(0.0, dot(V, uSun)), 8.0);
   vec3 col = uAir * (day * 1.4 + 0.04) + vec3(1.0, 0.48, 0.2) * term * 1.3 + uSunCol * fwd * dens * 3.0;
   gl_FragColor = vec4(col * dens * uExpo, 1.0);
-  ${gb ? 'gNormal = vec4(0.0);' : ''}
+  ${gb ? 'gNormal = vec4(0.0);' : 'gl_FragColor = linearToOutputTexel(gl_FragColor);'}
 }`;
 
 export interface PlanetHD {

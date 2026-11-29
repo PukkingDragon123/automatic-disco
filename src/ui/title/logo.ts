@@ -20,8 +20,9 @@ function wordMask(word: string, track = 1): { w: number; h: number; a: Uint8Arra
   let x0 = W, x1 = 0, y0 = H, y1 = 0;
   for (let y = 0; y < H; y++) for (let xx = 0; xx < W; xx++) if (a[y * W + xx]) { x0 = Math.min(x0, xx); x1 = Math.max(x1, xx); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   if (x1 < x0) return { w: 1, h: 1, a: new Uint8Array(1) };
-  const w = x1 - x0 + 1, h = y1 - y0 + 1, out = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) out[y * w + xx] = a[(y + y0) * W + xx + x0];
+  // a display weight: each glyph pixel doubled one to the right (the counters stay open), cropped to the ink
+  const w = x1 - x0 + 2, h = y1 - y0 + 1, out = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let xx = 0; xx < w; xx++) { const X = xx + x0; out[y * w + xx] = (X < W && a[(y + y0) * W + X]) || (X - 1 >= 0 && a[(y + y0) * W + X - 1]) ? 1 : 0; }
   return { w, h, a: out };
 }
 /** exact-ish Euclidean distance inside a mask (two-pass 3-4 chamfer, in px) */
@@ -45,7 +46,7 @@ export interface Wordmark { cv: HTMLCanvasElement; mask: string; cssW: number; c
 export function paintWordmark(word = 'ODDWORLD', u = 6, dpr = Math.max(1, Math.min(3, devicePixelRatio || 1))): Wordmark {
   const M = wordMask(word, 1);
   const S = u * dpr;                              // device px per art px
-  const ext = Math.round(1.6 * S), pad = Math.round(2.2 * S);
+  const ext = Math.round(1.25 * S), pad = Math.round(2.2 * S);
   const W = Math.ceil(M.w * S + pad * 2 + ext), H = Math.ceil(M.h * S + pad * 2 + ext);
   // the face mask at device resolution (the font's own pixels, hard edged)
   const F = new Uint8Array(W * H);
@@ -55,7 +56,7 @@ export function paintWordmark(word = 'ODDWORLD', u = 6, dpr = Math.max(1, Math.m
   }
   const D = insideDist(F, W, H);
   // the extruded side: the face swept down-right; its silhouette with the face for the outline and the shadow
-  const dx = 0.32, dy = 1;
+  const dx = 0.22, dy = 1;
   const E = new Uint8Array(W * H);
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     if (!F[y * W + x]) continue;
@@ -81,7 +82,7 @@ export function paintWordmark(word = 'ODDWORLD', u = 6, dpr = Math.max(1, Math.m
   const im = g.getImageData(0, 0, W, H), p = im.data;
   const faceTop = pad, faceH = M.h * S;
   const SKY0 = hexRGB(0xf4f6f4), SKY1 = hexRGB(0xaab6c0), HOR0 = hexRGB(0x3c4550), HOR1 = hexRGB(0x6e7882), GND1 = hexRGB(0xd8c4a0);
-  const bevel = S * 0.95, groove = S * 1.75;
+  const bevel = S * 0.62, groove = S * 1.5;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const i = y * W + x, o = i * 4;
     if (F[i]) {
