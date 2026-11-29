@@ -33,7 +33,8 @@ export function itemModel(id: string): THREE.Object3D | null {
   const M = iconMesher(id, f.icon?.n ?? 1, f.icon?.seed ?? 2, f.icon?.as);
   const g = new THREE.Group();
   for (const p of M.build()) g.add(new THREE.Mesh(p.geo, itemMat(p.mat)));
-  g.userData.iconPose = { yaw: f.icon?.yaw ?? 0.62, pitch: f.icon?.pitch ?? 0.5, fill: 0.84 };
+  // painted tiles are already light: a lower exposure keeps their colour (rock grey, not white)
+  g.userData.iconPose = { yaw: f.icon?.yaw ?? 0.62, pitch: f.icon?.pitch ?? 0.5, fill: 0.84, exposure: 0.8, env: 0.7, sat: 1.2 };
   return g;
 }
 export const ITEM_IDS = Object.keys(FORMS);
