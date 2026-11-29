@@ -17,19 +17,11 @@ export const TITLE_CSS = /* css */`
 .tt-wm { position: relative; margin-left: -14px; }
 .tt-mech { filter: drop-shadow(0 6px 10px rgba(0,0,0,.65)) drop-shadow(0 0 1px rgba(0,0,0,.9)); }
 .tt-wm-cv { display: block; }
-.tt-glint { position: absolute; left: 0; top: 0; pointer-events: none; mix-blend-mode: screen; -webkit-mask-repeat: no-repeat; mask-repeat: no-repeat;
-  background: linear-gradient(100deg, rgba(255,255,255,0) 42%, rgba(255,244,214,.75) 49%, rgba(255,255,255,.95) 50%, rgba(255,232,190,.6) 51.5%, rgba(255,255,255,0) 58%) no-repeat;
-  background-size: 260% 100%; background-position: 160% 0; animation: tt-glint 9s 2.2s infinite; }
-@keyframes tt-glint { 0% { background-position: 160% 0; } 16% { background-position: -60% 0; } 100% { background-position: -60% 0; } }
 .tt-subl { width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: -2px 0 0 18px; opacity: 0; transform: translateY(6px); transition: opacity .7s, transform .7s cubic-bezier(.2,.9,.3,1.2); }
 .tt-subl canvas { flex: 1 1 auto; min-width: 20px; }
 .tt.s-sub .tt-subl { opacity: 1; transform: none; }
 .tt-prog.k7-t16 { color: #f0b860; letter-spacing: 4px; white-space: nowrap; }
-.tt-shipl.k7-t16 { margin: 8px 0 0 12px; color: #9aa6a8; letter-spacing: 2px; opacity: 0; transition: opacity .8s .25s; }
-.tt-shipl b { color: #d8e0e0; font-weight: normal; }
-.tt.s-sub .tt-shipl { opacity: 1; }
 .tt.tt-open .tt-logo { transform: scale(.5); }
-.tt.tt-open .tt-shipl { opacity: 0; }
 
 /* ---- the nav */
 .tt-nav { position: absolute; left: 40px; top: 236px; width: 360px; transition: top .5s cubic-bezier(.2,.9,.25,1.05); }
@@ -75,20 +67,7 @@ export const TITLE_CSS = /* css */`
 .tt-shot-tag.k7-t16 { position: absolute; left: 8px; bottom: 6px; z-index: 1; color: #ffd890; }
 .tt-cname.k7-t16 { color: #fff0c8 !important; margin: 0 !important; }
 
-/* ---- the transmission card, the footer */
-.tt-news { position: absolute; right: 22px; bottom: 20px; width: 360px; opacity: 0; transform: translateY(14px); transition: opacity .6s .2s, transform .6s .2s cubic-bezier(.2,.9,.3,1.2); }
-.tt.s-foot .tt-news { opacity: 1; transform: none; }
-.tt.tt-open .tt-news, .tt.tt-leave .tt-news { opacity: 0; transform: translateY(14px); pointer-events: none; }
-.tt-newsp { cursor: pointer; }
-.tt-news-box { position: relative; height: 54px; overflow: hidden; }
-.tt-news-r { position: absolute; inset: 0; display: grid; grid-template-columns: 40px 1fr; gap: 6px; align-items: start; transition: transform .45s cubic-bezier(.2,.9,.3,1.1), opacity .35s; }
-.tt-news-r.in { animation: tt-nin .45s cubic-bezier(.2,.9,.3,1.1); }
-.tt-news-r.out { opacity: 0; transform: translateY(-18px); }
-@keyframes tt-nin { from { opacity: 0; transform: translateY(18px); } }
-.tt-news-pg.k7-t16 { color: #7f8a88; text-align: right; letter-spacing: 2px; margin-top: 2px; }
-.tt-news-k.k7-t16 { color: #9ad8c8; }
-.tt-news-k.new.k7-t16 { color: #ffd060; }
-.tt-news-r .kp-p { margin: 0 !important; }
+/* ---- the footer */
 .tt-foot { position: absolute; left: 50px; bottom: 18px; opacity: 0; transition: opacity .7s; pointer-events: none !important; }
 .tt.s-foot .tt-foot { opacity: 1; }
 .tt-ver.k7-t16 { color: #7f8a88; display: flex; align-items: center; gap: 8px; letter-spacing: 1px; }

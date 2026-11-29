@@ -7,7 +7,6 @@ import type { PanelCtx, TitlePanel, PadBtn } from './title';
 import { VERSION } from './title';
 import { panel, pkey, section, para, kv, keyHint } from '../kit/panel';
 import { uiSfx } from '../kit/sound';
-import { toon } from '../kit/model3d';
 import { portraitHD, stillHD, PlanetView } from './pview';
 import { ROSTER, CREW_IDS, type CrewId } from '../../ship/crew/roster';
 import { GUIDE_ID, GUIDE_DEF, registerGuide } from '../../social/guide';
@@ -180,7 +179,6 @@ export function codexPanel(ctx: PanelCtx): TitlePanel {
   let tab: 'codex' | 'credits' = 'codex';
   const show = (t: 'codex' | 'credits') => { tab = t; tCodex.setOn(t === 'codex'); tCred.setOn(t === 'credits'); views.forEach((v) => v.dispose()); views.length = 0; if (t === 'codex') showCodex(); else showCredits(); };
   show('codex');
-  void toon;
   return {
     el: P.el, side: 1,
     key(e) {
