@@ -8,6 +8,7 @@ import { Corner } from './corner';
 import { StorageWidget } from './storage';
 import { ToolWidget } from './toolWidget';
 import { MiniMap, MapScreen } from './map';
+import { SelPanel } from './select';
 import { onFrame } from '../kit/juice';
 import { installKitStyle } from '../kit/style';
 
@@ -32,7 +33,9 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
   const tool = want('tool') ? new ToolWidget(g) : null;
   const map = want('map') || !o.only ? new MapScreen(g) : null;
   const mini = (want('map') || !o.only) && map ? new MiniMap(g, (from) => map.open(true, from)) : null;
-  for (const x of [dock, corner, storage, tool, mini]) if (x) root.append(x.el);
+  // the settlement's own selection (pod works, arms, structures, creatures) in a kit panel; not on the QA stand-ins
+  const sel = !o.only && (game as G).colony !== undefined ? new SelPanel(g) : null;
+  for (const x of [dock, corner, storage, tool, mini, sel]) if (x) root.append(x.el);
   if (dock) { g.dock = dock; (window as unknown as { __dock: Dock }).__dock = dock; }
   if (map) g.map7 = map;
   let alive = true, lastPing = -1, qtN = 0, qtY = -1;
@@ -47,7 +50,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     const show = pinged && (!c || (c.ready !== false && !c.fail$?.on && c.ctl?.k !== 'cannon'));
     root.style.display = show ? '' : 'none';
     if (!show) return true;
-    corner?.update(dt); storage?.update(dt); tool?.update(dt);
+    corner?.update(dt); storage?.update(dt); tool?.update(dt); try { sel?.update(dt); } catch (e) { console.error('selection panel', e); }
     // the dock sits in the free span between the storage shelf and the tool turret (narrow screens)
     if (dock && storage && tool && (qtN < 3 || qtN % 10 === 5)) { const a = storage.el.getBoundingClientRect(), b = (tool.el.querySelector('.h7-stage') ?? tool.el).getBoundingClientRect(); if (a.width && b.width) dock.place(a.right, b.left); }
     document.body.classList.toggle('h7-short', innerHeight < 900);
@@ -63,7 +66,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     },
     ping() { lastPing = performance.now(); },
     setVisible(on: boolean) { root.style.visibility = on ? '' : 'hidden'; },
-    dispose() { alive = false; dock?.dispose(); root.remove(); map?.el.remove(); document.body.classList.remove('h7'); if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
+    dispose() { alive = false; dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); document.body.classList.remove('h7'); if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
   };
   g.hud7 = hud;
   return hud;
@@ -76,6 +79,7 @@ function injectHideCSS() {
   s.textContent = `
 .h7-root { position: fixed; inset: 0; z-index: 30; pointer-events: none; }
 .h7-root > * { pointer-events: none; }
+.h7-root > .h7-sel { pointer-events: auto; }
 body.h7 .hud .cx-top, body.h7 .hud .cx-wheel, body.h7 .hud .cx-map, body.h7 .crate-hud { display: none !important; }
 body.h7:not(.bp-on) .hb { display: none !important; }
 body.cine-on .h7-root, body.cine-on .h7-map, body.cine-on .h7-ars, body.cine-on .h7-bench { visibility: hidden !important; }

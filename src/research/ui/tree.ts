@@ -270,10 +270,10 @@ export class SkillTree {
           for (let i = 0; i < 5; i++) { const px = x + 52 + i * 11, on = i < r.have, need = i < r.need; c.fillStyle = '#08090c'; c.fillRect(px - 1, yy + 2, 9, 9); c.fillStyle = on ? '#ffc040' : need ? '#6a3a1a' : '#3a3a36'; c.fillRect(px, yy + 3, 7, 7); if (need && !on) { c.fillStyle = '#c84a3a'; c.fillRect(px + 2, yy + 5, 3, 3); } }
         });
       } else if (r.k === 'know') {
-        row(stepIcon(DATA_ICON[r.kind]), r.ok, (x, yy) => { const a = String(r.have), b = '/ ' + r.need; bitText(c, a, x, yy, { color: r.ok ? grn : red, outline: null }); bitText(c, b, x + bitMeasure(a) + 4, yy, { color: ink, outline: null }); bitText(c, `${String(r.kind).toUpperCase()} KNOWLEDGE`, x + bitMeasure(a + b) + 12, yy, { color: hex(P.ink[3]), outline: null }); });
+        row(stepIcon(DATA_ICON[r.kind]), r.ok, (x, yy) => { const a = String(r.have), b = '/ ' + r.need; bitText(c, a, x, yy, { color: r.ok ? grn : red, outline: null }); bitText(c, b, x + bitMeasure(a) + 4, yy, { color: ink, outline: null }); const lx = x + bitMeasure(a + b) + 12, room = W - 34 - lx, K = String(r.kind).toUpperCase(); const lab = [`${K} KNOWLEDGE`, `${K} KNOW.`, K].find((q) => bitMeasure(q) <= room); if (lab) bitText(c, lab, lx, yy, { color: hex(P.ink[3]), outline: null }); });
       } else if (r.k === 'item') {
         const im = itemImg(r.id); if (!im.complete) im.onload = () => this.paintCard(id);
-        row(im.complete ? im : null, r.ok, (x, yy) => { const a = String(r.have), b = '/ ' + r.need; bitText(c, a, x, yy, { color: r.ok ? grn : red, outline: null }); bitText(c, b, x + bitMeasure(a) + 4, yy, { color: ink, outline: null }); const nm = (ITEMS as Record<string, { name?: string }>)[r.id]?.name ?? r.id; bitText(c, nm.length > 18 ? nm.slice(0, 17) + '.' : nm, x + bitMeasure(a + b) + 12, yy, { color: hex(P.ink[3]), outline: null }); });
+        row(im.complete ? im : null, r.ok, (x, yy) => { const a = String(r.have), b = '/ ' + r.need; bitText(c, a, x, yy, { color: r.ok ? grn : red, outline: null }); bitText(c, b, x + bitMeasure(a) + 4, yy, { color: ink, outline: null }); let nm = (ITEMS as Record<string, { name?: string }>)[r.id]?.name ?? r.id; const lx = x + bitMeasure(a + b) + 12, room = W - 34 - lx; while (nm.length > 2 && bitMeasure(nm) > room) nm = nm.slice(0, -2) + '.'; if (bitMeasure(nm) <= room) bitText(c, nm, lx, yy, { color: hex(P.ink[3]), outline: null }); });
       }
     }
     // what it is in words: its state, then what learning it opens

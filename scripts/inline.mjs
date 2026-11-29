@@ -89,6 +89,17 @@ const raw=window.fetch.bind(window);
 window.fetch=(input,init)=>{const u=typeof input==='string'?input:input instanceof URL?input.href:input&&input.url;const b=key(u);return b?raw(b):raw(input,init);};
 for(const C of [HTMLImageElement,HTMLMediaElement,HTMLSourceElement]){const d=Object.getOwnPropertyDescriptor(C.prototype,'src');if(!d||!d.set)continue;
 Object.defineProperty(C.prototype,'src',{configurable:true,enumerable:d.enumerable,get(){return d.get.call(this)},set(v){const b=key(v);return d.set.call(this,b||v);}});}
+// markup and styles built as strings (innerHTML with <img src=...>, url(...) in a style) name the same public paths:
+// rewrite them before the parser sees them, so nothing is ever requested from a server that is not there
+const AS=/[^"'()\\s=]*(?:sfx|inv|models|icons|ui)\\/[^"'()\\s]+\\.(?:png|mp3|glb|jpg|webp)/g;
+const fix=(v)=>typeof v==='string'&&(v.indexOf('.png')>=0||v.indexOf('.mp3')>=0||v.indexOf('.glb')>=0||v.indexOf('.jpg')>=0||v.indexOf('.webp')>=0)?v.replace(AS,(m)=>key(m)||m):v;
+for(const [C,prop] of [[Element,'innerHTML'],[Element,'outerHTML']]){const d=Object.getOwnPropertyDescriptor(C.prototype,prop);if(!d||!d.set)continue;
+Object.defineProperty(C.prototype,prop,{configurable:true,enumerable:d.enumerable,get(){return d.get.call(this)},set(v){return d.set.call(this,fix(v));}});}
+{const ia=Element.prototype.insertAdjacentHTML;Element.prototype.insertAdjacentHTML=function(p,h){return ia.call(this,p,fix(h));};
+const sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(n,v){return sa.call(this,n,(n==='src'||n==='style'||n==='href'||n==='poster')?fix(v):v);};
+const sp=CSSStyleDeclaration.prototype.setProperty;CSSStyleDeclaration.prototype.setProperty=function(n,v,pr){return sp.call(this,n,fix(v),pr);};
+for(const prop of ['backgroundImage','background','cssText','borderImage','borderImageSource','listStyleImage','content','maskImage']){const d=Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype,prop);if(!d||!d.set)continue;
+Object.defineProperty(CSSStyleDeclaration.prototype,prop,{configurable:true,enumerable:d.enumerable,get(){return d.get.call(this)},set(v){return d.set.call(this,fix(v));}});}}
 window.__owAssets={files:PUB.size,embedded:H.files.length-PUB.size,hits};
 bar.remove();
 const s=document.createElement('script');s.type='module';s.textContent=code;document.body.append(s);
