@@ -273,7 +273,8 @@ function chute(m: MG, x: number, y: number, d: number) {
 function intake(m: MG, x: number, y: number, d: number) {
   const z = -d / 2 + 0.22;
   m.hopper([x, y, z], 0.34, 0.5, 0.3, L.GUN);
-  m.box([x, y + 0.16, z], [0.52, 0.03, 0.52], L.HAZARD, { sharp: true });
+  m.box([x, y + 0.16, z], [0.52, 0.03, 0.52], L.GUN, { sharp: true });
+  m.band([x, y + 0.178, z + 0.24], [0.5, 0.006, 0.04]);
   m.box([x, y - 0.17, z], [0.3, 0.06, 0.3], L.STEEL);
   for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) m.bolt([x + a * 0.2, y + 0.175, z + b * 0.2], [0, 1, 0], 0.012);
   for (let k = -2; k <= 2; k++) m.box([x + k * 0.085, y + 0.17, z], [0.016, 0.02, 0.46], L.STEEL, { sharp: true });
@@ -291,6 +292,17 @@ function housing(m: MG, c: V3, s: V3, layer: number, o: { cap?: number } = {}) {
     m.bolts([x, bot + 0.12, z], [x, top - 0.08, z], nB, [0, 0, sz], 0.016);
   }
 }
+/** MODELS v8: a painted roof on a housing whose top is at c (centre): an overhanging cap plate with standing seams,
+ *  louvred vent boxes and mushroom vents where asked, and only a thin hazard band along the front edge */
+function roof(m: MG, c: V3, w: number, d: number, o: { layer?: number; vents?: [number, number][]; mush?: [number, number][]; band?: boolean } = {}) {
+  const L0 = o.layer ?? L.GUN, y = c[1];
+  m.bbox([c[0], y + 0.03, c[2]], [w, 0.06, d], L0, { b: 0.015 });
+  const n = Math.max(2, Math.round(w / 0.28));
+  for (let i = 1; i < n; i++) m.box([c[0] - w / 2 + (i * w) / n, y + 0.072, c[2]], [0.022, 0.024, d - 0.05], L0, { sharp: true });
+  if (o.band !== false) m.band([c[0], y + 0.063, c[2] + d / 2 - 0.035], [w - 0.03, 0.008, 0.05]);
+  for (const [x, z] of o.vents ?? []) { m.bbox([c[0] + x, y + 0.15, c[2] + z], [0.3, 0.16, 0.24], L.GUN, { b: 0.012 }); m.vent([c[0] + x, y + 0.15, c[2] + z + 0.121], 0.24, 0.1); }
+  for (const [x, z] of o.mush ?? []) { m.cyl([c[0] + x, y + 0.13, c[2] + z], 0.045, 0.14, L.STEEL); m.cyl([c[0] + x, y + 0.215, c[2] + z], 0.1, 0.045, L.STEEL, { r1: 0.03 }); }
+}
 /** MODELS v8: an I-beam skid frame under a machine (two runners and cross members) */
 function skid(m: MG, x: number, y: number, z: number, w: number, d: number) {
   for (const s of [-1, 1]) m.ibeam([x + s * (w / 2 - 0.06), y, z], d, 'z', 0.1);
@@ -305,7 +317,8 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     skid(m, 0, 0.22, 0, 1.56, 1.56);
     housing(m, [0, 0.58, 0], [1.5, 0.66, 1.5], L.OLIVE, { cap: 0 });
     m.hopper([0, 1.15, 0], 1.0, 1.5, 0.4, L.GUN);
-    for (const s of [-1, 1]) { m.band([0, 1.36, s * 0.72], [1.52, 0.05, 0.08]); m.band([s * 0.72, 1.36, 0], [0.08, 0.05, 1.36]); }
+    for (const s of [-1, 1]) { m.bbox([0, 1.36, s * 0.72], [1.52, 0.05, 0.08], L.GUN, { b: 0.01 }); m.bbox([s * 0.72, 1.36, 0], [0.08, 0.05, 1.36], L.GUN, { b: 0.01 }); }
+    m.band([0, 1.39, 0.72], [1.5, 0.008, 0.05]);
     for (let k = -4; k <= 4; k++) { m.box([k * 0.15, 1.37, 0], [0.02, 0.03, 1.42], L.STEEL, { sharp: true }); }
     m.box([0, 1.375, 0], [1.42, 0.03, 0.02], L.STEEL, { sharp: true });
     for (const [x, z, r] of [[0, 0.78, 0], [0, -0.78, Math.PI], [0.78, 0, Math.PI / 2], [-0.78, 0, -Math.PI / 2]] as const) {
@@ -370,7 +383,7 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     m.pipe([[0.35, H - 0.3, 0.35], [0.42, H - 0.7, 0.42], [0.3, 0.95, 0.3], [0.12, 0.82, 0.12]], 0.03, L.INK);
     m.cyl([0, 0.8, 0], 0.16, 0.12, L.STEEL, { n: 12 });
     if (tier >= 2) { m.cyl([-0.35, H + 0.62, -0.25], 0.16, 0.5, L.CREAM, { n: 12 }); m.cyl([-0.35, H + 0.88, -0.25], 0.17, 0.04, L.STEEL, { n: 12 }); m.cyl([0.3, H + 0.55, -0.3], 0.08, 0.4, L.COPPER, { n: 8 }); }
-    if (tier >= 3) { m.band([0, H - 0.36, 0], [1.1, 0.1, 1.1]); m.vent([0, H, -0.51], 0.6, 0.3, Math.PI); }
+    if (tier >= 3) { m.bbox([0, H - 0.36, 0], [1.1, 0.1, 1.1], L.GUN, { b: 0.015 }); m.band([0, H - 0.36, 0.556], [1.08, 0.08, 0.012]); m.vent([0, H, -0.51], 0.6, 0.3, Math.PI); }
     chute(m, 0.45, 0.7, 2);
     m.bbox([0.45, 0.62, 0.5], [0.3, 0.2, 0.3], L.GUN, { b: 0.02 });
     m.lamp([-0.42, H + 0.48, 0.42]);
@@ -566,7 +579,7 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     m.box([-0.6, 1.25, -0.79], [0.6, 0.5, 0.03], L.PANE);
     m.label([0.5, 1.25, -0.79], 0.6, 0.45, 'ASSEMBLER');
     for (const x of [-1.2, 1.2]) m.box([x, 1.4, 0.4], [0.16, 1.5, 0.16], L.GUN);
-    m.box([0, 2.15, 0.4], [2.56, 0.14, 0.18], L.HAZARD);
+    m.bbox([0, 2.15, 0.4], [2.56, 0.14, 0.18], L.OLIVE, { b: 0.015 }); m.band([0, 2.15, 0.492], [2.5, 0.05, 0.006]);
     intake(m, -0.8, 0.75, 3); intake(m, 0.8, 0.75, 3);
     chute(m, 0, 0.6, 3);
     m.lamp([1.05, 1.95, -1.05]);
@@ -871,7 +884,7 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     m.ladder(-1.85, -0.2, 0.3, 2.9, -Math.PI / 2);
     for (const x of [-1.2, -0.4, 0.4, 1.2]) intake(m, x, 0.4, 4);
     m.lamp([1.4, 2.6, 1.45]);
-    const crane = part((p) => { p.box([0, 3.15, -0.2], [0.3, 0.2, 3.4], L.HAZARD); p.box([0, 2.95, 0.3], [0.2, 0.3, 0.3], L.GUN); p.box([0, 2.5, 0.3], [0.04, 0.8, 0.04], L.STEEL); }, [0, 3.15, -0.2], 'press', 'x', 0.4, 0.0);
+    const crane = part((p) => { p.bbox([0, 3.15, -0.2], [0.3, 0.2, 3.4], L.OLIVE, { b: 0.015 }); p.band([0, 3.15, -0.2], [0.304, 0.06, 3.2]); p.box([0, 2.95, 0.3], [0.2, 0.3, 0.3], L.GUN); p.box([0, 2.5, 0.3], [0.04, 0.8, 0.04], L.STEEL); }, [0, 3.15, -0.2], 'press', 'x', 0.4, 0.0);
     // MODELS v8: wall panels with pilasters, the dock door's rails and bump stops, roof extract fans, a gantry
     // runway on the roof, an air main, a personnel door, downpipes and cable trays
     for (let k = 0; k < 5; k++) { const x = -1.8 + k * 0.9; if (Math.abs(x) < 1.0) continue; m.box([x, 1.5, 1.41], [0.08, 2.7, 0.06], L.OLIVE, { sharp: true }); m.bolts([x, 0.3, 1.45], [x, 2.7, 1.45], 7, [0, 0, 1], 0.014); }
@@ -937,7 +950,7 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     for (const [x, y] of [[-0.3, 0.55], [0.3, 0.55], [-0.3, 1.05], [0.3, 1.05]]) for (const s of [-1, 1]) m.cyl([x, y, s * 0.3], 0.018, 0.012, L.GUN, { axis: 'z', n: 6, facet: true });
     for (const x of [-0.25, 0.25]) m.box([x, 0.2, 0.3], [0.05, 0.04, 0.012], L.INK, { sharp: true });
     m.bbox([0, 1.43, 0], [1.02, 0.06, 0.66], L.GUN, { b: 0.015 });
-    m.band([0, 1.47, 0], [1.02, 0.025, 0.4]);
+    m.band([0, 1.465, 0.27], [1.02, 0.012, 0.06]);
     m.bbox([0, 0.45, -0.38], [0.2, 0.6, 0.18], L.CONCRETE, { b: 0.02 });
     return { base: m.geo(), parts: [], lamp: [0, -9, 0] };
   },
@@ -954,7 +967,7 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     const m = new MG();
     beltBody(m, 'straight');
     housing(m, [0, 0.5, 0], [0.8, 0.46, 0.7], L.OLIVE, { cap: 0 });
-    m.bbox([0, 0.76, 0], [0.86, 0.05, 0.76], L.GUN, { b: 0.012 }); m.band([0, 0.79, 0.34], [0.86, 0.012, 0.06]); m.band([0, 0.79, -0.34], [0.86, 0.012, 0.06]);
+    roof(m, [0, 0.73, 0], 0.86, 0.76, { layer: L.OLIVE, mush: [[-0.25, -0.2]] });
     for (const [x, z, r] of [[0, 0.36, 0], [0.4, 0, Math.PI / 2], [-0.4, 0, -Math.PI / 2]] as const) { const s = Math.sin(r), c = Math.cos(r); m.box([x, 0.42, z], [0.42, 0.26, 0.04], L.INK, { ry: r }); for (let k = 0; k < 4; k++) m.box([x + c * (-0.15 + k * 0.1) + s * 0.025, 0.42, z - s * (-0.15 + k * 0.1) + c * 0.025], [0.09, 0.24, 0.01], L.BELT, { ry: r }); }
     m.cyl([0.22, 0.88, -0.15], 0.08, 0.16, L.STEEL);
     for (const x of [-0.3, 0.3]) m.cyl([x, 0.82, 0.25], 0.03, 0.06, L.STEEL, { axis: 'z' });
@@ -966,7 +979,7 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     const m = new MG();
     beltBody(m, 'straight');
     housing(m, [0, 0.5, 0], [0.8, 0.46, 0.7], L.GUN, { cap: 0 });
-    m.bbox([0, 0.76, 0], [0.86, 0.05, 0.76], L.GUN, { b: 0.012 }); m.band([0, 0.79, 0.34], [0.86, 0.012, 0.06]); m.band([0, 0.79, -0.34], [0.86, 0.012, 0.06]);
+    roof(m, [0, 0.73, 0], 0.86, 0.76, { mush: [[0.25, -0.2]] });
     for (const [x, z, r] of [[0, -0.36, 0], [0.4, 0, Math.PI / 2], [-0.4, 0, -Math.PI / 2], [0, 0.36, 0]] as const) { const s = Math.sin(r), c = Math.cos(r); m.box([x, 0.42, z], [0.42, 0.26, 0.04], L.INK, { ry: r }); for (let k = 0; k < 4; k++) m.box([x + c * (-0.15 + k * 0.1) + s * 0.025, 0.42, z - s * (-0.15 + k * 0.1) + c * 0.025], [0.09, 0.24, 0.01], L.BELT, { ry: r }); }
     m.cyl([-0.22, 0.88, 0.15], 0.08, 0.16, L.STEEL);
     m.label([0, 0.6, 0.36], 0.4, 0.2, 'MERGER');
@@ -1107,7 +1120,7 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     m.box([0, 0.08, 0], [0.9, 0.16, 0.9], L.CONCRETE);
     for (const x of [-0.36, 0.36]) for (const z of [-0.36, 0.36]) m.box([x, 0.95, z], [0.08, 1.7, 0.08], L.GUN);
     for (const y of [0.6, 1.2]) m.box([0, y, 0], [0.8, 0.06, 0.8], L.GUN);
-    m.box([0, 1.8, 0], [0.86, 0.12, 0.86], L.HAZARD);
+    roof(m, [0, 1.76, 0], 0.86, 0.86, { vents: [[0, -0.15]] });
     m.box([0, 0.95, 0], [0.5, 1.6, 0.5], L.BELT, { uv: 1 });
     m.box([0, 0.35, 0], [0.6, 0.5, 0.6], L.OLIVE);
     // MODELS v8: X bracing on the tower faces, head and tail drums, a motor on the head, a ladder up the back

@@ -18,7 +18,7 @@ import type { PKey } from '../kit/panel';
 type KitTone = string;
 type Face = 'steel' | 'amber' | 'red';
 type Lamp = 'green' | 'amber' | 'red';
-const FACE: Record<Face, number> = { steel: 0x39414a, amber: 0xa8742a, red: 0x8a2c24 };
+const FACE: Record<Face, number> = { steel: 0x39414a, amber: 0xc0862c, red: 0x9a2e24 };
 const LAMP: Record<Lamp, number> = { green: 0x4cff78, amber: 0xffb030, red: 0xff4a30 };
 const faceOf = (t?: KitTone): Face => (t === 'yellow' || t === 'amber' || t === 'brass' ? 'amber' : t === 'red' ? 'red' : 'steel');
 const lampOf = (l: unknown): Lamp | null => (l === false ? null : l === 'red' ? 'red' : l === 'amber' || l === 'yellow' ? 'amber' : 'green');
@@ -101,6 +101,8 @@ export function mkey(label: string, fn: () => void, o: MKeyOpts = {}): PKey {
   if (o.icon) { o.icon.classList.add('mk-ic'); leg.prepend(o.icon); }
   const sheen = document.createElement('i'); sheen.className = 'mk-sh';
   b.append(cv, sheen, leg);
+  // the LED's light on the face around it (a rendered LED has no bloom): lit when the key is on, a breath when hot
+  if (lamp) { const gl = document.createElement('i'); gl.className = 'mk-gl'; gl.style.setProperty('--lc', '#' + LAMP[lamp].toString(16).padStart(6, '0')); b.append(gl); }
   let w = 0, h = 0, down = false, on = false, dis = false, hot = false;
   // the size: what was asked, grown with the text when the title draws it bigger to stay crisp
   const layout = () => {
@@ -112,6 +114,7 @@ export function mkey(label: string, fn: () => void, o: MKeyOpts = {}): PKey {
     const k = DPR();
     cv.width = Math.round((w + KPAD * 2) * k); cv.height = Math.round((h + KPAD * 2) * k);
     cv.style.left = cv.style.top = -KPAD + 'px'; cv.style.width = w + KPAD * 2 + 'px'; cv.style.height = h + KPAD * 2 + 'px';
+    const gl = b.querySelector<HTMLElement>('.mk-gl'); if (gl) gl.style.top = Math.round(h / 2) + 'px';
     leg.style.left = 3 + (lamp ? 24 : 6) + 'px'; leg.style.right = 3 + (hazard ? 22 : 6) + 'px';
     sheen.style.left = sheen.style.top = '4px'; sheen.style.width = w - 8 + 'px'; sheen.style.height = h - 8 + 'px';
   };
@@ -224,6 +227,10 @@ function installCss() {
 .mk-t.k7-t16 { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; justify-content: center; gap: 6px; color: #efe6cc; pointer-events: none; overflow: hidden; transition: transform .06s; }
 .mk.on .mk-t.k7-t16 { color: #ffd27a; }
 .mk-amber .mk-t.k7-t16, .mk-red .mk-t.k7-t16 { color: #fff3d6; }
+.mk-gl { position: absolute; left: 15px; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .18s; }
+.mk-gl::before { content: ''; position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--lc) 85%, white) 0 3px, color-mix(in srgb, var(--lc) 55%, transparent) 4px, transparent 70%); mix-blend-mode: screen; }
+.mk.on .mk-gl { opacity: 1; }
+.mk.hot:not(.on):not(.dis) .mk-gl { opacity: .35; }
 .mk.dis { cursor: default; }
 .mk.dis .mk-t.k7-t16 { color: #6c7074; }
 .mk.down .mk-t { transform: translateY(1px); }

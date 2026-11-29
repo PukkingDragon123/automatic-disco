@@ -8,6 +8,7 @@ export const TITLE_CSS = /* css */`
    text draws at 32 device px, the large at 48), the ink outline in whole device px */
 .tt .k7-t16 { font-size: var(--f16, 16px); line-height: var(--l16, 18px); text-shadow: var(--ts16); }
 .tt .k7-t32 { font-size: var(--f32, 32px); line-height: var(--l32, 34px); text-shadow: var(--ts32); }
+.tt .k7-t16.kp-p, .tt .kp-st .kp-st-t { line-height: var(--l16, 18px); }
 /* key hints: little machined keycaps (dark anodised, a lit top edge) like the panels' keys */
 .tt .kp-kh b.k7-t16 { color: #efe6cc; text-shadow: var(--ts16); padding: 0 calc(6px * var(--fk, 1)); background: linear-gradient(180deg, #6a737c 0%, #434b53 18%, #343b42 70%, #2a3036 100%);
   box-shadow: inset 0 1px 0 rgba(255,255,255,.38), inset 0 -2px 0 rgba(0,0,0,.45), inset 1px 0 0 rgba(255,255,255,.12), 0 0 0 1px #0a0b0c, 0 2px 0 1px #07080a, 0 3px 4px rgba(0,0,0,.4); border-radius: 2px; }

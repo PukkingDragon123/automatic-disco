@@ -6,7 +6,7 @@
 //   CONTROLS  the keys the game listens for, by mode
 //   GAMEPLAY  pause on focus loss, tooltip detail, autosave interval
 import type { PanelCtx, TitlePanel, PadBtn } from './title';
-import { panel, section, status, keyHint, bindTip, type PKey } from '../kit/panel';
+import { panel, section, status, keyHint, bindTip, hideTip, type PKey } from '../kit/panel';
 import { mkey, mslider, mkeyText } from './mkit';
 import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
@@ -109,7 +109,7 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
   off.push(() => removeEventListener('keydown', onKey, { capture: true }));
   const show = (t: Tab) => {
     tab = t; tkeys.forEach((k, i) => k.setOn(TABS[i][0] === t));
-    body.textContent = ''; sliders.length = 0; body.scrollTop = 0;
+    hideTip(); body.textContent = ''; sliders.length = 0; body.scrollTop = 0;
     if (t === 'display') {
       body.append(section('WINDOW AND RESOLUTION', desktop ? `DESKTOP ${desktop.version}` : 'BROWSER'));
       let paintMode = () => {};

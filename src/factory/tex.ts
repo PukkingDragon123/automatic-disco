@@ -29,16 +29,28 @@ export const labelLayer = (name: string) => L.LABEL0 + Math.max(0, LABELS.indexO
 const H = (x: number, y: number, s = 0) => { let h = (x * 374761393 + y * 668265263 + s * 2246822519) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 
 /** the library material behind each surface layer (HD 2), with an optional multiply tint */
-export const LAYER_MATS: Record<number, { name: string; tint?: number }> = {
+export const LAYER_MATS: Record<number, { name: string; tint?: number; band?: number }> = {
   [L.OLIVE]: { name: 'enamel_olive' }, [L.GUN]: { name: 'metal_dark' }, [L.STEEL]: { name: 'metal_machined' },
-  [L.HAZARD]: { name: 'hv_haz' }, [L.GRILLE]: { name: 'v_grille' }, [L.BRICK]: { name: 'p_brick_fire' }, [L.CONCRETE]: { name: 'concrete' },
+  [L.HAZARD]: { name: 'hv_haz', band: 2 }, [L.GRILLE]: { name: 'v_grille' }, [L.BRICK]: { name: 'p_brick_fire' }, [L.CONCRETE]: { name: 'concrete' },
   [L.BELT]: { name: 'ix_belt' }, [L.COPPER]: { name: 'metal_brushed', tint: 0xe09a6a }, [L.RUST]: { name: 'metal_rusty' }, [L.CREAM]: { name: 'enamel_cream' },
   [L.RED]: { name: 'enamel_red' }, [L.WOOD]: { name: 'wood_crate' }, [L.TREAD]: { name: 'deck_plate' }, [L.COAL]: { name: 'q_rock_dark' },
   [L.CUORE]: { name: 'q_rock' }, [L.MOSS]: { name: 'ec_moss' }, [L.INK]: { name: 'rubber_black' }, [L.BRASS]: { name: 'hv_brass', tint: 0xb89870 }, [L.PANE]: { name: 'glass_dark' },
 };
 /** a layer filled with whole repeats of a library material (wrapping), optionally tinted; alpha forced opaque */
-function libLayer(name: string, tint?: number): Pix {
-  const p = new Pix(TS, TS), src = matPixels(name, 2), d = p.d;
+function libLayer(name: string, tint?: number, band = 0): Pix {
+  const p = new Pix(TS, TS), d = p.d;
+  let src = matPixels(name, 2);
+  // a library BAND painting (hazard tape: dark rows top and bottom) made a continuous field: each edge row takes the
+  // pixel one diagonal step inside, so the 45 degree stripes run on across the seam instead of boxing into a checker
+  if (band > 0) {
+    const w = src.w, h = src.h, out = new Uint8ClampedArray(src.data);
+    for (let y = 0; y < h; y++) {
+      const k = y < band ? band - y : y >= h - band ? -(y - (h - band - 1)) : 0;
+      if (!k) continue;
+      for (let x = 0; x < w; x++) { const sx = ((x - k) % w + w) % w, sy = y + k, si = (sy * w + sx) * 4, di = (y * w + x) * 4; for (let c = 0; c < 4; c++) out[di + c] = src.data[si + c]; }
+    }
+    src = { ...src, data: out };
+  }
   const tr = tint !== undefined ? ((tint >> 16) & 255) / 255 : 1, tg = tint !== undefined ? ((tint >> 8) & 255) / 255 : 1, tb = tint !== undefined ? (tint & 255) / 255 : 1;
   for (let y = 0; y < TS; y++) for (let x = 0; x < TS; x++) {
     const si = ((y % src.h) * src.w + (x % src.w)) * 4, di = (y * TS + x) * 4;
@@ -69,7 +81,7 @@ function layers(): Pix[] {
     if (k === L.GLASS) { out.push(litLayer('glass', RA.glowAmber[3], 160, 70)); continue; }       // furnace porthole, lit
     if (k === L.LAMP) { out.push(litLayer('glass', 0xe4cd98, 110, 40)); continue; }               // lamp lens (status colour)
     if (k === L.TEAL) { out.push(litLayer('glass', RA.glowTeal[2], 170, 90)); continue; }         // reactor glass, lit
-    const m = LAYER_MATS[k]; out.push(libLayer(m?.name ?? 'metal_grey', m?.tint));
+    const m = LAYER_MATS[k]; out.push(libLayer(m?.name ?? 'metal_grey', m?.tint, m?.band));
   }
   // name plates: stencilled cream on library olive enamel, a serial and the Corps mark
   const ground = matPixels('enamel_olive', 1);

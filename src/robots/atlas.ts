@@ -1,4 +1,7 @@
-// The machine atlas: every robot, the golem and the soldiers' armour are painted into one 512 px page per livery,
+// The machine atlas: every robot, the golem and the soldiers' armour are painted into one 512 px page per livery.
+// MODELS v8: every surface's body now comes from the MATERIAL LIBRARY (libFill: one seamless library repeat per 64 px
+// tile, its light mapped onto the livery's ramp), with the drawn structure (seams, rivets, hatches, chips, pads) on top;
+// the original description follows:
 // hand-drawn the way ART.md asks (master-palette ramps only, planar shading lit from the upper left, sel-out
 // outlines, drawn marks instead of noise). Plate steel in three hand-variants per paint, bare and machined steel,
 // brass, rubber, cloth-wrapped cable, hazard paint, louvres, track pads, canvas, panel meters, lens glass and lamps
@@ -9,6 +12,7 @@ import * as THREE from 'three';
 import { RAMPS, nearestRamp, type RampName } from '../art/palette';
 import { gbuf } from '../gfx/gbuf';
 import { hash01 } from '../core/rand';
+import { matPixels } from '../gfx/mat';
 
 export const AT = 512;
 export type LiveryId = 'uspc' | 'sov' | 'prc' | 'exp';
@@ -117,6 +121,25 @@ function rivet(P: Page, x: number, y: number, R: readonly number[]) {
   P.set(x, y, R[n - 1]); P.set(x + 1, y, R[n - 2]); P.set(x, y + 1, R[n - 2]); P.set(x + 1, y + 1, R[2]);
   P.set(x + 2, y + 1, R[1]); P.set(x + 1, y + 2, R[1]); P.set(x + 2, y + 2, R[0]);
 }
+
+/** MODELS v8: fill the current region with a MATERIAL LIBRARY painting (one seamless repeat per 64 px tile: base 32 at hd
+ *  2, base 16 at hd 4); with a ramp, the painting's light is mapped onto it (its mean lands on step `mid`), so the
+ *  livery keeps its colours and gains the material's real grain. `band` repairs a hazard-tape band into a field. */
+function libFill(P: Page, name: string, hd: 1 | 2 | 4, R?: readonly number[], mid = 3, gain = 2.4, band = 0) {
+  const src = matPixels(name, hd), w = src.w, h = src.h, D = src.data;
+  const lum = (i: number) => D[i] * 0.3 + D[i + 1] * 0.55 + D[i + 2] * 0.15;
+  let mean = 0; for (let i = 0; i < D.length; i += 4) mean += lum(i); mean = Math.max(1, mean / (D.length / 4));
+  for (let y = 0; y < P.h; y++) for (let x = 0; x < P.w; x++) {
+    let sx = x % w, sy = y % h;
+    if (band) { const k = sy < band ? band - sy : sy >= h - band ? -(sy - (h - band - 1)) : 0; if (k) { sx = ((sx - k) % w + w) % w; sy += k; } }
+    const i = (sy * w + sx) * 4;
+    if (!R) { P.set(x, y, (D[i] << 16) | (D[i + 1] << 8) | D[i + 2]); continue; }
+    const t = mid + (lum(i) / mean - 1) * gain * (R.length / 6);
+    P.set(x, y, R[Math.max(0, Math.min(R.length - 1, Math.round(t)))]);
+  }
+}
+/** darken (d < 0) or lighten a pixel by ramp steps, keeping its grain (pixels off the ramp are left) */
+function shade(P: Page, x: number, y: number, R: readonly number[], d: number) { const i = R.indexOf(P.get(x, y)); if (i >= 0) P.set(x, y, R[Math.max(0, Math.min(R.length - 1, i + d))]); }
 /** a slotted screw head */
 function screw(P: Page, x: number, y: number, S: readonly number[]) {
   P.rect(x, y, 3, 3, S[4]); P.set(x + 2, y + 2, S[2]); P.set(x + 2, y, S[3]); P.set(x, y + 2, S[3]);
@@ -126,7 +149,7 @@ function screw(P: Page, x: number, y: number, S: readonly number[]) {
 /** painted plate: a panel grid, bevelled seams, rivet rows, an inspection hatch, chips, scuffs, rust runs, grime */
 function paintPlate(P: Page, R: readonly number[], L: Livery, v: number, seed: number, smooth = false) {
   const S = RAMPS.steel, Ru = RAMPS.rust, n = R.length, mid = Math.min(3, n - 3);
-  P.fill(R[mid]);
+  libFill(P, smooth ? 'enamel_white' : ['enamel_white', 'metal_painted_green', 'enamel_cream'][v % 3], 2, R, mid, 2.0);
   // planar light: a lit band under each top seam, a darker band over each bottom seam
   const rows = smooth ? [0] : v === 1 ? [0, 32] : [0];
   const cols = smooth ? [0] : v === 2 ? [0, 40] : [0];
@@ -140,7 +163,7 @@ function paintPlate(P: Page, R: readonly number[], L: Livery, v: number, seed: n
     if (v !== 1) for (const x0 of cols) for (let y = 7; y < 60; y += 8) rivet(P, x0 + 3, y, R);
   } else {
     // smooth enamel: two broad planes split by a soft fold line
-    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (x + y * 0.4 > 44 + (seed & 7)) P.set(x, y, R[mid - 1]);
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) if (x + y * 0.4 > 44 + (seed & 7)) shade(P, x, y, R, -1);
     for (let x = 0; x < 64; x += 1) if (((x * 7 + seed) & 15) < 9) P.set(x, Math.floor(44 - x * 0.4 + (seed & 7) * 0.4) & 63, R[mid]);
   }
   if (v === 2 && !smooth) {
@@ -177,48 +200,23 @@ function paintPlate(P: Page, R: readonly number[], L: Livery, v: number, seed: n
     const x = 5 + 8 * Math.floor(H(i, seed, 31) * 7), y0 = rows[0] + 6, l = 5 + Math.floor(H(i, seed, 32) * 8);
     P.vline(x, y0, y0 + l, Ru[3]); P.vline(x + 1, y0 + 1, y0 + Math.floor(l * 0.6), Ru[2]);
   }
-  if (!smooth) for (let x = 0; x < 64; x++) { const j = (x * 5 + seed) % 7 < 3 ? 1 : 0; P.vline(x, 60 - j - k, 61, R[Math.max(0, mid - 1)]); }
+  if (!smooth) for (let x = 0; x < 64; x++) { const j = (x * 5 + seed) % 7 < 3 ? 1 : 0; for (let y = 60 - j - k; y <= 61; y++) shade(P, x, y, R, -1); }
 }
 /** bare / machined steel: brushed strokes, a lathe line, a little oil */
 function paintSteel(P: Page, S: readonly number[], v: number, seed: number) {
-  P.fill(S[v ? 4 : 3]);
-  for (let y = 0; y < 64; y++) {
-    const x0 = Math.floor(H(y, seed, 1) * 64), l = 6 + Math.floor(H(y, seed, 2) * 18);
-    if (H(y, seed, 3) < 0.55) P.hline(x0, Math.min(63, x0 + l), y, S[v ? 5 : 4]);
-    else if (H(y, seed, 4) < 0.3) P.hline(x0, Math.min(63, x0 + l), y, S[v ? 3 : 2]);
-  }
-  P.hline(0, 63, 31, S[v ? 2 : 1]); P.hline(0, 63, 32, S[v ? 6 : 5]);
+  libFill(P, v ? 'metal_brushed' : S === RAMPS.basalt ? 'metal_dark' : 'metal_machined', 2, S, v ? 4 : 3, 2.0);
+  void seed;
 }
 /** brass: lathe rings with lit lips */
-function paintBrass(P: Page) {
-  const B = RAMPS.brass;
-  for (let y = 0; y < 64; y++) { const m = y % 8; P.hline(0, 63, y, m === 0 ? B[5] : m === 1 ? B[4] : m < 5 ? B[3] : m === 7 ? B[1] : B[2]); }
-  for (let i = 0; i < 6; i++) { const x = (i * 23) % 61, y = (i * 17) % 60; P.hline(x, x + 3, y + 2, B[5]); }
-}
+function paintBrass(P: Page) { libFill(P, 'hv_brass', 4, RAMPS.brass, 3, 2.0); }
 /** rubber and hoses: ribs */
-function paintRubber(P: Page, ribbed: boolean) {
-  const K = RAMPS.basalt;
-  P.fill(K[2]);
-  if (ribbed) for (let y = 0; y < 64; y += 4) { P.hline(0, 63, y, K[4]); P.hline(0, 63, y + 1, K[3]); P.hline(0, 63, y + 3, K[1]); }
-  else for (let i = 0; i < 9; i++) { const x = (i * 29) % 60, y = (i * 13) % 62; P.hline(x, x + 4, y, K[3]); }
-}
+function paintRubber(P: Page, ribbed: boolean) { libFill(P, ribbed ? 'ix_hose' : 'rubber_black', ribbed ? 4 : 2, RAMPS.basalt, 2, 2.0); }
 /** cloth-wrapped cable: a diagonal braid */
-function paintCable(P: Page, C: readonly number[]) {
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-    const a = (x + y) & 7, b = (x - y + 64) & 7;
-    const k = a < 3 ? (b < 4 ? 3 : 2) : a < 6 ? (b < 4 ? 2 : 1) : 1;
-    P.set(x, y, C[Math.min(C.length - 1, k)]);
-  }
-}
+function paintCable(P: Page, C: readonly number[]) { libFill(P, 'ix_cable', 4, C, 2, 2.2); }
 /** hazard paint: amber and ink bands, worn at the edges */
 function paintHazard(P: Page, A: readonly number[], seed: number) {
-  const I = RAMPS.ink;
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-    const s = ((x + y) & 31) < 16;
-    P.set(x, y, s ? A[Math.min(A.length - 1, 4)] : I[1]);
-    if (s && ((x + y) & 31) === 0) P.set(x, y, A[A.length - 1]);
-    if (s && ((x + y) & 31) === 15) P.set(x, y, A[2]);
-  }
+  // the library's hazard tape as a continuous field; the red variant maps its light onto the red ramp
+  if (A === RAMPS.ochre) libFill(P, 'hv_haz', 2, undefined, 3, 2, 2); else libFill(P, 'hv_haz', 2, A, 3, 3.0, 2);
   for (let i = 0; i < 4; i++) { const sh = CHIPS[i % 3], ax = Math.floor(H(i, seed, 41) * 56), ay = Math.floor(H(i, seed, 42) * 56); P.poly(sh.map(([x, y]) => [ax + x, ay + y] as Pt), RAMPS.steel[4]); }
 }
 /** louvres: lit lip, slat face, dark slot */
@@ -231,7 +229,7 @@ function paintGrille(P: Page, R: readonly number[]) {
 /** track pads: a grouser bar per 16 px pad, pin bosses */
 function paintTread(P: Page) {
   const S = RAMPS.steel, K = RAMPS.basalt;
-  P.fill(S[2]);
+  libFill(P, 'ix_tread', 2, S, 2, 2.0);
   for (let y = 0; y < 64; y += 16) {
     P.hline(0, 63, y, K[0]); P.hline(0, 63, y + 1, S[1]);
     P.rect(4, y + 5, 56, 4, S[4]); P.hline(4, 59, y + 5, S[5]); P.hline(4, 59, y + 9, S[1]);
@@ -239,14 +237,7 @@ function paintTread(P: Page) {
   }
 }
 /** canvas and webbing: a drawn weave */
-function paintCanvas(P: Page, C: readonly number[]) {
-  for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) {
-    const w = ((x >> 1) + (y >> 1)) & 1;
-    P.set(x, y, C[w ? 3 : 2]);
-  }
-  for (let y = 7; y < 64; y += 16) P.hline(0, 63, y, C[1]);
-  for (let x = 5; x < 64; x += 24) for (let y = 0; y < 64; y += 3) P.set(x, y, C[4]);
-}
+function paintCanvas(P: Page, C: readonly number[]) { libFill(P, 'fabric_grey', 2, C, 3, 2.2); }
 /** a rectangular panel meter (no dials as discs): paper face, a curved scale of ticks, a red zone, a needle */
 function paintGauge(P: Page, seed: number) {
   const Pp = RAMPS.paper, I = RAMPS.ink, B = RAMPS.brass, Rd = RAMPS.stampRed;
@@ -322,14 +313,7 @@ function paintAmmo(P: Page) {
   P.rect(0, 52, 64, 12, S[2]);
 }
 /** faceted rubble (the field still carries a few stones) */
-function paintRock(P: Page, R: readonly number[], seed: number) {
-  P.fill(R[2]);
-  const facets: Pt[][] = [[[0, 0], [30, 0], [22, 20], [0, 26]], [[30, 0], [64, 0], [64, 18], [40, 24], [22, 20]], [[0, 26], [22, 20], [40, 24], [34, 46], [0, 50]], [[40, 24], [64, 18], [64, 52], [34, 46]], [[0, 50], [34, 46], [64, 52], [64, 64], [0, 64]]];
-  const k = [4, 3, 3, 1, 2];
-  facets.forEach((f, i) => P.poly(f, R[Math.min(R.length - 1, k[(i + seed) % 5])]));
-  P.line(22, 20, 40, 24, R[0]); P.line(40, 24, 34, 46, R[0]); P.line(10, 38, 18, 44, R[0]); P.line(48, 8, 52, 14, R[0]);
-  P.line(23, 19, 39, 23, R[5] ?? R[4]);
-}
+function paintRock(P: Page, R: readonly number[], seed: number) { libFill(P, 'q_rock', 2, R, 2 + (seed & 1), 2.2); }
 
 // ------------------------------------------------------------------------------------------------ lettering
 // stencil fonts with bridges in the closed letters (3 x 5 Latin and Cyrillic, 7 x 7 Chinese)
