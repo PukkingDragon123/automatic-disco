@@ -149,7 +149,22 @@ export function installTycoon(hub: ShipHub, store?: Store): TycoonHub {
   let shownUI = false, gameSeen = false;
   const off = hub.onUpdate((dt, t) => {
     const g = (hub as unknown as { game?: Record<string, any> | null }).game ?? null;
-    if (g !== ty.game) { ty.game = g; if (g && !gameSeen) { gameSeen = true; if (typeof g.speed === 'number' && g.speed > 0) ty.s.speed = g.speed; } }
+    if (g !== ty.game) {
+      ty.game = g;
+      if (g && !gameSeen) {
+        gameSeen = true; if (typeof g.speed === 'number' && g.speed > 0) ty.s.speed = g.speed;
+        // the ship's data feeds the settlement's research: the lab sends it down as knowledge
+        const R = g.research as { addData?(k: string, n: number, why?: string): void } | undefined;
+        if (R?.addData) {
+          let kind = 0;
+          hub.setActions('lab', [...hub.getActions('lab').filter((x) => x.id !== 'uplink'), {
+            id: 'uplink', label: 'UPLINK 40 DATA', key: 'D',
+            disabled: () => (ty.sealed('lab') ? 'THE LAB IS SEALED' : ty.s.res.data < 40 ? 'NEEDS 40 DATA' : false),
+            run: () => { if (ty.s.res.data < 40) return; ty.s.res.data -= 40; const k = (['bio', 'geo', 'energy', 'xeno'] as const)[kind++ % 4]; R.addData!(k, 4, 'ship lab'); uiSfx('confirm', 0.6); ui.note(`Sent 40 DATA down: +4 ${k.toUpperCase()} knowledge for the settlement.`, 'good', 3600); ty.emit('change'); },
+          }]);
+        }
+      }
+    }
     ty.tick(dt);
     looks.update(dt, t);
     const on = uiOn();
