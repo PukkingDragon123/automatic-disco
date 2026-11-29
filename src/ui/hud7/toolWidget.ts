@@ -5,7 +5,8 @@
 // the tool (its unit takes it: the colony's useSlot); the lens and the light ring blink while it runs; a refusal shakes
 // it and says why. HOLD it: an amber ring of cells fills round it and the ARSENAL opens (arsenal.ts).
 import type { Game } from '../../game/game';
-import { ModelView } from '../kit/model3d';
+import { ModelView, uiRes } from '../kit/model3d';
+import { hudZoom } from './frame8';
 import { customModel, fitVisible } from './parts3d';
 import { TOOL_ANIM, toolModel, hasToolModelProvider, type ToolLod } from '../kit/models';
 import { mTurret, animTurret, type TurretState } from '../kit/hardware';
@@ -173,7 +174,7 @@ export class ToolWidget {
       if (prev) this.lastAng = prev.ang;
       const build = s.tool && s.level > 0 ? toolBuild(s.tool, s.custom, 'hero') : null;
       const anim = toolAnim(s.tool);
-      const v = new ModelView(() => mTurret(build), { w: 150, h: 128, scale: 2, spin: 0, yaw0: -0.32, rock: 0.12, hotSpin: 0, pitch: 0.3, anim: (r, t, hot) => { animTurret(r, t); anim?.(r, t, hot); }, liveFps: 12, zoom: 1.04 });
+      const v = new ModelView(() => mTurret(build), { w: 150, h: 128, scale: 2, res: Math.min(4, uiRes(2) * hudZoom()), spin: 0, yaw0: -0.32, rock: 0.12, hotSpin: 0, pitch: 0.3, anim: (r, t, hot) => { animTurret(r, t); anim?.(r, t, hot); }, liveFps: 12, zoom: 1.04 });
       v.cv.classList.add('h7-tmodel');
       this.view?.dispose(); this.view = v;
       this.stage.insertBefore(v.cv, this.ring);

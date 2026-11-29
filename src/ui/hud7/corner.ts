@@ -50,7 +50,7 @@ export class Corner {
   private tiles = new Map<VitalK, Tile>();
   private st: Status; private alerts: HTMLDivElement; private alertKey = '';
   private trends: Record<string, Trend> = { power: new Trend(), oxygen: new Trend(), food: new Trend(), hull: new Trend(), morale: new Trend() };
-  private acc = 0; private t = 0; private lampsK = '';
+  private acc = 0; private t = 0; private lampsK = ''; private redrawN = 0;
   constructor(readonly g: G) {
     installKitStyle(); installFrame8CSS(); injectCornerCSS();
     const el = this.el = document.createElement('div'); el.className = 'h7-corner c8';
@@ -170,7 +170,9 @@ export class Corner {
     if (this.acc > 0) return; this.acc = 0.2;
     const g = this.g, c = g.colony;
     // time keys
-    this.keys.forEach((k, i) => { const on = i === 0 ? !!g.paused : !g.paused && (g.speed ?? 1) === i; if (on !== k.on) { k.on = on; k.b.setOn(on); } });
+    // (redrawn now and then too: a key strip drawn during a context hiccup comes back)
+    const redraw = (this.redrawN = (this.redrawN + 1) % 10) === 0;
+    this.keys.forEach((k, i) => { const on = i === 0 ? !!g.paused : !g.paused && (g.speed ?? 1) === i; if (on !== k.on || redraw) { k.on = on; k.b.setOn(on); } });
     // the clock and the planet
     const day = g.world?.day ?? 0.3, h24 = ((day + 0.25) % 1) * 24, hh = Math.floor(h24), mm = Math.floor((h24 % 1) * 60);
     const sol = `SOL ${c?.sol ?? 1}`, hr = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;

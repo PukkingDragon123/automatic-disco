@@ -5,7 +5,7 @@
 // down. Click the crate to open the container grids (the pod hold and the fullest store side by side); click a cell to
 // open the store that holds most of that kind; tooltips list every item by name with its count.
 import type { Game } from '../../game/game';
-import { ModelView } from '../kit/model3d';
+import { ModelView, uiRes } from '../kit/model3d';
 import { mCrate } from '../kit/models';
 import { shadowBlob, pxCanvas } from '../kit/mat';
 import { P } from '../kit/px';
@@ -13,7 +13,7 @@ import { Counter, pop, floatUp, burst, squash } from '../kit/juice';
 import { uiSfx } from '../kit/sound';
 import { installKitStyle } from '../kit/style';
 import { bindTip } from '../kit/panel';
-import { deltaArrow, setArrow, installFrame8CSS, bigHud } from './frame8';
+import { deltaArrow, setArrow, installFrame8CSS, bigHud, hudZoom } from './frame8';
 import { itemDef, itemIcon, ITEMS, type ItemId } from '../../factory/items';
 
 type G = Game & Record<string, any>;
@@ -44,7 +44,7 @@ export class StorageWidget {
     const col = document.createElement('div'); col.className = 's8-crate';
     const crate = document.createElement('button'); crate.type = 'button'; crate.className = 'h7-crate'; crate.setAttribute('aria-label', 'Stores');
     crate.append(pxCanvas(shadowBlob(44, 8, 0.6), 2, 'h7-crate-sh'));
-    this.view = new ModelView(mCrate, { w: big ? 50 : 42, h: big ? 42 : 34, scale: 2, spin: 0, yaw0: 0.55, hotSpin: 0.9, pitch: 0.62, zoom: 1.22 });
+    this.view = new ModelView(mCrate, { w: big ? 50 : 42, h: big ? 42 : 34, scale: 2, res: Math.min(4, uiRes(2) * hudZoom()), spin: 0, yaw0: 0.55, hotSpin: 0.9, pitch: 0.62, zoom: 1.22 });
     crate.append(this.view.cv);
     crate.addEventListener('pointerenter', (e) => { this.view.hot(true); if (e.pointerType === 'mouse') uiSfx('hover', 0.5); });
     crate.addEventListener('pointermove', (e) => this.view.point(e.clientX, e.clientY));

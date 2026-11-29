@@ -107,6 +107,8 @@ let toastBox: HTMLDivElement | null = null;
 export function toast(html: string, kind: 'info' | 'warn' | 'good' | 'story' = 'info', ms = 3600) {
   installKitStyle(); toastCSS();
   if (!toastBox) toastBox = el('div', 'toasts7', document.body);
+  // HUD v8: the column clears an open selection panel (it shares the top of the screen)
+  { const sel = document.querySelector('.h7-sel.on'), z = (toastBox as unknown as { currentCSSZoom?: number }).currentCSSZoom || 1; toastBox.style.top = sel ? Math.round(sel.getBoundingClientRect().bottom / z + 8) + 'px' : ''; }
   const t = el('div', `toast7 ${kind}`, toastBox);
   el('i', 'toast7-l', t);
   el('span', 'k7-t16 toast7-t', t, html);

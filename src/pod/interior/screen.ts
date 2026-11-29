@@ -19,14 +19,14 @@ import { matMaterial, matInfo } from '../../gfx/mat';
 import type { BreakKind } from './breakage';
 import { DECOR, DECOR_BY, decorToon, preloadDecor, type DecorDef } from './decor';
 import type { PodHome, Placed } from './home';
-import { ModelView } from '../../ui/kit/model3d';
+import { ModelView, uiRes } from '../../ui/kit/model3d';
 import { bounce3, burst, tween, ease, floatUp, shake } from '../../ui/kit/juice';
 import { uiSfx } from '../../ui/kit/sound';
 import { bitText, bitMeasure } from '../../ui/kit/bitfont';
 import { Px, P, bevel, cellBar, rivet, screw, glassWell, hex } from '../../ui/kit/px';
 import { shadowBlob, pxCanvas } from '../../ui/kit/mat';
 import { bindTip, pkey, keyHint, type TipContent, type StatusKind } from '../../ui/kit/panel';
-import { frame8, type Frame8 } from '../../ui/hud7/frame8';
+import { frame8, hudZoom, type Frame8 } from '../../ui/hud7/frame8';
 import { hudIcon } from '../../ui/hud7/icons3d';
 import { gbuf } from '../../gfx/gbuf';
 import { itemIcon, ITEMS } from '../../factory/items';
@@ -41,6 +41,9 @@ const CSS = `
 .pod7 .p7-tray { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); zoom: var(--h8z, 1); pointer-events: auto; padding: 36px 16px 14px; max-width: calc(100vw / var(--h8z, 1) - 24px); box-sizing: border-box; }
 .pod7 .p7-strip { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 8px; }
 .pod7 .p7-strip::-webkit-scrollbar { display: none; }
+.pod7 .p7-strip.more-r { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 56px), transparent); }
+.pod7 .p7-strip.more-l { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px); mask-image: linear-gradient(to right, transparent, #000 56px); }
+.pod7 .p7-strip.more-l.more-r { -webkit-mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); mask-image: linear-gradient(to right, transparent, #000 56px, #000 calc(100% - 56px), transparent); }
 .pod7 .p7-card { position: relative; z-index: 1; flex: none; width: 104px; height: 132px; box-sizing: border-box; padding: 2px 0 6px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px; transition: transform .14s cubic-bezier(.3,1.6,.5,1); }
 .pod7 .p7-card::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s; background: radial-gradient(ellipse 70% 50% at 50% 45%, rgba(255,196,110,.25), rgba(255,196,110,0) 70%); }
 .pod7 .p7-card:hover::before, .pod7 .p7-card.on::before { opacity: 1; }
@@ -159,7 +162,7 @@ export class PodInterior implements Screen {
       const card = document.createElement('div'); card.className = 'p7-card'; card.dataset.id = d.id; card.style.setProperty('--bob', (-(i * 0.37) % 3).toFixed(2) + 's');
       // every bay is the same small housing (rendered once, shared): a glass window for the model, a plate for its words
       requestAnimationFrame(() => frame8(card, { tone: 'steel', seed: 7, guards: false, rivets: false, pad: 6, extra: (sp, w, h) => { sp.wins!.push({ x: 6, y: 6, w: w - 12, h: h - 50, back: true, cut: 4, lip: 3, lipTone: 'dark', screws: false }); } }));
-      const view = new ModelView(() => decorToon(d.id).then((o) => o ?? new THREE.Group()), { w: 40, h: 34, scale: 2, spin: 0, yaw0: 0.7 + (i % 3) * 0.3, hotSpin: 2.2, zoom: 1.1, pitch: 0.5, frames: 32 });
+      const view = new ModelView(() => decorToon(d.id).then((o) => o ?? new THREE.Group()), { w: 40, h: 34, scale: 2, res: Math.min(4, uiRes(2) * hudZoom()), spin: 0, yaw0: 0.7 + (i % 3) * 0.3, hotSpin: 2.2, zoom: 1.1, pitch: 0.5, frames: 32 });
       view.cv.classList.add('p7-model');
       const nm = document.createElement('div'); nm.className = 'k8-label p7-nm'; nm.textContent = d.name.toUpperCase();
       const cost = document.createElement('div'); cost.className = 'p7-cost';
@@ -173,6 +176,9 @@ export class PodInterior implements Screen {
       bindTip(card, () => this.decorTip(d));
     });
     strip.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); strip.scrollLeft += (Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX); }, { passive: false });
+    // the strip fades out at an edge with more bays beyond it (the wheel runs it)
+    const ends = () => { strip.classList.toggle('more-l', strip.scrollLeft > 2); strip.classList.toggle('more-r', strip.scrollLeft + strip.clientWidth < strip.scrollWidth - 2); };
+    strip.addEventListener('scroll', ends); requestAnimationFrame(ends); setTimeout(ends, 600);
     // the happiness gauge: what it is and what raises it
     bindTip(this.joyCv, () => {
       const h = this.home.happiness(), basics = ['bunk', 'heater', 'filter', 'lamp'].filter((k) => this.home.count(k) > 0).length;

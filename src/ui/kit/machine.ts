@@ -348,7 +348,12 @@ export function sheet(key: string, w: number, h: number, pad: number, frames: nu
   if (!ctx()) return null;
   const fw = Math.round((w + pad * 2) * k), fh = Math.round((h + pad * 2) * k), cv = document.createElement('canvas'); cv.width = fw; cv.height = fh * frames;
   const c = cv.getContext('2d')!;
-  for (let f = 0; f < frames; f++) { const root = build(f); shoot(root, w, h, pad, c, 0, f * fh, { ...o, res: k }); disposeTree(root); }
+  let ok = true;
+  for (let f = 0; f < frames; f++) { const root = build(f); if (!shoot(root, w, h, pad, c, 0, f * fh, { ...o, res: k })) ok = false; disposeTree(root); }
+  // HUD v8: a frame that came out empty (a context hiccup mid-build left a latched key blank) is not cached: the next
+  // draw builds the strip again
+  try { const d = c.getImageData(0, 0, fw, fh * frames).data, step = Math.max(1, Math.floor(fw * fh / 400)) * 4; for (let f = 0; f < frames && ok; f++) { let any = false; for (let i = f * fw * fh * 4 + 3; i < (f + 1) * fw * fh * 4; i += step) if (d[i] > 0) { any = true; break; } if (!any) ok = false; } } catch { /* tainted or lost: keep it */ }
+  if (!ok) return cv;
   sheetBytes += cv.width * cv.height * 4; sheets.set(K, cv);
   while (sheetBytes > 96e6 && sheets.size > 1) { const [k0, v0] = sheets.entries().next().value as [string, HTMLCanvasElement]; sheets.delete(k0); sheetBytes -= v0.width * v0.height * 4; }
   return cv;
