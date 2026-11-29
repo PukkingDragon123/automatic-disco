@@ -14,7 +14,6 @@ import { GUIDE_ID, GUIDE_DEF, registerGuide } from '../../social/guide';
 import { Unit07 } from '../../ship/crew/unit07';
 import { Bin, Mats } from '../../ship/hub/kit';
 import { buildExterior } from '../../ship/hub/exterior';
-import { mBadge } from '../../ship/screen/icons3d';
 import { desktop } from '../../desktop';
 import CREDITS from '../../../CREDITS.md?raw';
 
@@ -24,7 +23,7 @@ const CSS = `
 .cx-list { display: flex; flex-direction: column; gap: 2px; }
 .cx-e { padding: 5px 10px; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.55); background: rgba(255,255,255,.02); }
 .cx-e .k7-t16 { color: #d8d2bc; }
-.cx-e .s.k7-t16 { color: #8a9490; display: block; }
+.cx-e .s.k7-t16 { color: #8a9490; display: block; white-space: normal; line-height: 16px; }
 .cx-e:hover { background: rgba(255,200,110,.06); }
 .cx-e.on { background: linear-gradient(90deg, rgba(255,176,72,.22), rgba(255,176,72,.03)); box-shadow: inset 3px 0 0 #ffb040, inset 0 0 0 1px rgba(0,0,0,.55); }
 .cx-e.on .k7-t16:first-child { color: #fff0c8; }
@@ -68,6 +67,22 @@ function consortiumLander(): THREE.Group {
   return g;
 }
 
+/** the UNAA's medallion: an enamelled disc in a brass rim, the white globe with its meridians, the programme's band */
+function unaaMedal(): THREE.Group {
+  const g = new THREE.Group();
+  const brass = new THREE.MeshPhongMaterial({ color: 0xd8a848, specular: 0xfff0c0, shininess: 70 }), blue = new THREE.MeshPhongMaterial({ color: 0x1c3a6a, specular: 0x6080c0, shininess: 90 });
+  const white = new THREE.MeshPhongMaterial({ color: 0xe8ecef, specular: 0xffffff, shininess: 50 }), orange = new THREE.MeshPhongMaterial({ color: 0xd8662a, specular: 0xffc090, shininess: 60 });
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 0.16, 64), blue); disc.rotation.x = Math.PI / 2; g.add(disc);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(1, 0.1, 16, 72), brass); g.add(rim);
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.56, 48, 32, 0, Math.PI * 2, 0, Math.PI), white); globe.scale.z = 0.45; globe.position.z = 0.06; g.add(globe);
+  for (const a of [-0.6, 0, 0.6]) { const m = new THREE.Mesh(new THREE.TorusGeometry(0.565, 0.018, 8, 64), brass); m.rotation.y = a; m.scale.z = 0.45; m.position.z = 0.06; g.add(m); }
+  for (const y of [-0.28, 0, 0.28]) { const r = Math.sqrt(0.56 * 0.56 - y * y); const l = new THREE.Mesh(new THREE.TorusGeometry(r, 0.016, 8, 64), brass); l.position.set(0, y, 0.06); l.rotation.x = Math.PI / 2; l.scale.y = 0.45; g.add(l); }
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.045, 10, 72, Math.PI * 1.25), orange); band.rotation.z = -Math.PI * 0.12; band.position.z = 0.1; g.add(band);
+  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; const st = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), brass); st.position.set(Math.cos(a) * 0.9, Math.sin(a) * 0.9, 0.09); g.add(st); }
+  g.rotation.set(-0.15, 0.35, 0);
+  return g;
+}
+
 interface Entry { id: string; name: string; sub: string; fig: (host: HTMLElement) => void; text: string[]; facts?: [string, string][]; extra?: (host: HTMLElement) => void }
 
 export function codexPanel(ctx: PanelCtx): TitlePanel {
@@ -85,10 +100,10 @@ export function codexPanel(ctx: PanelCtx): TitlePanel {
   const figStill = (key: string, build: () => THREE.Object3D, o: Parameters<typeof stillHD>[4] = {}) => (h: HTMLElement) => { const c = stillHD(R, key, build, 200, o); if (c) h.append(c); };
   const C = (id: CrewId) => ROSTER[id];
   const ENTRIES: Entry[] = [
-    { id: 'unaa', name: 'THE UNAA', sub: 'United Nations of Antarctica and the Americas', fig: figStill('badge', () => mBadge(), { yaw: 0.5, pitch: 0.2, zoom: 0.95 }),
+    { id: 'unaa', name: 'THE UNAA', sub: 'United Nations of Antarctica and the Americas', fig: figStill('unaa-medal', unaaMedal, { yaw: 0, pitch: 0.05, zoom: 1.05 }),
       text: ['The treaty bloc of the southern continent and the two Americas. Where the other blocs send machines to new worlds, the UNAA sends people, and the machines to keep them alive.', 'Its Colonisation Research Programme charts a world, lands a team, and proves that people can live there. Earth keeps score through its directives: the quotas of data and goods you transmit from the settlement.'],
       facts: [['Programme', 'Colonisation Research'], ['Vessels', 'Pathfinder RV-03, Meridian RV-07'], ['Rivals', 'Eurasian Concord, Pacific Consortium']] },
-    { id: 'meridian', name: 'MERIDIAN RV-07', sub: 'The research vessel in orbit', fig: figStill('meridian', () => { const bin = new Bin(), M = new Mats(bin); return buildExterior(bin, M, R).root; }, { yaw: 0.95, pitch: 0.18, zoom: 1.15 }),
+    { id: 'meridian', name: 'MERIDIAN RV-07', sub: 'The research vessel in orbit', fig: figStill('meridian', () => { const bin = new Bin(), M = new Mats(bin); return buildExterior(bin, M, R).root; }, { yaw: 0.95, pitch: 0.18, zoom: 1.9 }),
       text: ['A UNAA research vessel about 70 metres long: the glazed bridge forward, nine rooms along her spine, the engine block aft with its three main bells. Her white hull carries the programme\'s orange band and the UNAA roundel.', 'She holds orbit while the surface team works. Every function you unlock aboard is a room on her deck plan: the bridge monitor that picks the landing, the gene lab, the medbay, the hangar and its workshop, the stores, the galley, engineering and Unit 07\'s own core.'],
       facts: [['Registry', 'UNAA RV-07'], ['Length', 'about 70 m'], ['Crew', '8'], ['Rooms', '9 decks of rooms, cut away from above']] },
     { id: 'unit07', name: 'UNIT 07', sub: 'The programme\'s AI. You.', fig: figStill('unit07', () => { const u = new Unit07(); u.root.scale.setScalar(5); return u.root; }, { yaw: 0.35, pitch: 0.12, zoom: 1.2 }),

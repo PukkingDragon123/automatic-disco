@@ -259,6 +259,7 @@ else if (P.get('test') === 'robots') import('./robots/testRobots').then((m) => m
 else if (P.get('test') === 'hud7') import('./ui/hud7/test').then((m) => m.testHud7(engine, input, P));
 else if (P.get('test') === 'empire') import('./empire/test').then((m) => m.testEmpire(engine, input, P));
 else if (P.get('test') === 'ship7') import('./ship/screen/test').then((m) => { m.testShip7(engine, input, P); engine.start(); });
+else if (P.get('test') === 'shipext') import('./ship/hub/extTest').then((m) => m.testShipExt(engine, P)); // SHIP EXTERIOR v8 QA
 else if (P.get('test') === 'ui') testUI();
 else if (P.get('test') === 'eco') testEco();
 else if (P.get('test') === 'world') testWorld();

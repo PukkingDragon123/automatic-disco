@@ -32,13 +32,14 @@ const CSS = `
 .ng-seed { display: flex; gap: 10px; align-items: center; }
 .ng-seed .tt-input { width: 230px; }
 .ng-diffs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
-.ng-crew { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
-.ng-cc { position: relative; display: grid; grid-template-columns: 52px 1fr; gap: 8px; align-items: center; padding: 6px; background: linear-gradient(180deg, rgba(255,255,255,.035), rgba(0,0,0,.12)); box-shadow: inset 0 0 0 1px #07080b, inset 0 1px 0 1px rgba(255,255,255,.05); cursor: default; }
-.ng-cc .ph { width: 52px; height: 52px; background: radial-gradient(circle at 40% 35%, #2a3440, #0c1014); box-shadow: inset 0 0 0 2px #07080b; display: grid; place-items: center; overflow: hidden; }
+.ng-crew { display: flex; gap: 4px; flex-wrap: wrap; margin: 2px 0 4px; }
+.ng-cc { position: relative; padding: 3px; cursor: default; transition: transform .15s cubic-bezier(.3,1.6,.5,1); }
+.ng-cc:hover { transform: translateY(-3px); }
+.ng-cc .ph { width: 44px; height: 44px; background: radial-gradient(circle at 40% 35%, #2a3440, #0c1014); box-shadow: inset 0 0 0 2px #07080b; display: grid; place-items: center; overflow: hidden; }
 .ng-cc .ph canvas { display: block; }
 .ng-cc .n.k7-t16 { color: #f2e6c4; white-space: normal; line-height: 16px; }
 .ng-cc .r.k7-t16 { color: #9aa294; white-space: normal; line-height: 16px; }
-.ng-cc.down::after { content: 'SURFACE TEAM'; position: absolute; right: 4px; top: 3px; font-family: 'Alagard'; font-size: 16px; line-height: 16px; color: #8fd8e8; text-shadow: 0 0 0 #000, 1px 1px 0 #000; transform: scale(.75); transform-origin: 100% 0; }
+.ng-cc.down .ph { box-shadow: inset 0 0 0 2px #07080b, 0 0 0 2px #4ab8c8, 0 0 8px rgba(80,200,220,.5); }
 .ng-world { display: grid; grid-template-columns: 210px 1fr; gap: 12px; align-items: start; }
 .ng-prev { position: relative; width: 210px; height: 210px; }
 .ng-prev .tt-well { position: absolute; inset: 0; }
@@ -82,7 +83,7 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
   sr.append(inp);
   const roll = pkey('ROLL', () => { S.seed = Math.floor(Math.random() * 36 ** 6); inp.value = seedText(S.seed); uiSfx('scroll', 0.6); recharted(); }, { tone: 'cream', lamp: false, w: 90, h: 38 });
   sr.append(roll);
-  left.append(para('The seed charts the star system: the same seed always finds the same five worlds, their regions and their rival claims. Share it to race a friend on the same ground.', { dim: true }));
+  left.append(para('The seed charts the star system: the same seed finds the same five worlds and rival claims.', { dim: true }));
   inp.addEventListener('input', () => { inp.value = inp.value.toUpperCase().replace(/[^0-9A-Z]/g, '').slice(0, 9); uiSfx('tick', 0.35, 1.2); });
   inp.addEventListener('change', () => { S.seed = seedOf(inp.value); recharted(); });
   inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { S.seed = seedOf(inp.value); recharted(); inp.blur(); } if (e.key === 'Escape') inp.blur(); });
@@ -90,11 +91,10 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
   // ---------------------------------------------------------------- difficulty
   left.append(section('DIFFICULTY', 'APPLIES TO THE WHOLE EXPEDITION'));
   const dRow = div('ng-diffs', left);
-  const dKeys: PKey[] = DIFFS.map((d) => { const k = pkey(d.name, () => { S.diff = d.k; uiSfx('toggle', 0.6); paintDiff(); paintStatus(); }, { tone: d.k >= 150 ? 'red' : d.k >= 125 ? 'yellow' : 'cream', lamp: 'green', w: 128, h: 36 }); dRow.append(k); return k; });
+  const dKeys: PKey[] = DIFFS.map((d) => { const k = pkey(d.name, () => { S.diff = d.k; uiSfx('toggle', 0.6); paintDiff(); paintStatus(); }, { tone: d.k >= 150 ? 'red' : d.k >= 125 ? 'yellow' : 'cream', lamp: 'green', w: 128, h: 32 }); bindTip(k, () => ({ title: d.name, desc: d.line, rows: [['Random events', d.ev], ["Earth's directives", d.quota], ['Rival programmes', d.rival]], status: ['Harder regions add their own danger on top.', 'info'] })); dRow.append(k); return k; });
   const dLine = para(''); left.append(dLine);
   const dEv = kv('Random events', ''), dQ = kv("Earth's directives", ''), dR = kv('Rival programmes', '');
   left.append(dEv.el, dQ.el, dR.el);
-  left.append(para('Harder regions add their own danger on top: events come sooner there and the blocs dig in deeper.', { dim: true }));
   const paintDiff = () => {
     const d = DIFFS.find((x) => x.k === S.diff)!;
     dKeys.forEach((k, i) => k.setOn(DIFFS[i].k === S.diff));
@@ -103,18 +103,19 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
   paintDiff();
 
   // ---------------------------------------------------------------- crew
-  left.append(section('CREW MANIFEST', `${CREW_IDS.length} ABOARD · ${TEAMMATES.length} GO DOWN WITH UNIT 07`));
+  left.append(section('CREW MANIFEST', `${CREW_IDS.length} ABOARD`));
   const grid = div('ng-crew', left);
   CREW_IDS.forEach((id: CrewId, i) => {
     const c = ROSTER[id];
     const card = div('ng-cc' + (TEAMMATES.includes(id) ? ' down' : ''), grid); card.dataset.nav = '1'; card.tabIndex = -1;
-    const ph = div('ph', card); const tx = div('', card);
-    div('k7-t16 n', tx, c.short === c.name ? c.name : c.name.replace(/^(Dr\.|Capt\.|Lt\.|Sgt\.) /, ''));
-    div('k7-t16 r', tx, c.job);
-    bindTip(card, () => ({ title: c.name, sub: `${c.role} · ${c.dept}`, desc: c.personality, rows: [['Rank', c.rank], ['Age', c.age], ['From', c.origin]], status: TEAMMATES.includes(id) ? ['Goes down with the pod as part of the surface team.', 'info'] : ['Stays aboard the MERIDIAN in orbit.', 'ok'] }));
-    const t = setTimeout(() => { const f = portraitHD(ctx.flow.engine.renderer, id, 52); if (f) ph.append(f); }, 120 + i * 110);
+    const ph = div('ph', card);
+    bindTip(card, () => ({ title: c.name, sub: `${c.role} · ${c.dept}`, desc: c.personality, rows: [['Rank', c.rank], ['Age', c.age], ['From', c.origin]], status: TEAMMATES.includes(id) ? ['Goes down with the pod: the surface team.', 'info'] : ['Stays aboard the MERIDIAN in orbit.', 'ok'] }));
+    card.addEventListener('pointerenter', () => uiSfx('hover', 0.3));
+    const t = setTimeout(() => { const f = portraitHD(ctx.flow.engine.renderer, id, 44); if (f) ph.append(f); }, 120 + i * 110);
     cleanup.push(() => clearTimeout(t));
   });
+  const team = TEAMMATES.map((id) => `${ROSTER[id].name.replace(/^(Dr\.|Capt\.|Lt\.|Sgt\.) /, '')} (${ROSTER[id].job.toLowerCase()})`).join(' and ');
+  left.append(para(`Surface team with Unit 07: ${team}. The rest keep the ship. Point at a face for who they are.`, { dim: true }));
 
   // ---------------------------------------------------------------- world
   right.append(section('TARGET WORLD', ''));

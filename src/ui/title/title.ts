@@ -32,6 +32,7 @@ import { makeHub } from '../../ship/hub/flowHub';
 import { shipLander } from '../../ship/hub/index';
 import { settledLanding } from '../../empire/host';
 import { TITLE_CSS } from './style';
+import { DPR, setUiZoom, planetStill } from './pview';
 import { newGamePanel } from './newgame';
 import { loadPanel } from './load';
 import { settingsPanel } from './settings';
@@ -47,7 +48,7 @@ export const DIFF_NAME: Record<number, string> = { 70: 'SURVEY', 100: 'STANDARD'
 
 interface Item { id: NavId; label: string; key: string; desc: () => string; on: () => boolean; el: HTMLElement; view: ModelView | null; why?: () => string }
 
-let styled = false;
+let styled = false, qaDone = false;
 function style() { if (styled) return; styled = true; installKitStyle(); const s = document.createElement('style'); s.id = 'tt-css'; s.textContent = TITLE_CSS; document.head.append(s); }
 const div = (cls: string, parent?: HTMLElement | null, text?: string) => { const e = document.createElement('div'); e.className = cls; if (text !== undefined) e.textContent = text; parent?.append(e); return e; };
 const ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return 1 - Math.pow(1 - t, 3); };
@@ -112,15 +113,23 @@ export class TitleScreen implements Screen {
     this.off.push(onSettings((_s, ch) => { if (ch.includes('uiScale')) this.zoom(); if (ch.includes('quality') || ch.includes('renderScale')) this.rescale(); }));
     (window as unknown as { __title: TitleScreen }).__title = this;
     // QA: &tk=1 (skip the intro) &panel=new|load|settings|codex &focus=n
-    if (P.has('tk')) this.skip();
-    const pq = P.get('panel'); if (pq) { this.skip(); setTimeout(() => this.open(pq), 50); }
-    if (P.has('focus')) setTimeout(() => this.setFocus(Number(P.get('focus')), false), 60);
+    if (!qaDone) {
+      qaDone = true;
+      if (P.has('tk')) this.skip();
+      const pq = P.get('panel'); if (pq) { this.skip(); setTimeout(() => this.open(pq), 50); }
+      if (P.has('focus')) setTimeout(() => this.setFocus(Number(P.get('focus')), false), 60);
+    }
   }
 
+  private z = 0;
   private zoom() {
-    const z = settings.uiScale ? Math.max(1, Math.round(settings.uiScale / 2)) : innerHeight >= 1400 && innerWidth >= 2400 ? 2 : 1;
+    const z = settings.uiScale ? Math.max(1, settings.uiScale / 2) : innerHeight >= 1400 && innerWidth >= 2400 ? 2 : 1;
     this.root.style.zoom = String(z);
+    setUiZoom(z);
+    if (this.z && z !== this.z && this.repaintLogo) this.repaintLogo();
+    this.z = z;
   }
+  private repaintLogo: (() => void) | null = null;
   private rescale() {
     const e = this.flow.engine, dpr = Math.max(1, devicePixelRatio || 1);
     e.scale = Math.max(renderScale(), settings.quality === 'low' ? 1 : Math.min(dpr, settings.quality === 'high' ? 2 : 1.5)); e.resize();
@@ -131,7 +140,7 @@ export class TitleScreen implements Screen {
     const wrap = div('tt-wm', this.logo);
     const paint = () => {
       wrap.textContent = '';
-      const wm = paintWordmark('ODDWORLD', 6);
+      const wm = paintWordmark('ODDWORLD', 6, DPR());
       wm.cv.className = 'tt-wm-cv'; wm.cv.style.width = wm.cssW + 'px'; wm.cv.style.height = wm.cssH + 'px';
       wrap.style.width = wm.cssW + 'px'; wrap.style.height = wm.cssH + 'px';
       wrap.append(wm.cv);
@@ -142,11 +151,11 @@ export class TitleScreen implements Screen {
     };
     // the face must be loaded before its glyphs are cut
     const fs = (document as Document & { fonts?: FontFaceSet }).fonts;
-    void (fs?.load ? fs.load("16px 'Alagard'") : Promise.resolve()).then(() => { if (!this.closed) paint(); });
+    void (fs?.load ? fs.load("16px 'Alagard'") : Promise.resolve()).then(() => { if (!this.closed) { paint(); this.repaintLogo = paint; } });
     const sub = div('tt-subl', this.logo);
-    sub.append(ruleCanvas(54, true));
+    sub.append(ruleCanvas(54, true, DPR()));
     div('k7-t16 tt-prog', sub, 'UNAA COLONISATION PROGRAMME');
-    sub.append(ruleCanvas(54));
+    sub.append(ruleCanvas(54, false, DPR()));
     const ship = div('k7-t16 tt-shipl', this.logo);
     ship.innerHTML = '<b>MERIDIAN</b> RV-07 &nbsp;·&nbsp; UNIT 07 &nbsp;·&nbsp; KEPLER-442 SURVEY';
   }
@@ -198,9 +207,8 @@ export class TitleScreen implements Screen {
     const th = thumbOf(m.id);
     if (th) { const im = document.createElement('img'); im.src = th; im.alt = ''; shot.append(im); }
     else {
-      // no picture yet (never saved on the planet): the world itself, rendered
-      const v = new ModelView(() => navModel('continue', makePlanet(m.planet)), { w: 180, h: 100, scale: 1, spin: 0.25, ink: 2, pitch: 0.3, zoom: 1.25, liveFps: 0 });
-      v.cv.style.imageRendering = 'auto'; shot.append(v.cv); shot.classList.add('globe');
+      // no picture yet (never saved on the planet): the world itself, rendered at full resolution
+      const st = planetStill(makePlanet(m.planet), 306, 168); if (st) shot.append(st);
     }
     div('tt-shot-tag k7-t16', shot, m.tier === 'ship' ? 'ABOARD' : m.tier.toUpperCase());
     const name = para(m.place); name.classList.add('tt-cname'); p.body.append(name);
@@ -287,6 +295,7 @@ export class TitleScreen implements Screen {
     this.host.append(p.el);
     requestAnimationFrame(() => p.el.classList.add('in'));
     this.root.classList.add('tt-open');
+    const fi = this.items.findIndex((it) => it.id === id); if (fi >= 0) this.setFocus(fi, false);
     this.items.forEach((it) => it.el.classList.toggle('latched', it.id === id));
     this.card.classList.remove('on');
     this.bd.side = p.side ?? 1;
@@ -531,7 +540,7 @@ export class TitleScreen implements Screen {
     this.bd.dispose();
     const e = this.flow.engine;
     e.post.U.uFade.value = 0;
-    e.scale = this.prevScale !== 1 || renderScale() === 1 ? renderScale() : this.prevScale;
+    e.scale = renderScale(); void this.prevScale;
     setTimeout(() => e.resize(), 0);
   }
 }

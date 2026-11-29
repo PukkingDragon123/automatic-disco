@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { gbuf, F_EMIT } from '../../gfx/gbuf';
+import { matTex, matInfo } from '../../gfx/mat';
 
 export const V3 = THREE.Vector3;
 export type V = THREE.Vector3;
@@ -60,6 +61,90 @@ export class Mats {
     const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k) });
     gbuf(m, F_EMIT); this.bin.m(m); return m;
   }
+  /**
+   * A physically based material (paint, bare metal, foil, glass) through gbuf, cached by key: `lib` maps a MATERIAL
+   * LIBRARY texture (matTex) at its own metres onto geometry whose uvs are in metres (every kit shape and Batch part),
+   * `scale` stretches it (2 = plates twice the size), `bump` reuses the painting as a bump map (seams sink, chips
+   * rise), `env` gives reflections (metal reads as metal only with something to reflect).
+   */
+  pbr(key: string, o: PbrOpts): THREE.MeshStandardMaterial {
+    let m = this.c.get('pbr|' + key) as THREE.MeshStandardMaterial | undefined;
+    if (m) return m;
+    const map = o.map !== undefined ? o.map : o.lib ? libTex(this.bin, o.lib, o.hd ?? 1, o.scale ?? 1, o.rot) : null;
+    m = new THREE.MeshStandardMaterial({
+      color: o.color ?? 0xffffff, map, roughness: o.rough ?? 0.6, metalness: o.metal ?? 0,
+      envMap: o.env ?? null, envMapIntensity: o.envK ?? 1,
+      emissive: o.emissive !== undefined ? new THREE.Color(o.emissive).multiplyScalar(o.emissiveK ?? 1) : new THREE.Color(0),
+      side: o.side ?? THREE.FrontSide, transparent: !!o.transparent, opacity: o.opacity ?? 1, alphaTest: o.alphaTest ?? 0,
+      depthWrite: o.depthWrite ?? !o.transparent, vertexColors: !!o.vertexColors, flatShading: !!o.flat,
+    });
+    if (o.bump && map) { m.bumpMap = map; m.bumpScale = o.bump; }
+    if (o.polyOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -o.polyOffset; m.polygonOffsetUnits = -o.polyOffset * 2; }
+    gbuf(m, o.flag ?? (o.transparent ? 0 : 1));
+    this.c.set('pbr|' + key, m); this.bin.m(m);
+    return m;
+  }
+}
+export interface PbrOpts {
+  /** a material library name (src/gfx/mat), mapped at its painted metres */
+  lib?: string; hd?: 1 | 2 | 4; scale?: number; rot?: boolean;
+  map?: THREE.Texture | null;
+  color?: number; rough?: number; metal?: number; env?: THREE.Texture | null; envK?: number; bump?: number;
+  emissive?: number; emissiveK?: number; side?: THREE.Side; transparent?: boolean; opacity?: number; alphaTest?: number;
+  flag?: number; polyOffset?: number; depthWrite?: boolean; vertexColors?: boolean; flat?: boolean;
+}
+/**
+ * A library texture (matTex: shared, cached) for geometry with uvs in metres: a clone (same pixels, one upload) whose
+ * repeat is 1 / the painting's metres x scale. `rot` turns it a quarter (plates long the other way).
+ */
+export function libTex(bin: Bin, name: string, hd: 1 | 2 | 4 = 1, scale = 1, rot = false) {
+  const base = matTex(name, { hd }), info = matInfo(name);
+  const t = base.clone(); bin.t(t);
+  const mw = (info?.mw ?? 1) * scale, mh = (info?.mh ?? 1) * scale;
+  if (rot) { t.rotation = Math.PI / 2; t.repeat.set(1 / mh, 1 / mw); } else t.repeat.set(1 / mw, 1 / mh);
+  t.anisotropy = 8;
+  return t;
+}
+
+// ------------------------------------------------------------------ instancing
+/** collects placements of one geometry + material and builds a single InstancedMesh (lamps, bolts, standoffs) */
+export class Inst {
+  readonly mats: THREE.Matrix4[] = []; readonly cols: THREE.Color[] = [];
+  constructor(readonly geo: THREE.BufferGeometry, readonly mat: THREE.Material) {}
+  /** a placement (a Place, or a full matrix, e.g. a Batch's current transform times a local one) */
+  add(o: Place | THREE.Matrix4, col?: number | THREE.Color) {
+    this.mats.push(o instanceof THREE.Matrix4 ? o.clone() : placeMatrix(o, new THREE.Matrix4()));
+    if (col !== undefined) this.cols.push(new THREE.Color(col));
+    return this.mats.length - 1;
+  }
+  get count() { return this.mats.length; }
+  build(bin: Bin, parent: THREE.Object3D, name = 'inst', shadows = true) {
+    if (!this.mats.length) return null;
+    const im = new THREE.InstancedMesh(bin.g(this.geo), this.mat, this.mats.length); im.name = name;
+    this.mats.forEach((m, i) => im.setMatrixAt(i, m));
+    if (this.cols.length === this.mats.length) this.cols.forEach((c, i) => im.setColorAt(i, c));
+    im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    im.computeBoundingSphere(); im.computeBoundingBox();
+    im.castShadow = shadows; im.receiveShadow = true;
+    parent.add(im);
+    return im;
+  }
+}
+
+/** fold every visible mesh under `obj` (a built model: the pod) into a Batch at a local placement (one draw call per material) */
+export function foldInto(b: Batch, obj: THREE.Object3D, o?: Place) {
+  obj.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert(), rel = new THREE.Matrix4();
+  const visible = (x: THREE.Object3D | null): boolean => { for (let p = x; p && p !== obj.parent; p = p.parent) if (!p.visible) return false; return true; };
+  if (o) b.push(o);
+  obj.traverse((x) => {
+    const me = x as THREE.Mesh;
+    if (!me.isMesh || (me as THREE.InstancedMesh).isInstancedMesh || !visible(me) || Array.isArray(me.material)) return;
+    rel.multiplyMatrices(inv, me.matrixWorld);
+    const g = (me.geometry as THREE.BufferGeometry).clone(); g.applyMatrix4(rel);
+    b.add(g, me.material as THREE.Material);
+  });
+  if (o) b.pop();
 }
 
 // ------------------------------------------------------------------ uv
@@ -102,11 +187,18 @@ export class Batch {
   pop() { this.M.copy(this.st.pop()!); return this; }
   in(o: Place, f: () => void) { this.push(o); f(); this.pop(); }
   /** add a geometry (consumed: it is transformed and merged) at a local placement */
-  add(geo: THREE.BufferGeometry, mat: THREE.Material, o?: Place) {
+  add(geo: THREE.BufferGeometry, mat: THREE.Material, o?: Place, col?: number | THREE.Color) {
     let g = geo.index ? geo.toNonIndexed() : geo;
     if (g !== geo) geo.dispose();
     if (!g.attributes.uv) boxUV(g, 1);
-    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
+    // a vertex-coloured material keeps (or gets) a colour per vertex: one draw call for parts of many tints
+    const vc = !!(mat as THREE.MeshBasicMaterial).vertexColors;
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv' && !(vc && k === 'color')) g.deleteAttribute(k);
+    if (vc && (col !== undefined || !g.attributes.color)) {
+      const c = new THREE.Color(col ?? 0xffffff), n = g.attributes.position.count, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    }
     const m = o ? _m.copy(this.M).multiply(placeMatrix(o, new THREE.Matrix4())) : this.M;
     g.applyMatrix4(m);
     let a = this.parts.get(mat); if (!a) this.parts.set(mat, (a = []));

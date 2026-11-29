@@ -7,10 +7,9 @@ import { DIFF_NAME } from './title';
 import { panel, pkey, section, para, kv, status, keyHint, type Panel } from '../kit/panel';
 import { uiSfx } from '../kit/sound';
 import { pop } from '../kit/juice';
-import { ModelView } from '../kit/model3d';
 import { listSlots, loadSlot, deleteSlot, thumbOf, playedText, agoText, dateText, liveId, type SlotMeta } from './saves';
 import { makePlanet } from '../../world/planet';
-import { worldModel } from './models';
+import { planetStill } from './pview';
 
 const div = (cls: string, parent?: HTMLElement | null, text?: string) => { const e = document.createElement('div'); e.className = cls; if (text !== undefined) e.textContent = text; parent?.append(e); return e; };
 const CSS = `
@@ -19,13 +18,16 @@ const CSS = `
 .ld-card { cursor: pointer; transition: transform .18s cubic-bezier(.3,1.5,.5,1); }
 .ld-card:hover { transform: translateX(4px); }
 .ld-card.on { transform: translateX(8px); }
-.ld-card .kp-body { display: grid; grid-template-columns: 176px 1fr; gap: 12px; align-items: center; }
-.ld-pic { position: relative; width: 176px; height: 99px; overflow: hidden; display: grid; place-items: center; }
+.ld-card { width: 100%; box-sizing: border-box; }
+.ld-card .kp-body { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 12px; align-items: center; }
+.ld-pic { position: relative; width: 150px; height: 84px; overflow: hidden; display: grid; place-items: center; }
 .ld-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ld-pic.globe { background: radial-gradient(circle at 50% 60%, #14222e, #05070a 72%); }
 .ld-pic::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px #07080b; background: linear-gradient(160deg, rgba(200,230,255,.10), rgba(255,255,255,0) 40%); pointer-events: none; }
 .ld-live.k7-t16 { position: absolute; left: 6px; top: 4px; z-index: 1; color: #4cff78; }
-.ld-t .p.k7-t16 { color: #fff0c8; font-size: 32px; line-height: 34px; }
+.ld-t { min-width: 0; }
+.ld-t .p.k7-t16 { color: #fff0c8; white-space: normal; }
+.ld-t .w.k7-t16 { white-space: normal; }
 .ld-t .w.k7-t16 { color: #9fd0d8; }
 .ld-t .m { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; }
 .ld-t .m span.k7-t16 { color: #c8c2aa; }
@@ -43,15 +45,12 @@ export function loadPanel(ctx: PanelCtx): TitlePanel {
   const P = panel({ title: 'LOAD EXPEDITION', tone: 'gun', serial: 'MISSION LOGS', lamps: ['green', 'amber'], glands: 2, toggles: 1, knobs: 2, stencil: 'CORE ARCHIVE UNIT 07' });
   P.el.style.flex = '1';
   let slots = listSlots(), pick = 0;
-  const views: ModelView[] = [], cards: Panel[] = [];
+  const cards: Panel[] = [];
   const live = liveId();
   const pic = (m: SlotMeta, w: number, h: number, host: HTMLElement) => {
     const th = thumbOf(m.id);
     if (th) { const im = document.createElement('img'); im.src = th; im.alt = ''; host.append(im); return; }
-    host.classList.add('globe');
-    const v = new ModelView(() => worldModel(makePlanet(m.planet)), { w: Math.round(h * 1.6), h: Math.round(h * 1.0), scale: 0.5, spin: 0.2, ink: 2, pitch: 0.3, zoom: 1.35, liveFps: 0 });
-    v.cv.style.width = Math.round(h * 0.8) * 2 / 2 + 'px'; v.cv.style.imageRendering = 'auto';
-    views.push(v); host.append(v.cv);
+    const st = planetStill(makePlanet(m.planet), w, h); if (st) host.append(st);
   };
   const body = P.body;
   if (!slots.length) {
@@ -75,7 +74,7 @@ export function loadPanel(ctx: PanelCtx): TitlePanel {
   const paintDetail = () => {
     const m = slots[pick]; if (!m) return;
     cards.forEach((c, i) => c.el.classList.toggle('on', i === pick));
-    big.textContent = ''; big.classList.remove('globe'); pic(m, 340, 200, big);
+    big.textContent = ''; pic(m, 364, 200, big);
     dt.textContent = '';
     dt.append(section(m.place.toUpperCase(), m.tier === 'ship' ? 'ABOARD' : m.tier.toUpperCase()));
     dt.append(kv('World', m.world).el, kv('Landings', m.landings || 'none yet').el, kv('Played', playedText(m.played)).el);
@@ -88,7 +87,7 @@ export function loadPanel(ctx: PanelCtx): TitlePanel {
     slots.forEach((m, i) => {
       const c = panel({ tone: i === pick ? 'steel' : 'gun', head: 10, foot: 10, side: 8, lamps: [], hazard: false, glands: 0, vents: false, guards: false, cls: 'ld-card' });
       cards.push(c); list.append(c.el); c.el.dataset.nav = '1';
-      const pc = div('ld-pic', c.body); pic(m, 176, 99, pc);
+      const pc = div('ld-pic', c.body); pic(m, 150, 84, pc);
       if (m.id === live) div('ld-live k7-t16', pc, 'LIVE');
       const t = div('ld-t', c.body);
       div('k7-t16 p', t, m.place);
@@ -133,6 +132,6 @@ export function loadPanel(ctx: PanelCtx): TitlePanel {
       if (b === 'x') { del(); return true; }
       return false;
     },
-    dispose() { views.forEach((v) => v.dispose()); cards.forEach((c) => c.dispose()); P.dispose(); },
+    dispose() { cards.forEach((c) => c.dispose()); P.dispose(); },
   };
 }

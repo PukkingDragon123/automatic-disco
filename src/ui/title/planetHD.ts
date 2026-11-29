@@ -39,9 +39,9 @@ void main() {
     vec3 w = vec3(fbm(q, 4), fbm(q + 7.3, 4), fbm(q + 13.1, 4));
     float c = fbm(n * 3.4 + w * 1.4 + uSeed, 7);
     float band = 0.55 + 0.45 * cos(n.y * 9.0 + fbm(n * 2.0, 3) * 2.0);
-    float d = smoothstep(0.02, 0.42, c * 0.9 + band * 0.16 - 0.06);
+    float d = smoothstep(0.1, 0.5, c * 0.9 + band * 0.14 - 0.06);
     float fine = fbm(n * 22.0 + w * 3.0, 4) * 0.5 + 0.5;
-    d *= 0.55 + 0.6 * fine;
+    d *= 0.7 + 0.35 * fine;
     d *= 1.0 - smoothstep(0.92, 0.99, abs(n.y)) * 0.6;
     gl_FragColor = vec4(clamp(d, 0.0, 1.0), fine, 0.0, 1.0);
     return;
@@ -260,7 +260,7 @@ export interface PlanetHD {
   dispose(): void;
 }
 /** the planet (radius 1; scale the group) for a renderer: gb = drawn into the game's G-buffer pipeline */
-export function planetHD(renderer: THREE.WebGLRenderer, p: Planet, o: { gb?: boolean; size?: number; segs?: number; expo?: number } = {}): PlanetHD {
+export function planetHD(renderer: THREE.WebGLRenderer, p: Planet, o: { gb?: boolean; size?: number; segs?: number; expo?: number; bump?: number } = {}): PlanetHD {
   const gb = o.gb !== false;
   const baked = bakePlanet(renderer, p, o.size ?? 2048);
   const pal = PALETTES.find((x) => x.key === p.palKey) ?? PALETTES[0];
@@ -274,7 +274,7 @@ export function planetHD(renderer: THREE.WebGLRenderer, p: Planet, o: { gb?: boo
   const geo = new THREE.SphereGeometry(1, segs, segs / 2);
   const surfM = new THREE.ShaderMaterial({
     vertexShader: SURF_V, fragmentShader: SURF_F(gb),
-    uniforms: { ...shared, tAlb: { value: baked.alb }, tData: { value: baked.data }, tCloud: { value: baked.cloud }, uBio: { value: bio }, uSel: { value: -1 }, uBump: { value: 9 }, uNight: { value: 0.6 } },
+    uniforms: { ...shared, tAlb: { value: baked.alb }, tData: { value: baked.data }, tCloud: { value: baked.cloud }, uBio: { value: bio }, uSel: { value: -1 }, uBump: { value: o.bump ?? 9 }, uNight: { value: 0.6 } },
   });
   if (gb) (surfM as unknown as { __gb: boolean }).__gb = true;
   const surface = new THREE.Mesh(geo, surfM); surface.name = 'planet-surface';

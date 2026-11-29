@@ -9,7 +9,10 @@ import { buildCrewModel } from '../../ship/crew/model';
 import type { CrewId } from '../../ship/crew/roster';
 import { onFrame } from '../kit/juice';
 
-const DPR = () => Math.max(1, Math.min(2, devicePixelRatio || 1));
+let uiZoom = 1;
+/** the title's CSS zoom (its canvases paint at device ratio x zoom, so they stay sharp at 2x UI) */
+export function setUiZoom(z: number) { uiZoom = Math.max(1, z); }
+export const DPR = () => Math.max(1, Math.min(4, (devicePixelRatio || 1) * uiZoom));
 
 export class PlanetView {
   readonly cv: HTMLCanvasElement;
@@ -40,8 +43,8 @@ export class PlanetView {
     if (!this.r || this.world?.seed === p.seed) return;
     this.world = p;
     if (this.p) { this.scene.remove(this.p.group); this.p.dispose(); }
-    this.p = planetHD(this.r, p, { gb: false, size: 1024, segs: 96, expo: 1.15 });
-    this.p.sun.set(-0.55, 0.42, 0.72).normalize();
+    this.p = planetHD(this.r, p, { gb: false, size: 1024, segs: 96, expo: 0.95, bump: 1.6 });
+    this.p.sun.set(-0.82, 0.38, 0.42).normalize();
     this.p.group.rotation.set(0.25, this.yaw, 0);
     this.scene.add(this.p.group);
     this.turning = false;
@@ -149,3 +152,36 @@ export function stillHD(renderer: THREE.WebGLRenderer, key: string, build: () =>
   stills.set(k, cv);
   return copy(cv, css);
 }
+
+// ------------------------------------------------------------------ planet stills (save pictures with no screenshot)
+let sharedR: THREE.WebGLRenderer | null = null;
+const pstills = new Map<string, HTMLCanvasElement>();
+/** a world as a cinematic still (its limb large in the frame, lit from the side, stars behind), w x h css px, cached */
+export function planetStill(p: Planet, w: number, h: number): HTMLCanvasElement | null {
+  const d = DPR(), W = Math.round(w * d), H = Math.round(h * d), key = p.seed + '|' + W + 'x' + H;
+  const hit = pstills.get(key); if (hit) return copyWH(hit, w, h);
+  try {
+    if (!sharedR) {
+      const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+      sharedR = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: false, preserveDrawingBuffer: true, powerPreference: 'low-power' });
+      sharedR.setPixelRatio(1); sharedR.outputColorSpace = THREE.SRGBColorSpace;
+    }
+    const r = sharedR; r.setSize(W, H, false); r.setClearColor(0x03050a, 1);
+    const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, W / H, 0.1, 60);
+    const pl = planetHD(r, p, { gb: false, size: 1024, segs: 128, expo: 1.0, bump: 2.5 });
+    pl.sun.set(-0.75, 0.42, 0.5).normalize(); pl.group.rotation.set(0.3, (p.seed % 628) / 100, 0.1); pl.update(0.016, 3);
+    scene.add(pl.group);
+    const n = 300, P = new Float32Array(n * 3);
+    let rs = p.seed >>> 0; const rnd = () => ((rs = (Math.imul(rs ^ (rs >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0) / 4294967296);
+    for (let i = 0; i < n; i++) P.set([(rnd() - 0.5) * 40, (rnd() - 0.5) * 24, -20], i * 3);
+    const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(P, 3));
+    const sm = new THREE.PointsMaterial({ color: 0xaab4c8, size: Math.max(1, d), sizeAttenuation: false }); scene.add(new THREE.Points(sg, sm));
+    cam.position.set(0, 0, 3.1); cam.lookAt(-0.55, 0.42, 0); cam.updateMatrixWorld();
+    r.render(scene, cam);
+    const out = document.createElement('canvas'); out.width = W; out.height = H; out.getContext('2d')!.drawImage(r.domElement, 0, 0);
+    pl.dispose(); sg.dispose(); sm.dispose();
+    pstills.set(key, out);
+    return copyWH(out, w, h);
+  } catch (e) { console.warn('planet still', e); return null; }
+}
+const copyWH = (c: HTMLCanvasElement, w: number, h: number) => { const o = document.createElement('canvas'); o.width = c.width; o.height = c.height; o.getContext('2d')!.drawImage(c, 0, 0); o.style.width = w + 'px'; o.style.height = h + 'px'; o.style.display = 'block'; return o; };

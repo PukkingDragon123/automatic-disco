@@ -53,6 +53,8 @@ export const TITLE_CSS = /* css */`
 .tt-item.dis .tt-ic { filter: grayscale(1) brightness(.55); }
 .tt-item.latched .tt-nm { color: #ffd890; }
 .tt.tt-open .tt-item .tt-ds { max-height: 0; opacity: 0; margin-top: 0; }
+.tt.tt-open .tt-item .tt-kc { display: none; }
+.tt.tt-open .tt-item.on .tt-tx { transform: translateX(6px); }
 .tt-item.deny { animation: tt-deny .32s; }
 @keyframes tt-deny { 20% { transform: translateX(-6px); } 45% { transform: translateX(5px); } 70% { transform: translateX(-3px); } }
 /* the selection: a brass rail with a lamp, and the lamp's light washing out along the entry */
