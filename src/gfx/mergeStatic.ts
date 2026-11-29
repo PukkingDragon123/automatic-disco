@@ -20,6 +20,16 @@ function matSig(mat: THREE.Material): string {
     (mat as THREE.MeshStandardMaterial).roughness ?? '', (mat as THREE.MeshStandardMaterial).metalness ?? '', (mat as THREE.MeshStandardMaterial).bumpMap?.uuid ?? '', (mat as THREE.MeshStandardMaterial).normalMap?.uuid ?? '', (mat as THREE.MeshPhongMaterial).shininess ?? ''].join('|');
 }
 
+/** reverse every triangle's winding (a mirrored part baked into its parent: its faces would face inwards) */
+function flipWinding(g: THREE.BufferGeometry) {
+  if (g.index) { const a = g.index.array as Uint16Array | Uint32Array; for (let i = 0; i + 2 < a.length; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; } g.index.needsUpdate = true; return; }
+  for (const k of Object.keys(g.attributes)) {
+    const at = g.attributes[k] as THREE.BufferAttribute, n = at.itemSize, arr = at.array as Float32Array;
+    for (let v = 0; v + 2 < at.count; v += 3) for (let c = 0; c < n; c++) { const i1 = (v + 1) * n + c, i2 = (v + 2) * n + c, t = arr[i1]; arr[i1] = arr[i2]; arr[i2] = t; }
+    at.needsUpdate = true;
+  }
+}
+
 export function mergeStatic(root: THREE.Object3D, o: { keep?: (obj: THREE.Object3D) => boolean; name?: string } = {}): number {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert();
@@ -30,8 +40,8 @@ export function mergeStatic(root: THREE.Object3D, o: { keep?: (obj: THREE.Object
     const m = obj as THREE.Mesh;
     if (m.isMesh && !(m as unknown as THREE.SkinnedMesh).isSkinnedMesh && !(m as unknown as THREE.InstancedMesh).isInstancedMesh && !Array.isArray(m.material)
       && !m.geometry.morphAttributes?.position && !Object.values(m.userData).some((v) => v !== undefined) && m.geometry.attributes.position && !(m.geometry as THREE.InstancedBufferGeometry).isInstancedBufferGeometry
-      && !m.customDepthMaterial && !m.customDistanceMaterial && m.onBeforeRender === THREE.Object3D.prototype.onBeforeRender /* no per-mesh hooks */
-      && new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld).determinant() > 0 /* mirrored parts keep their own winding */) {
+      && !m.customDepthMaterial && !m.customDistanceMaterial && m.onBeforeRender === THREE.Object3D.prototype.onBeforeRender /* no per-mesh hooks */) {
+      // MODELS v8: mirrored parts merge too (their triangles are turned back round once baked, see below)
       const key = matSig(m.material as THREE.Material) + '|' + sig(m.geometry) + '|' + m.renderOrder;
       let l = groups.get(key); if (!l) groups.set(key, (l = [])); l.push(m);
     }
@@ -43,7 +53,11 @@ export function mergeStatic(root: THREE.Object3D, o: { keep?: (obj: THREE.Object
   for (const list of groups.values()) {
     if (list.length < 2) continue;
     const geos: THREE.BufferGeometry[] = [];
-    for (const m of list) { const g = m.geometry.clone(); mw.multiplyMatrices(inv, m.matrixWorld); g.applyMatrix4(mw); for (const k of Object.keys(g.morphAttributes)) delete g.morphAttributes[k]; geos.push(g); }
+    for (const m of list) {
+      const g = m.geometry.clone(); mw.multiplyMatrices(inv, m.matrixWorld); g.applyMatrix4(mw);
+      if (mw.determinant() < 0) flipWinding(g);
+      for (const k of Object.keys(g.morphAttributes)) delete g.morphAttributes[k]; geos.push(g);
+    }
     let merged: THREE.BufferGeometry | null = null;
     try { merged = mergeGeometries(geos, false); } catch { merged = null; }
     for (const g of geos) if (g !== merged) g.dispose();

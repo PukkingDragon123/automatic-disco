@@ -86,6 +86,8 @@ export function crashDebris(scene: THREE.Object3D, x: number, z: number, dirX: n
     const u = meshesOf(unitOf(k % 3 ? 'soil' : 'topsoil', k % 3, k % 3).M.build());
     u.scale.set(2.2 + hash(k, 51), 1.4 + hash(k, 52) * 0.8, 2.2 + hash(k, 53)); put(u, along, side, -0.03, hash(k, 54) * 3);
   }
+  // small pieces cast no shadow (their own merged meshes skip the shadow pass)
+  root.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && (m.material === foil || m.material === rubber)) m.castShadow = false; });
   scene.add(root);
   mergeStatic(root, { name: 'debris' });
   return root;

@@ -6,6 +6,7 @@ import { FDEFS, FKINDS, registerBuilding, type FKind, type FDef } from '../facto
 import type { MG } from '../factory/models';
 import { L } from '../factory/tex';
 import { lowpixModel } from '../ui/build/vignette';
+import { mergeStatic } from '../gfx/mergeStatic';
 
 export type BuildCat = 'extraction' | 'storage' | 'logistics' | 'processing' | 'power' | 'bio' | 'research' | 'defence' | 'habitat' | 'decor';
 export interface CatDef { k: BuildCat; name: string; short: string; key: string }
@@ -202,7 +203,14 @@ export const LOWPIX_KINDS = new Set(['kiln', 'sawbench', 'crusher', 'feedvat', '
 const glbHooks = (kind: string) => ({
   model: (m: MG) => { m.box([0, -3, 0], [0.01, 0.01, 0.01], L.CONCRETE); },
   placed: (b: { x: number; y: number; z: number; r: number; dead: boolean }, f: { render: { group: THREE.Object3D } }) => {
-    const put = () => { if (b.dead) return; const g = lowpixModel(kind); if (!g) return; const o = g.clone(true); o.position.set(b.x, b.y, b.z); o.rotation.y = -b.r * Math.PI / 2; f.render.group.add(o); (b as unknown as { __lp?: THREE.Object3D }).__lp = o; };
+    const put = () => {
+      if (b.dead) return; const g = lowpixModel(kind); if (!g) return; const o = g.clone(true);
+      o.position.set(b.x, b.y, b.z); o.rotation.y = -b.r * Math.PI / 2; f.render.group.add(o); (b as unknown as { __lp?: THREE.Object3D }).__lp = o;
+      // MODELS v8: the tool's per-part extras dropped and the still parts folded into one mesh per material (a placed
+      // building drew its 10-34 parts one by one in every pass)
+      o.traverse((n) => { delete n.userData.part; delete n.userData.mirrored; });
+      mergeStatic(o, { name: 'lp:' + kind });
+    };
     if (lowpixModel(kind, put)) put();
   },
   removed: (b: unknown) => { const o = (b as { __lp?: THREE.Object3D }).__lp; o?.removeFromParent(); },

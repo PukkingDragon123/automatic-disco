@@ -28,6 +28,9 @@ export async function lowpixModel(name: string, o: ModelOpts = {}): Promise<THRE
   const src = await load(name); if (!src) return null;
   const root = src.clone(true);
   root.traverse((n) => {
+    // MODELS v8: the lowpix tool's per-part extras ({ part, mirrored }) are not read by the game; dropped so
+    // mergeStatic can fold the parts into one mesh (the pod drew its 66 parts one by one, twice a frame)
+    delete n.userData.part; delete n.userData.mirrored;
     const m = n as THREE.Mesh; if (!m.isMesh) return;
     const old = m.material as THREE.MeshStandardMaterial;
     const map = old.map; if (map) { map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestMipmapNearestFilter; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; }
