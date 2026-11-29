@@ -380,7 +380,8 @@ export class Game implements Screen {
     // mode at a time (the old evolution tree and program terminal answered T and K, and B asked for a v5 skill)
     const dk = ({ b: 'build', k: 'research', t: 'troops', l: 'lab', u: 'ship' } as Record<string, 'build' | 'research' | 'troops' | 'lab' | 'ship'>)[k];
     const dock = (this as unknown as { dock?: { open(id: string): Promise<void> } }).dock;
-    if (dk && dock && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !(k === 'b' && e.shiftKey)) { setTimeout(() => void dock.open(dk), 0); return; }
+    const bOn = k === 'b' && !!(this.factory?.build as unknown as { active?: boolean } | undefined)?.active; // build mode's own B closes it
+    if (dk && dock && !bOn && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !(k === 'b' && e.shiftKey)) { setTimeout(() => void dock.open(dk), 0); return; }
     if (k === 'Escape') { if (this.mode.k !== 'normal') this.setMode({ k: 'normal' }); else if (this.menu !== 'main') { this.menu = 'main'; } else if (this.sel.length || this.selB) this.clearSel(); else if (!this.hud.escape()) this.opts.hooks?.openMenu?.(this); return; }
     if (k === 'p') { this.paused = !this.paused; toast(this.paused ? 'Paused' : 'Resumed'); return; }
     // under the HUD v7 the old Veyr-era screens (the tree of descent, the gene forge, the assembly-bay mirror) are not
