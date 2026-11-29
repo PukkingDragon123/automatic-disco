@@ -23,7 +23,7 @@ export interface Level {
   port: number; track: number;
 }
 export const LEVELS: Level[] = [
-  { id: 0, name: 'OVERVIEW', cw: 72, ch: 80, gx: 48, gy: 16, icon: 56, pad: 8, lanePad: 16, laneGap: 8, headW: 176, port: 8, track: 6 },
+  { id: 0, name: 'OVERVIEW', cw: 72, ch: 80, gx: 48, gy: 16, icon: 56, pad: 8, lanePad: 16, laneGap: 8, headW: 188, port: 8, track: 6 },
   { id: 1, name: 'COMPACT', cw: 208, ch: 72, gx: 64, gy: 24, icon: 52, pad: 10, lanePad: 16, laneGap: 8, headW: 192, port: 10, track: 7 },
   { id: 2, name: 'DETAIL', cw: 272, ch: 112, gx: 80, gy: 32, icon: 88, pad: 12, lanePad: 20, laneGap: 8, headW: 208, port: 12, track: 8 },
 ];

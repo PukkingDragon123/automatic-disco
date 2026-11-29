@@ -85,7 +85,7 @@ svg.rt8-w { position: absolute; left: 0; top: 0; overflow: visible; pointer-even
 .rt8-card.st-locked .rt8-ib > canvas.k7-model { filter: brightness(.5) saturate(.25) contrast(.95); }
 .rt8-card.st-poor .rt8-ib > canvas.k7-model { filter: brightness(.86) saturate(.75); }
 .rt8-card .rt8-tx { position: absolute; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.rt8-card .rt8-nm { color: #fff4d0; overflow: hidden; text-overflow: ellipsis; }
+.rt8-card .rt8-nm { color: #fff4d0; overflow: hidden; text-overflow: ellipsis; padding-right: 14px; }
 .rt8-card .rt8-sw { display: flex; align-items: center; gap: 6px; overflow: hidden; white-space: nowrap; }
 .rt8-card .rt8-sw > i { flex: none; width: 6px; height: 6px; background: var(--sc); box-shadow: 0 0 0 1px #050607, 0 0 6px var(--sc); }
 .rt8-card .rt8-sw > span { color: var(--sc); overflow: hidden; text-overflow: ellipsis; }

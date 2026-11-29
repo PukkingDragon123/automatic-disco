@@ -294,26 +294,29 @@ export async function testModels(engine: Engine, input: Input, P: URLSearchParam
   // a CONTACT SHEET: each exhibit rendered full frame through the post pipeline, copied into a tile (cols x rows) of an
   // overlay canvas with its name; `sheet([i...], mode, cols)`; `unsheet()` removes it
   let over: HTMLCanvasElement | null = null;
-  const sheet = (ids: number[], mode: 'play' | 'close' = 'close', cols = 3, yaw = 0.6, k = 1) => {
+  const frames = (n: number) => new Promise<void>((res) => { const f = () => (--n <= 0 ? res() : requestAnimationFrame(f)); requestAnimationFrame(f); });
+  const sheet = async (ids: number[], mode: 'play' | 'close' = 'close', cols = 3, yaw = 0.6, k = 1) => {
     const W = innerWidth, H = innerHeight, rows = Math.ceil(ids.length / cols), tw = Math.floor(W / cols), th = Math.floor(H / rows);
     if (!over) { over = document.createElement('canvas'); over.style.cssText = 'position:fixed;left:0;top:0;z-index:9;pointer-events:none'; document.body.appendChild(over); }
     over.width = W; over.height = H; const g = over.getContext('2d')!;
     g.fillStyle = '#111'; g.fillRect(0, 0, W, H);
-    label.textContent = '';
-    ids.forEach((id, k) => {
-      if (!focus(id, mode, yaw, k)) return;
+    over.style.visibility = 'hidden';
+    for (let kk = 0; kk < ids.length; kk++) {
+      const id = ids[kk];
+      if (!focus(id, mode, yaw, k)) continue;
       label.textContent = '';
-      engine.step(1 / 30); engine.step(1 / 30);
-      // crop the middle of the frame to the tile's aspect
+      // let the engine's own loop draw this view (twice: shadows and history settle), then copy it in the same frame
+      await frames(3);
       const cw = engine.canvas.width, ch = engine.canvas.height, ta = tw / th, ca = cw / ch;
       let sw = cw, sh = ch; if (ca > ta) sw = ch * ta; else sh = cw / ta;
       const zoom = mode === 'play' ? 0.5 : 1;
       sw *= zoom; sh *= zoom;
-      g.drawImage(engine.canvas, (cw - sw) / 2, (ch - sh) / 2, sw, sh, (k % cols) * tw, Math.floor(k / cols) * th, tw, th);
+      g.drawImage(engine.canvas, (cw - sw) / 2, (ch - sh) / 2, sw, sh, (kk % cols) * tw, Math.floor(kk / cols) * th, tw, th);
       g.font = '14px monospace'; g.fillStyle = '#000'; const e = ex[id], t = trisOf(e.obj);
       const s = `${id} ${e.name} ${(t.tris / 1000).toFixed(1)}k ${t.meshes}m`;
-      g.fillText(s, (k % cols) * tw + 5, Math.floor(k / cols) * th + 16); g.fillStyle = '#ffe9a8'; g.fillText(s, (k % cols) * tw + 4, Math.floor(k / cols) * th + 15);
-    });
+      g.fillText(s, (kk % cols) * tw + 5, Math.floor(kk / cols) * th + 16); g.fillStyle = '#ffe9a8'; g.fillText(s, (kk % cols) * tw + 4, Math.floor(kk / cols) * th + 15);
+    }
+    over.style.visibility = 'visible';
     return ids.length;
   };
   const unsheet = () => { over?.remove(); over = null; };

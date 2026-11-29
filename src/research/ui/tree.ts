@@ -103,7 +103,7 @@ export class SkillTree {
     this.layout();
     this.sel = this.target ?? this.firstOpen();
     this.refreshAll();
-    this.frameStart(true); this.ensureVisible(this.sel); this.clampPan(true);
+    this.frameStart(true); if (!this.inView(this.sel)) this.centreOn(this.sel, true);
     this.readIdle();
     void bitReady().then(() => { this.layout(); this.refreshAll(); });
     // the reveal slides a shutter off to the right on the compositor (a clip-path wipe stalled half-way on a busy main thread)
@@ -306,7 +306,7 @@ export class SkillTree {
       Object.assign(v.ib.style, { left: lv.pad + 'px', top: lv.pad + 'px', width: lv.icon + 'px', height: lv.icon + 'px' });
       v.view.cv.style.transform = `scale(${lv.icon / VIEW})`;
       const tl = lv.pad + lv.icon + (this.lv === 2 ? 14 : 10);
-      Object.assign(v.tx.style, { left: tl + 'px', top: lv.pad - (this.lv === 2 ? 0 : 1) + 'px', right: (this.lv === 2 ? 22 : 22) + 'px' });
+      Object.assign(v.tx.style, { left: tl + 'px', top: lv.pad - (this.lv === 2 ? 0 : 1) + 'px', right: '10px' });
       if (this.lv === 0) Object.assign(v.bar.style, { left: lv.pad + 'px', right: lv.pad + 'px', top: lv.pad + lv.icon + 6 + 'px', height: '6px' });
       else Object.assign(v.bar.style, { left: tl + 'px', right: (this.lv === 2 ? 18 : 12) + 'px', top: lv.ch - lv.pad - 8 + 'px', height: '8px' });
       Object.assign(v.tags.style, { left: lv.pad + 2 + 'px', top: lv.pad + 2 + 'px' });
@@ -592,6 +592,7 @@ export class SkillTree {
     for (const v of this.cards.values()) this.paintCard(v);
     this.paintHeads();
     this.world.animate([{ opacity: 0.35, filter: 'brightness(1.6)' }, { opacity: 1, filter: 'brightness(1)' }], { duration: 200, easing: 'ease-out' });
+    this.readIdle();
   }
   private fit() { uiSfx('swishIn', 0.4); if (this.lv !== 0) this.setLevel(0); this.frameStart(); }
   /** the frontier: what is learned and what can be worked toward next (every prerequisite learned) */
@@ -683,6 +684,10 @@ export class SkillTree {
     if (p.x + lv.cw > x + this.VW - 8) x += step; if (p.x < x + hw) x -= step;
     this.panT.x = c === 0 && x < 0 ? 0 : x;
     this.clampPan(now);
+  }
+  private inView(id: string) {
+    const p = this.L.nodes.get(id); if (!p) return true; const lv = this.L.lv;
+    return p.x + lv.cw > this.panT.x + lv.headW && p.x < this.panT.x + this.VW && p.y + lv.ch > this.panT.y && p.y < this.panT.y + this.VH;
   }
   private ensureVisible(id: string) {
     const p = this.L.nodes.get(id); if (!p) return;
