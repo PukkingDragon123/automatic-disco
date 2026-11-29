@@ -17,6 +17,7 @@ import { plate, strip } from '../../ui/kit/mat';
 import { bitText, bitMeasure, bitReady } from '../../ui/kit/bitfont';
 import { uiSfx } from '../../ui/kit/sound';
 import { ModelView } from '../../ui/kit/model3d';
+import { hudIcon } from '../../ui/hud7/icons3d';
 import { burst, tween, ease } from '../../ui/kit/juice';
 import { nodeModel } from './nodeModels';
 import { iconCanvas } from './icons';
@@ -45,7 +46,9 @@ const CSS = `
 .rt7 .rt7-key.down { transform: translateY(4px); }
 .rt7 .rt7-key.off { cursor: default; }
 .rt7 .rt7-close { position: absolute; z-index: 5; cursor: pointer; }
-.rt7 .rt7-close:hover { filter: brightness(1.25); }
+.rt7 .rt7-close:hover { filter: brightness(1.25); transform: translateY(-2px); }
+.rt7 .rt7-close { display: flex; flex-direction: column; align-items: center; gap: 0; transition: transform .15s; }
+.rt7 .rt7-esc { color: #1a1408; text-shadow: none; background: #d8ceb0; padding: 0 5px; line-height: 18px; box-shadow: inset -1px -2px 0 #8a8068, inset 1px 1px 0 #fff4d8, 0 0 0 1px #0a0b0c, 1px 2px 0 #0a0b0c; margin-top: -4px; }
 .rt7 .rt7-wipe { position: absolute; inset: 0; z-index: 9; pointer-events: none; background: #08090c; }
 `;
 interface NodeV { n: UnlockNode; x: number; y: number; el: HTMLDivElement; view: ModelView; st: NodeState; cage: number; flash: number; pulse: number }
@@ -197,12 +200,12 @@ export class SkillTree {
     // the lane icons
     LANES.forEach((L) => { const rr = this.laneRows.get(L.id)!, y0 = Math.round(b.y0 + 4 + rr[0] * b.rh), y1 = Math.round(b.y0 + 4 + (rr[rr.length - 1] + 1) * b.rh); c.drawImage(iconCanvas(L.icon, 'phos'), b.x0 + 9, Math.round((y0 + y1) / 2 - 12), 24, 24); });
   }
+  /** the close control: the same 3D close icon and ESC key every screen uses (POLISH v8; it was a pixel-drawn cross) */
   private paintClose() {
-    const p = new Px(28, 26); bevel(p, 1, 1, 26, 24, P.rust, { chamfer: 2 });
-    const cv = this.closeEl.querySelector('canvas') ?? document.createElement('canvas'); if (!cv.parentElement) this.closeEl.append(cv);
-    p.canvas(cv as HTMLCanvasElement); (cv as HTMLCanvasElement).style.width = 28 * S + 'px'; (cv as HTMLCanvasElement).style.height = 26 * S + 'px';
-    const c = (cv as HTMLCanvasElement).getContext('2d')!;
-    for (let i = 0; i < 10; i++) { c.fillStyle = hex(P.bone[5]); c.fillRect(9 + i, 8 + i, 2, 2); c.fillRect(18 - i, 8 + i, 2, 2); }
+    if (this.closeEl.querySelector('canvas')) return;
+    this.closeEl.append(hudIcon('close', 44, '', 'rt7-x'));
+    const k = document.createElement('b'); k.className = 'k7-t16 rt7-esc'; k.textContent = 'ESC'; this.closeEl.append(k);
+    this.closeEl.title = 'Close (Esc or K)';
   }
 
   // ---------------------------------------------------------------- the card

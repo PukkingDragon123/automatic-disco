@@ -19,6 +19,7 @@ import { QUEST } from '../../story/questData';
 import { PEOPLE } from '../../social/social';
 import { ITEMS } from '../../factory/items';
 import { NODE } from '../../research/unlocks';
+import { hudIcon } from './icons3d';
 /** what each mode is for (tooltip) and its key */
 const INFO: Record<DockId, [string, string]> = {
   build: ['Place and move buildings on a top-down blueprint of the region: costs, locked and unlocked builds.', 'B'],
@@ -121,6 +122,17 @@ export class Dock {
     });
     return `Locked: learn ${node.name.toUpperCase()}${miss.length ? `. Needs ${miss.slice(0, 2).join(', ')}` : ' on the skill tree'}`;
   }
+  /** fold the HUD's own overlays and end a conversation before a mode opens */
+  clearOverlays() {
+    type O = { isOpen?: boolean; open?(on: boolean): void; close?(anim?: boolean): void };
+    const G = this.g as unknown as { talk?: { open: boolean; end(): void }; map7?: O; empireScreen?: O; hud7?: { tool?: { arsenal?: O }; storage?: { expand?(on: boolean): void } } } | null;
+    if (!G) return;
+    try { if (G.talk?.open) G.talk.end(); } catch { /* no talk */ }
+    try { if (G.map7?.isOpen) G.map7.open?.(false); } catch { /* no map */ }
+    try { if (G.empireScreen?.isOpen) G.empireScreen.close?.(false); } catch { /* no empire */ }
+    try { if (G.hud7?.tool?.arsenal?.isOpen) G.hud7.tool.arsenal.open?.(false); } catch { /* no arsenal */ }
+    try { G.hud7?.storage?.expand?.(false); } catch { /* no stores */ }
+  }
   /** the mode open now (its slot latched), if any */
   current(): DockId | null { for (const [id, s] of this.slots) if (s.fi.el.classList.contains('on')) return id; return null; }
   /** close the open mode the way the player would (its own Esc; build mode through its toggle) and wait for it */
@@ -148,8 +160,9 @@ export class Dock {
       if (this.current()) { uiSfx('error', 0.4); return; }
     }
     this.busy = true;
-    // a conversation with Teo ends when a mode opens (its choices floated over the new screen)
-    try { const t = (this.g as unknown as { talk?: { open: boolean; end(): void } } | null)?.talk; if (t?.open) t.end(); } catch { /* no talk */ }
+    // a conversation with Teo ends when a mode opens (its choices floated over the new screen), and the overlays (the
+    // survey map, the empire board, the arsenal, the stores) fold away: one thing open at a time, Esc closes what you see
+    this.clearOverlays();
     const r = s.fi.el.querySelector('.k7-model')?.getBoundingClientRect() ?? s.fi.el.getBoundingClientRect();
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     this.badge(id, null);
@@ -187,7 +200,7 @@ export class Dock {
       view = new ModelView(DOCK_MODELS[id], { w: 150, h: 130, scale: 2, spin: 0.5, hotSpin: 1.6, pitch: 0.45, anim: DOCK_ANIM[id], liveFps: 12 });
       view.cv.classList.add('h7-stub-model');
       const nm = document.createElement('div'); nm.className = 'k7-name k7-t48'; nm.textContent = NAMES[id];
-      const back = floatIcon({ build: DOCK_MODELS.build, name: 'BACK', size: [32, 28], nameSize: 16, sound: 'back', view: { pitch: 0.8, spin: 0 }, onClick: () => close() });
+      const back = floatIcon({ canvas: hudIcon('close', 44, '', 'k7-model'), name: 'BACK', nameSize: 16, sound: 'back', hint: 'ESC', cls: 'k7-keyed', onClick: () => close() });
       back.el.classList.add('h7-stub-back');
       card.append(view.cv, nm, back.el);
       card.addEventListener('pointermove', (e) => { view?.hot(true); view?.point(e.clientX, e.clientY); });

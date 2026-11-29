@@ -9,6 +9,13 @@ const ink = (px: number, c = 'var(--k7-ink)') => {
 const extrude = (px: number, n: number, col: string) => { const o: string[] = []; for (let k = 1; k <= n; k++) o.push(`${px * k}px ${px * (k + 1)}px 0 ${col}`); return o.join(', '); };
 export function installKitStyle() {
   if (done) return; done = true;
+  // a button clicked with the pointer keeps the keyboard focus in the browser, and Space / Enter then "click" it again:
+  // after a click on a dock slot, Space (pause) reopened that mode; after a click on the pause key, Space toggled twice.
+  // Pointer clicks hand the focus back to the page (keyboard focus by Tab still works)
+  if (typeof window !== 'undefined') addEventListener('pointerup', () => {
+    const a = document.activeElement;
+    if (a instanceof HTMLButtonElement || (a instanceof HTMLElement && a.getAttribute('role') === 'button')) setTimeout(() => { if (document.activeElement === a) a.blur(); }, 0);
+  }, true);
   const st = document.createElement('style');
   st.id = 'k7-kit-style';
   st.textContent = `
@@ -50,6 +57,8 @@ export function installKitStyle() {
 @keyframes k7-pulse { 50% { transform: translateY(-3px) scale(1.08); filter: brightness(1.25); } }
 .k7-fi .k7-hint { position: absolute; left: 50%; top: -4px; transform: translateX(-50%); z-index: 3; opacity: 0; transition: opacity .15s; pointer-events: none; color: #ffd98a; }
 .k7-fi.hot .k7-hint { opacity: 1; }
+.k7-fi.k7-keyed .k7-hint { opacity: .9; top: auto; bottom: -20px; color: #1a1408; text-shadow: none; background: #d8ceb0; padding: 0 5px; line-height: 18px; box-shadow: inset -1px -2px 0 #8a8068, inset 1px 1px 0 #fff4d8, 0 0 0 1px #0a0b0c, 1px 2px 0 #0a0b0c; }
+.k7-fi.k7-keyed.hot .k7-hint { opacity: 1; background: #f2e6c0; }
 @media (prefers-reduced-motion: reduce) { .k7-fi .k7-bob, .k7-fi .k7-sh { animation: none; } }
 
 /* the rolling counter: digit columns, whole-pixel offsets set by juice.ts */

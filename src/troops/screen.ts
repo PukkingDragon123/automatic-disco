@@ -19,6 +19,7 @@ import { panel, type Panel } from '../ui/kit/panel';
 import { Px, P, INK, cellBar, glassWell, hex } from '../ui/kit/px';
 import { ModelView, toon } from '../ui/kit/model3d';
 import { floatIcon } from '../ui/kit/floatIcon';
+import { hudIcon } from '../ui/hud7/icons3d';
 import { DOCK_MODELS } from '../ui/kit/models';
 import { tex } from '../ui/kit/tex3d';
 import { uiSfx } from '../ui/kit/sound';
@@ -85,7 +86,7 @@ export class TroopsScreen {
     const title = document.createElement('div'); title.className = 'k7-name k7-t48'; title.textContent = 'TROOPS';
     const cnt = document.createElement('div'); cnt.className = 'trs-count'; cnt.append(glyphCanvas('troops', 'brass', 3)); const cn = document.createElement('span'); cn.className = 'k7-t32'; cnt.append(cn);
     hd.append(title, cnt);
-    const back = floatIcon({ build: DOCK_MODELS.troops, name: 'BACK', size: [40, 34], nameSize: 16, sound: 'back', view: { pitch: 0.5, spin: 0, yaw0: 0.5, zoom: 1.3 }, onClick: () => this.close() });
+    const back = floatIcon({ canvas: hudIcon('close', 44, '', 'k7-model'), name: 'BACK', nameSize: 16, sound: 'back', hint: 'ESC', cls: 'k7-keyed', onClick: () => this.close() });
     back.el.classList.add('trs-back'); board.append(hd, back.el);
     // the three columns
     const colA = div('trs-col a'), colB = div('trs-col b'), colC = div('trs-col c');
