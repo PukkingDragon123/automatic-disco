@@ -91,7 +91,7 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
     for (const a of [a0, a0 + arc]) { const lip = new THREE.Mesh(new THREE.BoxGeometry(0.08, LEN * 0.92, 0.09), rust); lip.position.set(Math.sin(a) * (R - 0.035), -0.1, Math.cos(a) * (R - 0.035)); lip.rotation.y = a; shell.add(lip); }
     // the faded UNAA band and a second, thinner one; rust bleeding from the seams below them
     for (const [y, h, col] of [[0.7, 0.62, 0xd07a3a], [-0.3, 0.12, 0xd07a3a]] as const) {
-      const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.006, R + 0.006, h, 30, 1, true, 0.25, 1.75), M('enamel_red', { color: col }));
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.006, R + 0.006, h, 30, 1, true, 0.25, 1.75), M('enamel_white', { color: col }));
       band.position.y = y; shell.add(band);
     }
     for (let k = 0; k < 4; k++) { const a = 0.35 + k * 0.42, s = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.008, R + 0.008, 0.7, 4, 1, true, a, 0.12), M('hd_rust')); s.position.y = 0.05; shell.add(s); }
@@ -150,7 +150,7 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
     }
     // a hull plate propped as a windbreak on the east side
     const wb = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.2, 1.6), M('panel_hull_white', { color: 0xc9c2b0 })); wb.rotation.set(0, 0.2, -0.25); add(wb, 2.15, -2.2, 0.55);
-    const wbr = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.4, 1.6), M('enamel_red', { color: 0xd07a3a })); wbr.rotation.copy(wb.rotation); add(wbr, 2.12, -2.2, 0.85);
+    const wbr = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.4, 1.6), M('enamel_white', { color: 0xd07a3a })); wbr.rotation.copy(wb.rotation); add(wbr, 2.12, -2.2, 0.85);
   }
   // ---- the sleeping bag and the rolled blanket under the canvas, a pillow of folded clothes
   {

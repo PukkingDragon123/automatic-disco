@@ -275,10 +275,8 @@ export async function testModels(engine: Engine, input: Input, P: URLSearchParam
     const e = ex[i]; if (!e) return null;
     if (mode === 'play') aim = { cx: e.x!, cz: e.z!, ty: 0, dist: 42, pitch: 0.965, yaw: Math.PI * 0.25 };
     else {
-      // frame the bounding sphere (vertical fov 36: the tile crop keeps the frame's height)
-      const b = new THREE.Box3().setFromObject(e.obj), c = b.isEmpty() ? new THREE.Vector3(e.x, e.h / 2, e.z) : b.getCenter(new THREE.Vector3()), rho = b.isEmpty() ? e.h : b.getSize(new THREE.Vector3()).length() / 2;
-      const R0 = Math.max(e.r, e.h * 0.6), ok = isFinite(rho) && isFinite(c.x) && rho < R0 * 3 && Math.hypot(c.x - e.x!, c.z - e.z!) < R0 * 2;
-      aim = ok ? { cx: c.x, cz: c.z, ty: c.y, dist: Math.max(1.2, rho * 2.3 * k), pitch: 0.36, yaw } : { cx: e.x!, cz: e.z!, ty: e.h * 0.45, dist: Math.max(1.2, R0 * 2.6 * k), pitch: 0.36, yaw };
+      const R0 = Math.max(e.r, e.h * 0.6);
+      aim = { cx: e.x!, cz: e.z!, ty: e.h * 0.42, dist: Math.max(1.2, R0 * 2.6 * k), pitch: 0.36, yaw };
     }
     label.textContent = `${i}: ${e.name}  ${JSON.stringify(trisOf(e.obj))}${e.err ? '\n' + e.err : ''}`;
     place(); return e.name;

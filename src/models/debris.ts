@@ -37,11 +37,11 @@ export function crashDebris(scene: THREE.Object3D, x: number, z: number, dirX: n
     o.traverse((c) => { if ((c as THREE.Mesh).isMesh) { c.castShadow = true; c.receiveShadow = true; } });
     return o;
   };
-  const shield = M('metal_dark', 0x6a5e56), hull = M('panel_hull_white', 0xd2ccbc), band = M('enamel_red', 0xe08a4a), steel = M('metal_machined'), chrome = M('chrome'), rubber = M('rubber_black'), foil = M('foil_gold', undefined, THREE.DoubleSide);
+  const shield = M('metal_rusty', 0x8a7f78), hull = M('panel_hull_white', 0xd2ccbc), band = M('enamel_white', 0xe0803a), steel = M('metal_machined'), chrome = M('chrome'), rubber = M('rubber_black'), foil = M('foil_gold', undefined, THREE.DoubleSide);
   // heat-shield tiles along the skid, charred, half buried
   for (let k = 0; k < 7; k++) {
     const along = -2.6 - k * 1.05 - hash(k, seed) * 0.5, side = (hash(k, 2, seed) - 0.5) * 2.6;
-    const tile = new THREE.Mesh(crumpled(0.5 + hash(k, 4) * 0.35, 0.4 + hash(k, 5) * 0.3, 0.05, k + seed, 0.06), shield);
+    const tile = new THREE.Mesh(crumpled(0.5 + hash(k, 4) * 0.35, 0.4 + hash(k, 5) * 0.3, 0.03, k + seed, 0.06), shield);
     put(tile, along, side, 0.0, hash(k, 6) * 3, [hash(k, 7) * 0.5 - 0.25, hash(k, 8) * 0.4 - 0.2]);
   }
   // crumpled hull panels, one with its orange band
