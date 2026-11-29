@@ -49,7 +49,21 @@ const SORT: [Sort, string, string][] = [
   ['cost', 'COST', 'By the size of the bill, cheapest first.'],
   ['size', 'SIZE', 'By footprint, smallest first.'],
 ];
-const FRAMES = 24, PW = 64, PH = 48;
+/** POLISH v8: the cards' pictures render from the real 3D building at their full 128 x 96 size (they were 64 x 48 art px
+ *  blown up 2x); the baked painting shows first, the render replaces it as the queue reaches the card */
+const FRAMES = 24, PW = 128, PH = 96;
+const hiArt = new Map<FKind, string>();
+const hiQueue: { kind: FKind; img: HTMLImageElement }[] = [];
+function wantHiArt(kind: FKind, img: HTMLImageElement) { const u = hiArt.get(kind); if (u) { img.src = u; img.style.imageRendering = 'auto'; return; } hiQueue.push({ kind, img }); }
+/** render queued card pictures (a couple a frame: each is a small render and read-back) */
+function pumpHiArt(n: number) {
+  while (n-- > 0 && hiQueue.length) {
+    const q = hiQueue.shift()!; if (!q.img.isConnected) continue;
+    let u = hiArt.get(q.kind);
+    if (!u) { const cv = spinFrame(q.kind, PW, PH, 0); if (!cv) continue; u = cv.toDataURL('image/png'); hiArt.set(q.kind, u); }
+    q.img.src = u; q.img.style.imageRendering = 'auto';
+  }
+}
 
 // ------------------------------------------------------------------ turntable frames (shared, a few per frame)
 const reels = new Map<FKind, (HTMLCanvasElement | null)[]>();
@@ -89,6 +103,7 @@ class Card {
       + `<div class="bk-name k7-t16">${esc(d.name)}</div><div class="bk-facts k7-t16">${footW(d, 0)}x${footD(d, 0)} m  ·  ${pw}</div><div class="bk-cost"></div>`;
     this.cv = el.querySelector('canvas')!; this.g = this.cv.getContext('2d')!; this.g.imageSmoothingEnabled = false;
     this.img = el.querySelector('.bk-art')!; this.costEl = el.querySelector('.bk-cost')!; this.builtEl = el.querySelector('.bk-built')!;
+    wantHiArt(kind, this.img);
     this.refresh();
     this.fr = frame(el, (w, h) => cardSpec(w, h, this.lock.ok ? (this.cat.pick === kind ? 'brass' : 'steel') : 'dark', !this.lock.ok ? 'red' : this.short ? 'amber' : 'green', 31), { pad: 8 });
     el.addEventListener('pointerenter', () => this.setHot(true));
@@ -423,6 +438,7 @@ export class BuildCatalog {
     if (!this.isOpen) return;
     this.t += dt;
     budget = 2;
+    pumpHiArt(2);
     for (const c of this.cards) c.update(dt);
     const sec = Math.floor(this.t) !== Math.floor(this.t - dt);
     // research finished while the catalogue is up: rebuild; the stores changed: the bills and lamps follow
