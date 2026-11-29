@@ -121,7 +121,7 @@ export function voice(text: string, pitch = 1) {
 }
 
 // ------------------------------------------------------------------ ambience + music (while the planet game runs)
-let nightK = 0, lastNight = -1e9, live = false, watch = 0;
+let nightK = 0, applied = -1, lastNight = -1e9, live = false, watch = 0;
 let wind: ReturnType<Bank['loop']> | null = null, night: ReturnType<Bank['loop']> | null = null;
 function bedLevels() {
   if (!ctx) return;
@@ -146,9 +146,9 @@ function stopAmbience() {
 /** daylight (0 day .. 1 night); called every frame by the planet game, which keeps its ambience alive */
 export function setNight(k: number) {
   lastNight = performance.now();
-  const ch = Math.abs(k - nightK) > 0.02; nightK = k;
+  nightK = k;
   if (!ctx || ctx.state !== 'running') return;
-  if (!live) startAmbience(); else if (ch) bedLevels();
+  if (!live) { applied = k; startAmbience(); } else if (Math.abs(k - applied) > 0.02) { applied = k; bedLevels(); }
 }
 
 // CC0 ambient tracks, streamed (not decoded whole) through the music bus, with long silences between them
