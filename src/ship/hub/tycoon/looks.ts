@@ -16,7 +16,6 @@ import { SEC_IDS, MOD, type SecId } from './data';
 import type { Tycoon } from './state';
 import { csfx } from '../../../ui/cineAudio';
 import { uiSfx } from '../../../ui/kit/sound';
-import { placeDustWorld } from '../../../ui/kit/juice';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const h1 = (i: number, s = 0) => { const v = Math.sin(i * 127.1 + s * 311.7) * 43758.5453; return v - Math.floor(v); };
@@ -101,7 +100,7 @@ export class Looks {
     leaf.position.copy(d.p).setY((d.h - 0.04) / 2); leaf.userData.y0 = (d.h - 0.04) / 2; leaf.rotation.y = ry; leaf.castShadow = true; root.add(leaf);
     for (const s of [-1, 1]) { const e = new THREE.Mesh(bin.g(box(0.11, d.h - 0.1, 0.1)), this.haz); e.position.set(0, 0, s * (d.w / 2 - 0.08)); leaf.add(e); }
     const win = new THREE.Mesh(bin.g(box(0.115, 0.16, d.w * 0.5)), this.dark); win.position.y = d.h * 0.18; leaf.add(win);
-    const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3020).multiplyScalar(2) }); gbuf(lm, 32); bin.m(lm);
+    const lm = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xff3020).multiplyScalar(1.4) }); gbuf(lm, 32); bin.m(lm);
     const lamp = new THREE.Mesh(bin.g(box(0.1, 0.1, 0.22)), lm); lamp.position.copy(d.p).addScaledVector(id === 'corridor' ? d.out.clone().negate() : d.out, 0.12).setY(Math.min(d.h + 0.12, WALL_H - 0.1)); lamp.rotation.y = ry; root.add(lamp);
     // hazard tape crossed over the doorway on the corridor side
     const tape: THREE.Mesh[] = [];
@@ -157,7 +156,7 @@ export class Looks {
       s.root.visible = true; s.goal = 1; s.anim = -1;
       s.leaf.position.y = 3.2; s.debris.visible = !this.ty.sec(order[i]).salvaged;
       uiSfx('slam', 0.55, 0.85 + i * 0.03); if (i % 2 === 0) csfx('clamp', 0.5);
-      placeDustWorld(doorOf(order[i]).p.clone().setY(0.2), this.hub.camera, 0.5, { ground: 'metal', sound: false });
+      { const d = doorOf(order[i]); for (let k = 0; k < 18; k++) this.spark(d.p.clone().setY(0.3 + Math.random() * 1.8), V((Math.random() - 0.5) * 2.4, Math.random() * 2, (Math.random() - 0.5) * 2.4), k % 3 ? 0xffc060 : 0x8a8478, 0.5); }
       await new Promise((r) => setTimeout(r, 360));
     }
     for (const s of this.seals.values()) s.anim = 0;
@@ -169,7 +168,7 @@ export class Looks {
     s.goal = 0; s.anim = 2.4; s.flick = 0;
     const d = doorOf(id);
     csfx('servo', 0.7); uiSfx('winch', 0.6); setTimeout(() => { uiSfx('metal', 0.5); csfx('steam', 0.5); }, 700);
-    placeDustWorld(d.p.clone().setY(0.4), this.hub.camera, 0.8, { ground: 'metal' });
+    for (let i = 0; i < 24; i++) this.spark(d.p.clone().setY(0.2 + Math.random() * 0.4), V((Math.random() - 0.5) * 1.6, 0.4 + Math.random() * 0.8, (Math.random() - 0.5) * 1.6), 0x9a9286, 1.4);
     for (let i = 0; i < 40; i++) this.spark(d.p.clone().setY(0.5 + Math.random() * 1.6), V((Math.random() - 0.5) * 3, Math.random() * 3, (Math.random() - 0.5) * 3), 0xffd080, 0.6);
   }
 
@@ -261,7 +260,7 @@ export class Looks {
       const th = 0.5 + 0.5 * Math.sin(t * 2.2 + SEC_IDS.indexOf(s.id));
       s.sm.color.setRGB(0.006 + 0.03 * th * th, 0.007, 0.011);
       s.sm.opacity = (0.9 - fl) * s.k;
-      s.lm.color.setRGB(Math.sin(t * 5 + SEC_IDS.indexOf(s.id)) > 0 ? 2.2 : 0.25, 0.12, 0.06);
+      s.lm.color.setRGB(Math.sin(t * 5 + SEC_IDS.indexOf(s.id)) > 0 ? 1.4 : 0.2, 0.08, 0.04);
       s.smoke.visible = s.k > 0.01;
       if (s.id !== 'corridor') this.lightK.set(s.id as RoomId, (1 - 0.94 * s.k) + fl * 0.6);
       // a spark spits from the shut door now and then

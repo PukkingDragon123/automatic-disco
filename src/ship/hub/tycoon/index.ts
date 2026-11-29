@@ -155,9 +155,16 @@ export function installTycoon(hub: ShipHub, store?: Store): TycoonHub {
     const on = uiOn();
     if (on !== shownUI) { shownUI = on; ui.visible(on); }
     ui.update(dt);
+    if (on) ui.hoverTick(dt, hub.mode === 'overview' || hub.mode === 'room' ? hub.hovered : null, lastPtr.mx, lastPtr.my);
     // the crew life appears once inside: give it the gate (and catch the pre-lockdown hub inside with no intro)
     const life = crew.life(hub as never) as unknown as { setGate?(g: CrewGate | null): void } | null;
-    if (life && gated !== life && ty.running) { gated = life; life.setGate?.(gate); }
+    if (life && gated !== life && ty.running) {
+      gated = life; life.setGate?.(gate);
+      const L = life as unknown as { onLine: ((id: CrewId, t: string) => void) | null; actor(id: CrewId): { x: number; z: number } | null; put(id: CrewId, r: RoomId, x: number, z: number): unknown };
+      L.onLine = (id, t) => ui.note(`${crew.member(id).short}: "${t}"`, 'info', 3600);
+      // the two who were in the lab when it came down start there (a lockdown that ran before the crew came aboard)
+      if (!ty.s.beats.placed) { ty.s.beats.placed = true; for (const c of ['solano', 'kowalczyk'] as CrewId[]) { const a = L.actor(c); if (a && !(a.x > 1.2 && a.x < 7.2 && a.z > 6 && a.z < 12)) L.put(c, 'lab', c === 'solano' ? 3.2 : 4.6, c === 'solano' ? 8.4 : 9.6); } (life as unknown as { resume(): void }).resume(); }
+    }
     if (life && gated !== life && !ty.running && ty.s.phase === 'pre') { /* the intro drives them */ }
     if (ty.s.phase === 'pre' && waitBoard && (crewState().intro || !hub.isNewGame) && (hub.mode === 'overview' || hub.mode === 'room') && !cine) { waitBoard = false; void lockdown().then(() => { const l = crew.life(hub as never) as unknown as { setGate?(g: CrewGate | null): void } | null; if (l) { gated = l; l.setGate?.(gate); } }); }
     if (ty.running && gated && !inLock) { /* gate live */ }
@@ -190,8 +197,9 @@ export function installTycoon(hub: ShipHub, store?: Store): TycoonHub {
   };
 }
 const ptr = new THREE.Vector2(), rc = new THREE.Raycaster();
-let lastPtr = { x: 0, y: 0 };
-addEventListener('pointerdown', (e) => { lastPtr = { x: e.clientX, y: e.clientY }; }, true);
+const lastPtr = { x: 0, y: 0, mx: 0, my: 0 };
+addEventListener('pointerdown', (e) => { lastPtr.x = e.clientX; lastPtr.y = e.clientY; }, true);
+addEventListener('pointermove', (e) => { lastPtr.mx = e.clientX; lastPtr.my = e.clientY; }, true);
 function pickCorridor(hub: ShipHub, looks: Looks) {
   ptr.set((lastPtr.x / innerWidth) * 2 - 1, -(lastPtr.y / innerHeight) * 2 + 1);
   rc.setFromCamera(ptr, hub.camera);

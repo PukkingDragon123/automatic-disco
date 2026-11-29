@@ -49,17 +49,21 @@ export function disposeShots() { rtF?.dispose(); rtF = null; }
 
 // ------------------------------------------------------------------ faces
 const faces = new Map<string, HTMLCanvasElement>();
+let faceZ = 1;
+/** the UI's zoom (faces are drawn at css size x zoom x device ratio, so they stay sharp at 1920 and 2560) */
+export function setFaceZoom(z: number) { faceZ = Math.max(1, z); }
 const queue: (() => void)[] = [];
 let busy = false;
 /** a crew member's face (css px square); returns a canvas at once and paints it when its turn comes (one rig a frame) */
 export function crewFace(r: THREE.WebGLRenderer, id: CrewId, css: number, o: { grey?: boolean } = {}): HTMLCanvasElement {
-  const key = `${id}|${css}|${o.grey ? 1 : 0}`;
+  const key = `${id}|${css}|${o.grey ? 1 : 0}|${faceZ}`;
   const out = document.createElement('canvas'); out.style.width = out.style.height = css + 'px'; out.className = 'ty8-face';
   const hit = faces.get(key);
   const blit = (src: HTMLCanvasElement) => { out.width = src.width; out.height = src.height; out.getContext('2d')!.drawImage(src, 0, 0); };
   if (hit) { blit(hit); return out; }
   out.width = out.height = 4;
-  queue.push(() => { const c = faces.get(key) ?? paintFace(r, id, css, !!o.grey); faces.set(key, c); blit(c); });
+  const z = faceZ;
+  queue.push(() => { const c = faces.get(key) ?? paintFace(r, id, css * z, !!o.grey); faces.set(key, c); blit(c); });
   if (!busy) pump();
   return out;
 }
@@ -70,7 +74,7 @@ function pump() {
   requestAnimationFrame(pump);
 }
 function paintFace(R: THREE.WebGLRenderer, id: CrewId, css: number, grey: boolean): HTMLCanvasElement {
-  const S = Math.round(css * Math.min(2, dpr() * 1.5));
+  const S = Math.round(Math.min(256, css * Math.max(1.25, dpr())));
   const model = buildCrewModel(id, { scale: 1 });
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xfff2e0, 0x40362c, 2.2));

@@ -392,7 +392,7 @@ export class CrewLife {
     if (ag.lineT <= 0 && !this.scripted) {
       ag.lineT = 18 + h1(this.t, CREW_IDS.indexOf(ag.id) + 11) * 30;
       const focusedHere = this.hub.focused ? this.hub.focused === ag.room : true;
-      if (visible && focusedHere && this.lineGap <= 0 && ag.posture !== 'lie') {
+      if (visible && focusedHere && this.lineGap <= 0 && ag.posture !== 'lie' && !this.quiet()) {
         const st = crewState();
         const pool = st.mood < 0.6 && h1(this.t, 4) < 0.6 && Object.keys(st.dead).length ? ag.m.def.lines.grief : ag.m.def.lines.idle;
         this.say(ag.id, pool[Math.floor(h1(this.t, CREW_IDS.indexOf(ag.id) + 2) * pool.length)], { voice: false });
@@ -410,11 +410,18 @@ export class CrewLife {
   }
   private onScreen(ag: Agent, cam: THREE.PerspectiveCamera) { const v = V(ag.actor.x, ag.actor.y + 1.5, ag.actor.z).project(cam); return v.z < 1 && Math.abs(v.x) < 0.95 && Math.abs(v.y) < 0.95; }
   /** a crew member says a line: a balloon over the head, the mouth moves, optionally a voice */
+  /** SHIP TYCOON v8: no balloons over a managed ship (lines go to its log; the intro's scripted lines keep theirs) */
+  private quiet() { return !!this.gate && !this.scripted; }
+  /** where a line goes instead of a balloon on a managed ship */
+  onLine: ((id: CrewId, text: string) => void) | null = null;
   say(id: CrewId, text: string, o: { voice?: boolean; dur?: number } = {}) {
     const ag = this.agents.get(id); if (!ag || ag.m.dead) return 0;
-    if (!ag.bubble) ag.bubble = new SpeechBubble(this.bubbleRoot);
-    ag.bubble.el.classList.toggle('keep', this.scripted);
-    ag.bubble.show(text, ag.m.def.short);
+    if (this.quiet()) this.onLine?.(id, text);
+    else {
+      if (!ag.bubble) ag.bubble = new SpeechBubble(this.bubbleRoot);
+      ag.bubble.el.classList.toggle('keep', this.scripted);
+      ag.bubble.show(text, ag.m.def.short);
+    }
     const d = ag.m.def;
     const sec = o.voice === false ? 0 : cspeak(text, d.voice, true);
     const dur = o.dur ?? Math.max(2.6, sec + 0.8, text.length * 0.06 + 1.4);

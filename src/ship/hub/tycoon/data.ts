@@ -87,12 +87,12 @@ export const SEC: Record<SecId, SecDef> = {
     out: { power: 8, o2: 4 }, skill: 'eng', draw: [0, 0, 0], posts: [2, 3, 3], bays: [1, 2, 3], up: [C(90, 50), C(200, 120)], feat: 'ship:engineering', wear: 0.7, fn: 'power',
   },
   bridge: {
-    id: 'bridge', name: 'BRIDGE', short: 'BRG', order: 4, role: 'Command deck: the main monitor, the program\'s orders, the sensors.', opens: 'Frees the captain and the pilot. The MONITOR.',
+    id: 'bridge', name: 'BRIDGE', short: 'BRG', order: 4, role: 'Command deck: the main monitor, the program\'s orders, the sensors.', opens: 'Frees Captain Quintero and Sparrow. The MONITOR.',
     repair: { cost: C(55, 30), work: 28, power: 2, needs: ['engineering'] }, salvage: 18,
     out: { data: 5, morale: 0.4 }, skill: 'pilot', draw: [2, 3, 3], posts: [2, 3, 4], bays: [1, 2, 3], up: [C(110, 70), C(220, 150)], feat: 'ship:bridge', wear: 0.3, fn: 'monitor',
   },
   workshop: {
-    id: 'workshop', name: 'WORKSHOP + HANGAR', short: 'HGR', order: 5, role: 'The fabricator and the pod cradle. Parts, and the drop to the planet.', opens: 'Frees Mamani and Kristiansen. Builds the pod.',
+    id: 'workshop', name: 'WORKSHOP + HANGAR', short: 'HGR', order: 5, role: 'The fabricator and the pod cradle. Parts, and the drop to the planet.', opens: 'Frees Tupaq and Ivalu, the drop team. Builds the pod.',
     repair: { cost: C(70, 30), work: 30, power: 2, needs: ['bridge'] }, salvage: 22,
     out: { parts: 12 }, skill: 'eng', draw: [2, 3, 4], posts: [2, 3, 4], bays: [1, 2, 3], up: [C(120, 60), C(240, 140)], feat: 'ship:hangar', wear: 0.6, fn: 'pods',
   },
@@ -107,7 +107,7 @@ export const SEC: Record<SecId, SecDef> = {
     out: { morale: 1.4 }, skill: null, draw: [1, 1, 2], posts: [0, 0, 0], bays: [1, 2, 3], up: [C(80, 30), C(170, 80)], feat: 'ship:quarters', wear: 0.2, fn: 'crew',
   },
   mess: {
-    id: 'mess', name: 'MESS + GALLEY', short: 'MESS', order: 8, role: 'The galley cooks rations; the long table lifts morale.', opens: 'Frees Bene Araujo. Food.',
+    id: 'mess', name: 'MESS + GALLEY', short: 'MESS', order: 8, role: 'The galley cooks rations; the long table lifts morale.', opens: 'Frees Bené, the cook. Food.',
     repair: { cost: C(65, 20), work: 24, power: 2, needs: ['corridor'] }, salvage: 16,
     out: { food: 6, morale: 0.5 }, skill: 'cook', draw: [2, 2, 3], posts: [1, 2, 3], bays: [1, 2, 3], up: [C(100, 40), C(210, 100)], feat: 'ship:mess', wear: 0.4, fn: 'crew',
   },

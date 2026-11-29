@@ -460,7 +460,7 @@ export class Tycoon {
     const of = order.length - 1, n = order.filter((id) => this.s.secs[id].open).length - 1;
     const next = this.nextSealed();
     if (this.s.secs.workshop.open && this.s.secs.bridge.open && this.dropPending?.()) {
-      return { step: n + 1, of, title: 'DEPLOY THE POD', desc: 'The pod is built. Pick a landing site on the bridge\'s MONITOR and drop with Mamani and Kristiansen.', sec: 'bridge', lines: [], done: false };
+      return { step: n + 1, of, title: 'DEPLOY THE POD', desc: 'The pod is built. Pick a landing site on the bridge\'s MONITOR and drop with Tupaq and Ivalu.', sec: 'bridge', lines: [], done: false };
     }
     if (!next) {
       const up = SEC_IDS.find((id) => id !== 'corridor' && this.s.secs[id].lvl < 2);

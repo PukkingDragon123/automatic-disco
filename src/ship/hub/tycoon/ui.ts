@@ -18,14 +18,17 @@ import { ROOMS } from '../layout';
 import { SEC, SEC_IDS, RES, MOD, BAY_MODS, ALERT, LEVEL_K, type SecId, type ResK, type ModId, type Cost } from './data';
 import { Tycoon, costOk, costText } from './state';
 import { Looks, secTop } from './looks';
-import { roomShot, crewFace } from './shots';
+import { roomShot, crewFace, setFaceZoom } from './shots';
 import { CREW_IDS, type CrewId } from '../../crew/roster';
 import { crew } from '../../crew/index';
 import { crewState } from '../../crew/state';
 import { CREW_SKILLS, TRAIT, SKILL_NAME, SKILL_SHORT, TRAPPED_IN, type Skill } from '../../crew/skills';
 import { frame8, deltaArrow, setArrow, installFrame8CSS, type Frame8 } from '../../../ui/hud7/frame8';
 import { hudIcon } from '../../../ui/hud7/icons3d';
-import { pkey, section, para, status, bindTip, hideTip, type PKey, type Status, type TipContent } from '../../../ui/kit/panel';
+/** the UI's zoom: icons are rendered at their size x zoom so they stay sharp at 1920 and 2560 */
+let UZ = 1;
+const ic = (name: string, css: number, state = '', cls = '') => { const c = hudIcon(name, Math.round(css * UZ), state, cls); c.style.width = c.style.height = css + 'px'; return c; };
+import { pkey, section, para, status, bindTip, hideTip, showTip, type PKey, type Status, type TipContent } from '../../../ui/kit/panel';
 import { installKitStyle } from '../../../ui/kit/style';
 import { setMxRes } from '../../../ui/kit/machine';
 import { uiSfx } from '../../../ui/kit/sound';
@@ -66,6 +69,7 @@ export class TycoonUI {
   private v = new THREE.Vector3();
   constructor(readonly hub: ShipHub, readonly ty: Tycoon, readonly looks: Looks) {
     installKitStyle(); installFrame8CSS(); css();
+    UZ = Math.max(1, Math.min(2, Math.floor(Math.min(innerWidth / 1280, innerHeight / 720) * 4) / 4)); setFaceZoom(UZ);
     this.root = el('div', 'ty8', hub.chrome.root);
     this.pinLayer = el('div', 'ty8-pins', this.root);
     // ---- the top bar
@@ -77,7 +81,7 @@ export class TycoonUI {
     const tl = el('div', 'ty8-tiles', this.bar);
     const tile = (k: string, label: string, icon: string, state: string, unit: string, counter: boolean) => {
       const t = el('div', 'ty8-tile', tl); t.dataset.w8 = 'well';
-      const ic = hudIcon(icon, 26, state, 'ty8-tic');
+      const tic = ic(icon, 26, state, 'ty8-tic');
       const lab = el('span', 'k8-label ty8-tl', null, label);
       const a = deltaArrow(0); a.classList.add('ty8-ta');
       const vw = el('span', 'ty8-tv');
@@ -85,8 +89,8 @@ export class TycoonUI {
       const v = el('span', 'k8-val', counter ? null : vw);
       el('span', 'k8-unit', vw, unit);
       const r = el('span', 'k8-cap ty8-tr', null, '');
-      t.append(ic, lab, a, vw, r);
-      this.tiles.set(k, { el: t, c, v, r, a, ic });
+      t.append(tic, lab, a, vw, r);
+      this.tiles.set(k, { el: t, c, v, r, a, ic: tic });
       bindTip(t, () => this.tileTip(k));
     };
     tile('o2', 'AIR', 'o2', '9|ok', '%', true); tile('food', 'FOOD', 'meal', '', '', true); tile('data', 'DATA', 'flask', '', '', true); tile('parts', 'PARTS', 'gear', '', '', true);
@@ -94,7 +98,7 @@ export class TycoonUI {
     const kk = el('div', 'ty8-keys', this.bar);
     const KD: [string, string][] = [['PAUSE', 'SPACE'], ['NORMAL SPEED', '1'], ['FAST', '2'], ['FASTEST', '3']];
     (['pause', 'x1', 'x2', 'x3'] as const).forEach((n, i) => {
-      const b = pkey('', () => this.speed(i), { w: 40, h: 30, tone: 'cream', lamp: 'amber', sound: 'switch', icon: hudIcon(n, 22, '', 'ty8-kic') });
+      const b = pkey('', () => this.speed(i), { w: 40, h: 30, tone: 'cream', lamp: 'amber', sound: 'switch', icon: ic(n, 22, '', 'ty8-kic') });
       bindTip(b, () => ({ title: KD[i][0], desc: i === 0 ? 'Stop the ship\'s clock. Orders still go through.' : `Run the ship at ${i}x. The settlement below shares the speed.`, hint: [[KD[i][1], i === 0 ? 'pause / resume' : 'this speed']] }));
       kk.append(b); this.keys.push({ k: i, b });
     });
@@ -110,12 +114,12 @@ export class TycoonUI {
     // ---- the card, the deck bar, the objective, the alerts
     this.card = el('div', 'ty8-card pe', this.root);
     this.cardBody = el('div', 'ty8-cb', this.card);
-    const x = pkey('', () => { uiSfx('back', 0.5); this.select(null); if (hub.mode === 'room') void hub.overview(); }, { w: 30, h: 26, tone: 'red', lamp: false, sound: 'back', icon: hudIcon('close', 18) });
+    const x = pkey('', () => { uiSfx('back', 0.5); this.select(null); if (hub.mode === 'room') void hub.overview(); }, { w: 30, h: 26, tone: 'red', lamp: false, sound: 'back', icon: ic('close', 18) });
     x.classList.add('ty8-x'); this.card.append(x); bindTip(x, () => ({ title: 'CLOSE', hint: [['ESC', 'close'], ['RIGHT CLICK', 'back']] }));
     this.deck = el('div', 'ty8-deck pe', this.root);
     for (const id of SEC_IDS.slice().sort((a, b) => SEC[a].order - SEC[b].order)) {
       const k = el('div', 'ty8-dk', this.deck); k.dataset.w8 = 'well';
-      k.append(hudIcon(ICON_SEC[id], 28, '', 'ty8-dki'));
+      k.append(ic(ICON_SEC[id], 28, '', 'ty8-dki'));
       el('span', 'k8-cap ty8-dkn', k, SEC[id].short);
       const lamp = el('i', 'ty8-lamp', k);
       k.addEventListener('pointerenter', () => { uiSfx('hover', 0.3); if (id !== 'corridor') hub.hoverRoom(id as RoomId); });
@@ -141,7 +145,7 @@ export class TycoonUI {
     requestAnimationFrame(() => {
       this.barF = frame8(this.bar, { tone: 'gun', seed: 41, glands: 2, stencil: 'UNAA RV-07 SHIP SYSTEMS', rivets: true });
       this.rosterF = frame8(this.roster, { tone: 'gun', plate: 'CREW', lamps: ['green', 'amber'], seed: 43 });
-      this.deckF = frame8(this.deck, { tone: 'gun', seed: 47, stencil: 'DECK 1' });
+      this.deckF = frame8(this.deck, { tone: 'gun', seed: 47, stencil: 'WHEEL ZOOM  DRAG PAN  RMB BACK' });
       this.objF = frame8(this.obj, { tone: 'steel', seed: 53, plate: 'NEXT', plateGround: 'yellow' });
       this.cardF = frame8(this.card, this.cardO);
       this.visible(this.shown);
@@ -154,6 +158,7 @@ export class TycoonUI {
   layout() {
     const z = Math.max(1, Math.min(2, Math.floor(Math.min(innerWidth / 1280, innerHeight / 720) * 4) / 4));
     if (z !== this.z) { this.z = z; this.root.style.zoom = String(z); }
+    setFaceZoom(z); UZ = z;
     setMxRes(Math.max(1, (devicePixelRatio || 1) * z));
     const W = innerWidth / z, H = innerHeight / z;
     const cardOn = !!this.sel;
@@ -173,7 +178,7 @@ export class TycoonUI {
     this.hub.insets = on ? { l: l * z, r: (W - r) * z, t: (top + (this.obj.style.display === 'none' ? 0 : this.obj.offsetHeight * 0.6)) * z, b: (this.deck.offsetHeight + M + 4) * z } : { l: 0, r: 0, t: 0, b: 0 };
   }
   visible(on: boolean) {
-    this.shown = on;
+    this.shown = on; this.hub.chrome.root.classList.toggle('ty8-vis', on);
     this.root.style.display = on ? '' : 'none';
     if (!on) { hideTip(); this.hub.insets = { l: 0, r: 0, t: 0, b: 0 }; }
     else { this.layout(); for (const f of [this.barF, this.rosterF, this.deckF, this.objF, this.cardF]) f?.repaint(); }
@@ -248,7 +253,7 @@ export class TycoonUI {
       const keys = (['data', 'parts', 'o2', 'food', 'morale', 'power'] as const).filter((k) => (d.out[k] ?? 0) > 0 || st.mods.some((m) => (MOD[m].add?.[k] ?? 0) > 0) || (id === 'engineering' && k === 'power'));
       for (const k of keys) {
         const row = el('div', 'ty8-out', b);
-        row.append(hudIcon(k === 'power' ? 'battery' : k === 'morale' ? 'heart' : RES_ICON[k][0], 22, k === 'power' ? '4|ok|false' : k === 'o2' ? '9|ok' : '', 'ty8-oi'));
+        row.append(ic(k === 'power' ? 'battery' : k === 'morale' ? 'heart' : RES_ICON[k][0], 22, k === 'power' ? '4|ok|false' : k === 'o2' ? '9|ok' : '', 'ty8-oi'));
         el('span', 'k8-label', row, RES[k].name);
         el('i', 'ty8-lead', row);
         const v = el('span', 'k8-val ty8-ov', row);
@@ -318,7 +323,7 @@ export class TycoonUI {
           const m = st.mods[i] ?? building[i - st.mods.length]?.mod;
           const bay = el('div', 'ty8-bay ty8-well' + (m ? ' full' : ''), row);
           if (m) {
-            bay.append(hudIcon(MOD[m].icon, 34, '', 'ty8-bi'));
+            bay.append(ic(MOD[m].icon, 34, '', 'ty8-bi'));
             if (!st.mods.includes(m)) bay.classList.add('busy');
             bindTip(bay, () => ({ title: MOD[m].name, desc: MOD[m].desc, rows: modRows(m), status: st.mods.includes(m) ? ['Fitted and running', 'ok'] : ['Being fitted', 'busy'] }));
           } else {
@@ -327,7 +332,7 @@ export class TycoonUI {
             bindTip(bay, () => ({ title: 'EMPTY BAY', desc: 'Click to build a module into it.' }));
           }
         }
-        if (st.mods.length + building.length < nb) { const bk = pkey('BUILD', () => { this.buildOpen = true; this.cardKey = ''; this.paintCard(); }, { h: 24, tone: 'yellow', lamp: 'amber', sound: 'open', icon: hudIcon('wrench', 18) }); row.append(bk); }
+        if (st.mods.length + building.length < nb) { const bk = pkey('BUILD', () => { this.buildOpen = true; this.cardKey = ''; this.paintCard(); }, { h: 24, tone: 'yellow', lamp: 'amber', sound: 'open', icon: ic('wrench', 18) }); row.append(bk); }
       }
     }
     // upgrade and the room's own functions
@@ -335,7 +340,7 @@ export class TycoonUI {
     if (id !== 'corridor') {
       const q = ty.upReqs(id);
       if (st.lvl < 3 && q.cost) {
-        const up = pkey(`LEVEL ${st.lvl + 1}`, () => { if (!this.ty.upgrade(id)) { uiSfx('confirm', 0.6); pop(up, 0.8); } }, { h: 30, tone: 'yellow', lamp: q.ok ? 'green' : 'red', sound: 'confirm', icon: hudIcon('wrench', 18) });
+        const up = pkey(`LEVEL ${st.lvl + 1}`, () => { if (!this.ty.upgrade(id)) { uiSfx('confirm', 0.6); pop(up, 0.8); } }, { h: 30, tone: 'yellow', lamp: q.ok ? 'green' : 'red', sound: 'confirm', icon: ic('wrench', 18) });
         up.setDisabled(ty.jobsAt(id).some((j) => j.kind === 'upgrade'));
         foot.append(up, costChips(q.cost, ty));
         bindTip(up, () => { const u = ty.upReqs(id); return { title: `UPGRADE TO LEVEL ${st.lvl + 1}`, desc: `x${LEVEL_K[st.lvl].toFixed(1)} output, ${SEC[id].posts[st.lvl]} crew posts, ${SEC[id].bays[st.lvl]} module bays, ${SEC[id].draw[st.lvl]} power bars. New hardware on the walls.`, rows: u.lines.map((l) => [l.ok ? 'HAVE' : 'NEED', l.text] as [string, string]), status: u.ok ? ['Ready', 'ok'] : ['Not yet', 'warn'] }; });
@@ -367,8 +372,8 @@ export class TycoonUI {
       lines.replaceChildren();
       for (const l of ty.reqs(id).lines) {
         const r = el('div', 'ty8-req' + (l.ok ? ' ok' : ''), lines);
-        const ic = l.k === 'parts' ? 'gear' : l.k === 'data' ? 'flask' : l.k === 'power' ? 'battery' : l.k === 'crew' ? 'worker' : 'lock';
-        r.append(hudIcon(ic, 20, l.k === 'power' ? '4|ok|false' : '', 'ty8-ri'));
+        const nm = l.k === 'parts' ? 'gear' : l.k === 'data' ? 'flask' : l.k === 'power' ? 'battery' : l.k === 'crew' ? 'worker' : 'lock';
+        r.append(ic(nm, 20, l.k === 'power' ? '4|ok|false' : '', 'ty8-ri'));
         el('span', 'k8-val', r, l.text); el('i', 'ty8-tick', r);
       }
     };
@@ -381,13 +386,13 @@ export class TycoonUI {
     }
     const foot = el('div', 'ty8-foot', b);
     const can = ty.reqs(id).ok;
-    const rep = pkey(id === 'corridor' ? 'CLEAR IT' : id === 'engineering' ? 'RESTART' : 'REPAIR', () => { if (!this.ty.repair(id)) { uiSfx('confirm', 0.7); pop(rep, 1); } }, { h: 32, tone: 'yellow', lamp: can ? 'green' : 'red', hazard: true, sound: 'confirm', icon: hudIcon('wrench', 20) });
+    const rep = pkey(id === 'corridor' ? 'CLEAR IT' : id === 'engineering' ? 'RESTART' : 'REPAIR', () => { if (!this.ty.repair(id)) { uiSfx('confirm', 0.7); pop(rep, 1); } }, { h: 32, tone: 'yellow', lamp: can ? 'green' : 'red', hazard: true, sound: 'confirm', icon: ic('wrench', 20) });
     rep.setDisabled(!!job); foot.append(rep, costChips(d.repair.cost, ty));
     bindTip(rep, () => ({ title: `REPAIR ${d.name}`, desc: `The best free hand walks to its door and works it open (${d.repair.work} s of work; a mechanic halves it). ${d.opens}`, rows: ty.reqs(id).lines.map((l) => [l.ok ? 'HAVE' : 'NEED', l.text] as [string, string]) }));
     const paintRep = () => { rep.setDisabled(!!ty.jobsAt(id).find((j) => j.kind === 'repair')); };
     this.cardLive.push(paintRep);
     if (d.salvage && !st.salvaged) {
-      const sv = pkey(`SALVAGE +${d.salvage}`, () => { if (!this.ty.salvage(id)) uiSfx('confirm', 0.5); }, { h: 28, tone: 'cream', lamp: 'amber', sound: 'click', icon: hudIcon('gear', 18) });
+      const sv = pkey(`SALVAGE +${d.salvage}`, () => { if (!this.ty.salvage(id)) uiSfx('confirm', 0.5); }, { h: 28, tone: 'cream', lamp: 'amber', sound: 'click', icon: ic('gear', 18) });
       sv.setDisabled(!!salv);
       bindTip(sv, () => ({ title: 'SALVAGE THE WRECKAGE', desc: `Strip the debris piled at its door for ${d.salvage} parts. Once per deck; the corridor must be clear.`, rows: [['Parts', `+${d.salvage}`], ['Work', '16', 's']] }));
       el('div', 'ty8-foot', b).append(sv);
@@ -399,7 +404,7 @@ export class TycoonUI {
     for (const m of BAY_MODS[id]) {
       const d = MOD[m], why = ty.canBuild(id, m), fitted = ty.sec(id).mods.includes(m);
       const r = el('div', 'ty8-mod' + (why ? ' no' : ''), b);
-      const ic = el('div', 'ty8-mic ty8-well', r); ic.append(hudIcon(d.icon, 40, '', ''));
+      const mw = el('div', 'ty8-mic ty8-well', r); mw.append(ic(d.icon, 40, '', ''));
       const tx = el('div', 'ty8-mt', r);
       el('span', 'k8-label', tx, d.name);
       el('span', 'k8-cap ty8-me', tx, modLine(m));
@@ -487,7 +492,7 @@ export class TycoonUI {
   private paintRows() {
     for (const [id, r] of this.rows) {
       const s = this.ty.crewState(id), j = this.ty.jobOf(id), p = this.ty.post(id);
-      const text = s === 'lost' ? 'Lost' : s === 'trapped' ? `Trapped: ${SEC[TRAPPED_IN[id]!].short}` : s === 'away' ? 'On the surface' : j ? `${jobWord(j.kind, j.mod)} ${SEC[j.sec].short} ${Math.round((j.t / j.dur) * 100)}%` : p ? `${SEC[p].short} · at post` : 'Off duty';
+      const text = s === 'lost' ? 'Lost' : s === 'trapped' ? `Trapped: ${SEC[TRAPPED_IN[id]!].short}` : s === 'away' ? 'On the surface' : j ? `${jobShort(j.kind)} ${SEC[j.sec].short} ${Math.round((j.t / j.dur) * 100)}%` : p ? `${SEC[p].short} · at post` : 'Off duty';
       const k = s + text;
       if (k === r.key) continue; r.key = k;
       r.st.textContent = text;
@@ -497,7 +502,7 @@ export class TycoonUI {
   }
   private dragStart(id: CrewId, e: PointerEvent, from: HTMLElement) {
     if (e.button !== 0 || !this.ty.aboard(id)) return;
-    from.setPointerCapture?.(e.pointerId);
+    try { from.setPointerCapture?.(e.pointerId); } catch { /* a synthetic pointer */ }
     const ghost = crewFace(this.hub.engine.renderer, id, 48); ghost.classList.add('ty8-ghost');
     this.drag = { id, ghost, x: e.clientX, y: e.clientY, on: false, over: null, from };
     const move = (ev: PointerEvent) => {
@@ -599,7 +604,7 @@ export class TycoonUI {
     this.alerts.replaceChildren();
     for (const a of live.slice(-3)) {
       const d = ALERT[a.k], e = el('div', 'ty8-al pe bad', this.alerts); e.dataset.a = String(a.id);
-      e.append(hudIcon(d.icon, 24, '', 'ty8-ai'));
+      e.append(ic(d.icon, 24, '', 'ty8-ai'));
       const tx = el('div', 'ty8-atx', e); el('span', 'k8-label', tx, `${d.name}: ${SEC[a.sec].short}`); el('span', 'k8-cap ty8-at', tx, `${Math.floor(a.t)}s`);
       if (a.job) el('span', 'k8-cap', e, 'ON IT');
       else { const k = pkey(d.act, () => { if (!this.ty.respond(a.id)) uiSfx('confirm', 0.6); }, { h: 26, tone: 'red', lamp: 'amber', sound: 'confirm' }); e.append(k); bindTip(k, () => ({ title: d.act, desc: `${d.desc} Sends the nearest hand${d.fix ? ` (${costText(d.fix)})` : ''}.` })); }
@@ -609,7 +614,7 @@ export class TycoonUI {
     }
     for (const w of warns.slice(0, 2)) {
       const d = ALERT[w.k], e = el('div', 'ty8-al ' + w.level, this.alerts);
-      e.append(hudIcon(d.icon, 24, w.k === 'o2' ? '2|bad' : '', 'ty8-ai'));
+      e.append(ic(d.icon, 24, w.k === 'o2' ? '2|bad' : '', 'ty8-ai'));
       const tx = el('div', 'ty8-atx', e); el('span', 'k8-label', tx, d.name); el('span', 'k8-cap', tx, w.text);
       bindTip(e, () => ({ title: d.name, desc: d.desc }));
       this.alertF.push(frame8(e, { tone: w.level === 'bad' ? 'red' : 'yellow', seed: w.k.length * 11 }));
@@ -646,6 +651,9 @@ export class TycoonUI {
       p.el.style.visibility = vis ? '' : 'hidden';
       if (!vis) continue;
       const x = ((this.v.x + 1) / 2) * innerWidth / zoom, y = ((1 - this.v.y) / 2) * innerHeight / zoom;
+      // only over the part of the screen the panels leave to the ship
+      const I = this.hub.insets;
+      if (x < I.l / zoom + 30 || x > (innerWidth - I.r) / zoom - 30 || y < (M + BAR_H + 40) || y > (innerHeight - I.b) / zoom + 10) { p.el.style.visibility = 'hidden'; continue; }
       p.el.style.transform = `translate(${Math.round(x - p.el.offsetWidth / 2)}px, ${Math.round(y - p.el.offsetHeight)}px)`;
       const dim = this.sel?.k === 'sec' && this.sel.id !== w.sec && this.hub.mode === 'room';
       p.el.style.opacity = dim ? '0.35' : '';
@@ -655,7 +663,7 @@ export class TycoonUI {
   private sealPin(id: SecId, ok: boolean, next: boolean, full: boolean) {
     const e = el('div', 'ty8-pin pe seal' + (next ? ' next' : '') + (ok ? ' ok' : '') + (full ? '' : ' mini'));
     const h = el('div', 'ty8-ph', e);
-    h.append(hudIcon('lock', 18, '', 'ty8-pi'));
+    h.append(ic('lock', 18, '', 'ty8-pi'));
     el('span', 'k8-label', h, SEC[id].short);
     e.addEventListener('pointerenter', () => { this.hover = id; this.hub.hoverRoom(id === 'corridor' ? null : id as RoomId); });
     e.addEventListener('pointerleave', () => { if (this.hover === id) this.hover = null; this.hub.hoverRoom(null); });
@@ -665,8 +673,8 @@ export class TycoonUI {
     if (j) { el('span', 'k8-cap', e, j.kind === 'salvage' ? 'SALVAGING' : 'OPENING'); const pb = el('div', 'ty8-pb', e); el('i', '', pb); }
     else {
       const c = SEC[id].repair.cost, row = el('div', 'ty8-pc', e);
-      if (c.parts) { row.append(hudIcon('gear', 16, '', '')); el('span', 'k8-val', row, String(c.parts)); }
-      if (c.data) { row.append(hudIcon('flask', 16, '', '')); el('span', 'k8-val', row, String(c.data)); }
+      if (c.parts) { row.append(ic('gear', 16, '', '')); el('span', 'k8-val', row, String(c.parts)); }
+      if (c.data) { row.append(ic('flask', 16, '', '')); el('span', 'k8-val', row, String(c.data)); }
       if (!c.parts && !c.data) el('span', 'k8-cap', row, 'SEALED');
       if (ok) el('span', 'k8-cap ty8-go', e, 'READY');
     }
@@ -676,7 +684,7 @@ export class TycoonUI {
     const e = el('div', 'ty8-pin pe');
     const j = this.ty.jobsAt(id)[0], a = this.ty.alertsAt(id)[0];
     const h = el('div', 'ty8-ph', e);
-    h.append(hudIcon(a ? ALERT[a.k].icon : 'wrench', 18, '', 'ty8-pi'));
+    h.append(ic(a ? ALERT[a.k].icon : 'wrench', 18, '', 'ty8-pi'));
     el('span', 'k8-label', h, a ? ALERT[a.k].name : jobWord(j!.kind, j!.mod).toUpperCase());
     if (a) e.classList.add('alarm');
     if (j) { const pb = el('div', 'ty8-pb', e); el('i', '', pb); }
@@ -735,6 +743,14 @@ export class TycoonUI {
     if (rk === 'food' && r.use.food) rows.push([`${r.aboard} crew eat`, `-${fmt(r.use.food)}`, '/ min']);
     return { title: RES[rk].name, desc: RES[rk].desc, rows, status: [`Net ${sgn(r.net[rk])} a minute`, r.net[rk] < 0 ? 'warn' : 'ok'] };
   }
+  /** hovering a deck in the cutaway: its card in brief by the cursor (after a short dwell) */
+  private hovT = 0; private hovId: RoomId | null = null; private tipOn = false;
+  hoverTick(dt: number, id: RoomId | null, x: number, y: number) {
+    if (id !== this.hovId) { this.hovId = id; this.hovT = 0; if (this.tipOn) { hideTip(); this.tipOn = false; } }
+    if (!id || this.drag?.on) return;
+    this.hovT += dt;
+    if (this.hovT > 0.35 && !this.tipOn) { showTip(this.secTip(id), { x, y }); this.tipOn = true; }
+  }
   private secTip(id: SecId): TipContent {
     const st = this.ty.sec(id), d = SEC[id];
     if (!st.open) return { title: `${d.name}: SEALED`, sub: d.role, desc: d.opens, rows: this.ty.reqs(id).lines.map((l) => [l.ok ? 'HAVE' : 'NEED', l.text] as [string, string]) };
@@ -756,6 +772,7 @@ export class TycoonUI {
 
 // ------------------------------------------------------------------ small pieces
 function jobWord(k: string, mod?: ModId) { return k === 'repair' ? 'Repairing' : k === 'salvage' ? 'Salvaging' : k === 'upgrade' ? 'Upgrading' : k === 'build' ? `Fitting ${mod ? MOD[mod].name.toLowerCase() : 'a module'}` : k === 'maintain' ? 'Servicing' : 'Answering an alarm'; }
+function jobShort(k: string) { return k === 'repair' ? 'Opening' : k === 'salvage' ? 'Salvage' : k === 'upgrade' ? 'Upgrade' : k === 'build' ? 'Fitting' : k === 'maintain' ? 'Service' : 'Alarm'; }
 function moodWord(m: number) { return m > 0.8 ? 'High spirits.' : m > 0.6 ? 'Steady.' : m > 0.4 ? 'Strained: the lockdown is wearing on everyone.' : m > 0.2 ? 'Low: every room runs slower.' : 'Breaking point.'; }
 function modLine(m: ModId) {
   const d = MOD[m], p: string[] = [];
@@ -775,7 +792,7 @@ function modRows(m: ModId): [string, string | number, string?][] {
 /** a cost as icons and numbers, red where the stores are short */
 function costChips(c: Cost, ty: Tycoon) {
   const e = el('span', 'ty8-cost');
-  const one = (n: number | undefined, k: ResK, icon: string) => { if (!n) return; const s = el('span', 'ty8-cc' + (ty.s.res[k] >= n ? '' : ' short'), e); s.append(hudIcon(icon, 18, '', '')); el('span', 'k8-val', s, String(n)); };
+  const one = (n: number | undefined, k: ResK, icon: string) => { if (!n) return; const s = el('span', 'ty8-cc' + (ty.s.res[k] >= n ? '' : ' short'), e); s.append(ic(icon, 18, '', '')); el('span', 'k8-val', s, String(n)); };
   one(c.parts, 'parts', 'gear'); one(c.data, 'data', 'flask'); one(c.food, 'food', 'meal');
   if (!c.parts && !c.data && !c.food) el('span', 'k8-cap', e, 'FREE');
   void costOk;
@@ -935,6 +952,7 @@ function css() {
 .ty8-pb i { position: absolute; left: 0; top: 1px; bottom: 1px; background: repeating-linear-gradient(135deg, #ffd050 0 5px, #e0a030 5px 10px); }
 /* the old hub chrome folds away while the tycoon UI is up */
 .hd2.ty8-on .tabs, .hd2.ty8-on .ship, .hd2.ty8-on .stamps, .hd2.ty8-on .back { display: none !important; }
+.hd2.ty8-on.ty8-vis > .tag:not(.khint), .hd2.ty8-on.ty8-vis > svg.ink { display: none !important; }
 `;
   document.head.append(s);
 }
