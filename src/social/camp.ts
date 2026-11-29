@@ -4,6 +4,7 @@
 // cargo pod section with its faded UNAA band. The real props are the hub's lowpix Poly Haven models (CC0).
 import * as THREE from 'three';
 import { placeModel } from '../ship/hub/models';
+import { mergeStatic } from '../gfx/mergeStatic';
 import { canvasTex, hullTex, stoneTex, barkTex, dirtTex, texMat, glowMat, pxTex, P, at, hash } from './tex';
 import { gbuf } from '../gfx/gbuf';
 
@@ -92,6 +93,11 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
   const dish = new THREE.Mesh(new THREE.SphereGeometry(0.5, 10, 4, 0, Math.PI * 2, 0, 1.0), rusty); (dish.material as THREE.MeshLambertMaterial).side = THREE.DoubleSide; dish.rotation.x = 2.2; add(dish, -2.6, 0.75, 3.2);
   const rag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.32, 3, 1), texMat(canvasTex(P.rust, 8), 0xffffff, { side: THREE.DoubleSide })); add(rag, -2.35, 0.9, 3.0);
   gbuf(rag.material as THREE.Material, 1);
+  // POLISH v8: the camp's still parts fold into one mesh per material (the flames, embers, the rag in the wind and the
+  // fire light stay); the props loading from their .glb files fold in as they arrive
+  const moving = new Set<THREE.Object3D>([...flames, embers, rag, light]);
+  const fold = () => { mergeStatic(root, { keep: (o) => moving.has(o), name: 'camp' }); };
+  fold(); for (const ms of [2500, 7000, 16000]) setTimeout(fold, ms);
   let smokeT = 0;
   return {
     root, fire, seat, bed: new V(0.6, 0, -2.1), light,

@@ -9,6 +9,7 @@ import { Kit, std, glow, hullRing, TAU, rand } from './kit';
 import { hullSheet, machSheet, shieldSheet, foilSheet, hazardTex, radiatorSheet, decalSheet, decalUV, windowTex, COL } from './tex';
 import { gbuf } from '../gfx/gbuf';
 import { lowpixModel, nodes } from './models';
+import { mergeStatic } from '../gfx/mergeStatic';
 
 export interface Hardpoint { i: number; angle: number; y: number; r: number; cap: THREE.Object3D; mount: THREE.Object3D }
 export interface PodModel {
@@ -221,6 +222,8 @@ export function buildPod(): PodModel {
     root.add(m);
     const yoke = nodes(m, 'yoke')[0]; if (yoke) pod.dish = yoke;
     m.traverse((o) => { const mm = (o as THREE.Mesh).material as THREE.Material | undefined; if (mm && root.userData.flag) gbuf(mm, root.userData.flag); });
+    // POLISH v8: the hull's ~100 still parts fold into one mesh per material (the turning yoke keeps its own)
+    mergeStatic(m, { keep: (o) => o === yoke, name: 'pod' });
   });
   root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh && m.castShadow === undefined) m.castShadow = true; });
   let dmg = 0;
