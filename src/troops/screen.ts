@@ -684,7 +684,7 @@ function injectCSS() {
 .trs-crumb { display: flex; gap: 8px; align-items: center; align-self: flex-end; margin-bottom: 10px; }
 .trs-crumb .k7-t16 { color: #b8b8a0; } .trs-crumb .sep { color: #6a6a5a; } .trs-crumb .here { color: #f2c862; } .trs-crumb .dim { color: #8a8a78; }
 .trs-colh .short { display: none; }
-.trs.trs-compact { align-items: flex-start; padding-top: 8px; box-sizing: border-box; }
+.trs { align-items: flex-start; padding-top: 8px; box-sizing: border-box; }
 .trs-compact .trs-colh .long { display: none; } .trs-compact .trs-colh .short { display: inline; }
 .trs-compact .trs-hd { height: 58px; gap: 18px; }
 .trs-compact .trs-hd .k7-t48 { font-size: 32px; line-height: 34px; text-shadow: 0 0 0 #000, 2px 0 0 #08090c, -2px 0 0 #08090c, 0 2px 0 #08090c, 0 -2px 0 #08090c, 2px 2px 0 #08090c, -2px 2px 0 #08090c, 2px -2px 0 #08090c, -2px -2px 0 #08090c, 2px 4px 0 #3a2a14; }
@@ -711,7 +711,7 @@ function injectCSS() {
 .trs-compact .trs-dinfo { position: relative !important; left: 0 !important; top: 0 !important; right: auto; }
 .trs-compact .trs-dcall.k7-t48 { font-size: 32px; line-height: 34px; text-shadow: 2px 0 0 #08090c, -2px 0 0 #08090c, 0 2px 0 #08090c, 0 -2px 0 #08090c, 2px 2px 0 #08090c, -2px 2px 0 #08090c, 2px -2px 0 #08090c, -2px -2px 0 #08090c, 2px 4px 0 #3a2a14; }
 .trs-compact .trs-dtype { margin-top: 0; white-space: normal; }
-.trs-compact .trs-gl { width: 84px; }
+.trs-gl.k7-t16 { width: 80px; }
 .trs-compact .trs-hcap { position: relative !important; left: 0; top: 0; white-space: normal; }
 .trs-compact .trs-hist { position: relative !important; left: 0; right: 0; top: 0; height: auto; overflow: hidden; }
 .trs-compact .trs-hist canvas { width: 100% !important; height: auto !important; image-rendering: pixelated; }
