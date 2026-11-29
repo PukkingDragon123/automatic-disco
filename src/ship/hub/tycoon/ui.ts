@@ -713,7 +713,8 @@ export class TycoonUI {
     if (j.kind === 'upgrade') { this.note(`${SEC[j.sec].name} is now level ${this.ty.sec(j.sec).lvl}.`, 'good', 3000); uiSfx('confirm', 0.7); }
     if (j.kind === 'build' && j.mod) { this.note(`${MOD[j.mod].name} fitted in the ${SEC[j.sec].short}.`, 'good', 2600); uiSfx('metalClose', 0.6); }
     if (j.kind === 'maintain') uiSfx('switch', 0.5);
-    const t = this.tiles.get('parts'); if (t && j.kind === 'salvage') pop(t.el, 0.8);
+    const t = this.tiles.get('parts'); if (t && j.kind === 'salvage') { pop(t.el, 0.8); const r = t.el.getBoundingClientRect(); floatUp(r.left + r.width / 2, r.bottom, `+${SEC[j.sec].salvage} PARTS`, { color: '#b8f0a0', size: 16 }); }
+    if (j.kind === 'repair' || j.kind === 'upgrade' || j.kind === 'build') { const d = this.dk.get(j.sec); if (d) { pop(d.el, 1.1); const r = d.el.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, { n: 18, ramp: P.malachite, kind: 'spark', layer: 'ui', up: 1 }); } }
     this.cardKey = '';
   }
   private alertEv(d: { add?: { k: string; sec: SecId }; gone?: { k: string; sec: SecId }; burned?: boolean }) {
