@@ -7,9 +7,7 @@
 // until then a slot opens a stub stage (its model on a painted plate) or a known game hook.
 import type { Game } from '../../game/game';
 import { floatIcon, type FloatIcon } from '../kit/floatIcon';
-import { DOCK_MODELS, DOCK_ANIM } from '../kit/models';
 import { transition, cover, reveal, type TransitionKind } from '../kit/transitions';
-import { ModelView } from '../kit/model3d';
 import { plate, skin, type Mat } from '../kit/mat';
 import { uiSfx } from '../kit/sound';
 import { installKitStyle } from '../kit/style';
@@ -237,13 +235,13 @@ export class Dock {
   /** a stub stage: the slot's model big on a plate of its material, a BACK icon */
   private async stub(id: DockId, ctx: DockCtx) {
     const kind = ctx.kind === 'none' ? 'iris' : ctx.kind;
-    let st: HTMLDivElement | null = null, view: ModelView | null = null;
+    let st: HTMLDivElement | null = null, view: IconLive | null = null;
     await transition(kind, () => {
       st = document.createElement('div'); st.className = 'h7-stub';
       const card = document.createElement('div'); card.className = 'h7-stub-card';
       st.append(card);
       skin(card, (w, h) => plate(w, h, { mat: STAGE[id], seed: 70 + id.length, screws: true, rivets: id !== 'build', wear: 0.7, chamfer: 6, hazard: id === 'troops' ? 6 : 0 }));
-      view = new ModelView(DOCK_MODELS[id], { w: 150, h: 130, scale: 2, spin: 0.5, hotSpin: 1.6, pitch: 0.45, anim: DOCK_ANIM[id], liveFps: 12 });
+      view = new IconLive(DOCK8[id], { w: 300, h: 260, hotSpin: 1.2, anim: DOCK8_ANIM[id] }); // ICONS v8: the studio prop
       view.cv.classList.add('h7-stub-model');
       const nm = document.createElement('div'); nm.className = 'k7-name k7-t48'; nm.textContent = NAMES[id];
       const back = floatIcon({ canvas: hudIcon('close', 44, '', 'k7-model'), name: 'BACK', nameSize: 16, sound: 'back', hint: 'ESC', cls: 'k7-keyed', onClick: () => close() });
