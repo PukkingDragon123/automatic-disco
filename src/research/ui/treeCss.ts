@@ -133,7 +133,7 @@ svg.rt8-w { position: absolute; left: 0; top: 0; overflow: visible; pointer-even
 .rt8-mm canvas { position: absolute; cursor: crosshair; }
 .rt8-mmcap { position: absolute; left: 12px; top: 6px; color: #d8a848; }
 .rt8-vk { position: absolute; z-index: 20; display: flex; gap: 6px; align-items: center; }
-.rt8-vk .k7-t16.cap { color: #b8b8a0; margin-right: 2px; } .rt8-vk .k7-t16.cap b { font-weight: normal; color: #ffe39a; }
+.rt8-vk .k7-t16.cap { color: #b8b8a0; margin-right: 2px; padding: 3px 8px; background: rgba(8,9,12,.86); box-shadow: 0 0 0 1px #2a3036, 1px 2px 0 rgba(0,0,0,.5); } .rt8-vk .k7-t16.cap b { font-weight: normal; color: #ffe39a; }
 
 /* ---------------------------------------------------------------- the node file (detail panel) */
 .rt8-side { position: absolute; z-index: 5; box-sizing: border-box; }
