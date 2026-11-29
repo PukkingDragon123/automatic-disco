@@ -173,7 +173,8 @@ export function iconCanvas(name: string, pal: PalKey | Pal = 'phos'): HTMLCanvas
   let cv = cache.get(key); if (cv) return cv;
   // POLISH v8: a render of the icon's 3D model (hud7/icons3d) at the atlas cell size; locked / dim states re-inked
   const m3 = ICON3D_ALIAS[name];
-  if (m3) { const bm = hudIconBitmap(m3, AIDX.cell, ICON3D_STATE[m3] ?? ''); if (bm) { const r = reink(bm, pal); cache.set(key, r); return r; } }
+  // ICONS v8: the studio render at 2x the atlas cell (every caller draws it at an explicit size), so it stays sharp on dense screens
+  if (m3) { const bm = hudIconBitmap(m3, AIDX.cell * 2, ICON3D_STATE[m3] ?? ''); if (bm) { const r = reink(bm, pal); cache.set(key, r); return r; } }
   const fa = fromAtlas(name, pal); if (fa) { cache.set(key, fa); return fa; }
   const P = typeof pal === 'string' ? PAL[pal] : pal, ops = ART[name] ?? ART.gear;
   const g = raster(ops);

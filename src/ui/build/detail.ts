@@ -17,7 +17,7 @@ import { catOf, workOf } from '../../logistics/catalog';
 import { panel, section, para, kv, status, keyHint, meter, slot, bindTip, type Panel } from '../kit/panel';
 import { recipesAt, perMin, type Recipe } from '../../factory/recipes';
 import { costSlot, itemTip } from './catalog';
-import { spinFrame } from './studio';
+import { buildingStill as spinFrame, PIC_RES } from '../icons8/building'; // ICONS v8: pictures from the icon studio
 import { bpIcon } from './bpicons';
 import { bill, tierOf, ROMAN, catName, say, esc, fmt, builtOf, upkeep, effects, unlockPath, siteRule, itemName, recipeWords } from './info';
 
@@ -58,7 +58,7 @@ export class BuildDetail {
   constructor(readonly f: Factory, readonly host: { inHand(): FKind | null; moving(): boolean; view(): 'normal' | 'blueprint' }) {
     const p = (this.pan = panel({ title: 'BUILDING DATA', tone: 'gun', seed: 29, serial: 'SPEC SHEET', lamps: ['green', 'amber', 'red'], glands: 1, knobs: 2, stencil: 'SETTLEMENT WORKS', cls: 'bd' }));
     this.root = p.el;
-    p.body.innerHTML = `<div class="bd-top"></div><div class="bd-pic"><canvas width="${PW}" height="${PH}"></canvas></div><div class="bd-body"></div>`;
+    p.body.innerHTML = `<div class="bd-top"></div><div class="bd-pic"><canvas width="${PW * PIC_RES}" height="${PH * PIC_RES}"></canvas></div><div class="bd-body"></div>`;
     this.top = p.body.querySelector('.bd-top')!; this.bodyEl = p.body.querySelector('.bd-body')!;
     this.cv = p.body.querySelector('canvas')!; this.g = this.cv.getContext('2d')!; this.g.imageSmoothingEnabled = false;
     this.root.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -92,7 +92,7 @@ export class BuildDetail {
     // a new frame of the turn is shot at most every 0.12 s (each is a small render and read-back); cached ones replay
     if (!r[i]) { if (this.t - this.shotT < 0.12) return; this.shotT = this.t; r[i] = spinFrame(k, PW, PH, (i / FRAMES) * Math.PI * 2); }
     const fr = r[i]; if (!fr) return;
-    this.cur = i; this.g.clearRect(0, 0, PW, PH); this.g.drawImage(fr, 0, 0);
+    this.cur = i; this.g.clearRect(0, 0, this.cv.width, this.cv.height); this.g.drawImage(fr, 0, 0);
   }
   private keyOf(k: FKind) {
     const ls = bill(this.f, k), [n, s] = builtOf(this.f, k);

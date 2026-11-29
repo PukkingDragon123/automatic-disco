@@ -4,6 +4,7 @@ import * as H from './hud';
 import * as S from './ship';
 import { MARKS8 } from './marks';
 import { DOCK8 } from './dock';
+import { RESEARCH8 } from './research';
 
 type Build = (state: string) => THREE.Object3D;
 export const MODELS8: Record<string, Build> = {
@@ -19,3 +20,4 @@ export const MODELS8: Record<string, Build> = {
 };
 for (const [k, f] of Object.entries(MARKS8)) if (!MODELS8[k]) MODELS8[k] = () => f();
 for (const [k, f] of Object.entries(DOCK8)) MODELS8['dock_' + k] = () => f();
+for (const [k, f] of Object.entries(RESEARCH8)) if (!MODELS8[k]) MODELS8[k] = () => f();

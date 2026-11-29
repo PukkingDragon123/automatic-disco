@@ -26,15 +26,15 @@ export function mBuild(): THREE.Group {
   // a second sheet rolled up with a rubber band
   put(g, mesh(bcyl(0.07, 0.07, 1.1, 0.01, 32), M.blueprint(1)), [0.1, 0.07, 0.52], [0, 0, PI / 2]);
   put(g, mesh(tor(0.071, 0.01, 6, 24), M.matte(0xc83020, 0.6)), [0.35, 0.07, 0.52], [0, PI / 2, 0]);
-  // the hard hat
-  const hat = grp(g, [-0.12, 0.02, 0.12], [0, 0.5, 0]);
+  // the hard hat (the slot's hero: big, yellow, its ridge over the crown, a lamp at the front)
+  const hat = grp(g, [-0.1, 0.02, 0.1], [0, 0.35, 0]); hat.scale.setScalar(1.25);
   const yel = M.paint(0xf2b81e, 1);
-  put(hat, mesh(lathe([[0, 0.42], [0.12, 0.415], [0.24, 0.38], [0.32, 0.3], [0.36, 0.18], [0.37, 0.08], [0.37, 0.05], [0, 0.05]], 48), yel), [0, 0, 0], [0, 0, 0], [1, 1, 1.18]);
+  put(hat, mesh(lathe([[0, 0.46], [0.12, 0.455], [0.24, 0.41], [0.32, 0.32], [0.36, 0.2], [0.37, 0.08], [0.37, 0.05], [0, 0.05]], 48), yel), [0, 0, 0], [0, 0, 0], [1, 1, 1.18]);
   put(hat, mesh(lathe([[0.34, 0.03], [0.46, 0.0], [0.5, 0.02], [0.5, 0.05], [0.37, 0.07], [0.34, 0.07]], 48), yel), [0, 0, 0], [0, 0, 0], [1, 1, 1.18]);
-  put(hat, mesh(rbox(0.12, 0.08, 0.98, 0.04, 3), yel), [0, 0.42, 0], [0, 0, 0]);
-  put(hat, mesh(rbox(0.2, 0.1, 0.06, 0.02), M.gun()), [0, 0.2, 0.42], [-0.35, 0, 0]);
-  led(hat, [0, 0.21, 0.46], 0xfff0c0, 0.04, [-0.35, 0, 0]);
-  decal(hat, textDecal('hh', 'UNAA', { w: 128, h: 48, fg: '#2a2420', size: 0.7 }), 0.16, 0.06, [0.25, 0.22, 0.3], [0, 0.75, 0]);
+  put(hat, mesh(tor(0.4, 0.045, 10, 48, PI * 0.9), yel), [0, 0.05, 0], [0, PI / 2, PI * 0.05], [1, 1.02, 1.12]);
+  put(hat, mesh(rbox(0.2, 0.1, 0.06, 0.02), M.gun()), [0, 0.22, 0.42], [-0.35, 0, 0]);
+  led(hat, [0, 0.23, 0.46], 0xfff0c0, 0.04, [-0.35, 0, 0]);
+  decal(hat, textDecal('hh', 'UNAA', { w: 128, h: 48, fg: '#2a2420', size: 0.7 }), 0.16, 0.06, [0.25, 0.24, 0.3], [0, 0.75, 0]);
   // a steel set square, a pencil, brass dividers
   const sq = new THREE.Shape(); sq.moveTo(0, 0); sq.lineTo(0.55, 0); sq.lineTo(0, 0.42); sq.closePath();
   const ho = new THREE.Path(); ho.moveTo(0.08, 0.07); ho.lineTo(0.32, 0.07); ho.lineTo(0.08, 0.25); ho.closePath(); sq.holes.push(ho);
@@ -49,7 +49,7 @@ export function mBuild(): THREE.Group {
   const dv = grp(g, [-0.45, 0.03, -0.12], [0, 0.4, 0]);
   for (const s of [-1, 1]) put(dv, mesh(rbox(0.025, 0.012, 0.42, 0.005, 1), M.brass()), [s * 0.06, 0, 0.18], [0, s * 0.15, 0]);
   put(dv, mesh(bcyl(0.04, 0.04, 0.03, 0.008, 16), M.brass()), [0, 0.01, 0]);
-  return pose(g, 0.35, 0.72);
+  return pose(g, 0.4, 0.55);
 }
 
 export function mMicroscope(): THREE.Group {
@@ -92,7 +92,7 @@ export function mMicroscope(): THREE.Group {
 export function mHelmet(): THREE.Group {
   const g = new THREE.Group(), od = M.paint(0x5a6a3a, 1.4), odD = M.paint(0x46542c, 1);
   // the shell (a slightly squashed dome with a flared brim, cut higher at the front)
-  const shell = new THREE.LatheGeometry([[0, 0.62], [0.16, 0.61], [0.3, 0.55], [0.4, 0.44], [0.46, 0.3], [0.48, 0.18], [0.5, 0.12], [0.53, 0.09], [0.53, 0.07], [0.48, 0.08], [0, 0.08]].map(([x, y]) => new THREE.Vector2(x, y)), 64);
+  const shell = new THREE.LatheGeometry([[0, 0.7], [0.16, 0.69], [0.3, 0.62], [0.4, 0.5], [0.46, 0.34], [0.48, 0.2], [0.5, 0.12], [0.53, 0.09], [0.53, 0.07], [0.48, 0.08], [0, 0.08]].map(([x, y]) => new THREE.Vector2(x, y)), 64);
   const sp = shell.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), y = sp.getY(i), z = sp.getZ(i); const front = Math.max(0, z / 0.53); sp.setY(i, y < 0.2 ? y + front * front * 0.1 * (0.2 - y) / 0.13 : y); sp.setX(i, x * 0.94); sp.setZ(i, z * 1.08); }
   shell.computeVertexNormals();
@@ -125,7 +125,7 @@ export function mHelmet(): THREE.Group {
   for (const [x, r] of [[0.3, 0.2], [0.38, -0.25]]) { const t = put(g, mesh(rbox(0.1, 0.16, 0.012, 0.03, 3), M.chrome()), [x, -0.06, 0.44], [0.2, -0.3, r]); void t; }
   put(g, mesh(tube([[0.2, 0.08, 0.4], [0.3, 0.02, 0.45], [0.36, 0.04, 0.44]], 0.006, 12, 4), M.chrome()));
   for (const [x, z] of [[-0.3, 0.32], [0.3, 0.32]]) bolt(g, [x, 0.17, z], 0.02, [0.3, x > 0 ? 0.7 : -0.7, 0], M.dark());
-  return pose(g, 0.6, 0.3);
+  return pose(g, 0.75, 0.2);
 }
 
 export function mGeneTank(): THREE.Group {

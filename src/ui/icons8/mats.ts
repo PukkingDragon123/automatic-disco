@@ -6,6 +6,7 @@
 //   M.snow() M.paper() M.fabric(c) M.leather() M.soil() M.sand()   ...   mat({ tex, color, metal, rough, ... })
 import * as THREE from 'three';
 import { matPixels } from '../../gfx/mat';
+import '../../gfx/mat/blueprint';
 
 const texes = new Map<string, THREE.Texture>();
 /** a library material's colour map (sRGB, mipmapped, repeating) */
@@ -48,19 +49,19 @@ export function mat(o: MatOpts): THREE.MeshStandardMaterial {
 }
 // a few named finishes (s = texture repeats over a part's uv range)
 export const M = {
-  steel: (s = 1) => mat({ tex: 'metal_brushed', metal: 0.92, rough: 0.32, scale: s }),
-  machined: (s = 1) => mat({ tex: 'metal_machined', metal: 0.95, rough: 0.26, scale: s }),
+  steel: (s = 1) => mat({ tex: 'metal_brushed', metal: 0.92, rough: 0.32, scale: s, env: 1.5 }),
+  machined: (s = 1) => mat({ tex: 'metal_machined', metal: 0.95, rough: 0.26, scale: s, env: 1.5 }),
   dark: (s = 1) => mat({ tex: 'metal_dark', metal: 0.8, rough: 0.45, scale: s }),
   gun: (s = 1) => mat({ tex: 'metal_anodised_grey', metal: 0.75, rough: 0.4, scale: s }),
   iron: (s = 1) => mat({ tex: 'metal_grey', metal: 0.85, rough: 0.5, scale: s, color: 0x9a9890 }),
   rusty: (s = 1) => mat({ tex: 'metal_rusty', metal: 0.5, rough: 0.7, scale: s }),
   galv: (s = 1) => mat({ tex: 'steel_galvanised', metal: 0.85, rough: 0.38, scale: s }),
   anod: (c: 'blue' | 'red' | 'teal' | 'grey', s = 1) => mat({ tex: 'metal_anodised_' + c, metal: 0.75, rough: 0.34, scale: s }),
-  brass: (s = 1) => mat({ tex: 'metal_brushed', metal: 1, rough: 0.3, scale: s * 0.5, color: 0xffd078 }),
-  brassD: (s = 1) => mat({ tex: 'metal_brushed', metal: 1, rough: 0.4, scale: s * 0.5, color: 0xc08a40 }),
-  copper: (s = 1) => mat({ tex: 'q_pipe_copper', metal: 1, rough: 0.3, scale: s, color: 0xffd8c0 }),
-  chrome: () => mat({ color: 0xf2f4f6, metal: 1, rough: 0.1 }),
-  gold: () => mat({ tex: 'foil_gold', color: 0xffe0a0, metal: 1, rough: 0.22 }),
+  brass: (_s = 1) => mat({ metal: 1, rough: 0.3, color: 0xf2c460, env: 1.6 }),
+  brassD: (_s = 1) => mat({ metal: 1, rough: 0.4, color: 0xb88a40, env: 1.4 }),
+  copper: (s = 1) => mat({ tex: 'q_pipe_copper', metal: 1, rough: 0.3, scale: s, color: 0xffd8c0, env: 1.5 }),
+  chrome: () => mat({ color: 0xf2f4f6, metal: 1, rough: 0.1, env: 1.6 }),
+  gold: () => mat({ color: 0xffc850, metal: 1, rough: 0.24, env: 1.6 }),
   foil: () => mat({ tex: 'foil_gold', metal: 1, rough: 0.3 }),
   hull: (s = 1) => mat({ tex: 'panel_hull_white', metal: 0.1, rough: 0.5, scale: s, clear: 0.3 }),
   /** painted metal: an enamel's chips over the tint, a lacquer coat */

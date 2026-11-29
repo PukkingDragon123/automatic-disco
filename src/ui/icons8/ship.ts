@@ -30,7 +30,7 @@ export function mBadge(): THREE.Group {
   // the ribbon (UNAA blue with an orange stripe), the brass bar, the shield medal with a star
   const rib = canvasTex('rib8', 128, 128, (c, w, h) => { c.fillStyle = '#1d3f7a'; c.fillRect(0, 0, w, h); c.fillStyle = '#e06a24'; c.fillRect(w * 0.4, 0, w * 0.2, h); c.fillStyle = '#f2ead8'; c.fillRect(w * 0.36, 0, w * 0.04, h); c.fillRect(w * 0.6, 0, w * 0.04, h); });
   const rs = roundPoly([[-0.3, 0.0], [0.3, 0.0], [0.3, 0.5], [-0.3, 0.5]], 0.02);
-  const rm = new THREE.MeshPhysicalMaterial({ map: rib, roughness: 0.6, sheen: 0.8, sheenColor: new THREE.Color(0xffffff) });
+  const rm = new THREE.MeshPhysicalMaterial({ map: rib, roughness: 0.55, sheen: 0.25, sheenColor: new THREE.Color(0xffffff) });
   const rgeo = extrude(rs, 0.04, 0.01, 1); const uv = rgeo.getAttribute('uv') as THREE.BufferAttribute, pp = rgeo.getAttribute('position') as THREE.BufferAttribute;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (pp.getX(i) + 0.3) / 0.6, pp.getY(i) / 0.5);
   put(g, mesh(rgeo, rm), [0, 0.62, 0]);

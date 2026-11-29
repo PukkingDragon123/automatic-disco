@@ -20,7 +20,7 @@ import { buildingLock, type Lock } from '../../logistics/unlocks';
 import { panel, pkey, frame, panelSpec, bindTip, slot, type Panel, type PKey, type Frame, type TipContent } from '../kit/panel';
 import type { HousingSpec, Tone } from '../kit/machine';
 import { art } from './art';
-import { spinFrame } from './studio';
+import { buildingStill as spinFrame, PIC_RES } from '../icons8/building'; // ICONS v8: pictures from the icon studio
 import { bpIcon } from './bpicons';
 import { play } from './juice';
 import { bill, billSum, tierOf, ROMAN, CAT_DESC, catName, esc, fmt, builtOf, oneLine, say, upkeep, lockWords, type BillLine } from './info';
@@ -97,7 +97,7 @@ class Card {
     el.dataset.kind = kind;
     el.style.setProperty('--i', String(i));
     const t = tierOf(kind), pw = d.power > 0 ? `${fmt(d.power)} MW` : d.power < 0 ? `+${fmt(-d.power)} MW` : 'no power';
-    el.innerHTML = `<div class="bk-pic"><img class="bk-art" src="${art(kind)}" alt="" draggable="false"><canvas class="bk-spin" width="${PW}" height="${PH}"></canvas>`
+    el.innerHTML = `<div class="bk-pic"><img class="bk-art" src="${art(kind)}" alt="" draggable="false"><canvas class="bk-spin" width="${PW * PIC_RES}" height="${PH * PIC_RES}"></canvas>`
       + `${this.lock.ok ? '' : `<span class="bk-lock"><img src="${bpIcon('lock')}" alt=""></span>`}</div>`
       + `<b class="bk-tier k7-t16">TIER ${ROMAN[t]}</b><b class="bk-built k7-t16"></b>`
       + `<div class="bk-name k7-t16">${esc(d.name)}</div><div class="bk-facts k7-t16">${footW(d, 0)}x${footD(d, 0)} m  ·  ${pw}</div><div class="bk-cost"></div>`;
@@ -149,7 +149,7 @@ class Card {
     const i = ((Math.round((this.ang / (Math.PI * 2)) * FRAMES) % FRAMES) + FRAMES) % FRAMES;
     if (i === this.cur) return;
     const fr = reelFrame(this.kind, i); if (!fr) return;
-    this.cur = i; this.g.clearRect(0, 0, PW, PH); this.g.drawImage(fr, 0, 0);
+    this.cur = i; this.g.clearRect(0, 0, this.cv.width, this.cv.height); this.g.drawImage(fr, 0, 0);
   }
   /** the housing again (picked: brass; the lamp's colour) */
   repaint() { this.fr?.repaint(); }
