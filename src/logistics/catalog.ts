@@ -208,7 +208,7 @@ const glbHooks = (kind: string) => ({
       o.position.set(b.x, b.y, b.z); o.rotation.y = -b.r * Math.PI / 2; f.render.group.add(o); (b as unknown as { __lp?: THREE.Object3D }).__lp = o;
       // MODELS v8: the tool's per-part extras dropped and the still parts folded into one mesh per material (a placed
       // building drew its 10-34 parts one by one in every pass)
-      o.traverse((n) => { delete n.userData.part; delete n.userData.mirrored; });
+      o.traverse((n) => { delete n.userData.part; delete n.userData.mirrored; delete n.userData.name; });
       mergeStatic(o, { name: 'lp:' + kind });
     };
     if (lowpixModel(kind, put)) put();

@@ -5,6 +5,7 @@
 // smoulders and sinks. Legs step with two-bone IK and knee cylinders, tracks roll and scroll, wheels turn, rotors
 // spin. game.robots holds them; tickRobots(game, dt) runs them and their shots.
 import * as THREE from 'three';
+import { rigidSkin, unskin } from '../gfx/rigidSkin';
 import type { Game } from '../game/game';
 import type { Faction } from '../game/species';
 import { GOLEM, isMachine, machineId, type Creature } from '../game/creature';
@@ -164,6 +165,8 @@ export class RobotUnit {
       const m = buildModel(kind, liv);
       this.model = m; this.human = null;
       this.mesh = m.root;
+      // MODELS v8: every part one skinned mesh (the parts are its bones): one draw call a robot (and one for its shadow)
+      rigidSkin(m.root, { name: 'robot', radius: Math.max(m.r, m.h) * 1.6 + 0.6 });
       this.radius = m.r; this.height = m.h;
     }
     this.mesh.userData.robot = this;
@@ -480,7 +483,8 @@ export class RobotUnit {
     vfx2d.play('impact', x, y, z, { scale: 1.2 * big }); vfx2d.play('shock', x, this.y + 0.1, z, { scale: big }); vfx2d.play('smoke', x, y, z, { scale: big });
     this.g.cam?.shake(0.12 * big, 0.3);
     if (this.model) {
-      // the debris groups break off and tumble
+      // the debris groups break off and tumble (as their own meshes again)
+      unskin(this.mesh);
       const D = debris(this.g);
       for (const o of this.model.debris) if (o.parent && Math.random() < 0.85) D.add(o, this, by);
       this.model.U.lit.value = 0.15; this.model.U.flash.value.setRGB(0, 0, 0);
@@ -501,7 +505,7 @@ export class RobotUnit {
     if (this.removed) return;
     this.removed = true; this.dead = true;
     this.mesh.removeFromParent();
-    this.mesh.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g && !(o as THREE.SkinnedMesh).isSkinnedMesh) g.dispose(); });
+    this.mesh.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g && (!(o as THREE.SkinnedMesh).isSkinnedMesh || o.userData.rigidParts)) g.dispose(); });
     const L = this.g.robots; if (L) { const i = L.indexOf(this); if (i >= 0) L.splice(i, 1); }
   }
 }

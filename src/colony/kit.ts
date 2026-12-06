@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { gbuf, type GFlag } from '../gfx/gbuf';
+import { matMaterial, matPixels, matTex, type MatOpts } from '../gfx/mat';
 
 export const TAU = Math.PI * 2;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
@@ -25,6 +26,37 @@ export function std(color: number, o: StdOpts = {}) {
 export function glow(color: number, k = 1.6, o: { transparent?: boolean; opacity?: number; additive?: boolean; map?: THREE.Texture | null } = {}) {
   const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(k), transparent: !!o.transparent || !!o.additive, opacity: o.opacity ?? 1, map: o.map ?? null, depthWrite: !o.additive, blending: o.additive ? THREE.AdditiveBlending : THREE.NormalBlending, toneMapped: false });
   gbuf(m, o.transparent || o.additive ? 0 : 33);
+  return m;
+}
+
+/** MODELS v8: a colour for matMaterial that brings a library texture's mean to `hex` (keeps its grain, sets its tone) */
+export function meanTint(name: string, hex: number, hd: 1 | 2 | 4 = 2): THREE.Color {
+  const p = matPixels(name, hd), n = p.w * p.h, lin = (v: number) => { const c = v / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+  let r = 0, g = 0, b = 0;
+  for (let i = 0; i < n; i++) { r += lin(p.data[i * 4]); g += lin(p.data[i * 4 + 1]); b += lin(p.data[i * 4 + 2]); }
+  const t = new THREE.Color(hex);
+  return new THREE.Color(t.r / Math.max(1e-3, r / n), t.g / Math.max(1e-3, g / n), t.b / Math.max(1e-3, b / n));
+}
+let hazT: THREE.DataTexture | null = null;
+/**
+ * MODELS v8: the library's hazard tape (hv_haz) as a continuous diagonal field. The painting is a BAND (dark rows top
+ * and bottom); repeated on a small part it boxes into a checker, so each edge row takes the pixel one diagonal step
+ * inside and the stripes run on across the seam. Same density and projection as matMaterial('hv_haz').
+ */
+export function hazMat(o: MatOpts = {}) {
+  const m = matMaterial('hv_haz', { hd: 2, ...o });
+  if (!hazT) {
+    const src = matPixels('hv_haz', 2), w = src.w, h = src.h, band = 2, out = new Uint8Array(w * h * 4);
+    for (let y = 0; y < h; y++) {
+      const k = y < band ? band - y : y >= h - band ? -(y - (h - band - 1)) : 0;
+      for (let x = 0; x < w; x++) { const sx = (((x - k) % w) + w) % w, si = ((y + k) * w + sx) * 4, di = ((h - 1 - y) * w + x) * 4; for (let c = 0; c < 4; c++) out[di + c] = src.data[si + c]; }
+    }
+    const ref = matTex('hv_haz', { hd: 2 });
+    hazT = new THREE.DataTexture(out, w, h, THREE.RGBAFormat, THREE.UnsignedByteType);
+    hazT.colorSpace = THREE.SRGBColorSpace; hazT.magFilter = THREE.NearestFilter; hazT.minFilter = THREE.NearestMipmapLinearFilter; hazT.generateMipmaps = true;
+    hazT.wrapS = hazT.wrapT = THREE.RepeatWrapping; hazT.anisotropy = 4; hazT.name = 'mat:hv_haz~field'; hazT.userData = { ...ref.userData }; hazT.needsUpdate = true;
+  }
+  m.map = hazT;
   return m;
 }
 

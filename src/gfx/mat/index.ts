@@ -184,8 +184,14 @@ const VERT_MAIN = /* glsl */`
   vMatN = mat3(modelMatrix) * objectNormal;
 #elif MAT_MODE == 0
   vec3 mS = vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));
-  vMatP = transformed * mS;
-  vMatN = objectNormal / max(mS, vec3(1e-4));
+  #ifdef USE_SKINNING
+    // a skinned mesh projects from its bind pose, so the texture stays on a moving part (gfx/rigidSkin.ts)
+    vMatP = position * mS;
+    vMatN = normal / max(mS, vec3(1e-4));
+  #else
+    vMatP = transformed * mS;
+    vMatN = objectNormal / max(mS, vec3(1e-4));
+  #endif
 #endif
 `;
 const FRAG_DECL = /* glsl */`

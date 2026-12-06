@@ -3,8 +3,9 @@
 // gravity projector), solved by two-bone IK toward a work point and eased like heavy servos. An arm only works inside
 // its reach. The cannon is a turret on the same mounts (it aims in the cinematic barrel view, colony/cannon.ts).
 import * as THREE from 'three';
-import { Kit, std, glow, TAU } from './kit';
+import { Kit, std, glow, TAU, hazMat } from './kit';
 import { matMaterial } from '../gfx/mat';
+import { rigidSkin } from '../gfx/rigidSkin';
 import { armSheet, machSheet, hazardTex, COL } from './tex';
 import type { Hardpoint } from './podModel';
 import type { Colony } from './colony';
@@ -98,7 +99,7 @@ export class Arm {
     const kind = this.kind, d = this.def;
     const paint = matMaterial('enamel_white', { hd: 2, color: parseInt(d.paint.slice(1), 16) });
     const dark = matMaterial('metal_dark', { hd: 2 }), steel = matMaterial('metal_machined', { hd: 2 }), chrome = matMaterial('chrome', { hd: 2, phong: true, shininess: 60, specular: 0x666666 }), rubber = matMaterial('rubber_black', { hd: 2 });
-    const hazard = matMaterial('hv_haz', { hd: 2 });
+    const hazard = hazMat();
     this.rubber = rubber; this.hazard = hazard;
     void armSheet; void machSheet; void hazardTex; void std;
     this.mats = { paint, dark, steel, chrome };
@@ -158,6 +159,10 @@ export class Arm {
     // the rams: shoulder (turret -> upper boom) and elbow (upper boom -> forearm)
     this.rams.push(new Ram(this.root, this.turret, new THREE.Vector3(0, 0.12, 0.62), this.shoulder, new THREE.Vector3(0, -0.2, L1 * 0.42), 0.075, paint, chrome));
     this.rams.push(new Ram(this.root, this.shoulder, new THREE.Vector3(0, 0.26, L1 * 0.55), this.elbow, new THREE.Vector3(0, 0.2, 0.45), 0.06, paint, chrome));
+    // MODELS v8: the ~30 part meshes (each part one mesh per material, drawn again for shadows) as one skinned mesh per
+    // material, the parts as its bones: the same arm in ~8 draw calls instead of ~60
+    for (const r of this.rams) r.update();
+    rigidSkin(R, { name: 'arm', radius: L1 + L2 + 1.5 });
   }
   private mats!: { paint: THREE.Material; dark: THREE.Material; steel: THREE.Material; chrome: THREE.Material };
   private rubber!: THREE.Material; private hazard!: THREE.Material;
@@ -170,7 +175,7 @@ export class Arm {
       H.add(k.build('claw-palm'));
       for (let i = 0; i < 3; i++) {
         const f = new THREE.Group(); f.position.set(Math.sin((i / 3) * TAU) * 0.13, Math.cos((i / 3) * TAU) * 0.13, 0.24); f.rotation.z = -(i / 3) * TAU; H.add(f);
-        const fk = new Kit(); fk.rbox(0.07, 0.06, 0.26, steel, { p: [0, 0, 0.13] }); fk.rbox(0.06, 0.05, 0.2, dark, { p: [0, -0.04, 0.32], r: [0.5, 0, 0] }); fk.rbox(0.07, 0.03, 0.06, std(0x1d1f21, { rough: 0.9 }), { p: [0, -0.08, 0.4], r: [0.5, 0, 0] });
+        const fk = new Kit(); fk.rbox(0.07, 0.06, 0.26, steel, { p: [0, 0, 0.13] }); fk.rbox(0.06, 0.05, 0.2, dark, { p: [0, -0.04, 0.32], r: [0.5, 0, 0] }); fk.rbox(0.07, 0.03, 0.06, this.rubber, { p: [0, -0.08, 0.4], r: [0.5, 0, 0] });
         f.add(fk.build('finger')); this.fingers.push(f);
       }
     } else if (this.kind === 'grabber') {
@@ -192,14 +197,14 @@ export class Arm {
     } else if (this.kind === 'welder') {
       k.rbox(0.24, 0.24, 0.34, paint, { p: [0, 0, 0.17] });
       k.cyl(0.07, 0.04, 0.5, chrome, { p: [0, -0.02, 0.55], r: [Math.PI / 2, 0, 0] }, 10);
-      k.cyl(0.035, 0.035, 0.1, std(0x6a4a2a, { rough: 0.5, metal: 0.8 }), { p: [0, -0.02, 0.84], r: [Math.PI / 2, 0, 0] }, 8);
-      k.cyl(0.09, 0.09, 0.42, std(0x2b5884, { rough: 0.4 }), { p: [0.2, 0.06, 0.1], r: [Math.PI / 2, 0, 0] }, 10);
-      k.pipe([[0.2, 0.06, 0.32], [0.12, 0.0, 0.45], [0.02, -0.02, 0.4]], 0.018, std(0x1d1f21, { rough: 0.9 }), 8, 4);
+      k.cyl(0.035, 0.035, 0.1, matMaterial('metal_brushed', { hd: 2, color: 0xe09a6a }), { p: [0, -0.02, 0.84], r: [Math.PI / 2, 0, 0] }, 8);
+      k.cyl(0.09, 0.09, 0.42, matMaterial('enamel_white', { hd: 2, color: 0x3a6a9a }), { p: [0.2, 0.06, 0.1], r: [Math.PI / 2, 0, 0] }, 10);
+      k.pipe([[0.2, 0.06, 0.32], [0.12, 0.0, 0.45], [0.02, -0.02, 0.4]], 0.018, this.rubber, 8, 4);
       H.add(k.build('weld-head'));
     } else if (this.kind === 'gravity') {
       k.cyl(0.24, 0.2, 0.26, paint, { p: [0, 0, 0.13], r: [Math.PI / 2, 0, 0] }, 14);
       k.lathe([[0.1, 0], [0.42, 0.12], [0.5, 0.2], [0.46, 0.24], [0.1, 0.12]], dark, { p: [0, 0, 0.28], r: [Math.PI / 2, 0, 0] }, 24);
-      for (let i = 0; i < 3; i++) k.tor(0.2 + i * 0.1, 0.025, std(0xb08a3a, { rough: 0.35, metal: 0.8 }), { p: [0, 0, 0.36 + i * 0.03] }, 5, 20);
+      { const brass = matMaterial('hv_brass', { hd: 4 }); for (let i = 0; i < 3; i++) k.tor(0.2 + i * 0.1, 0.025, brass, { p: [0, 0, 0.36 + i * 0.03] }, 5, 20); }
       k.sph(0.12, glow(0x9a8aff, 2.6), { p: [0, 0, 0.42] }, 10, 8);
       H.add(k.build('proj-head'));
     }
@@ -221,7 +226,7 @@ export class Arm {
     for (let i = 0; i < 10; i++) bk.tor(0.21, 0.03, i % 3 ? steel : chrome, { p: [0, 0.05, 0.8 + i * 0.22] }, 5, 16);
     bk.rbox(0.5, 0.36, 0.5, dark, { p: [0, 0.05, 3.8] });
     for (const s of [-1, 1]) bk.rbox(0.06, 0.3, 0.42, steel, { p: [s * 0.28, 0.05, 3.8] });
-    bk.rbox(0.05, 0.05, 2.6, std(0x1d1f21, { rough: 0.9 }), { p: [0.24, 0.24, 1.6] });
+    bk.rbox(0.05, 0.05, 2.6, this.rubber, { p: [0.24, 0.24, 1.6] });
     bk.rbox(0.12, 0.16, 0.3, paint, { p: [0, 0.34, 1.0] });
     b.add(bk.build('barrel'));
     this.wrist.position.set(0, 0.05, 4.05); b.add(this.wrist); // the muzzle
