@@ -110,10 +110,13 @@ function mound(M: Mesher, id: string, n: number, seed: number) {
   const f = formOf(id), u0 = unitOf(id, 0), r = new Rnd(seed);
   const s = Math.cbrt(n);
   const R = 0.13 + s * 0.13, Hh = R * (f.heap === 'leafLitter' ? 0.3 : 0.48 + Math.min(0.12, n * 0.01));
-  M.at([0, 0, 0], [0, r.r(0, PI), 0], 1, () => M.mound(f.heap ?? 'dirt', R, Hh, seed + 3, { rz: R * r.r(0.85, 1), rings: 5, n: 15, lump: 0.1, peak: 1.7 }));
+  // MODELS v8: a finer mound (7 rings x 22: a lumpier slump, ~300 triangles) with a low spill skirt round its foot
+  M.at([0, 0, 0], [0, r.r(0, PI), 0], 1, () => M.mound(f.heap ?? 'dirt', R, Hh, seed + 3, { rz: R * r.r(0.85, 1), rings: 7, n: 22, lump: 0.12, peak: 1.7 }));
+  M.at([R * 0.25, 0, -R * 0.15], [0, r.r(0, PI), 0], 1, () => M.mound(f.heap ?? 'dirt', R * 1.12, Hh * 0.16, seed + 9, { rz: R * 0.9, rings: 3, n: 16, lump: 0.2, peak: 1.2 }));
   // the mound's own profile (as Mesher.mound draws it), for sitting things on it
   const prof = (t: number) => Hh * Math.pow(Math.max(0, 1 - Math.pow(Math.min(1, t), 1.7)), 0.85) * (0.75 + 0.25 * (1 - t));
-  const k = f.fine ? 0 : Math.max(1, Math.min(14, Math.round(n * 0.55)));
+  // fine loads carry a few small crumbs (a soil heap is not a smooth cone), coarse ones their clods and stones
+  const k = f.fine ? Math.max(2, Math.min(5, Math.round(n * 0.12))) : Math.max(1, Math.min(14, Math.round(n * 0.55)));
   if (k) heap(M, id, k, seed + 1, { base: (x, z) => prof(Math.hypot(x, z) / R) * 0.97, R: R * 0.95, sink: 0.25 });
   void u0;
 }

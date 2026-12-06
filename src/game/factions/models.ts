@@ -136,6 +136,20 @@ function prcLander(name: string): SModel {
   k.box(0.8, 0.05, 2.0, [0, 1.25, 2.05], SS[4], [0.62, 0, 0]);
   for (let i = 0; i < 5; i++) k.box(0.8, 0.03, 0.04, [0, 0.55 + i * 0.32, 2.75 - i * 0.37], SS[2]);
   k.lampBox(0.2, 0.06, 0.04, [0, 3.75, 1.29], LAMPW);
+  // MODELS v8: the hatch frame and handles, rivet lines at the band joints, RCS quads under the nose, the umbilical
+  // plate, a whip antenna, the engine skirt's bolts and the leg struts' hydraulic lines
+  for (const s of [-1, 1]) { k.box(0.06, 1.5, 0.08, [s * 0.48, 2.95, 1.27], L.hull2); k.box(0.03, 0.22, 0.05, [s * 0.3, 2.95, 1.3], SS[5]); }
+  k.box(1.02, 0.06, 0.08, [0, 3.68, 1.27], L.hull2); k.box(1.02, 0.06, 0.08, [0, 2.22, 1.27], L.hull2);
+  for (const y of [2.36, 2.64, 5.04, 5.16]) k.rivetRing(0, y, 0, 1.27, 36, SS[5], 0.03);
+  k.rivetRing(0, 1.22, 0, 1.36, 30, SS[4], 0.035);
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2 + Math.PI / 4, x = Math.sin(a) * 1.2, z = Math.cos(a) * 1.2;
+    k.box(0.26, 0.22, 0.18, [x, 6.05, z], L.hull2, [0, a, 0]);
+    for (const [dx, dy] of [[0.08, 0], [-0.08, 0], [0, 0.09]] as [number, number][]) k.cone(0.035, 0.08, [x + Math.cos(a) * dx + Math.sin(a) * 0.1, 6.05 + dy, z - Math.sin(a) * dx + Math.cos(a) * 0.1], L.dark, 6, [Math.PI / 2, a, 0]);
+  }
+  { const a = -Math.PI / 2; k.box(0.5, 0.36, 0.05, [Math.sin(a) * 1.26, 2.0, Math.cos(a) * 1.26], SS[3], [0, a, 0]); for (let i = 0; i < 3; i++) k.cyl(0.04, 0.04, 0.08, [Math.sin(a) * 1.3, 1.92 + i * 0.08, Math.cos(a) * 1.3 + 0.12 - i * 0.12], SS[5], 6, [0, 0, Math.PI / 2]); }
+  k.rod([0.5, 6.4, -0.6], [0.65, 7.7, -0.75], 0.015, SS[5], 4); k.lamp(0.04, [0.65, 7.72, -0.75], LAMPW);
+  for (let i = 0; i < 3; i++) { const a = (i * Math.PI * 2) / 3 + Math.PI / 6; k.rod([Math.cos(a) * 1.18, 1.3, Math.sin(a) * 1.18], [Math.cos(a) * 2.3, 0.35, Math.sin(a) * 2.3], 0.02, RAMPS.basalt[1], 4); }
   // livery: star, the nation mark, the base name
   k.decal(A.star, 1.0, 1.0, [0, 4.05, 1.26], 0);
   for (const [a, i] of [[0.78, 0], [-0.78, 1]] as [number, number][]) k.decal(textRect(A, i), 0.75, 0.2, [Math.sin(a) * 1.26, 3.2, Math.cos(a) * 1.26], a);
@@ -167,24 +181,55 @@ function expCapsule(name: string): SModel {
 
 // ------------------------------------------------------------------------------------------------ mining rigs
 function sovMiner(f: FactionId): SModel {
+  // MODELS v8: a cable-tool drilling rig: a braced derrick on a skid frame with its crown sheave and travelling block,
+  // the drill string through a rotary table, a riveted motor house (louvres, door, exhaust stack, roof vent) driving
+  // it by a belt guard, an ore hopper on legs with its chute, the mud tank, hoses and a ladder up the derrick
   const L = LIVERY[f], A = atlas(f), k = new Kit(), t = new Kit();
-  lattice(k, 0, 0, 0.9, 0.18, 3.2, L.metal, 3);
-  k.box(0.5, 0.25, 0.5, [0, 3.25, 0], SS[3]);
-  k.cyl(0.07, 0.07, 3.0, [0, 1.5, 0], SS[5], 6); // drill string
-  k.box(1.3, 0.85, 0.9, [1.2, 0.45, 0], L.hull, [0, 0, 0]); // motor house
-  k.box(1.35, 0.1, 0.95, [1.2, 0.9, 0], L.hull2);
-  k.cyl(0.08, 0.08, 0.7, [1.6, 1.2, 0.25], SS[2], 6);
-  k.rivetRow([0.58, 0.8, 0.46], [1.82, 0.8, 0.46], 9, SS[5]);
-  k.box(0.9, 0.6, 0.8, [-1.2, 0.45, 0.3], SS[3], [0, 0.1, 0]); // ore hopper
-  k.box(1.0, 0.1, 0.9, [-1.2, 0.8, 0.3], SS[2], [0, 0.1, 0]);
-  k.box(0.6, 0.05, 1.6, [-0.5, 0.55, 0.9], SS[2], [0.25, 0.3, 0]); // chute
-  k.lamp(0.06, [0, 3.45, 0], LAMPR);
-  k.decal(A.star, 0.55, 0.55, [1.2, 0.5, 0.455], 0);
-  k.decal(textRect(A, 12, f === 'soviet'), 1.0, 0.2, [1.2, 0.5, -0.455], Math.PI);
+  // skid frame and deck plates
+  for (const z of [-0.75, 0.75]) k.box(4.2, 0.16, 0.18, [0.2, 0.08, z], L.dark);
+  for (let i = 0; i < 6; i++) k.box(0.14, 0.12, 1.66, [-1.6 + i * 0.72, 0.1, 0], L.dark);
+  k.box(1.5, 0.05, 1.5, [0, 0.19, 0], SS[3]); k.rivetRow([-0.7, 0.22, 0.72], [0.7, 0.22, 0.72], 8, SS[5], 0.03);
+  // derrick: braced legs, a working platform half way, the crown block and sheave
+  lattice(k, 0, 0, 0.72, 0.2, 3.4, L.metal, 4);
+  k.box(0.95, 0.05, 0.95, [0, 1.7, 0], SS[2]); for (const s of [-1, 1]) { k.rod([s * 0.48, 1.72, -0.48], [s * 0.48, 2.05, -0.48], 0.015, L.metal, 4); k.rod([s * 0.48, 2.05, -0.48], [s * 0.48, 2.05, 0.48], 0.015, L.metal, 4); }
+  k.box(0.56, 0.22, 0.56, [0, 3.48, 0], SS[3]); k.box(0.6, 0.05, 0.6, [0, 3.61, 0], SS[2]);
+  k.rivetPoly(0, 3.48, 0, 0.4, 4, 3, SS[5], Math.PI / 4, 0.03);
+  ladder(k, [0.72, 0.2, 0.3], [0.3, 3.3, 0.3], SS[5], 0.28);
+  // the drill string: rotary table, kelly, travelling block on its lines
+  k.cyl(0.36, 0.38, 0.14, [0, 0.29, 0], SS[2], 14); k.cyl(0.18, 0.18, 0.06, [0, 0.39, 0], SS[5], 8);
+  k.cyl(0.06, 0.06, 2.2, [0, 1.45, 0], SS[5], 6); k.cyl(0.09, 0.09, 0.18, [0, 0.62, 0], SS[4], 8);
+  k.box(0.22, 0.34, 0.16, [0, 2.65, 0], L.accent); k.cyl(0.05, 0.05, 0.2, [0, 2.4, 0], SS[5], 6);
+  for (const s of [-1, 1]) k.rod([s * 0.06, 2.82, 0], [s * 0.1, 3.4, 0], 0.012, SS[1], 3);
+  // motor house: riveted walls, roof with a vent, louvres, a door, the exhaust stack, the belt guard to the table
+  const hx = 1.55;
+  k.box(1.4, 0.95, 1.05, [hx, 0.66, 0], L.hull); k.box(1.48, 0.08, 1.13, [hx, 1.17, 0], L.hull2);
+  k.box(1.2, 0.06, 0.9, [hx, 1.24, 0], L.hull2); k.box(0.3, 0.16, 0.3, [hx - 0.25, 1.35, -0.15], SS[2]); k.box(0.36, 0.03, 0.36, [hx - 0.25, 1.45, -0.15], SS[3]);
+  for (const z of [-0.53, 0.53]) { k.rivetRow([hx - 0.66, 1.08, z], [hx + 0.66, 1.08, z], 10, SS[5], 0.03); k.rivetRow([hx - 0.66, 0.26, z], [hx + 0.66, 0.26, z], 10, SS[5], 0.03); }
+  for (let i = 0; i < 5; i++) k.box(0.5, 0.025, 0.06, [hx + 0.25, 0.36 + i * 0.075, 0.54], L.dark, [0.5, 0, 0]);
+  k.box(0.42, 0.72, 0.04, [hx - 0.35, 0.58, 0.535], L.hull2); k.box(0.03, 0.1, 0.05, [hx - 0.2, 0.6, 0.56], SS[5]);
+  k.lampBox(0.06, 0.06, 0.03, [hx - 0.53, 0.98, 0.55], LAMPR);
+  k.cyl(0.07, 0.07, 1.1, [hx + 0.48, 1.7, -0.3], SS[2], 8); k.cyl(0.1, 0.07, 0.1, [hx + 0.48, 2.28, -0.3], SS[1], 8); k.rod([hx + 0.48, 1.2, -0.3], [hx + 0.48, 1.3, -0.3], 0.09, L.dark, 8);
+  k.box(0.9, 0.3, 0.14, [0.75, 0.45, -0.32], L.accent); k.rivetRow([0.35, 0.45, -0.24], [1.15, 0.45, -0.24], 6, SS[5], 0.025);
+  // the mud tank and its hoses
+  k.cyl(0.38, 0.38, 1.0, [hx + 0.1, 0.55, -1.25], SS[3], 14, [Math.PI / 2, 0, Math.PI / 2]); for (const x of [hx - 0.25, hx + 0.45]) k.torus(0.39, 0.025, [x, 0.55, -1.25], L.dark, [0, Math.PI / 2, 0], 16);
+  k.box(0.14, 0.28, 0.6, [hx - 0.3, 0.28, -1.25], L.dark); k.box(0.14, 0.28, 0.6, [hx + 0.5, 0.28, -1.25], L.dark);
+  k.rod([hx - 0.4, 0.75, -1.25], [0.2, 0.45, -0.3], 0.03, RAMPS.basalt[1], 5); k.rod([0.2, 0.45, -0.3], [0.05, 0.42, -0.1], 0.03, RAMPS.basalt[1], 5);
+  // the ore hopper on legs, its chute to the ground and the spill
+  const ox = -1.45;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) k.rod([ox + sx * 0.38, 0, 0.3 + sz * 0.33], [ox + sx * 0.38, 0.7, 0.3 + sz * 0.33], 0.035, L.metal, 5);
+  k.cyl(0.62, 0.3, 0.6, [ox, 0.95, 0.3], SS[3], 4, [0, Math.PI / 4, 0]); k.cyl(0.64, 0.64, 0.08, [ox, 1.27, 0.3], SS[2], 4, [0, Math.PI / 4, 0]);
+  k.cyl(0.5, 0.5, 0.06, [ox, 1.2, 0.3], RAMPS.basalt[2], 4, [0, Math.PI / 4, 0]);
+  for (let i = 0; i < 5; i++) k.ball(0.07 + (i % 2) * 0.03, [ox - 0.2 + i * 0.1, 1.25, 0.2 + (i % 3) * 0.08], RAMPS.basalt[2 + (i % 2)], 5);
+  k.box(0.32, 0.04, 1.2, [ox + 0.05, 0.42, 1.05], SS[2], [0.42, 0, 0]); for (const s of [-1, 1]) k.box(0.03, 0.12, 1.2, [ox + 0.05 + s * 0.16, 0.48, 1.05], SS[3], [0.42, 0, 0]);
+  for (let i = 0; i < 7; i++) k.ball(0.08 + (i % 3) * 0.03, [ox + (i - 3) * 0.12, 0.06, 1.75 + (i % 2) * 0.12], RAMPS.basalt[1 + (i % 3)], 5);
+  k.lamp(0.06, [0, 3.7, 0], LAMPR); k.lamp(0.05, [hx + 0.7, 1.2, 0.52], LAMPW);
+  k.decal(A.star, 0.34, 0.34, [hx + 0.36, 0.88, 0.531], 0);
+  k.decal(textRect(A, 12, f === 'soviet'), 1.0, 0.2, [hx, 0.62, -0.531], Math.PI);
   // the turning winch wheel at the crown
-  t.torus(0.32, 0.05, [0, 0, 0], SS[4], [0, 0, 0], 14);
+  t.torus(0.32, 0.05, [0, 0, 0], SS[4], [0, 0, 0], 18); t.torus(0.24, 0.02, [0, 0, 0], SS[3], [0, 0, 0], 14);
+  t.cyl(0.07, 0.07, 0.14, [0, 0, 0], SS[2], 8, [Math.PI / 2, 0, 0]);
   for (let i = 0; i < 4; i++) t.box(0.6, 0.04, 0.04, [0, 0, 0], SS[4], [0, 0, (i * Math.PI) / 4]);
-  return { main: k.build(), turn: t.build(), turnAt: [0, 3.55, 0], turnAxis: 'z', height: 3.6 };
+  return { main: k.build(), turn: t.build(), turnAt: [0, 3.78, 0], turnAxis: 'z', height: 4.0 };
 }
 /** Consortium: a low bucket-wheel digger feeding a conveyor to a hopper */
 function prcMiner(): SModel {
@@ -323,6 +368,15 @@ function tower(f: FactionId): SModel {
   k.box(1.3, 0.7, 1.3, [0, 4.65, 0], L.hull);
   k.box(1.2, 0.25, 1.32, [0, 4.8, 0], RAMPS.basalt[0]);
   k.cone(1.15, 0.5, [0, 5.25, 0], L.accent, 4, [0, Math.PI / 4, 0]);
+  // MODELS v8: glazed slits on every side, a railed gallery round the cab, sandbags at the parapet, the roof's eaves,
+  // a stove pipe and a field telephone line down the leg
+  for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2, x = Math.sin(a) * 0.656, z = Math.cos(a) * 0.656; k.add(new THREE.BoxGeometry(0.9, 0.16, 0.02), L.glass, [x, 4.82, z], [0, a, 0]); for (const d of [-0.3, 0, 0.3]) k.box(0.04, 0.2, 0.03, [x + Math.cos(a) * d, 4.82, z - Math.sin(a) * d], L.hull2, [0, a, 0]); }
+  k.box(1.42, 0.05, 1.42, [0, 5.03, 0], L.hull2);
+  k.box(1.96, 0.06, 1.96, [0, 4.24, 0], SS[2]);
+  for (let i = 0; i < 4; i++) { const a = (i * Math.PI) / 2; const c = (u: number): V3 => [Math.sin(a) * 0.95 + Math.cos(a) * u, 4.62, Math.cos(a) * 0.95 - Math.sin(a) * u]; k.rod(c(-0.95), c(0.95), 0.014, SS[5], 4); for (const u of [-0.95, 0, 0.95]) { const p = c(u); k.rod([p[0], 4.27, p[2]], p, 0.012, SS[5], 3); } }
+  for (let i = 0; i < 5; i++) k.box(0.3, 0.12, 0.18, [-0.6 + i * 0.3, 4.33, 0.82], SAND[2 + (i % 2)], [0, (i % 3) * 0.06, 0]);
+  k.cyl(0.04, 0.04, 0.6, [-0.45, 5.4, -0.4], SS[1], 6); k.cyl(0.07, 0.05, 0.06, [-0.45, 5.72, -0.4], SS[1], 6);
+  k.rod([0.62, 4.3, -0.55], [0.78, 0.05, -0.82], 0.008, RAMPS.basalt[1], 3); k.box(0.22, 0.3, 0.14, [0.9, 0.15, -0.9], L.hull2);
   ladder(k, [0.4, 0, 0.82], [0.4, 4.2, 0.55], SS[5]);
   k.decal(A.star, 0.5, 0.5, [0, 4.6, 0.655], 0);
   k.decal(textRect(A, 14), 0.8, 0.16, [0, 4.35, -0.655], Math.PI);
@@ -340,6 +394,17 @@ function mast(f: FactionId): SModel {
   k.lamp(0.07, [0, 6.1, 0], LAMPR);
   k.box(1.1, 0.8, 0.8, [1.0, 0.4, 0.6], L.hull); k.box(1.2, 0.08, 0.9, [1.0, 0.82, 0.6], L.hull2);
   k.rod([0.6, 0.85, 0.6], [0.6, 1.5, 0.6], 0.015, SS[5], 3);
+  // MODELS v8: the radio hut's door, louvres and rivets, the feeder cable up the mast, dipoles and a yagi near the top,
+  // a generator on its skid with the exhaust and a fuel can
+  k.box(0.36, 0.62, 0.03, [0.72, 0.36, 1.01], L.hull2); k.box(0.03, 0.08, 0.04, [0.84, 0.36, 1.03], SS[5]);
+  for (let i = 0; i < 4; i++) k.box(0.34, 0.025, 0.05, [1.28, 0.32 + i * 0.07, 1.01], L.dark, [0.5, 0, 0]);
+  k.rivetRow([0.48, 0.74, 1.005], [1.52, 0.74, 1.005], 8, SS[5], 0.025);
+  k.rod([0.46, 0.7, 0.6], [0.12, 1.2, 0.08], 0.018, RAMPS.basalt[1], 4); k.rod([0.12, 1.2, 0.08], [0.06, 5.4, 0.06], 0.014, RAMPS.basalt[1], 4);
+  for (const y of [4.6, 5.3]) { k.rod([-0.7, y, 0], [0.7, y, 0], 0.012, SS[5], 3); k.box(0.06, 0.06, 0.06, [0, y, 0], L.dark); }
+  k.rod([0, 5.75, 0], [0, 5.75, 0.9], 0.015, SS[4], 4); for (let i = 0; i < 5; i++) k.rod([-0.22 + i * 0.02, 5.75, 0.15 + i * 0.18], [0.22 - i * 0.02, 5.75, 0.15 + i * 0.18], 0.008, SS[5], 3);
+  k.box(0.9, 0.1, 0.5, [-1.1, 0.05, 0.9], L.dark); k.box(0.7, 0.42, 0.42, [-1.1, 0.31, 0.9], L.accent); k.cyl(0.16, 0.16, 0.42, [-1.38, 0.33, 0.9], SS[3], 12, [Math.PI / 2, 0, 0]);
+  k.cyl(0.03, 0.03, 0.5, [-0.85, 0.75, 0.75], SS[1], 6); k.box(0.16, 0.24, 0.1, [-1.62, 0.12, 1.05], RAMPS.stampRed[2]);
+  k.rivetRow([-1.42, 0.5, 1.115], [-0.78, 0.5, 1.115], 5, SS[5], 0.025);
   k.decal(textRect(A, 7, f === 'soviet'), 0.8, 0.17, [1.0, 0.45, 1.005], 0);
   return { main: k.build(), height: 6.2 };
 }
