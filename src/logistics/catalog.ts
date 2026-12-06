@@ -155,28 +155,63 @@ const MODELS: Record<string, (m: MG) => void> = {
     m.box([0.6, 1.0, 0.77], [0.8, 0.4, 0.03], L.GLASS, { glow: 1 });
     lamp(m, [1.25, 1.5, 0.8]);
   },
+  // MODELS v8: the small props rebuilt with real parts (they were 60-380 triangles of plain boxes)
   floodlight: (m) => {
-    m.box([0, 0.08, 0], [0.7, 0.16, 0.7], L.CONCRETE);
-    m.cyl([0, 1.6, 0], 0.07, 3.0, L.GUN, { n: 6 });
-    m.box([0, 3.1, 0], [0.7, 0.1, 0.12], L.GUN);
-    for (const x of [-0.25, 0.25]) { m.box([x, 3.25, 0.05], [0.26, 0.22, 0.18], L.OLIVE, { rx: 0.4 }); m.box([x, 3.24, 0.15], [0.2, 0.16, 0.02], L.LAMP, { glow: 1, rx: 0.4 }); }
-    m.ladder(0, -0.1, 0.2, 2.9);
+    // a lattice mast on a bolted footing: a junction box, conduit, the lamp bar with two caged lamps and a ladder
+    m.bbox([0, 0.09, 0], [0.72, 0.18, 0.72], L.CONCRETE, { b: 0.03 });
+    m.bbox([0, 0.21, 0], [0.34, 0.06, 0.34], L.STEEL, { b: 0.01 });
+    for (const [x, z] of [[-0.12, -0.12], [0.12, -0.12], [-0.12, 0.12], [0.12, 0.12]] as const) m.bolt([x, 0.245, z], [0, 1, 0], 0.02);
+    m.cyl([0, 1.62, 0], 0.075, 2.8, L.GUN, { n: 8 });
+    for (const y of [0.6, 1.4, 2.2]) m.cyl([0, y, 0], 0.09, 0.05, L.STEEL, { n: 8 });
+    m.bbox([0.0, 0.9, 0.14], [0.22, 0.3, 0.12], L.OLIVE, { b: 0.015 }); m.led([0.06, 1.0, 0.205], true, 0.025); m.box([-0.04, 0.84, 0.203], [0.08, 0.05, 0.01], L.CREAM);
+    m.rod([0.0, 0.75, 0.14], [0.0, 0.25, 0.14], 0.018, L.INK); m.rod([0.05, 1.05, 0.11], [0.05, 3.05, 0.06], 0.014, L.INK);
+    m.ibeam([0, 3.1, 0], 0.76, 'x', 0.08);
+    for (const x of [-0.26, 0.26]) {
+      m.rod([x, 3.1, 0.0], [x, 3.2, 0.06], 0.02, L.STEEL);
+      m.bbox([x, 3.26, 0.06], [0.28, 0.22, 0.2], L.OLIVE, { rx: 0.4, b: 0.02 });
+      m.box([x, 3.25, 0.17], [0.22, 0.16, 0.02], L.LAMP, { glow: 1, rx: 0.4 });
+      for (const dx of [-0.07, 0, 0.07]) m.box([x + dx, 3.25, 0.185], [0.012, 0.18, 0.012], L.STEEL, { rx: 0.4 });
+      m.vent([x, 3.38, -0.02], 0.18, 0.06, 0);
+    }
+    m.ladder(0, -0.12, 0.25, 2.9);
   },
   flagpole: (m) => {
-    m.box([0, 0.08, 0], [0.6, 0.16, 0.6], L.CONCRETE);
-    m.cyl([0, 1.9, 0], 0.04, 3.6, L.STEEL, { n: 6 });
-    m.cyl([0, 3.74, 0], 0.07, 0.08, L.BRASS, { n: 6 });
-    m.box([0.42, 3.35, 0], [0.8, 0.5, 0.02], L.CREAM);
-    m.box([0.42, 3.35, 0.012], [0.8, 0.12, 0.01], L.TEAL);
+    // a tapered pole on a stepped plinth with its plaque, the halyard and cleat, the truck and a flag in folds
+    m.bbox([0, 0.08, 0], [0.62, 0.16, 0.62], L.CONCRETE, { b: 0.03 }); m.bbox([0, 0.2, 0], [0.4, 0.08, 0.4], L.CONCRETE, { b: 0.02 });
+    m.box([0, 0.12, 0.312], [0.3, 0.1, 0.01], L.BRASS);
+    m.cyl([0, 1.95, 0], 0.045, 3.5, L.STEEL, { n: 10, r1: 0.03 });
+    m.cyl([0, 0.3, 0], 0.07, 0.12, L.STEEL, { n: 10 });
+    m.cyl([0, 3.73, 0], 0.06, 0.06, L.BRASS, { n: 10 }); m.cyl([0, 3.8, 0], 0.035, 0.08, L.BRASS, { n: 8, r1: 0.005 });
+    m.box([0.045, 0.9, 0], [0.04, 0.1, 0.03], L.STEEL);
+    m.rod([0.05, 0.9, 0.0], [0.05, 3.7, 0.0], 0.005, L.INK, { n: 3 });
+    // the flag: four panels in a gentle wave
+    for (let i = 0; i < 4; i++) {
+      const x = 0.1 + i * 0.2, z = Math.sin(i * 1.3) * 0.05, ry = Math.cos(i * 1.3) * 0.25;
+      m.box([x, 3.35, z], [0.21, 0.5, 0.012], L.CREAM, { ry });
+      m.box([x, 3.35, z + 0.008], [0.21, 0.12, 0.004], L.TEAL, { ry });
+    }
   },
   fence: (m) => {
-    for (const x of [-0.45, 0.45]) m.box([x, 0.5, 0], [0.08, 1.0, 0.08], L.WOOD);
-    for (const y of [0.35, 0.75]) m.box([0, y, 0], [1.0, 0.08, 0.04], L.WOOD);
-    m.box([0, 0.55, 0], [0.98, 0.02, 0.02], L.STEEL);
+    // split-rail timber: posts with weathered tops sunk in a gravel footing, two rails let into them, a wire line,
+    // nails and a tie
+    for (const x of [-0.45, 0.45]) {
+      m.cyl([x, 0.03, 0], 0.09, 0.06, L.CONCRETE, { n: 7, facet: true });
+      m.box([x, 0.52, 0], [0.09, 1.0, 0.09], L.WOOD, { ry: x * 0.2 });
+      m.cyl([x, 1.04, 0], 0.065, 0.06, L.WOOD, { n: 4, r1: 0.01, rot: Math.PI / 4, facet: true });
+      for (const y of [0.35, 0.75]) m.bolt([x, y, 0.048], [0, 0, 1], 0.012);
+    }
+    for (const [y, r] of [[0.35, 0.02], [0.75, -0.015]] as const) m.box([0, y, 0.0], [1.02, 0.08, 0.045], L.WOOD, { rz: r });
+    m.cable([-0.45, 0.58, 0.05], [0.45, 0.58, 0.05], 0.015, 0.006, L.STEEL, 5);
+    m.rod([0.38, 0.72, 0.03], [0.4, 0.8, 0.03], 0.012, L.INK);
   },
   planterbox: (m) => {
-    m.box([0, 0.25, 0], [0.9, 0.5, 0.9], L.WOOD);
-    m.box([0, 0.48, 0], [0.8, 0.04, 0.8], L.MOSS);
+    // MODELS v8: planked sides between corner posts with iron corner straps and nails, a rim cap, soil with stones
+    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) { m.bbox([0, 0.09 + k * 0.155, s * 0.42], [0.8, 0.15, 0.05], L.WOOD, { b: 0.008 }); m.bbox([s * 0.42, 0.09 + k * 0.155, 0], [0.05, 0.15, 0.8], L.WOOD, { b: 0.008 }); }
+    for (const x of [-0.42, 0.42]) for (const z of [-0.42, 0.42]) { m.bbox([x, 0.25, z], [0.1, 0.5, 0.1], L.WOOD, { b: 0.01 }); m.box([x, 0.25, z], [0.112, 0.06, 0.112], L.RUST, { sharp: true }); m.box([x, 0.05, z], [0.112, 0.06, 0.112], L.RUST, { sharp: true }); }
+    for (const s of [-1, 1]) { m.bbox([0, 0.5, s * 0.45], [0.98, 0.04, 0.08], L.WOOD, { b: 0.008 }); m.bbox([s * 0.45, 0.5, 0], [0.08, 0.04, 0.82], L.WOOD, { b: 0.008 }); }
+    for (const x of [-0.3, 0.3]) for (const y of [0.09, 0.245, 0.4]) m.bolt([x, y, 0.448], [0, 0, 1], 0.009);
+    m.box([0, 0.46, 0], [0.8, 0.04, 0.8], L.MOSS);
+    for (const [x, z, r] of [[0.25, 0.22, 0.05], [-0.28, -0.2, 0.04], [0.3, -0.27, 0.035]] as const) m.cyl([x, 0.49, z], r, r * 0.8, L.CONCRETE, { n: 5, r1: r * 0.5, facet: true, rot: x * 9 });
     // MODELS v8: a leafy shrub (clustered leaf cones round a stem) instead of four green sticks
     m.cyl([0, 0.62, 0], 0.025, 0.25, L.WOOD, { n: 5, facet: true });
     for (const [x, y, z, r] of [[0, 0.86, 0, 0.2], [-0.16, 0.72, 0.08, 0.15], [0.15, 0.74, -0.06, 0.16], [0.04, 0.7, 0.2, 0.13], [-0.06, 0.73, -0.19, 0.14], [0.02, 1.0, 0.02, 0.12]] as const) {
@@ -185,15 +220,32 @@ const MODELS: Record<string, (m: MG) => void> = {
     }
   },
   signpost: (m) => {
-    m.box([0, 0.06, 0], [0.4, 0.12, 0.4], L.CONCRETE);
-    m.box([0, 1.0, 0], [0.08, 2.0, 0.08], L.GUN);
-    m.box([0.25, 1.7, 0], [0.6, 0.22, 0.04], L.CREAM);
-    m.box([-0.2, 1.38, 0], [0.5, 0.2, 0.04], L.HAZARD);
+    // a square post on a footing, two arrow boards on brackets with bolts, a hazard board and a cap
+    m.bbox([0, 0.06, 0], [0.42, 0.12, 0.42], L.CONCRETE, { b: 0.02 });
+    m.bbox([0, 1.02, 0], [0.08, 1.96, 0.08], L.GUN, { b: 0.01 });
+    m.cyl([0, 2.02, 0], 0.06, 0.04, L.GUN, { n: 4, r1: 0.02, rot: Math.PI / 4 });
+    for (const [y, dir, w, layer] of [[1.72, 1, 0.62, L.CREAM], [1.44, -1, 0.52, L.OLIVE]] as const) {
+      const cx = dir * (w / 2 + 0.03);
+      m.bbox([cx, y, 0], [w, 0.2, 0.035], layer, { b: 0.008 });
+      m.poly([new THREE.Vector3(cx + dir * w / 2, y + 0.1, 0.018), new THREE.Vector3(cx + dir * (w / 2 + 0.12), y, 0.018), new THREE.Vector3(cx + dir * w / 2, y - 0.1, 0.018)], new THREE.Vector3(0, 0, 1), layer);
+      m.box([cx - dir * 0.05, y, 0.019], [w * 0.6, 0.04, 0.004], L.INK);
+      for (const s2 of [-1, 1]) m.bolt([dir * 0.08, y + s2 * 0.06, 0.02], [0, 0, 1], 0.012);
+    }
+    m.bbox([0, 1.15, 0.045], [0.3, 0.2, 0.02], L.HAZARD, { b: 0.006 });
   },
   bench: (m) => {
-    for (const x of [-0.75, 0.75]) m.box([x, 0.22, 0], [0.1, 0.44, 0.4], L.GUN);
-    m.box([0, 0.46, 0], [1.8, 0.06, 0.42], L.WOOD);
-    m.box([0, 0.75, -0.2], [1.8, 0.3, 0.05], L.WOOD, { rx: -0.15 });
+    // cast frames with arm rests, slatted seat and back on bolted rails, feet on pads
+    for (const x of [-0.78, 0.78]) {
+      m.bbox([x, 0.24, 0.02], [0.07, 0.44, 0.08], L.GUN, { b: 0.012 });
+      m.bbox([x, 0.24, -0.16], [0.07, 0.44, 0.08], L.GUN, { b: 0.012, rx: 0.12 });
+      m.bbox([x, 0.42, -0.04], [0.07, 0.05, 0.42], L.GUN, { b: 0.012 });
+      m.bbox([x, 0.75, -0.21], [0.06, 0.62, 0.06], L.GUN, { b: 0.01, rx: -0.18 });
+      m.bbox([x, 0.66, 0.02], [0.08, 0.04, 0.36], L.GUN, { b: 0.012 });
+      m.box([x, 0.015, 0.0], [0.12, 0.03, 0.46], L.INK);
+    }
+    for (let i = 0; i < 4; i++) m.bbox([0, 0.47, 0.13 - i * 0.1], [1.74, 0.035, 0.085], L.WOOD, { b: 0.008 });
+    for (let i = 0; i < 3; i++) m.bbox([0, 0.62 + i * 0.12, -0.21 - i * 0.022], [1.74, 0.085, 0.03], L.WOOD, { b: 0.008, rx: -0.18 });
+    for (const x of [-0.6, 0, 0.6]) m.bolt([x, 0.49, 0.13], [0, 1, 0], 0.01);
   },
 };
 

@@ -84,7 +84,10 @@ export function installTycoon(hub: ShipHub, store?: Store): TycoonHub {
   };
   let gated: unknown = null;
   // ---- story: the deck that opens may hold a beat (the bridge's monitor, the hangar's pod)
-  const beat = async (b: 'monitor' | 'pod') => {
+  // the beats play one at a time (a deck opening while another's beat plays waits for it)
+  let beatQ: Promise<void> = Promise.resolve();
+  const beat = (b: 'monitor' | 'pod') => (beatQ = beatQ.then(() => playBeat(b)).catch((e) => console.error('ship beat', e)));
+  const playBeat = async (b: 'monitor' | 'pod') => {
     if (ty.s.beats[b]) return;
     ty.s.beats[b] = true;
     const seen = crewState().beats[b];

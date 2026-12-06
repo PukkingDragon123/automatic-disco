@@ -59,7 +59,9 @@ function rib(m: MG, cy: number, R: number, a: number, t0: number, t1: number, n:
 }
 function fieldModel(m: MG) {
   m.box([0, 0.14, 0], [1.94, 0.28, 1.94], L.CONCRETE);
-  m.box([0, 0.34, 0], [1.72, 0.12, 1.72], L.HAZARD);
+  // MODELS v8: a tread-plate deck with a thin hazard edge (was a solid hazard slab)
+  m.box([0, 0.34, 0], [1.72, 0.12, 1.72], L.TREAD);
+  for (const s of [-1, 1]) { m.band([0, 0.345, s * 0.83], [1.72, 0.12, 0.06]); m.band([s * 0.83, 0.345, 0], [0.06, 0.12, 1.6]); }
   m.box([0, 0.86, 0], [1.3, 0.92, 1.3], L.OLIVE);
   m.box([0, 0.78, 0.66], [0.86, 0.42, 0.03], L.GRILLE);
   m.box([-0.66, 0.86, 0], [0.03, 0.5, 0.7], L.GRILLE);
@@ -77,6 +79,15 @@ function fieldModel(m: MG) {
   for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4; m.box([Math.cos(a) * 0.36, 3.12, Math.sin(a) * 0.36], [0.05, 0.28, 0.16], L.STEEL, { ry: -a, rz: 0.35 }); }
   knob(m, [0, 3.26, 0], 0.22, L.TEAL, 1);
   m.lamp([0.55, 1.47, 0.55]);
+  // MODELS v8: cabinet corner posts and bolts, an access hatch, conduit elbows and clamps, a step, insulator caps,
+  // crown braces with lifting eyes, the rating plate
+  for (const x of [-0.64, 0.64]) for (const z of [-0.64, 0.64]) m.bbox([x, 0.86, z], [0.06, 0.94, 0.06], L.GUN, { b: 0.01 });
+  m.bolts([-0.55, 1.3, 0.655], [0.55, 1.3, 0.655], 6, [0, 0, 1], 0.014); m.bolts([-0.55, 0.45, 0.655], [0.55, 0.45, 0.655], 6, [0, 0, 1], 0.014);
+  m.hatch([0.66, 0.86, 0.1], 0.5, 0.7, Math.PI / 2);
+  for (const s of [-1, 1]) { m.cyl([s * 0.72, 0.95, -0.3], 0.075, 0.05, L.STEEL, { n: 8 }); m.rod([s * 0.72, 0.32, -0.3], [s * 0.86, 0.32, -0.3], 0.05, L.COPPER, { n: 6 }); m.box([s * 0.66, 0.75, -0.3], [0.04, 0.05, 0.16], L.STEEL); }
+  for (let k = 0; k < 5; k++) m.cyl([0, 1.535 + k * 0.2, 0], 0.2 - k * 0.02, 0.012, L.GUN, { n: 10 });
+  for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2; m.rod([Math.cos(a) * 0.68, 1.39, Math.sin(a) * 0.68], [Math.cos(a) * 0.16, 2.3, Math.sin(a) * 0.16], 0.018, L.GUN, { n: 4 }); m.cyl([Math.cos(a) * 0.34, 3.1, Math.sin(a) * 0.34], 0.03, 0.04, L.STEEL, { axis: 'x', n: 6 }); }
+  m.box([-0.28, 0.98, 0.665], [0.26, 0.14, 0.02], L.CREAM); m.box([-0.28, 0.98, 0.677], [0.2, 0.02, 0.005], L.INK);
 }
 function habitatModel(m: MG) {
   const R = 3.2, cy = 0.5;
@@ -93,6 +104,16 @@ function habitatModel(m: MG) {
   m.box([0, 0.98, R + 0.26], [0.7, 0.86, 0.04], L.RED);
   m.cyl([0, 1.18, R + 0.29], 0.13, 0.03, L.GLASS, { axis: 'z', n: 10 });
   m.box([0, 0.52, R + 0.26], [1.12, 0.08, 0.02], L.HAZARD);
+  // MODELS v8: the airlock door frame, hinges, a locking wheel, steps; anchor bolts round the ring; a climate-unit
+  // hatch and duct collars; a vent stack on the crown
+  m.bbox([0, 0.98, R + 0.25], [0.8, 0.96, 0.04], L.GUN, { b: 0.01 });
+  for (const y of [0.7, 1.25]) m.cyl([-0.37, y, R + 0.29], 0.03, 0.12, L.STEEL, { n: 6 });
+  m.cyl([0.2, 0.92, R + 0.3], 0.09, 0.02, L.STEEL, { axis: 'z', n: 10 }); for (let k = 0; k < 3; k++) m.box([0.2, 0.92, R + 0.31], [0.18, 0.015, 0.012], L.STEEL, { rz: (k * Math.PI) / 3 });
+  m.bbox([0, 0.075, R + 0.6], [0.8, 0.15, 0.2], L.CONCRETE, { b: 0.015 }); m.bbox([0, 0.15, R + 0.42], [0.8, 0.3, 0.18], L.CONCRETE, { b: 0.015 });
+  for (let k = 0; k < 24; k++) { const a = (k / 24) * Math.PI * 2; m.bolt([Math.cos(a) * (R + 0.13), 0.64, Math.sin(a) * (R + 0.13)], [0, 1, 0], 0.016); }
+  m.hatch([-R - 0.55, 0.9, 0.96], 0.5, 0.7, 0);
+  for (const z of [-0.3, 0.6]) { m.cyl([-R + 0.05, 1.05, z], 0.09, 0.05, L.STEEL, { axis: 'x', n: 8 }); m.cyl([-R - 0.13, 1.05, z], 0.09, 0.05, L.STEEL, { axis: 'x', n: 8 }); }
+  m.cyl([-R - 0.55, 1.58, 0.55], 0.28, 0.04, L.GRILLE, { n: 10 });
   // the climate unit on the left: louvred cabinet, fan, a dial, and pipes into the dome
   m.box([-R - 0.55, 0.85, 0.2], [0.8, 1.1, 1.5], L.OLIVE);
   m.box([-R - 0.96, 0.9, 0.2], [0.03, 0.7, 1.1], L.GRILLE);
@@ -118,6 +139,19 @@ function vatModel(m: MG) {
   m.cyl([0.72, 1.4, -0.42], 0.1, 0.03, L.CREAM, { axis: 'z', n: 10 });
   m.ladder(-0.7, 0.62, 0.2, 2.7, -Math.PI / 4);
   m.lamp([0.7, 0.45, 0.7]);
+  // MODELS v8: tub hoops and bolts, post brackets and cross-braces, a glazed level window, the valve wheel spokes,
+  // pipe collars and elbows, an instrument box with its gauge
+  for (const y of [0.3, 0.6]) m.cyl([0, y, 0], 0.815, 0.035, L.GUN, { n: 12 });
+  for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2; m.bolt([Math.cos(a) * 0.84, 0.76, Math.sin(a) * 0.84], [0, 1, 0], 0.014); m.bolt([Math.cos(a) * 0.84, 2.72, Math.sin(a) * 0.84], [0, 1, 0], 0.014); }
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4, a2 = a + Math.PI / 2, c = Math.cos(a) * 0.8, z = Math.sin(a) * 0.8;
+    m.bbox([c, 0.82, z], [0.12, 0.12, 0.12], L.GUN, { b: 0.01 }); m.bbox([c, 2.58, z], [0.12, 0.12, 0.12], L.GUN, { b: 0.01 });
+    if (k !== 1) m.rod([c, 2.55, z], [Math.cos(a2) * 0.8, 2.3, Math.sin(a2) * 0.8], 0.012, L.STEEL, { n: 4 });
+  }
+  for (const y of [1.3, 1.95]) m.cyl([0.72, y, -0.66], 0.245, 0.03, L.GUN, { n: 10 });
+  for (let k = 0; k < 3; k++) m.box([1.0, 1.25, -0.66], [0.012, 0.28, 0.02], L.RED, { rx: (k * Math.PI) / 3 });
+  m.cyl([0.72, 2.92, -0.66], 0.08, 0.1, L.COPPER, { n: 8 }); m.cyl([0.72, 1.92, -0.66], 0.07, 0.06, L.STEEL, { n: 8 }); m.cyl([0, 2.92, -0.33], 0.07, 0.06, L.STEEL, { axis: 'x', n: 8 });
+  m.bbox([-0.62, 0.45, -0.68], [0.3, 0.34, 0.18], L.OLIVE, { b: 0.012, ry: Math.PI / 4 }); m.gauge([-0.69, 0.5, -0.75], 0.05, -3 * Math.PI / 4);
 }
 function reactorModel(m: MG) {
   m.box([0, 0.15, 0], [2.92, 0.3, 2.92], L.CONCRETE);
@@ -131,10 +165,25 @@ function reactorModel(m: MG) {
   m.hopper([0, 2.6, 0], 0.45, 1.15, 0.65, L.GUN);
   m.cyl([-0.95, 2.6, -0.95], 0.22, 2.4, L.BRICK, { n: 8 });
   m.cyl([-0.95, 3.85, -0.95], 0.28, 0.12, L.GUN, { n: 8 });
-  m.box([0.95, 0.9, 0.95], [0.5, 0.14, 1.0], L.RUST, { ry: -Math.PI / 4, rx: 0.5 });
+  // MODELS v8: the feed chute as a channel with sides on a support leg (was a single tilted slab)
+  m.box([0.95, 0.9, 0.95], [0.5, 0.04, 1.0], L.RUST, { ry: -Math.PI / 4, rx: 0.5, sharp: true });
+  for (const s2 of [-1, 1]) m.box([0.95 + s2 * 0.25 * Math.cos(Math.PI / 4), 0.97, 0.95 - s2 * 0.25 * Math.sin(Math.PI / 4)], [0.04, 0.14, 1.0], L.RUST, { ry: -Math.PI / 4, rx: 0.5, sharp: true });
+  m.rod([1.25, 0.3, 1.25], [1.15, 0.62, 1.15], 0.03, L.GUN, { n: 6 });
   m.cyl([1.17, 1.6, 0], 0.16, 0.05, L.CREAM, { axis: 'x', n: 10 });
   m.cyl([-1.25, 0.7, 0.4], 0.08, 0.9, L.COPPER, { n: 6, axis: 'z' });
   m.lamp([0.85, 2.36, 0.6]);
+  // MODELS v8: rivets on the hoops, the porthole bolt ring, an ash door on hinges, hopper ribs and rim, stack bands
+  // and a rain cap on legs, feet, a ladder up to the hopper
+  for (const y of [0.55, 1.25, 1.95]) for (let k = 0; k < 14; k++) { const a = (k / 14) * Math.PI * 2; m.bolt([Math.cos(a) * 1.2, y, Math.sin(a) * 1.2], [Math.cos(a), 0, Math.sin(a)], 0.016); }
+  for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; m.bolt([Math.cos(a) * 0.32, 1.3 + Math.sin(a) * 0.32, 1.185], [0, 0, 1], 0.016); }
+  m.bbox([0.64, 0.55, 0.95], [0.42, 0.34, 0.06], L.GUN, { b: 0.012, ry: 0.6 }); for (const y of [0.45, 0.65]) m.cyl([0.46, y, 1.05], 0.025, 0.08, L.STEEL, { n: 6 });
+  for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI * 2 + Math.PI / 4; m.rod([Math.cos(a) * 0.34, 2.3, Math.sin(a) * 0.34], [Math.cos(a) * 0.82, 2.92, Math.sin(a) * 0.82], 0.025, L.STEEL, { n: 4 }); }
+  m.cyl([0, 2.94, 0], 0.83, 0.05, L.STEEL, { n: 4, rot: Math.PI / 4, open: true });
+  for (const y of [1.8, 2.6, 3.4]) m.cyl([-0.95, y, -0.95], 0.235, 0.05, L.GUN, { n: 8 });
+  for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2; m.rod([-0.95 + Math.cos(a) * 0.2, 3.9, -0.95 + Math.sin(a) * 0.2], [-0.95 + Math.cos(a) * 0.2, 4.05, -0.95 + Math.sin(a) * 0.2], 0.012, L.GUN, { n: 4 }); }
+  m.cyl([-0.95, 4.1, -0.95], 0.34, 0.12, L.GUN, { n: 8, r1: 0.08 });
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; m.bbox([Math.cos(a) * 1.12, 0.36, Math.sin(a) * 1.12], [0.22, 0.12, 0.22], L.GUN, { b: 0.012, ry: -a }); }
+  m.ladder(1.22, -0.55, 0.3, 2.3, Math.PI / 2);
 }
 
 // ================================================================================================ the barrier
