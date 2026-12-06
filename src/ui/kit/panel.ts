@@ -234,9 +234,13 @@ export function showTip(c: TipContent, at: { x: number; y: number } | Element) {
   el.style.left = Math.round(x / z) + 'px'; el.style.top = Math.round(y / z) + 'px';
 }
 export function hideTip(from?: Element) { if (from && tipFor && from !== tipFor) return; tipP?.el.classList.remove('on'); tipFor = null; }
+let tipWatch = false;
 /** give an element a tooltip (content is computed on hover, so it is always current) */
 export function bindTip(el: Element, content: () => TipContent | null, o: { follow?: boolean } = {}) {
-  el.addEventListener('pointerenter', (e) => { const c = content(); if (!c) return; tipFor = el; showTip(c, o.follow ? { x: (e as PointerEvent).clientX, y: (e as PointerEvent).clientY } : el); });
+  el.addEventListener('pointerenter', (e) => {
+    // an element re-rendered away under the pointer never sends pointerleave: drop its tooltip on the next move
+    if (!tipWatch) { tipWatch = true; addEventListener('pointermove', () => { if (tipFor && !tipFor.isConnected) hideTip(); }, { passive: true, capture: true }); }
+    const c = content(); if (!c) return; tipFor = el; showTip(c, o.follow ? { x: (e as PointerEvent).clientX, y: (e as PointerEvent).clientY } : el); });
   if (o.follow) el.addEventListener('pointermove', (e) => { if (tipFor !== el || !tipP) return; const pe = e as PointerEvent, t = tipP.el, z = parseFloat(t.style.zoom) || 1, TW = t.offsetWidth * z, TH = t.offsetHeight * z; let x = pe.clientX + 18; if (x + TW > innerWidth - 8) x = pe.clientX - TW - 14; t.style.left = Math.round(x / z) + 'px'; t.style.top = Math.round(Math.max(8, Math.min(innerHeight - TH - 8, pe.clientY + 14)) / z) + 'px'; });
   el.addEventListener('pointerleave', () => hideTip(el));
 }
