@@ -1,0 +1,185 @@
+{
+ "assembler": {
+  "name": "assembler",
+  "file": "models/v9/assembler.glb",
+  "bytes": 170200,
+  "tris": 4176,
+  "atlas": 256,
+  "density": 24.76,
+  "min": [
+   -1.48,
+   -0.085,
+   -1.508
+  ],
+  "max": [
+   1.48,
+   2.4301,
+   1.5834
+  ],
+  "nodes": {
+   "part0": {
+    "at": [
+     -1.2,
+     2.0,
+     0.4
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "part1": {
+    "at": [
+     1.2,
+     2.0,
+     0.4
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "lamp": {
+    "at": [
+     1.05,
+     1.95,
+     -1.05
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "in0": {
+    "at": [
+     -0.8,
+     0.78,
+     -1.5
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "in1": {
+    "at": [
+     0.8,
+     0.78,
+     -1.5
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "out": {
+    "at": [
+     0.0,
+     0.65,
+     1.6
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "factory assembler: bed, conveyor, cabinet, two SCARA arms part0/part1 (yaw about y at their pivots)"
+ },
+ "miner1": {
+  "name": "miner1",
+  "file": "models/v9/miner1.glb",
+  "bytes": 179620,
+  "tris": 4611,
+  "atlas": 256,
+  "density": 27.44,
+  "min": [
+   -0.98,
+   -0.085,
+   -1.106
+  ],
+  "max": [
+   0.98,
+   3.12,
+   1.106
+  ],
+  "nodes": {
+   "lamp": {
+    "at": [
+     -0.42,
+     2.88,
+     0.42
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "part0": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "out": {
+    "at": [
+     0.45,
+     0.75,
+     1.1
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "factory miner tier 1: crawler, derrick, head; part0 = auger (spin y about x=z=0)"
+ },
+ "smelter": {
+  "name": "smelter",
+  "file": "models/v9/smelter.glb",
+  "bytes": 125152,
+  "tris": 2921,
+  "atlas": 256,
+  "density": 32,
+  "min": [
+   -0.98,
+   -0.085,
+   -1.06
+  ],
+  "max": [
+   1.03,
+   3.31,
+   1.0834
+  ],
+  "nodes": {
+   "lamp": {
+    "at": [
+     0.62,
+     1.66,
+     0.5
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "smoke": {
+    "at": [
+     -0.5,
+     3.3,
+     -0.45
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "in0": {
+    "at": [
+     0.0,
+     2.03,
+     -0.78
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "out": {
+    "at": [
+     0.25,
+     0.45,
+     1.1
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "factory smelter: furnace, stack, blower; lamp node tinted by status"
+ }
+}

@@ -7,3 +7,6 @@ dist-artifact
 /shots/
 /*.png
 /release/
+tools/blender/.venv
+tools/blender/out
+__pycache__/

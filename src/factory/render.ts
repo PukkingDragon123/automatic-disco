@@ -10,6 +10,8 @@ import { modelFor, beltGeo, beltPath, seamGeo, type Model, type Part } from './m
 import { machineMaterial, MU } from './tex';
 import { iconArray, ITEM_INDEX, ITEM_IDS, type ItemId } from './items';
 import { gbuf, F_SEL, F_HOVER } from '../gfx/gbuf';
+import { loadGlb, glbReady } from '../models/glb';
+import { GLB_MACHINES, GlbMachineBatch, GlbSingle, partIndex } from './glbMachines';
 
 const _m = new THREE.Matrix4(), _p = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _e = new THREE.Euler();
 const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
@@ -51,6 +53,10 @@ export class FactoryRender {
   private batches = new Map<string, Batch>();
   private parts = new Map<string, Batch[]>();
   private keyOf = new Map<number, string>();
+  /** MODELS v9: machines drawn from Blender .glb models (src/factory/glbMachines.ts), by batch key; and their
+   *  singly drawn selection / hover copies, by model name and slot */
+  private glb = new Map<string, GlbMachineBatch>();
+  private glbHi = new Map<string, GlbSingle[]>();
   beltsDirty = true; cablesDirty = true;
   private items: THREE.InstancedMesh; private itemAttr: THREE.InstancedBufferAttribute; private itemCap = 256;
   private itemMat: THREE.MeshLambertMaterial; private itemU = { uIcons: { value: iconArray() } };
@@ -87,6 +93,8 @@ export class FactoryRender {
     this.cables = new THREE.LineSegments(new THREE.BufferGeometry(), lm);
     this.cables.frustumCulled = false;
     this.group.add(this.cables);
+    // MODELS v9: fetch the .glb machines; buildings move over from the procedural model when theirs arrives
+    for (const name of new Set(Object.values(GLB_MACHINES))) void loadGlb(name).then((a) => { if (a) this.rehome(); });
     // coal and copper outcrops
     for (const s of f.seams) {
       if (s.kind !== 'coal' && s.kind !== 'copper') continue;
@@ -111,9 +119,31 @@ export class FactoryRender {
     }
     return bt;
   }
-  add(b: FBuilding) { const k = this.batchKey(b); this.keyOf.set(b.id, k); const bt = this.batch(k, b); bt.list.push(b); bt.dirty = true; }
+  add(b: FBuilding) {
+    const k = this.batchKey(b), gb = this.glbBatch(k);
+    if (gb) { this.keyOf.set(b.id, 'g:' + k); gb.list.push(b); return; }
+    this.keyOf.set(b.id, k); const bt = this.batch(k, b); bt.list.push(b); bt.dirty = true;
+  }
+  /** MODELS v9: the .glb batch for a batch key, if that machine has a .glb and it has arrived */
+  private glbBatch(k: string): GlbMachineBatch | null {
+    const name = GLB_MACHINES[k], a = name ? glbReady(name) : null;
+    if (!a) return null;
+    let gb = this.glb.get(k);
+    if (!gb) { gb = new GlbMachineBatch(a, this.group); this.glb.set(k, gb); }
+    return gb;
+  }
+  /** a .glb arrived: its machines leave the procedural batch */
+  private rehome() {
+    for (const k of Object.keys(GLB_MACHINES)) {
+      const bt = this.batches.get(k), gb = this.glbBatch(k);
+      if (!bt || !gb || !bt.list.length) continue;
+      for (const b of bt.list) { this.keyOf.set(b.id, 'g:' + k); gb.list.push(b); }
+      bt.list.length = 0; bt.dirty = true;
+    }
+  }
   remove(b: FBuilding) {
     const k = this.keyOf.get(b.id); if (!k) return;
+    if (k.startsWith('g:')) { const gb = this.glb.get(k.slice(2)); if (gb) { const i = gb.list.indexOf(b); if (i >= 0) gb.list.splice(i, 1); } }
     const bt = this.batches.get(k); if (bt) { const i = bt.list.indexOf(b); if (i >= 0) bt.list.splice(i, 1); bt.dirty = true; }
     this.keyOf.delete(b.id);
     if (this.sel === b) this.sel = null; if (this.hover === b) this.hover = null;
@@ -151,6 +181,15 @@ export class FactoryRender {
     _m.compose(_v.set(b.x, b.y + (jz ? jz[2] : 0), b.z), _q, _s);
   }
   private partMatrix(b: FBuilding, p: Part, k: number) {
+    this.partPose(b, p);
+    void k;
+    // pivot
+    const pv = p.pivot;
+    _p.premultiply(new THREE.Matrix4().makeTranslation(pv[0], pv[1], pv[2]));
+    _p.premultiply(_m);
+  }
+  /** a moving part's own motion (about its pivot) into _p */
+  private partPose(b: FBuilding, p: Part) {
     _p.identity();
     let a = 0;
     const ph = b.phase;
@@ -169,11 +208,6 @@ export class FactoryRender {
         const c = (ph * p.speed) % 1; _p.makeTranslation(0, -(c < 0.3 ? c / 0.3 : c < 0.5 ? 1 : 1 - (c - 0.5) / 0.5) * (p.amp ?? 0.3), 0); break;
       }
     }
-    void k;
-    // pivot
-    const pv = p.pivot;
-    _p.premultiply(new THREE.Matrix4().makeTranslation(pv[0], pv[1], pv[2]));
-    _p.premultiply(_m);
   }
   /** MODELS v8: the camera's zoom picks the level of detail (the RTS view sees everything at about one distance) */
   private low = false;
@@ -215,9 +249,30 @@ export class FactoryRender {
       bt.dirty = false;
       for (const pb of parts) { pb.mesh.count = list.length; pb.mesh.instanceMatrix.needsUpdate = true; }
     }
+    this.updateGlb(hiddenSet, blink);
     this.highlight();
     this.drawItems();
     if (this.cablesDirty) this.drawCables();
+  }
+  /** MODELS v9: every .glb machine's matrix, part poses and status lamp, each frame */
+  private updateGlb(hidden: Set<FBuilding>, blink: boolean) {
+    for (const gb of this.glb.values()) {
+      const list = gb.list, inst = gb.inst;
+      inst.ensure(list.length);
+      for (let i = 0; i < list.length; i++) {
+        const b = list[i];
+        this.base(b, hidden.has(b));
+        this.glbPose(inst, i, b);
+        const st = b.status, on = st === 'working' || st === 'idle' || st === 'offline' || blink ? 1 : 0.15;
+        inst.setColor(i, 'lamp', _c.setHex(STATUS_COL[st]).multiplyScalar(on));
+      }
+      inst.commit(list.length);
+    }
+  }
+  /** instance i of a .glb set at _m, its 'part<k>' nodes posed like the procedural model's parts[k] */
+  private glbPose(inst: GlbMachineBatch['inst'], i: number, b: FBuilding) {
+    const parts = this.modelOf(b).parts;
+    inst.set(i, _m, (node) => { const p = parts[partIndex(node)]; if (!p) return null; this.partPose(b, p); return _p; });
   }
   /** the selected and hovered buildings, drawn singly so the post pass rims them */
   private highlight() {
@@ -230,9 +285,22 @@ export class FactoryRender {
       const mesh = new THREE.Mesh(new THREE.BufferGeometry(), m); mesh.castShadow = true;
       this.group.add(mesh); this.hi.push(mesh);
     }
+    // MODELS v9: a .glb machine's rim copy (the instanced one is hidden meanwhile)
+    const used = new Set<GlbSingle>();
+    want.forEach(([b, flag], i) => {
+      const k = this.keyOf.get(b.id); if (!k?.startsWith('g:')) return;
+      const gb = this.glb.get(k.slice(2)); if (!gb) return;
+      let slots = this.glbHi.get(gb.asset.name); if (!slots) this.glbHi.set(gb.asset.name, (slots = []));
+      while (slots.length <= i) slots.push(new GlbSingle(gb.asset, this.group));
+      const one = slots[i]; one.flag.value = flag; used.add(one);
+      this.base(b, false); this.glbPose(one.inst, 0, b);
+      const st = b.status; one.inst.setColor(0, 'lamp', _c.setHex(STATUS_COL[st]));
+      one.inst.commit(1);
+    });
+    for (const slots of this.glbHi.values()) for (const one of slots) if (!used.has(one) && one.inst.count) one.inst.commit(0);
     this.hi.forEach((mesh, i) => {
       const w = want[i];
-      if (!w) { mesh.visible = false; return; }
+      if (!w || this.keyOf.get(w[0].id)?.startsWith('g:')) { mesh.visible = false; return; }
       const [b, flag] = w;
       const geo = isBelt(b.kind) ? beltGeo(b.shape, b.kind === 'pipe') : this.modelOf(b).base;
       if (mesh.geometry !== geo) mesh.geometry = geo;
