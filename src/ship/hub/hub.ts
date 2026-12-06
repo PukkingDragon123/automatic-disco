@@ -198,7 +198,8 @@ export class ShipHub implements Screen {
   podBuild(k: number) { (this.interior.rooms.workshop.ctx.refs.pod as HubPod).set(Math.max(0, Math.min(1, k))); }
   onRoomOpen(fn: (id: RoomId) => void) { this.roomFns.add(fn); return () => { this.roomFns.delete(fn); }; }
   onUpdate(fn: (dt: number, t: number) => void) { this.upd.add(fn); return () => { this.upd.delete(fn); }; }
-  lockInput(on: boolean) { this.locked = on; if (on) this.setHover(null); }
+  lockInput(on: boolean) { if (this.locked && !on) this.unlockedAt = performance.now(); this.locked = on; if (on) this.setHover(null); }
+  private unlockedAt = -1e9;
   isLocked() { return this.locked; }
   showChrome(on: boolean) { this.chrome.visible(on); }
   setActions(id: RoomId, a: RoomAction[]) { this.actions[id] = a; if (this.focused === id && this.mode === 'room') this.chrome.openPanel(id, a); }
@@ -392,6 +393,8 @@ export class ShipHub implements Screen {
     };
     const key = (e: KeyboardEvent) => {
       if (this.locked || (e.target as HTMLElement)?.tagName === 'INPUT') return;
+      // an Esc that just skipped a cinematic (its handler let go of the input mid-event) must not also back out of the ship
+      if (e.key === 'Escape' && (e.defaultPrevented || e.repeat || performance.now() - this.unlockedAt < 600)) return;
       if (e.key === 'Escape') { this.back(); e.preventDefault(); }
       // SHIP TYCOON v8: the keys are the game's own (space pause, 1 2 3 speed, WASD / arrows pan, + - zoom)
       if (this.ty?.uiOn()) { if (this.ty.key(e)) e.preventDefault(); return; }
@@ -409,6 +412,8 @@ export class ShipHub implements Screen {
     if (closeTerminal()) return;
     if (this.chrome.closeOverlay()) return;
     if (this.ty?.back()) return;
+    // a new expedition between the boarding and the lockdown (the intro is loading or playing): nowhere to back out to
+    if (this.ty?.ty.s.phase === 'pre' && !this.fromPlanet && this.mode !== 'exterior') return;
     if (this.mode === 'room') { csfx('tick', 0.6); this.overview(); }
     else if (this.mode === 'overview' && (this.rts.zg > 1.05 || this.rts.pg.lengthSq() > 0.5) && this.ty?.uiOn()) { csfx('tick', 0.5); this.resetView(); }
     else if (this.mode === 'overview' && this.fromPlanet) { csfx('servo', 0.6); this.engine.pop(); }

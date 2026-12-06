@@ -123,8 +123,9 @@ export function installTycoon(hub: ShipHub, store?: Store): TycoonHub {
     const life = crew.life(hub as never);
     if (life) { for (const c of ['solano', 'kowalczyk'] as CrewId[]) { const a = life.actor(c); if (a && !(Math.abs(a.x - 4) < 3.2 && a.z > 6 && a.z < 12)) life.put(c, 'lab', c === 'solano' ? 3.2 : 4.6, c === 'solano' ? 8.4 : 9.6); } life.resume(); }
     hub.alarm(true); csfx('klaxon', 0.6);
-    await hub.overview();
-    await looks.lockdown();
+    // the bulkheads coming down is a scripted beat: Esc (often still held from skipping the intro) must not leave the ship
+    hub.lockInput(true);
+    try { await hub.overview(); await looks.lockdown(); } finally { hub.lockInput(false); }
     setTimeout(() => hub.alarm(false), 1200);
     // close on the lab: the one deck you have (the view opens up as the ship does)
     hub.frameOn(V(2.5, 0, 6.5), 1.9);

@@ -78,6 +78,9 @@ export class Bank {
       const len = b.duration, xf = Math.min(o.xf ?? 1.2, len / 3), step = len - xf;
       const voice = (at: number) => {
         if (stopped) return;
+        // a late timer (a throttled background tab, a long frame) puts the seam in the past: both fades would clamp to
+        // now and overlap (a NotSupportedError that killed the loop), so start the next voice now instead
+        at = Math.max(at, c.currentTime + 0.02);
         const s = c.createBufferSource(), e = c.createGain(); s.buffer = b; s.connect(e); e.connect(gain);
         e.gain.value = 0; e.gain.setValueCurveAtTime(up, at, xf); e.gain.setValueCurveAtTime(down, at + len - xf, xf);
         s.start(at); s.stop(at + len + 0.02); srcs.add(s);

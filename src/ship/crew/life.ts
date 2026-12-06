@@ -178,7 +178,10 @@ export class CrewLife {
     ag.spot = tgt.name; ag.spotP.copy(tgt.p); ag.facing = tgt.facing;
     this.stand(ag);
     const trapped = w.key.startsWith('trap|');
-    if (instant || trapped && ag.room !== to || ag.room === to && ag.actor.x === 0 && ag.actor.z === 0) {
+    // somewhere they could not have walked from (a restored save puts them by the clock's routine, maybe behind a sealed
+    // bulkhead): no walk through the sealed doors, they are simply where they belong
+    const G = this.gate, stuck = !!G && ag.room !== to && (!G.canEnter(ag.room) || !G.corridor());
+    if (instant || stuck || trapped && ag.room !== to || ag.room === to && ag.actor.x === 0 && ag.actor.z === 0) {
       if (ag.room !== to) this.reparent(ag, to);
       this.arrive(ag, true);
       return;
