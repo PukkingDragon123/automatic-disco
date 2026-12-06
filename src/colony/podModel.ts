@@ -5,8 +5,9 @@
 // the hatch and its ramp, a ladder, oxygen and hydrazine tanks on straps, conduits on brackets, radiators, nav lights.
 // Local frame: origin on the ground at the pod's centre, +z is the hatch side.
 import * as THREE from 'three';
-import { Kit, std, glow, hullRing, TAU, rand } from './kit';
-import { hullSheet, machSheet, shieldSheet, foilSheet, hazardTex, radiatorSheet, decalSheet, decalUV, windowTex, COL } from './tex';
+import { Kit, std, glow, hullRing, TAU, rand, hazMat } from './kit';
+import { decalSheet, decalUV, windowTex, COL } from './tex';
+import { matMaterial, type MatOpts } from '../gfx/mat';
 import { gbuf } from '../gfx/gbuf';
 import { lowpixModel, nodes } from './models';
 import { mergeStatic } from '../gfx/mergeStatic';
@@ -43,34 +44,38 @@ function decalQuad(k: Kit, key: string, w: number, h: number, mat: THREE.Materia
 /** polar to local xz */
 const P = (a: number, r: number): [number, number] => [Math.sin(a) * r, Math.cos(a) * r];
 
-export function buildPod(): PodModel {
+/** o.lowpix false: the stand-in hull only (the models gallery shows it on its own) */
+export function buildPod(o: { lowpix?: boolean } = {}): PodModel {
   const root = new THREE.Group(); root.name = 'unaa-pod';
-  const hs = hullSheet(7), ms = machSheet(3), ss = shieldSheet(), rs = radiatorSheet();
+  // MODELS v8: the stand-in hull (shown until the lowpix pod has loaded, and in the descent) on library materials at
+  // 64 px/m like every other close-up model; the hull rings take the plated white in metres (2 m panels, whole
+  // panels round each ring), everything else the object-space projection
+  const L = (name: string, o: MatOpts = {}) => matMaterial(name, { hd: 2, ...o });
+  const hullM = L('panel_hull_white', { uv: 'uv' }); hullM.userData.tile = 2;
+  const glassM = L('glass_dark', { emissive: 0xffffff, emissiveIntensity: 0.55 }); glassM.emissiveMap = windowTex();
   const M = {
-    hull: std(0xffffff, { map: hs.map, bump: hs.bump, bumpScale: 2.2, rough: 0.58, metal: 0.12 }),
-    mach: std(0xffffff, { map: ms.map, bump: ms.bump, bumpScale: 2, rough: 0.5, metal: 0.45 }),
-    shield: std(0xffffff, { map: ss.map, bump: ss.bump, bumpScale: 3, rough: 0.92, metal: 0.05 }),
-    foil: std(0xffffff, { map: foilSheet(), rough: 0.3, metal: 0.7 }),
-    hazard: std(0xffffff, { map: hazardTex(), rough: 0.55, metal: 0.1 }),
-    rad: std(0xffffff, { map: rs.map, bump: rs.bump, bumpScale: 1.5, rough: 0.45, metal: 0.4 }),
-    steel: std(0x8d8f8a, { rough: 0.38, metal: 0.75 }),
-    dark: std(0x2b2f33, { rough: 0.55, metal: 0.5 }),
-    rubber: std(0x1d1e20, { rough: 0.9, metal: 0 }),
-    orange: std(0xc8642c, { rough: 0.5, metal: 0.1 }),
-    blue: std(0x2b5884, { rough: 0.5, metal: 0.1 }),
-    white: std(0xdcd9cf, { rough: 0.55, metal: 0.1 }),
-    chrome: std(0xb8bcbf, { rough: 0.22, metal: 0.9 }),
-    brass: std(0xb08a3a, { rough: 0.35, metal: 0.8 }),
-    glass: std(0x1a2a34, { rough: 0.08, metal: 0.6, map: windowTex(), emissive: 0xffffff, emissiveI: 0.55, emissiveMap: windowTex() }),
+    hull: hullM,
+    mach: L('metal_machined'),
+    shield: L('metal_rusty', { color: 0x6e625a }),
+    foil: L('foil_gold', { phong: true, shininess: 40, specular: 0x6a5a30 }),
+    hazard: hazMat(),
+    rad: L('v_grille'),
+    steel: L('metal_brushed'),
+    dark: L('metal_dark'),
+    rubber: L('rubber_black'),
+    orange: L('enamel_white', { color: 0xe0803a }),
+    blue: L('enamel_white', { color: 0x4a74a8 }),
+    white: L('enamel_white'),
+    chrome: L('chrome', { phong: true, shininess: 60, specular: 0x666666 }),
+    brass: L('hv_brass', { hd: 4 }),
+    glass: glassM,
     decal: (() => { const m = std(0xffffff, { map: decalSheet(), rough: 0.6, metal: 0.05, alphaTest: 0.5 }); m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; return m; })(),
     lampW: glow(0xfff1d0, 2.4), lampR: glow(0xff3020, 2.2), lampG: glow(0x30ff70, 2.0), lampA: glow(0xffa030, 2.2),
   };
-  // the hull's tiling: 8 x 4 m per sheet, an integer number of sheets round each ring
-  hs.map.repeat.set(1, 1);
   const k = new Kit();
-  const ring = (r0: number, y0: number, r1: number, y1: number, mat: THREE.Material, reps = 2, vOff = 0, seg = 40) => {
-    const circ = TAU * (r0 + r1) / 2, n = Math.max(1, Math.round(circ / 8 * reps / 2) * 1);
-    const g = hullRing(r0, y0, r1, y1, seg, n / circ, 0.25);
+  const ring = (r0: number, y0: number, r1: number, y1: number, mat: THREE.Material, _reps = 2, vOff = 0, seg = 40) => {
+    const T = (mat.userData.tile as number | undefined) ?? 1, circ = TAU * (r0 + r1) / 2, n = Math.max(1, Math.round(circ / T));
+    const g = hullRing(r0, y0, r1, y1, seg, n / circ, 1 / T);
     if (vOff) { const uv = g.getAttribute('uv') as THREE.BufferAttribute; for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) + vOff); }
     k.add(g, mat);
   };
@@ -125,6 +130,7 @@ export function buildPod(): PodModel {
   { const a = 0.36, r = POD_R + 0.18; for (const s of [-0.22, 0.22]) { const [x, z] = P(a + s / r, r); k.rod([x, 1.4, z], [x, 4.0, z], 0.025, M.steel, 6); }
     for (let y = 1.6; y < 4.0; y += 0.3) { const [x0, z0] = P(a - 0.22 / r, r), [x1, z1] = P(a + 0.22 / r, r); k.rod([x0, y, z0], [x1, y, z1], 0.02, M.steel, 5); } }
   // ---- tanks: oxygen (port) and hydrazine (starboard), horizontal on straps
+  const tanks: THREE.Object3D[] = [];
   for (const [a, col, lab] of [[Math.PI / 2 + 0.1, M.white, 'o2'], [-Math.PI / 2 - 0.1, M.orange, 'fuel']] as [number, THREE.Material, string][]) {
     const [x, z] = P(a, POD_R + 0.42), rot = -a + Math.PI / 2;
     const tk = new Kit();
@@ -132,7 +138,7 @@ export function buildPod(): PodModel {
     tk.sph(0.36, col, { p: [0.75, 0, 0] }, 16, 10, TAU, 0, Math.PI); tk.sph(0.36, col, { p: [-0.75, 0, 0] }, 16, 10);
     for (const s of [-0.45, 0.45]) tk.tor(0.375, 0.025, M.dark, { p: [s, 0, 0], r: [0, Math.PI / 2, 0] }, 6, 24);
     tk.cyl(0.05, 0.05, 0.3, M.brass, { p: [0.95, 0.12, 0], r: [0, 0, Math.PI / 2] }, 8);
-    const grp = tk.build('tank'); grp.position.set(x, 1.95, z); grp.rotation.y = rot; root.add(grp);
+    const grp = tk.build('tank'); grp.position.set(x, 1.95, z); grp.rotation.y = rot; root.add(grp); tanks.push(grp);
     decalQuad(k, lab, 0.8, 0.23, M.decal, { p: [Math.sin(a) * (POD_R + 0.79), 1.95, Math.cos(a) * (POD_R + 0.79)], r: [0, a, 0] });
     k.box(0.3, 0.3, 0.42, M.mach, { p: [Math.sin(a) * (POD_R + 0.12), 1.95, Math.cos(a) * (POD_R + 0.12)], r: [0, a, 0] });
   }
@@ -215,10 +221,11 @@ export function buildPod(): PodModel {
   const glassMat = M.glass;
   // the pixel-art pod (tools/lowpix/pod.json, built with the user's lowpix tool) replaces the stand-in hull once it
   // has loaded; the hardpoint mounts, the blinking lamps and the hatch light stay
-  lowpixModel('pod', { scale: 0.05, origin: 'none' }).then((m) => {
+  if (o.lowpix !== false) lowpixModel('pod', { scale: 0.05, origin: 'none' }).then((m) => {
     if (!m) return;
     body.visible = false; for (const c of dish.children) c.visible = false;
     for (const h of hardpoints) for (const c of h.cap.children) c.visible = false;
+    for (const t of tanks) t.visible = false; // the lowpix hull has its own o2 and fuel tanks
     root.add(m);
     const yoke = nodes(m, 'yoke')[0]; if (yoke) pod.dish = yoke;
     m.traverse((o) => { const mm = (o as THREE.Mesh).material as THREE.Material | undefined; if (mm && root.userData.flag) gbuf(mm, root.userData.flag); });
@@ -243,7 +250,7 @@ export function buildPod(): PodModel {
     },
     setDamage(kk) {
       if (Math.abs(kk - dmg) < 0.02) return; dmg = kk;
-      (M.hull as THREE.MeshStandardMaterial).color.setRGB(1 - kk * 0.45, 1 - kk * 0.5, 1 - kk * 0.55);
+      M.hull.color.setRGB(1 - kk * 0.45, 1 - kk * 0.5, 1 - kk * 0.55);
     },
   };
   root.userData.pod = pod;

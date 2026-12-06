@@ -4,7 +4,10 @@
 // (`script`) and kills them in a scripted event (`kill`); while staged their AI stands down.
 // Their models come from the crew agent's `buildModel(id)` when it exists (src/ship/crew), else a UNAA EVA suit.
 import * as THREE from 'three';
-import { Kit, std, glow, TAU } from './kit';
+import { Kit, std, glow, TAU, meanTint } from './kit';
+import { matMaterial, type MatOpts } from '../gfx/mat';
+import { gbuf } from '../gfx/gbuf';
+import { rigidSkin } from '../gfx/rigidSkin';
 import { suitSheet, COL } from './tex';
 import type { Colony } from './colony';
 import type { Creature } from '../game/creature';
@@ -82,49 +85,111 @@ export class Teammate {
 
   // ------------------------------------------------------------------ the suit
   private buildSuit(accent: string) {
-    const cloth = std(0xffffff, { map: suitSheet(accent), rough: 0.85, metal: 0, flag: this.flag });
-    const white = std(0xe2dfd5, { rough: 0.6, metal: 0.05, flag: this.flag });
-    const dark = std(0x2f3337, { rough: 0.6, metal: 0.4, flag: this.flag });
-    const acc = std(new THREE.Color(accent).getHex(), { rough: 0.5, metal: 0.1, flag: this.flag });
-    const visor = std(0xb8862c, { rough: 0.08, metal: 0.95, flag: this.flag });
-    const steel = std(0x9a9d9e, { rough: 0.32, metal: 0.8, flag: this.flag });
+    // MODELS v8: the stand-in EVA suit (shown until the crew agent's model has loaded) on library materials at 64 px/m:
+    // canvas soft goods with accent bands, enamel hard shells, rubber bellows at the joints, a gold visor, the life
+    // support pack with its tanks, vents and umbilicals. The parts are rigid-skinned (one skinned mesh per material).
+    const L = (name: string, o: MatOpts = {}) => gbuf(matMaterial(name, { hd: 2, ...o }), this.flag);
+    const cloth = L('fabric_grey', { color: meanTint('fabric_grey', 0xd8d4ca) }), white = L('enamel_white'), dark = L('metal_dark'), steel = L('metal_brushed');
+    const acc = L('enamel_white', { color: new THREE.Color(accent).getHex() }), rubber = L('rubber_black');
+    const visor = L('foil_gold', { phong: true, shininess: 90, specular: 0xd8b060 });
+    const lampW = glow(0xfff1d0, 2.2), lampG = glow(0x7fd48a, 1.8);
+    void suitSheet; void std;
     const G = (p: THREE.Object3D, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
     const top = new THREE.Group();
     const hips = G(top, 0, 0.95, 0), torso = G(hips, 0, 0.08, 0), head = G(torso, 0, 0.62, 0.02);
     const legL = G(hips, 0.12, -0.05, 0), legR = G(hips, -0.12, -0.05, 0), kneeL = G(legL, 0, -0.43, 0), kneeR = G(legR, 0, -0.43, 0);
     const armL = G(torso, 0.27, 0.48, 0), armR = G(torso, -0.27, 0.48, 0), elbowL = G(armL, 0, -0.3, 0), elbowR = G(armR, 0, -0.3, 0);
     const part = (g: THREE.Object3D, f: (k: Kit) => void) => { const k = new Kit(); f(k); g.add(k.build('suit')); };
-    part(hips, (k) => { k.box(0.36, 0.2, 0.24, cloth, {}); k.box(0.38, 0.06, 0.26, dark, { p: [0, 0.1, 0] }); k.box(0.1, 0.08, 0.04, acc, { p: [0.12, 0.02, 0.13] }); });
+    /** a rubber bellows: n rings stacked down from y */
+    const bellows = (k: Kit, y: number, r: number, n: number, step = 0.022) => { for (let i = 0; i < n; i++) k.tor(r, 0.012, rubber, { p: [0, y - i * step, 0], r: [Math.PI / 2, 0, 0] }, 5, 14); };
+    part(hips, (k) => {
+      k.rbox(0.36, 0.2, 0.24, cloth, {}, 0.05);
+      k.rbox(0.39, 0.06, 0.27, dark, { p: [0, 0.1, 0] }, 0.02);                       // the waist bearing
+      k.tor(0.17, 0.012, steel, { p: [0, 0.13, 0], r: [Math.PI / 2, 0, 0] }, 5, 20);
+      k.rbox(0.1, 0.08, 0.05, acc, { p: [0.12, 0.02, 0.13] }, 0.015);
+      for (const s of [-1, 1]) k.rbox(0.07, 0.1, 0.05, cloth, { p: [s * 0.19, -0.02, 0.06] }, 0.015); // hip pouches
+      k.rbox(0.12, 0.06, 0.03, steel, { p: [0, 0.1, 0.14] }, 0.01);                   // the buckle
+    });
     part(torso, (k) => {
-      k.box(0.44, 0.5, 0.3, cloth, { p: [0, 0.3, 0] }); k.box(0.46, 0.12, 0.32, white, { p: [0, 0.5, 0] });
-      k.box(0.24, 0.16, 0.06, dark, { p: [0, 0.32, 0.17] }); k.box(0.06, 0.03, 0.02, glow(0x7fd48a, 1.6), { p: [-0.06, 0.36, 0.205] }); k.box(0.04, 0.03, 0.02, glow(0xffa030, 1.8), { p: [0.05, 0.36, 0.205] });
-      k.box(0.12, 0.1, 0.02, acc, { p: [0.14, 0.46, 0.16] });
-      // life-support pack
-      k.box(0.42, 0.56, 0.2, white, { p: [0, 0.32, -0.25] }); k.box(0.36, 0.08, 0.18, acc, { p: [0, 0.08, -0.25] });
-      for (const s of [-1, 1]) k.cyl(0.05, 0.05, 0.42, steel, { p: [s * 0.15, 0.36, -0.37] }, 8);
-      k.pipe([[0.2, 0.42, -0.15], [0.26, 0.5, 0.0], [0.12, 0.58, 0.12]], 0.022, dark, 8, 5);
-      k.rod([-0.15, 0.6, -0.3], [-0.18, 1.05, -0.32], 0.008, steel, 4);
+      k.rbox(0.44, 0.5, 0.3, cloth, { p: [0, 0.3, 0] }, 0.07);
+      k.rbox(0.47, 0.13, 0.33, white, { p: [0, 0.5, 0] }, 0.04);                     // the hard upper torso
+      k.tor(0.15, 0.022, steel, { p: [0, 0.58, 0.02], r: [Math.PI / 2, 0, 0] }, 6, 22); // the neck ring
+      for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; k.bolt([Math.sin(a) * 0.15, 0.6, 0.02 + Math.cos(a) * 0.15], [0, 1, 0], steel, 0.01); }
+      k.rbox(0.452, 0.045, 0.312, acc, { p: [0, 0.18, 0] }, 0.012);                  // the accent band
+      // the chest control box: buttons, a dial, two status lamps
+      k.rbox(0.26, 0.16, 0.07, dark, { p: [0, 0.32, 0.17] }, 0.02);
+      for (let i = 0; i < 4; i++) k.cyl(0.012, 0.012, 0.012, steel, { p: [-0.09 + i * 0.03, 0.28, 0.21], r: [Math.PI / 2, 0, 0] }, 6);
+      k.cyl(0.026, 0.026, 0.016, white, { p: [0.07, 0.34, 0.21], r: [Math.PI / 2, 0, 0] }, 10);
+      k.box(0.05, 0.022, 0.012, lampG, { p: [-0.05, 0.36, 0.208] }); k.box(0.03, 0.022, 0.012, lampW, { p: [0.0, 0.36, 0.208] });
+      k.rbox(0.12, 0.08, 0.02, acc, { p: [0.14, 0.46, 0.165] }, 0.008);              // the mission patch
+      k.pipe([[0.12, 0.26, 0.18], [0.2, 0.18, 0.16], [0.22, 0.08, 0.06], [0.2, 0.12, -0.14]], 0.016, rubber, 10, 6); // umbilical
+      // the life-support pack: shell, lid, vents, twin tanks, valves, the antenna
+      k.rbox(0.42, 0.56, 0.2, white, { p: [0, 0.32, -0.25] }, 0.04);
+      k.rbox(0.38, 0.08, 0.19, acc, { p: [0, 0.07, -0.25] }, 0.02);
+      for (let i = 0; i < 5; i++) k.box(0.2, 0.012, 0.012, dark, { p: [0, 0.4 + i * 0.03, -0.355] });
+      k.rbox(0.24, 0.17, 0.01, dark, { p: [0, 0.46, -0.352] }, 0.004);
+      for (const s of [-1, 1]) { k.cyl(0.05, 0.05, 0.42, steel, { p: [s * 0.15, 0.34, -0.37] }, 12); k.sph(0.05, steel, { p: [s * 0.15, 0.55, -0.37] }, 10, 6, Math.PI * 2, 0, Math.PI / 2); k.cyl(0.015, 0.015, 0.05, dark, { p: [s * 0.15, 0.6, -0.37] }, 6); k.tor(0.052, 0.008, dark, { p: [s * 0.15, 0.24, -0.37], r: [Math.PI / 2, 0, 0] }, 4, 14); }
+      k.pipe([[0.2, 0.42, -0.15], [0.26, 0.5, 0.0], [0.12, 0.58, 0.12]], 0.02, rubber, 10, 6);
+      k.rod([-0.15, 0.6, -0.3], [-0.18, 1.05, -0.32], 0.007, steel, 5); k.sph(0.014, lampW, { p: [-0.18, 1.05, -0.32] }, 6, 4);
     });
     part(head, (k) => {
-      k.cyl(0.13, 0.14, 0.06, dark, { p: [0, 0, 0] }, 14);
-      k.sph(0.19, white, { p: [0, 0.16, 0] }, 16, 12);
-      k.sph(0.165, visor, { p: [0, 0.16, 0.045] }, 16, 10, Math.PI * 0.9, Math.PI * 0.32, Math.PI * 0.42);
-      k.box(0.06, 0.05, 0.08, dark, { p: [0.17, 0.2, 0] }); k.box(0.05, 0.03, 0.03, glow(0xfff1d0, 2.2), { p: [0.17, 0.2, 0.05] });
+      k.cyl(0.14, 0.15, 0.06, dark, { p: [0, 0, 0] }, 18);
+      k.tor(0.145, 0.012, steel, { p: [0, 0.03, 0], r: [Math.PI / 2, 0, 0] }, 5, 20);
+      k.sph(0.19, white, { p: [0, 0.16, 0] }, 20, 14);
+      k.sph(0.168, visor, { p: [0, 0.16, 0.04] }, 20, 12, Math.PI * 0.9, Math.PI * 0.3, Math.PI * 0.44);
+      k.tor(0.17, 0.014, white, { p: [0, 0.17, 0.035], r: [0, 0, 0] }, 5, 18, Math.PI);  // the visor frame
+      for (const s of [-1, 1]) { k.rbox(0.06, 0.06, 0.09, dark, { p: [s * 0.175, 0.2, 0] }, 0.015); }
+      k.box(0.05, 0.03, 0.02, lampW, { p: [0.175, 0.2, 0.05] }); k.box(0.05, 0.03, 0.02, lampW, { p: [-0.175, 0.2, 0.05] });
+      k.rod([-0.12, 0.3, -0.06], [-0.1, 0.42, -0.1], 0.006, steel, 4);
     });
     for (const [leg, knee] of [[legL, kneeL], [legR, kneeR]] as [THREE.Group, THREE.Group][]) {
-      part(leg, (k) => { k.cyl(0.085, 0.075, 0.42, cloth, { p: [0, -0.21, 0] }, 10); k.cyl(0.09, 0.09, 0.05, dark, { p: [0, -0.12, 0] }, 10); });
-      part(knee, (k) => { k.sph(0.08, dark, {}, 8, 6); k.cyl(0.07, 0.06, 0.4, cloth, { p: [0, -0.22, 0] }, 10); k.box(0.14, 0.1, 0.26, white, { p: [0, -0.46, 0.04] }); k.box(0.15, 0.03, 0.27, dark, { p: [0, -0.5, 0.04] }); });
+      part(leg, (k) => {
+        k.cyl(0.088, 0.078, 0.36, cloth, { p: [0, -0.19, 0] }, 14);
+        k.tor(0.09, 0.012, dark, { p: [0, -0.03, 0], r: [Math.PI / 2, 0, 0] }, 5, 16);  // the thigh bearing
+        k.cyl(0.091, 0.091, 0.04, acc, { p: [0, -0.12, 0] }, 14);
+        k.rbox(0.07, 0.11, 0.05, cloth, { p: [Math.sign(leg.position.x) * 0.07, -0.22, 0.05] }, 0.015); // thigh pocket
+        bellows(k, -0.37, 0.078, 3);
+      });
+      part(knee, (k) => {
+        k.sph(0.08, rubber, {}, 10, 8);
+        k.cyl(0.072, 0.062, 0.36, cloth, { p: [0, -0.22, 0] }, 14);
+        k.rbox(0.1, 0.12, 0.05, white, { p: [0, -0.04, 0.06] }, 0.02);              // knee guard
+        k.tor(0.066, 0.012, steel, { p: [0, -0.39, 0], r: [Math.PI / 2, 0, 0] }, 5, 16);
+        k.rbox(0.15, 0.12, 0.27, white, { p: [0, -0.46, 0.04] }, 0.035);             // the boot
+        k.rbox(0.16, 0.04, 0.29, dark, { p: [0, -0.515, 0.04] }, 0.012);             // the sole
+        for (let i = 0; i < 4; i++) k.box(0.15, 0.012, 0.02, rubber, { p: [0, -0.54, -0.07 + i * 0.07] });
+        k.rbox(0.13, 0.04, 0.06, acc, { p: [0, -0.43, 0.15] }, 0.012);              // toe cap stripe
+        k.rbox(0.03, 0.05, 0.04, dark, { p: [0.07, -0.42, -0.06] }, 0.008);
+      });
     }
     for (const [arm, el, s] of [[armL, elbowL, 1], [armR, elbowR, -1]] as [THREE.Group, THREE.Group, number][]) {
-      part(arm, (k) => { k.sph(0.09, white, {}, 10, 8); k.cyl(0.065, 0.06, 0.3, cloth, { p: [0, -0.15, 0] }, 10); k.box(0.1, 0.06, 0.04, acc, { p: [s * 0.06, -0.08, 0] }); });
-      part(el, (k) => { k.cyl(0.058, 0.05, 0.27, cloth, { p: [0, -0.14, 0] }, 10); k.cyl(0.062, 0.062, 0.06, dark, { p: [0, -0.27, 0] }, 10); k.box(0.07, 0.1, 0.05, white, { p: [0, -0.34, 0] }); });
+      part(arm, (k) => {
+        k.sph(0.095, white, {}, 14, 10);                                               // the shoulder shell
+        k.tor(0.075, 0.012, dark, { p: [0, -0.05, 0], r: [Math.PI / 2, 0, 0] }, 5, 16);
+        k.cyl(0.066, 0.06, 0.24, cloth, { p: [0, -0.15, 0] }, 14);
+        k.cyl(0.068, 0.068, 0.04, acc, { p: [0, -0.1, 0] }, 14);
+        k.rbox(0.03, 0.05, 0.05, acc, { p: [s * 0.07, -0.06, 0] }, 0.01);
+        bellows(k, -0.25, 0.058, 3, 0.018);
+      });
+      part(el, (k) => {
+        k.cyl(0.058, 0.05, 0.25, cloth, { p: [0, -0.13, 0] }, 14);
+        k.tor(0.056, 0.014, steel, { p: [0, -0.26, 0], r: [Math.PI / 2, 0, 0] }, 5, 16); // the wrist ring
+        k.rbox(0.09, 0.05, 0.06, dark, { p: [s * 0.0, -0.12, 0.05] }, 0.012);         // the cuff checklist
+        k.rbox(0.075, 0.1, 0.05, rubber, { p: [0, -0.33, 0] }, 0.02);                 // the glove
+        for (let i = 0; i < 3; i++) k.rbox(0.018, 0.05, 0.022, rubber, { p: [-0.024 + i * 0.024, -0.4, 0.008] }, 0.006);
+        k.rbox(0.02, 0.04, 0.02, rubber, { p: [0.045 * s, -0.32, 0.03] }, 0.006);
+      });
     }
-    // a carbine on the right forearm (shown when defending)
+    // a carbine on the right forearm (shown when defending; hidden parts stay out of the skinned mesh)
     const rifle = G(elbowR, 0, -0.32, 0.05);
-    part(rifle, (k) => { k.box(0.05, 0.08, 0.5, dark, { p: [0, 0, 0.15] }); k.cyl(0.015, 0.015, 0.25, steel, { p: [0, 0.01, 0.5], r: [Math.PI / 2, 0, 0] }, 6); k.box(0.03, 0.12, 0.05, dark, { p: [0, -0.07, 0.02] }); });
+    part(rifle, (k) => {
+      k.rbox(0.05, 0.08, 0.5, dark, { p: [0, 0, 0.15] }, 0.01); k.cyl(0.015, 0.015, 0.25, steel, { p: [0, 0.01, 0.5], r: [Math.PI / 2, 0, 0] }, 8);
+      k.rbox(0.03, 0.12, 0.05, dark, { p: [0, -0.07, 0.02] }, 0.008); k.rbox(0.03, 0.03, 0.12, steel, { p: [0, 0.06, 0.12] }, 0.006); k.rbox(0.035, 0.09, 0.04, acc, { p: [0, -0.06, 0.24] }, 0.008);
+    });
     rifle.visible = false;
     this.rig = { hips, torso, head, legL, legR, kneeL, kneeR, armL, armR, elbowL, elbowR, rifle };
     top.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = true; });
+    rigidSkin(top, { name: 'suit', radius: 1.6 });
     return top;
   }
 

@@ -47,9 +47,22 @@ async function colonySet(c: Ctx): Promise<Exhibit[]> {
   // a bare pod (the hull alone)
   const pod2 = buildPod();
   out.push({ name: 'crash pod (bare)', obj: pod2.root, r: 4.6, h: 7.4, tick: (dt, t) => pod2.update(t, dt, { power: 1 }) });
+  // the stand-in hull (shown until the lowpix pod has loaded, and in the descent)
+  const pod4 = buildPod({ lowpix: false });
+  out.push({ name: 'crash pod (stand-in)', obj: pod4.root, r: 4.6, h: 7.4, tick: (dt, t) => pod4.update(t, dt, { power: 1 }) });
   // one arm reaching, close
   { const p3 = buildPod(); const a = new Arm(c.colony, 'drill', p3.hardpoints[0]); p3.root.userData.reach = a;
     out.push({ name: 'drill arm working', obj: p3.root, r: 5, h: 7, tick: (dt, t) => { p3.update(t, dt, {}); a.target = p3.root.localToWorld(new THREE.Vector3(4.5, 0.2, 3.5)); a.working = true; a.update(dt, dt); } }); }
+  // the teammates' stand-in EVA suits (shown until the crew agent's models have loaded)
+  try {
+    const { Teammate } = await import('../colony/teammates');
+    for (const acc of ['#c8642c', '#2b7a6a']) {
+      const fake = { flag: { value: 1 } } as unknown as { rig: { armR: THREE.Object3D; elbowR: THREE.Object3D; legL: THREE.Object3D; kneeL: THREE.Object3D } };
+      const top = (Teammate.prototype as unknown as { buildSuit(this: unknown, a: string): THREE.Object3D }).buildSuit.call(fake, acc);
+      const g = new THREE.Group(); g.add(top);
+      out.push({ name: 'EVA suit (stand-in) ' + acc, obj: g, r: 0.7, h: 1.9, tick: (_dt, t) => { const r = fake.rig; r.armR.rotation.x = Math.sin(t * 2) * 0.5; r.elbowR.rotation.x = -0.4; r.legL.rotation.x = Math.sin(t * 2) * 0.3; r.kneeL.rotation.x = 0.3; } });
+    }
+  } catch (e) { out.push(errEx('EVA suit', e)); }
   { const { crashDebris } = await import('./debris'); const g = new THREE.Group(); crashDebris(g, 0, 4, 0, 1, () => 0, 7); out.push({ name: 'crash debris (skid)', obj: g, r: 5, h: 0.6 }); }
   for (const k of ['scout', 'carrier', 'repair'] as const) {
     try {
