@@ -1,13 +1,12 @@
 """CYBER LIMBS (the biological limb is cut below where it leaves the body; the runtime hides it from the cut down):
   cy_hydfore / cy_hydhind  Hydraulic Forelegs / Hind Legs.
-     g_cuff    GIRTH on the stump (the LEG tube: z down the limb, 0 the cut, x round it from the front): the clamp
-               band of segments bolted into the bone, the stapled scar above it, a bloodied bandage wrap
-     socket    RIGID (local +y down the limb from the rim at y = 0, radius 0.09 at the rim): the cup the stump sits in
+     (the stump's cuff and socket cup are the shared cy_stump model)
+     body      WRAP: a riveted service tag on the cuff's front
      strut     STRETCH: the boxed leg member (one per segment, cup -> knee -> hock -> fetlock)
      hub       RIGID (axis x): the knee / hock bearing
      barrel, rod  STRETCH: the hydraulic ram across each joint (barrel on the upper member, rod on the lower)
      foot      RIGID: the steel foot, the ground at y = 0, the ankle pin at y = FOOT_Y, +z forward
-  cy_digclaw  Digging Claws: g_cuff and socket at the wrist, housing STRETCH (the powered wrist down to the fetlock),
+  cy_digclaw  Digging Claws: cy_stump at the wrist, body the service tag, housing STRETCH (the powered wrist down to the fetlock),
      claws RIGID (like foot): a palm and three hardened scoop blades raking forward to the ground.
 """
 import math
@@ -41,8 +40,6 @@ def hydraulic(name, hind):
     # the body: the label plate the runtime does not place (a stencilled service tag riveted to the cuff's front)
     b = m.body
     K.plate(b, K.rrect(0.05, 0.06, 0.3, 1), 0.004, at=(0, 0.026, 0.0), zone='cy_steel', rings=1, step=0.04)
-    K.limb_cuff(m, seed=2 if hind else 1)
-    K.socket_cup(m, (1.0, 0.0, 0.0))
     K.strut(m, (1.5, 0.0, 0.0), r=0.05 if hind else 0.045, label='H7' if hind else 'F7')
     K.hub(m, (2.0, 0.0, 0.0), r=0.065 if hind else 0.06)
     K.piston(m, (2.5, 0.0, 0.0), r=0.032 if hind else 0.028)
@@ -54,8 +51,6 @@ def digclaw():
     m = Model('cy_digclaw', density=56, max_atlas=256, ground=False, ao_dist=0.12, notes='digging claws (wrist cuff, cup, powered housing, scoop claws)')
     b = m.body
     K.plate(b, K.rrect(0.05, 0.06, 0.3, 1), 0.004, at=(0, 0.026, 0.0), zone='cy_steel', rings=1, step=0.04)
-    K.limb_cuff(m, seed=3)
-    K.socket_cup(m, (1.0, 0.0, 0.0))
     # the powered wrist: a motor housing down the cannon with its gear hub
     X = 1.5
     h = m.part('housing', pivot=(X, 0, 0))
@@ -67,7 +62,7 @@ def digclaw():
     for i in range(5):
         h.box((0.11, 0.008, 0.02), (X, L * (0.15 + i * 0.1), -0.06), zone='cy_frame')
     h.hose([(X + 0.05, L * 0.1, 0.05), (X + 0.07, L * 0.4, 0.06), (X + 0.05, L * 0.7, 0.05)], 0.012, 'cy_rubber')
-    m.decal('stencil', (X + 0.051, L * 0.4, 0.0), normal=(1, 0, 0), up=(0, 1, 0), size=(0.1, 0.12), text='DC', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
+    m.decal('stencil', (X + 0.051, L * 0.4, 0.0), normal=(1, 0, 0), up=(0, 1, 0), size=(0.14, 0.1), text='DC', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
     m.decal('hazard', (X, L * 0.08, 0.056), normal=(0, 0, 1), size=(0.09, 0.03), zones=['cy_paint'])
     # the claws: a palm on the ankle pin and three scoop blades raking forward and down to the ground
     X = 2.2

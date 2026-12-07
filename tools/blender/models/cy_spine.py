@@ -36,7 +36,7 @@ def build():
         K.gland(s, (sg * 0.085, top + 0.032, -0.06), (sg, 0, 0), r=0.014)
     s.led((0.04, top + 0.097, 0.06), 0.014, 'green', (0, 1, 0))
     s.led((0.04, top + 0.097, 0.03), 0.014, 'amber', (0, 1, 0))
-    m.decal('stencil', (-0.02, top + 0.097, 0.0), normal=(0, 1, 0), up=(0, 0, 1), size=(0.16, 0.09), text='SP07', fg=0x1e232c, worn=0.3, zones=['cy_frame'])
+    m.decal('stencil', (-0.02, top + 0.097, 0.0), normal=(0, 1, 0), up=(0, 0, 1), size=(0.12, 0.09), text='07', fg=0x1e232c, worn=0.3, zones=['cy_frame'])
     m.decal('hazard', (0, top + 0.035, 0.1201), normal=(0, 0, 1), size=(0.16, 0.03), zones=['cy_paint'])
     m.anchor('socket_front', (0, top + 0.036, 0.16), parent='m_box')
     m.anchor('socket_back', (0, top + 0.032, -0.15), parent='m_box')

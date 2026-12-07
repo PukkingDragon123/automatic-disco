@@ -223,7 +223,7 @@ def bolt_ring(p, m, outline, y, every=1, size=0.026, at=(0, 0, 0), inset=0.03):
         x, z = outline[i]
         l = math.hypot(x - cx, z - cz) or 1
         q = (at[0] + x - (x - cx) / l * inset, at[1] + y, at[2] + z - (z - cz) / l * inset)
-        p.bolt(q, (0, 1, 0), size, 'cy_steel', washer=True)
+        p.bolt(q, (0, 1, 0), size, 'cy_steel')
         out.append(q)
     return out
 
@@ -233,18 +233,16 @@ def mount_plate(p, m, w, d, t=0.014, at=(0, 0, 0), bolts=8, zone='cy_frame', sca
     into the bone, a puckered scar ring round it (stapled), strips of bandage across the scar and the plate's edge.
     Returns the plate's outline (x, z) relative to `at` and its top height."""
     o = rrect(w, d, corner, 1)
-    plate(p, o, t, at=at, zone=zone)
-    # a raised lip round the rim (a doubler) and the bolts through it
-    lip = offset(o, -0.012)
-    plate(p, lip, 0.004, y=t, at=at, zone=zone)
+    plate(p, o, t + 0.004, at=at, zone=zone, rings=2, step=0.08)
+    m.rivet_line((at[0] - w * 0.38, at[1] + t + 0.0045, at[2] - d * 0.44), (at[0] + w * 0.38, at[1] + t + 0.0045, at[2] - d * 0.44), step=0.03, **BOLT)
     n = len(o)
     bolt_ring(p, m, o, t + 0.004, every=max(1, n // bolts), size=0.024, at=at, inset=0.028)
     if scar > 0:
         ring = offset(o, scar * 0.75)
-        scar_ring(p, ring, w=scar, at=at, seed=seed)
+        scar_ring(p, ring, w=scar, at=at, seed=seed, step=0.06)
         staples_on(p, ring, every=staples, at=at, w=scar * 1.15)
         # raw, weeping skin right at the plate's edge
-        scar_ring(p, offset(o, scar * 0.12), w=scar * 0.5, h=0.004, at=at, zone='scar_raw', seed=seed + 5)
+        scar_ring(p, offset(o, scar * 0.12), w=scar * 0.5, h=0.004, at=at, zone='scar_raw', seed=seed + 5, step=0.07)
     for i in range(bandages):
         a = (seed * 1.7 + i * (TAU / max(1, bandages)) + 0.6) % TAU
         r0 = min(w, d) * 0.32
@@ -281,22 +279,20 @@ def limb_cuff(m, seed=1, w=0.12, name='g_cuff'):
     """the stump's GIRTH node (z along the limb toward its end, 0 the cut): a clamp band of segments bolted through
     into the bone, a stapled scar ring above it and a bloodied bandage wrap"""
     g = m.part(name)
-    n = 10
+    n = 7
     seg = TAU * GIRTH_R / n
     for i in range(n):
         x = -PI * GIRTH_R + seg * (i + 0.5)
-        plate(g, rrect(seg - 0.02, w, 0.25, 1), 0.022, at=(x, 0.004, 0.0), zone='cy_paint' if i % 5 else 'cy_frame', side='cy_frame', rings=1, step=0.06)
-        g.bolt((x, 0.026, -w * 0.28), (0, 1, 0), 0.02, 'cy_steel')
-        g.bolt((x, 0.026, w * 0.28), (0, 1, 0), 0.02, 'cy_steel')
+        plate(g, rrect(seg - 0.02, w, 0.25, 1), 0.022, at=(x, 0.004, 0.0), zone='cy_paint' if i % 3 else 'cy_frame', side='cy_frame', rings=1, step=0.3)
+        g.bolt((x, 0.026, -w * 0.28 if i % 2 else w * 0.28), (0, 1, 0), 0.022, 'cy_steel')
     # the clamp: a lug pair with its tension bolt on the back of the limb
     for sg in (-1, 1):
         g.box((0.03, 0.05, w * 0.8), (PI * GIRTH_R * 0.97 * sg, 0.03, 0), zone='cy_frame', open=('ny',))
-    girth_strip(g, -w / 2 - 0.022, 0.026, 0.0, 0.008, 'scar')
-    girth_strip(g, -w / 2 - 0.006, 0.012, 0.0, 0.004, 'scar_raw')
-    for i in range(12):
-        x = -PI * GIRTH_R + TAU * GIRTH_R * (i + 0.3) / 12
-        staple(g, (x, 0.008, -w / 2 - 0.022), (0, 0, 1), 0.032)
-    girth_strip(g, -w / 2 - 0.06, 0.045, 0.0, 0.006, 'bandage', x0=-PI * GIRTH_R * 0.85, x1=PI * GIRTH_R * 0.45)
+    girth_strip(g, -w / 2 - 0.02, 0.03, 0.0, 0.008, 'scar', step=0.2)
+    for i in range(6):
+        x = -PI * GIRTH_R + TAU * GIRTH_R * (i + 0.3) / 6
+        staple(g, (x, 0.008, -w / 2 - 0.02), (0, 0, 1), 0.034)
+    girth_strip(g, -w / 2 - 0.06, 0.045, 0.0, 0.006, 'bandage', x0=-PI * GIRTH_R * 0.85, x1=PI * GIRTH_R * 0.45, step=0.2)
     m.decal('band', (0.3, 0.01, -w / 2 - 0.06), normal=(0, 1, 0), up=(0, 0, 1), size=(0.25, 0.04), fg=BLOOD, worn=0.5, seed=seed, zones=['bandage'])
     m.decal('stencil', (0.0, 0.027, 0.0), normal=(0, 1, 0), up=(0, 0, -1), size=(0.2, 0.09), text='07', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
     return g
@@ -305,16 +301,16 @@ def limb_cuff(m, seed=1, w=0.12, name='g_cuff'):
 def socket_cup(m, at, r=0.09, h=0.13, name='socket'):
     """the socket that takes the stump (RIGID, laid apart: local +y down the limb from its rim at y = 0): a pressed
     steel cup with a rolled rim, a flange and the strut's clevis under it"""
-    s = m.part(name, pivot=at)
+    s = m.body if name == 'body' else m.part(name, pivot=at)
     x, y, z = at
     prof = [(r * 1.08, y), (r * 1.12, y + 0.012), (r * 1.06, y + 0.03), (r * 0.98, y + h * 0.6), (r * 0.7, y + h * 0.92), (r * 0.45, y + h)]
-    s.lathe([(q[0], q[1]) for q in prof], at=(x, 0, z), zone='cy_paint', sides=12)
+    s.lathe([(q[0], q[1]) for q in prof], at=(x, 0, z), zone='cy_paint', sides=10)
     s.cyl(r * 0.5, 0.02, (x, y + h + 0.01, z), zone='cy_frame', sides=10)
     for sg in (-1, 1):
         s.box((0.016, 0.07, 0.08), (x + sg * 0.045, y + h + 0.045, z), zone='cy_frame', bevel=0.004)
-    for i in range(6):
-        a = TAU * i / 6
-        s.bolt((x + math.cos(a) * r * 1.0, y + h * 0.35, z + math.sin(a) * r * 1.0), (math.cos(a), 0, math.sin(a)), 0.02, 'cy_steel')
+    for i in range(4):
+        a = TAU * i / 4 + 0.4
+        s.bolt((x + math.cos(a) * r * 1.0, y + h * 0.35, z + math.sin(a) * r * 1.0), (math.cos(a), 0, math.sin(a)), 0.022, 'cy_steel')
     m.decal('hazard', (x, y + 0.02, z + r * 1.12), normal=(0, 0, 1), size=(r * 1.6, 0.024), zones=['cy_paint'])
     return s
 
@@ -327,9 +323,9 @@ def hub(m, at, r=0.06, w=0.13, name='hub'):
     for sg in (-1, 1):
         s.cyl(r * 0.62, 0.016, (x + sg * (w / 2 + 0.008), y, z), (0, 0, PI / 2), 'cy_paint', sides=10)
         s.cyl(r * 0.26, 0.02, (x + sg * (w / 2 + 0.02), y, z), (0, 0, PI / 2), 'cy_steel', sides=6)
-        for i in range(6):
-            a = TAU * i / 6 + 0.3
-            s.bolt((x + sg * (w / 2), y + math.cos(a) * r * 0.8, z + math.sin(a) * r * 0.8), (sg, 0, 0), 0.014, 'cy_steel')
+        for i in range(3):
+            a = TAU * i / 3 + 0.3 * sg
+            s.bolt((x + sg * (w / 2), y + math.cos(a) * r * 0.8, z + math.sin(a) * r * 0.8), (sg, 0, 0), 0.016, 'cy_steel')
     return s
 
 
@@ -348,7 +344,7 @@ def strut(m, at, r=0.045, name='strut', label=None):
     m.rivet_line((x + r * 0.645, y + 0.04, z + r * 0.75), (x + r * 0.645, y + L - 0.04, z + r * 0.75), step=0.07, **BOLT)
     m.rivet_line((x + r * 0.645, y + 0.04, z - r * 0.75), (x + r * 0.645, y + L - 0.04, z - r * 0.75), step=0.07, **BOLT)
     if label:
-        m.decal('stencil', (x + r * 0.645, y + L * 0.5, z), normal=(1, 0, 0), up=(0, 1, 0), size=(r * 1.5, L * 0.6), text=label, fg=0x1e232c, worn=0.35, zones=['cy_frame'])
+        m.decal('stencil', (x + r * 0.645, y + L * 0.5, z), normal=(1, 0, 0), up=(0, 0, 1), size=(L * 0.5, r * 1.9), text=label, fg=0x1e232c, worn=0.35, zones=['cy_frame'])
     return s
 
 

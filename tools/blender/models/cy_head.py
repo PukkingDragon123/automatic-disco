@@ -54,7 +54,7 @@ def visor():
     r.box((0.024, 0.02, 0.024), (0.025, 0.165, -0.005), zone='cy_frame', bevel=0.003)
     r.cyl(0.008, 0.008, (0.025, 0.165, 0.009), (PI / 2, 0, 0), 'cy_lens', sides=6)
     r.led((-0.022, 0.05, 0.03), 0.009, 'red', (0, 1, 0))
-    m.decal('stencil', (0.0, 0.0495, 0.01), normal=(0, 1, 0), up=(0, 0, 1), size=(0.06, 0.05), text='SV2', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
+    m.decal('stencil', (0.0, 0.0495, 0.01), normal=(0, 1, 0), up=(0, 0, 1), size=(0.12, 0.06), text='SV2', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
     m.anchor('port', (EYE_X, 0.02, -0.15), parent='body')
     m.export()
 
@@ -79,7 +79,7 @@ def sensor():
     h.led((0.05, top + 0.122, 0.03), 0.011, 'red', (0, 1, 0))
     h.led((0.03, top + 0.122, 0.03), 0.011, 'green', (0, 1, 0))
     K.gland(h, (0, top + 0.05, -0.05), (0, 0, -1), r=0.014)
-    m.decal('stencil', (0.0751, top + 0.075, 0.01), normal=(1, 0, 0), up=(0, 1, 0), size=(0.11, 0.05), text='SM-4', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
+    m.decal('stencil', (0.0751, top + 0.075, 0.01), normal=(1, 0, 0), up=(0, 1, 0), size=(0.14, 0.07), text='SM4', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
     m.decal('hazard', (-0.0751, top + 0.075, 0.01), normal=(-1, 0, 0), size=(0.11, 0.025), zones=['cy_paint'])
     m.anchor('port', (0, top + 0.05, -0.08), parent='m_head')
     m.export()

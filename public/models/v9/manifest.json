@@ -767,6 +767,542 @@
   "screens": {},
   "notes": "constructor press; part0 = ram (press -y), part1 = flywheel (spin x); work = beast work spot (ground, faces the machine)"
  },
+ "cy_cargo": {
+  "name": "cy_cargo",
+  "file": "models/v9/cy_cargo.glb",
+  "bytes": 66188,
+  "tris": 1862,
+  "atlas": 256,
+  "density": 40,
+  "min": [
+   -1.5708,
+   -0.035,
+   -0.5554
+  ],
+  "max": [
+   3.05,
+   0.505,
+   0.48
+  ],
+  "nodes": {
+   "g_straps": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "post": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rack": {
+    "at": [
+     2.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "load harness and cargo frame"
+ },
+ "cy_collar": {
+  "name": "cy_collar",
+  "file": "models/v9/cy_collar.glb",
+  "bytes": 63048,
+  "tris": 1624,
+  "atlas": 256,
+  "density": 64,
+  "min": [
+   -1.5708,
+   -0.003,
+   -0.0964
+  ],
+  "max": [
+   1.5773,
+   0.2711,
+   0.1944
+  ],
+  "nodes": {
+   "g_band": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "m_module": {
+    "at": [
+     0.0,
+     0.034,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "lead": {
+    "at": [
+     0.0,
+     0.062,
+     0.085
+    ],
+    "parent": "m_module",
+    "kind": "anchor"
+   },
+   "port": {
+    "at": [
+     0.0,
+     0.062,
+     -0.09
+    ],
+    "parent": "m_module",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "neck collar (GIRTH), electrode sites, nape module"
+ },
+ "cy_digclaw": {
+  "name": "cy_digclaw",
+  "file": "models/v9/cy_digclaw.glb",
+  "bytes": 24380,
+  "tris": 510,
+  "atlas": 128,
+  "density": 56,
+  "min": [
+   -0.025,
+   -0.0012,
+   -0.07
+  ],
+  "max": [
+   2.2849,
+   0.475,
+   0.2537
+  ],
+  "nodes": {
+   "housing": {
+    "at": [
+     1.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "claws": {
+    "at": [
+     2.2,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "digging claws (wrist cuff, cup, powered housing, scoop claws)"
+ },
+ "cy_drill": {
+  "name": "cy_drill",
+  "file": "models/v9/cy_drill.glb",
+  "bytes": 70920,
+  "tris": 1672,
+  "atlas": 128,
+  "density": 56,
+  "min": [
+   -0.1684,
+   -0.0523,
+   -0.2169
+  ],
+  "max": [
+   3.8704,
+   0.57,
+   0.2169
+  ],
+  "nodes": {
+   "m_turret": {
+    "at": [
+     0.0,
+     0.018,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "boom": {
+    "at": [
+     1.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fore": {
+    "at": [
+     2.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "hub": {
+    "at": [
+     2.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "barrel": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rod": {
+    "at": [
+     3.2,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "tool": {
+    "at": [
+     3.8,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "shoulder": {
+    "at": [
+     0.0,
+     0.188,
+     0.0
+    ],
+    "parent": "m_turret",
+    "kind": "anchor"
+   },
+   "port": {
+    "at": [
+     0.0,
+     0.068,
+     -0.12
+    ],
+    "parent": "m_turret",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "tool arm: shoulder plate, turret, booms, elbow ram, cuff and cup for a limb, drill"
+ },
+ "cy_gripper": {
+  "name": "cy_gripper",
+  "file": "models/v9/cy_gripper.glb",
+  "bytes": 78196,
+  "tris": 1874,
+  "atlas": 128,
+  "density": 56,
+  "min": [
+   -0.1654,
+   -0.0523,
+   -0.2118
+  ],
+  "max": [
+   3.8688,
+   0.5092,
+   0.2118
+  ],
+  "nodes": {
+   "m_turret": {
+    "at": [
+     0.0,
+     0.018,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "boom": {
+    "at": [
+     1.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fore": {
+    "at": [
+     2.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "hub": {
+    "at": [
+     2.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "barrel": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rod": {
+    "at": [
+     3.2,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "tool": {
+    "at": [
+     3.8,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "shoulder": {
+    "at": [
+     0.0,
+     0.188,
+     0.0
+    ],
+    "parent": "m_turret",
+    "kind": "anchor"
+   },
+   "port": {
+    "at": [
+     0.0,
+     0.068,
+     -0.12
+    ],
+    "parent": "m_turret",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "tool arm: shoulder plate, turret, booms, elbow ram, cuff and cup for a limb, gripper"
+ },
+ "cy_hopper": {
+  "name": "cy_hopper",
+  "file": "models/v9/cy_hopper.glb",
+  "bytes": 61008,
+  "tris": 1723,
+  "atlas": 256,
+  "density": 40,
+  "min": [
+   -1.5708,
+   -0.06,
+   -0.6356
+  ],
+  "max": [
+   3.05,
+   0.505,
+   0.48
+  ],
+  "nodes": {
+   "g_straps": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "post": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "hopper": {
+    "at": [
+     2.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "seed hopper and spray boom"
+ },
+ "cy_hydfore": {
+  "name": "cy_hydfore",
+  "file": "models/v9/cy_hydfore.glb",
+  "bytes": 37160,
+  "tris": 768,
+  "atlas": 128,
+  "density": 56,
+  "min": [
+   -0.025,
+   -0.0571,
+   -0.06
+  ],
+  "max": [
+   3.2732,
+   0.5108,
+   0.097
+  ],
+  "nodes": {
+   "strut": {
+    "at": [
+     1.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "hub": {
+    "at": [
+     2.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "barrel": {
+    "at": [
+     2.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rod": {
+    "at": [
+     2.7,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "foot": {
+    "at": [
+     3.2,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "hydraulic replacement leg (the stump cup, struts, hubs, rams, foot)"
+ },
+ "cy_hydhind": {
+  "name": "cy_hydhind",
+  "file": "models/v9/cy_hydhind.glb",
+  "bytes": 37864,
+  "tris": 782,
+  "atlas": 128,
+  "density": 56,
+  "min": [
+   -0.025,
+   -0.0618,
+   -0.068
+  ],
+  "max": [
+   3.2837,
+   0.5123,
+   0.108
+  ],
+  "nodes": {
+   "strut": {
+    "at": [
+     1.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "hub": {
+    "at": [
+     2.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "barrel": {
+    "at": [
+     2.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rod": {
+    "at": [
+     2.7,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "foot": {
+    "at": [
+     3.2,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "hydraulic replacement leg (the stump cup, struts, hubs, rams, foot)"
+ },
  "cy_plating": {
   "name": "cy_plating",
   "file": "models/v9/cy_plating.glb",
@@ -816,22 +1352,214 @@
   "screens": {},
   "notes": "left-side plates and the spine guard; WRAP nodes"
  },
+ "cy_power": {
+  "name": "cy_power",
+  "file": "models/v9/cy_power.glb",
+  "bytes": 37488,
+  "tris": 988,
+  "atlas": 128,
+  "density": 64,
+  "min": [
+   -0.2005,
+   -0.001,
+   -0.2269
+  ],
+  "max": [
+   0.2005,
+   0.1925,
+   0.2269
+  ],
+  "nodes": {
+   "m_pack": {
+    "at": [
+     0.0,
+     0.018,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "port": {
+    "at": [
+     -0.06,
+     0.068,
+     0.16
+    ],
+    "parent": "m_pack",
+    "kind": "anchor"
+   },
+   "out": {
+    "at": [
+     0.0,
+     0.068,
+     -0.16
+    ],
+    "parent": "m_pack",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "fuel-cell power pack over the hips"
+ },
+ "cy_saw": {
+  "name": "cy_saw",
+  "file": "models/v9/cy_saw.glb",
+  "bytes": 70088,
+  "tris": 1688,
+  "atlas": 128,
+  "density": 56,
+  "min": [
+   -0.1693,
+   -0.0523,
+   -0.225
+  ],
+  "max": [
+   3.865,
+   0.5092,
+   0.225
+  ],
+  "nodes": {
+   "m_turret": {
+    "at": [
+     0.0,
+     0.018,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "boom": {
+    "at": [
+     1.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fore": {
+    "at": [
+     2.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "hub": {
+    "at": [
+     2.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "barrel": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rod": {
+    "at": [
+     3.2,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "tool": {
+    "at": [
+     3.8,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "shoulder": {
+    "at": [
+     0.0,
+     0.188,
+     0.0
+    ],
+    "parent": "m_turret",
+    "kind": "anchor"
+   },
+   "port": {
+    "at": [
+     0.0,
+     0.068,
+     -0.12
+    ],
+    "parent": "m_turret",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "tool arm: shoulder plate, turret, booms, elbow ram, cuff and cup for a limb, saw"
+ },
+ "cy_sensor": {
+  "name": "cy_sensor",
+  "file": "models/v9/cy_sensor.glb",
+  "bytes": 30636,
+  "tris": 732,
+  "atlas": 128,
+  "density": 80,
+  "min": [
+   -0.1108,
+   -0.001,
+   -0.1538
+  ],
+  "max": [
+   0.1097,
+   0.3449,
+   0.1538
+  ],
+  "nodes": {
+   "m_head": {
+    "at": [
+     0.0,
+     0.016,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "port": {
+    "at": [
+     0.0,
+     0.066,
+     -0.08
+    ],
+    "parent": "m_head",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "sensor mast head on the crown"
+ },
  "cy_spine": {
   "name": "cy_spine",
   "file": "models/v9/cy_spine.glb",
-  "bytes": 57228,
-  "tris": 1588,
+  "bytes": 44004,
+  "tris": 1078,
   "atlas": 128,
   "density": 64,
   "min": [
    -0.1808,
    -0.001,
-   -0.2203
+   -0.2175
   ],
   "max": [
    1.415,
    0.5,
-   0.2199
+   0.2184
   ],
   "nodes": {
    "m_box": {
@@ -891,6 +1619,198 @@
   },
   "screens": {},
   "notes": "spine socket, cable clip, conduit span, skin staple"
+ },
+ "cy_stump": {
+  "name": "cy_stump",
+  "file": "models/v9/cy_stump.glb",
+  "bytes": 32088,
+  "tris": 800,
+  "atlas": 256,
+  "density": 56,
+  "min": [
+   -1.5708,
+   0.0,
+   -0.1425
+  ],
+  "max": [
+   1.5708,
+   0.21,
+   0.1008
+  ],
+  "nodes": {
+   "g_cuff": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "stump cuff (GIRTH) and socket cup (body, RIGID)"
+ },
+ "cy_visor": {
+  "name": "cy_visor",
+  "file": "models/v9/cy_visor.glb",
+  "bytes": 49132,
+  "tris": 1236,
+  "atlas": 128,
+  "density": 96,
+  "min": [
+   -0.217,
+   -0.001,
+   -0.1697
+  ],
+  "max": [
+   0.2159,
+   0.175,
+   0.069
+  ],
+  "nodes": {
+   "m_lensR": {
+    "at": [
+     -0.16,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "m_lensL": {
+    "at": [
+     0.16,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "m_range": {
+    "at": [
+     0.0,
+     0.013,
+     0.01
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "port": {
+    "at": [
+     0.16,
+     0.02,
+     -0.15
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "survey visor: brow strap, temple plates, optic cups, rangefinder"
+ },
+ "cy_welder": {
+  "name": "cy_welder",
+  "file": "models/v9/cy_welder.glb",
+  "bytes": 73320,
+  "tris": 1762,
+  "atlas": 128,
+  "density": 56,
+  "min": [
+   -0.198,
+   -0.0523,
+   -0.188
+  ],
+  "max": [
+   3.9046,
+   0.5092,
+   0.1908
+  ],
+  "nodes": {
+   "m_turret": {
+    "at": [
+     0.0,
+     0.018,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "boom": {
+    "at": [
+     1.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fore": {
+    "at": [
+     2.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "hub": {
+    "at": [
+     2.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "barrel": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rod": {
+    "at": [
+     3.2,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "tool": {
+    "at": [
+     3.8,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "shoulder": {
+    "at": [
+     0.0,
+     0.188,
+     0.0
+    ],
+    "parent": "m_turret",
+    "kind": "anchor"
+   },
+   "port": {
+    "at": [
+     0.0,
+     0.068,
+     -0.12
+    ],
+    "parent": "m_turret",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "tool arm: shoulder plate, turret, booms, elbow ram, cuff and cup for a limb, welder"
  },
  "door_port": {
   "name": "door_port",
@@ -1325,6 +2245,122 @@
   "screens": {},
   "notes": ""
  },
+ "implant_chip": {
+  "name": "implant_chip",
+  "file": "models/v9/implant_chip.glb",
+  "bytes": 29664,
+  "tris": 748,
+  "atlas": 64,
+  "density": 96,
+  "min": [
+   -0.1076,
+   -0.001,
+   -0.097
+  ],
+  "max": [
+   0.0836,
+   0.06,
+   0.1317
+  ],
+  "nodes": {
+   "m_chip": {
+    "at": [
+     0.0,
+     0.014,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "port": {
+    "at": [
+     0.0,
+     0.028,
+     -0.07
+    ],
+    "parent": "m_chip",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "N2 Cortex Chip on the back of the skull"
+ },
+ "implant_crown": {
+  "name": "implant_crown",
+  "file": "models/v9/implant_crown.glb",
+  "bytes": 53872,
+  "tris": 1321,
+  "atlas": 256,
+  "density": 96,
+  "min": [
+   -0.7854,
+   -0.001,
+   -0.1858
+  ],
+  "max": [
+   0.7854,
+   0.16,
+   0.035
+  ],
+  "nodes": {
+   "g_band": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "m_core": {
+    "at": [
+     0.0,
+     0.014,
+     -0.1
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "mg_ant0": {
+    "at": [
+     -0.3,
+     0.024,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "mg_ant1": {
+    "at": [
+     0.0,
+     0.024,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "mg_ant2": {
+    "at": [
+     0.3,
+     0.024,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "port": {
+    "at": [
+     0.0,
+     0.034,
+     -0.17
+    ],
+    "parent": "m_core",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "N4 Mind Crown"
+ },
  "implant_fab": {
   "name": "implant_fab",
   "file": "models/v9/implant_fab.glb",
@@ -1427,6 +2463,86 @@
   },
   "screens": {},
   "notes": "implant fab; part0 = lathe chuck (spin x), part1/3/4 = roof fans (spin y), part2 = manipulator (yaw); work = beast work spot (ground, faces the machine)"
+ },
+ "implant_lattice": {
+  "name": "implant_lattice",
+  "file": "models/v9/implant_lattice.glb",
+  "bytes": 32308,
+  "tris": 828,
+  "atlas": 128,
+  "density": 96,
+  "min": [
+   -0.1359,
+   -0.001,
+   -0.1396
+  ],
+  "max": [
+   0.1376,
+   0.0552,
+   0.1591
+  ],
+  "nodes": {
+   "m_hub": {
+    "at": [
+     0.0,
+     0.014,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "port": {
+    "at": [
+     0.0,
+     0.026,
+     -0.05
+    ],
+    "parent": "m_hub",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "N3 Cortex Lattice over the crown"
+ },
+ "implant_tab": {
+  "name": "implant_tab",
+  "file": "models/v9/implant_tab.glb",
+  "bytes": 22444,
+  "tris": 540,
+  "atlas": 64,
+  "density": 128,
+  "min": [
+   -0.0664,
+   -0.001,
+   -0.0762
+  ],
+  "max": [
+   0.0614,
+   0.0368,
+   0.1318
+  ],
+  "nodes": {
+   "m_coil": {
+    "at": [
+     0.0,
+     0.008,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "port": {
+    "at": [
+     0.0,
+     0.012,
+     -0.08
+    ],
+    "parent": "m_coil",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "N1 Neural Tab on the nape"
  },
  "kiln": {
   "name": "kiln",

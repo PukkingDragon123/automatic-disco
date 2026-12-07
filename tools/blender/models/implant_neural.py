@@ -62,7 +62,7 @@ def chip():
     for sg in (-1, 1):
         h.hose([(sg * 0.025, top + 0.012, 0.05), (sg * 0.03, top + 0.01, 0.08), (sg * 0.035, 0.008, 0.11)], 0.005, zone='cable_red')
     K.gland(h, (0, top + 0.014, -0.05), (0, 0, -1), r=0.01)
-    m.decal('stencil', (0.0431, top + 0.015, 0.0), normal=(1, 0, 0), up=(0, 1, 0), size=(0.09, 0.03), text='N2', fg=0x8e9190, worn=0.3, zones=['cy_frame'])
+    m.decal('stencil', (0.0431, top + 0.015, 0.0), normal=(1, 0, 0), up=(0, 1, 0), size=(0.09, 0.05), text='N2', fg=0x8e9190, worn=0.3, zones=['cy_frame'])
     m.anchor('port', (0, top + 0.014, -0.07), parent='m_chip')
     m.export()
 
@@ -114,7 +114,7 @@ def crown():
     c.box((0.06, 0.012, 0.05), (0, top + 0.046, -0.1), zone='cy_lens')
     c.led((0.035, top + 0.042, -0.07), 0.01, 'violet' if False else 'cyan', (0, 1, 0))
     K.gland(c, (0, top + 0.02, -0.148), (0, 0, -1), r=0.011)
-    m.decal('stencil', (0.0501, top + 0.02, -0.1), normal=(1, 0, 0), up=(0, 1, 0), size=(0.08, 0.035), text='N4', fg=0xcea457, worn=0.25, zones=['cy_frame'])
+    m.decal('stencil', (0.0501, top + 0.02, -0.1), normal=(1, 0, 0), up=(0, 1, 0), size=(0.09, 0.05), text='N4', fg=0xcea457, worn=0.25, zones=['cy_frame'])
     m.anchor('port', (0, top + 0.02, -0.17), parent='m_core')
     for k, x in enumerate((-0.3, 0.0, 0.3)):
         a = m.part('mg_ant%d' % k, pivot=(x, 0.024, 0.0))

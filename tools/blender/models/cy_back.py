@@ -61,7 +61,7 @@ def frame(p, m, at, lugs=True):
             for sz in (-1, 1):
                 p.box((0.05, 0.05, 0.05), (x0 + sx * X, y0 - 0.01, z0 + sz * RACK_Z), zone='cy_frame')
     m.rivets([(x0 + sx * X, y0 + 0.041, z0 + sz * Z) for sx in (-1, 1) for sz in (-1, 1)], **K.BOLT)
-    m.decal('stencil', (x0 + X + 0.0201, y0 + 0.02, z0), normal=(1, 0, 0), up=(0, 1, 0), size=(0.4, 0.04), text='07 HAUL', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
+    m.decal('hazard', (x0 + X + 0.0201, y0 + 0.02, z0), normal=(1, 0, 0), up=(0, 1, 0), size=(0.3, 0.04), zones=['cy_paint'])
 
 
 def crate(p, m, at, size, label=None):
@@ -72,7 +72,7 @@ def crate(p, m, at, size, label=None):
         p.box((w + 0.012, 0.03, 0.03), (x, y + h * 0.5, z + sz * (d / 2 - 0.015)), zone='wood_dark')
         p.box((0.03, h + 0.01, 0.03), (x + sz * (w / 2 - 0.012), y + h / 2, z + d / 2 + 0.005), zone='wood_dark')
     if label:
-        m.decal('stencil', (x, y + h * 0.5, z - d / 2 - 0.006), normal=(0, 0, -1), size=(w * 0.8, h * 0.45), text=label, fg=0x2a2418, worn=0.4, zones=['wood'])
+        m.decal('stencil', (x, y + h * 0.5, z - d / 2 - 0.006), normal=(0, 0, -1), size=(w * 0.9, h * 0.6), text=label, fg=0x2a2418, worn=0.4, zones=['wood'])
 
 
 def lash(p, a, b, y, w=0.04):
@@ -96,7 +96,7 @@ def cargo():
     x0, y0, z0 = A
     for i in range(6):
         r.box((RACK_X * 2 - 0.02, 0.012, 0.06), (x0, y0 + 0.045, z0 - 0.38 + i * 0.152), zone='wood_dark', open=('ny',))
-    crate(r, m, (x0 - 0.14, y0 + 0.05, z0 + 0.2), (0.28, 0.24, 0.32), 'ORE')
+    crate(r, m, (x0 - 0.14, y0 + 0.05, z0 + 0.2), (0.3, 0.24, 0.32), 'ORE')
     crate(r, m, (x0 + 0.15, y0 + 0.05, z0 + 0.22), (0.26, 0.2, 0.28))
     # the drum on its side, chocked
     r.lathe([(0.0, -0.22), (0.15, -0.22), (0.16, -0.2), (0.16, -0.06), (0.17, -0.05), (0.17, 0.05), (0.16, 0.06), (0.16, 0.2), (0.15, 0.22), (0.0, 0.22)], at=(x0, y0 + 0.22, z0 - 0.24), rot=(0, 0, PI / 2), zone='cy_paint', sides=12)
@@ -126,7 +126,7 @@ def hopper():
     r.cyl(0.012, 0.6, (x0, y0 + 0.43, z0 - 0.42), (0, 0, PI / 2), 'cy_steel', sides=6)
     r.handle((x0 - 0.1, y0 + 0.44, z0 + 0.38), (x0 + 0.1, y0 + 0.44, z0 + 0.38), normal=(0, 1, 0))
     m.rivet_line((x0 - 0.3, y0 + 0.36, z0 + 0.38), (x0 + 0.3, y0 + 0.36, z0 + 0.38), step=0.06, **K.BOLT)
-    m.decal('stencil', (x0, y0 + 0.24, z0 + 0.335), normal=(0, 0.35, 1), up=(0, 1, 0), size=(0.36, 0.1), text='SEED', fg=0x1e232c, worn=0.35, zones=['cy_paint'])
+    m.decal('stencil', (x0, y0 + 0.24, z0 + 0.335), normal=(0, 0.35, 1), up=(0, 1, 0), size=(0.44, 0.14), text='SEED', fg=0x1e232c, worn=0.35, zones=['cy_paint'])
     # the pump on the side and its hose to the boom
     r.cyl(0.05, 0.12, (x0 + 0.34, y0 + 0.12, z0 - 0.2), (PI / 2, 0, 0), 'cy_frame', sides=8)
     r.hose([(x0 + 0.34, y0 + 0.12, z0 - 0.26), (x0 + 0.3, y0 + 0.08, z0 - 0.5), (x0 + 0.2, y0 + 0.02, z0 - 0.6)], 0.014, 'cy_rubber')
@@ -161,7 +161,7 @@ def power():
     K.gland(p, (0.152, top + 0.04, 0.05), (1, 0, 0), r=0.013)
     K.gland(p, (-0.152, top + 0.04, 0.05), (-1, 0, 0), r=0.013)
     m.decal('gauge', (0.06, top + 0.07, 0.1251), normal=(0, 0, 1), size=(0.05, 0.05), needle=0.9)
-    m.decal('stencil', (0.1511, top + 0.07, -0.05), normal=(1, 0, 0), up=(0, 1, 0), size=(0.14, 0.06), text='FC-90', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
+    m.decal('stencil', (0.1511, top + 0.07, -0.05), normal=(1, 0, 0), up=(0, 1, 0), size=(0.2, 0.1), text='FC9', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
     m.decal('hazard', (-0.1511, top + 0.03, 0.0), normal=(-1, 0, 0), size=(0.2, 0.03), zones=['cy_paint'])
     m.decal('warn', (0.0, top + 0.07, -0.1211), normal=(0, 0, -1), size=(0.06, 0.06))
     m.anchor('port', (-0.06, top + 0.05, 0.16), parent='m_pack')

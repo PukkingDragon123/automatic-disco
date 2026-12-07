@@ -24,7 +24,7 @@ def build():
         x = -PI * R + seg * (i + 0.5)
         if abs(x) < seg * 0.9:
             continue    # the module's saddle sits there
-        K.plate(g, K.rrect(seg - 0.014, 0.12, 0.25, 1), 0.024, at=(x, 0.006, 0.0), zone='cy_frame' if i % 2 else 'cy_paint', side='cy_frame', rings=1, step=0.07)
+        K.plate(g, K.rrect(seg - 0.014, 0.12, 0.25, 1), 0.024, at=(x, 0.006, 0.0), zone='cy_frame' if i % 2 else 'cy_paint', side='cy_frame', rings=1, step=0.3)
         g.cyl(0.008, 0.13, (x + seg / 2, 0.022, 0.0), (PI / 2, 0, 0), 'cy_steel', sides=5)
         if i in (3, 10):
             g.bolt((x, 0.03, 0.0), (0, 1, 0), 0.028, 'cy_steel', washer=True)
@@ -35,8 +35,8 @@ def build():
     g.cyl(0.012, 0.14, (PI * R * 0.9, 0.05, 0.0), (0, 0, PI / 2), 'cy_steel', sides=6)
     # gauze under both edges, the scar where the collar chafes
     for z, w in ((-0.075, 0.04), (0.075, 0.04)):
-        K.girth_strip(g, z, w, 0.0, 0.005, 'bandage', step=0.12)
-    K.girth_strip(g, 0.1, 0.022, 0.0, 0.007, 'scar', step=0.12)
+        K.girth_strip(g, z, w, 0.0, 0.005, 'bandage', step=0.2)
+    K.girth_strip(g, 0.1, 0.022, 0.0, 0.007, 'scar', step=0.2)
     for i in range(10):
         x = -PI * R + TAU * R * (i + 0.5) / 10
         K.staple(g, (x, 0.006, 0.1), (0, 0, 1), 0.03)
@@ -69,7 +69,7 @@ def build():
     md.cyl(0.011, 0.012, (0.065, top + 0.085, -0.03), zone='cy_rubber', sides=6)
     K.gland(md, (0, top + 0.028, 0.062), (0, 0, 1), r=0.014)
     K.gland(md, (0, top + 0.028, -0.062), (0, 0, -1), r=0.016)
-    m.decal('stencil', (0.0805, top + 0.032, 0.0), normal=(1, 0, 0), up=(0, 1, 0), size=(0.11, 0.05), text='NC-7', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
+    m.decal('stencil', (0.0805, top + 0.032, 0.0), normal=(1, 0, 0), up=(0, 1, 0), size=(0.15, 0.06), text='NC7', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
     m.decal('hazard', (-0.0805, top + 0.032, 0.0), normal=(-1, 0, 0), size=(0.1, 0.025), zones=['cy_paint'])
     m.anchor('lead', (0, top + 0.028, 0.085), parent='m_module')
     m.anchor('port', (0, top + 0.028, -0.09), parent='m_module')
