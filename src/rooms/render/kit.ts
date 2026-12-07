@@ -4,7 +4,7 @@
 // construction: footings, studs, plates, lapped boards with nails, rafters, battens); art-structures' Blender wall
 // kits replace them by calling registerShellKit(mat, kit) (a kit may write a .glb mesh's triangles with GeoBuf.mesh).
 import * as THREE from 'three';
-import { GeoBuf, type FaceOpts } from './geo';
+import { GeoBuf, type FaceOpts, type TriSoup } from './geo';
 import type { Plan, Piece, RoofSpec, OpeningKind } from '../shell';
 import type { Seg, Rect } from '../grid';
 import type { ShellMatId } from '../materials';
@@ -19,11 +19,15 @@ export interface KitMat {
 }
 
 export interface Sub { piece: number; k: number; key: string; ranges: { key: string; a: number; b: number }[]; slide: number; seed: number }
+/** a door leaf: its own meshes on a hinge (it swings), shown once its piece is laid. `M` is the hinge frame in room
+ *  space (the leaf turns about its local y), the soups are in that frame */
+export interface Leaf { piece: number; M: THREE.Matrix4; soups: { key: string; tri: TriSoup }[]; /** the side it opens to (+1 inward) */ swing: number }
 
 /** what a kit writes into: one GeoBuf per material slot, members grouped into sub-pieces */
 export class Build {
   bufs = new Map<string, GeoBuf>();
   subs: Sub[] = [];
+  leaves: Leaf[] = [];
   private cur: Sub | null = null;
   private marks = new Map<string, number>();
   constructor(readonly mats: Record<string, KitMat>) {}
@@ -146,6 +150,8 @@ export interface ShellKit {
   mats: Record<string, KitMat>;
   /** stakes and string while the site is only staked out (piece -1) */
   site(b: Build, c: KitCtx): void;
+  /** the scaffold round the walls while the frame, cladding and roof go up (piece -2) */
+  scaffold?(b: Build, c: KitCtx): void;
   footing(b: Build, c: KitCtx, p: Piece, s: Seg): void;
   frame(b: Build, c: KitCtx, p: Piece, s: Seg): void;
   clad(b: Build, c: KitCtx, p: Piece, s: Seg): void;

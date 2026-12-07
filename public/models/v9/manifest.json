@@ -256,7 +256,7 @@
  "bio_sequencer": {
   "name": "bio_sequencer",
   "file": "models/v9/bio_sequencer.glb",
-  "bytes": 232204,
+  "bytes": 233160,
   "tris": 6307,
   "atlas": 256,
   "density": 32,
@@ -282,9 +282,18 @@
    },
    "part1": {
     "at": [
-     0.615,
+     0.465,
      1.21,
-     -0.33
+     -0.32
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "part2": {
+    "at": [
+     0.765,
+     1.21,
+     -0.32
     ],
     "parent": "body",
     "kind": "part"
@@ -327,7 +336,7 @@
    }
   },
   "screens": {},
-  "notes": "sequencer; part0 = vial carousel (spin y), part1 = tape spools (spin z)"
+  "notes": "sequencer; part0 = vial carousel (spin y), part1, part2 = tape spools (spin z)"
  },
  "bio_splice_rig": {
   "name": "bio_splice_rig",
@@ -758,6 +767,117 @@
   "screens": {},
   "notes": "constructor press; part0 = ram (press -y), part1 = flywheel (spin x); work = beast work spot (ground, faces the machine)"
  },
+ "door_port": {
+  "name": "door_port",
+  "file": "models/v9/door_port.glb",
+  "bytes": 13396,
+  "tris": 196,
+  "atlas": 128,
+  "density": 32,
+  "min": [
+   0.07,
+   0.138,
+   -0.162
+  ],
+  "max": [
+   0.93,
+   1.03,
+   0.148
+  ],
+  "nodes": {
+   "flaps": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "body=collar"
+ },
+ "door_steel": {
+  "name": "door_steel",
+  "file": "models/v9/door_steel.glb",
+  "bytes": 23788,
+  "tris": 398,
+  "atlas": 128,
+  "density": 32,
+  "min": [
+   0.0936,
+   0.15,
+   -0.065
+  ],
+  "max": [
+   0.9,
+   2.2,
+   0.15
+  ],
+  "nodes": {
+   "leaf": {
+    "at": [
+     0.104,
+     0.16,
+     0.05
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "lining": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "body=frame"
+ },
+ "door_wood": {
+  "name": "door_wood",
+  "file": "models/v9/door_wood.glb",
+  "bytes": 35852,
+  "tris": 625,
+  "atlas": 256,
+  "density": 32,
+  "min": [
+   0.03,
+   0.14,
+   -0.07
+  ],
+  "max": [
+   0.942,
+   2.2,
+   0.13
+  ],
+  "nodes": {
+   "leaf": {
+    "at": [
+     0.104,
+     0.16,
+     0.036
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "lining": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "body=frame"
+ },
  "feed_mixer": {
   "name": "feed_mixer",
   "file": "models/v9/feed_mixer.glb",
@@ -1030,6 +1150,55 @@
   },
   "screens": {},
   "notes": "foundry; part0 = ladle (rock x), part1 = blower pulley (spin x), part2 = hoist trolley (slide x); work = beast work spot (ground, faces the machine)"
+ },
+ "grave_teo": {
+  "name": "grave_teo",
+  "file": "models/v9/grave_teo.glb",
+  "bytes": 31024,
+  "tris": 720,
+  "atlas": 256,
+  "density": 64,
+  "min": [
+   -0.6336,
+   -0.1209,
+   -0.5653
+  ],
+  "max": [
+   0.644,
+   1.0209,
+   1.2099
+  ],
+  "nodes": {
+   "marker": {
+    "at": [
+     0.0,
+     0.0,
+     -0.42
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cross": {
+    "at": [
+     0.0,
+     0.0,
+     -0.2
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "lamp": {
+    "at": [
+     0.05,
+     0.08,
+     0.95
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": ""
  },
  "implant_fab": {
   "name": "implant_fab",
@@ -1998,6 +2167,3215 @@
   },
   "screens": {},
   "notes": "sawbench; part0 = blade (spin x), part1 = carriage (slide z), part2 = motor pulley (spin x); work = beast work spot (ground, faces the machine)"
+ },
+ "scaffold_bay": {
+  "name": "scaffold_bay",
+  "file": "models/v9/scaffold_bay.glb",
+  "bytes": 142492,
+  "tris": 3038,
+  "atlas": 256,
+  "density": 32,
+  "min": [
+   -0.11,
+   0.0,
+   -1.55
+  ],
+  "max": [
+   2.0,
+   3.5,
+   11.55
+  ],
+  "nodes": {
+   "bay2__1": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "bay2__2": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "bay2__3": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "bay1__0": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "bay1__1": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "bay1__2": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "bay1__3": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "bay_end__0": {
+    "at": [
+     0.0,
+     0.0,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "body=bay2"
+ },
+ "scaffold_pallet": {
+  "name": "scaffold_pallet",
+  "file": "models/v9/scaffold_pallet.glb",
+  "bytes": 21100,
+  "tris": 386,
+  "atlas": 128,
+  "density": 32,
+  "min": [
+   -0.61,
+   -0.0966,
+   -0.4
+  ],
+  "max": [
+   0.7495,
+   1.0178,
+   0.6927
+  ],
+  "nodes": {
+   "stake": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "body=pallet"
+ },
+ "shell_brick": {
+  "name": "shell_brick",
+  "file": "models/v9/shell_brick.glb",
+  "bytes": 111248,
+  "tris": 974,
+  "atlas": 512,
+  "density": 32,
+  "min": [
+   -0.0,
+   -0.45,
+   -0.18
+  ],
+  "max": [
+   16.0,
+   4.5,
+   13.0001
+  ],
+  "nodes": {
+   "ft__1": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__0": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__1": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "vex__0": {
+    "at": [
+     6.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "vex__1": {
+    "at": [
+     6.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "vex__2": {
+    "at": [
+     6.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "vex__3": {
+    "at": [
+     6.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__0": {
+    "at": [
+     9.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__1": {
+    "at": [
+     9.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__2": {
+    "at": [
+     9.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__3": {
+    "at": [
+     9.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__4": {
+    "at": [
+     9.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__0": {
+    "at": [
+     12.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__1": {
+    "at": [
+     12.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__2": {
+    "at": [
+     12.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__3": {
+    "at": [
+     12.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__4": {
+    "at": [
+     12.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__0": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__1": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__2": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__0": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__1": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__2": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__3": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__4": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__5": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__0": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__1": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__0": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__1": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__2": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__3": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__4": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__5": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__0": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__1": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__0": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__1": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__2": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__3": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__4": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__5": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__0": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__1": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_frame__0": {
+    "at": [
+     3.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_deck__0": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_deck__1": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_deck__2": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_deck__3": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_deck__4": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_deck__5": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_eave__0": {
+    "at": [
+     9.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_eave__1": {
+    "at": [
+     9.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_ridge__0": {
+    "at": [
+     12.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_barge__0": {
+    "at": [
+     15.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "body=ft"
+ },
+ "shell_concrete": {
+  "name": "shell_concrete",
+  "file": "models/v9/shell_concrete.glb",
+  "bytes": 172344,
+  "tris": 3360,
+  "atlas": 512,
+  "density": 32,
+  "min": [
+   -0.15,
+   -0.45,
+   -0.18
+  ],
+  "max": [
+   16.0,
+   3.0,
+   13.0
+  ],
+  "nodes": {
+   "ft__1": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__0": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__1": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__2": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__0": {
+    "at": [
+     6.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__1": {
+    "at": [
+     6.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__2": {
+    "at": [
+     6.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__0": {
+    "at": [
+     9.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__1": {
+    "at": [
+     9.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__2": {
+    "at": [
+     9.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__0": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__1": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__2": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__3": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__0": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__1": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__2": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__3": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__0": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__1": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__2": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__3": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__0": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__1": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__2": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__3": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__0": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__1": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__2": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__3": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__0": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__1": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__2": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__3": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "slab__0": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "slab__1": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "parapet__0": {
+    "at": [
+     3.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "parapet__1": {
+    "at": [
+     3.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "scupper__0": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "body=ft"
+ },
+ "shell_floor": {
+  "name": "shell_floor",
+  "file": "models/v9/shell_floor.glb",
+  "bytes": 20336,
+  "tris": 130,
+  "atlas": 256,
+  "density": 32,
+  "min": [
+   0.0,
+   1.52,
+   0.0
+  ],
+  "max": [
+   13.0,
+   1.66,
+   1.0
+  ],
+  "nodes": {
+   "fl_plank__1": {
+    "at": [
+     0.0,
+     1.5,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fl_plank__2": {
+    "at": [
+     0.0,
+     1.5,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fl_brick__0": {
+    "at": [
+     3.0,
+     1.5,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fl_brick__1": {
+    "at": [
+     3.0,
+     1.5,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fl_sheet__0": {
+    "at": [
+     6.0,
+     1.5,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fl_sheet__1": {
+    "at": [
+     6.0,
+     1.5,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fl_concrete__0": {
+    "at": [
+     9.0,
+     1.5,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fl_steel__0": {
+    "at": [
+     12.0,
+     1.5,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fl_steel__1": {
+    "at": [
+     12.0,
+     1.5,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "body=fl_plank"
+ },
+ "shell_plank": {
+  "name": "shell_plank",
+  "file": "models/v9/shell_plank.glb",
+  "bytes": 223160,
+  "tris": 1930,
+  "atlas": 512,
+  "density": 32,
+  "min": [
+   0.0,
+   -0.45,
+   -0.072
+  ],
+  "max": [
+   30.036,
+   4.5904,
+   13.0
+  ],
+  "nodes": {
+   "pier__0": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "pier__1": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "st0__0": {
+    "at": [
+     6.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "vex__0": {
+    "at": [
+     9.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cave__0": {
+    "at": [
+     12.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__0": {
+    "at": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__1": {
+    "at": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__2": {
+    "at": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__3": {
+    "at": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "frb__0": {
+    "at": [
+     18.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "frb__1": {
+    "at": [
+     18.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "frb__2": {
+    "at": [
+     18.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "frb__3": {
+    "at": [
+     18.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "frb__4": {
+    "at": [
+     18.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__0": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__1": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__2": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__3": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__4": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__5": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__6": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__7": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__8": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__9": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__10": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__11": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__12": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__13": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__14": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__15": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__16": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__0": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__1": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__2": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__3": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__4": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__5": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__6": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__7": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__8": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__9": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__10": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__11": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__12": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__13": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__14": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__15": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__16": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cvex__0": {
+    "at": [
+     27.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cvex__1": {
+    "at": [
+     27.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "ccave__0": {
+    "at": [
+     30.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__0": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__1": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__2": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__3": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__4": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__0": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__1": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__2": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__3": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__4": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__5": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__0": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__1": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__2": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__3": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__4": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__5": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__0": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__1": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__2": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__3": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__4": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__5": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__6": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__7": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__8": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__9": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__10": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__11": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__12": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__13": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__14": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__15": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__16": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__17": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__18": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__0": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__1": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__2": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__3": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__4": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__0": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__1": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__2": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__3": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__4": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__5": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__6": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__7": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__8": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__9": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__10": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__11": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__12": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__13": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__14": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__15": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__16": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__17": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__18": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__0": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__1": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__2": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__3": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__4": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__5": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__6": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__7": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__8": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__9": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_frame__0": {
+    "at": [
+     3.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_deck__0": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_deck__1": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_deck__2": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_deck__3": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_deck__4": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_eave__0": {
+    "at": [
+     9.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_eave__1": {
+    "at": [
+     9.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_ridge__0": {
+    "at": [
+     12.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_barge__0": {
+    "at": [
+     15.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "body=ft"
+ },
+ "shell_sheet": {
+  "name": "shell_sheet",
+  "file": "models/v9/shell_sheet.glb",
+  "bytes": 283784,
+  "tris": 8626,
+  "atlas": 512,
+  "density": 32,
+  "min": [
+   0.0,
+   -0.45,
+   -0.11
+  ],
+  "max": [
+   27.07,
+   4.5,
+   13.0
+  ],
+  "nodes": {
+   "pier__0": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "st0__0": {
+    "at": [
+     6.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "vex__0": {
+    "at": [
+     9.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cave__0": {
+    "at": [
+     12.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__0": {
+    "at": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__1": {
+    "at": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__2": {
+    "at": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__3": {
+    "at": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__0": {
+    "at": [
+     18.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__1": {
+    "at": [
+     18.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__0": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__1": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cvex__0": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "ccave__0": {
+    "at": [
+     27.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__0": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__1": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__2": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__3": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__4": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__0": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__1": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__2": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__0": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__1": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__2": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__3": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__4": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__0": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__1": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__2": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__0": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__1": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__2": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__3": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__4": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__0": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__1": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__2": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__0": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_frame__0": {
+    "at": [
+     3.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_frame__1": {
+    "at": [
+     3.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_deck__0": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_eave__0": {
+    "at": [
+     9.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_eave__1": {
+    "at": [
+     9.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_ridge__0": {
+    "at": [
+     12.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_barge__0": {
+    "at": [
+     15.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "body=ft"
+ },
+ "shell_steel": {
+  "name": "shell_steel",
+  "file": "models/v9/shell_steel.glb",
+  "bytes": 167520,
+  "tris": 2353,
+  "atlas": 512,
+  "density": 32,
+  "min": [
+   -0.006,
+   -0.45,
+   -0.12
+  ],
+  "max": [
+   27.1,
+   4.5,
+   13.0
+  ],
+  "nodes": {
+   "pier__0": {
+    "at": [
+     3.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "st0__0": {
+    "at": [
+     6.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "vex__0": {
+    "at": [
+     9.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cave__0": {
+    "at": [
+     12.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__0": {
+    "at": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__1": {
+    "at": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__2": {
+    "at": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr__3": {
+    "at": [
+     15.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__0": {
+    "at": [
+     18.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__1": {
+    "at": [
+     18.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_a__2": {
+    "at": [
+     18.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__0": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__1": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_b__2": {
+    "at": [
+     21.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cvex__0": {
+    "at": [
+     24.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "ccave__0": {
+    "at": [
+     27.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__0": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__1": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__2": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__3": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_door__4": {
+    "at": [
+     0.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__0": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__1": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_door__2": {
+    "at": [
+     3.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__0": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__1": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__2": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__3": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_window__4": {
+    "at": [
+     6.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__0": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__1": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_window__2": {
+    "at": [
+     9.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__0": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__1": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__2": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__3": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fr_port__4": {
+    "at": [
+     12.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__0": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__1": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cl_port__2": {
+    "at": [
+     15.0,
+     0.0,
+     6.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gable__0": {
+    "at": [
+     0.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_frame__0": {
+    "at": [
+     3.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_frame__1": {
+    "at": [
+     3.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_deck__0": {
+    "at": [
+     6.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_eave__0": {
+    "at": [
+     9.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_eave__1": {
+    "at": [
+     9.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_ridge__0": {
+    "at": [
+     12.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rf_barge__0": {
+    "at": [
+     15.0,
+     1.5,
+     12.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "body=ft"
  },
  "smelter": {
   "name": "smelter",
@@ -3035,6 +6413,48 @@
   "nodes": {},
   "screens": {},
   "notes": "vertical water tank on legs, ladder, sight tube"
+ },
+ "window_steel": {
+  "name": "window_steel",
+  "file": "models/v9/window_steel.glb",
+  "bytes": 16820,
+  "tris": 280,
+  "atlas": 128,
+  "density": 32,
+  "min": [
+   0.153,
+   1.003,
+   0.0
+  ],
+  "max": [
+   0.847,
+   1.997,
+   0.1109
+  ],
+  "nodes": {},
+  "screens": {},
+  "notes": "body=frame"
+ },
+ "window_wood": {
+  "name": "window_wood",
+  "file": "models/v9/window_wood.glb",
+  "bytes": 12616,
+  "tris": 172,
+  "atlas": 128,
+  "density": 32,
+  "min": [
+   0.153,
+   0.9958,
+   -0.0322
+  ],
+  "max": [
+   0.847,
+   1.997,
+   0.0922
+  ],
+  "nodes": {},
+  "screens": {},
+  "notes": "body=frame"
  },
  "wreck_avionics": {
   "name": "wreck_avionics",

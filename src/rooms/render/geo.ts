@@ -104,6 +104,33 @@ export class GeoBuf {
     this.poly(pts.map(([x, z]) => [x * r2, y, z * r2] as V3).reverse(), [0, 1, 0], (p) => [p[0] / ru, p[2] / rv], c, m);
   }
 
+  /**
+   * A .glb member's triangles (a TriSoup in its module's frame) through `m`, tinted, optionally clipped to the
+   * half-spaces n.p <= d given in the module's frame ([nx, ny, nz, d]): roof tiles stop at the eave and the ridge,
+   * gable panels at the roof line. A mirroring `m` keeps the faces facing out.
+   */
+  tris(src: TriSoup, m: THREE.Matrix4, tint: number | V3 = 1, clip?: number[][]) {
+    const c = tintOf(tint), e = m.elements;
+    _m3.getNormalMatrix(m);
+    const ne = _m3.elements, flip = m.determinant() < 0;
+    const P = src.pos, N = src.nor, U = src.uv, nt = P.length / 9;
+    const out = (x: number, y: number, z: number, nx: number, ny: number, nz: number, u: number, v: number) => {
+      this.pos.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+      const a = ne[0] * nx + ne[3] * ny + ne[6] * nz, b = ne[1] * nx + ne[4] * ny + ne[7] * nz, d = ne[2] * nx + ne[5] * ny + ne[8] * nz, l = Math.hypot(a, b, d) || 1;
+      this.nor.push(a / l, b / l, d / l); this.uv.push(u, v); this.col.push(c[0], c[1], c[2]);
+    };
+    for (let t = 0; t < nt; t++) {
+      let poly: number[][] = [];
+      for (let k = 0; k < 3; k++) { const i = t * 3 + k; poly.push([P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2], U[i * 2], U[i * 2 + 1]]); }
+      if (clip) for (const pl of clip) { poly = clipPoly(poly, pl); if (poly.length < 3) break; }
+      if (poly.length < 3) continue;
+      for (let k = 1; k < poly.length - 1; k++) {
+        const tri = flip ? [poly[0], poly[k + 1], poly[k]] : [poly[0], poly[k], poly[k + 1]];
+        for (const q of tri) out(q[0], q[1], q[2], q[3], q[4], q[5], q[6], q[7]);
+      }
+    }
+  }
+
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
@@ -112,6 +139,23 @@ export class GeoBuf {
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
     return g;
   }
+}
+
+/** a .glb member's triangles, unindexed, in its module's frame (src/rooms/render/glbKit.ts) */
+export interface TriSoup { pos: Float32Array; nor: Float32Array; uv: Float32Array }
+
+/** Sutherland-Hodgman against one half-space n.p <= d; vertices are [x, y, z, nx, ny, nz, u, v] */
+function clipPoly(poly: number[][], pl: number[]): number[][] {
+  const [a, b, c, d] = pl, s = poly.map((q) => a * q[0] + b * q[1] + c * q[2] - d);
+  if (s.every((x) => x <= 0)) return poly;
+  if (s.every((x) => x > 0)) return [];
+  const out: number[][] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const j = (i + 1) % poly.length, p = poly[i], q = poly[j], sp = s[i], sq = s[j];
+    if (sp <= 0) out.push(p);
+    if ((sp <= 0) !== (sq <= 0)) { const t = sp / (sp - sq); out.push(p.map((v, k) => v + (q[k] - v) * t)); }
+  }
+  return out;
 }
 
 function tintOf(t: number | V3 | undefined): V3 { return t === undefined ? [1, 1, 1] : typeof t === 'number' ? [t, t, t] : t; }
