@@ -28,7 +28,20 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
   let spot: Outline | null = null, room: Room | null = null;
   const run: { a: [number, number]; b: [number, number] } = { a: [0, 0], b: [0, 0] };
   const yAt = (x: number, z: number) => g.region.heightAt(x, z);
-  const scr = (x: number, z: number, y = yAt(x, z)) => { const [sx, sy] = g.screenOf(x, y, z); return [Math.round(sx), Math.round(sy)] as const; };
+  const scr0 = (x: number, z: number, y = yAt(x, z)) => { const [sx, sy] = g.screenOf(x, y, z); return [Math.round(sx), Math.round(sy)] as const; };
+  /** the screen point whose ground pick (the build tool's own, g.groundAt) lands on x, z; with y given, that height */
+  const scr = (x: number, z: number, y?: number) => {
+    if (y !== undefined) return scr0(x, z, y);
+    let tx = x, tz = z;
+    for (let i = 0; i < 5; i++) {
+      const [sx, sy] = scr0(tx, tz), p = g.groundAt(sx, sy);
+      if (!p) break;
+      const ex = x - p.x, ez = z - p.z;
+      if (Math.hypot(ex, ez) < 0.04) break;
+      tx += ex; tz += ez;
+    }
+    return scr0(tx, tz);
+  };
   const ptr = (type: string, x: number, z: number, y?: number) => {
     const [cx, cy] = scr(x, z, y);
     const e = new PointerEvent(type, { clientX: cx, clientY: cy, button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerType: 'mouse', bubbles: true, cancelable: true, isPrimary: true, pointerId: 1 });
@@ -42,6 +55,8 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
     const p0 = g.groundAt(innerWidth / 2, innerHeight / 2), p1 = g.groundAt(innerWidth / 2, innerHeight * fy);
     if (p0 && p1) g.cam.lookAt(x + (p0.x - p1.x), z + (p0.z - p1.z), true);
   };
+  /** Teo's lines for the unlocks the QA steps through stay off the shots */
+  const quiet = () => (g as unknown as { subs?: { clear?(): void } }).subs?.clear?.();
   const stock = () => {
     for (const [id, n] of [['plank', 400], ['iron_rod', 20], ['glass', 20], ['iron_plate', 60], ['gravel', 60], ['brick', 80]] as const) f.put(id, n);
   };
@@ -55,6 +70,8 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       P?.step('landing'); P?.step('plates', 10);
       // the stage shots set the deliveries themselves; the drones are let loose later (room2)
       R.supply.paused = true;
+      // build mode's swoop in and out complete at once (a frame takes ~1 s under software GL)
+      (window as unknown as { __bpHold?: number }).__bpHold = 5;
       const p = g.colony?.pod ?? { x: g.player.x, z: g.player.z };
       const px = Math.floor(p.x), pz = Math.floor(p.z);
       // a spiral out from the pod: the first flat, clear 4 x 3 m with a clear strip for a belt run below it
@@ -83,6 +100,7 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       return { spot: spot.rects[0], pod: [px, pz], path: !!P, room: P?.has('room'), door: P?.has('opening:door') };
     },
     dragStart() {
+      quiet();
       const o = spot!.rects[0];
       frame(o.x + o.w / 2, o.z + o.d / 2, 0.3);
       b.choose('room');
@@ -119,6 +137,7 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       return { stage: r.shell.stageName(), delivered: r.shell.deliveredFrac(), built: r.shell.builtFrac() };
     },
     look(dist = 17, turn = 0.55) {
+      quiet();
       if (b.active) b.close();
       const r = room!, bb = boundsOf(r.outline), door = r.shell.plan.segs.find((s) => r.openings.some((o) => o.kind === 'door' && o.seg === s.key));
       g.cam.lookAt(bb.cx, bb.cz, true);
@@ -127,6 +146,7 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       return { door: door?.key, yaw: g.cam.yawGoal };
     },
     ghost() {
+      quiet();
       if (!b.active) b.open(null, 'select');
       const r = room!, bb = boundsOf(r.outline);
       frame(bb.cx + 1.5, bb.cz, 0.3);
@@ -137,6 +157,7 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       return { why: b.why, ghosts: b.ghosts.map((q) => [q.kind, q.ok, q.why]) };
     },
     pen() {
+      quiet();
       const r = room!, bb = boundsOf(r.outline);
       // a trough set in the middle (as its site finishes), then nothing in hand and the pointer on the floor
       const t = f.place('trough', Math.floor(bb.cx) - 1, Math.floor(bb.cz) - 1, 0, true);
@@ -149,9 +170,10 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       b.hoverAt(...scr(x, z, r.y), true);
       return { trough: !!t, contents: r.contents.length, text: r.classify().text };
     },
-    cut(on = true) { R.cutaway(room!.id, on); return R.cutK(room!.id); },
+    cut(on = true) { quiet(); R.cutaway(room!.id, on); return R.cutK(room!.id); },
     /** the DOOR tool over the wall metre across from the door: the door's ghost on it */
     doorGhost() {
+      quiet();
       const r = room!, door = r.openings.find((q) => q.kind === 'door');
       const segs = r.shell.plan.segs, d = segs.find((q) => q.key === door?.seg);
       const s = segs.filter((q) => !q.corner0 && !q.corner1 && (!d || q.nx * d.nx + q.nz * d.nz < 0.5)).sort((a, c) => Math.abs(a.along - a.sideLen / 2) - Math.abs(c.along - c.sideLen / 2))[0] ?? segs[1];

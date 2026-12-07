@@ -121,12 +121,21 @@ export class RoomUI {
       B.append(hk);
       el.style.minHeight = ''; el.style.minHeight = Math.ceil(el.offsetHeight / 24) * 24 + 'px';
     }
-    // beside the outline's east edge, kept clear of the panels
+    // beside the outline (right, else left, below, above), kept clear of the panels and never over the walls being drawn
     const bb = boundsOf(o!), y = R!.groundY(o!);
-    const [sx, sy] = this.f.g.screenOf(bb.x1, y + 0.5, bb.cz);
-    const r = el.getBoundingClientRect();
-    const [cx, cy] = this.clear(Math.min(innerWidth - r.width - 8, sx + 36), Math.max(8, sy - r.height / 2), r.width, r.height);
-    el.style.left = Math.round(cx / 2) * 2 + 'px'; el.style.top = Math.round(cy / 2) * 2 + 'px';
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [px, pz] of [[bb.x0, bb.z0], [bb.x1, bb.z0], [bb.x0, bb.z1], [bb.x1, bb.z1]]) for (const h of [0, 3]) {
+      const [sx, sy] = this.f.g.screenOf(px, y + h, pz);
+      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+    }
+    const r = el.getBoundingClientRect(), w = r.width, h = r.height, my = (y0 + y1) / 2, mx = (x0 + x1) / 2;
+    let at: [number, number] | null = null;
+    for (const [tx, ty] of [[x1 + 28, my - h / 2], [x0 - 28 - w, my - h / 2], [mx - w / 2, y1 + 24], [mx - w / 2, y0 - 24 - h]]) {
+      const c = this.clear(Math.max(8, Math.min(innerWidth - w - 8, tx)), Math.max(8, Math.min(innerHeight - h - 8, ty)), w, h);
+      at ??= c;
+      if (!(c[0] < x1 && c[0] + w > x0 && c[1] < y1 && c[1] + h > y0) && c[1] + h <= innerHeight - 4) { at = c; break; }
+    }
+    el.style.left = Math.round(at![0] / 2) * 2 + 'px'; el.style.top = Math.round(at![1] / 2) * 2 + 'px';
   }
   /** the selected room's plate */
   private roomPlate(on: boolean) {
