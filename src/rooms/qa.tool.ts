@@ -50,19 +50,23 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
   };
   /** put a ground point at a fraction of the screen's height (the build catalogue covers the lower half) */
   const frame = (x: number, z: number, fy = 0.3) => {
-    // the zoom snaps too (eased, it moved the ground under a held pointer between the frames)
-    g.cam.dist = g.cam.distGoal;
-    g.cam.lookAt(x, z, true);
-    g.cam.update(0, input);
+    // the zoom and the focus height snap too (eased, they moved the ground under a held pointer between the frames:
+    // a snapped lookAt leaves the focus at y 0 and lets it climb to the ground)
+    const snap = (sx: number, sz: number) => { g.cam.lookAt(sx, sz, true); g.cam.target.y = g.cam.ground(sx, sz); g.cam.update(0, input); };
+    g.cam.dist = g.cam.distGoal; g.cam.yaw = g.cam.yawGoal;
+    snap(x, z);
     const p0 = g.groundAt(innerWidth / 2, innerHeight / 2), p1 = g.groundAt(innerWidth / 2, innerHeight * fy);
-    if (p0 && p1) g.cam.lookAt(x + (p0.x - p1.x), z + (p0.z - p1.z), true);
+    if (p0 && p1) snap(x + (p0.x - p1.x), z + (p0.z - p1.z));
   };
   /** Teo's lines for the unlocks the QA steps through stay off the shots */
   const quiet = () => (g as unknown as { subs?: { clear?(): void } }).subs?.clear?.();
+  /** n frames of the game loop (build mode's close restores the camera on its next update) */
+  const frames = (n: number) => new Promise<void>((res) => { const k = () => (n-- <= 0 ? res() : requestAnimationFrame(k)); k(); });
   const stock = () => {
     for (const [id, n] of [['plank', 400], ['iron_rod', 20], ['glass', 20], ['iron_plate', 60], ['gravel', 60], ['brick', 80]] as const) f.put(id, n);
   };
   const api = {
+    quiet,
     setup() {
       stock();
       // where a player stands at 0:04: landed, ten plates made by hand (the ROOM tool and the door are open)
@@ -140,11 +144,11 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       R.supply.lay(r, 1e4, 'beast');
       return { stage: r.shell.stageName(), delivered: r.shell.deliveredFrac(), built: r.shell.builtFrac() };
     },
-    look(dist = 17, turn = 0.55) {
+    async look(dist = 17, turn = 0.55) {
       quiet();
-      if (b.active) b.close();
+      if (b.active) { b.close(); await frames(3); }
       const r = room!, bb = boundsOf(r.outline), door = r.shell.plan.segs.find((s) => r.openings.some((o) => o.kind === 'door' && o.seg === s.key));
-      g.cam.lookAt(bb.cx, bb.cz, true);
+      g.cam.lookAt(bb.cx, bb.cz, true); g.cam.target.y = g.cam.ground(bb.cx, bb.cz);
       g.cam.yawGoal = (door ? Math.atan2(door.nx, door.nz) : 0) + turn; g.cam.yaw = g.cam.yawGoal;
       g.cam.distGoal = dist; g.cam.dist = dist;
       return { door: door?.key, yaw: g.cam.yawGoal };

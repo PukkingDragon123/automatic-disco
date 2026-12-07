@@ -64,6 +64,11 @@ export class RoomTool {
     const p = (this.b.g as unknown as { path?: { has(f: string): boolean } }).path;
     return p ? p.has('room:merge') : this.ciTier() >= 2;
   }
+  /** the readout of an outline in a material, with the door that pick() fits (its bill counted) */
+  quote(o: Outline, mat: ShellMatId) {
+    const R = this.R, seg = R?.openingOk('door') ? this.doorSeg(o) : null;
+    return readout(o, mat, { ciTier: this.ciTier(), rooms: R?.set, openings: seg ? [{ kind: 'door', seg: seg.key }] : [] });
+  }
   /** the shell materials on offer (unlocked), in table order */
   mats(): ShellMatId[] { const R = this.R; return SHELL_MAT_IDS.filter((m) => !R || R.matOk(m)); }
 
@@ -116,7 +121,7 @@ export class RoomTool {
     const R = this.R, o = this.live ?? this.pending;
     if (!R || !o) { this.info = null; if (!this.live) this.why = this.why ?? null; return; }
     if (!R.matOk(this.mat)) this.mat = this.mats()[0] ?? 'plank';
-    const r = readout(o, this.mat, { ciTier: this.ciTier(), rooms: R.set });
+    const r = this.quote(o, this.mat);
     const site = r.why ? null : R.siteWhy(o);
     this.info = { ...r, site };
     this.why = r.why ?? site;
@@ -133,7 +138,7 @@ export class RoomTool {
         return;
       }
       if (!this.live) return;
-      const rd = readout(this.live, this.mat, { ciTier: this.ciTier(), rooms: R.set });
+      const rd = this.quote(this.live, this.mat);
       if (rd.why) { play('deny', 1, 0.45); toast(rd.why, 'warn', 1600); return; }
       this.pending = this.live; this.live = null;
       play('paper', 1.2, 0.35);
@@ -159,7 +164,7 @@ export class RoomTool {
   pick(mat: ShellMatId) {
     const R = this.R, o = this.pending; if (!R || !o) return null;
     if (!R.matOk(mat)) { play('deny', 1, 0.45); toast(R.matWhy(mat) ?? 'Locked', 'warn', 1500); return null; }
-    const rd = readout(o, mat, { ciTier: this.ciTier(), rooms: R.set });
+    const rd = this.quote(o, mat);
     const why = rd.why ?? R.siteWhy(o);
     if (why) { play('deny', 1, 0.45); toast(why, 'warn', 1800); return null; }
     const seg = R.openingOk('door') ? this.doorSeg(o) : null;

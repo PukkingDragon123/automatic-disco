@@ -12,7 +12,6 @@ import type { Factory } from '../../factory/factory';
 import type { Build } from '../../factory/build';
 import type { RoomTool } from './roomtool';
 import { roomsOf } from '../../rooms/system';
-import { readout } from '../../rooms/index';
 import { boundsOf, segments, type Outline } from '../../rooms/grid';
 import { STAGE_LABEL, OPENINGS, type OpeningKind } from '../../rooms/shell';
 import { SHELL_MATS, SHELL_MAT_IDS } from '../../rooms/materials';
@@ -105,7 +104,7 @@ export class RoomUI {
         B.append(section('WALLS', `${mats.length} unlocked`));
         const keys = document.createElement('div'); keys.className = 'bp-rmats';
         for (const m of mats) {
-          const q = readout(o!, m), item = SHELL_MATS[m].item, need = Math.ceil(q.cost[item] ?? 0);
+          const q = T.quote(o!, m), item = SHELL_MATS[m].item, need = Math.ceil(q.cost[item] ?? 0);
           const k = pkey(`${SHELL_MATS[m].name.toUpperCase()} ${need}`, () => { if (T.pick(m)) this.rpKey = ''; }, { w: 150, h: 36, tone: m === T.mat ? 'cream' : 'gun', lamp: 'green', sound: 'switch' });
           k.dataset.mat = m;
           k.addEventListener('pointerenter', () => { if (T.mat !== m) { T.mat = m; T.refresh(); this.rpKey = ''; } });
