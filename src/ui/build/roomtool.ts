@@ -240,6 +240,8 @@ export class RoomTool {
     if (this.tool !== 'room' && (this.pending || this.live)) { this.pending = null; this.live = null; this.info = null; }
     // the ghost goes with the tool (and with build mode)
     const t = this.tool;
+    // a door put back (another card, Esc): its wall mark goes too (refresh only runs on a hover)
+    if (!this.b.active || !t || t === 'room') this.opening = null;
     if (!this.b.active || !t || (t === 'room' && !this.live && !this.pending) || (t !== 'room' && !this.opening)) this.ghostV?.hide();
     else this.ghostV?.update();
   }

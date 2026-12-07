@@ -344,15 +344,23 @@ export class BuildMode {
       // heights in steps, so the housing render is reused
       el.style.minHeight = ''; el.style.minHeight = Math.ceil(el.offsetHeight / 24) * 24 + 'px';
     }
-    // over the ghost's highest point, kept on screen
-    const def = FDEFS[gh.kind], w = footW(def, gh.r), dd = footD(def, gh.r), y = this.f.levelFor(gh.cx, gh.cz, w, dd);
-    const [sx, sy] = this.f.g.screenOf(gh.cx + w / 2, y + def.h + 0.4, gh.cz);
-    const r = el.getBoundingClientRect();
-    const above = sy - r.height - 24 > 8;
-    const [cx, cy] = this.clear(Math.min(innerWidth - r.width - 8, sx + (above ? -r.width / 2 : 40)), above ? sy - r.height - 24 : sy + 30, r.width, r.height);
-    el.style.left = Math.round(cx / 2) * 2 + 'px';
-    el.style.top = Math.round(cy / 2) * 2 + 'px';
+    // beside the ghost, never over it: above it, else below, right or left (the side it had last, while that still
+    // clears the ghost), each moved off the panels; a card pushed down under the view switch used to cover the ghost
+    const def = FDEFS[gh.kind], w = footW(def, gh.r), dd = footD(def, gh.r), y = this.f.levelFor(gh.cx, gh.cz, w, dd), G = this.f.g;
+    let L = Infinity, T = Infinity, Rt = -Infinity, Bt = -Infinity;
+    for (const [x, z] of [[gh.cx, gh.cz], [gh.cx + w, gh.cz], [gh.cx, gh.cz + dd], [gh.cx + w, gh.cz + dd]]) for (const yy of [y, y + def.h + 0.4]) {
+      const [px, py] = G.screenOf(x, yy, z); L = Math.min(L, px); Rt = Math.max(Rt, px); T = Math.min(T, py); Bt = Math.max(Bt, py);
+    }
+    const r = el.getBoundingClientRect(), mx = (L + Rt) / 2, my = (T + Bt) / 2;
+    const at: [number, number][] = [[mx - r.width / 2, T - r.height - 16], [mx - r.width / 2, Bt + 16], [Rt + 24, my - r.height / 2], [L - 24 - r.width, my - r.height / 2]];
+    const fits = ([x, y]: [number, number]) => x >= 8 && y >= 8 && x + r.width <= innerWidth - 8 && y + r.height <= innerHeight - 8 && (x > Rt + 4 || x + r.width < L - 4 || y > Bt + 4 || y + r.height < T - 4);
+    const tryAt = (i: number) => { const [x, y] = at[i]; return this.clear(Math.min(innerWidth - r.width - 8, x), y, r.width, r.height); };
+    let pick = tryAt(this.costSide);
+    if (!fits(pick)) for (let i = 0; i < at.length; i++) { const p = tryAt(i); if (fits(p)) { pick = p; this.costSide = i; break; } }
+    el.style.left = Math.round(pick[0] / 2) * 2 + 'px';
+    el.style.top = Math.round(pick[1] / 2) * 2 + 'px';
   }
+  private costSide = 0;
 
   // ------------------------------------------------------------------ the selection's action icons
   private selectionActs(t: Target | null) {

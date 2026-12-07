@@ -11,6 +11,7 @@
 //   doorGhost()        the DOOR tool over another wall metre: the door's ghost on it
 //   evalDelivery()     nothing completes without delivered units; a belt run places 0 tiles at once
 //   evalDemolish()     a finished room taken down leaves 75% of what was laid on the ground
+//   runShot()          a belt run dragged and left standing: its ghost tiles, for a screenshot
 import * as THREE from 'three';
 import type { Engine } from '../app/engine';
 import type { Input } from '../app/input';
@@ -285,6 +286,33 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       }
       b.open(null, 'select');
       return out;
+    },
+    /** a belt run dragged with the BUILD tool and left standing: 7 ghost tiles on screen, no belt */
+    async runShot() {
+      quiet();
+      if (!b.active) { b.open(null, 'select'); await frames(3); }
+      b.choose('belt1'); foldCat(true);
+      const bb = boundsOf(room!.outline);
+      let strip: [number, number] | null = null;
+      for (let rr = 5; rr < 28 && !strip; rr++) for (let k = 0; k < 24 && !strip; k++) {
+        const x = Math.round(bb.cx + Math.cos((k / 24) * Math.PI * 2) * rr) - 3, z = Math.round(bb.cz + Math.sin((k / 24) * Math.PI * 2) * rr);
+        let ok = true;
+        for (let i = -1; i < 8 && ok; i++) if (f.why('belt1', x + i, z, 0, true) || R.set.at(x + i + 0.5, z + 0.5)) ok = false;
+        if (ok) strip = [x, z];
+      }
+      if (!strip) return 'no strip';
+      const [ax, az] = strip, cx = ax + 6;
+      g.cam.distGoal = 15;
+      frame(ax + 3.5, az + 0.5, 0.5);
+      ptr('pointermove', ax + 0.5, az + 0.5); b.hoverAt(...scr(ax + 0.5, az + 0.5), true);
+      ptr('pointerdown', ax + 0.5, az + 0.5);
+      ptr('pointermove', ax + 2.5, az + 0.5);
+      ptr('pointermove', cx + 0.5, az + 0.5); b.hoverAt(...scr(cx + 0.5, az + 0.5), true);
+      ptr('pointerup', cx + 0.5, az + 0.5);
+      await frames(3);
+      const on = (q: { kind: string; cx: number; cz: number }) => q.kind === 'belt1' && q.cz === az && q.cx >= ax && q.cx <= cx;
+      const tiles = f.sites.list.filter(on);
+      return { strip, ghostTiles: tiles.length, stages: [...new Set(tiles.map((s) => s.stage))], beltsAtOnce: f.buildings.filter(on).length };
     },
     /** a second room staked near the first, the drones let loose on it */
     room2() {
