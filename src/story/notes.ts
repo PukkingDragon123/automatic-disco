@@ -33,7 +33,8 @@ export class Notes {
   constructor() {
     if (!document.getElementById('tn9-css')) { const s = document.createElement('style'); s.id = 'tn9-css'; s.textContent = CSS; document.head.append(s); }
   }
-  show(c: NoteCard) { this.q.push(c); if (!this.busy) this.next(); }
+  /** a big card (a reveal: the rogue meter) goes before the small ones waiting */
+  show(c: NoteCard) { if (c.big) this.q.unshift(c); else this.q.push(c); if (!this.busy) this.next(); }
   /** the picture: an item's icon ('i:<item>') or the PATH's pixel icon */
   private pic(c: NoteCard): HTMLElement {
     if (c.pic.startsWith('i:') && ITEMS[c.pic.slice(2)]) { const im = new Image(); im.src = itemIcon(c.pic.slice(2), 64); return im; }
