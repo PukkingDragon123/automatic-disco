@@ -6,6 +6,7 @@
 //   Trough       fodder, hauled in (wants up to 24); the pen's beasts eat from it
 //   Straw Bed    one beast sleeps in it (2 min fills rest)
 //   Nest         a Breeding Pen's nest: the mother gives birth in it
+//   Shearing Post a Wool beast with a grown fleece is clipped on it (4 s), the wool into its sack ('work', 'head', 'out')
 //   Cage Trap    6 planks + 2 rods, baited with 2 fodder: a medium or smaller wild beast that comes for the bait is
 //                shut in; the pod's drone leads it to a pen (robot/lead.ts)
 //   Sampler      takes a tissue sample from a beast (10 s, -10 mood) or 3 from a carcass
@@ -72,6 +73,19 @@ const MODELS: Record<string, (m: MG) => void> = {
     for (let i = 0; i < 9; i++) m.box([-0.8 + i * 0.2, 1.38, -0.45], [0.03, 0.025, 0.95], L.RUST, { rx: 0.32, sharp: true });
     m.box([0, 1.28, -0.86], [1.7, 0.06, 0.06], L.WOOD);
     m.cyl([0.62, 0.15, 0.62], 0.16, 0.08, L.STEEL, { n: 12, open: true }); m.cyl([0.62, 0.13, 0.62], 0.14, 0.02, L.PANE, { n: 12 });
+  },
+  // the shearing stand (until art-bio's .glb arrives): a plank platform, two posts and a rail along x, a neck bail at
+  // the +x end, a wool sack hung on a hook at the -x end
+  shearing_post: (m) => {
+    plankBox(m, [0, 0.08, 0], [1.9, 0.16, 1.3]);
+    for (let i = -3; i <= 3; i++) m.box([i * 0.26, 0.17, 0], [0.22, 0.02, 1.26], L.WOOD);
+    for (const z of [-0.55, 0.55]) { m.box([0.85, 0.75, z], [0.1, 1.3, 0.1], L.WOOD); m.box([-0.85, 0.55, z], [0.1, 0.9, 0.1], L.WOOD); plankBox(m, [0, 0.85, z], [1.8, 0.1, 0.06]); }
+    // the bail: two steel uprights and a crossbar the neck rests in
+    for (const z of [-0.14, 0.14]) m.box([0.92, 1.1, z], [0.05, 0.9, 0.05], L.STEEL, { sharp: true });
+    m.box([0.92, 1.42, 0], [0.06, 0.06, 0.5], L.RUST, { sharp: true }); m.box([0.92, 0.95, 0], [0.06, 0.08, 0.5], L.GUN, { sharp: true });
+    // the sack on its hook
+    m.box([-0.92, 1.25, 0], [0.05, 0.3, 0.05], L.STEEL, { sharp: true });
+    m.bbox([-0.92, 0.85, 0], [0.42, 0.6, 0.4], L.CREAM, { b: 0.08 });
   },
   // the cage: a plank sill frame, steel rod bars on all sides, a drop door in runners with its trip line, a bait
   // dish inside, a carrying handle on top
@@ -197,7 +211,7 @@ GLB_NODE_POSE.cage_trap = (b, node) => {
   return _door.makeTranslation(0, -DOOR_DROP * down, 0);
 };
 
-export const BIO_KINDS = ['trough', 'straw_bed', 'nest', 'cage_trap', 'sampler', 'sequencer', 'splice_rig', 'implant_table'] as const;
+export const BIO_KINDS = ['trough', 'straw_bed', 'nest', 'cage_trap', 'shearing_post', 'sampler', 'sequencer', 'splice_rig', 'implant_table'] as const;
 export type BioKind = (typeof BIO_KINDS)[number];
 type Hooks = NonNullable<FDef['hooks']>;
 interface Spec { name: string; w: number; d: number; h: number; cost: Record<string, number>; desc: string; skill: string; input?: FDef['input']; buf?: number; power?: number; solid?: boolean; model?: string; hp?: number }
@@ -210,6 +224,8 @@ const SPEC = (): Record<BioKind, Spec> => ({
     desc: 'A straw nest under a tin hood. With a trough and two beds it makes a Breeding Pen: two tame adults there breed.' },
   cage_trap: { name: 'Cage Trap', w: 2, d: 2, h: 1.5, cost: { plank: 6, [ROD()]: 2 }, skill: 'cage_trap', input: 'all', buf: 2, solid: false,
     desc: 'Bait it with 2 fodder. A wild beast of medium size or smaller that comes for the bait is shut in; the pod\'s drone leads it to a pen.' },
+  shearing_post: { name: 'Shearing Post', w: 2, d: 2, h: 2.1, cost: { plank: 4, [ROD()]: 1 }, skill: 'pen', solid: false,
+    desc: 'A shearing stand with a neck bail. A Wool beast whose fleece has grown walks up, stands in the bail and is clipped (4 s); the wool goes into the sack. Without one it sheds where it stands.' },
   sampler: { name: 'Sampler', w: 1, d: 1, h: 0.9, cost: { iron_plate: 2, glass: 2, [ROD()]: 1 }, skill: 'sampler', power: 1,
     desc: 'Takes a tissue sample from a beast (10 s, it is upset by it) or three from a carcass. The Research Desk and the Sequencer use them.' },
   sequencer: { name: 'Sequencer', w: 2, d: 1, h: 1.5, cost: { iron_plate: 6, copper_wire: 6, glass: 4 }, skill: 'sampler', power: 3,
@@ -226,7 +242,7 @@ export function registerBioFurniture(hooks: (k: BioKind) => Hooks) {
   const S = SPEC();
   for (const k of BIO_KINDS) {
     const s = S[k], h = hooks(k), have = FDEFS[k];
-    const tags = k === 'straw_bed' ? (['bed'] as const) : k === 'cage_trap' ? null : ([k] as const);
+    const tags = k === 'straw_bed' ? (['bed'] as const) : k === 'cage_trap' || k === 'shearing_post' ? null : ([k] as const);
     if (tags) registerContent(k, [...tags] as never);
     if (have && k !== 'trough') { have.hooks = { ...have.hooks, ...h, model: have.hooks?.model ?? (MODELS[k] ? MODELS[k] : undefined) }; continue; }
     const cost = Object.fromEntries(Object.entries(s.cost).filter(([id]) => ITEMS[id]));

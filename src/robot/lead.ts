@@ -4,6 +4,8 @@
 // beast that stops is waited for). In the pen the line is unclipped and the drone flies home. A fouled room (a
 // Dungbull's episode, beasts/rogue.ts) is cleaned the same way: once the episode is over a drone hovers over the
 // room and hoses it down (8 s), and its machines are back to full speed.
+// The drone flies with a fodder sack on its hook and the lead pole on its line (art-bio's props, models/props9.ts:
+// the noose anchor on the collar, the sack by its 'grab').
 // Queue: lead.lead(beastId) (beasts/ranch.ts asks on every catch), lead.clean(roomId). No drone free, or no drone at
 // all: the beast walks itself to the pen after a wait, and the room is cleaned by hand after a longer one (the loop
 // never stalls on the drones).
@@ -15,6 +17,7 @@ import type { Room } from '../rooms/rooms';
 import { boundsOf } from '../rooms/grid';
 import { sfx } from '../audio/audio';
 import { toast } from '../ui/kit';
+import { placeProp, propAnchor, preloadProps } from '../models/props9';
 
 type Task =
   | { k: 'lead'; id: number; phase: 'fly' | 'clip' | 'walk'; t: number; drone: Drone | null; room: number | null; warned?: boolean }
@@ -26,11 +29,17 @@ export class Lead {
   tasks: Task[] = [];
   private rope: THREE.Line;
   private ropePts = new Float32Array(13 * 3);
+  /** art-bio's props (models/props9.ts): the lead pole whose noose goes over the beast's neck, hung from the winch
+   *  line by its grip, and a fodder sack on the hook (the lure it follows home) */
+  private pole: THREE.Group | null; private sack: THREE.Group | null;
   constructor(readonly g: Game, readonly ranch: Ranch) {
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(this.ropePts, 3));
     this.rope = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0x6a5232 }));
     this.rope.frustumCulled = false; this.rope.visible = false; this.rope.name = 'lead-rope';
     g.world.scene.add(this.rope);
+    void preloadProps(['lead_pole', 'fodder_sack']);
+    this.pole = placeProp(g.world.scene, 'lead_pole'); this.sack = placeProp(g.world.scene, 'fodder_sack');
+    for (const p of [this.pole, this.sack]) if (p) p.visible = false;
   }
   lead(id: number) { if (!this.tasks.some((t) => t.k === 'lead' && t.id === id)) this.tasks.push({ k: 'lead', id, phase: 'fly', t: 0, drone: null, room: null }); }
   clean(room: number) { if (!this.tasks.some((t) => t.k === 'clean' && t.room === room)) this.tasks.push({ k: 'clean', room, phase: 'wait', t: 0, drone: null }); }
@@ -43,12 +52,12 @@ export class Lead {
   private release(d: Drone | null) { if (d && !d.steering) d.order = { k: 'return' }; }
   update(dt: number) {
     if (dt <= 0) { this.drawRope(null); return; }
-    let roped: { d: Drone; rt: Rt } | null = null;
+    let roped: { d: Drone; rt: Rt; walk: boolean } | null = null;
     for (const t of [...this.tasks]) {
       t.t += dt;
       const done = t.k === 'lead' ? this.stepLead(t, dt) : this.stepClean(t, dt);
       if (done) { this.release(t.drone); this.tasks.splice(this.tasks.indexOf(t), 1); continue; }
-      if (t.k === 'lead' && t.phase === 'walk' && t.drone) { const rt = this.ranch.rtOf(t.id); if (rt) roped = { d: t.drone, rt }; }
+      if (t.k === 'lead' && t.drone) { const rt = this.ranch.rtOf(t.id); if (rt) roped = { d: t.drone, rt, walk: t.phase === 'walk' }; }
     }
     this.drawRope(roped);
   }
@@ -126,11 +135,26 @@ export class Lead {
     if (t.t > HOSE_S) { d.working = false; R.unfoul(t.room); sfx('done', 1, 0.6); return true; }
     return false;
   }
-  /** the winch line from the hook to the collar, sagging */
-  private drawRope(r: { d: Drone; rt: Rt } | null) {
-    if (!r || !r.rt.c) { this.rope.visible = false; return; }
+  /** the fodder sack on the hook (flying out, clipping and walking home); on the walk the winch line runs from the hook
+   *  to the lead pole's grip and the pole's noose sits on the collar */
+  private drawRope(r: { d: Drone; rt: Rt; walk: boolean } | null) {
+    if (!r || !r.rt.c) { this.rope.visible = false; if (this.pole) this.pole.visible = false; if (this.sack) this.sack.visible = false; return; }
     const c = r.rt.c, d = r.d, a = new THREE.Vector3(d.x, d.y - 0.45, d.z);
-    const b = new THREE.Vector3(c.x + Math.sin(c.yaw) * c.radius * 0.7, c.y + c.size * 0.5, c.z + Math.cos(c.yaw) * c.radius * 0.7);
+    if (this.sack) {
+      const gr = propAnchor('fodder_sack', 'grab') ?? [0, 0.6, 0];
+      this.sack.position.set(a.x - gr[0], a.y - 0.08 - gr[1], a.z - gr[2]); const k = performance.now() / 1000; this.sack.rotation.set(Math.sin(k * 1.3) * 0.08, 0.5, Math.cos(k * 1.1) * 0.08); this.sack.visible = true;
+    }
+    if (!r.walk) { this.rope.visible = false; if (this.pole) this.pole.visible = false; return; }
+    const collar = new THREE.Vector3(c.x + Math.sin(c.yaw) * c.radius * 0.7, c.y + c.size * 0.5, c.z + Math.cos(c.yaw) * c.radius * 0.7);
+    // the pole: its noose on the collar, its grip back toward the hook (the pole's own length along the line)
+    let b = collar;
+    if (this.pole) {
+      const no = propAnchor('lead_pole', 'noose') ?? [0, -0.23, 2.45], L = Math.hypot(no[1], no[2]);
+      const u = a.clone().sub(collar), far = u.length(); u.normalize();
+      const grip = far > L + 0.3 ? collar.clone().addScaledVector(u, L) : a.clone();
+      this.pole.position.copy(grip); this.pole.lookAt(collar); this.pole.visible = true;
+      b = grip;
+    }
     const n = 13, len = a.distanceTo(b);
     for (let i = 0; i < n; i++) {
       const k = i / (n - 1), sag = Math.sin(k * Math.PI) * Math.min(0.8, len * 0.12);

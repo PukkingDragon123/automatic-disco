@@ -53,6 +53,7 @@ import {
 import { archetypeOf } from './archetypes';
 import { wildGenome } from './genome';
 import { FODDER, SAMPLE, REAGENT, VIAL, itemOr, trapDoor } from './furniture';
+import { glbAnchor } from '../factory/glbMachines';
 import { RogueRuns } from './rogue';
 import { penCourtship } from '../life/courtship/pen';
 import { FaunaCatch, faunaVial, geneLabel, type FaunaTag } from './specimens';
@@ -75,6 +76,8 @@ export interface Rt {
   op: Op | null;
   /** a sampling in progress */
   sampler: FBuilding | null;
+  /** a Wool beast's fleece is grown: the Shearing Post it walks to, and its seconds in the bail */
+  shear?: FBuilding | null; shearT?: number;
 }
 interface Op { table: FBuilding; part: string; kind: 'install' | 'remove'; phase: 'walk' | 'table' | 'rest'; t: number; dur: number }
 /** a tissue sample: which species, and (from a living beast) the alleles it shows, slot by slot; a bird's or a bug's
@@ -411,9 +414,47 @@ export class Ranch {
         return;
       }
       default:
-        // producers and the crusher work where they live: the yard wander
+        // a grown fleece is clipped at the Shearing Post; producers and the crusher otherwise work where they live
+        if (j === 'wool' && rt.shear) { this.shearing(rt, dt); return; }
         this.idle(rt, dt);
     }
+  }
+  /** the Shearing Post its fleece is clipped on: one in its room, else the nearest within 30 m, not in use */
+  private shearPost(rt: Rt): FBuilding | null {
+    const f = this.f, c = rt.c; if (!f || !c) return null;
+    const home = this.roomOf(rt), busy = new Set([...this.rt.values()].filter((q) => q !== rt && q.shear).map((q) => q.shear));
+    let best: FBuilding | null = null, bd = 30;
+    for (const p of f.buildings) {
+      if (p.dead || p.kind !== 'shearing_post' || busy.has(p)) continue;
+      const d = Math.hypot(p.x - c.x, p.z - c.z) - (home?.contains(p.x, p.z) ? 100 : 0);
+      if (d < bd) { bd = d; best = p; }
+    }
+    return best;
+  }
+  /** walk onto the stand (its 'work' anchor, along x), neck in the bail ('head'), 4 s of clipping; the wool into the
+   *  sack ('out') */
+  private shearing(rt: Rt, dt: number) {
+    const c = rt.c!, p = rt.shear!, f = this.f;
+    if (!f || p.dead) { rt.shear = null; return; }
+    const w = glbAnchor(p, 'work') ?? { x: p.x, y: p.y, z: p.z };
+    // walking up (the seconds count down): a stand it cannot reach in a minute is given up, the fleece shed in place
+    if (!this.walk(c, w.x, w.z, 0.45)) { rt.shearT = Math.min(0, rt.shearT ?? 0) - dt; if (rt.shearT > -60) return; }
+    else if ((rt.shearT ?? 0) < 0) rt.shearT = 0;
+    if ((rt.shearT ?? 0) < 0) { this.clip(rt, c.x, c.z); return; }
+    c.x += (w.x - c.x) * Math.min(1, dt * 4); c.z += (w.z - c.z) * Math.min(1, dt * 4); c.mind = 'idle'; c.order = null;
+    const h = glbAnchor(p, 'head'); if (h) this.face(c, h.x, h.z);
+    rt.shearT = (rt.shearT ?? 0) + dt;
+    if (this.r.chance(dt * 5)) this.g.fx.burst(c.x + this.r.range(-0.4, 0.4), c.y + c.size * 0.6, c.z + this.r.range(-0.3, 0.3), 2, 0xe8e0d0, { speed: 0.6, up: 0.8, size: 2.5, life: 0.8, grav: 2 });
+    if (rt.shearT < 4) return;
+    const o = glbAnchor(p, 'out') ?? p;
+    this.clip(rt, o.x, o.z);
+  }
+  /** the fleece off: 4 wool (6 overjoyed) at x, z */
+  private clip(rt: Rt, x: number, z: number) {
+    const f = this.f, c = rt.c, id = itemOr('wool', 'fibre'), n = this.isJoy(rt.b) ? 6 : 4;
+    const got = f && ITEMS[id as ItemId] ? f.add(id as ItemId, n, x, z) : 0;
+    if (got > 0 && c) { this.pop(c, `+${got} ${(ITEMS[id as ItemId]?.name ?? id).toUpperCase()}`, 'good'); sfx('click', 1, 0.5); }
+    rt.shear = null; rt.shearT = 0; rt.prod = 0;
   }
   /** passive producers (N0 jobs) and the crusher: per model step */
   private produce(rt: Rt, dt: number) {
@@ -438,7 +479,10 @@ export class Ranch {
       return;
     }
     const p = P[j]; if (!p || !ITEMS[p[0] as ItemId]) return;
+    if (rt.shear) return;
     rt.prod += dt * mul;
+    // a grown fleece goes to the Shearing Post when there is one (work: shearing)
+    if (j === 'wool' && rt.prod >= p[2]) { const post = this.shearPost(rt); if (post) { rt.shear = post; rt.shearT = 0; return; } }
     if (rt.prod >= p[2]) {
       rt.prod = 0;
       const got = f.add(p[0] as ItemId, p[1], c.x, c.z);

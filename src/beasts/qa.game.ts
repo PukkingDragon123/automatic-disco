@@ -23,7 +23,7 @@ import { wildGenome, SLOTS, type Genome } from './genome';
 import { conceive, deliver, scores, tier, type Beast } from './beast';
 import { allowedJobs } from './jobs';
 import { Rand } from '../core/rand';
-import { FODDER } from './furniture';
+import { FODDER, trapDoor, trapShut } from './furniture';
 import type { ItemId } from '../factory/items';
 
 export async function runGame(engine: Engine, input: Input, P: URLSearchParams) {
@@ -129,6 +129,8 @@ function ranchScene(g: Game) {
   const smelter = put('smelter', ...lp(5, 3)), cons = put('constructor', ...lp(7, 1));
   const [tx, tz] = pp(2, 8);
   const trap = put('cage_trap', tx, tz);
+  // the Shearing Post in the yard beside the Pen (the Puffram's fleece is clipped there)
+  const post = put('shearing_post', ...pp(5, 7));
   for (const t of troughs) t?.inBuf.set(FODDER() as ItemId, 24);
   sys.set.tick();
   const homes = { pen: pen?.id ?? null, bpen: bpen?.id ?? null, lab: lab?.id ?? null };
@@ -147,7 +149,7 @@ function ranchScene(g: Game) {
   look(mid[0], mid[1], 26);
   const sel = (rt: Rt | null) => { if (!rt?.c) return; for (const c of g.sel) c.selected = false; rt.c.selected = true; g.sel = [rt.c]; };
   return {
-    R, rooms: homes, at: [ax, az], mid, look, table, rig, samp, seq, smelter, cons, trap,
+    R, rooms: homes, at: [ax, az], mid, look, table, rig, samp, seq, smelter, cons, trap, post,
     beasts: { mother, father, dung, four, bul, puff, stride },
     /** the Splice Rig: Mossback x Gapejaw with a torso and an extra-rump vial loaded */
     rig2: async () => {
@@ -184,6 +186,10 @@ function ranchScene(g: Game) {
       s?.paint();
       return !!s;
     },
+    /** the Puffram's fleece grown: it walks to the Shearing Post and is clipped there */
+    shear: () => { if (!puff?.c || !post) return 'no post'; const rt = R.rtOf(puff.b); if (rt) rt.prod = 999; puff.b.needs.food = puff.b.needs.rest = 100; look(post.x, post.z, 10, 215); return 'fleece grown'; },
+    /** the trap's drop door: shut (down) or open, and the drone's lead (pole and sack) on the caught beast */
+    door: (shut = true) => { if (!trap) return 'no trap'; trapDoor(trap.id, shut); look(trap.x, trap.z, 8, 215); return trapShut(trap.id); },
     /** a baited trap with a Woolpuff walking up to it (and the drone's lead once it is shut) */
     capture: () => {
       if (!trap) return 'no trap';
