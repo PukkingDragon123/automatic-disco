@@ -108,7 +108,7 @@ export const QUESTS: QuestDef[] = [
   Q({ id: 'q_life', title: 'LIFE SIGNS', giver: 'unit07', icon: 'dna',
     steps: [{ k: 'path:second_species', icon: 'paw', text: '2nd species' }],
     reward: { opens: ['sampler_sequencer', 'splice_rig', 'breeding_pen'] },
-    start: ['LOG: ONE SPECIES IN THE PENS. TEO\'S NOTES SAY: TWO.', 'LOG: CATCH A DIFFERENT KIND. THE LAB NEEDS BOTH.'],
+    start: ['LOG: TEO\'S NOTES: THE LAB NEEDS TWO KINDS OF BEAST.', 'LOG: TWO GENOMES, SIDE BY SIDE. THEN HIS SAMPLER CAN READ THEM.'],
     done: ['LOG: TWO GENOMES ON FILE. THE GENE LAB IS OPEN.'] }),
   // ---------------------------------------------------------------- 1:05 .. 1:50 orders: gates the beast squads
   // (the Cortex Chip gives a beast fighting; the first Fourhand opens the Guard job and the squads slot)

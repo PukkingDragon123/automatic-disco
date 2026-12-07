@@ -10,7 +10,7 @@
 import type { Game } from '../game/game';
 import { QUESTS, QUEST, type QuestDef } from './questData';
 import { anyG } from '../research/util';
-import { herdOf } from '../research/path';
+import { herdOf, ROWS, STEP_NEED, type StepKey } from '../research/path';
 import { roomsOf } from '../rooms/system';
 
 type Ev = 'start' | 'step' | 'done';
@@ -79,7 +79,13 @@ export class Quests {
     const G = anyG(this.g!); if (!G) return;
     // levels: the PATH's lesson steps, the rooms standing, the herd
     const P = G.path;
-    if (P?.steps) for (const k in P.steps) this.set('path:' + k, P.steps[k]);
+    // a lesson step whose row waits its turn on the PATH (met early, banked) is not done for the lesson until the row
+    // opens: the done line ("THE GENE LAB IS OPEN") never runs ahead of the unlock
+    if (P?.steps) for (const k in P.steps) {
+      const row = ROWS.findIndex((r) => 'step' in r.gate && r.gate.step === k);
+      const shut = row >= 0 && P.rows && !P.rows.has(row);
+      this.set('path:' + k, shut ? Math.min(P.steps[k], (STEP_NEED[k as StepKey] ?? 1) - 1) : P.steps[k]);
+    }
     try {
       const R = this.g ? roomsOf(this.g) : null;
       if (R) { const by: Record<string, number> = {}; for (const r of R.set.list) { const t = r.type; if (t) by[t] = (by[t] ?? 0) + 1; } for (const l of this.live.values()) for (const st of QUEST[l.id].steps) if (st.k.startsWith('room:')) this.set(st.k, by[st.k.slice(5)] ?? 0); }
