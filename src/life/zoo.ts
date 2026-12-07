@@ -1,6 +1,7 @@
 // Dev contact sheet for the creature sculptor (src/life/zoo.html): several species side by side under studio light,
 // straight to the screen (no post pipeline), so sculpt and paint can be judged in one capture.
 //   ?c=lion:4,bear:3,elk:2   kind:seed[:gene+gene] cells     &cols=3   &face=1 frames the heads   &yaw=0.9 &pitch=0.25 &dist=3
+//   &flare=1 the display morph   &glow=1.5 the markings' glow   &night=1 dim lights
 //   kind:seed:cy_cargo+cy_collar fits robotic parts (life/cyber)   &mode=idle|move &spd=1.2   &t=2.4 seconds of animation before the capture   &lid=1 shuts the eyelids   &far=1 the far LOD
 import * as THREE from 'three';
 import { wildDesign, type Kind } from './design';
@@ -31,7 +32,7 @@ const shots = (P.get('lineup') === '1' || P.get('group') === '1' || P.get('fish'
   const seed = Number(seedS ?? 3);
   // a bestiary species id (stiltwool, mossback...) builds that species, an archetype id (dungbull, fourhand...) that
   // bred beast; anything else a procedural kind
-  const d = ARCHETYPE[kind] ? designOf(archetypeGenome(ARCHETYPE[kind], seed)) : BEASTS[kind] ? beastDesign(kind, seed) : wildDesign(kind as Kind, planetPalette(seed, 'amber'), seed * 100);
+  const d = ARCHETYPE[kind] ? designOf(archetypeGenome(ARCHETYPE[kind], seed), { fit: ARCHETYPE[kind].implants.filter((id) => id.startsWith('cy_')) }) : BEASTS[kind] ? beastDesign(kind, seed) : wildDesign(kind as Kind, planetPalette(seed, 'amber'), seed * 100);
   // cy_* entries are robotic parts (cyborg workers), everything else a gene
   if (genes) for (const g of genes.split('+')) { if (g.startsWith('cy_')) (d.fit ??= []).push(g); else if (!d.genes.includes(g)) d.genes.push(g); }
   const t0 = performance.now(), m = buildSpeciesModel(d), ms = performance.now() - t0;
@@ -41,7 +42,11 @@ const shots = (P.get('lineup') === '1' || P.get('group') === '1' || P.get('fish'
   const sc = key.shadow.camera as THREE.OrthographicCamera; sc.left = sc.bottom = -4; sc.right = sc.top = 4; scene.add(key);
   const rim = new THREE.DirectionalLight(0x9affe8, 1.2); rim.position.set(4, 3, -5); scene.add(rim);
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshLambertMaterial({ color: 0x4a6a40 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
-  const { mesh, bones } = makeInstance(m); scene.add(mesh);
+  const { mesh, bones, fx } = makeInstance(m); scene.add(mesh);
+  // &flare=0..1 the display morph, &glow=k the markings' glow (&night=1 dims the lights to show it)
+  if (P.has('flare')) fx.flare.value = Number(P.get('flare'));
+  if (P.has('glow')) { fx.glowAuto = false; fx.glow.value = Number(P.get('glow')); }
+  if (P.get('night') === '1') { scene.background = new THREE.Color(0x0c1218); scene.traverse((o) => { const l = o as THREE.Light; if (l.isLight) l.intensity *= 0.22; }); }
   // &far=1 draws the far level of detail
   if (P.get('far') === '1' && m.far) { mesh.geometry = m.far.geo; (mesh.material as THREE.MeshLambertMaterial).map = m.far.tex; mesh.onBeforeRender = () => void 0; }
   const an = new Animator(m.rig, bones, mesh);
