@@ -276,7 +276,7 @@ export class FactoryRender {
    *  model's parts[k]) */
   private glbPose(inst: GlbMachineBatch['inst'], i: number, b: FBuilding) {
     const parts: GlbMotion[] = GLB_MOTION[inst.asset.name] ?? this.modelOf(b).parts;
-    const np = GLB_NODE_POSE[b.kind];
+    const np = Object.hasOwn(GLB_NODE_POSE, b.kind) ? GLB_NODE_POSE[b.kind] : undefined;
     inst.set(i, _m, (node) => { const q = np?.(b, node); if (q) return q; const p = parts[partIndex(node)]; if (!p) return null; this.partPose(b, p); return _p; });
   }
   /** the selected and hovered buildings, drawn singly so the post pass rims them */
