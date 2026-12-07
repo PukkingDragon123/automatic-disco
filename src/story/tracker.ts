@@ -61,7 +61,7 @@ export function stepWords(s: Step): string {
     case 'job': return `Give a beast the ${arg} job`;
     case 'feed': return 'Feed the herd above half';
     case 'order': return 'Give a squad orders';
-    case 'open': return `Open ${s.text.toUpperCase()}`;
+    case 'open': return arg === 'troops' ? 'Group them in a squad (TROOPS)' : `Open ${s.text.toUpperCase()}`;
     case 'enter': return 'Go inside the pod';
     default: return s.text;
   }

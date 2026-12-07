@@ -227,6 +227,8 @@ export class Dock {
         if (kind === 'none') await s.open(ctx);
         else { await cover(kind, { x, y }); try { await s.open(ctx); } finally { await reveal(kind, { x, y }); } }
         this.setOn(id, true);
+        // the modes that do not announce themselves tell the lessons they were opened (story quests' 'open:<id>')
+        if (id !== 'beasts' && id !== 'lab') this.g?.emit('screen-open', { id });
       } else if (!this.hook(id, ctx)) await this.stub(id, ctx);
     } finally { this.busy = false; }
   }

@@ -221,16 +221,23 @@ export const KIND_ALIAS: Record<string, string> = {
 };
 /** the build menu's entries (V9 1: at most 6 to 0:30): kinds that share an entry show as one card with variants.
  *  The table's own groupings ("Pen (Trough, Straw Bed)", "Sampler + Sequencer") and room fittings are one entry each;
- *  the Campfire Forge and Field Bench are the pod fabricator's benches (hand work in the pod, no build card) */
+ *  the ROOM tool and its openings are one entry, and so are the two hand benches (Campfire Forge, Field Bench: the pod
+ *  fabricator works their recipes by hand; the buildings let an operator run them) */
 export const MENU_ENTRY: Record<string, string> = {
   crate: 'fittings', trough: 'fittings', straw_bed: 'fittings', nest: 'fittings', lamp: 'fittings', cage_trap: 'fittings',
   burner_drill: 'machines', smelter: 'machines',
   implant_table: 'lab', sampler: 'lab', sequencer: 'lab', splice_rig: 'lab', research_desk: 'lab',
-  campfire_forge: 'pod', field_bench: 'pod',
+  campfire_forge: 'benches', field_bench: 'benches',
+  room: 'room', door: 'room', window: 'room', 'opening:door': 'room', 'opening:window': 'room',
+  composter: 'farm', feed_mixer: 'farm', field: 'farm',
 };
-export const featureOfKind = (kind: string) => KIND_ALIAS[kind] ?? kind;
+/** the menu caps (V9 1): entries at most 6 to 0:30, 12 to 1:00, 20 at 2:00 */
+export const menuCap = (min: number) => (min < 30 ? 6 : min <= 60 ? 12 : 20);
+/** own keys only: a kind named like an Object member ('constructor') is not looked up on the prototype */
+const ownKey = (o: Record<string, string>, k: string) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
+export const featureOfKind = (kind: string) => ownKey(KIND_ALIAS, kind) ?? kind;
 /** the build-menu entry a kind shows under (QA counts distinct entries; the menu may group by it) */
-export const entryOf = (kind: string) => MENU_ENTRY[featureOfKind(kind)] ?? featureOfKind(kind);
+export const entryOf = (kind: string) => ownKey(MENU_ENTRY, featureOfKind(kind)) ?? featureOfKind(kind);
 
 // ------------------------------------------------------------------------------------------------ the herd (beasts-game)
 /** what the path reads of a beast (beasts/beast.ts Beast); the beasts system exposes them as game.beasts.all() */

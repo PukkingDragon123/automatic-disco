@@ -12,8 +12,9 @@
 //     room  room:<type>            a room enclosed / a room of that type standing
 //     implant                      a beast wearing an implant      job:<id>  a beast holding that job
 //     feed                         the herd's food back above half (the hunger crisis)
-//     order                        a squad order given (troops: 'squad-order')
-//     open:<screen>  enter:pod  event:<story event>
+//     open:<screen>                a dock screen opened ('screen-open': beasts, lab, troops = the beast squads)
+//     order                        a squad order given ('squad-order', once the squads take orders)
+//     enter:pod  event:<story event>
 //   after: { node } the PATH node is open; { quest } done; { event } a story beat happened ('teo-dead')
 
 export interface Step { k: string; n?: number; icon: string; text: string }
@@ -65,18 +66,19 @@ export const QUESTS: QuestDef[] = [
     reward: { opens: ['cage_trap', 'pen'] },
     start: ['LOG: BURNER ENGINE RECOVERED FROM THE WRECK.', 'LOG: A DRILL CAN RUN ON IT. A SMELTER CAN MAKE PLATE.'],
     done: ['LOG: FIRST PLATE PRESSED BY MACHINE. HANDS FREE.'],
-    next: ['q_trap'] }),
+    next: ['q_cosy', 'q_trap'] }),
   // ---------------------------------------------------------------- 0:12 the first beast
   Q({ id: 'q_trap', title: 'BAIT', giver: 'guide', icon: 'paw',
     steps: [{ k: 'build:cage_trap', icon: 'socket', text: 'Cage trap' }, { k: 'path:capture', icon: 'paw', text: 'Capture' }],
     reward: { opens: ['neural_tab', 'implant_table'] },
     start: ['See the stiltwool on the flats? Bait a cage with fodder.', 'Wait. Do not chase them.'],
     done: ['Ha! There. Look at it sulk. It will come round.'],
-    next: ['q_cosy', 'q_tab'] }),
+    next: ['q_tab'] }),
+  // the pen comes with the trap: the drone leads the catch into it
   Q({ id: 'q_cosy', title: 'A WARM PEN', giver: 'guide', icon: 'sapling',
     steps: [{ k: 'room:pen', icon: 'sapling', text: 'Pen' }],
     reward: {},
-    start: ['A trough and straw inside four walls. A beast that eats will stay.'],
+    start: ['A trough and straw inside four walls. A beast that eats will stay.', 'Your drone can lead the catch in. Have the pen ready.'],
     done: ['Warm and fed. That is half of everything.'] }),
   Q({ id: 'q_tab', title: 'NEURAL TAB', giver: 'guide', icon: 'socket',
     steps: [{ k: 'hand:neural_tab', icon: 'socket', text: 'Neural tab' }],
@@ -108,12 +110,13 @@ export const QUESTS: QuestDef[] = [
     reward: { opens: ['sampler_sequencer', 'splice_rig', 'breeding_pen'] },
     start: ['LOG: ONE SPECIES IN THE PENS. TEO\'S NOTES SAY: TWO.', 'LOG: CATCH A DIFFERENT KIND. THE LAB NEEDS BOTH.'],
     done: ['LOG: TWO GENOMES ON FILE. THE GENE LAB IS OPEN.'] }),
-  // ---------------------------------------------------------------- 1:50 orders: gates beast squads (TROOPS)
+  // ---------------------------------------------------------------- 1:05 .. 1:50 orders: gates the beast squads
+  // (the Cortex Chip gives a beast fighting; the first Fourhand opens the Guard job and the squads slot)
   Q({ id: 'q_orders', title: 'ORDERS', giver: 'unit07', icon: 'arms',
-    steps: [{ k: 'job:guard', icon: 'arms', text: 'Post a guard' }, { k: 'order', n: 2, icon: 'boot', text: 'Squad orders' }],
-    reward: {},
-    start: ['LOG: MOVEMENT ON THE RIDGE. PREDATORS.', 'LOG: GIVE A BEAST THE GUARD JOB. THEN GROUP THEM AND GIVE ORDERS.'],
-    done: ['LOG: SQUADS FORMED. THE HERD HOLDS THE LINE.'],
-    after: { node: 'guard_job' } }),
+    steps: [{ k: 'path:fourhand', icon: 'paw', text: 'First Fourhand' }, { k: 'job:guard', icon: 'arms', text: 'Post a guard' }, { k: 'open:troops', icon: 'boot', text: 'Beast squads' }],
+    reward: { opens: ['guard_job', 'armour_plating'] },
+    start: ['LOG: TRACKS ON THE RIDGE. SOMETHING HUNTS THERE AT NIGHT.', 'LOG: TEO\'S NOTES: SPLICE A FOURHAND. FOUR HANDS CAN BOLT ON ARMOUR.'],
+    done: ['LOG: GUARDS POSTED. THE HERD HOLDS THE LINE.'],
+    after: { node: 'cortex_chip' } }),
 ];
 export const QUEST: Record<string, QuestDef> = Object.fromEntries(QUESTS.map((q) => [q.id, q]));

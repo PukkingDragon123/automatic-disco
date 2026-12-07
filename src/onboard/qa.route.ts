@@ -12,7 +12,7 @@
 import type { Engine } from '../app/engine';
 import type { Input } from '../app/input';
 import type { Game } from '../game/game';
-import { Path, ROWS, entryOf, type StepKey } from '../research/path';
+import { Path, ROWS, entryOf, menuCap, type StepKey } from '../research/path';
 import { FDEFS, FKINDS } from '../factory/defs';
 import { buildingLock } from '../logistics/unlocks';
 import { roomsOf } from '../rooms/system';
@@ -33,17 +33,17 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   const pod = () => G.colony?.pod ?? { x: 0, z: 0 };
   const log = (s: string) => console.log('[onboard] ' + s);
 
-  /** the build menu's entries: open kinds (not hidden), grouped by their menu entry */
+  /** the build menu's entries: open kinds (not hidden), grouped by their menu entry (counted even while BUILD is shut) */
   const menu = () => {
     const open = FKINDS.filter((k) => { const l = buildingLock(g, k); return l.ok && !l.hidden; });
-    const entries = [...new Set(open.map((k) => entryOf(k)))].filter((e) => e !== 'pod');
-    return { n: entries.length, entries, kinds: open };
+    const entries = [...new Set(open.map((k) => entryOf(k)))];
+    return { n: entries.length, entries, kinds: open, build: path().has('dock:build') };
   };
   const check = (row: number) => {
     const want = Path.expect(row), have = path().features();
     const missing = want.filter((f) => !have.includes(f)), extra = have.filter((f) => !want.includes(f));
     const m = menu(), t = Math.round(G.world?.time ?? 0);
-    const out = { row, trigger: ROWS[row]?.trigger, ok: !missing.length && !extra.length, missing, extra, menu: m.n, entries: m.entries, menuOk: ROWS[row].min >= 30 || m.n <= 6, t, ci: path().ci, tier: path().tier };
+    const out = { row, trigger: ROWS[row]?.trigger, ok: !missing.length && !extra.length, missing, extra, menu: m.n, entries: m.entries, build: m.build, menuOk: m.n <= menuCap(ROWS[row].min), t, ci: path().ci, tier: path().tier };
     log(`${out.ok ? 'ok  ' : 'FAIL'} row ${row} (${ROWS[row].t} ${ROWS[row].trigger}): ${have.length} features${missing.length ? ' missing ' + missing.join(',') : ''}${extra.length ? ' extra ' + extra.join(',') : ''} · menu ${m.n} [${m.entries.join(', ')}] ${out.menuOk ? 'ok' : 'FAIL'}`);
     return out;
   };
