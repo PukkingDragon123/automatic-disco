@@ -3,7 +3,8 @@
 //   O.beat('landing' | 'shed' | 'machines' | 'trap' | 'install' | 'storm' | 'collapse' | 'grave' | 'genelab')
 //   O.check(row)   { row, ok, missing, extra, menu }: the open features against the V9 table row (Path.expect)
 //   O.menu()       the build menu's entries now (V9: at most 6 before 0:30)
-//   O.until(what, maxMs)   a Promise that settles when 'table' | 'hauls' | 'cine' | 'strike' | 'carry' | 'lines' | 'dead' holds
+//   O.until(what, maxMs)   a Promise that settles when 'table' | 'hauls' | 'cine' | 'strike' | 'carry' | 'lines' | 'dead'
+//                  | 'row7' holds (a trigger met early waits its row's turn: the QA's gap is 20 s, the game's 120)
 //   O.cineSpeed(k) the scene's clock runs k x (software GL draws ~1.5 fps; the scene itself is unchanged)
 //   O.look(x, z, dist?, yawDeg?)  O.clean()  O.state()
 // The beats are real where the colony's own systems can play them: the pen is a room with a trough and a straw bed,
@@ -96,6 +97,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
 
   const beats: Record<string, () => unknown> = {
     landing: () => {
+      path().gap = 20;
       const gd = G.guide, p = pod();
       look(gd ? (p.x * 0.45 + gd.x * 0.55) : p.x + 4, gd ? (p.z * 0.45 + gd.z * 0.55) : p.z + 4, 17, 30);
       return check(0);
@@ -161,9 +163,9 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       fresh();
       const b2 = addToPen('mossback', 23);
       if (!path().done('second_species')) step('second_species', 1);
-      const c = check(7);
       lookRoom(pen, 14, 200);
-      return { c, second: b2 ? `${b2.name} the ${b2.lineageName}` : null };
+      // the row opens in its turn (O.until('row7'), then O.check(7))
+      return { waiting: path().waiting(7), open: path().rows.has(7), second: b2 ? `${b2.name} the ${b2.lineageName}` : null };
     },
   };
   /** what until() waits for */
@@ -175,6 +177,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     carry: () => !!document.querySelector('.teo-carry'),
     lines: () => document.body.innerText.includes('always going to be fine'),
     dead: () => !!G.teo?.state?.dead,
+    row7: () => path().rows.has(7),
   };
   const O = {
     g, path, check, menu, look, clean, step,

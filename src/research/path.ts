@@ -22,6 +22,7 @@
 //   const p = new Path(game)        game.unlocks / game.path (research/index.ts installs it)
 //   p.has(f) p.covers(f) p.owns(id) p.state(id) p.reqs(id) p.why(id) p.unlock(id) p.nodeFor(f) p.lockLine(f)
 //   p.step(key, n?)                 count a lesson step ('plates', 'shed', 'capture' ...); a full step opens its row
+//                                   in the table's order (a trigger met early is banked: p.waiting(i), p.gap seconds)
 //   p.done(key)                     the step is complete
 //   p.addCI(n, why) p.ci p.tier     Colony Index points and tier (0..5)
 //   p.addRP(n, why) p.rp            Research Points
@@ -77,6 +78,10 @@ export const ROWS: Row[] = [
 ];
 /** Colony Index points to reach tier 1..5 */
 export const CI_TIERS = [10, 25, 45, 70, 100];
+/** game seconds a row whose trigger was met early (banked) waits after the row above it opens: the table's rows come
+ *  one at a time (V9 1: one new idea at a time), their reveals and cards never pile up */
+export const ROW_GAP = 120;
+const rowKey = (i: number) => { const g = ROWS[i].gate; return 'step' in g ? 'step:' + g.step : 'ci:' + g.ci; };
 /** the one visible change each CI tier makes (the CI rows' world column; tier 4's table cell is empty, so the survey
  *  beacon on the ridge marks it) */
 export const CI_WORLD = ['', 'memorial-poster', 'fields-green', 'power-poles', 'survey-beacon', 'weather-mast'];
@@ -286,6 +291,14 @@ export class Path {
   history: { id: string; t: number }[] = [];
   /** compat with the v7 Unlocks (nobody sets them in V9) */
   quests: unknown = null; social: unknown = null;
+  /** a banked row's wait after the row above it (play seconds; the QA shortens it) */
+  gap = ROW_GAP;
+  /** play seconds when each row opened, and when each row trigger was met ('step:<key>' | 'ci:<tier>') */
+  private rowAt = new Map<number, number>();
+  private metAt = new Map<string, number>();
+  /** play seconds: the saved sessions' and this session's world clock since it began counting */
+  private playedBase = 0; private playedFrom = NaN;
+  played() { const t = this.now(); if (Number.isNaN(this.playedFrom)) this.playedFrom = t; return this.playedBase + Math.max(0, t - this.playedFrom); }
   constructor(readonly g: Game | null) {
     for (const n of NODES) for (const f of n.grants) { const a = this.by.get(f) ?? []; a.push(n); this.by.set(f, a); }
     if (ALL) for (const n of NODES) this.own.add(n.id);
@@ -319,7 +332,7 @@ export class Path {
     const need = STEP_NEED[key as StepKey] ?? 1;
     this.steps[key] = Math.min(need, (this.steps[key] ?? 0) + n);
     this.emit('step', { key, n: this.steps[key], of: need });
-    if (this.done(key)) { this.G()?.emit?.('path-step', { key }); this.tick(); return true; }
+    if (this.done(key)) { this.metAt.set('step:' + key, this.played()); this.G()?.emit?.('path-step', { key }); this.tick(); return true; }
     return false;
   }
   get tier() { let t = 0; for (let i = 0; i < CI_TIERS.length; i++) if (this.ci >= CI_TIERS[i]) t = i + 1; return t; }
@@ -331,7 +344,7 @@ export class Path {
     this.ci += n; this.ciLog.push({ n, why, t: this.now() }); if (this.ciLog.length > 60) this.ciLog.shift();
     this.emit('ci', { n, total: this.ci, why }); this.G()?.emit?.('ci', { n, total: this.ci, why });
     const now = this.tier;
-    for (let t = was + 1; t <= now; t++) { this.emit('tier', { tier: t }); this.G()?.emit?.('ci-tier', { tier: t, world: CI_WORLD[t] }); }
+    for (let t = was + 1; t <= now; t++) { this.metAt.set('ci:' + t, this.played()); this.emit('tier', { tier: t }); this.G()?.emit?.('ci-tier', { tier: t, world: CI_WORLD[t] }); }
     if (now !== was) this.tick();
   }
   addRP(n: number, why: string) {
@@ -395,11 +408,24 @@ export class Path {
     for (const f of n.grants) if (f.startsWith('dock:')) G?.emit?.('dock-unlock', { slot: f.slice(5), node: n });
     return '';
   }
-  /** rows whose trigger is now met open their nodes and fire their world change (polled; cheap) */
+  /** the table's order: a row opens after the row above it, and one whose trigger was met before that row opened waits
+   *  `gap` more. Once play is past the table's own time for a row (counted from the landing), its met trigger opens it
+   *  anyway: a lesson left undone never stalls the rows below it */
+  inTurn(i: number) {
+    if (i <= 0) return true;
+    const now = this.played(), t0 = this.rowAt.get(0);
+    if (t0 !== undefined && now - t0 >= ROWS[i].min * 60) return true;
+    if (!this.rows.has(i - 1)) return false;
+    const prev = this.rowAt.get(i - 1), met = this.metAt.get(rowKey(i));
+    return prev === undefined || met === undefined || met > prev || now - prev >= this.gap;
+  }
+  /** a row whose trigger is met but waits its turn */
+  waiting(i: number) { return !this.rows.has(i) && this.rowReached(i) && !this.inTurn(i); }
+  /** rows whose trigger is met open, in the table's order, their nodes and fire their world change (polled; cheap) */
   tick() {
     for (let i = 0; i < ROWS.length; i++) {
-      if (this.rows.has(i) || !this.rowReached(i)) continue;
-      this.rows.add(i);
+      if (this.rows.has(i) || !this.rowReached(i) || !this.inTurn(i)) continue;
+      this.rows.add(i); this.rowAt.set(i, this.played());
       for (const id of ROWS[i].unlocks) if (!this.own.has(id)) this.unlock(id, true);
       this.emit('row', { row: i });
       const G = this.G();
@@ -422,13 +448,15 @@ export class Path {
   /** the highest row reached */
   lastRow() { let m = -1; for (const r of this.rows) m = Math.max(m, r); return m; }
 
-  toJSON() { return { own: [...this.own], history: this.history, steps: this.steps, rows: [...this.rows], ci: this.ci, ciLog: this.ciLog, paid: { rooms: [...this.paid.rooms], workers: [...this.paid.workers], lineages: [...this.paid.lineages], items: this.paid.items }, rp: this.rp, read: [...this.read], sampleQueue: this.sampleQueue.slice(-200) }; }
+  toJSON() { return { own: [...this.own], history: this.history, steps: this.steps, rows: [...this.rows], rowAt: Object.fromEntries(this.rowAt), played: this.played(), ci: this.ci, ciLog: this.ciLog, paid: { rooms: [...this.paid.rooms], workers: [...this.paid.workers], lineages: [...this.paid.lineages], items: this.paid.items }, rp: this.rp, read: [...this.read], sampleQueue: this.sampleQueue.slice(-200) }; }
   load(d: any) {
     if (!d || typeof d !== 'object') return;
     for (const id of Array.isArray(d.own) ? d.own : []) if (NODE[id]) this.own.add(id);
     if (Array.isArray(d.history)) this.history = d.history.filter((h: any) => h && NODE[h.id]);
     if (d.steps && typeof d.steps === 'object') for (const [k, v] of Object.entries(d.steps)) if (typeof v === 'number') this.steps[k] = v;
     for (const r of Array.isArray(d.rows) ? d.rows : []) if (typeof r === 'number' && ROWS[r]) this.rows.add(r);
+    for (const [k, v] of Object.entries(d.rowAt ?? {})) if (ROWS[Number(k)] && typeof v === 'number') this.rowAt.set(Number(k), v);
+    this.playedBase = Number(d.played) || 0; this.playedFrom = NaN;
     this.ci = Number(d.ci) || 0; this.ciLog = Array.isArray(d.ciLog) ? d.ciLog : [];
     const p = d.paid ?? {};
     for (const x of p.rooms ?? []) this.paid.rooms.add(String(x));
