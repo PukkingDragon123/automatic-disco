@@ -3,7 +3,8 @@
 // face for a talk), its name in amber and who gave it; each step as a line with its icon, what to do in words and its
 // count (a lit tick when done); the reward as icons with amounts. A new quest slides in with a swish; a step counts
 // with a pop; a finished quest turns green and slides away. When the column runs short of room (small screens) the
-// older quests fold to their title line. It hides while a menu, a cinematic or a conversation has the screen.
+// older quests fold to their title line. It hides while a menu, a cinematic or a conversation has the screen, and it
+// stands in the HUD's own layer (z 36, with the corner panels): every full screen (z 40 and up) covers it.
 // (Anno 1800's quest tracker, Frostpunk 2's objective list; Limbophobia's questTracker for the step icons.)
 import type { Quests } from './quests';
 import type { QuestDef, Step } from './questData';
@@ -17,7 +18,7 @@ import { NODE, STEP_TEXT, type StepKey } from '../research/path';
 import { frame8, installFrame8CSS, type Frame8 } from '../ui/hud7/frame8';
 import { installKitStyle } from '../ui/kit/style';
 
-const CSS = `.qt7 { position: fixed; left: var(--qt7-x, 12px); top: var(--qt7-y, 120px); z-index: 600; width: 400px; pointer-events: none; transition: opacity .3s; }
+const CSS = `.qt7 { position: fixed; left: var(--qt7-x, 12px); top: var(--qt7-y, 120px); z-index: 36; width: 400px; pointer-events: none; transition: opacity .3s; }
 .qt7.empty { display: none; }
 .qt7 .q8-box { position: relative; padding: 34px 16px 12px; display: flex; flex-direction: column; gap: 8px; pointer-events: auto; }
 .qt7 .qr { position: relative; display: flex; flex-direction: column; gap: 3px; transition: transform .35s cubic-bezier(.25,1.4,.5,1), opacity .35s; }
@@ -41,6 +42,7 @@ const CSS = `.qt7 { position: fixed; left: var(--qt7-x, 12px); top: var(--qt7-y,
 .qt7 .q8-r canvas, .qt7 .q8-r img { width: 18px; height: 18px; image-rendering: pixelated; }
 .qt7 .qr.fold .q8-s, .qt7 .qr.fold .q8-r { display: none; }
 body.cine-on .qt7, body.talk7 .qt7, body.menu7 .qt7, body.ev-on .qt7 { opacity: 0; }
+body:has(.pls) .qt7, body:has(.tt-veil) .qt7, body:has(.pod7) .qt7 { display: none; }
 body:has(.sub7.on) .qt7 { opacity: 0; transition: opacity .2s; }
 body:has(.sub7.on) .qt7 .q8-box, body.cine-on .qt7 .q8-box, body.talk7 .qt7 .q8-box, body.menu7 .qt7 .q8-box { pointer-events: none; }`;
 const cvOf = (src: HTMLCanvasElement) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d')!.drawImage(src, 0, 0); return c; };

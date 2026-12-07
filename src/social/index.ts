@@ -91,7 +91,7 @@ export function installSocial(g: Game, quests: Quests): SocialLayer {
   addEventListener('pointerdown', down, true);
   const move = (e: PointerEvent) => { if (e.target !== cv || !L.guide) return; const on = L.guide.hitTest(e.clientX, e.clientY); cv.classList.toggle('c-talk', on); };
   addEventListener('pointermove', move, true);
-  if (!document.getElementById('talk7-css')) { const s = document.createElement('style'); s.id = 'talk7-css'; s.textContent = 'canvas.c-talk { cursor: pointer; } .npc7 { position: fixed; z-index: 590; pointer-events: none; transform: translate(-50%, -100%); image-rendering: pixelated; filter: drop-shadow(0 2px 0 rgba(0,0,0,.45)); } .npc7 canvas { display: block; image-rendering: pixelated; } body.talk7 .npc7, body.cine-on .npc7 { display: none; }'; document.head.append(s); }
+  if (!document.getElementById('talk7-css')) { const s = document.createElement('style'); s.id = 'talk7-css'; s.textContent = 'canvas.c-talk { cursor: pointer; } .npc7 { position: fixed; z-index: 28; pointer-events: none; transform: translate(-50%, -100%); image-rendering: pixelated; filter: drop-shadow(0 2px 0 rgba(0,0,0,.45)); } .npc7 canvas { display: block; image-rendering: pixelated; } body.talk7 .npc7, body.cine-on .npc7 { display: none; }'; document.head.append(s); }
 
   // ---------------------------------------------------------------- the icon over someone with something to say
   const mark = document.createElement('div'); mark.className = 'npc7'; const mcv = document.createElement('canvas'); mark.append(mcv); document.body.append(mark); mark.style.display = 'none';

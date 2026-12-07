@@ -11,7 +11,7 @@ import { uiSfx } from '../ui/kit/sound';
 import { portrait } from './portrait';
 import { iconCanvas } from '../research/ui/icons';
 
-const CSS = `.bond7 { position: fixed; z-index: 660; pointer-events: none; transform: translate(-50%, -100%); transition: opacity .3s; image-rendering: pixelated; }
+const CSS = `.bond7 { position: fixed; z-index: 28; pointer-events: none; transform: translate(-50%, -100%); transition: opacity .3s; image-rendering: pixelated; }
 .bond7 canvas { display: block; image-rendering: pixelated; }
 .bond7.out { opacity: 0; }`;
 const LIT = [...P.glowAmber, 0xfff2c8, 0xffffff];

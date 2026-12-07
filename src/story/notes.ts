@@ -8,7 +8,7 @@ import { uiSfx } from '../ui/kit/sound';
 
 export interface NoteCard { kicker: string; title: string; pic: string; icon?: string; words: string; sub?: string; big?: boolean }
 const CSS = `
-.tn9 { position: fixed; right: 24px; bottom: max(33vh, calc(var(--b8-h, 128px) + 166px)); z-index: 640; width: 300px; padding: 12px 14px 12px 12px; display: grid; grid-template-columns: 72px 1fr; gap: 4px 12px;
+.tn9 { position: fixed; right: 24px; bottom: max(33vh, calc(var(--b8-h, 128px) + 166px)); z-index: 37; width: 300px; padding: 12px 14px 12px 12px; display: grid; grid-template-columns: 72px 1fr; gap: 4px 12px;
   background: #e9dcc0; color: #2a2118; border: 2px solid #5a4630; box-shadow: 0 3px 0 #2a2118, 0 10px 24px rgba(0,0,0,.45); transform: translateX(120%) rotate(1.5deg); transition: transform .45s cubic-bezier(.2,.8,.3,1); pointer-events: none; }
 .tn9.on { transform: translateX(0) rotate(1.5deg); }
 .tn9.big { left: 50%; right: auto; top: 24%; bottom: auto; width: 420px; grid-template-columns: 112px 1fr; transform: translate(-50%, -40px) scale(.94); opacity: 0; transition: transform .5s cubic-bezier(.2,.8,.3,1), opacity .4s; }
