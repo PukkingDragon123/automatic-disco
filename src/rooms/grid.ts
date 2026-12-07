@@ -58,7 +58,8 @@ export function rectFromDrag(ax: number, az: number, bx: number, bz: number): Re
   return { x: x0, z: z0, w: x1 - x0 + 1, d: z1 - z0 + 1 };
 }
 
-export const outline = (r: Rect): Outline => ({ rects: [{ ...r }], shape: 'rect' });
+/** a one-rect outline, snapped to the 1 m grid */
+export const outline = (r: Rect): Outline => ({ rects: [{ x: Math.round(r.x), z: Math.round(r.z), w: Math.round(r.w), d: Math.round(r.d) }], shape: 'rect' });
 
 const overlaps = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.z < b.z + b.d && b.z < a.z + a.d;
 const containsRect = (a: Rect, b: Rect) => b.x >= a.x && b.z >= a.z && b.x + b.w <= a.x + a.w && b.z + b.d <= a.z + a.d;

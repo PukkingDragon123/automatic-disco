@@ -145,14 +145,12 @@ async function inGame(engine: Engine, input: Input, P: URLSearchParams, tests: u
   setTimeout(() => {
     const p = g.player as unknown as { x?: number; z?: number } | null;
     const px = Math.floor(p?.x ?? 0), pz = Math.floor(p?.z ?? 0);
-    // the first spot near Unit 07 that is flat enough for the footings
+    // the first spot near Unit 07 that is flat enough for the footings, clear of the pod, on the camera's side
     let r: Room | null = null;
-    for (let k = 0; k < 40 && !r; k++) {
-      const x = px + 3 + (k % 6) * 2 - 6, z = pz - 3 - Math.floor(k / 6) * 2;
+    for (let k = 0; k < 48 && !r; k++) {
+      const x = px + 3 + Math.round(((k % 6) - 2.5) * 2.5), z = pz + 5 + Math.floor(k / 6) * 2;
       const o = outline({ x, z, w: 3, d: 4 });
-      const ys = [[x, z], [x + 3, z], [x, z + 4], [x + 3, z + 4]].map(([a, b]) => g.region.heightAt(a, b));
-      if (Math.max(...ys) - Math.min(...ys) > 0.4 || g.region.isWater(x + 1.5, z + 2)) continue;
-      r = sys.place(o, 'plank');
+      if (!sys.siteWhy(o)) r = sys.place(o, 'plank');
     }
     if (!r) { console.error('rooms: no flat ground near Unit 07'); return; }
     r.addOpening('door', r.outline.rects[0].x + 1.5, r.outline.rects[0].z + 4);
