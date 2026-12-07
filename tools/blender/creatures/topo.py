@@ -46,7 +46,7 @@ EYE_K = (5, 7)              # eye opening around-range on +X (theta 56..79 deg)
 KL = 10                     # lip line on +X (theta 112 deg); -X uses M - KL
 NL = 11                     # limb rings after the socket loop (1..NL), the last one meets the foot
 LIMBS = ['fl', 'fr', 'ml', 'mr', 'hl', 'hr']   # l = +X side, r = -X side
-REGION_IDS = dict(tail=1, rump=2, torso=3, neck=4, head=5, jaw=6, fore=7, mid=8, hind=9, mouth=10, eye=11)
+REGION_IDS = dict(tail=1, rump=2, torso=3, neck=4, head=5, jaw=6, fore=7, mid=8, hind=9, mouth=10, eye=11, back=12, spare=13)
 
 
 def mirror_k(k):

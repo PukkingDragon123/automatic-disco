@@ -64,10 +64,11 @@ export function makeInstance(m: SpeciesModel): { mesh: THREE.SkinnedMesh; bones:
   mat.onBeforeCompile = (sh) => {
     sh.uniforms.uFlash = fx.flash; sh.uniforms.uFlashCol = fx.flashCol; sh.uniforms.uDecay = fx.decay; sh.uniforms.uMossC = fx.moss; sh.uniforms.uDissolve = fx.dissolve; sh.uniforms.uGlowK = fx.glow; sh.uniforms.uRim = rim;
     sh.uniforms.uMossA = { value: new THREE.Color(VEYR.mossDark) }; sh.uniforms.uMossB = { value: new THREE.Color(VEYR.moss) }; sh.uniforms.uMossL = { value: new THREE.Color(VEYR.mossLight) }; sh.uniforms.uVein = { value: new THREE.Color(VEYR.vein) };
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nattribute float scar;\nvarying float vScar;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position; vScar = scar;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 varying vec3 vRest;
+varying float vScar;
 uniform float uFlash, uDecay, uMossC, uDissolve, uGlowK, uRim; uniform vec3 uFlashCol, uMossA, uMossB, uMossL, uVein;
 float ch(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -75,6 +76,12 @@ float vn3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
              mix(mix(ch(i + vec3(0,0,1)), ch(i + vec3(1,0,1)), f.x), mix(ch(i + vec3(0,1,1)), ch(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
       .replace('#include <map_fragment>', `#include <map_fragment>
 vec3 cpx = floor(vRest * 32.0);
+// a splice's graft seam: a healed scar, pinker and puckered, with a row of darker suture marks
+if (vScar > 0.05) {
+  float st = step(0.62, fract(dot(vRest, vec3(9.0, 13.0, 11.0)) * 2.0));
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.95, 0.62, 0.58) + vec3(0.05, 0.01, 0.0), clamp(vScar, 0.0, 1.0) * 0.75);
+  diffuseColor.rgb *= 1.0 - st * smoothstep(0.6, 1.0, vScar) * 0.35;
+}
 float dissN = ch(cpx + 3.7);
 if (dissN < uDissolve) discard;
 // glow is marked by alpha ~0.75 at full resolution; read it there, so mip-blended edges of alpha-cut hair never glow

@@ -16,7 +16,7 @@
 //   host skeleton and blended over the seam rings (composer: model.ts composeSplice).
 // SOCKETS (named attachment points, creature space at rest + the bone they ride on; socketOf(model, name)):
 //   eyeL, eyeR (the cornea front: blood jets, glints), mouth (between the lips), tailTip, back (the top of the spine
-//   over the withers), plus head, chest, hips. Attach with bone.add(obj) at the socket's bone-local offset.
+//   over the withers), plus head, chest, hips, mid (the +x mid socket: where a splice grows its extra arm pair). Attach with bone.add(obj) at the socket's bone-local offset.
 // HOOKS per instance (CreatureFx on mesh.userData.fx, model.ts):
 //   fx.flare.value  0..1  the display morph (fleece and crests rise, frills and dewlaps spread: morph target 0)
 //   fx.glow.value   0..   the emissive pattern's intensity (bioluminescent markings painted per species; 0 off,
@@ -54,4 +54,4 @@ export const ZONE = {
 } as const;
 export const PATTERN_BITS = ['stripes', 'spots', 'bands', 'mottled', 'saddle', 'rings', 'flankSpots', 'shoulderStripes'] as const;
 export const REGION = { tail: 1, rump: 2, torso: 3, neck: 4, head: 5, jaw: 6, fore: 7, mid: 8, hind: 9, mouth: 10, eye: 11 } as const;
-export type SocketName = 'eyeL' | 'eyeR' | 'mouth' | 'tailTip' | 'back' | 'head' | 'chest' | 'hips';
+export type SocketName = 'eyeL' | 'eyeR' | 'mouth' | 'tailTip' | 'back' | 'head' | 'chest' | 'hips' | 'mid';

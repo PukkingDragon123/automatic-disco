@@ -454,6 +454,8 @@ def build(name, look=False):
         rs = [int(reg_[v]) for v in f]
         freg.append(rnames[max(set(rs), key=rs.count)])
     mesh.add(P, T.faces, Wn, 'body', freg, [all(T.primary[v] or T.mir[v] == v for v in f) for f in T.faces], tv=range(T.n))
+    # what a species' parts may grow from: the coated hide, its normals and its skin weights
+    F.info['Pc'], F.info['Nc'], F.info['W'] = P, Nb, Wn
     plist = PARTS.eye_parts(B) + (sp.parts(B, F, K) if hasattr(sp, 'parts') else [])
     for pi, p in enumerate(plist):
         W = p.weights or [{p.bone: 1.0}] * len(p.V)
@@ -589,6 +591,38 @@ def build(name, look=False):
              '_TV': (np.array([t if t >= 0 else 65535 for t in outTV], dtype=np.uint16), 5123, 'SCALAR'),
              '_REG': (np.array([REGION_IDS.get(r, 0) for r in outReg], dtype=np.uint8), 5121, 'SCALAR'),
              '_DISP': (np.where(tv >= 0, disp[np.maximum(tv, 0)], 0).astype(np.float32), 5126, 'SCALAR')}
+    # the spare rump (region 'spare', never drawn by itself): the hindquarters and tail again with the hind legs folded
+    # flush into their sockets, rigid on the hips (the tail keeps its bones); a splice composer grafts copies of it
+    # beside the beast's own rump (extra rumps)
+    sp_tris, sp_map = _spare_rump(F, T, P, Nb, tris, tri_face, key2i, mesh, nbody)
+    if sp_tris:
+        n0 = len(outP)
+        src = np.array(list(sp_map.keys()), dtype=np.int64)
+        newP = np.array([sp_map[j] for j in src])
+        outP = np.concatenate([outP, newP])
+        outN = np.concatenate([outN, outN[src]])
+        outUV = np.concatenate([outUV, outUV[src]])
+        tail_b = {bidx[b] for b in names if b.startswith('tail')}
+        hips = bidx['hips']
+        J2, W2 = J[src].copy(), Wt[src].copy()
+        for i in range(len(src)):
+            keep = [(int(J2[i, c]), float(W2[i, c])) for c in range(4) if W2[i, c] > 0 and int(J2[i, c]) in tail_b]
+            tw = sum(w for _, w in keep)
+            row = keep + [(hips, max(0.0, 1.0 - tw))]
+            row = (row + [(0, 0.0)] * 4)[:4]
+            J2[i] = [b for b, _ in row]
+            W2[i] = [w for _, w in row]
+        J, Wt = np.concatenate([J, J2]), np.concatenate([Wt, W2])
+        remap = {j: n0 + i for i, j in enumerate(src)}
+        tris = tris + [tuple(remap[c] for c in t) for t in sp_tris]
+        for key, (arr, ct, typ) in list(extra.items()):
+            if key == '_FLARE':
+                add = np.zeros((len(src), 3), dtype=np.float32)
+            elif key == '_REG':
+                add = np.full(len(src), REGION_IDS['spare'], dtype=np.uint8)
+            else:
+                add = arr[src]
+            extra[key] = (np.concatenate([arr, add]), ct, typ)
     size = write_glb(os.path.join(OUT, name + '.glb'), outP, outN, outUV, J, Wt, np.array(tris).reshape(-1), extra, png, (names, K.parent, K.pos))
     rec = manifest_record(name, B, F, K, P, sp, size, len(tris))
     rec['sockets'] = sockets(B, F, K, P)
@@ -596,6 +630,54 @@ def build(name, look=False):
         np.save(os.path.join(HERE, '..', 'out', 'cr_%s_img.npy' % name), img)
     print('  %s: %.1f KB in %.1fs' % (name, size / 1024, time.time() - t0))
     return rec, img, (outP, outN, outUV, tris, J, Wt, names, K)
+
+
+def _spare_rump(F, T, P, Nb, tris, tri_face, key2i, mesh, nbody):
+    """the exported triangles of the template faces behind the waist (tail and rump rings, the hind limbs and their
+    caps), with the hind limbs folded onto their socket patches as a low dome. Returns (tris, {out vertex: new pos})."""
+    from topo import NL, L as LL
+    keep_v = set()
+    hind = [k for k in ('hl', 'hr') if k in T.loops]
+    for v, role in enumerate(T.roles):
+        if role[0] in ('ring', 'lip') and role[1] < RINGS['WA']:
+            keep_v.add(v)
+        elif role[0] == 'tailtip':
+            keep_v.add(v)
+        elif role[0] in ('limb', 'limbcap') and role[1] in hind:
+            keep_v.add(v)
+    if not hind:
+        return [], {}
+    pos = {}
+    for key in hind:
+        loop = T.loops[key]
+        LP = P[loop]
+        c = LP.mean(axis=0)
+        R = float(np.mean(np.linalg.norm(LP - c, axis=1)))
+        n = Nb[loop].mean(axis=0)
+        n = n / max(np.linalg.norm(n), 1e-9)
+        for j in range(1, NL + 1):
+            t = j / (NL + 1)
+            for i2 in range(LL):
+                v = T.index.get(('limb', key, j, i2))
+                if v is not None:
+                    pos[v] = LP[i2] * (1 - t) + c * t + n * R * 0.45 * math.sin(t * math.pi / 2)
+        cap = T.index.get(('limbcap', key))
+        if cap is not None:
+            pos[cap] = c + n * R * 0.45
+    faces = {i for i, f in enumerate(T.faces) if all(v in keep_v for v in f)}
+    out_t, out_map = [], {}
+    inv = {}
+    for kk, j in key2i.items():
+        inv[j] = kk[0]
+    for t, fi in zip(tris, tri_face):
+        if fi >= len(T.faces) or fi not in faces:
+            continue
+        out_t.append(t)
+        for c in t:
+            if c not in out_map:
+                v = inv[c]
+                out_map[c] = pos.get(v, P[v])
+    return out_t, out_map
 
 
 def _part_offset(mesh, pi):
@@ -648,6 +730,8 @@ def sockets(B, F, K, P):
     rh = (RINGS['HS0'] + RINGS['HS1']) // 2
     out['hips'] = dict(bone='hips', pos=R(P[T.index[('ring', rh, 0)]]))
     out['head'] = dict(bone='head', pos=R(P[T.index[('ring', (RINGS['PO'] + RINGS['EY0']) // 2, 0)]]))
+    # the mid socket (a real limb's root, or the patch a missing one lies collapsed in): where a splice grows arms
+    out['mid'] = dict(bone='chest', pos=R(P[T.loops['ml']].mean(axis=0)))
     return out
 
 

@@ -135,7 +135,7 @@ def base_paint(T, C, fleece_cell=0.016, staple=0.045, hair=0.006, hair_len=5.0, 
         if shag:
             # shag: long locks hanging down, streaked along their fall
             st = strokes(T, B, shag, length=9.0, seed=12)
-            tf = (st - 0.5) * 2.4 + (h2 - 0.5) * 1.0 - np.clip(crev2 - 0.6, 0, 1) * 2.0
+            tf = (st - 0.5) * 2.6 + (h2 - 0.5) * 0.7 - np.clip(crev2 - 0.86, 0, 1) * 4.0
         else:
             # soft clumped locks: cloudy lumps with crimped grain, deeper shade only in the odd parting
             q = T.R / fleece_cell

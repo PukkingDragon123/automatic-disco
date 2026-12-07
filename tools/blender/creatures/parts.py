@@ -392,3 +392,152 @@ def orient_out(S, V, F):
             n += np.cross(p[i], p[(i + 1) % len(f)])
         out.append(tuple(reversed(f)) if n @ g < 0 else tuple(f))
     return out
+
+
+def _grid_at(P, T, r, k, roles=('ring',)):
+    """the hide at a fractional (ring, step): bilinear over the four template vertices round it (None over a hole)"""
+    from topo import M
+    r0, k0 = int(np.floor(r)), int(np.floor(k))
+    fr, fk = r - r0, k - k0
+    out = 0.0
+    for dr, wr in ((0, 1 - fr), (1, fr)):
+        for dk, wk in ((0, 1 - fk), (1, fk)):
+            if wr * wk == 0:
+                continue
+            v = None
+            for role in roles:
+                v = T.index.get((role, r0 + dr, (k0 + dk) % M))
+                if v is not None:
+                    break
+            if v is None:
+                return None, None
+            out = out + P[v] * wr * wk
+    # the nearest vertex carries the skin weights
+    for role in roles:
+        v = T.index.get((role, int(round(r)), int(round(k)) % M))
+        if v is not None:
+            return out, v
+    return out, None
+
+
+def scales(P, N, T, W, sel, thick, length=1.25, width=1.15, lift=0.6, rows=None, kstep=1.0, flare_up=1.0, keel=0.25):
+    """overlapping horn scales grown from the hide like a pine cone's: one scale per (ring, step) cell where
+    sel(r, k) holds, staggered half a step on alternate rings, each rooted toward the head and lying back over the
+    row behind it, its free edge lifted `lift` of its thickness; on display (flare) the free edges rise. Returns
+    (V, F, W, vt, flare): vt 0 on the scale's face, 1 on its free rim (the painter's rim line)."""
+    from topo import M
+    from sdf import nrm
+    V, F, Wo, vt, fl = [], [], [], [], []
+    rows = rows if rows is not None else range(0, 60)
+    for r in rows:
+        off = 0.5 * kstep if r % 2 else 0.0
+        k = -M / 2 + off
+        while k < M / 2:
+            if not sel(r, k):
+                k += kstep
+                continue
+            a, va = _grid_at(P, T, r + 0.45, k)
+            b, vb = _grid_at(P, T, r - 0.5 * length, k)
+            l_, _ = _grid_at(P, T, r, k - 0.5 * width * kstep)
+            rr, _ = _grid_at(P, T, r, k + 0.5 * width * kstep)
+            m, vm = _grid_at(P, T, r, k)
+            if a is None or b is None or l_ is None or rr is None or m is None or vm is None:
+                k += kstep
+                continue
+            n = nrm(N[vm])
+            back = b - a
+            side = rr - l_
+            L = np.linalg.norm(back)
+            h = thick
+            base = len(V)
+            pts = [a + n * h * 0.1,                                                  # 0 root
+                   a + side * 0.3 + n * h * 0.25, m + side * 0.5 + n * h * 0.55,   # 1 root right, 2 right
+                   b + back * 0.05 + n * h * lift + n * h * 0.4,                     # 3 tip (free, lifted)
+                   m - side * 0.5 + n * h * 0.55, a - side * 0.3 + n * h * 0.25,   # 4 left, 5 root left
+                   m + back * 0.1 + n * h * (0.9 + keel)]                            # 6 the keel crown
+            low = [m + side * 0.48 + n * h * 0.12, b + back * 0.02 + n * h * 0.2, m - side * 0.48 + n * h * 0.12]  # 7 8 9
+            V += pts + low
+            for i in range(6):
+                F.append((base + 6, base + i, base + (i + 1) % 6))
+            F.append((base + 2, base + 7, base + 8, base + 3))
+            F.append((base + 3, base + 8, base + 9, base + 4))
+            w = W[vm]
+            Wo += [w] * 10
+            vt += [0.0, 0.0, 0.3, 1.0, 0.3, 0.0, 0.0, 1.0, 1.0, 1.0]
+            for i, p in enumerate(pts + low):
+                t = np.clip(((p - a) @ back) / max(L * L, 1e-9), 0, 1)
+                fl.append(n * flare_up * h * 2.2 * t ** 1.5 + back * 0.0)
+            k += kstep
+    return np.array(V), F, Wo, np.array(vt), np.array(fl)
+
+
+def quills(P, N, T, W, cells, length, width, lie=0.85, thick=0.35, curve=0.25, erect=1.0):
+    """a crest of quills or stiff locks rooted at template cells [(ring, step, scale)], each lying back toward the tail
+    (`lie` 0 upright .. 1 flat on the hide), a flattened blade `width` across and `thick` of that deep, curving
+    `curve` toward the hide at its tip. On display (flare) they stand: the flare moves each blade to `erect` of
+    upright. Returns (V, F, W, vt, flare): vt runs 0 at the root to 1 at the tip."""
+    from topo import M
+    from sdf import nrm
+    V, F, Wo, vt, fl = [], [], [], [], []
+    for (r, k, sc) in cells:
+        v = T.index.get(('ring', int(r), int(k) % M))
+        vb = T.index.get(('ring', max(0, int(r) - 1), int(k) % M))
+        if v is None or vb is None:
+            continue
+        n = nrm(N[v])
+        back = nrm((P[vb] - P[v]) - n * float((P[vb] - P[v]) @ n))
+        side = nrm(np.cross(n, back))
+        L = length * sc
+        ang = math.radians(90 * lie)
+        d = nrm(n * math.cos(ang) + back * math.sin(ang))
+        de = nrm(n * math.cos(math.radians(90 * (1 - erect))) + back * math.sin(math.radians(90 * (1 - erect))))
+        root = P[v] - n * L * 0.06
+        base = len(V)
+        for i, t in enumerate((0.0, 0.5)):
+            c = root + d * L * t - n * L * curve * t * t * 0.5
+            ce = root + de * L * t
+            w = width * sc * (1 - 0.35 * t)
+            hh = w * thick
+            prof = [side * w * 0.5, n * hh * 0.5 - back * 0, -side * w * 0.5, -n * hh * 0.5]
+            pe = [side * w * 0.5, n * hh * 0.5, -side * w * 0.5, -n * hh * 0.5]
+            for q, qe in zip(prof, pe):
+                V.append(c + q)
+                fl.append((ce + qe) - (c + q))
+                vt.append(t)
+        tip = root + d * L - n * L * curve * 0.5
+        tipe = root + de * L
+        V.append(tip)
+        fl.append(tipe - tip)
+        vt.append(1.0)
+        for j in range(4):
+            a, b = base + j, base + (j + 1) % 4
+            F.append((a, b, b + 4, a + 4))
+            F.append((a + 4, b + 4, base + 8))
+        Wo += [W[v]] * 9
+    return np.array(V), F, Wo, np.array(vt), np.array(fl)
+
+
+def hoof(lb, side, toe_slope=0.55, split=False):
+    """an unguligrade hoof: a keratin capsule (vt 1) from the coronet just under the fetlock to the ground, its wall
+    sloping forward, a flat sole; above it a short band of skin (vt 0). `split` cleaves it into two claws."""
+    J3 = lb.J[3] * np.array([side, 1, 1])
+    toe = lb.J[4] * np.array([side, 1, 1])
+    up = np.array([0, 1.0, 0])
+    r = lb.radii[4]
+    fwd = np.array([0, 0, 1.0])
+    gnd = np.array([toe[0], 0.0, (J3[2] + toe[2]) / 2])
+    cor = gnd + up * r * 1.1 - fwd * r * 0.2
+    out, tags = [], []
+    claws = ((-0.5, 0.55), (0.5, 0.55)) if split else ((0.0, 1.0),)
+    for off, wk in claws:
+        sx = np.array([1.0, 0, 0]) * off * r * 1.05
+        path = [J3 + sx * 0.3 + up * r * 0.1, cor + sx + up * r * 0.25, cor + sx, gnd + sx + up * r * 0.12 + fwd * r * toe_slope * 0.5, gnd + sx + fwd * r * toe_slope * 0.5 + up * 0.002]
+        prof = [ellipse(r * 0.85 * wk + r * 0.1, r * 0.8, 10), ellipse(r * 0.95 * wk + r * 0.08, r * 0.9, 10), ellipse(r * 1.0 * wk + r * 0.05, r * 0.95, 10),
+                ellipse(r * 1.15 * wk, r * 1.15, 10, flat=0.2), ellipse(r * 1.18 * wk, r * 1.2, 10, flat=0.3)]
+        V, F = loft(path, prof, up=fwd, cap0=False, cap1=True)
+        m = 10
+        t = [0.0] * (2 * m) + [1.0] * (len(V) - 2 * m)
+        out.append((V, F))
+        tags += t
+    V, F = merge(out)
+    return V, F, np.array(tags)

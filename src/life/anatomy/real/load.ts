@@ -7,6 +7,8 @@ export interface CreatureSrc {
   P: Float32Array; N: Float32Array; UV: Float32Array; J: Uint16Array; W: Float32Array;
   TV: Uint16Array; REG: Uint8Array; DISP: Float32Array; FLARE: Float32Array | null;
   idx: Uint16Array | Uint32Array;
+  /** the spare rump's triangles (region 13: drawn only as a splice's extra rumps) */
+  spare: Uint32Array;
   /** the paint map (RGBA, row 0 at the top) */
   img: { w: number; h: number; data: Uint8ClampedArray };
 }
@@ -52,13 +54,17 @@ export function parseCreature(name: string, buf: ArrayBuffer): Promise<CreatureS
   const pr = js.meshes[0].primitives[0], at = pr.attributes;
   const iv = js.bufferViews[js.images[0].bufferView];
   const png = new Uint8Array(buf, binOff + (iv.byteOffset ?? 0), iv.byteLength);
+  // the spare rump's triangles come out of the drawn index
+  const all = acc(pr.indices) as Uint16Array | Uint32Array, reg = acc(at._REG) as Uint8Array;
+  const main: number[] = [], spare: number[] = [];
+  for (let t = 0; t < all.length; t += 3) (reg[all[t]] === 13 ? spare : main).push(all[t], all[t + 1], all[t + 2]);
   return decodePng(png).then((img) => ({
-    name,
+    name, spare: new Uint32Array(spare),
     P: acc(at.POSITION) as Float32Array, N: acc(at.NORMAL) as Float32Array, UV: acc(at.TEXCOORD_0) as Float32Array,
     J: acc(at.JOINTS_0) as Uint16Array, W: acc(at.WEIGHTS_0) as Float32Array,
     TV: acc(at._TV) as Uint16Array, REG: acc(at._REG) as Uint8Array, DISP: acc(at._DISP) as Float32Array,
     FLARE: at._FLARE !== undefined ? (acc(at._FLARE) as Float32Array) : null,
-    idx: acc(pr.indices) as Uint16Array | Uint32Array, img,
+    idx: (all instanceof Uint16Array ? new Uint16Array(main) : new Uint32Array(main)) as Uint16Array | Uint32Array, img,
   }));
 }
 

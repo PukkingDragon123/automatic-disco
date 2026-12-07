@@ -11,7 +11,7 @@ import { CREATURES } from './creatures.gen';
 import type { CreatureRec, SocketName } from './types';
 import { loadCreature, creatureReady, type CreatureSrc } from './load';
 import { colourise, creatureTexture, zoneTable } from './paint';
-import { composeSplice, spliceSpecies } from './compose';
+import { composeSplice, spliceSpecies, splicePlan, type Composite } from './compose';
 
 /** the species whose realistic model a design uses (its own, or a splice's torso donor), or null */
 export function realSpecies(d: Design): string | null {
@@ -94,7 +94,7 @@ export function realRig(d: Design, rec: CreatureRec, P: Pose): Rig {
   const legs: LegDef[] = rec.legs.map((lg) => {
     const J = lg.bones.map((b) => W[b]);
     const lens = [0, 1, 2].map((s) => Math.hypot(J[s + 1][0] - J[s][0], J[s + 1][1] - J[s][1], J[s + 1][2] - J[s][2]));
-    const old = base.legs.find((o) => o.kind === lg.kind && o.side === lg.side) ?? base.legs[0];
+    const old = base.legs.find((o) => o.pair === lg.pair && o.side === lg.side) ?? base.legs.find((o) => o.kind === lg.kind && o.side === lg.side) ?? base.legs[0];
     const f = J[3];
     return { side: lg.side, pair: lg.pair, kind: lg.kind, bones: lg.bones, lens, foot: [f[0], f[2]], phase: old?.phase ?? 0, tarsus: lg.tarsus, pole: lg.pole ?? undefined, rest: lg.rest, footY: f[1] };
   });
@@ -123,7 +123,7 @@ export function realRig(d: Design, rec: CreatureRec, P: Pose): Rig {
 export interface Baked { geo: THREE.BufferGeometry; tex: THREE.DataTexture }
 
 /** re-pose a species' vertices for a design: v' = sum_b w_b (joint'_b + A_b (v - joint_b)), scaled, lifted */
-export function bakeGeometry(src: CreatureSrc, rec: CreatureRec, P: Pose, out?: { P: Float32Array; N: Float32Array; F: Float32Array | null }) {
+export function bakeGeometry(src: Pick<CreatureSrc, 'P' | 'N' | 'J' | 'W' | 'FLARE'>, rec: CreatureRec, P: Pose, out?: { P: Float32Array; N: Float32Array; F: Float32Array | null }) {
   const n = src.P.length / 3, bp = rec.bones.map((b) => b.pos);
   const Po = out?.P ?? new Float32Array(n * 3), No = out?.N ?? new Float32Array(n * 3), Fo = src.FLARE ? out?.F ?? new Float32Array(n * 3) : null;
   const { A, at, k, lift } = P;
@@ -149,7 +149,7 @@ export function bakeGeometry(src: CreatureSrc, rec: CreatureRec, P: Pose, out?: 
   return { P: Po, N: No, F: Fo };
 }
 
-export function geometryOf(src: { UV: Float32Array; J: Uint16Array; W: Float32Array; idx: Uint16Array | Uint32Array }, b: { P: Float32Array; N: Float32Array; F: Float32Array | null }): THREE.BufferGeometry {
+export function geometryOf(src: { UV: Float32Array; J: Uint16Array; W: Float32Array; idx: Uint16Array | Uint32Array; SCAR?: Float32Array }, b: { P: Float32Array; N: Float32Array; F: Float32Array | null }): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(b.P, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(b.N, 3));
@@ -157,6 +157,8 @@ export function geometryOf(src: { UV: Float32Array; J: Uint16Array; W: Float32Ar
   g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(src.J, 4));
   g.setAttribute('skinWeight', new THREE.BufferAttribute(src.W, 4));
   g.setIndex(new THREE.BufferAttribute(src.idx, 1));
+  // a splice's healed graft scars along its seams (creatureMesh draws them)
+  if (src.SCAR) g.setAttribute('scar', new THREE.BufferAttribute(src.SCAR, 1));
   if (b.F) { g.morphAttributes.position = [new THREE.BufferAttribute(b.F, 3)]; g.morphTargetsRelative = true; }
   g.computeBoundingSphere();
   // skinned: grow the bounds so a stretched pose is never culled
@@ -183,7 +185,9 @@ export interface RealModel {
 export function realModel(d: Design): RealModel | null {
   const sp = realSpecies(d);
   if (!sp) return null;
-  const rec = CREATURES[sp];
+  // a splice: the host's skeleton grown as its donors need (a mid pair, a donor head's ears)
+  const plan = d.splice ? splicePlan(d) : null;
+  const rec = plan?.rec ?? CREATURES[sp];
   const P = poseOf(d, rec, sp);
   const rig = realRig(d, rec, P);
   const restWorld: V3[] = rec.bones.map((_, i) => pt(P, i));
@@ -216,23 +220,18 @@ export function realModel(d: Design): RealModel | null {
     m.live = undefined;
   };
   const make = (): Baked | null => {
+    if (plan) { const c: Composite | null = composeSplice(d, plan); return c ? { geo: geometryOf(c, bakeGeometry(c, rec, P)), tex: c.tex } : null; }
     const src = creatureReady(sp);
-    if (d.splice) { const c = composeSplice(d, sp, rec, P); if (c) return c; }
     return src ? bake(d, sp, rec, P, src) : null;
   };
   const now = make();
   if (now) finish(now);
   else {
     m.live = new Set();
-    const need = d.splice ? spliceDonors(d) : [sp];
+    const need = plan ? plan.sources : [sp];
     void Promise.all(need.map(loadCreature)).then(() => { const b = make(); if (b) finish(b); });
   }
   return m;
-}
-
-function spliceDonors(d: Design): string[] {
-  const s = d.splice!;
-  return [...new Set([s.torso, s.head, s.jaw, s.fore, s.hind, s.back, s.rump, s.tail, s.cover, s.arms ?? '', s.rumpFrom ?? ''].filter((x) => x && CREATURES[x]))];
 }
 
 /** a named socket of a model built from the creature standard: its bone and the point in creature space at rest */
