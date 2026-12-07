@@ -24,6 +24,7 @@
     "space:win": "vite build --config vite.space.config.ts && electron-builder --config electron/space/electron-builder.yml --win zip --x64"
   },
   "dependencies": {
+    "@dimforge/rapier3d-compat": "0.12.0",
     "three": "0.186.1"
   },
   "devDependencies": {
