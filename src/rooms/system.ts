@@ -5,7 +5,11 @@
 //   R.place(outline, 'plank', { openings })          a new room on ground cut and filled level under it and a metre
 //                                                    round it (null where R.siteWhy says no)
 //   R.siteWhy(outline)                               water, slope, the pod, structures, the wreck, the chute, Teo's
-//                                                    camp, trees, other rooms, then R.blockers (other systems' checks)
+//                                                    camp, trees, bedrock / ore seams / crystals, other rooms, then
+//                                                    R.blockers (other systems' checks). Loose rocks (boulders, slabs,
+//                                                    pebbles, logs, stumps) do not block: place() shifts them and piles
+//                                                    their stone (rock_<mat>, gravel, wood) outside the wall
+//   game.on('room-site-cleared', { items })          a site's loose rocks were shifted ([{ id, n }] piled for the drones)
 //   game.on('room-stage', ({ room, stage, prev }))   a shell moved to a new stage ('footings' .. 'finish', 'done')
 //   game.on('room-enclosed', room)                   walls, roof and door: it is a room now
 //   game.on('room-removed', { room, refund })        demolished; the refund items are for the caller to drop
@@ -35,6 +39,11 @@ import type { PlacePos, PlaceCheck } from './rooms';
 import { SHELL_MATS } from './materials';
 import { RoomSupply } from './supply';
 import { RUN_KINDS } from '../logistics/catalog';
+import { ITEMS } from '../factory/items';
+import type { RockPiece } from '../world/region';
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const clamp01 = (v: number) => clamp(v, 0, 1);
 
 export interface RoomsSystem {
   set: RoomSet; view: RoomsView;
@@ -172,6 +181,56 @@ export function install(g: Game) {
     if (!o || !o.parent) { o = g.world.scene.getObjectByName(name) ?? null; named.set(name, o); }
     return o;
   };
+  // the loose stone on a site (a boulder, a slab, pebbles, a fallen log, a stump): the builders shift it when the room
+  // is staked out, and it is not lost: it lies in a pile by the wall as building stone (or wood) for the drones to fly
+  // home. Bedrock outcrops, ore seams and crystals cannot be shifted: they block the site with their reason
+  const ROCK_ITEM = ['rock_granite', 'rock_sandstone', 'rock_basalt', 'rock_limestone', 'wood', 'rock_slate', 'gravel'];
+  const rocksOn = (o: Outline) => {
+    const b = boundsOf(o), loose: RockPiece[] = [];
+    let block: string | null = null;
+    for (const p of g.region.rocks) {
+      const ext = Math.max(p.sx, p.sz);
+      if (p.x < b.x0 - ext - 1 || p.x > b.x1 + ext + 1 || p.z < b.z0 - ext - 1 || p.z > b.z1 + ext + 1) continue;
+      if (p.kind === 'floater' || distTo(o, p.x, p.z) > ext * 0.8 + 0.25) continue;
+      const small = ext <= 2.4 && p.sy <= 2.2;
+      if (small && (p.kind === 'pebble' || p.kind === 'river' || p.kind === 'boulder' || p.kind === 'slab' || p.kind === 'log' || p.kind === 'stump')) { loose.push(p); continue; }
+      block ??= p.kind === 'node' ? 'An ore seam is in the way: mine it out first'
+        : p.kind === 'crystal' ? 'A crystal outcrop is in the way'
+        : p.kind === 'boulder' || p.kind === 'slab' ? 'A boulder too big to shift is in the way'
+        : 'A rock outcrop is in the way';
+    }
+    return { loose, block };
+  };
+  /** what a loose rock yields: building stone by its size (pebbles and river stones are gravel), logs and stumps wood */
+  const rockYield = (p: RockPiece): [string, number] => {
+    const vol = p.sx * p.sy * p.sz;
+    if (p.kind === 'log' || p.kind === 'stump' || (p.mat as number) === 4) return ['wood', Math.max(1, Math.round(clamp01(vol / 2) * 6))];
+    if (p.kind === 'pebble' || p.kind === 'river') return ['gravel', Math.max(1, Math.round(vol * 8))];
+    const id = ROCK_ITEM[p.mat as number] ?? 'gravel';
+    return [ITEMS[id as keyof typeof ITEMS] ? id : 'gravel', Math.max(2, Math.min(40, Math.round(vol * 4)))];
+  };
+  /** shift the loose rocks off a site: each goes in a puff of grit, its stone piled outside the nearest wall */
+  const clearRocks = (o: Outline, y: number, yieldItems: boolean) => {
+    const T = g.world.terrain as unknown as { rocks?: { take?(p: RockPiece): boolean } };
+    if (!T.rocks?.take) return;
+    const b = boundsOf(o), piles = new Map<string, { id: string; n: number; x: number; z: number }>();
+    const salv = (g.colony as unknown as { salvage?: { nearRocks?: RockPiece[] } } | null)?.salvage;
+    for (const p of rocksOn(o).loose) {
+      if (!T.rocks.take(p)) continue;
+      if (salv?.nearRocks) { const k = salv.nearRocks.indexOf(p); if (k >= 0) salv.nearRocks.splice(k, 1); }
+      if (!yieldItems) continue;
+      const [id, n] = rockYield(p);
+      // the pile stands 1.2 m outside the wall nearest the rock (the drones lift it from there)
+      const dx = Math.min(p.x - b.x0, b.x1 - p.x), dz = Math.min(p.z - b.z0, b.z1 - p.z);
+      const px = dx < dz ? (p.x - b.x0 < b.x1 - p.x ? b.x0 - 1.2 : b.x1 + 1.2) : clamp(p.x, b.x0 + 0.6, b.x1 - 0.6);
+      const pz = dx < dz ? clamp(p.z, b.z0 + 0.6, b.z1 - 0.6) : (p.z - b.z0 < b.z1 - p.z ? b.z0 - 1.2 : b.z1 + 1.2);
+      const key = id + ':' + Math.round(px / 2) + ':' + Math.round(pz / 2), q = piles.get(key);
+      if (q) q.n += n; else piles.set(key, { id, n, x: px, z: pz });
+      try { g.fx.burst(p.x, y + Math.min(1, p.sy * 0.5), p.z, 6 + Math.min(10, Math.round(p.sx * 4)), 0x8c8478, { speed: 1.4, up: 1.6, size: 3, life: 0.7, grav: 7 }); } catch { /* no fx */ }
+    }
+    for (const q of piles.values()) supply.dropLitter(q.id, q.n, q.x, q.z);
+    if (piles.size) g.emit('room-site-cleared' as never, { items: [...piles.values()].map((q) => ({ id: q.id, n: q.n })) } as never);
+  };
   const clearPlants = (o: Outline) => {
     // collected first: remove() takes the plant out of the cell list near() is walking
     const cut: number[] = [];
@@ -203,13 +262,14 @@ export function install(g: Game) {
     let tree = false;
     plantsUnder(o, TREE_PAD, (_i, t) => { tree ||= t; });
     if (no(tree && 'Trees in the way: fell them first')) return out;
+    if (no(rocksOn(o).block)) return out;
     if (no(set.why(o))) return out;
     for (const f of sys.blockers) if (no(f(o))) return out;
     return out;
   };
   const siteWhy = (o: Outline) => site(o, false)[0] ?? null;
   // a loaded colony: the ground under its rooms is levelled again (the terrain is regenerated from the seed)
-  for (const r of set.list) { level(r.outline, r.y); clearPlants(r.outline); }
+  for (const r of set.list) { level(r.outline, r.y); clearPlants(r.outline); clearRocks(r.outline, r.y, false); }
   const save = () => { try { localStorage.setItem(keyOf(g), JSON.stringify(set.snapshot())); } catch { /* storage off */ } };
   const unlockAll = () => /[?&]unlockall\b/.test(location.search);
   const ciTier = () => { const p = (g as unknown as { path?: { tier?: number } }).path; return p?.tier ?? 0; };
@@ -228,7 +288,7 @@ export function install(g: Game) {
     place(o, mat, opts = {}) {
       if (siteWhy(o)) return null;
       const r = set.add(o, mat, { ...opts, y: groundY(o) });
-      if (r) { clearPlants(r.outline); level(r.outline, r.y); }
+      if (r) { clearPlants(r.outline); clearRocks(r.outline, r.y, true); level(r.outline, r.y); }
       return r;
     },
     matWhy, matOk: (m) => !matWhy(m),

@@ -398,7 +398,7 @@ const isSmall = (p: RockPiece) => p.kind === 'pebble' || p.kind === 'river' || p
 export class Rocks {
   /** every rock: a group of per-tile meshes (the small stones of each tile behind a LOD) */
   readonly mesh: THREE.Group;
-  private ranges: { mesh: THREE.Mesh; start: number; count: number; cell: number; h0: number }[] = [];
+  private ranges: { mesh: THREE.Mesh; start: number; count: number; cell: number; h0: number; piece?: RockPiece }[] = [];
   private mat: THREE.MeshLambertMaterial;
 
   constructor(readonly region: Region, U: Record<string, THREE.IUniform>) {
@@ -508,7 +508,7 @@ export class Rocks {
         ore[k * 4] = oreL; ore[k * 4 + 1] = oreL >= 0 ? 1 : 0; ore[k * 4 + 2] = p.glow ?? 0; ore[k * 4 + 3] = fl;
       }
       const cell = Math.min(R.N - 1, Math.max(0, Math.floor(p.z))) * R.N + Math.min(R.N - 1, Math.max(0, Math.floor(p.x)));
-      this.ranges.push({ mesh, start: o, count: ao.length, cell, h0: R.h[cell] });
+      this.ranges.push({ mesh, start: o, count: ao.length, cell, h0: R.h[cell], piece: p });
       o += ao.length;
     }
     const geo = mesh.geometry;
@@ -621,6 +621,28 @@ diffuseColor.rgb *= base;
     };
     m.customProgramCacheKey = () => 'oddworld-rocks-48';
     return gbuf(m, 1);
+  }
+
+  /** a rock lifted off the ground whole (a room's site cleared, rooms/system.ts): its mesh goes, its footprint is no
+   *  longer solid and it leaves the region's list (the caller drops what it yields) */
+  take(p: RockPiece): boolean {
+    const R = this.region, i = R.rocks.indexOf(p);
+    if (i < 0) return false;
+    R.rocks.splice(i, 1);
+    const moved = new Set<THREE.Mesh>();
+    for (const rg of this.ranges) {
+      if (rg.piece !== p) continue;
+      const P = (rg.mesh.geometry.getAttribute('position') as THREE.BufferAttribute).array as Float32Array;
+      for (let v = rg.start; v < rg.start + rg.count; v++) { P[v * 3] = p.x; P[v * 3 + 1] = p.y - 0.5; P[v * 3 + 2] = p.z; }
+      rg.piece = undefined; moved.add(rg.mesh);
+    }
+    for (const m of moved) m.geometry.getAttribute('position').needsUpdate = true; // collapsed to a point: nothing drawn
+    const ext = Math.ceil(Math.max(p.sx, p.sz) + 1);
+    for (let z = Math.floor(p.z) - ext; z <= Math.floor(p.z) + ext; z++) for (let x = Math.floor(p.x) - ext; x <= Math.floor(p.x) + ext; x++) {
+      if (!R.inside(x, z) || Math.hypot(x + 0.5 - p.x, z + 0.5 - p.z) > Math.max(p.sx, p.sz) + 0.5) continue;
+      const k = z * R.N + x; if (R.solid[k] === 1) R.solid[k] = 0;
+    }
+    return true;
   }
 
   /** after the ground moved: rocks ride it up or down; an impact shatters what stood in the crater */
