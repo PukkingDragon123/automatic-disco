@@ -41,6 +41,11 @@ export const GLOW_K: Record<string, number> = {
 
 export interface NightPlant { x: number; y: number; z: number; k: number; r: number; h: number; col: number }
 
+/** the light each glow ramp throws (pools, motes, touched growth): its hue at full saturation, not the pale tissue
+ *  tone, so the night reads in clear teal, violet, blue, green-gold or amber rather than white */
+export const GLOW_HUE: Record<string, number> = { glowTeal: 0x2fd8b8, amethyst: 0x9a68ff, sapphire: 0x4a9cff, malachite: 0x7ad860, glowAmber: 0xffa83a };
+export const glowHue = (ramp?: string) => GLOW_HUE[ramp ?? ''] ?? GLOW_HUE.glowTeal;
+
 // ------------------------------------------------------------------------------------------------ motes
 const MOTE_VERT = /* glsl */`
 attribute vec4 aB; attribute vec4 aC;
@@ -68,7 +73,7 @@ varying vec3 vCol; varying float vA;
 ${SHADER_NOISE}
 void main() {
   if (bayer4(gl_FragCoord.xy) > vA) discard;
-  gl_FragColor = vec4(vCol * 2.4, 1.0);
+  gl_FragColor = vec4(vCol * 1.5, 1.0);
   gNormal = vec4(0.5, 1.0, 0.5, 32.0);
 }`;
 
@@ -117,7 +122,7 @@ export class FloraNight {
   private makePool(N: number, plants: NightPlant[]): THREE.DataTexture {
     const R = new Float32Array(N * N), G = new Float32Array(N * N), B = new Float32Array(N * N), I = new Float32Array(N * N);
     for (const p of plants) {
-      const rad = 0.9 + p.r * 0.7 + p.k * 0.8, x0 = Math.max(0, Math.floor(p.x - rad)), x1 = Math.min(N - 1, Math.ceil(p.x + rad));
+      const rad = 0.7 + p.r * 0.55 + p.k * 0.6, x0 = Math.max(0, Math.floor(p.x - rad)), x1 = Math.min(N - 1, Math.ceil(p.x + rad));
       const z0 = Math.max(0, Math.floor(p.z - rad)), z1 = Math.min(N - 1, Math.ceil(p.z + rad));
       const cr = ((p.col >> 16) & 255) / 255, cg = ((p.col >> 8) & 255) / 255, cb = (p.col & 255) / 255;
       for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
@@ -131,9 +136,10 @@ export class FloraNight {
     for (let i = 0; i < N * N; i++) {
       const w = I[i];
       if (w <= 0) continue;
-      const k = Math.min(1, w * 0.7) / w;
+      // a soft cap: one lantern plant lights its spot, a crowd of them does not turn the floor into a lamp
+      const a = 1 - Math.exp(-w * 0.9), k = a / w;
       d[i * 4] = Math.round(Math.min(1, R[i] * k) * 255); d[i * 4 + 1] = Math.round(Math.min(1, G[i] * k) * 255); d[i * 4 + 2] = Math.round(Math.min(1, B[i] * k) * 255);
-      d[i * 4 + 3] = Math.round(Math.min(1, w * 0.7) * 255);
+      d[i * 4 + 3] = Math.round(a * 255);
     }
     const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
     t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = false; t.needsUpdate = true;

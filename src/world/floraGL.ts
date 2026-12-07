@@ -174,7 +174,7 @@ vec2 fb = (fld.xy - 0.5) * 4.0;
 p.xz += fb * 0.1 * uBob;
 vTr = fld.z;
 // at night, growth that is being pushed (something walking through it) lights up in the biome's glow
-vPushG = clamp(length(fb) * 0.8 + fld.z * 0.6 - 0.04, 0.0, 1.0);
+vPushG = clamp(length(fb) * 0.7 - fld.z * 1.2 - 0.06, 0.0, 1.0);
 vec2 bend = (wnd.xy * flex * uFlex + fb * uPushK) * (1.0 + uSeasonB.z * 0.8);
 bend += uWindDir * sin(t * (0.6 + uFlex * 0.8) + ph) * 0.05 * uWind * (0.35 + wnd.z) * uFlex;
 // limbs swing out of phase with each other (phase continuous along a limb so joints never tear)
@@ -312,15 +312,15 @@ if (isK(vKind, 6.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.4 + 0.
 // drawing's GLOW texels glow (alpha 255; the rest of a vein drawing is 200, every other drawing 255)
 float veinM = smoothstep(0.84, 0.97, texel.a);
 if (isK(vKind, 10.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * ((0.12 + 0.55 * night) * mix(0.3, 1.0, veinM) + (glbT ? veinM * 1.8 * night * night : 0.0));
-if (vKind > 14.5) totalEmissiveRadiance += ecl * diffuseColor.rgb * veinM * (0.06 + 3.0 * night * night) * (0.85 + 0.15 * sin(uTime * 1.1 + vBase.z * 1.3 + vBase.x)) * (1.0 - vWither);
+if (vKind > 14.5) totalEmissiveRadiance += ecl * diffuseColor.rgb * veinM * (0.06 + 2.0 * night * night) * (0.85 + 0.15 * sin(uTime * 1.1 + vBase.z * 1.3 + vBase.x)) * (1.0 - vWither);
 // touched at night: the biome's glow kindles in growth something walks through, in pixel clusters
-if (vPushG > 0.0 && night > 0.05 && !(vKind < 0.5 || (vKind > 3.5 && vKind < 5.5))) totalEmissiveRadiance += uNightGlow * night * vPushG * (bayer4(gl_FragCoord.xy * 0.5) < vPushG * 1.4 ? 1.1 : 0.25);
+if (vPushG > 0.0 && night > 0.05 && !(vKind < 0.5 || (vKind > 3.5 && vKind < 5.5))) totalEmissiveRadiance += uNightGlow * night * vPushG * (h2(floor(vLocal.xz * 40.0) + floor(vLocal.y * 40.0) * 3.0) < vPushG * 0.6 ? 0.9 : 0.08);
 // the glow pools light the growth standing in them from below: stems, the undersides of leaves, the lower foliage
 if (uNightK > 0.01) {
   vec4 gpl = texture2D(uGlowPool, vWorld.xz / uN);
   if (gpl.a > 0.01) {
     float hgt = clamp(1.0 - (vWorld.y - vBase.y) / 1.8, 0.0, 1.0), below = 0.4 + 0.6 * clamp(-inverseTransformDirection(normal, viewMatrix).y, 0.0, 1.0);
-    totalEmissiveRadiance += diffuseColor.rgb * gpl.rgb * (hgt * hgt * below * uNightK * 2.6) * (1.0 - vWither * 0.7);
+    totalEmissiveRadiance += diffuseColor.rgb * gpl.rgb * (hgt * hgt * below * uNightK * 1.3) * (1.0 - vWither * 0.7);
   }
 }
 if (isK(vKind, 11.0)) totalEmissiveRadiance += diffuseColor.rgb * 0.25;

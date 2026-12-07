@@ -475,13 +475,15 @@ if (uNightK > 0.01 && vNw.y > 0.6) {
   if (gp.a > 0.004) {
     vec3 gc = gp.rgb / gp.a;
     float Iq = floor(gp.a * 4.0 + bayer4(pxw) * 0.9) / 4.0;
-    emis += gc * Iq * uNightK * 0.55;
+    emis += gc * Iq * uNightK * 0.2;
     float sp = h2(floor(vWp.xz * 16.0) + 7.0);
-    if (sp < gp.a * 0.35) emis += gc * uNightK * (0.9 + 0.5 * sin(uTime * 1.3 + sp * 60.0));
+    if (sp < gp.a * gp.a * 0.12) emis += gc * uNightK * (0.45 + 0.25 * sin(uTime * 1.3 + sp * 60.0));
   }
+  // footfall: sparse moss sparks kindle where the growth is being pushed aside (the spring bend; growth lying
+  // trampled flat does not keep glowing)
   vec4 ff = texture2D(uFieldN, pc / uN);
-  float fk = clamp(length(ff.xy - 0.5) * 3.0 + ff.z * 0.8 - 0.03, 0.0, 1.0);
-  if (fk > 0.0) emis += uNightGlow * uNightK * fk * (bayer4(pxw * 0.5) < fk * 1.3 ? 0.9 : 0.2);
+  float fk = clamp(length(ff.xy - 0.5) * 2.4 - ff.z * 1.5 - 0.06, 0.0, 1.0);
+  if (fk > 0.0 && h2(floor(vWp.xz * 16.0) + 31.0) < fk * 0.45) emis += uNightGlow * uNightK * (0.35 + fk * 0.5);
 }
 // darker under canopy
 float shade = texture2D(uShade, pc / uN).r;
@@ -531,7 +533,7 @@ diffuseColor.rgb *= base;
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;')
         .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = applyFow(gl_FragColor.rgb, vWp);');
     };
-    m.customProgramCacheKey = () => 'oddworld-terrain-pixel50';
+    m.customProgramCacheKey = () => 'oddworld-terrain-pixel51';
     return gbuf(m, 0);
   }
 

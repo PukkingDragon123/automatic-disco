@@ -282,6 +282,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
           if (!arm.inReach(x, z) || g.region.isWater(x, z) || fell.trees.some((q) => Math.hypot(q.base.x - x, q.base.z - z) < 3)) continue;
           const gone: number[] = []; F.near(x, z, 2.5, (j) => { if (F.bio[j] > 0) gone.push(j); }); for (const j of gone) F.remove(j);
           const i = F.addPlant(kind, 977 + fell.trees.length, x, z); if (i < 0) break;
+          // the arm works what the salvage finds there: a tree on an ore seam would send it to the seam instead
+          const so = c.salvage.sourceAt(x, z); if (typeof so === 'string' || so.k !== 'tree' || so.i !== i) { F.remove(i); continue; }
           log(`PHYSICS CLAW planted a ${F.species[kind]?.name ?? 'tree'} in the arm's reach (${(da * 57.3).toFixed(0)} deg off its heading, 5.2 m out)`);
           spots.push({ x, z, r: 5.2 });
           break;
@@ -303,10 +305,20 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       const why = c.salvage.mineAt(arm, sp.x, sp.z); if (why) return log(`PHYSICS CLAW FAIL: ${why}`);
       const phases: string[] = []; let t = 0, last = '';
       const tr = () => fell.trees.find((q) => Math.hypot(q.base.x - sp.x, q.base.z - sp.z) < 1.5);
+      // what the trunk touched in its first seconds down and how fast it went (a trunk thrown far is a bad overlap)
+      const hits: string[] = []; let hooked = false, vmax = 0, fellT = -1;
       while (t < s && (arm.job || t < 2)) {
-        step(0.5); t += 0.5;
+        if (fellT >= 0 && t - fellT < 4) {
+          for (let k = 0; k < 15; k++) { step(1 / 30); const q = tr(); if (q?.body) vmax = Math.max(vmax, q.body.speed()); }
+          t += 0.5;
+        } else { step(0.5); t += 0.5; }
         const q = tr(), ph = q ? q.phase : 'standing'; if (ph !== last) { phases.push(`${ph}@${t.toFixed(0)}s`); last = ph; }
+        if (q?.body && !hooked) {
+          hooked = true; fellT = t;
+          W.onContact(q.body, (ct) => { if (ct.started && hits.length < 12) hits.push(`${ct.otherKind}@${(t - fellT).toFixed(1)}s ${ct.speed.toFixed(1)}`); });
+        }
       }
+      if (hooked) log(`PHYSICS CLAW trace: top speed ${vmax.toFixed(1)} m/s in its first 4 s down; touched ${hits.join(', ') || 'nothing'}`);
       step(3);
       const d = (k: string) => (seen[k] ?? 0) - (e0[k] ?? 0), wood = c.stock.count('wood') - w0;
       const ok = d('tree-falling') === 1 && d('tree-crash') === 1 && d('log-bucked') >= 1 && d('log-picked') >= 1 && wood >= 1;

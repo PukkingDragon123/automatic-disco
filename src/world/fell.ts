@@ -92,6 +92,8 @@ export class Felled {
   release = 0.9; hinge: unknown = null;
   body: PBody | null = null; stump: PBody | null = null;
   t = 0; crashT = -1; stillT = 0;
+  /** down and dragging: the crown's limbs dig in once it has bounced */
+  dug = false;
   /** what is left of the bole (logs come off its butt end) and whether the crown has been cut off */
   lo = 0; limbed = false;
   logs: LogRec[] = [];
@@ -785,6 +787,8 @@ export class Felling {
         }
         if (t.crashT < 0 && t.t > 9) this.crash(t, b.pos);
         if (t.crashT >= 0) {
+          // it bounces, then its limbs dig in and drag it to a stop (it does not roll away on its crown)
+          if (!t.dug && t.t - t.crashT > 0.4) { t.dug = true; b.rb.setLinearDamping(0.9); b.rb.setAngularDamping(2.6); }
           const v = b.rb.linvel(), w = b.rb.angvel();
           t.stillT = v.x * v.x + v.y * v.y + v.z * v.z < 0.09 && w.x * w.x + w.y * w.y + w.z * w.z < 0.09 ? t.stillT + dt : 0;
           if (t.stillT > 0.5 || t.t - t.crashT > 6) { t.phase = 'down'; b.settle = true; this.dirty = true; }
