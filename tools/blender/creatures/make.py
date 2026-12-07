@@ -31,6 +31,7 @@ import fit as FIT  # noqa: E402
 import rigging  # noqa: E402
 import parts as PARTS  # noqa: E402
 import paint as PAINT  # noqa: E402
+import coat as COAT  # noqa: E402
 from sdf import nrm  # noqa: E402
 
 TEX = 512
@@ -565,13 +566,26 @@ def build(name, look=False):
     Tx = PAINT.rasterise(TEX, tri_uv, attrs, list(attrs), dims)
     Tx.N = Tx.N / np.maximum(np.linalg.norm(Tx.N, axis=1, keepdims=True), 1e-9)
     length = float(np.ptp(F.P[:, 2]))
-    C = dict(B=B, F=F, K=K, L=length, eye_block=eye_block, TAGS=TAGS, plist=plist)
+    # the mean texel's size on the hide (metres): the atlas covers one side of the mirrored body
+    tri_area = 0.5 * np.linalg.norm(np.cross(outP[np.array(tris)[:, 1]] - outP[np.array(tris)[:, 0]], outP[np.array(tris)[:, 2]] - outP[np.array(tris)[:, 0]]), axis=1).sum()
+    C = dict(B=B, F=F, K=K, L=length, eye_block=eye_block, TAGS=TAGS, plist=plist, texel=float(math.sqrt(tri_area * 0.5 / max(Tx.n, 1))))
+    print('  texel %.4f m' % C['texel'])
     res = sp.paint(Tx, C)
     zone, tone = res[0], res[1]
     glow = res[2] if len(res) > 2 else None
+    # what pigment and form do to every real coat: countershading, darker extremities, the dark of folds
+    shade = getattr(sp, 'SHADE', {})
+    if shade is not None:
+        tone = COAT.anat_shade(Tx, C, zone, tone, **shade)
     pat = PAINT.pattern_bits(Tx, Tx.s, Tx.th, Tx.reg, Tx.R, length)
     coat = (zone == PAINT.ZONES['base'])
     pat = np.where(coat, pat, 0)
+    # clean pattern edges: no lone texels, no pinholes
+    for b in range(8):
+        pm = ((pat >> b) & 1).astype(bool)
+        if pm.any():
+            pm = COAT.despeckle(Tx, pm)
+            pat = np.where(pm & coat, pat | (1 << b), pat & ~(1 << b))
     img = PAINT.encode(Tx, zone, tone, pat, glow)
     print('  uv+paint %.1fs  glb verts %d tris %d' % (time.time() - t1, len(outP), len(tris)))
     png = png_bytes(img)

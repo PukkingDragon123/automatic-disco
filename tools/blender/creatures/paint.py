@@ -193,33 +193,72 @@ def preview(img, zone_rgb, steps=7):
 
 # ------------------------------------------------------------------------------------------------ patterns
 def pattern_bits(T, s_norm, theta, region, P, L):
-    """eight anatomical coat patterns as bit masks (texels of the coat only; the painter ANDs with coat zones).
-    s_norm 0 tail tip .. 1 nose, theta 0 dorsal .. 1 ventral, region template region ids, L the body length"""
+    """eight coat patterns as bit masks (texels of the coat only; the painter ANDs with coat zones), each laid out the
+    way it lies on real animals: s_norm 0 tail tip .. 1 nose, theta 0 dorsal .. 1 ventral, region template region ids,
+    L the body length. Edges are warped by noise so nothing is a perfect circle or a ruled line.
+
+    stripes          tiger bars from the spine down the flanks, tapering to points before the belly; bars round the
+                     outsides of the legs, rings on the tail, fine lines on the face
+    spots            leopard rosettes (broken rings) on the trunk, solid spots shrinking down the legs and on the head
+    bands            broad saddle bands across the back and rings down the tail (a genet's or an okapi's)
+    mottled          irregular blotches over back and flanks, finer toward the extremities (a giraffe's or a toad's)
+    saddle           a dark saddle from the withers to the loins, its edge feathered down the flanks
+    rings            rings round the tail and the lower legs (a ring-tailed lemur's, a raccoon's)
+    flankSpots       pale dapples in rows along the flanks and a pale flank line under them (a chital's, a fallow deer's)
+    shoulderStripes  a quagga's bold stripes over the neck and shoulders fading out along the barrel
+    """
+    lf = getattr(T, 'lf', np.full(T.n, -1.0))
     bits = np.zeros(T.n, dtype=np.int64)
     q = P / L
-    wob = fbm(q * 9.0, 2, 5) - 0.5
+    w1 = fbm(q * 7.0, 3, 5) - 0.5
+    w2 = fbm(q * 7.0 + 17.3, 3, 6) - 0.5
     trunk = (region >= 2) & (region <= 4)
-    # stripes: vertical bars down the flanks, wavy, thinner toward the belly
-    st = np.sin((s_norm + wob * 0.03) * 2 * math.pi * 11) > 0.35 + theta * 0.5
-    bits |= np.where(st & (theta < 0.75), 1, 0)
-    # spots: rosettes over the back and flanks
-    F1, F2, cid = worley(q * 14.0, 11)
-    bits |= np.where((F1 < 0.36) & (theta < 0.7), 2, 0)
-    # bands: broad rings round the tail and legs and two across the body
-    bd = np.sin(s_norm * 2 * math.pi * 4.5 + wob * 1.2) > 0.55
-    bits |= np.where(bd, 4, 0)
-    # mottled: blotches everywhere above the belly
-    bits |= np.where((fbm(q * 7.0, 3, 21) > 0.56) & (theta < 0.8), 8, 0)
-    # saddle: a dark saddle over the back from the withers to the loins
-    sd = (np.abs(s_norm - 0.48) < 0.16 + wob * 0.05) & (theta < 0.38 + wob * 0.12) & trunk
+    limb = region >= 7
+    head = (region == 5) | (region == 6)
+    tail = region == 1
+    # stripes
+    ph = s_norm * 17.0 + w1 * 1.1 + theta * 0.35
+    sv = 0.5 + 0.5 * np.cos(2 * math.pi * ph)
+    width = 0.34 * np.clip(1 - (theta - 0.2) / 0.5, 0, 1)
+    st = trunk & (sv > 1 - width)
+    lph = lf * 7.5 + w2 * 0.8
+    st |= limb & (theta < 0.62) & (0.5 + 0.5 * np.cos(2 * math.pi * lph) > 0.72 + theta * 0.2) & (lf < 0.85)
+    st |= tail & (0.5 + 0.5 * np.cos(2 * math.pi * (s_norm * 40.0 + w1 * 0.4)) > 0.62)
+    st |= head & (0.5 + 0.5 * np.cos(2 * math.pi * (theta * 6.0 + w2 * 1.5)) > 0.85) & (theta < 0.5)
+    bits |= np.where(st, 1, 0)
+    # spots: rosettes on the trunk, solid spots elsewhere
+    Qw = q + np.stack([w1, w2, w1 * 0.5], 1) * 0.06
+    F1, F2, cid = worley(Qw * 15.0, 11)
+    brk = fbm(q * 40.0, 2, 13)
+    ros = trunk & (theta < 0.78) & (F1 > 0.17 + cid * 0.04) & (F1 < 0.33 + cid * 0.04) & (brk > 0.36)
+    F1s, _, _ = worley(Qw * 26.0, 12)
+    sol = (limb & (lf < 0.9) & (F1s < 0.27 - np.clip(lf, 0, 1) * 0.1)) | (head & (F1s < 0.2)) | (tail & (F1s < 0.3))
+    sol |= trunk & (theta > 0.6) & (theta < 0.85) & (F1s < 0.22)
+    bits |= np.where(ros | sol, 2, 0)
+    # bands
+    bd = (np.sin(s_norm * 2 * math.pi * 4.5 + w1 * 2.2) > 0.45) & ((theta < 0.62 + w2 * 0.2) | tail)
+    bits |= np.where(bd & ~head, 4, 0)
+    # mottled
+    sc = np.where(trunk, 5.0, 9.0)
+    mo = fbm(q * sc[:, None] + np.stack([w2, w1, w2], 1) * 0.5, 3, 21) > 0.55 + theta * 0.1
+    bits |= np.where(mo & (theta < 0.82), 8, 0)
+    # saddle
+    edge = 0.36 + w2 * 0.16 + 0.06 * np.sin(s_norm * 40)
+    sd = (np.abs(s_norm - 0.5) < 0.15 + w1 * 0.05) & (theta < edge) & trunk
     bits |= np.where(sd, 16, 0)
-    # rings: thin rings round the tail and lower legs
-    rg = (np.sin(s_norm * 2 * math.pi * 14) > 0.7) & ((region == 1) | (region >= 7))
+    # rings
+    rg = (tail & (np.sin(s_norm * 2 * math.pi * 16 + w1) > 0.25)) | (limb & (lf > 0.45) & (np.sin(lf * 2 * math.pi * 6 + w2) > 0.3))
     bits |= np.where(rg, 32, 0)
-    # flank spots: a scatter of pale spots along the flanks
-    F1b, _, _ = worley(q * 11.0, 31)
-    bits |= np.where((F1b < 0.3) & (theta > 0.25) & (theta < 0.65) & trunk, 64, 0)
-    # shoulder stripes: a few bold stripes over the shoulders and forelegs
-    ss = (np.sin((s_norm + wob * 0.02) * 2 * math.pi * 16) > 0.45) & (s_norm > 0.55) & (s_norm < 0.75) & (theta < 0.7)
-    bits |= np.where(ss | ((region == 7) & (np.sin(P[:, 1] / L * 2 * math.pi * 9) > 0.5)), 128, 0)
+    # flank spots: dapples in rows, a pale line under them
+    fs = np.zeros(T.n, bool)
+    for th0, k in ((0.27, 0.0), (0.37, 0.5), (0.47, 0.25)):
+        row = np.abs(theta - th0 - w1 * 0.03) < 0.035
+        dots = 0.5 + 0.5 * np.cos(2 * math.pi * (s_norm * 34.0 + k + w2 * 0.5)) > 0.62
+        fs |= row & dots & (np.abs(s_norm - 0.5) < 0.2)
+    fs |= (np.abs(theta - 0.57 - w1 * 0.02) < 0.018) & (np.abs(s_norm - 0.5) < 0.2)
+    bits |= np.where(fs & trunk, 64, 0)
+    # shoulder stripes
+    ss = trunk & (np.sin((s_norm + w1 * 0.015) * 2 * math.pi * 22) > 0.2 + np.clip((0.62 - s_norm) * 6, 0, 1.2)) & (theta < 0.75)
+    ss |= (region == 7) & (np.sin(lf * 2 * math.pi * 6 + w2) > 0.35) & (theta < 0.6)
+    bits |= np.where(ss, 128, 0)
     return bits

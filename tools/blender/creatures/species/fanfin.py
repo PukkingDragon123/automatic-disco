@@ -13,8 +13,8 @@ from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
 from sdf import nrm
 
-ZONE_COLORS = dict(skin=('coral', 3), keratin=('basalt', 1), nose=('coral', 2), mouth=('flesh', 1), inner=('flesh', 3),
-                   pad=('basalt', 1), rim=('basalt', 0), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
+ZONE_COLORS = dict(glow=('glowTeal', 3), skin=('coral', 3), keratin=('basalt', 1), nose=('coral', 2), mouth=('flesh', 1), inner=('flesh', 3),
+                   pad=('basalt', 1), rim=('basalt', 1), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
                    horn=('basalt', 1), scar=('hide', 3))
 NECK = [V(0, 1.62, 0.42), V(0, 2.0, 0.72), V(0, 2.34, 0.95), V(0, 2.56, 1.08)]
 
@@ -154,7 +154,7 @@ def parts(B, F, K):
 def paint(T, C):
     B = C['B']
     zone, tone, glow, M_ = CT.base_paint(T, C, hair=0.004, hair_len=1.0, muzzle_at=0.7, muzzle_dark=0.0, iris=0.93,
-                                         pupil='round', iris_lift=1, lash=False, orbit=0)
+                                         pupil='round', iris_lift=1, lash=False, orbit=0.7, lid='amphibian')
     body, head, t, u, x = M_['body'], M_['head'], M_['t'], M_['u'], M_['x']
     skin = body & ~M_['eye'] & (zone != Z['mouth']) & (zone != Z['rim'])
     # smooth wet skin: a fine even grain with soft folds, a wet sheen of lighter texels on top
@@ -172,16 +172,20 @@ def paint(T, C):
     # the soft snout: darker, moist, finely pitted
     sn = head & (t > 0.9) & skin
     tone[sn] -= 1
-    # the lateral line: a row of small glowing pores along each flank, from behind the head down the neck to the tail
-    lat = skin & ~head & (np.abs(T.th - 0.47) < 0.035) & (vnoise(T.R / 0.012, 9) > 0.62)
-    zone[lat] = Z['accent']
-    tone[lat] = 2
-    glow[lat] = 3
+    # the lateral line: a fine glowing line along each flank from behind the head to the tail, a brighter pore every
+    # hand's breadth along it
+    trunk_ = skin & ~head & (T.lf < 0)
+    ld = CT.line_dist(T, trunk_, 0.08, 0.8, 0.46, 0.44)
+    CT.glow_line(T, C, zone, tone, glow, trunk_, ld, width=0.006, core=3)
+    CT.glow_marks(T, C, zone, tone, glow, trunk_, CT.row_points(T, trunk_, 0.1, 0.78, 0.46, 12, 0.44), radius=0.009)
     # gill slits: three dark arcs on the neck behind each fan root
     hd = B.marks['head']
     for k in range(3):
         g = skin & ~bel & (np.abs(np.linalg.norm((T.R - hd['A'](-0.05 - k * 0.07, -0.05)) * np.array([1, 1, 1]), axis=1) - 0.075) < 0.006) & (np.abs(T.R[:, 0]) > 0.05)
         zone[g] = Z['dark']
+        # the slits' lips glow faintly
+        gl_ = skin & ~bel & (np.abs(np.linalg.norm(T.R - hd['A'](-0.05 - k * 0.07, -0.05), axis=1) - 0.075) < 0.011) & ~g & (np.abs(T.R[:, 0]) > 0.05)
+        glow[gl_] = np.maximum(glow[gl_], 2)
     CT.feet_paint(T, C, zone, tone, skin_zone=Z['skin'])
     # the fans: teal skin between dark rays, rays and rims glowing at night
     fan = T.tag == C['TAGS'].index('misc')
@@ -202,11 +206,13 @@ def paint(T, C):
     ray = fan & (dmin < 0.007) & (T.R[:, 1] > 1.9)
     zone[ray] = Z['pattern']
     tone[ray] = 0
-    rim = fan & (T.vt > 0.86)
+    rim = fan & (T.vt > 0.88)
     zone[rim] = Z['pattern']
     tone[rim] = 2
-    glow[rim] = 4
-    glow[fan & (T.vt > 0.4) & ray] = 2
+    glow[rim] = 6
+    glow[fan & (T.vt > 0.8) & ~rim] = 2
+    # a photophore at each ray's tip and a dotted line up each ray
+    glow[fan & ray & (T.vt > 0.35) & (np.sin(T.vt * 40) > 0.3)] = 4
     return zone, tone, glow
 
 

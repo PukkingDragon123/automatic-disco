@@ -13,8 +13,8 @@ from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
 from sdf import nrm
 
-ZONE_COLORS = dict(skin=('stone', 2), keratin=('basalt', 1), nose=('basalt', 0), mouth=('flesh', 1), inner=('hide', 2),
-                   pad=('basalt', 1), rim=('basalt', 0), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
+ZONE_COLORS = dict(glow=('glowAmber', 3), skin=('stone', 2), keratin=('basalt', 1), nose=('basalt', 0), mouth=('flesh', 1), inner=('hide', 2),
+                   pad=('basalt', 1), rim=('basalt', 1), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
                    horn=('basalt', 0), scar=('hide', 3))
 SHAG = 0.09
 
@@ -131,7 +131,7 @@ def parts(B, F, K):
 def paint(T, C):
     B = C['B']
     zone, tone, glow, M_ = CT.base_paint(T, C, staple=0.12, hair=0.008, hair_len=7.0, muzzle_at=0.45, muzzle_dark=0.0, iris=0.88,
-                                         pupil='round', iris_lift=1, lash=False, orbit=1, shag=0.016)
+                                         pupil='round', iris_lift=1, lash=False, orbit=1, shag=0.016, lid='mammal')
     body, head, t, u, x = M_['body'], M_['head'], M_['t'], M_['u'], M_['x']
     # the bare face: a dark leathery mask, deep folds over the nose
     face = head & (t > 0.42) & (zone != Z['mouth']) & (zone != Z['rim']) & ~M_['eye']
@@ -147,12 +147,14 @@ def paint(T, C):
     # a fork of chevrons down the front of each forearm (the lineage's accent), broken by scars
     q = T.R.copy()
     q[:, 0] = np.abs(q[:, 0])
-    band = np.sin(q[:, 1] * 22 + np.abs(q[:, 0] - 0.6) * 30) > 0.86
+    sv = np.sin(q[:, 1] * 22 + np.abs(q[:, 0] - 0.6) * 30)
     front = T.N[:, 2] > 0.15
-    paint_m = arm & band & front & (fbm(T.R * 9, 2, 13) > 0.38)
+    paint_m = arm & (sv > 0.84) & front
     zone[paint_m] = Z['accent']
     tone[paint_m] = 1
-    glow[paint_m] = 3
+    # the chevrons' cores glow when it is roused, soft at their edges
+    glow[paint_m & (sv > 0.965)] = 5
+    glow[paint_m & (sv <= 0.965) & (sv > 0.9)] = 2
     hind = body & (T.lf > 0.5) & (T.reg == 9)
     zone[hind] = Z['skin']
     tone[hind] = CT.quant((vnoise(T.R * 60, 9)[hind] - 0.5) * 1.5 - 0.5, T.dither[hind])

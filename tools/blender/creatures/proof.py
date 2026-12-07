@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.join(HERE, '..'))
 import numpy as np  # noqa: E402
 
 import make  # noqa: E402
+NIGHT = False
 import paint as PAINT  # noqa: E402
 from tex import RAMPS  # noqa: E402
 
@@ -77,19 +78,52 @@ def render(name, out, views, size):
     m.use_nodes = True
     nt = m.node_tree
     bsdf = nt.nodes['Principled BSDF']
-    bsdf.inputs['Roughness'].default_value = 0.85
     tn = nt.nodes.new('ShaderNodeTexImage')
     tn.image = bpy.data.images.load(tpath)
     tn.interpolation = 'Closest'
     nt.links.new(tn.outputs['Color'], bsdf.inputs['Base Color'])
+    # the runtime's material codes: the cornea glassy, wet noses moist, the hide matte; glow marks emit (night)
+    z = img[..., 0] & 31
+    gl = (img[..., 0] >> 5).astype(np.float32)
+    Z = PAINT.ZONES
+    rough = np.full(z.shape, 0.85, dtype=np.float32)
+    rough[np.isin(z, [Z['iris'], Z['pupil'], Z['sclera']])] = 0.04
+    rough[z == Z['nose']] = 0.3
+    from PIL import Image as _I
+    rgba = np.zeros(z.shape + (4,), dtype=np.uint8)
+    rgba[..., 0] = (rough * 255).astype(np.uint8)
+    rgba[..., 1] = np.clip(gl / 4.0 * 255, 0, 255).astype(np.uint8)
+    rgba[..., 3] = 255
+    rpath = out + '.rough.png'
+    _I.fromarray(rgba).save(rpath)
+    rn = nt.nodes.new('ShaderNodeTexImage')
+    rn.image = bpy.data.images.load(rpath)
+    rn.image.colorspace_settings.name = 'Non-Color'
+    rn.interpolation = 'Closest'
+    sep = nt.nodes.new('ShaderNodeSeparateColor')
+    nt.links.new(rn.outputs['Color'], sep.inputs['Color'])
+    nt.links.new(sep.outputs['Red'], bsdf.inputs['Roughness'])
+    if NIGHT:
+        mul = nt.nodes.new('ShaderNodeMath')
+        mul.operation = 'MULTIPLY'
+        mul.inputs[1].default_value = 3.0
+        nt.links.new(sep.outputs['Green'], mul.inputs[0])
+        nt.links.new(tn.outputs['Color'], bsdf.inputs['Emission Color'])
+        nt.links.new(mul.outputs['Value'], bsdf.inputs['Emission Strength'])
     ob.data.materials.append(m)
     lo, hi = P.min(axis=0), P.max(axis=0)
     sc, co = look.scene_setup(lo, hi)
+    if NIGHT:
+        sc.world.node_tree.nodes['Background'].inputs[1].default_value = 0.06
+        for o in bpy.data.objects:
+            if o.type == 'LIGHT':
+                o.data.energy *= 0.08
     hd = K.pos[K.names.index('head')]
     ey = K.pos[K.names.index('eye1')]
     ft = K.pos[K.names.index('foot01')]
     look.render_views(sc, co, lo, hi, views, size, out, focus=dict(close=hd, face=hd, eye=ey, eyef=ey, foot=ft))
     os.remove(tpath)
+    os.remove(rpath)
 
 
 if __name__ == '__main__':
@@ -98,4 +132,5 @@ if __name__ == '__main__':
     out = a[1] if len(a) > 1 and not a[1].startswith('--') else os.path.join(HERE, '..', 'out', 'cr_%s_proof.png' % name)
     views = a[a.index('--views') + 1].split(',') if '--views' in a else ['3q', 'side', 'face']
     size = int(a[a.index('--size') + 1]) if '--size' in a else 420
+    NIGHT = '--night' in a
     render(name, out, views, size)

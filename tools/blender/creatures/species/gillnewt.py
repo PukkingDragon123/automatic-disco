@@ -14,8 +14,8 @@ from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
 from sdf import nrm
 
-ZONE_COLORS = dict(skin=('slate', 3), keratin=('basalt', 1), nose=('slate', 2), mouth=('flesh', 2), inner=('flesh', 3),
-                   pad=('slate', 2), rim=('basalt', 0), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
+ZONE_COLORS = dict(glow=('glowTeal', 3), skin=('slate', 3), keratin=('basalt', 1), nose=('slate', 2), mouth=('flesh', 2), inner=('flesh', 3),
+                   pad=('slate', 2), rim=('basalt', 1), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
                    horn=('basalt', 1), scar=('hide', 3))
 # the gills: (at along the head, up, out, length, sweep up)
 GILLS = [(0.06, 0.035, 0.088, 0.2, 0.75), (0.0, 0.0, 0.1, 0.18, 0.3), (-0.06, -0.03, 0.095, 0.15, -0.15)]
@@ -174,7 +174,7 @@ def parts(B, F, K):
 def paint(T, C):
     B = C['B']
     zone, tone, glow, M_ = CT.base_paint(T, C, hair=0.004, hair_len=1.0, muzzle_at=0.9, muzzle_dark=0.0, iris=0.9,
-                                         pupil='round', iris_lift=1, lash=False, orbit=0)
+                                         pupil='round', iris_lift=1, lash=False, orbit=0.6, lid='amphibian')
     body, head, t, u, x = M_['body'], M_['head'], M_['t'], M_['u'], M_['x']
     skin = body & ~M_['eye'] & (zone != Z['mouth']) & (zone != Z['rim'])
     # slick skin: soft mottling, a fine pore grain, the mucus catching the light on top
@@ -192,11 +192,9 @@ def paint(T, C):
     sp = skin & ~bel & (F1 < 0.3) & (cid > 0.3)
     zone[sp] = Z['pattern']
     tone[sp] = 0
-    # a row of glowing coral pores either side of the fin's base
-    row = skin & ~head & (np.abs(T.th - 0.2) < 0.03) & (vnoise(T.R / 0.01, 13) > 0.66)
-    zone[row] = Z['accent']
-    tone[row] = 2
-    glow[row] = 3
+    # a row of photophores either side of the fin's base from the nape to the tail's end, closer set down the tail
+    dors = skin & ~head & (T.th < 0.4)
+    CT.glow_marks(T, C, zone, tone, glow, dors, CT.row_points(T, dors, 0.03, 0.74, 0.17, 18, 0.2), radius=0.006)
     # the lip line
     lip = skin & head & (np.abs(u + 0.032) < 0.005) & (t > 0.15)
     zone[lip] = Z['dark']
@@ -215,8 +213,7 @@ def paint(T, C):
     gl = T.tag == C['TAGS'].index('hair')
     zone[gl] = Z['accent']
     tone[gl] = CT.quant((vnoise(T.R * 300, 7)[gl] - 0.5) * 1.2 + (T.vt[gl] - 0.5) * 1.5, T.dither[gl])
-    glow[gl & (T.vt > 0.8)] = 4
-    glow[gl & (T.vt > 0.5) & (T.vt <= 0.8)] = 2
+    glow[gl & (T.vt > 0.6)] = np.clip(np.round(2 + (T.vt[gl & (T.vt > 0.6)] - 0.6) / 0.4 * 4), 2, 6).astype(int)
     return zone, tone, glow
 
 

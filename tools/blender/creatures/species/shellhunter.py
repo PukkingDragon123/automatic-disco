@@ -12,7 +12,7 @@ from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
 from sdf import nrm
 
-ZONE_COLORS = dict(skin=('snow', 2), keratin=('slate', 1), nose=('slate', 1), mouth=('flesh', 1), inner=('flesh', 2),
+ZONE_COLORS = dict(glow=('ruby', 5), skin=('snow', 2), keratin=('slate', 1), nose=('slate', 1), mouth=('flesh', 1), inner=('flesh', 2),
                    pad=('slate', 1), rim=('slate', 0), sclera=('slate', 1), pupil=('ink', 0), dark=('slate', 0), teeth=('bone', 5),
                    horn=('slate', 3), scar=('hide', 3))
 RUFF = 0.07
@@ -164,7 +164,7 @@ def parts(B, F, K):
 def paint(T, C):
     B = C['B']
     zone, tone, glow, M_ = CT.base_paint(T, C, staple=0.06, hair=0.006, hair_len=4.0, muzzle_at=0.6, muzzle_dark=0.5, iris=0.9,
-                                         pupil='v', iris_lift=1, lash=False, orbit=1)
+                                         pupil='v', iris_lift=1, lash=False, orbit=1, lid='mammal')
     body, head, t, u, x = M_['body'], M_['head'], M_['t'], M_['u'], M_['x']
     # pale hide over working muscle: faint striation, a grey bare nose
     nos = head & (t > 0.94)
@@ -180,7 +180,16 @@ def paint(T, C):
     fan = T.tag == C['TAGS'].index('misc')
     zone[fan] = Z['accent']
     tone[fan] = CT.quant((vnoise(T.R * 200, 4)[fan] - 0.5) * 1.2 + (T.vt[fan] - 0.5) * 1.5, T.dither[fan])
-    glow[fan & (T.vt > 0.3)] = 3
+    # in display the fan shows a glowing rim and a ring of eyespots half way out, each a bright core in a dark iris
+    glow[fan & (T.vt > 0.9)] = 6
+    glow[fan & (T.vt > 0.84) & (T.vt <= 0.9)] = 2
+    ring_ = fan & (np.abs(T.vt - 0.56) < 0.07)
+    ang_ = np.arctan2(T.R[:, 1] - np.median(T.R[fan, 1]) if fan.any() else T.R[:, 1], np.abs(T.R[:, 0]))
+    spot = ring_ & (np.cos(ang_ * 9) > 0.55)
+    zone[spot] = Z['dark']
+    core_ = spot & (np.cos(ang_ * 9) > 0.85) & (np.abs(T.vt - 0.56) < 0.03)
+    zone[core_] = Z['accent']
+    glow[core_] = 5
     # dark rings round the extra eyes
     hd = B.marks['head']
     for e in EXTRA_EYES:

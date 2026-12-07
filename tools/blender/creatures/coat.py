@@ -65,9 +65,18 @@ def quant(tone, dither, k=1.0):
     return np.floor(tone + 0.5 + dither * k)
 
 
-def eye_block(T, C, iris=0.8, pupil='round', limbus=0.06, ring=0.0, nigra=False, vein=False):
-    """the eye texture (zone/tone) over the eye block texels: iris disc with radial fibres and a dark limbus; sclera
-    beyond; corpora nigra (camelids, horses) as dark lumps on the pupil's upper rim"""
+def eye_block(T, C, iris=0.8, pupil='round', limbus=0.06, ring=0.0, nigra=False, vein=False, style='mammal'):
+    """the eye texture (zone/tone) over the eye block texels, read off photographs of real eyes:
+
+    mammal     radial stroma fibres, darker crypts between them, a paler zig-zag collarette a third of the way out, a
+               dark pupillary ruff hugging the pupil and a dark limbal ring at the edge (horse, goat, deer, cat)
+    amphibian  a gold iris laced with a dark network of veins, a dark bar through the pupil's axis (frogs, toads)
+    reptile    fine radial veins and flecks on a plain iris, a dark limbus (crocodiles, monitors)
+    bird       a smooth iris, a little paler round the pupil, a thin dark limbal ring (owls, raptors)
+
+    The top of the iris lies in the upper lid's shadow. The sclera beyond the iris is barely visible on most animals;
+    it is shaded darker toward the corners. No highlights are painted: the wet cornea's material makes them."""
+    import parts as PT
     x0, y0, x1, y1 = C['eye_block']
     tag = T.tag
     m = (tag == C['TAGS'].index('eye')) | (tag == C['TAGS'].index('pupil'))
@@ -75,29 +84,59 @@ def eye_block(T, C, iris=0.8, pupil='round', limbus=0.06, ring=0.0, nigra=False,
     tone = np.zeros(T.n)
     u = ((T.ix + 0.5) / T.size - x0) / (x1 - x0) * 2 - 1
     v = ((1 - (T.iy + 0.5) / T.size) - y0) / (y1 - y0) * 2 - 1
-    r = np.hypot(u, v) / 0.98
+    u, v = u / 0.98, v / 0.98
+    r = np.hypot(u, v)
     a = np.arctan2(v, u)
-    fib = vnoise(np.stack([a * 9.0, r * 3.0, np.zeros_like(r)], 1), 41)
-    fib2 = vnoise(np.stack([a * 23.0, r * 6.0, np.ones_like(r)], 1), 42)
-    z_ir = r < iris
     zone[m] = Z['sclera']
-    tone[m] = -1 + (r[m] > 0.95) * -1
-    # the block's corners hold the pupil plate's colour
-    corner = m & (np.abs(u) > 0.8) & (np.abs(v) > 0.8)
-    zi = m & z_ir
+    tone[m] = np.where(r[m] > 0.97, -2, -1) + np.where(np.abs(u[m]) > np.abs(v[m]) * 1.6, -1, 0) * (r[m] > iris)
+    corner = m & (np.abs(u) > 0.82) & (np.abs(v) > 0.82)
+    zi = m & (r < iris)
     zone[zi] = Z['iris']
-    # fibres radiate; darker toward the limbus, a lighter collarette ring round the pupil
-    t_ = (fib[zi] - 0.5) * 2.2 + (fib2[zi] - 0.5) * 1.2
-    t_ += np.where(r[zi] > iris - limbus, -2.0, 0.0)
-    t_ += np.where((r[zi] > 0.3) & (r[zi] < 0.42), 0.8, 0.0) * ring
-    t_ += -0.6 * (r[zi] / iris) ** 2
-    tone[zi] = t_
+    rn = r / iris                                    # 0 centre .. 1 limbus
+    pw, ph = PT.pupil_size(pupil)
+    p_ex = 2.0 if pupil not in ('h', 'v') else 3.3
+    rho = (np.abs(u / pw) ** p_ex + np.abs(v / ph) ** p_ex) ** (1 / p_ex)   # 1 on the pupil's edge
+    edge_d = (rho - 1) * min(pw, ph)                 # ~ distance outside the pupil (eye radii)
+    t_ = np.zeros(T.n)
+    if style == 'mammal':
+        fib = vnoise(np.stack([a * 26.0, rn * 2.2, np.zeros_like(r)], 1), 41)
+        fib2 = vnoise(np.stack([a * 61.0, rn * 4.0, np.ones_like(r)], 1), 42)
+        t_ += (fib - 0.5) * 2.4 + (fib2 - 0.5) * 1.2
+        # crypts: dark lacunae between the collarette and the limbus
+        F1, F2, _ = worley(np.stack([a * 7.0, rn * 6.0, np.zeros_like(r)], 1), 43)
+        t_ -= ((F1 < 0.28) & (rn > 0.45) & (rn < 0.85)) * 1.2
+        # the collarette: a pale ring with a zig-zag edge
+        zz = 0.42 + 0.05 * np.sin(a * 14)
+        t_ += (np.abs(rn - zz) < 0.06) * (0.9 + ring)
+    elif style == 'amphibian':
+        F1, F2, _ = worley(np.stack([u * 9.0, v * 9.0, np.zeros_like(r)], 1), 44)
+        t_ += 0.4 + (vnoise(np.stack([u * 30.0, v * 30.0, np.zeros_like(r)], 1), 45) - 0.5) * 1.2
+        t_ -= ((F2 - F1) < 0.12) * 2.2                # the vein network
+        t_ -= (np.abs(v) < 0.1 + 0.03 * np.sin(u * 9)) * (np.abs(u) < iris) * 1.6   # the dark bar along the pupil
+    elif style == 'reptile':
+        fib = vnoise(np.stack([a * 40.0, rn * 1.5, np.zeros_like(r)], 1), 46)
+        t_ += (vnoise(np.stack([u * 24.0, v * 24.0, np.zeros_like(r)], 1), 47) - 0.5) * 1.4
+        t_ -= (fib > 0.72) * 1.6                       # radial veins
+    else:   # bird
+        t_ += (vnoise(np.stack([a * 18.0, rn * 2.0, np.zeros_like(r)], 1), 48) - 0.5) * 0.9 + 0.4 * (1 - rn)
+    # the limbal ring: graded dark at the iris' outer edge
+    lim = np.clip((rn - (1 - limbus * 2.2)) / (limbus * 2.2), 0, 1)
+    t_ -= lim * 2.4
+    # the pupillary ruff
+    t_ -= ((edge_d > -0.01) & (edge_d < 0.045)) * 1.6
+    # the upper lid's shadow over the top of the iris, and the iris a little darker overall toward its rim
+    t_ -= np.clip((v - 0.35) / 0.4, 0, 1) * 1.3
+    t_ -= 0.4 * rn ** 2
+    tone[zi] = quant(t_[zi], T.dither[zi], 0.8)
     if nigra:
-        # corpora nigra: dark granules hanging over the pupil's top edge
+        # corpora nigra: dark granules hanging over the pupil's top edge (horses, camelids, goats)
         g = vnoise(np.stack([u * 14.0, v * 4.0, np.zeros_like(u)], 1), 7)
-        zn = zi & (v > 0.12) & (v < 0.3) & (np.abs(u) < 0.42) & (g > 0.45)
+        zn = zi & (v > ph * 0.8) & (v < ph + 0.14) & (np.abs(u) < pw * 0.85) & (g > 0.42)
         tone[zn] = -3
-    # the pupil plate itself
+    # the back of the ball (where it shows above a protruding eye's lids, as on a toad's turret) is hide, not sclera
+    back = m & (r > 0.955) & ~corner
+    zone[back] = Z['base']
+    tone[back] = -1
     zone[corner] = Z['pupil']
     tone[corner] = 0
     return m, zone, tone
@@ -116,7 +155,7 @@ def ear_paint(T, C, m, coat_zone=Z['base'], inner_zone=Z['inner'], seed=11):
 
 
 def base_paint(T, C, fleece_cell=0.016, staple=0.045, hair=0.006, hair_len=5.0, muzzle_at=0.62, muzzle_dark=1.5,
-               iris=0.86, pupil='round', nigra=False, iris_lift=1, lash=True, orbit=1, shag=None):
+               iris=0.86, pupil='round', nigra=False, iris_lift=1, lash=True, orbit=1, shag=None, lid=None, eye_style=None):
     """what every furred beast shares: fleece or shag locks where the coat displacement is, short directional hair
     elsewhere, a darker muzzle, the mouth, the lid margin, lashes and orbit, the eyes and the ears. Returns zone,
     tone, glow and a dict of masks and head coordinates for the species to paint over."""
@@ -137,17 +176,27 @@ def base_paint(T, C, fleece_cell=0.016, staple=0.045, hair=0.006, hair_len=5.0, 
             st = strokes(T, B, shag, length=9.0, seed=12)
             tf = (st - 0.5) * 2.6 + (h2 - 0.5) * 0.7 - np.clip(crev2 - 0.86, 0, 1) * 4.0
         else:
-            # soft clumped locks: cloudy lumps with crimped grain, deeper shade only in the odd parting
-            q = T.R / fleece_cell
-            lumps = fbm(q * 0.45, 3, 31)
-            grain = vnoise(q * np.array([2.2, 3.4, 2.2]), 33)
-            tf = (lumps - 0.5) * 3.2 + (grain - 0.5) * 1.1 - np.clip(crev2 - 0.75, 0, 1) * 3.0
+            # staples: locks hanging in clumps (cells stretched down the body's fall), each rounded lock lit on its
+            # crown and shadowed into the partings between them, with the crimp's fine grain across it; the tips
+            # along the back bleached a step paler by the sun
+            warp = (np.stack([fbm(T.R / staple * 0.6, 2, 35), fbm(T.R / staple * 0.6 + 9.1, 2, 37), fbm(T.R / staple * 0.6 + 3.7, 2, 38)], 1) - 0.5) * 1.1
+            Qs = T.R / np.array([staple * 0.8, staple * 1.6, staple * 0.8]) + warp
+            F1s, F2s, cs = worley(Qs, 36)
+            crown = 1 - np.clip(F1s * 1.3, 0, 1)
+            gap = fbm(T.R / staple * 2.0, 2, 39)
+            part = np.clip(1 - (F2s - F1s) / 0.07, 0, 1) * (gap > 0.45)
+            lumps = fbm(T.R / fleece_cell * 0.45, 3, 31)
+            grain = vnoise(T.R / fleece_cell * np.array([2.2, 3.4, 2.2]), 33)
+            tf = crown * 1.2 - 0.4 - part * 1.6 + (lumps - 0.5) * 1.6 + (grain - 0.5) * 0.8
+            tf += np.where(T.th < 0.22, 0.8, 0.0)
         tf += (0.45 - T.th) * 1.4
         zone[fleece] = np.where(T.th[fleece] > 0.8, Z['belly'], Z['base'])
         tone[fleece] = quant(tf[fleece], T.dither[fleece], 0.6)
     hairm = body & ~fleece
-    st = strokes(T, B, hair, length=hair_len)
-    tone[hairm] = quant((st[hairm] - 0.5) * 2.2, T.dither[hairm])
+    # hair strokes never finer than two texels across: a pixel artist's strokes, not per-texel noise
+    hs = max(hair, C.get('texel', 0.0) * 2.0)
+    st = strokes(T, B, hs, length=max(hair_len, 4.0))
+    tone[hairm] = quant((st[hairm] - 0.5) * 2.0, T.dither[hairm])
     # countershading on short coats: the belly zone below the flank line
     belly = hairm & (T.th > 0.72 + (fbm(T.R * 18, 2, 4) - 0.5) * 0.12) & (T.lf < 0)
     zone[belly] = Z['belly']
@@ -160,20 +209,42 @@ def base_paint(T, C, fleece_cell=0.016, staple=0.045, hair=0.006, hair_len=5.0, 
     tone[mouth] = quant(-((1 - T.s[mouth]) * 30).clip(0, 2), T.dither[mouth])
     hd = B.marks['head']
     e = B.marks['eye']
-    eye_r = body & (T.reg == RID['eye'])
-    zone[eye_r] = Z['rim']
-    tone[eye_r] = 0
+    # the lids: hide like the face round them (never an ink outline). Only the margin that touches the eye differs:
+    # mammals have a thin dark lid margin (the 'rim' colour: dark skin), with lashes along the upper lid where the
+    # species has them; reptiles a paler scaly edge; amphibians none. Round the eye the orbit shades softly into the
+    # face (the socket's depth), with the upper lid's fold as a crease above it.
+    lid = lid or ('mammal' if lash else 'reptile')
+    eye_style = eye_style or {'mammal': 'mammal', 'reptile': 'reptile', 'amphibian': 'amphibian', 'bird': 'bird'}[lid]
     for s in (1, -1):
         c = e['c'] * np.array([s, 1, 1])
         dv = T.R - c
-        dist = np.linalg.norm(dv, axis=1)
-        up_ = (dv @ hd['up']) / e['r']
-        lashm = body & ~eye_r & (up_ > 0.62) & (dist < e['r'] * 1.12) if lash else np.zeros(n, bool)
-        zone[lashm] = Z['rim']
-        tone[lashm] = np.where(T.dither[lashm] > 0, 1, 0)
-        orb = body & ~eye_r & ~lashm & (dist < e['r'] * 1.9)
-        tone[orb] -= orbit
-    eye_m, ez, et = eye_block(T, C, iris=iris, pupil=pupil, nigra=nigra)
+        dist = np.linalg.norm(dv, axis=1) / e['r']
+        side = (T.R[:, 0] * s) > 0
+        up_ = (dv @ hd['up']) / e['r'] / np.maximum(dist, 1e-6)
+        near = body & side & (dist < 2.2)
+        lidm = near & ((T.reg == RID['eye']) | (dist < 1.13))
+        lid_zone = np.where(zone[lidm] == Z['rim'], Z['base'], zone[lidm])
+        zone[lidm] = lid_zone
+        tone[lidm] = np.minimum(tone[lidm], 0) - (up_[lidm] < -0.2) * 0
+        margin = lidm & (dist < 1.075)
+        if lid == 'mammal' or lid == 'bird':
+            zone[margin] = Z['rim']
+            tone[margin] = 0
+        elif lid == 'reptile':
+            tone[margin] += 1
+        if lash and lid == 'mammal':
+            lashm = lidm & ~margin & (up_ > 0.45) & (dist < 1.16) & (T.dither > -0.2)
+            zone[lashm] = Z['rim']
+            tone[lashm] = -1
+        if orbit:
+            # the socket: a soft dithered falloff, darkest just outside the lid
+            k = np.clip(1 - (dist - 1.12) / 0.85, 0, 1) * orbit
+            o = near & ~lidm & (k > 0)
+            tone[o] = tone[o] - quant(k[o] * 1.1 - 0.35, T.dither[o])
+            if lid == 'mammal':
+                fold = near & ~lidm & (np.abs(dist - 1.42) < 0.07) & (up_ > 0.35)
+                tone[fold] -= 1
+    eye_m, ez, et = eye_block(T, C, iris=iris, pupil=pupil, nigra=nigra, style=eye_style)
     et = np.where(ez == Z['iris'], et + iris_lift, et)
     zone[eye_m] = ez[eye_m]
     tone[eye_m] = et[eye_m]
@@ -201,3 +272,160 @@ def feet_paint(T, C, zone, tone, skin_zone=Z['skin']):
     zone[pad] = Z['pad']
     tone[pad] = -1
     return foot
+
+
+# ------------------------------------------------------------------------------------------------ anatomy shading
+def anat_shade(T, C, zone, tone, counter=1.0, legs=0.8, tail=0.6, ao=1.4, ears=0.6, zones=None):
+    """what pigment and the body's own form do to a coat on every real animal, laid over the species' paint
+    (palette steps, dithered): countershading (the back darker, the belly paler), darker extremities (the lower legs,
+    the tail's end, the ear tips) and the soft dark of folds and creases where the body crowds its own surface (the
+    armpit, the groin, under the jaw, behind the shoulder; from the anatomy's distance field). Applied by make.py
+    after the species paints (species SHADE = dict(...) tunes or switches it off)."""
+    import paint as PAINT
+    B = C['B']
+    zl = zones or (Z['base'], Z['belly'], Z['pattern'], Z['skin'])
+    tg = T.tag
+    body = tg == C['TAGS'].index('body')
+    m = body & np.isin(zone, zl)
+    off = np.zeros(T.n)
+    trunk = T.lf < 0
+    # countershading: a smooth ramp from the dorsal line to the ventral midline (limbs: the outside darker)
+    off += np.where(trunk, (T.th - 0.45) * 1.7, (T.th - 0.5) * 0.8) * counter
+    # extremities
+    off -= np.where(T.lf >= 0, np.clip((T.lf - 0.5) / 0.45, 0, 1), 0) * legs
+    tl = T.reg == 1
+    if tl.any() and tail:
+        smax = max(float(T.s[tl].max()), 1e-6)
+        off -= np.where(tl, np.clip(1 - T.s / smax * 2.2, 0, 1), 0) * tail
+    # folds: ambient occlusion from the anatomy (scale: a tenth of the body's girth)
+    if ao:
+        sc = max(0.02, C['L'] * 0.035)
+        occ = np.zeros(T.n)
+        idx = np.nonzero(m)[0]
+        if len(idx):
+            occ[idx] = PAINT.ao(B.S, T.R[idx], T.N[idx], sc)
+        off -= np.clip(occ - 0.12, 0, 1) * ao * 2.2
+    tone[m] = tone[m] + quant(off[m], T.dither[m], 0.9)
+    ear = tg == C['TAGS'].index('ear')
+    if ears and ear.any():
+        # ear tips and rims darker (the vt sub-tag runs root .. tip on ears built by parts.ear_leaf)
+        tip = ear & (T.vt <= 0.5)
+        hd = B.marks['head']
+        hgt = (T.R - hd['poll']) @ hd['up']
+        if tip.any():
+            h0, h1 = np.percentile(hgt[ear], 40), hgt[ear].max()
+            k = np.clip((hgt - h0) / max(h1 - h0, 1e-6), 0, 1) * ears
+            tone[tip] = tone[tip] - quant(k[tip] * 1.6, T.dither[tip])
+    return tone
+
+
+def despeckle(T, mask, iters=1):
+    """clean a binary texel mask the way a pixel artist would: drop isolated texels and fill single holes (a 3x3
+    majority on the atlas grid, inside the covered texels)"""
+    img = np.zeros((T.size, T.size), dtype=np.int16)
+    cov = np.zeros((T.size, T.size), dtype=np.int16)
+    cov[T.iy, T.ix] = 1
+    out = mask.copy()
+    for _ in range(iters):
+        img[:] = 0
+        img[T.iy[out], T.ix[out]] = 1
+        nb = np.zeros_like(img)
+        nc = np.zeros_like(img)
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                if dy == 0 and dx == 0:
+                    continue
+                nb += np.roll(np.roll(img, dy, 0), dx, 1)
+                nc += np.roll(np.roll(cov, dy, 0), dx, 1)
+        k = nb[T.iy, T.ix]
+        c = nc[T.iy, T.ix]
+        out = np.where(out, k >= 2, (k >= 6) & (c >= 7))
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ glow designs
+# Bioluminescent markings are designed, as on the deep-sea fishes and squids they borrow from: photophores in clean
+# rows, a lateral line, rings, a rim along a crest or fin. Each mark is a bright core (glow level 5-6) with a one-texel
+# soft halo (level 2), in the species' own glow colour (ZONE_COLORS['glow']); the runtime makes the level the
+# emission's strength and marks bright texels as emitters (bloom).
+def _abs_x(P):
+    Q = np.array(P, dtype=np.float64)
+    Q[..., 0] = np.abs(Q[..., 0])
+    return Q
+
+
+def body_point(T, mask, s, th, lf=None):
+    """the rest-pose point on the +X side nearest the body coordinates (s along the tube, th round it, lf down a
+    limb), among the mask's texels"""
+    w = (T.s - s) ** 2 * 9 + (T.th - th) ** 2 + (0 if lf is None else (T.lf - lf) ** 2 * 4)
+    w = np.where(mask, w, np.inf)
+    i = int(np.argmin(w))
+    return _abs_x(T.R[i])
+
+
+def snap(T, mask, pts):
+    """each point moved onto the nearest texel of the mask (+X side): marks placed by eye land on the hide"""
+    R = _abs_x(T.R)
+    idx = np.nonzero(mask)[0]
+    if not len(idx):
+        return np.zeros((0, 3))
+    out = []
+    for p in np.atleast_2d(np.asarray(pts, dtype=np.float64)):
+        p = _abs_x(p)
+        out.append(R[idx[int(np.argmin(np.linalg.norm(R[idx] - p, axis=1)))]])
+    return np.array(out)
+
+
+def texel_size(T, C):
+    return C.get('texel', 0.01)
+
+
+def glow_marks(T, C, zone, tone, glow, mask, pts, radius=None, halo=True, core=6, zone_id=None):
+    """photophores: a soft-edged dot of `radius` metres (default ~1.3 texels) round each point (+X side points; both
+    sides get them), clipped to `mask`"""
+    tx = texel_size(T, C)
+    rad = radius or tx * 1.3
+    R = _abs_x(T.R)
+    d = np.full(T.n, np.inf)
+    for p in snap(T, mask, pts):
+        d = np.minimum(d, np.linalg.norm(R - p, axis=1))
+    c = mask & (d < rad)
+    h = mask & ~c & (d < rad + tx * 1.15) if halo else np.zeros(T.n, bool)
+    zid = Z['accent'] if zone_id is None else zone_id
+    zone[c] = zid
+    tone[c] = 2
+    glow[c] = np.maximum(glow[c], core)
+    glow[h] = np.maximum(glow[h], 2)
+    return c | h
+
+
+def glow_line(T, C, zone, tone, glow, mask, dist, width=None, core=5, halo=True, zone_id=None):
+    """a continuous line where the per-texel distance field `dist` (metres from the line) is under half `width`"""
+    tx = texel_size(T, C)
+    w = (width or tx * 1.2) / 2
+    c = mask & (np.abs(dist) < w)
+    h = mask & ~c & (np.abs(dist) < w + tx * 1.1) if halo else np.zeros(T.n, bool)
+    zid = Z['accent'] if zone_id is None else zone_id
+    zone[c] = zid
+    tone[c] = 2
+    glow[c] = np.maximum(glow[c], core)
+    glow[h] = np.maximum(glow[h], 2)
+    return c | h
+
+
+def row_points(T, mask, s0, s1, th, n, th1=None, lf=None):
+    """n photophore centres evenly spaced along the body from station s0 to s1 at angle th (to th1)"""
+    th1 = th if th1 is None else th1
+    return np.array([body_point(T, mask, s0 + (s1 - s0) * i / max(n - 1, 1), th + (th1 - th) * i / max(n - 1, 1), lf) for i in range(n)])
+
+
+def line_dist(T, mask, s0, s1, th, th1=None, n=40):
+    """distance (metres) from each texel to a polyline drawn on the body (s0..s1 at angle th .. th1)"""
+    P = row_points(T, mask, s0, s1, th, n, th1)
+    R = _abs_x(T.R)
+    d = np.full(T.n, np.inf)
+    for a, b in zip(P[:-1], P[1:]):
+        ab = b - a
+        q = np.clip(((R - a) @ ab) / max(ab @ ab, 1e-12), 0, 1)
+        d = np.minimum(d, np.linalg.norm(R - (a + np.outer(q, ab)), axis=1))
+    return d

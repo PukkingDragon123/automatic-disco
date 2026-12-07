@@ -10,8 +10,8 @@ import coat as CT
 from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
 
-ZONE_COLORS = dict(skin=('olive', 2), keratin=('bone', 2), nose=('basalt', 1), mouth=('flesh', 2), inner=('flesh', 3),
-                   pad=('straw', 3), rim=('basalt', 0), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
+ZONE_COLORS = dict(glow=('glowAmber', 3), skin=('olive', 2), keratin=('bone', 2), nose=('basalt', 1), mouth=('flesh', 2), inner=('flesh', 3),
+                   pad=('straw', 3), rim=('basalt', 1), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
                    horn=('soil', 2), scar=('hide', 3))
 WART = 0.006
 
@@ -32,7 +32,7 @@ def build():
           cranium=dict(w=0.16, h=0.07, l=0.1, at=0.22, u=0.005),
           muzzle=dict(w0=0.17, h0=0.075, w1=0.09, h1=0.04, at0=0.4, u0=-0.005, u1=-0.01),
           jaw=dict(drop=0.075, w=0.165, r0=0.03, r1=0.022, angle_at=0.12, chin_at=0.96, chin_drop=0.45),
-          eye=dict(at=0.36, up=0.075, out=0.085, r=0.028, fwd=0.25, tilt=0.45, pupil='pinhole', canthus=20, upper=40, lower=34, open=0.9),
+          eye=dict(at=0.36, up=0.075, out=0.085, r=0.028, fwd=0.25, tilt=0.45, pupil='h', canthus=24, upper=40, lower=34, open=0.9, cornea=0.04),
           nose_pad=dict(at=0.95, u=-0.005, w=0.05, h=0.025, l=0.03),
           brow=0.8, cheek=0.3, k=0.02)
     # the parotoid glands: fat kidney-shaped swellings behind the eyes
@@ -88,14 +88,16 @@ def parts(B, F, K):
 def paint(T, C):
     B = C['B']
     zone, tone, glow, M_ = CT.base_paint(T, C, hair=0.004, hair_len=1.0, muzzle_at=0.9, muzzle_dark=0.0, iris=0.94,
-                                         pupil='pinhole', iris_lift=1, lash=False, orbit=0)
+                                         pupil='h', iris_lift=1, lash=False, orbit=0.6, lid='amphibian')
     body, head, t, u, x = M_['body'], M_['head'], M_['t'], M_['u'], M_['x']
     skin = body & ~M_['eye'] & (zone != Z['mouth']) & (zone != Z['rim'])
     # moist skin: fine granules between the warts, the warts' crowns paler and their tips darker
     gran = vnoise(T.R / 0.0025, 3)
     F1, F2, cid = worley(T.R / 0.022, 41)
     crown = (F1 < 0.3) & (T.disp > WART * 0.2)
-    tone[skin] = CT.quant((gran[skin] - 0.5) * 1.4 + crown[skin] * 1.0 - (T.N[skin, 1] < -0.3) * 0.0, T.dither[skin])
+    # each wart a lit crown over a shadowed foot (they read as relief at any distance), the skin between finely granular
+    foot_ = (F1 > 0.3) & (F1 < 0.45) & (T.disp > WART * 0.1)
+    tone[skin] = CT.quant((gran[skin] - 0.5) * 0.9 + crown[skin] * 1.0 - foot_[skin] * 0.8, T.dither[skin])
     tip = skin & crown & (F1 < 0.1)
     tone[tip] -= 1
     # pale throat and belly, the throat sac finely speckled
@@ -110,26 +112,40 @@ def paint(T, C):
     # the lip line: a dark seam the whole width of the gape
     lip = skin & head & (np.abs(u + 0.045) < 0.006) & (t > 0.1)
     zone[lip] = Z['dark']
-    # parotoid glands: pitted, coral, glowing from their pores
+    # the vertebral line: a thin pale stripe down the spine from the snout to the rump (as on a natterjack)
+    vline = skin & (np.abs(T.R[:, 0]) < 0.0075 + 0.002 * np.sin(T.R[:, 2] * 90)) & (T.th < 0.2) & (T.reg != 1)
+    zone[vline] = Z['belly']
+    tone[vline] = 0
+    # parotoid glands: coral, swollen, pitted with pores in an even scatter; the pores are the photophores
     gl = skin & (T.reg >= 0)
     gp = np.zeros(T.n, bool)
+    gd = np.full(T.n, 9.0)
     for s in (1, -1):
         a, b = hd['A'](0.06, 0.02, 0.11 * s), hd['A'](-0.12, 0.005, 0.125 * s)
         ab = b - a
         q = np.clip(((T.R - a) @ ab) / (ab @ ab), 0, 1)
         dist = np.linalg.norm(T.R - (a + np.outer(q, ab)), axis=1)
         gp |= gl & (dist < 0.03)
+        gd = np.minimum(gd, dist)
     zone[gp] = Z['accent']
-    pores = vnoise(T.R / 0.004, 7)
-    tone[gp] = CT.quant((pores[gp] - 0.5) * 1.5, T.dither[gp])
-    pore = gp & (pores > 0.68)
-    tone[pore] = 2
-    glow[pore] = 4
-    # a row of glowing wart tips along each dorsolateral ridge
-    ridge = skin & tip & (np.abs(np.abs(T.R[:, 0]) - 0.11) < 0.03) & (T.R[:, 1] > 0.25)
-    zone[ridge] = Z['accent']
-    tone[ridge] = 1
-    glow[ridge] = 2
+    tone[gp] = CT.quant(1 - gd[gp] / 0.03 * 1.6 + (vnoise(T.R / 0.006, 7)[gp] - 0.5) * 0.8, T.dither[gp])
+    Fp, _, pid = worley(T.R / 0.011, 7, jitter=0.5)
+    pit = gp & (Fp < 0.2) & (gd < 0.026)
+    tone[pit] = -2
+    glow[pit & (pid > 0.35)] = 5
+    glow[gp & ~pit & (Fp < 0.32) & (pid > 0.35) & (gd < 0.026)] = 2
+    # a row of photophores capping the warts along each dorsolateral ridge, from the gland to the sacral hump
+    ridge_pts = []
+    for i in range(7):
+        f = i / 6
+        ridge_pts.append(np.array([0.112 - 0.012 * f, 0.302 - 0.02 * f, 0.02 - 0.2 * f]))
+    CT.glow_marks(T, C, zone, tone, glow, skin & (T.th < 0.45), ridge_pts, radius=0.006)
+    # the throat: concentric glowing rings on the pale sac, which spread as it balloons in display
+    sc = hd['A'](0.35, -0.09)
+    dsac = np.linalg.norm((T.R - sc) / np.array([1.0, 0.75, 1.0]), axis=1)
+    throat = skin & head & (T.th > 0.6)
+    for rr in (0.03, 0.055, 0.08):
+        CT.glow_line(T, C, zone, tone, glow, throat, dsac - rr, width=0.004, core=4)
     CT.feet_paint(T, C, zone, tone, skin_zone=Z['base'])
     foot = T.tag == C['TAGS'].index('foot')
     zone[foot & (T.vt > 0.4)] = Z['belly']

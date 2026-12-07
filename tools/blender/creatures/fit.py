@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import math
 
+import parts as _PARTS  # noqa: E402
 import numpy as np
 
 import topo
@@ -382,8 +383,11 @@ class Fit:
                     be = (up_lid if k == k0 else -lo_lid) * 0.35
             # a point on the eyeball's sphere at (al, be) from the gaze axis
             d = nrm(g * math.cos(al) * math.cos(be) + a * math.sin(al) * math.cos(be) + b * math.sin(be))
-            pts.append(E + d * R_ * 1.06)
-            inner.append(E + nrm(g * math.cos(al * 0.9) * math.cos(be * 0.88) + a * math.sin(al * 0.9) * math.cos(be * 0.88) + b * math.sin(be * 0.88)) * R_ * 0.99)
+            # the lids ride the corneal dome where it reaches under them (parts.eye_radius), not the bare ball
+            dome = lambda dd: float(_PARTS.eye_radius(e, math.acos(max(-1.0, min(1.0, float(dd @ g)))))) / rr  # noqa: E731
+            pts.append(E + d * R_ * 1.06 * dome(d))
+            di = nrm(g * math.cos(al * 0.9) * math.cos(be * 0.88) + a * math.sin(al * 0.9) * math.cos(be * 0.88) + b * math.sin(be * 0.88))
+            inner.append(E + di * R_ * 0.99 * dome(di))
         for i, v in enumerate(loop):
             self.P[v] = pts[i]
             self.fixed[v] = True

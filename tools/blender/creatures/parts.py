@@ -124,8 +124,26 @@ def uv_sphere(c, r, axis, up, seg=12, rings=8):
     return np.array(V), F
 
 
+def cornea_k(e):
+    """the corneal dome: how far the clear cornea stands proud of the eyeball (fraction of its radius) and the half
+    angle it covers. Mammals' corneas bulge visibly in profile (a horse's, a goat's), a frog's eye is a near sphere,
+    a cat's or an owl's cornea is a tall dome over a deep chamber."""
+    k = e.get('cornea', 0.07)
+    ang = math.radians(e.get('cornea_ang', 48))
+    return k, ang
+
+
+def eye_radius(e, th):
+    """the eye's surface radius at angle th from the gaze (the ball, with the corneal dome blended on)"""
+    k, ang = cornea_k(e)
+    x = np.clip(np.asarray(th) / ang, 0, 1)
+    return e['r'] * (1 + k * (1 - x * x) ** 2)
+
+
 def eye_parts(B):
-    """eyeballs and pupil plates, both sides"""
+    """eyeballs with their corneal dome, and the pupil plates lying on the dome, both sides. The ball is dense
+    enough for the wet cornea's highlight to slide smoothly over it (the material makes the highlight, the paint never
+    does)."""
     e = B.marks['eye']
     hd = B.marks['head']
     out = []
@@ -133,45 +151,64 @@ def eye_parts(B):
     for s, sd in ((1, 'l'), (-1, 'r')):
         c = e['c'] * np.array([s, 1, 1])
         g = e['gaze'] * np.array([s, 1, 1])
-        V, F = uv_sphere(c, e['r'], g, hd['up'], seg=14, rings=9)
-        if s < 0:
-            F = [tuple(reversed(f)) for f in F]
+        V, F = uv_sphere(c, e['r'], g, hd['up'], seg=20, rings=14)
+        # the dome: every vertex pushed out along its own direction by the cornea profile
+        D = V - c
+        L = np.linalg.norm(D, axis=1)
+        th = np.arccos(np.clip((D @ g) / np.maximum(L, 1e-12), -1, 1))
+        V = c + D / np.maximum(L, 1e-12)[:, None] * eye_radius(e, th)[:, None]
+        F = _outward(V, F, c)
         p = Part('eye' + sd, V, F, 'eye%d' % s, 'eye', 'head', uvmode='eye', info=dict(c=c, g=g, r=e['r'], up=hd['up'], fwd=hd['f']))
         if s < 0:
             p.info['mirror'] = True
         out.append(p)
-        # the pupil: a thin plate on the cornea, curved to the eyeball (the animator scales it to dilate)
+        # the pupil: a thin plate on the cornea, curved to it (the animator scales it to dilate)
         a = nrm(hd['f'] - g * float(hd['f'] @ g))
         b = nrm(np.cross(g, a))
         if b @ hd['up'] < 0:
             b = -b
-        if pupil == 'h':
-            pw, ph = 0.5, 0.17
-        elif pupil == 'v':
-            pw, ph = 0.1, 0.55
-        elif pupil == 'pinhole':
-            pw, ph = 0.12, 0.12
-        else:
-            pw, ph = 0.3, 0.3
-        m = 12
-        R = e['r'] * 1.006
-        ring, inner = [], []
+        pw, ph = pupil_size(pupil)
+        m = 16
+        ring = []
         for j in range(m):
             t = 2 * math.pi * j / m
-            # rounded rectangle for slit pupils (a camelid's or a goat's bar), an ellipse otherwise
+            # rounded rectangle for slit pupils (a goat's bar, a cat's slit), an ellipse otherwise
             ct, st = math.cos(t), math.sin(t)
             if pupil in ('h', 'v'):
                 ct = np.sign(ct) * abs(ct) ** 0.6
                 st = np.sign(st) * abs(st) ** 0.6
             x, y = ct * pw * e['r'], st * ph * e['r']
-            d = nrm(g * R + a * x + b * y)
-            ring.append(c + d * R)
-        V2 = [c + g * R * 1.001] + ring
-        F2 = [(0, 1 + j, 1 + (j + 1) % m) for j in range(m)]
-        if s < 0:
-            F2 = [tuple(reversed(f)) for f in F2]
+            d = nrm(g * e['r'] + a * x + b * y)
+            thj = math.acos(max(-1.0, min(1.0, float(d @ g))))
+            ring.append(c + d * float(eye_radius(e, thj)) * 1.004)
+        V2 = [c + g * float(eye_radius(e, 0.0)) * 1.005] + ring
+        F2 = _outward(np.array(V2), [(0, 1 + j, 1 + (j + 1) % m) for j in range(m)], c)
         out.append(Part('pupil' + sd, V2, F2, 'pupil%d' % s, 'pupil', 'head', uvmode='eye', smooth=False, info=dict(c=c, g=g, r=e['r'])))
     return out
+
+
+def _outward(V, F, c):
+    """faces wound so their normals point away from c (both eyes, whatever the frame's handedness)"""
+    V = np.asarray(V)
+    out = []
+    for f in F:
+        p = V[list(f)]
+        n = np.cross(p[1] - p[0], p[2] - p[0])
+        out.append(tuple(f) if n @ (p.mean(axis=0) - c) >= 0 else tuple(reversed(f)))
+    return out
+
+
+def pupil_size(pupil):
+    """the pupil's half width and half height as fractions of the eye's radius (as seen along the gaze)"""
+    if pupil == 'h':
+        return 0.42, 0.15
+    if pupil == 'v':
+        return 0.09, 0.5
+    if pupil == 'pinhole':
+        return 0.12, 0.12
+    if pupil == 'heart':
+        return 0.3, 0.24
+    return 0.27, 0.27
 
 
 def ear_leaf(root, out_dir, up, length, width, thick, cup=0.6, curl=0.3, tip=0.25, n=7, m=10, twist=0.0):

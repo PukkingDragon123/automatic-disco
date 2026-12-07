@@ -13,8 +13,8 @@ from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
 from sdf import nrm
 
-ZONE_COLORS = dict(skin=('slate', 3), keratin=('basalt', 1), nose=('slate', 2), mouth=('flesh', 1), inner=('flesh', 2),
-                   pad=('slate', 2), rim=('basalt', 0), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
+ZONE_COLORS = dict(glow=('glowAmber', 3), skin=('slate', 3), keratin=('basalt', 1), nose=('slate', 2), mouth=('flesh', 1), inner=('flesh', 2),
+                   pad=('slate', 2), rim=('basalt', 1), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
                    horn=('basalt', 1), scar=('hide', 3))
 HOOD = (0.44, 0.74)        # the hood's stretch of neck (z)
 
@@ -72,7 +72,7 @@ def parts(B, F, K):
 def paint(T, C):
     B = C['B']
     zone, tone, glow, M_ = CT.base_paint(T, C, hair=0.004, hair_len=1.0, muzzle_at=0.9, muzzle_dark=0.0, iris=0.92,
-                                         pupil='v', iris_lift=1, lash=False, orbit=0)
+                                         pupil='v', iris_lift=1, lash=False, orbit=0.6, lid='reptile')
     body, head, t, u, x = M_['body'], M_['head'], M_['t'], M_['u'], M_['x']
     skin = body & ~M_['eye'] & (zone != Z['mouth']) & (zone != Z['rim'])
     z = T.R[:, 2]
@@ -94,7 +94,7 @@ def paint(T, C):
     seam = skin & ~bel & ~head & (np.abs(f - 0.44) < 0.025) & (T.th < 0.5) & (z < HOOD[0])
     zone[seam] = Z['accent']
     tone[seam] = 2
-    glow[seam] = 3
+    glow[seam] = np.where(np.abs(f[seam] - 0.44) < 0.012, 5, 2)
     # the hood's eyespots: an ochre ring round a dark centre on each side of the neck's back, glowing
     for s in (1, -1):
         c = np.array([0.04 * s, 0.09, 0.6])
@@ -102,7 +102,7 @@ def paint(T, C):
         ring = skin & ~head & (d < 0.022) & (d > 0.011)
         zone[ring] = Z['accent']
         tone[ring] = 2
-        glow[ring] = 4
+        glow[ring] = np.where(np.abs(d[ring] - 0.0165) < 0.003, 6, 3)
         zone[skin & ~head & (d <= 0.011)] = Z['dark']
     # the head: a dark stripe through the eye, a pale lip line
     st = skin & head & (np.abs(u - 0.006 + (t - 0.42) * 0.012) < 0.0028 * np.clip(1.2 - np.abs(t - 0.42) * 2.5, 0, 1)) & (x > 0.015) & (t > 0.12) & (t < 0.75)

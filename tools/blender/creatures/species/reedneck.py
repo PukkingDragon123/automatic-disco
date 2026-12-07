@@ -14,8 +14,8 @@ from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
 from sdf import nrm
 
-ZONE_COLORS = dict(skin=('olive', 2), keratin=('basalt', 1), nose=('olive', 1), mouth=('flesh', 1), inner=('flesh', 2),
-                   pad=('olive', 1), rim=('basalt', 0), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
+ZONE_COLORS = dict(glow=('amethyst', 5), skin=('olive', 2), keratin=('basalt', 1), nose=('olive', 1), mouth=('flesh', 1), inner=('flesh', 2),
+                   pad=('olive', 1), rim=('basalt', 1), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
                    horn=('basalt', 1), scar=('hide', 3))
 NECK = [V(0, 0.4, 0.3), V(0, 0.95, 0.38), V(0, 1.5, 0.42), V(0, 1.84, 0.45)]
 WART = 0.008
@@ -125,7 +125,7 @@ def parts(B, F, K):
 def paint(T, C):
     B = C['B']
     zone, tone, glow, M_ = CT.base_paint(T, C, hair=0.004, hair_len=1.0, muzzle_at=0.9, muzzle_dark=0.0, iris=0.92,
-                                         pupil='round', iris_lift=1, lash=False, orbit=0)
+                                         pupil='round', iris_lift=1, lash=False, orbit=0.6, lid='amphibian')
     body, head, t, u, x = M_['body'], M_['head'], M_['t'], M_['u'], M_['x']
     skin = body & ~M_['eye'] & (zone != Z['mouth']) & (zone != Z['rim'])
     y = T.R[:, 1]
@@ -160,9 +160,27 @@ def paint(T, C):
     zone[lf] = Z['accent']
     vein = vnoise(T.R * 400, 31)
     tone[lf] = CT.quant((vein[lf] - 0.5) * 1.2 + (T.vt[lf] - 0.5) * 1.2, T.dither[lf])
-    tip = lf & (T.vt > 0.8)
+    tip = lf & (T.vt > 0.7)
     tone[tip] = 2
-    glow[tip] = 3
+    glow[tip] = np.clip(np.round(2 + (T.vt[tip] - 0.7) / 0.3 * 4), 2, 6).astype(int)
+    # a photophore on the front of every node of the reed (a ladder of lights up the neck at night)
+    nodes = []
+    for k in range(1, 8):
+        yy = 0.55 + 0.27 * k
+        if yy > float(T.R[neck, 1].max()) - 0.03:
+            break
+        nodes.append(np.array([0.0, yy, 10.0]))
+    if nodes:
+        frontm = neck & (T.N[:, 2] > 0.5)
+        # snap each node's height onto the reed's front
+        pts = []
+        for nd in nodes:
+            cand = frontm & (np.abs(T.R[:, 1] - nd[1]) < 0.01)
+            if cand.any():
+                i = np.nonzero(cand)[0][np.argmax(T.R[cand, 2])]
+                pts.append(CT._abs_x(T.R[i]))
+        if pts:
+            CT.glow_marks(T, C, zone, tone, glow, neck, pts, radius=0.006)
     return zone, tone, glow
 
 

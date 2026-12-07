@@ -12,8 +12,8 @@ from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
 from sdf import nrm
 
-ZONE_COLORS = dict(skin=('olive', 2), keratin=('basalt', 1), nose=('basalt', 1), mouth=('flesh', 1), inner=('flesh', 2),
-                   pad=('basalt', 1), rim=('basalt', 0), sclera=('olive', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
+ZONE_COLORS = dict(glow=('glowAmber', 3), skin=('olive', 2), keratin=('basalt', 1), nose=('basalt', 1), mouth=('flesh', 1), inner=('flesh', 2),
+                   pad=('basalt', 1), rim=('basalt', 1), sclera=('olive', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
                    horn=('olive', 1), scar=('hide', 3))
 EYE2 = dict(at=0.47, up=-0.02, out=0.098, r=0.016)
 SPIR = 7
@@ -118,7 +118,7 @@ def parts(B, F, K):
 def paint(T, C):
     B = C['B']
     zone, tone, glow, M_ = CT.base_paint(T, C, hair=0.004, hair_len=1.0, muzzle_at=0.75, muzzle_dark=1.0, iris=0.9,
-                                         pupil='h', iris_lift=0, lash=False, orbit=0)
+                                         pupil='h', iris_lift=0, lash=False, orbit=0.6, lid='reptile')
     body, head, t, u, x = M_['body'], M_['head'], M_['t'], M_['u'], M_['x']
     skin = body & ~M_['eye'] & (zone != Z['mouth']) & (zone != Z['rim'])
     # pebbled hide: small rounded tubercles, finer on the belly and the face
@@ -135,7 +135,8 @@ def paint(T, C):
         lip = body & (dist >= 0.022) & (dist < 0.045)
         zone[lip] = Z['accent']
         tone[lip] = CT.quant(1 - (dist[lip] - 0.022) * 60, T.dither[lip])
-        glow[lip & (dist < 0.032)] = 3
+        glow[lip & (np.abs(dist - 0.026) < 0.0035)] = 5
+        glow[lip & (np.abs(dist - 0.026) >= 0.0035) & (np.abs(dist - 0.026) < 0.008)] = 2
         zone[hole] = Z['dark']
         tone[hole] = 0
     # the head: a dark ring round each lower eye

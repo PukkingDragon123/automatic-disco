@@ -12,8 +12,8 @@ from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
 from sdf import nrm
 
-ZONE_COLORS = dict(skin=('stone', 2), keratin=('bone', 2), nose=('basalt', 1), mouth=('flesh', 1), inner=('hide', 2),
-                   pad=('basalt', 2), rim=('basalt', 0), sclera=('hide', 2), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
+ZONE_COLORS = dict(glow=('malachite', 5), skin=('stone', 2), keratin=('bone', 2), nose=('basalt', 1), mouth=('flesh', 1), inner=('hide', 2),
+                   pad=('basalt', 2), rim=('basalt', 1), sclera=('hide', 2), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
                    horn=('bone', 3), scar=('hide', 3))
 SHAG = 0.16
 SHELL = dict(r0=RINGS['HS0'] - 1, r1=RINGS['FS1'] + 1, k=10)
@@ -132,7 +132,7 @@ def _shell_weights(V_, K):
 def paint(T, C):
     B = C['B']
     zone, tone, glow, M_ = CT.base_paint(T, C, staple=0.3, hair=0.012, hair_len=8.0, muzzle_at=0.7, muzzle_dark=1.0, iris=0.9,
-                                         pupil='round', iris_lift=1, lash=False, orbit=1, shag=0.02)
+                                         pupil='round', iris_lift=1, lash=False, orbit=1, shag=0.02, lid='reptile')
     body, head, t, u, x = M_['body'], M_['head'], M_['t'], M_['u'], M_['x']
     # the bare face and lower legs: grey, wrinkled hide
     face = head & (t > 0.55)
@@ -161,14 +161,29 @@ def paint(T, C):
     tone[sh] = CT.quant((cid[sh] - 0.5) * 1.5 - (ros[sh] < 0.25) * 2 + (T.N[sh, 1] - 0.5) * 0.8, T.dither[sh])
     lip = sh & (T.vt > 0.5)
     tone[lip] -= 2
-    moss = sh & (fbm(T.R / 0.35, 3, 9) > 0.47) & (T.N[:, 1] > 0.25) & ~lip
+    # moss grows where rain and dust settle: over the top of the shield and down into the grooves between plates,
+    # thinning to scattered tufts at its ragged edge. Cushions: rounded tufts lit on their crowns, dark in the
+    # crevices between them, a few straggling strands. Lichen crusts the bare bone beyond it in pale rosettes.
+    warp = np.stack([fbm(T.R / 0.2, 2, 41), fbm(T.R / 0.2 + 5.3, 2, 42), fbm(T.R / 0.2 + 9.1, 2, 43)], 1) - 0.5
+    cover = fbm(T.R / 0.42 + warp * 0.8, 3, 9) + (T.N[:, 1] - 0.45) * 0.55 + (ros < 0.3) * 0.08
+    Fc, F2c, cc = worley((T.R + warp * 0.03) / 0.028, 44)
+    moss = sh & (cover > 0.5) & ~lip
+    tuft = sh & ~moss & (cover > 0.44) & (Fc < 0.32) & ~lip
+    moss |= tuft
     zone[moss] = Z['accent']
-    mt = vnoise(T.R / 0.012, 4)
-    tone[moss] = CT.quant((mt[moss] - 0.5) * 3, T.dither[moss])
-    # spores: points of light in the moss
-    sp = moss & (mt > 0.86)
+    crown = 1 - np.clip(Fc / 0.5, 0, 1)
+    crev = np.clip(1 - (F2c - Fc) / 0.1, 0, 1)
+    strand = vnoise(T.R / np.array([0.004, 0.012, 0.004]), 45)
+    tone[moss] = CT.quant(crown[moss] * 1.8 - 0.7 - crev[moss] * 1.5 + (strand[moss] - 0.5) * 0.9 + (cc[moss] - 0.5) * 0.8, T.dither[moss])
+    lichen = sh & ~moss & ~lip
+    Fl, _, cl = worley(T.R / 0.03, 46)
+    lr = lichen & (Fl < 0.34) & (cl > 0.62) & (cover > 0.3)
+    tone[lr] = np.where((Fl[lr] > 0.24) | (Fl[lr] < 0.08), 2, 1)
+    # spore capsules: clean glowing points standing on the cushions' crowns, evenly scattered
+    sp = moss & (Fc < 0.11) & (cc > 0.72) & (cover > 0.56)
     tone[sp] = 2
-    glow[sp] = 4
+    glow[sp] = 5
+    glow[moss & ~sp & (Fc < 0.2) & (cc > 0.72) & (cover > 0.56)] = 2
     return zone, tone, glow
 
 

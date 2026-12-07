@@ -11,7 +11,7 @@ from paint import ZONES as Z, worley, vnoise
 from topo import M, RINGS
 from sdf import nrm
 
-ZONE_COLORS = dict(skin=('hide', 3), keratin=('bone', 3), nose=('hide', 2), mouth=('flesh', 2), inner=('hide', 4),
+ZONE_COLORS = dict(glow=('amethyst', 5), skin=('hide', 3), keratin=('bone', 3), nose=('hide', 2), mouth=('flesh', 2), inner=('hide', 4),
                    pad=('hide', 2), rim=('basalt', 1), sclera=('hide', 3), pupil=('ink', 0), dark=('basalt', 1), teeth=('bone', 5))
 FLEECE = 0.028
 
@@ -106,7 +106,7 @@ def parts(B, F, K):
 def paint(T, C):
     B = C['B']
     zone, tone, glow, M_ = CT.base_paint(T, C, fleece_cell=0.007, staple=0.02, hair=0.003, muzzle_at=0.7, muzzle_dark=0.5,
-                                         iris=0.92, pupil='round', iris_lift=0, lash=False, orbit=0)
+                                         iris=0.92, pupil='round', iris_lift=0, lash=True, orbit=0.6, lid='mammal')
     body, head, t, u, x, e, hd = M_['body'], M_['head'], M_['t'], M_['u'], M_['x'], M_['e'], M_['hd']
     # a pale ring round each eye (pikas, chinchillas), the Y-shaped nose and split lip
     for s in (1, -1):
@@ -135,7 +135,8 @@ def paint(T, C):
     tone[inner] = CT.quant((vnoise(T.R * 600, 2)[inner] - 0.5) * 1.2, T.dither[inner])
     zone[vein] = Z['accent']
     tone[vein] = 1
-    glow[vein] = 2
+    glow[vein] = 3
+    glow[vein & (np.abs(np.sin(ang * 9 + np.linalg.norm(d, axis=1) * 40)) < 0.08)] = 5
     # a rim of dark fur round each fan
     return zone, tone, glow
 

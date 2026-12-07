@@ -13,8 +13,8 @@ from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
 from sdf import nrm
 
-ZONE_COLORS = dict(skin=('basalt', 1), keratin=('bone', 3), nose=('basalt', 0), mouth=('flesh', 1), inner=('hide', 2),
-                   pad=('basalt', 1), rim=('basalt', 0), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
+ZONE_COLORS = dict(glow=('sapphire', 5), skin=('basalt', 1), keratin=('bone', 3), nose=('basalt', 0), mouth=('flesh', 1), inner=('hide', 2),
+                   pad=('basalt', 1), rim=('basalt', 1), sclera=('basalt', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
                    horn=('bone', 3), scar=('hide', 3))
 SHAG = 0.085
 LANCE = dict(at=0.72, len=0.8, r=0.06)
@@ -142,7 +142,7 @@ def parts(B, F, K):
 def paint(T, C):
     B = C['B']
     zone, tone, glow, M_ = CT.base_paint(T, C, staple=0.1, hair=0.007, hair_len=8.0, muzzle_at=0.35, muzzle_dark=1.0, iris=0.9,
-                                         pupil='round', iris_lift=1, lash=False, orbit=1, shag=0.014)
+                                         pupil='round', iris_lift=1, lash=False, orbit=1, shag=0.014, lid='mammal')
     body, head, t, u, x = M_['body'], M_['head'], M_['t'], M_['u'], M_['x']
     # the snout: short dark hair to a bare grey tip
     snout = head & (t > 0.55) & (zone != Z['mouth']) & (zone != Z['rim']) & ~M_['eye']
@@ -153,13 +153,15 @@ def paint(T, C):
     # the lance: horn with growth rings, the rings violet and glowing (the rut's beacon), the tip pale and worn
     ln = T.tag == C['TAGS'].index('horn')
     zone[ln] = Z['horn']
-    ring = np.sin(T.vt * 2 * np.pi * 9) > 0.55
+    rs_ = np.sin(T.vt * 2 * np.pi * 9)
+    ring = rs_ > 0.55
     grain = vnoise(T.R * np.array([900, 900, 120]), 4)
     tone[ln] = CT.quant((grain[ln] - 0.5) * 1.4 - (1 - T.vt[ln]) * 1.0, T.dither[ln])
     rg = ln & ring & (T.vt > 0.08) & (T.vt < 0.85)
     zone[rg] = Z['accent']
     tone[rg] = 1
-    glow[rg] = 3
+    glow[rg & (rs_ > 0.88)] = 5
+    glow[rg & (rs_ <= 0.88)] = 2
     zone[ln & (T.vt > 0.9)] = Z['keratin']
     return zone, tone, glow
 

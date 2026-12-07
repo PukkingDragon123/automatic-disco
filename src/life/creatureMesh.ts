@@ -70,6 +70,7 @@ export function makeInstance(m: SpeciesModel): { mesh: THREE.SkinnedMesh; bones:
 varying vec3 vRest;
 varying float vScar;
 uniform float uFlash, uDecay, uMossC, uDissolve, uGlowK, uRim; uniform vec3 uFlashCol, uMossA, uMossB, uMossL, uVein;
+float cEmit = 0.0;
 float ch(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(ch(i), ch(i + vec3(1,0,0)), f.x), mix(ch(i + vec3(0,1,0)), ch(i + vec3(1,1,0)), f.x), f.y),
@@ -104,13 +105,32 @@ if (uRim > 0.0) {
   float rimF = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 2.2);
   totalEmissiveRadiance += diffuseColor.rgb * (rimF * 1.1 + 0.12) * uRim * (1.0 - uDecay);
 }
-if (glowA > 0.5 && glowA < 0.98) totalEmissiveRadiance += glowC * 1.6 * uGlowK * (1.0 - uDecay);
+// bioluminescent marks: alpha carries the glow level (144..240, 192 = full); bright ones are emitters (bloom)
+if (glowA > 0.5 && glowA < 0.98) {
+  float glowI = (glowA * 255.0 - 128.0) / 64.0;
+  totalEmissiveRadiance += glowC * 1.1 * glowI * uGlowK * (1.0 - uDecay);
+  if (glowI * uGlowK > 0.9) cEmit = 32.0;
+}
 #if NUM_DIR_LIGHTS > 0
-// wet eyes (texels marked 253): only the cornea within ~6 degrees of the sun's half-vector shows its small, hard specular
-// (a pinpoint, as on a real eye: a wider threshold paints a white disc over a big eye, the cartoon look)
-if (glowA > 0.985 && glowA < 0.997) {
-  vec3 hv = normalize(directionalLights[0].direction + normalize(vViewPosition));
-  totalEmissiveRadiance += directionalLights[0].color * step(0.995, dot(normalize(normal), hv)) * 0.45 * (1.0 - uDecay);
+// wet surfaces: the cornea (texels marked 253) and moist noses (252) shine by their material, never by paint: a GGX
+// lobe from the sun (glassy on the cornea, broad on a nose) with Schlick Fresnel, and the sky mirrored in the dome
+if (glowA > 0.986 && glowA < 0.997) {
+  float al = glowA > 0.990 ? 0.055 : 0.28, a2 = al * al;
+  vec3 nn = normalize(normal), vv = normalize(vViewPosition), ll = directionalLights[0].direction, hv = normalize(ll + vv);
+  float nh = max(dot(nn, hv), 0.0), nl = max(dot(nn, ll), 0.0), nv = max(dot(nn, vv), 0.0), vh = max(dot(vv, hv), 0.0);
+  float dd = nh * nh * (a2 - 1.0) + 1.0, D = a2 / (3.14159 * dd * dd);
+  float Fs = 0.025 + 0.975 * pow(1.0 - vh, 5.0);
+  totalEmissiveRadiance += directionalLights[0].color * D * Fs * nl * 0.25 / max(vh * vh, 0.2) * (1.0 - uDecay);
+  if (glowA > 0.990) {
+    vec3 rw = inverseTransformDirection(reflect(-vv, nn), viewMatrix);
+    float Fv = 0.025 + 0.975 * pow(1.0 - nv, 5.0);
+#if NUM_HEMI_LIGHTS > 0
+    vec3 sky = hemisphereLights[0].skyColor, gnd = hemisphereLights[0].groundColor;
+#else
+    vec3 sky = vec3(0.6, 0.66, 0.72), gnd = vec3(0.12, 0.11, 0.1);
+#endif
+    totalEmissiveRadiance += mix(gnd * 0.4, sky, smoothstep(-0.05, 0.3, rw.y)) * Fv * 0.55 * (1.0 - uDecay);
+  }
 }
 #endif
 if (mossM > 0.5 && ch(cpx + 7.7) > 0.93) totalEmissiveRadiance += uVein * 1.4;
@@ -118,6 +138,9 @@ totalEmissiveRadiance += uFlashCol * uFlash * 0.9;`);
   };
   mat.customProgramCacheKey = () => 'oddworld-creature';
   gbuf(mat, fx.flag);
+  // lit bioluminescent marks flag themselves as emitters in the G-buffer (post.ts blooms them)
+  const gbPatch = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => { gbPatch.call(mat, sh, r); sh.fragmentShader = sh.fragmentShader.replace(', uGFlag);', ', uGFlag + cEmit);'); };
   const mesh = new THREE.SkinnedMesh(m.geo, mat);
   // the animator reads the hit flash off the mesh to flinch
   mesh.userData.fx = fx;

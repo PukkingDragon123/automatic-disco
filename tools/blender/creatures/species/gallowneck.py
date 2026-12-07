@@ -12,8 +12,8 @@ from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
 from sdf import nrm
 
-ZONE_COLORS = dict(skin=('fur', 2), keratin=('basalt', 1), nose=('basalt', 0), mouth=('flesh', 1), inner=('hide', 3),
-                   pad=('basalt', 1), rim=('basalt', 0), sclera=('ochre', 2), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
+ZONE_COLORS = dict(glow=('amethyst', 5), skin=('fur', 2), keratin=('basalt', 1), nose=('basalt', 0), mouth=('flesh', 1), inner=('hide', 3),
+                   pad=('basalt', 1), rim=('basalt', 1), sclera=('ochre', 2), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
                    horn=('basalt', 1), scar=('hide', 3))
 
 
@@ -87,7 +87,7 @@ def parts(B, F, K):
 
 def paint(T, C):
     zone, tone, glow, M_ = CT.base_paint(T, C, hair=0.006, hair_len=5.0, muzzle_at=0.6, muzzle_dark=1.0, iris=0.92,
-                                         pupil='v', iris_lift=1, lash=True, orbit=1)
+                                         pupil='v', iris_lift=1, lash=True, orbit=1, lid='mammal')
     body, head, t, u, x = M_['body'], M_['head'], M_['t'], M_['u'], M_['x']
     nos = head & (t > 0.95)
     zone[nos] = Z['nose']
@@ -95,14 +95,20 @@ def paint(T, C):
     e = M_['e']
     tear = head & (x > 0.02) & (np.abs(u - (e['c'][1] - C['B'].marks['head']['A'](0.33)[1]) + (t - 0.33) * 0.18) < 0.012) & (t > 0.34) & (t < 0.75)
     zone[tear] = Z['dark']
+    # at night the glare marks are a line of photophores from the eye's corner down the muzzle
+    hdm = C['B'].marks['head']
+    u0 = e['c'][1] - hdm['A'](0.33)[1]
+    tpts = [hdm['A'](tt, u0 - (tt - 0.33) * 0.18, 0.065 - (tt - 0.38) * 0.05) for tt in np.linspace(0.38, 0.7, 6)]
+    CT.glow_marks(T, C, zone, tone, glow, tear, tpts, radius=0.0045, core=5)
     CT.feet_paint(T, C, zone, tone, skin_zone=Z['skin'])
     cr = T.tag == C['TAGS'].index('hair')
     zone[cr] = Z['accent']
     tone[cr] = CT.quant((vnoise(T.R * 300, 3)[cr] - 0.5) * 1.2 - 1, T.dither[cr])
-    tipm = cr & (T.vt > 0.82)
+    # the quills' tips: a clean comb of light, each quill brightening toward its point
+    tipm = cr & (T.vt > 0.7)
     zone[tipm] = Z['belly']
     tone[tipm] = 2
-    glow[tipm] = 3
+    glow[tipm] = np.clip(np.round(2 + (T.vt[tipm] - 0.7) / 0.3 * 4), 2, 6).astype(int)
     return zone, tone, glow
 
 

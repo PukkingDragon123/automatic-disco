@@ -12,7 +12,7 @@ import coat as CT
 from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
 
-ZONE_COLORS = dict(skin=('hide', 4), keratin=('bone', 3), nose=('flesh', 1), mouth=('flesh', 2), inner=('hide', 4),
+ZONE_COLORS = dict(glow=('amethyst', 5), skin=('hide', 4), keratin=('bone', 3), nose=('flesh', 1), mouth=('flesh', 2), inner=('hide', 4),
                    pad=('hide', 2), rim=('basalt', 1), sclera=('hide', 3), pupil=('ink', 0), dark=('basalt', 1), teeth=('bone', 5),
                    horn=('rust', 3), scar=('hide', 3))
 
@@ -94,7 +94,7 @@ def parts(B, F, K):
 
 def paint(T, C):
     zone, tone, glow, M_ = CT.base_paint(T, C, hair=0.003, hair_len=6.0, muzzle_at=0.6, muzzle_dark=0.0, iris=0.9,
-                                         pupil='round', iris_lift=0, lash=False, orbit=1)
+                                         pupil='round', iris_lift=0, lash=False, orbit=1, lid='mammal')
     body, head, t, u, x = M_['body'], M_['head'], M_['t'], M_['u'], M_['x']
     # the unscaled skin: pale, sparse-haired, finely wrinkled (belly, inner legs, face)
     skin = body & ~M_['eye']
@@ -114,19 +114,21 @@ def paint(T, C):
     # ------------------------------------------------ the scales: horn with fine longitudinal grain, a dark free edge
     # and a line of light along it
     sc = T.tag == C['TAGS'].index('plate')
+    # each scale: dark where the one before overlaps its base, paler toward its worn free edge, finely striated along
+    # its length (a pangolin's); a hair of shadow under the free edge itself
     grain = vnoise(T.R * np.array([1400, 160, 160]), 5)
     _, _, cs = worley(T.R / 0.02, 23)
     zone[sc] = Z['base']
-    tone[sc] = CT.quant((grain[sc] - 0.5) * 1.4 + (cs[sc] - 0.5) * 1.0 + (T.N[sc, 1] - 0.3) * 0.8 - 0.5, T.dither[sc])
-    # a saddle of darker, redder scales along the spine (the pattern zone), the flanks paler
+    tone[sc] = CT.quant((grain[sc] - 0.5) * 1.1 + (cs[sc] - 0.5) * 0.6 + (T.vt[sc] - 0.45) * 2.4 + (T.N[sc, 1] - 0.3) * 0.6, T.dither[sc])
+    # a saddle of darker scales along the spine (the pattern zone), its edge stepping scale by scale
     dors = sc & (np.abs(T.R[:, 0]) < 0.05 + 0.03 * fbm(T.R * 12, 2, 9))
     zone[dors] = Z['pattern']
-    rim = sc & (T.vt > 0.6)
-    tone[rim] = np.minimum(tone[rim], 0) - 2
-    line = sc & (T.vt > 0.96) & (T.N[:, 1] > -0.2)
-    zone[line] = Z['accent']
-    tone[line] = 2
-    glow[line] = 3
+    lip = sc & (T.vt > 0.93)
+    tone[lip] = np.minimum(tone[lip], 0) - 1
+    # at night only the crest's scales glow, along their free edges: a ridge of chevrons of light down the spine
+    ridge = sc & (T.vt > 0.84) & (np.abs(T.R[:, 0]) < 0.035) & (T.N[:, 1] > 0.3)
+    glow[ridge & (T.vt > 0.9)] = 5
+    glow[ridge & (T.vt <= 0.9)] = 2
     return zone, tone, glow
 
 

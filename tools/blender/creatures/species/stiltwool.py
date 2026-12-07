@@ -79,7 +79,7 @@ from paint import ZONES as Z, worley, vnoise, fbm  # noqa: E402
 from topo import REGION_IDS as RID  # noqa: E402
 from sdf import nrm  # noqa: E402
 
-ZONE_COLORS = dict(skin=('basalt', 2), keratin=('basalt', 1), nose=('basalt', 1), mouth=('flesh', 2), inner=('hide', 3),
+ZONE_COLORS = dict(glow=('glowTeal', 3), skin=('basalt', 2), keratin=('basalt', 1), nose=('basalt', 1), mouth=('flesh', 2), inner=('hide', 3),
                    pad=('basalt', 2), rim=('basalt', 1), sclera=('hide', 4), pupil=('ink', 0), dark=('basalt', 1), teeth=('bone', 4))
 FLEECE = 0.07
 
@@ -151,7 +151,7 @@ def parts(B, F, K):
 
 def paint(T, C):
     B = C['B']
-    zone, tone, glow, M = CT.base_paint(T, C, iris=0.86, pupil='h', nigra=True)
+    zone, tone, glow, M = CT.base_paint(T, C, iris=0.86, pupil='h', nigra=True, lid='mammal')
     body, fleece, head, t, u, x, e, hd = M['body'], M['fleece'], M['head'], M['t'], M['u'], M['x'], M['e'], M['hd']
     # the bare stilts: black skin with fine hair below the knees, the fleece's ragged edge over them
     legs = body & (T.lf >= 0) & ~fleece
@@ -167,21 +167,24 @@ def paint(T, C):
     tone[slit] = -1
     zone[head & (t > 0.93) & (x < 0.0035) & (T.th < 0.5)] = Z['dark']
     CT.feet_paint(T, C, zone, tone)
-    # night markings: photophore freckles down the front of each stilt (the herd follows the bobbing lights) and a
-    # fine arc under each eye
-    F1, _, cid = worley(T.R / 0.013, 61)
-    shin = legs & (T.N[:, 2] > 0.55) & (F1 < 0.3) & (cid > 0.35)
-    zone[shin] = Z['accent']
-    tone[shin] = 2
-    glow[shin] = 3
+    # night markings: a row of photophores down the front of each stilt (the herd follows the bobbing lights) and
+    # an arc of five under each eye
+    for key in ('f', 'h'):
+        lb = B.limbs[key]
+        J = [np.asarray(j) for j in lb.J]
+        pts = []
+        for i in range(6):
+            f = 0.15 + 0.7 * i / 5
+            pt = J[2] * (1 - f) + J[3] * f if key == 'f' else J[2] * (1 - f) + J[3] * f
+            pts.append(pt + np.array([0, 0, 0.03]))
+        CT.glow_marks(T, C, zone, tone, glow, legs & (T.N[:, 2] > 0.2), pts, radius=0.0055)
     for s in (1, -1):
         c = e['c'] * np.array([s, 1, 1])
-        dv = T.R - c
-        dist = np.linalg.norm(dv, axis=1)
-        arc = body & (dist > e['r'] * 1.7) & (dist < e['r'] * 2.05) & ((dv @ hd['up']) < -e['r'] * 0.4) & (F1 < 0.45)
-        zone[arc] = Z['accent']
-        tone[arc] = 2
-        glow[arc] = 2
+        arc = []
+        for i in range(5):
+            ang = np.radians(-60 + 30 * i)
+            arc.append(c - hd['up'] * e['r'] * 1.9 * np.cos(ang) + hd['f'] * e['r'] * 1.9 * np.sin(ang) + np.array([0.012 * s, 0, 0]))
+        CT.glow_marks(T, C, zone, tone, glow, body & head & (zone != Z['rim']), arc, radius=0.003, core=5)
     return zone, tone, glow
 
 

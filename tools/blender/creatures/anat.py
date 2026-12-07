@@ -176,7 +176,8 @@ def skull(B: Beast, poll, nose, *, cranium, muzzle, jaw, eye, ear=None, brow=0.0
         S.sphere(c2 + g2 * e['r'] * 0.15, e['r'] * 1.02, k=e['r'] * 0.6, group=group, op='sub')
     # record
     B.marks['head'] = dict(poll=poll, nose=nose, f=f, up=up, HL=HL, A=A)
-    B.marks['eye'] = dict(c=ec, gaze=gaze, r=e['r'], open=e.get('open', 1.0), pupil=e.get('pupil', 'round'), lid=e.get('lid', 0.5))
+    B.marks['eye'] = dict(c=ec, gaze=gaze, r=e['r'], open=e.get('open', 1.0), pupil=e.get('pupil', 'round'), lid=e.get('lid', 0.5),
+                          **{k2: e[k2] for k2 in ('lid_r', 'cornea', 'cornea_ang') if k2 in e})
     B.marks['jaw'] = dict(tmj=A(j.get('angle_at', 0.2) - 0.02, -j['drop'] * 0.2, 0.0), chin=chin, drop=j['drop'])
     if ear:
         B.marks['ear'] = dict(root=A(ear['at'], ear['up'], ear['out']), **{k2: v for k2, v in ear.items() if k2 not in ('at', 'up', 'out')})
