@@ -4,8 +4,11 @@
 // Picking one stakes it out (rooms/system.ts place): a door goes on the wall nearest the pod, and the pod's drones
 // (rooms/supply.ts) or haulers bring the material and lay it stage by stage (rooms/render). A second drag that
 // touches the waiting outline makes it an L or a T (once the PATH has room:merge).
-// The DOOR, WINDOW and WALL PORT cards snap to a wall metre of a room under the cursor: click to fit it there (click a
-// fitted one to take it out). With nothing in hand, a click on a room's floor selects it (the plate: its type
+// The GHOST (rooms/render/ghost.ts): while the outline is dragged and while it waits, the finished shell stands on it as
+// a hologram in the material the readout prices, its door on the wall that faces the pod; red where it cannot go. Every
+// metre the outline snaps to ticks. Staking it out drops the site's stakes in with a dust ring sized by the room.
+// The DOOR, WINDOW and WALL PORT cards snap to a wall metre of a room under the cursor (its ghost shows the fitting on
+// that metre): click to fit it there (click a fitted one to take it out). With nothing in hand, a click on a room's floor selects it (the plate: its type
 // checklist, stage, cutaway and the opening tools); hovering a room shows its checklist as a tooltip. The dismantle
 // tool takes a room down (75% of what was laid comes back as items on the ground).
 //
@@ -18,9 +21,11 @@ import { rectFromDrag, outline as outlineOf, mergeOutlines, nearestSeg, boundsOf
 import { openingWhy, OPENINGS, type OpeningKind } from '../../rooms/shell';
 import { SHELL_MAT_IDS, SHELL_MATS, type ShellMatId } from '../../rooms/materials';
 import type { Room } from '../../rooms/rooms';
+import { RoomGhost } from '../../rooms/render/ghost';
 import { toolOf, OPENING_OF, type BuildTool } from '../../logistics/catalog';
+import { MK } from './bpworld';
 import { toast } from '../kit';
-import { play } from './juice';
+import { play, placeDust } from './juice';
 import { sfx } from '../../audio/audio';
 
 export type Readout = ReturnType<typeof readout> & { site: string | null };
@@ -42,7 +47,12 @@ export class RoomTool {
   hover: Room | null = null;
   /** a room marked for taking down (the second click does it) */
   private doomed: { room: Room; t: number } | null = null;
+  /** the hologram of the shell (or the fitting) in hand */
+  private ghostV: RoomGhost | null = null;
+  /** the dragged outline's last size (a tick for every metre it snaps to) */
+  private snapKey = '';
   constructor(readonly b: Build) {}
+  private get ghost() { return (this.ghostV ??= new RoomGhost(this.b.f.render.group, { ok: this.b.holoOk, bad: this.b.holoBad, bpOk: MK.ghostOk, bpBad: MK.ghostBad })); }
   get R(): RoomsSystem | null { return roomsOf(this.b.g); }
   get tool(): BuildTool | null { return this.b.tool === 'place' ? toolOf(this.b.kind) : null; }
   private ciTier() {
@@ -61,7 +71,7 @@ export class RoomTool {
   refresh() {
     const b = this.b, R = this.R, t = this.tool;
     this.opening = null; this.live = null; this.why = null;
-    if (!R || !t || !b.cell) { this.price(); return; }
+    if (!R || !t || !b.cell) { this.price(); if (t === 'room') this.showGhost(); else this.ghostV?.hide(); return; }
     const [x, z] = b.cell;
     if (t === 'room') {
       if (b.drag?.on) {
@@ -69,8 +79,12 @@ export class RoomTool {
         // touching the waiting outline: its L or T wing
         const m = this.pending && this.mergeOk() ? mergeOutlines(this.pending, o) : null;
         this.live = m?.ok ? m.outline : o;
-      }
+        // a tick for every metre the corner snaps to (higher as the room grows)
+        const bb = boundsOf(this.live), k = `${bb.x0},${bb.z0},${bb.w},${bb.d}`;
+        if (k !== this.snapKey) { if (this.snapKey) play('tick', Math.min(1.6, 0.8 + (bb.w * bb.d) / 60), 0.32); this.snapKey = k; }
+      } else this.snapKey = '';
       this.price();
+      this.showGhost();
       return;
     }
     const kind = OPENING_OF[t];
@@ -81,12 +95,21 @@ export class RoomTool {
       const d = Math.hypot(s.mx - gp.x, s.mz - gp.z);
       if (!best || d < best.d) best = { r, s, d };
     }
-    if (!best) { this.why = `Point at a room's wall to fit a ${OPENINGS[kind].name.toLowerCase()}`; return; }
+    if (!best) { this.why = `Point at a room's wall to fit a ${OPENINGS[kind].name.toLowerCase()}`; this.ghost.hide(); return; }
     const has = best.r.openings.find((o) => o.seg === best!.s.key);
     const lock = R.openingOk(kind) ? null : `${OPENINGS[kind].name}s are not unlocked yet`;
     const why = has ? (has.kind === kind ? null : `A ${OPENINGS[has.kind].name.toLowerCase()} is fitted there`) : lock ?? openingWhy(best.r.outline, best.r.openings, kind, best.s.key);
     this.opening = { kind, room: best.r, seg: best.s, why, has: !!has && has.kind === kind };
     this.why = why;
+    // the fitting's ghost on that metre (red: it cannot go, or it comes out)
+    this.ghost.opening(best.r, kind, best.s.key, !why && !this.opening.has);
+  }
+  /** the shell's ghost on the live (else the waiting) outline, with the door that pick() would fit */
+  private showGhost() {
+    const R = this.R, o = this.live ?? this.pending;
+    if (!R || !o) { this.ghostV?.hide(); return; }
+    const seg = R.openingOk('door') ? this.doorSeg(o) : null;
+    this.ghost.shell(o, this.mat, seg ? [{ kind: 'door', seg: seg.key }] : [], R.groundY(o), !this.why);
   }
   /** the readout for the live or waiting outline */
   private price() {
@@ -142,11 +165,13 @@ export class RoomTool {
     const seg = R.openingOk('door') ? this.doorSeg(o) : null;
     const room = R.place(o, mat, { openings: seg ? [{ kind: 'door', seg: seg.key }] : [] });
     if (!room) { play('deny', 1, 0.45); toast('It cannot go there', 'warn', 1500); return null; }
-    this.mat = mat; this.pending = null; this.live = null;
-    const bb = boundsOf(o);
-    this.b.g.fx.burst(bb.cx, room.y + 0.2, bb.cz, 18, 0xc8a878, { speed: 2, up: 1.2, size: 3, life: 0.7, grav: 4, spread: Math.max(bb.w, bb.d) * 0.5 } as never);
-    this.b.g.cam.shake(0.05, 0.15);
-    play('drop', 0.9, 0.55); sfx('click', 0.8, 0.5);
+    this.mat = mat; this.pending = null; this.live = null; this.ghostV?.hide();
+    // the stake-out: the batter boards fall in (the view), a dust ring scaled by the room and a thunk (no shake: V9 4
+    // keeps it for the heavy machines)
+    const bb = boundsOf(o), [sx, sy, on] = this.b.g.screenOf(bb.cx, room.y, bb.cz);
+    for (const s of room.shell.plan.segs) if (s.i % 2 === 0) this.b.g.fx.burst(s.mx, room.y + 0.1, s.mz, 2, 0xc8a878, { speed: 1.2, up: 0.6, size: 3, life: 0.6, grav: 3 });
+    if (on) placeDust(sx, sy, Math.min(1.8, 0.9 + (bb.w * bb.d) / 40), { ground: 'dirt', scale: Math.min(1.6, 0.8 + (bb.w + bb.d) / 16) });
+    play('drop', 0.95 + Math.random() * 0.1, 0.5);
     toast(`<b>${SHELL_MATS[mat].name} room</b> staked out (${rd.size}): the pod's drones bring ${rd.costText}${seg ? '' : '. It needs a door before it is a room'}`, 'good', 2600);
     R.save();
     this.b.onChange?.();
@@ -161,7 +186,7 @@ export class RoomTool {
     return best;
   }
   /** Escape / right-click: the waiting outline goes */
-  cancel() { if (!this.pending && !this.live) return false; this.pending = null; this.live = null; this.info = null; play('clink', 0.8, 0.3); return true; }
+  cancel() { if (!this.pending && !this.live) return false; this.pending = null; this.live = null; this.info = null; this.ghostV?.hide(); play('clink', 0.8, 0.3); return true; }
   /** a click on a room's floor selects it (a second click, or a click elsewhere, lets go) */
   selectAt(mx: number, my: number): boolean {
     const R = this.R, gp = this.b.g.groundAt(mx, my);
@@ -208,6 +233,10 @@ export class RoomTool {
     const R = this.R;
     if (this.sel && (!R || !R.set.byId(this.sel.id))) this.setSel(null);
     if (this.tool !== 'room' && (this.pending || this.live)) { this.pending = null; this.live = null; this.info = null; }
+    // the ghost goes with the tool (and with build mode)
+    const t = this.tool;
+    if (!this.b.active || !t || (t === 'room' && !this.live && !this.pending) || (t !== 'room' && !this.opening)) this.ghostV?.hide();
+    else this.ghostV?.update();
   }
   /** what the hand's ghost is (for the overlay and the panels) */
   get active() { return !!this.tool; }

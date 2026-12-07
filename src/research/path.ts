@@ -216,6 +216,8 @@ export const KIND_ALIAS: Record<string, string> = {
   bench_field: 'field_bench', fieldbench: 'field_bench', trap: 'cage_trap', bed: 'straw_bed', strawbed: 'straw_bed',
   research_station: 'research_desk', desk: 'research_desk', feedvat: 'feed_mixer', cropplot: 'field', field_zone: 'field',
   floodlight: 'lamp', implantfab: 'implant_fab', sampler_bench: 'sampler',
+  // the ROOM tool's opening cards (logistics/catalog.ts): their grants; wall ports come with the ROOM tool
+  door: 'opening:door', window: 'opening:window', wall_port: 'room',
 };
 /** the build menu's entries (V9 1: at most 6 to 0:30): kinds that share an entry show as one card with variants.
  *  The table's own groupings ("Pen (Trough, Straw Bed)", "Sampler + Sequencer") and room fittings are one entry each;

@@ -8,7 +8,9 @@
 //   ghost()            a smelter in hand outside any room: the red ghost, NEEDS A ROOM
 //   pen()              a trough in the finished room, nothing in hand, the pointer over its floor: the checklist tooltip
 //   cut()              the cutaway on the finished room
+//   doorGhost()        the DOOR tool over another wall metre: the door's ghost on it
 //   evalDelivery()     nothing completes without delivered units; a belt run places 0 tiles at once
+//   evalDemolish()     a finished room taken down leaves 75% of what was laid on the ground
 import * as THREE from 'three';
 import type { Engine } from '../app/engine';
 import type { Input } from '../app/input';
@@ -32,6 +34,13 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
     const e = new PointerEvent(type, { clientX: cx, clientY: cy, button: 0, buttons: type === 'pointerup' ? 0 : 1, pointerType: 'mouse', bubbles: true, cancelable: true, isPrimary: true, pointerId: 1 });
     canvas.dispatchEvent(e);
     return [cx, cy];
+  };
+  /** put a ground point at a fraction of the screen's height (the build catalogue covers the lower half) */
+  const frame = (x: number, z: number, fy = 0.3) => {
+    g.cam.lookAt(x, z, true);
+    g.cam.update(0, input);
+    const p0 = g.groundAt(innerWidth / 2, innerHeight / 2), p1 = g.groundAt(innerWidth / 2, innerHeight * fy);
+    if (p0 && p1) g.cam.lookAt(x + (p0.x - p1.x), z + (p0.z - p1.z), true);
   };
   const stock = () => {
     for (const [id, n] of [['plank', 400], ['iron_rod', 20], ['glass', 20], ['iron_plate', 60], ['gravel', 60], ['brick', 80]] as const) f.put(id, n);
@@ -70,13 +79,15 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
     },
     dragStart() {
       const o = spot!.rects[0];
+      frame(o.x + o.w / 2, o.z + o.d / 2, 0.3);
       b.choose('room');
       ptr('pointermove', o.x + 0.5, o.z + 0.5);
       ptr('pointerdown', o.x + 0.5, o.z + 0.5);
       ptr('pointermove', o.x + 2.2, o.z + 1.4);
       ptr('pointermove', o.x + o.w - 0.5, o.z + o.d - 0.5);
       b.hoverAt(...scr(o.x + o.w - 0.5, o.z + o.d - 0.5), true);
-      return { info: b.room.info?.text, why: b.room.why };
+      const gh = f.render.group.getObjectByName('room-ghost');
+      return { info: b.room.info?.text, why: b.room.why, live: b.room.live?.rects, ghost: !!gh?.visible, ghostMeshes: gh ? gh.children.length : 0, panel: !!document.querySelector('.bp-room.on') };
     },
     dragEnd() {
       const o = spot!.rects[0];
@@ -132,6 +143,34 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       return { trough: !!t, contents: r.contents.length, text: r.classify().text };
     },
     cut(on = true) { R.cutaway(room!.id, on); return R.cutK(room!.id); },
+    /** the DOOR tool over the wall metre across from the door: the door's ghost on it */
+    doorGhost() {
+      const r = room!, door = r.openings.find((q) => q.kind === 'door');
+      const segs = r.shell.plan.segs, d = segs.find((q) => q.key === door?.seg);
+      const s = segs.filter((q) => !q.corner0 && !q.corner1 && (!d || q.nx * d.nx + q.nz * d.nz < 0.5)).sort((a, c) => Math.abs(a.along - a.sideLen / 2) - Math.abs(c.along - c.sideLen / 2))[0] ?? segs[1];
+      if (!b.active) b.open(null, 'select');
+      const bb = boundsOf(r.outline);
+      frame(bb.cx, bb.cz, 0.3);
+      b.choose('door');
+      const x = s.mx + s.nx * 0.3, z = s.mz + s.nz * 0.3;
+      ptr('pointermove', x, z, r.y);
+      b.hoverAt(...scr(x, z, r.y), true);
+      const gh = f.render.group.getObjectByName('room-ghost');
+      return { seg: s.key, why: b.room.why, opening: b.room.opening ? { kind: b.room.opening.kind, has: b.room.opening.has } : null, ghost: !!gh?.visible };
+    },
+    /** a finished room taken down: 75% of what was laid lies on the ground as item piles */
+    evalDemolish() {
+      const bb = boundsOf(spot!);
+      let test: Room | null = null;
+      for (let k = 0; k < 40 && !test; k++) test = R.place(outline({ x: bb.x0 - 8 - (k % 5) * 4, z: bb.z0 + 6 + Math.floor(k / 5) * 4, w: 3, d: 3 }), 'plank', { openings: [] });
+      if (!test) return 'no test room';
+      for (const [id, n] of Object.entries(test.shell.need)) test.shell.deliver(id, Math.ceil(n - 1e-6));
+      test.shell.layAll();
+      const laid = test.shell.consumed(), lit0 = R.supply.litter.length;
+      const back = R.demolish(test);
+      const piles = R.supply.litter.slice(lit0).map((l) => [l.id, l.n]);
+      return { laid, refund: back, piles, gone: !R.set.byId(test.id) };
+    },
     /** nothing completes without delivered units; a belt run places 0 tiles at once */
     evalDelivery() {
       const out: Record<string, unknown> = {};

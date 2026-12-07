@@ -2,7 +2,8 @@
 // the world scene, stage / enclosure events on the game's bus, and its own save (format v9) beside the colony's.
 //
 //   const R = roomsOf(game)                          { set, view, place, siteWhy, blockers, groundY, save } or null
-//   R.place(outline, 'plank', { openings })          a new room levelled on the ground (null where R.siteWhy says no)
+//   R.place(outline, 'plank', { openings })          a new room on ground cut and filled level under it and a metre
+//                                                    round it (null where R.siteWhy says no)
 //   R.siteWhy(outline)                               water, slope, the pod, structures, the wreck, the chute, Teo's
 //                                                    camp, trees, other rooms, then R.blockers (other systems' checks)
 //   game.on('room-stage', ({ room, stage, prev }))   a shell moved to a new stage ('footings' .. 'finish', 'done')
@@ -16,13 +17,17 @@
 //   R.check(defId, pos)                              the inside rule over every room (indoor machines need a finished one)
 //   R.demolish(room)                                 take it down: 75% of what was laid comes back as items on the ground
 //   R.cutaway(id, on) / R.cutK(id)                   the cutaway (roof 15%, near walls 1 m); zooming in on a room cuts it too
+//   (juice.ts)                                       a tok per member laid; on completion dust, the roof settles, hammer and
+//                                                    bell, and "WORKSHOP ✓" pops (no camera shake)
 //   R.contentSources.push(() => Content[])           more things that furnish rooms (factory buildings are read already)
 import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { RoomSet, type Room, type RoomsSave } from './rooms';
 import { RoomsView } from './render/view';
 import { wreckIn } from '../models/debris';
-import { boundsOf, type Outline } from './grid';
+import { boundsOf, cellsOf, inside, type Outline } from './grid';
+import { B } from '../world/blockTex';
+import { installJuice } from './juice';
 import type { ShellMatId, FloorId } from './materials';
 import type { Opening, OpeningKind, Cost } from './shell';
 import type { Content } from './classify';
@@ -33,8 +38,8 @@ import { RUN_KINDS } from '../logistics/catalog';
 
 export interface RoomsSystem {
   set: RoomSet; view: RoomsView;
-  /** add a room levelled on the ground under it (the high side; the piers reach 0.45 m down to the low side).
-   *  null when siteWhy(o) says no */
+  /** add a room on ground cut and filled level under it (and a metre of apron round it, so the walls stand on flat
+   *  ground; the factory levels a machine's footprint the same way). null when siteWhy(o) says no */
   place(o: Outline, mat: ShellMatId, opts?: { floor?: FloorId | null; openings?: Opening[] }): Room | null;
   /** why a room cannot go on this ground (water, too steep, the pod, a structure, the wreck or chute, Teo's camp,
    *  trees, another room, the blockers), or null; the ROOM tool shows it while dragging. Placing clears the small
@@ -45,7 +50,7 @@ export interface RoomsSystem {
   /** more reasons a room cannot go somewhere, from other systems (a machine footprint, a field): push a check that
    *  returns why, or null */
   blockers: ((o: Outline) => string | null)[];
-  /** the level a room on this outline would stand at */
+  /** the level a room on this outline would stand at (the mean of the ground under it: as much cut as fill) */
   groundY(o: Outline): number;
   save(): void;
   supply: RoomSupply;
@@ -71,8 +76,10 @@ const MAT_TIER: Record<ShellMatId, number> = { plank: 0, brick: 1, sheet_iron: 4
 const SYS = new WeakMap<object, RoomsSystem>();
 export const roomsOf = (g: Game): RoomsSystem | null => SYS.get(g) ?? null;
 const keyOf = (g: Game) => `oddworld.rooms.${g.opts.seed}`;
-/** the most the ground may fall across a room: the piers reach 0.45 m below the sill */
-const MAX_STEP = 0.4;
+/** the most the ground may fall across a room: it is cut and filled level (a machine's footprint allows 1.8 m) */
+const MAX_STEP = 1.6;
+/** the apron levelled round a room's walls (metres; whole cells) */
+const APRON = 1;
 /** plants cleared this far round the outline (the builders' yard: the batter boards, the stockpile, the eaves' drip
  *  line); a tree trunk this close blocks it (its crown would sit in the roof) */
 const CLEAR_PAD = 1.4, TREE_PAD = 1.2;
@@ -100,7 +107,24 @@ export function install(g: Game) {
     const b = boundsOf(o);
     return [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1], [b.cx, b.cz]];
   };
-  const groundY = (o: Outline) => Math.max(...probes(o).map(([x, z]) => g.region.heightAt(x, z)));
+  // the ground under the outline, cell by cell (the terrain's own 1 m columns)
+  const cellHs = (o: Outline) => [...cellsOf(o)].map((c) => { const [x, z] = c.split(',').map(Number); return g.region.cellH(x, z); });
+  const groundY = (o: Outline) => { const hs = cellHs(o); return Math.max(g.region.water + 0.05, hs.reduce((a, h) => a + h, 0) / Math.max(1, hs.length)); };
+  /** cut and fill the outline's cells and a metre of apron round them to the room's level; the floor is packed soil.
+   *  The apron leaves alone the cells where a machine, a belt, a site or another room stands */
+  const level = (o: Outline, y: number) => {
+    const R = g.region, N = R.N, f = g.factory, b = boundsOf(o);
+    for (let z = b.z0 - APRON; z < b.z1 + APRON; z++) for (let x = b.x0 - APRON; x < b.x1 + APRON; x++) {
+      if (x < 0 || z < 0 || x >= N || z >= N || distTo(o, x + 0.5, z + 0.5) > APRON) continue;
+      const k = z * N + x, own = inside(o, x + 0.5, z + 0.5);
+      if (!own && ((f && f.grid[k] !== 0) || set.list.some((r) => r.outline !== o && inside(r.outline, x + 0.5, z + 0.5)))) continue;
+      if (own && R.b[k] !== B.ORE && R.b[k] !== B.CRYSTAL && R.b[k] !== B.ROCK) R.b[k] = B.SOIL;
+      if (Math.abs(R.h[k] - y) > 1e-3 || own) { R.h[k] = y; R.dirty.add(k); }
+    }
+    if (!R.dirty.size) return;
+    g.world.terrain.flushDirty();
+    g.world.flora.reseat(b.cx, b.cz, Math.hypot(b.w, b.d) / 2 + APRON + 1.5);
+  };
   // the plants under (and right round) an outline: trees stand in the way until they are felled; the rest is cleared
   // when the room is staked out, so nothing grows up through the floor or the walls
   const plantsUnder = (o: Outline, pad: number, fn: (i: number, tree: boolean) => void) => {
@@ -154,9 +178,9 @@ export function install(g: Game) {
   const site = (o: Outline, all: boolean): string[] => {
     const out: string[] = [];
     const no = (why: string | null | false | undefined) => { if (why) out.push(why); return !all && out.length > 0; };
-    const hs = probes(o).map(([x, z]) => g.region.heightAt(x, z));
+    const hs = cellHs(o);
     if (no(probes(o).some(([x, z]) => g.region.isWater(x, z)) && 'Not on water')) return out;
-    if (no(Math.max(...hs) - Math.min(...hs) > MAX_STEP && 'Too steep here')) return out;
+    if (no(Math.max(...hs) - Math.min(...hs) > MAX_STEP && 'Too steep here: the slope is over 1.6 m')) return out;
     const c = g.colony;
     if (no(c && distTo(o, c.pod.x, c.pod.z) < POD_CLEAR && 'Too close to the pod')) return out;
     if (no(c?.structures.some((s) => distTo(o, s.x, s.z) < s.radius + 0.4) && 'A structure is in the way')) return out;
@@ -180,7 +204,8 @@ export function install(g: Game) {
     return out;
   };
   const siteWhy = (o: Outline) => site(o, false)[0] ?? null;
-  for (const r of set.list) clearPlants(r.outline);
+  // a loaded colony: the ground under its rooms is levelled again (the terrain is regenerated from the seed)
+  for (const r of set.list) { level(r.outline, r.y); clearPlants(r.outline); }
   const save = () => { try { localStorage.setItem(keyOf(g), JSON.stringify(set.snapshot())); } catch { /* storage off */ } };
   const unlockAll = () => /[?&]unlockall\b/.test(location.search);
   const ciTier = () => { const p = (g as unknown as { path?: { tier?: number } }).path; return p?.tier ?? 0; };
@@ -199,7 +224,7 @@ export function install(g: Game) {
     place(o, mat, opts = {}) {
       if (siteWhy(o)) return null;
       const r = set.add(o, mat, { ...opts, y: groundY(o) });
-      if (r) clearPlants(r.outline);
+      if (r) { clearPlants(r.outline); level(r.outline, r.y); }
       return r;
     },
     matWhy, matOk: (m) => !matWhy(m),
@@ -221,8 +246,9 @@ export function install(g: Game) {
         const x = b.cx + Math.cos(a) * rr, z = b.cz + Math.sin(a) * rr;
         supply.dropLitter(id, refund[id], x, z, r.y);
       });
+      // a room coming down is dust along every wall (no camera shake: V9 4 keeps it for the heavy machines, blasts,
+      // titans and the storm)
       for (const seg of r.shell.plan.segs) if (seg.i % 2 === 0) g.fx.burst(seg.mx, r.y + 1, seg.mz, 4, 0xb89a6c, { speed: 1.6, up: 1.4, size: 3, life: 0.7, grav: 6 });
-      g.cam.shake(0.08, 0.25);
       save();
       return refund;
     },
@@ -265,6 +291,7 @@ export function install(g: Game) {
   });
   SYS.set(g, sys);
   (g as unknown as { rooms: RoomsSystem }).rooms = sys;
+  installJuice(g, sys);
   let saveT = 30, errs = 0, contT = 0;
   g.update$.push((dt) => {
     try {

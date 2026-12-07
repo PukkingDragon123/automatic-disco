@@ -21,6 +21,7 @@ import type { Post } from '../../gfx/post';
 import { FDEFS, type FKind } from '../../factory/defs';
 import { matTex } from '../../gfx/mat';
 import '../../gfx/mat/blueprint';
+import { roomsOf } from '../../rooms/system';
 
 /** mask kinds (alpha = kind / 16) */
 export const MK = { none: 0, building: 1, site: 2, ghostOk: 3, ghostBad: 4, sel: 5, res: 6, line: 7, item: 8, hover: 9, moving: 10 } as const;
@@ -427,11 +428,14 @@ export class BlueprintWorld {
     if (o.parent === this.f.render.group && mat === this.f.render.mat) return MK.res;
     return MK.building;
   }
-  /** other structures drawn as buildings: the pod */
-  private extras(): THREE.Object3D[] {
+  /** other structures drawn as buildings: the pod; the drawn rooms (finished: a building; going up: a site) */
+  private extras(): [THREE.Object3D, number][] {
     const c = (this.f.g as unknown as { colony?: { pod?: { model?: { root?: THREE.Object3D } } } }).colony;
     const pod = c?.pod?.model?.root;
-    return pod && pod.visible ? [pod] : [];
+    const out: [THREE.Object3D, number][] = pod && pod.visible ? [[pod, MK.building]] : [];
+    const R = roomsOf(this.f.g);
+    if (R) for (const r of R.set.list) { const grp = R.view.roomGroup(r.id); if (grp && grp.visible) out.push([grp, r.done ? MK.building : MK.site]); }
+    return out;
   }
   private renderMask(cam: THREE.Camera, w: number, h: number) {
     const r = this.f.g.engine.renderer, grp = this.f.render.group, extras = this.extras();
@@ -451,7 +455,7 @@ export class BlueprintWorld {
       m.material = this.maskMat(force && !line ? force : this.kindOf(o, siteOf), line);
     });
     swap(grp);
-    for (const e of extras) swap(e, MK.building);
+    for (const [e, k] of extras) swap(e, k);
     for (const o of hidden) o.visible = false;
     const prev = r.getRenderTarget(), pc = r.getClearColor(new THREE.Color()).getHex(), pa = r.getClearAlpha(), ac = r.autoClear;
     const sh = r.shadowMap.enabled;
@@ -459,7 +463,7 @@ export class BlueprintWorld {
       r.shadowMap.enabled = false;
       r.setRenderTarget(this.maskRT); r.setClearColor(0x000000, 0); r.autoClear = false; r.clear(true, true, false);
       r.render(grp, cam);
-      for (const e of extras) r.render(e, cam);
+      for (const [e] of extras) r.render(e, cam);
     } finally {
       for (const [m, mat] of swaps) m.material = mat;
       for (const o of hidden) o.visible = true;

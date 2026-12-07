@@ -88,7 +88,8 @@ export class Build {
   private tapAt: string | null = null;
   private meshes: THREE.Mesh[] = [];
   private okMat = machineMaterial(0, { ghost: true }); private badMat = machineMaterial(0, { ghost: true });
-  private holoOk = holoMaterial(0x6f9fd8); private holoBad = holoMaterial(0xd8503e);
+  /** the ghost's hologram light (the ROOM tool's shell ghost wears it too) */
+  readonly holoOk = holoMaterial(0x6f9fd8); readonly holoBad = holoMaterial(0xd8503e);
   private holos: THREE.Mesh[] = [];
   /** the planner and the quick-slots (set by the factory UI) */
   menu?: BuildMenu; hotbar?: Hotbar;

@@ -8,6 +8,9 @@
 //   view.roomGroup(id)                            a room's THREE.Group (cutaways, selection flags)
 //   view.onPiece = (room, piece, sub) => ...      a member appeared (the juice hook: a tok per delivered unit)
 //   view.cutaway(id, on)                          the cutaway (pod/interior/cutaway.ts): roof to 15%, near walls to 1 m
+//   view.settle(id)                               the finished roof dips 5 cm and springs back (the completion juice)
+//   view.filter = (room, piece) => bool           show only some pieces (the ROOM tool's ghost of a door or window)
+// A room staked out after the view's first frame drops its batter boards and stakes in from 0.3 m with a bounce.
 import * as THREE from 'three';
 import { matMaterial } from '../../gfx/mat';
 import { pileGeo } from '../../world/resources3d/piles';
@@ -43,7 +46,10 @@ function kitMaterial(key: string, m: KitMat): THREE.Material {
 const SLIDE_S = 0.25, STAGGER_S = 0.04;
 const easeOutBack = (t: number) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
 
-interface SubState { sub: Sub; n: number; vis: boolean; t0: number; settled: boolean }
+interface SubState { sub: Sub; n: number; vis: boolean; t0: number; settled: boolean; /** falls in from above (site marks) */ drop?: boolean }
+/** the site marks' fall, and the roof's settle: a dip and a spring back over half a second */
+const DROP_M = 0.3, SETTLE_S = 0.55;
+const settleDy = (t: number) => -0.085 * Math.sin(t * 22) * Math.exp(-t * 7.5);
 
 class RoomView {
   group = new THREE.Group();
@@ -175,15 +181,25 @@ class RoomView {
     this.dirty.clear();
   }
 
+  /** the roof's settle (performance.now() / 1000 when it started; -1 none) */
+  settleT0 = -1;
   /** reveal / hide members for the shell's progress; returns the members that appeared this frame */
-  update(now: number, onAppear?: (st: Sub) => void) {
+  update(now: number, onAppear?: (st: Sub) => void, filter?: ((room: Room, piece: number) => boolean) | null) {
     const sh = this.room.shell, plan = sh.plan;
     const animate = !this.first;
-    // the site markers: up until the cladding starts
-    const site = sh.stageIndex() < 3 ? 1 : 0;
-    if (site !== this.siteVis) { this.siteVis = site; for (const st of this.byPiece.get(-1) ?? []) { if (site) this.place(st, 0); else this.collapse(st); st.vis = !!site; } }
+    // the site markers: up until the cladding starts (a new stake-out's fall in, staggered)
+    const site = sh.stageIndex() < 3 && (!filter || filter(this.room, -1)) ? 1 : 0;
+    if (site !== this.siteVis) {
+      this.siteVis = site;
+      for (const st of this.byPiece.get(-1) ?? []) {
+        st.vis = !!site;
+        if (!site) { this.collapse(st); st.settled = true; }
+        else if (animate) { st.t0 = now + hash01(st.sub.seed) * 0.22; st.settled = false; st.drop = true; }
+        else this.place(st, 0);
+      }
+    }
     for (let i = 0; i < plan.pieces.length; i++) {
-      const pr = sh.progress(i);
+      const pr = filter && !filter(this.room, i) ? 0 : sh.progress(i);
       if (pr === this.lastP[i]) continue;
       this.lastP[i] = pr;
       for (const st of this.byPiece.get(i) ?? []) {
@@ -201,8 +217,14 @@ class RoomView {
       if (st.settled || !st.vis) continue;
       const e = (now - st.t0) / SLIDE_S;
       if (e < 0) continue;
-      if (e >= 1) { this.place(st, 0); st.settled = true; continue; }
-      this.place(st, -st.sub.slide * (1 - easeOutBack(e)));
+      if (e >= 1) { this.place(st, 0); st.settled = true; st.drop = false; continue; }
+      this.place(st, st.drop ? DROP_M * (1 - easeOutBack(e)) : -st.sub.slide * (1 - easeOutBack(e)));
+    }
+    // the roof settling (a finished room)
+    if (this.settleT0 >= 0) {
+      const t = now - this.settleT0, end = t >= SETTLE_S;
+      for (const st of this.subs) if (st.vis && st.settled && plan.pieces[st.sub.piece]?.kind === 'roof') this.place(st, end ? 0 : settleDy(t));
+      if (end) this.settleT0 = -1;
     }
     this.first = false;
     this.flush();
@@ -247,6 +269,10 @@ export class RoomsView {
   onPiece: ((room: Room, sub: Sub) => void) | null = null;
   /** animate members that are already laid when a room first shows (false: loaded saves pop in settled) */
   animateExisting = false;
+  /** show only these pieces (-1: the site marks) of each room (the ROOM tool's ghosts); null shows the shell's progress */
+  filter: ((room: Room, piece: number) => boolean) | null = null;
+  /** rooms seen at the first frame are the loaded ones; a room added after it is staked out now (its marks fall in) */
+  private ready = false;
   constructor(parent: THREE.Object3D, public rooms: RoomSet) { this.group.name = 'rooms'; parent.add(this.group); }
   private lastNow = 0;
   /** the cutaway on a room (eased): its roof fades to 15%, the walls on the camera's side drop to 1 m */
@@ -258,12 +284,15 @@ export class RoomsView {
     for (const [id, v] of this.views) if (!this.rooms.byId(id)) { v.dispose(); this.views.delete(id); }
     for (const r of this.rooms.list) {
       let v = this.views.get(r.id);
-      if (!v) { v = new RoomView(r); this.views.set(r.id, v); this.group.add(v.group); v.build(this.animateExisting); }
+      if (!v) { v = new RoomView(r); this.views.set(r.id, v); this.group.add(v.group); v.build(this.animateExisting || this.ready); }
       else if (v.rev !== r.rev || v.room !== r) { v.room = r; v.build(false); }
-      v.update(now, this.onPiece ? (s) => this.onPiece!(r, s) : undefined);
+      v.update(now, this.onPiece ? (s) => this.onPiece!(r, s) : undefined, this.filter);
       v.updateCut(dt);
     }
+    this.ready = true;
   }
+  /** the finished roof settles: a 5 cm dip and a spring back */
+  settle(id: number) { const v = this.views.get(id); if (v) v.settleT0 = this.lastNow || performance.now() / 1000; }
   roomGroup(id: number): THREE.Group | null { return this.views.get(id)?.group ?? null; }
   get busy() { for (const v of this.views.values()) if (v.busy) return true; return false; }
   dispose() { for (const v of this.views.values()) v.dispose(); this.views.clear(); this.group.removeFromParent(); }
