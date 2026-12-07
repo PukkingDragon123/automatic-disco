@@ -2363,7 +2363,7 @@
  "shell_brick": {
   "name": "shell_brick",
   "file": "models/v9/shell_brick.glb",
-  "bytes": 111248,
+  "bytes": 111152,
   "tris": 974,
   "atlas": 512,
   "density": 32,
@@ -4557,7 +4557,7 @@
  "shell_sheet": {
   "name": "shell_sheet",
   "file": "models/v9/shell_sheet.glb",
-  "bytes": 218956,
+  "bytes": 217812,
   "tris": 5366,
   "atlas": 512,
   "density": 32,
@@ -4993,7 +4993,7 @@
  "shell_steel": {
   "name": "shell_steel",
   "file": "models/v9/shell_steel.glb",
-  "bytes": 162756,
+  "bytes": 162744,
   "tris": 2341,
   "atlas": 512,
   "density": 32,

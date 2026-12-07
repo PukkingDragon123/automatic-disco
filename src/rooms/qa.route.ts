@@ -67,7 +67,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       label(SHELL_MATS[m].name.toUpperCase(), x + 1.5, 5.4, 0);
     });
     focus.set(0, 1.4, 0); dist = 22; yaw = 22; pitch = 30;
-    caption.textContent = 'Shell materials: plank, brick, sheet iron, concrete, steel\n(3 x 4 m, a door and a window each; stand-ins until the Blender wall kits)';
+    caption.textContent = 'Shell materials: plank, brick, sheet iron, concrete, steel\n(3 x 4 m, a door and a window each; the Blender wall kits)';
   } else if (P.has('shape')) {
     const k = P.get('shape') === 'T' ? 'T' : 'L';
     const a = outline({ x: -3, z: -3, w: 6, d: 3 }), b = k === 'L' ? outline({ x: -3, z: 0, w: 3, d: 3 }) : outline({ x: -1, z: 0, w: 3, d: 3 });

@@ -369,7 +369,7 @@ def fx_corr(src=(3.0,), rust=0.25, p=0.16):
     return f
 
 
-def fx_roof_corr(rust=0.3):
+def fx_roof_corr(rust=0.3, dv=2.6):
     """corrugated roof sheets (tile frame: z down the slope): streaks run down the slope from the bolt rows"""
     def f(c):
         cell = H(fl(c.Q[:, 0] * 16), fl(c.Q[:, 2] * 16), 3, c.seed)
@@ -378,8 +378,8 @@ def fx_roof_corr(rust=0.3):
         t = c.Q[:, 2] - fl(c.Q[:, 2])
         r = H(col, 0, 13, c.seed)
         st = (c.N[:, 1] > 0.5) & (r < 0.2) & (t > 0.52) & (H(c.px, c.py, 5, c.seed) > (t - 0.52) * 1.6)
-        patch = (tex.vnoise(c.P, 1.8, c.seed + 4) > 0.7) & (H(c.px, c.py, 7, c.seed) < rust * 1.8)
-        return {'alt2': st | patch, 'alt2v': c.v - 1.4}
+        patch = (tex.vnoise(c.P, 1.8, c.seed + 4) > 0.76) & (H(c.px, c.py, 7, c.seed) < rust * 1.6)
+        return {'alt2': st | patch, 'alt2v': c.v - dv + np.where(patch & ~st, 0.4, 0.0)}
     return f
 
 
@@ -472,8 +472,8 @@ def fx_slate():
         sl = fl(u / 0.25)
         joint = np.abs(u / 0.25 - np.round(u / 0.25)) * 0.25 * TX < 0.6
         c.v += (H(sl % 4, crs, 2, c.seed) - 0.5) * 1.1 - np.where(joint & (c.N[:, 1] > 0.5), 1.3, 0)
-        lich = (tex.vnoise(c.P, 3.0, c.seed + 6) > 0.7) & (H(c.px, c.py, 6, c.seed) < 0.6)
-        return {'alt2': lich, 'alt2v': c.v}
+        lich = (tex.vnoise(c.P, 3.0, c.seed + 6) > 0.8) & (H(c.px, c.py, 6, c.seed) < 0.45)
+        return {'alt2': lich, 'alt2v': c.v - 0.9}
     return f
 
 
@@ -517,7 +517,7 @@ _z('sh_slab', ramp=R('stone'), base=3.9, noise=0.5, wear=0.0, grime=0.0, edge=0.
 # metals
 _z('sh_corr', ramp=R('steel'), base=4.55, noise=0.3, wear=0.0, grime=0.45, edge=0.5, crease=0.6, light=1.2, fx=fx_corr(src=(0.47, 1.57, 2.62, 3.0)), ramp2=R('rust'))
 _z('sh_rcorr', ramp=R('steel'), base=4.4, noise=0.3, wear=0.0, grime=0.0, edge=0.5, crease=0.6, light=1.2, fx=fx_roof_corr(), ramp2=R('rust'))
-_z('sh_rdeck', ramp=R('slate'), base=3.1, noise=0.3, wear=0.25, bare=R('steel'), grime=0.0, edge=0.9, crease=0.8, fx=fx_roof_corr(rust=0.15), ramp2=R('rust'))
+_z('sh_rdeck', ramp=R('slate'), base=3.1, noise=0.3, wear=0.25, bare=R('steel'), grime=0.0, edge=0.9, crease=0.8, fx=fx_roof_corr(rust=0.15, dv=1.9), ramp2=R('rust'))
 _z('sh_primer', ramp=R('coral'), base=2.3, noise=0.35, wear=0.3, bare=R('steel'), grime=0.4, edge=1.0, crease=1.0, fx=fx_plain(0.4))
 _z('sh_steelplate', ramp=R('slate'), base=3.15, noise=0.3, wear=0.05, bare=R('steel'), grime=0.5, edge=1.0, crease=1.0,
    fx=fx_plate(seams_h=(1.56,), seam_s=(0.0,), bolts=((0.555, 0.25, 0.125), (1.515, 0.25, 0.125), (2.455, 0.25, 0.125)), tint=False), ramp2=R('rust'), ramp3=R('brass'))
