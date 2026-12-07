@@ -44,6 +44,10 @@ export const HAND_RECIPES: HandRecipe[] = [
   // the first catch's bait and bedding before the Feed Mixer (0:55): a felled crown's leaves, pressed or twisted by hand
   H('fodder', 'bench', 'Leaf Fodder', { leaves: 4 }, { fodder: 1 }, 'fodder_leaves'),
   H('fibre', 'bench', 'Leaf Fibre', { leaves: 2 }, { fibre: 1 }, 2),
+  // the lab's glass before the Foundry's quartz glass (0:45): gravel ground to sand for the Smelter
+  H('sand', 'bench', 'Sand (ground gravel)', { gravel: 2 }, { sand: 1 }, 4),
+  // the Sequencer's reagent before the Refinery (1:05): charcoal ash steeped through a leaf mash
+  H('reagent', 'bench', 'Reagent (leaf lye)', { charcoal: 1, leaves: 3 }, { reagent: 1 }, 'reagent_ash'),
   // V9 2.5 N1: made by hand at the Field Bench in 10 s
   H('neural_tab', 'bench', 'Neural Tab', { copper_wire: 2, iron_plate: 1 }, { neural_tab: 1 }, 0, 10),
 ].filter((r) => [...Object.keys(r.in), ...Object.keys(r.out)].every((k) => !!ITEMS[k]));

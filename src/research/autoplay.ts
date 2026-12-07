@@ -19,6 +19,7 @@ import { ROWS, menuCap, type Path } from './path';
 import { menuEntries } from './menu';
 import { ranchOf } from '../beasts/ranch';
 import { Bot } from './autobot';
+import { boundsOf } from '../rooms/grid';
 import { fmtTime } from './util';
 
 type Any = Record<string, any>;
@@ -26,7 +27,9 @@ const now = () => performance.now();
 
 export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   const lines: string[] = [];
-  const log = (s: string) => { const t = `[ap ${fmtTime(path()?.played?.() ?? 0)}] ${s}`; lines.push(t); console.log(t); };
+  // (the harness prints only its first 120 console lines: the bot's lines stay here and come back through drain())
+  let drained = 0;
+  const log = (s: string) => { const t = `[ap ${fmtTime(path()?.played?.() ?? 0)}] ${s}`; lines.push(t); if (P.has('verbose')) console.log(t); };
   // the harness keeps the first 120 console lines: the bot's own and the errors (each text at most twice)
   const seen = new Map<string, number>();
   for (const k of ['log', 'info', 'debug', 'warn'] as const) { const f = console[k].bind(console); console[k] = (...a: unknown[]) => { if (typeof a[0] === 'string' && a[0].startsWith('[ap')) f(...a); }; }
@@ -94,9 +97,21 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       const m = menuEntries(g); caps.push({ min, open: m.open.length, teaser: m.teaser, cap: menuCap(min) });
       log(`at ${min} min: menu ${m.open.length}/${menuCap(min)} [${m.open.join(', ')}]${m.teaser ? ' teaser ' + m.teaser : ''} · CI ${path().ci} (tier ${path().tier}) · rows ${[...path().rows].sort((a, b) => a - b).join(',')} · ${Math.round((wall - w0) / 1000)} s wall, ${steps} steps`);
       frame(min);
-      return AP.state();
+      return `${fmtTime(path().played())} ${Math.round((wall - w0) / 1000)} s wall · rows ${[...path().rows].sort((a, b) => a - b).join(',')} · CI ${path().ci} t${path().tier} · herd ${bot.herd().length} · menu ${m.open.length}/${menuCap(min)}`;
     },
     menu: () => menuEntries(g),
+    /** draw n frames of dt (a screen's own animation: the build mode's swoop, a card sliding in) */
+    frames: async (n = 10, dt = 1 / 30) => { for (let i = 0; i < n; i++) { engine.step(dt, true); await new Promise((r) => setTimeout(r, 0)); } return n; },
+    /** the pointer over one of the bot's rooms ('shed', 'pen', 'bpen', 'store', 'mess', 'memorial'): its screen point */
+    hover: (tag: string) => {
+      const r = (bot as unknown as Record<string, { outline: never } | null>)[tag]; if (!r) return null;
+      const b = boundsOf(r.outline) as { cx: number; cz: number }, y = g.world.surfaceY(b.cx, b.cz) + 1;
+      const [sx, sy, ok] = g.screenOf(b.cx, y, b.cz); if (!ok) return null;
+      const cv = document.querySelector('canvas'); cv?.dispatchEvent(new PointerEvent('pointermove', { clientX: sx, clientY: sy, bubbles: true }));
+      return [Math.round(sx), Math.round(sy)];
+    },
+    /** the bot's lines since the last drain */
+    drain: () => { const out = lines.slice(drained); drained = lines.length; return out.join('\n'); },
     state: () => ({
       t: fmtTime(path().played()), rows: [...path().rows].sort((a, b) => a - b), steps: path().steps, ci: path().ci, tier: path().tier, rp: path().rp,
       herd: (ranchOf(g)?.all() ?? []).map((b) => `${b.name}:${b.lineageName}:${b.jobs.join('+')}:${b.implants.map((i) => i.id).join('+')}`),

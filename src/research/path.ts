@@ -152,7 +152,7 @@ export const NODES: PathNode[] = [
   T(6, 'memorial', 'Memorial', 'rooms', ['room:memorial', 'grave'], { pic: 'grave', words: 'Put me somewhere I can see the pens.' }, 'crystal', 'photo', 1),
   T(6, 'colony_index', 'Colony Index', 'lessons', ['sys:colony_index'], { pic: 'dish', words: 'Every room, every worker counts. The colony grows from it.' }, 'dish', 'nodes'),
   // 0:28 the second species
-  T(7, 'sampler_sequencer', 'Sampler + Sequencer', 'lab', ['sampler', 'sequencer', 'dock:lab'], { pic: 'b:sequencer', words: 'Snip a little tissue. Read what makes it work.' }, 'tool_sampler', 'flask'),
+  T(7, 'sampler_sequencer', 'Sampler + Sequencer', 'lab', ['sampler', 'sequencer', 'dock:lab', 'hand:reagent', 'hand:sand'], { pic: 'b:sequencer', words: 'Snip a little tissue. Read what makes it work.' }, 'tool_sampler', 'flask'),
   T(7, 'splice_rig', 'Splice Rig', 'lab', ['splice_rig', 'splice:2'], { pic: 'b:splice_rig', words: 'Two slots. Give a calf its mother\'s back, father\'s gut.' }, 'dock_lab', 'dna', 1),
   T(7, 'breeding_pen', 'Breeding Pen', 'rooms', ['room:breeding_pen', 'nest'], { pic: 'b:nest', words: 'A nest, a full trough, two beds. They do the rest.' }, 'room_nest', 'sapling', 2),
   // 0:35 CI 1

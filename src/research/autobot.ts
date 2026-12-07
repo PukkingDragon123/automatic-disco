@@ -19,6 +19,7 @@ import { outline, segments, boundsOf, type Outline } from '../rooms/grid';
 import { ranchOf } from '../beasts/ranch';
 import { setJob } from '../beasts/beast';
 import { bodyOf } from '../beasts/pheno';
+import { expressed, rumpsOf } from '../beasts/genome';
 import { FDEFS, footW, footD, type FKind } from '../factory/defs';
 import { RECIPE } from '../factory/recipes';
 
@@ -29,7 +30,7 @@ const POWER_R = 8.5;
 
 export class Bot {
   private G: Any; private thinkT = 0; private said = new Set<string>();
-  shed: Any = null; pen: Any = null; bpen: Any = null; store: Any = null; mess: Any = null; memorial: Any = null;
+  shed: Any = null; pen: Any = null; bpen: Any = null; store: Any = null; mess: Any = null; memorial: Any = null; bunk: Any = null;
   grave: Spot | null = null;
   private spots = new Map<string, Spot[]>(); private scanT = -1e9;
   constructor(readonly g: Game, readonly log: (s: string) => void) {
@@ -46,7 +47,7 @@ export class Bot {
   has(id: string) { try { return Math.floor(this.f?.count?.(id) ?? 0); } catch { return 0; } }
   stores() {
     const o: Record<string, number> = {};
-    for (const id of ['iron_plate', 'plank', 'wood', 'leaves', 'ore', 'copper_ore', 'iron_ingot', 'copper_ingot', 'gear', 'iron_rod', 'copper_wire', 'gravel', 'fodder', 'fibre', 'neural_tab', 'tissue_sample', 'gene_vial']) { const n = this.has(id); if (n) o[id] = n; }
+    for (const id of ['iron_plate', 'plank', 'wood', 'leaves', 'ore', 'copper_ore', 'iron_ingot', 'copper_ingot', 'gear', 'iron_rod', 'copper_wire', 'gravel', 'fodder', 'fibre', 'neural_tab', 'tissue_sample', 'gene_vial', 'reagent', 'charcoal', 'sand', 'glass']) { const n = this.has(id); if (n) o[id] = n; }
     return o;
   }
   /** where the camera looks at a screenshot minute: [x, z, dist] */
@@ -84,7 +85,7 @@ export class Bot {
     if (ore < 12) w.push('ore');
     if (wood < 40) w.push('wood');
     if (this.has('copper_ore') + this.has('copper_ingot') * 2 + this.has('copper_wire') < 12) w.push('copper_ore');
-    if (this.has('gravel') < 30) w.push('gravel');
+    if (this.has('gravel') < (this.glassNeed() > 0 ? 40 : 20)) w.push('gravel');
     if (p.has('hand:fodder') && leaves < 40) w.push('leaves');
     if (ore < 40) w.push('ore');
     return [...new Set(w)];
@@ -137,7 +138,7 @@ export class Bot {
   private hand() {
     const fab = this.c.fab; if (!fab) return;
     if ((fab.queue?.length ?? 0) + (fab.cur ? 1 : 0) >= 2) return;
-    const p = this.path, needTab = this.tameWithout('neural_tab') && this.has('neural_tab') < 1;
+    const p = this.path, needTab = this.herd().some((b) => b.tamed) && !this.tameWith('neural_tab') && this.has('neural_tab') < 1;
     const want: [string, () => boolean][] = [
       ['neural_tab', () => needTab && this.has('copper_wire') >= 2 && this.has('iron_plate') >= 1],
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 8 && this.has('leaves') >= 4],
@@ -148,6 +149,9 @@ export class Bot {
       ['iron_plate', () => this.has('iron_plate') < 16 && this.has('iron_ingot') >= 3],
       ['iron_rod', () => this.has('iron_rod') < 8 && this.has('iron_ingot') >= 1],
       ['fibre', () => p.has('hand:fibre') && this.has('fibre') < 12 && this.has('leaves') >= 2],
+      ['sand', () => p.has('hand:sand') && this.glassNeed() > this.has('glass') && this.has('sand') < 9 && this.has('gravel') >= 2],
+      ['charcoal', () => p.has('hand:reagent') && this.has('charcoal') < 2 && this.has('wood') >= 2],
+      ['reagent', () => p.has('hand:reagent') && this.has('reagent') < 2 && this.has('charcoal') >= 1 && this.has('leaves') >= 3],
       ['gear', () => this.has('gear') < 6 && this.has('iron_ingot') >= 1],
     ];
     for (const [id, ok] of want) {
@@ -188,11 +192,11 @@ export class Bot {
     if (!this.shed?.done) return;
     // the shed is a workshop: the Field Bench stands in it
     if (p.has('field_bench')) this.furnish(this.shed, ['field_bench']);
-    if (p.has('room:pen') && !this.pen && this.has('plank') >= 24) this.pen = this.room(6, 5, at(-10, 8), 'pen');
-    if (this.pen?.done) this.furnish(this.pen, ['trough', 'straw_bed']);
+    if (p.has('room:pen') && !this.pen && this.has('plank') >= 24) this.pen = this.room(7, 6, at(-11, 8), 'pen');
+    if (this.pen?.done) this.furnish(this.pen, ['trough', 'straw_bed', 'straw_bed']);
     // after Teo: the breeding pen, a storeroom, a mess hall, the Memorial round his grave
     if (!p.done('teo_dies')) return;
-    if (p.has('room:breeding_pen') && !this.bpen && this.has('plank') >= 30) this.bpen = this.room(7, 6, at(-10, -9), 'breeding pen');
+    if (p.has('room:breeding_pen') && !this.bpen && this.has('plank') >= 30) this.bpen = this.room(8, 7, at(-11, -10), 'breeding pen');
     if (this.bpen?.done) this.furnish(this.bpen, ['nest', 'trough', 'straw_bed', 'straw_bed']);
     if (p.has('crate') && !this.store && this.bpen && this.has('plank') >= 20) this.store = this.room(4, 4, at(10, -8), 'storeroom');
     if (this.store?.done) this.furnish(this.store, ['crate', 'crate']);
@@ -203,6 +207,9 @@ export class Bot {
     }
     if (p.tier >= 1 && !this.mess && this.memorial && this.has('plank') >= 30) this.mess = this.room(6, 5, at(0, -14), 'mess hall');
     if (this.mess?.done) this.furnish(this.mess, ['trough', 'trough', 'crate']);
+    // the lamps (0:55): a bunkhouse of three beds
+    if (p.has('lamp') && !this.bunk && this.mess && this.has('plank') >= 30) this.bunk = this.room(6, 7, at(14, 6), 'bunkhouse');
+    if (this.bunk?.done) this.furnish(this.bunk, ['straw_bed', 'straw_bed', 'straw_bed', 'lamp']);
   }
   /** the kinds standing (or staked) in a room */
   private inRoom(r: Any, kind: string): number {
@@ -263,76 +270,112 @@ export class Bot {
       if (seam && Math.hypot(seam.x - pod.x, seam.z - pod.z) < 40) this.site('burner_drill', { x: seam.x, z: seam.z }, { seam: true });
     }
     if (p.has('smelter') && this.shed?.done) this.site('smelter', { x: pod.x - 6, z: pod.z + 6 }, { power: true });
+    // the smelter: glass while the lab waits on it, else ingots
+    for (const b of this.f.buildings as Any[]) {
+      if (b.kind !== 'smelter' || b.dead) continue;
+      const want = this.glassNeed() > this.has('glass') && this.has('sand') + (b.inBuf.get('sand') ?? 0) >= 3 ? 'glass' : 'iron_ingot';
+      if (b.recipe?.id !== want && RECIPE[want]) { this.f.setRecipe(b, RECIPE[want]); this.log(`SMELTER: ${want}`); }
+    }
     // the lab: by the pod, on its power
     if (p.has('implant_table') && this.pen) this.site('implant_table', { x: pod.x + 5, z: pod.z - 5 }, { power: true });
     if (p.has('sampler') && this.herd().length) { this.site('sampler', { x: pod.x - 5, z: pod.z - 5 }, { power: true }); this.site('sequencer', { x: pod.x - 6, z: pod.z - 3 }, { power: true }); }
     if (p.has('splice_rig') && this.count('sequencer')) this.site('splice_rig', { x: pod.x + 6, z: pod.z + 3 }, { power: true });
   }
 
+  /** glass the lab benches still standing to be built want */
+  glassNeed() {
+    if (!this.path.has('sampler')) return 0;
+    let n = 0; for (const k of ['sampler', 'sequencer', 'splice_rig']) if (!this.count(k)) n += Number(FDEFS[k as FKind]?.cost?.glass ?? 0);
+    return n;
+  }
+
   // ---------------------------------------------------------------- beasts
   herd(): Any[] { return this.ranch?.all() ?? []; }
   spB(b: Any): string { try { return bodyOf(b.genome).base; } catch { return '?'; } }
-  private tameWithout(imp: string) { return this.herd().some((b) => b.tamed && !b.implants.some((i: Any) => i.id === imp)); }
   private spOf(c: Any): string | null { return c?.sp?.design?.beast ?? null; }
-  /** the nearest herd (3+ catchable wild beasts within 10 m of each other) of a species the colony lacks */
-  private herdFor(have: Set<string>): { sp: string; x: number; z: number } | null {
+  /** the nearest herd of catchable wild beasts (of `sp`, or of any species the colony lacks), by size and distance */
+  private herdFor(sp: string | null, have: Set<string>): { sp: string; x: number; z: number } | null {
     const R = this.ranch, pod = this.c.pod; if (!R) return null;
-    const wild = (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__job && R.catchable(c) && !have.has(this.spOf(c)!) && Math.hypot(c.x - pod.x, c.z - pod.z) < 70);
+    const wild = (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__job && R.catchable(c) && (sp ? this.spOf(c) === sp : !have.has(this.spOf(c)!)) && Math.hypot(c.x - pod.x, c.z - pod.z) < 110);
     let best: { sp: string; x: number; z: number } | null = null, bd = 1e9;
     for (const c of wild) {
-      const sp = this.spOf(c)!, n = wild.filter((o) => this.spOf(o) === sp && Math.hypot(o.x - c.x, o.z - c.z) < 10).length;
-      const d = Math.hypot(c.x - pod.x, c.z - pod.z) - n * 3;
-      if (d < bd) { bd = d; best = { sp, x: c.x, z: c.z }; }
+      const s = this.spOf(c)!, n = wild.filter((o) => this.spOf(o) === s && Math.hypot(o.x - c.x, o.z - c.z) < 10).length;
+      const d = Math.hypot(c.x - pod.x, c.z - pod.z) - n * 4;
+      if (d < bd) { bd = d; best = { sp: s, x: c.x, z: c.z }; }
     }
     return best;
+  }
+  /** the species the next trap is for: any first; after Teo the Dungbull's (two Mossbacks and a Gapejaw), then the
+   *  newly opened biomes' (lineages and workers for the Colony Index) */
+  private wantSpecies(): { sp: string | null } | null {
+    const p = this.path, herd = this.herd(), n = (sp: string) => herd.filter((b) => this.spB(b) === sp).length;
+    if (!p.done('capture')) return { sp: null };
+    if (!p.done('hauls')) return null;
+    if (n('mossback') < 1) return { sp: 'mossback' };
+    if (n('gapejaw') < 1) return { sp: 'gapejaw' };
+    if (n('mossback') < 2) return { sp: 'mossback' };
+    if (herd.length < 4 + p.tier) return { sp: null };
+    return null;
   }
   private beasts() {
     const p = this.path, R = this.ranch; if (!R) return;
     const herd = this.herd(), have = new Set<string>(herd.map((b) => this.spB(b)));
-    // a trap by the herd of a species the colony lacks: the first catch, then the second species
-    const wantMore = !p.done('capture') || (p.done('teo_dies') && have.size < 2) || (p.has('splice_rig') && herd.length < 4);
-    if (p.has('cage_trap') && this.pen?.done && wantMore) {
+    // a trap by the herd the colony wants next
+    const want = this.wantSpecies();
+    if (want && p.has('cage_trap') && this.pen?.done) {
       const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead);
       const pending = (this.f.sites.list as Any[]).some((s) => s.kind === 'cage_trap');
-      const target = this.herdFor(have.size < 2 ? have : new Set());
-      if (target && !pending && !traps.some((t) => Math.hypot(t.x - target.x, t.z - target.z) < 12)) {
-        if (traps.length < 2 || !traps.some((t) => t.status !== 'starved')) {
-          const pod = this.c.pod, k = Math.hypot(target.x - pod.x, target.z - pod.z), toward = Math.min(7, k * 0.3);
-          const at = { x: target.x + ((pod.x - target.x) / k) * toward, z: target.z + ((pod.z - target.z) / k) * toward };
-          const s = this.site('cage_trap', at, { n: traps.length + 1 });
-          if (s && typeof s !== 'string') this.log(`TRAP for the ${target.sp} herd at ${target.x.toFixed(0)},${target.z.toFixed(0)}`);
-        }
+      const target = this.herdFor(want.sp, have) ?? (want.sp ? null : this.herdFor(null, new Set()));
+      if (!target) this.once('noherd-' + want.sp, `no ${want.sp ?? 'new'} herd in reach`);
+      if (target && !pending && !traps.some((t) => Math.hypot(t.x - target.x, t.z - target.z) < 14)) {
+        const pod = this.c.pod, k = Math.max(1, Math.hypot(target.x - pod.x, target.z - pod.z)), toward = Math.min(6, k * 0.3);
+        const at = { x: target.x + ((pod.x - target.x) / k) * toward, z: target.z + ((pod.z - target.z) / k) * toward };
+        const s = this.site('cage_trap', at, { n: traps.length + 1 });
+        if (s && typeof s !== 'string') this.log(`TRAP for the ${target.sp} herd at ${target.x.toFixed(0)},${target.z.toFixed(0)}`);
       }
     }
-    // each tame beast: the Neural Tab, then the hauler job (the first one hauls)
-    for (const b of herd) {
-      const rt = R.rtOf(b); if (!rt || !b.tamed) continue;
-      const tab = b.implants.some((i: Any) => i.id === 'neural_tab');
-      if (!tab && !rt.op && this.has('neural_tab') >= 1 && this.count('implant_table')) {
-        const why = R.operate(b.id, 'neural_tab', 'install');
-        this.once('op-' + b.id + (why ?? ''), why ? `no implant for ${b.name}: ${why}` : `IMPLANT: ${b.name} to the table for a Neural Tab`);
+    // the first tame beast: the Neural Tab, then the hauler job
+    const hauler = herd.find((b) => b.jobs?.includes('hauler'));
+    const first = hauler ?? herd.find((b) => b.tamed && b.implants.some((i: Any) => i.id === 'neural_tab')) ?? herd.find((b) => b.tamed);
+    if (first) {
+      const rt = R.rtOf(first), tab = first.implants.some((i: Any) => i.id === 'neural_tab');
+      if (rt && !tab && !rt.op && this.has('neural_tab') >= 1 && this.count('implant_table') && (this.f.buildings as Any[]).some((b) => b.kind === 'implant_table' && !b.dead)) {
+        const why = R.operate(first.id, 'neural_tab', 'install');
+        this.once('op-' + first.id + (why ?? ''), why ? `no implant for ${first.name}: ${why}` : `IMPLANT: ${first.name} to the table for a Neural Tab`);
       }
-      if (tab && !b.jobs.includes('hauler') && !herd.some((o) => o !== b && o.jobs?.includes('hauler'))) {
-        const ok = setJob(b as never, 'hauler', true);
-        this.once('job-' + b.id + ok, ok ? `JOB: ${b.name} hauls` : `${b.name} cannot haul`);
+      if (tab && !hauler) { const ok = setJob(first as never, 'hauler', true); this.once('job-' + first.id + ok, ok ? `JOB: ${first.name} hauls` : `${first.name} cannot haul`); }
+    }
+    this.dungbull();
+  }
+  private tameWith(imp: string) { return this.herd().some((b) => b.tamed && b.implants.some((i: Any) => i.id === imp)); }
+  /** the Dungbull (V9 table 0:55): a Mossback mother and father, a Gapejaw TORSO vial and a Mossback EXTRA (rump) vial
+   *  each generation, two generations (beasts/paths.ts); samples from the beasts themselves, read at the Sequencer */
+  private dungbull() {
+    const R = this.ranch, p = this.path; if (!p.has('sampler')) return;
+    const herd = this.herd(), tame = herd.filter((b) => b.tamed);
+    const moss = tame.filter((b) => this.spB(b) === 'mossback'), gape = tame.find((b) => this.spB(b) === 'gapejaw');
+    const bank = R.bank as { samples: Any[]; vials: Any[]; queue: Any[] };
+    const hasV = (sp: string, slot: string) => bank.vials.some((v) => v.sp === sp && v.slot === slot);
+    const queued = (sp: string, slot: string) => bank.queue.some((q) => bank.samples[q.sample]?.sp === sp && q.slot === slot);
+    const sampler = (this.f.buildings as Any[]).some((b) => b.kind === 'sampler' && !b.dead), seq = (this.f.buildings as Any[]).some((b) => b.kind === 'sequencer' && !b.dead);
+    for (const [sp, slot, donor] of [['gapejaw', 'torso', gape], ['mossback', 'extra', moss[0]]] as [string, string, Any][]) {
+      if (hasV(sp, slot) || queued(sp, slot)) continue;
+      const si = bank.samples.findIndex((s, i) => s.sp === sp && !bank.queue.some((q) => q.sample === i));
+      if (si >= 0 && seq) { const why = R.sequence(si, slot); this.once(`seq-${sp}-${slot}-${why}-${bank.vials.length}`, why ? `no ${slot} vial of the ${sp}: ${why}` : `SEQUENCE: ${sp} ${slot.toUpperCase()}`); continue; }
+      if (si < 0 && donor && sampler) {
+        const rt = R.rtOf(donor); if (!rt || rt.op || rt.act === 'sample' || rt.act === 'led' || rt.act === 'caged') continue;
+        const why = R.sample(donor.id); this.once(`smp-${donor.id}-${why}-${bank.samples.length}`, why ? `no sample of ${donor.name}: ${why}` : `SAMPLE: ${donor.name} (${sp}) to the sampler`);
       }
     }
-    // the lab: a sample of every species, then two tame adults of a species paired in the breeding pen
-    if (this.count('sampler') && (this.f.buildings as Any[]).some((b) => b.kind === 'sampler' && !b.dead)) {
-      const sampled = new Set((R.bank?.samples ?? []).map((s: Any) => s.sp));
-      const b = herd.find((x) => x.tamed && !sampled.has(this.spB(x)) && !R.rtOf(x)?.op && R.rtOf(x)?.act !== 'sample');
-      if (b) { const why = R.sample(b.id); this.once('smp-' + b.id + why, why ? `no sample of ${b.name}: ${why}` : `SAMPLE: ${b.name} to the sampler`); }
-    }
-    if (p.has('room:breeding_pen') && this.bpen?.type === 'breeding_pen' && !R.rig) {
-      const adults = herd.filter((b) => b.tamed && !b.pregnancy);
-      for (const m of adults) {
-        const fa = adults.find((o) => o !== m && this.spB(o) === this.spB(m));
-        if (!fa) continue;
-        const why = R.pair(m.id, fa.id, []);
-        this.once('pair-' + m.id + fa.id + why, why ? `no pairing ${m.name} x ${fa.name}: ${why}` : `PAIR: ${m.name} x ${fa.name}`);
-        if (!why) break;
-      }
-    }
+    // the pairing: two Mossback adults, the mother the one furthest along (the Gapejaw torso shown, the most rumps)
+    if (R.rig || this.bpen?.type !== 'breeding_pen' || !hasV('gapejaw', 'torso') || !hasV('mossback', 'extra')) return;
+    const score = (b: Any) => { try { const X = expressed(b.genome); return (X.torso.sp === 'gapejaw' ? 10 : 0) + rumpsOf(X.extra); } catch { return 0; } };
+    const ok = moss.filter((b) => !b.pregnancy && (b.cooldownUntil ?? 0) <= (R.now ?? 0)).sort((a, b) => score(b) - score(a));
+    const m = ok[0], f = ok.find((o) => o !== m && score(o) < 10) ?? ok[1];
+    if (!m || !f) return;
+    const vials = [bank.vials.find((v) => v.sp === 'gapejaw' && v.slot === 'torso'), bank.vials.find((v) => v.sp === 'mossback' && v.slot === 'extra')];
+    const why = R.pair(m.id, f.id, vials);
+    this.once(`pair-${m.id}-${f.id}-${why}`, why ? `no pairing ${m.name} x ${f.name}: ${why}` : `PAIR: ${m.name} x ${f.name} with a Gapejaw torso and a Mossback rump`);
   }
 
   // ---------------------------------------------------------------- the Research Desk: RP nodes in the PATH's order
