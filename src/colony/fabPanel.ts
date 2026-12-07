@@ -23,7 +23,7 @@ export class FabPanel {
     if (this.p) return;
     css();
     const p = this.p = panel({ title: 'POD FABRICATOR', tone: 'gun', serial: `BY HAND · x${HAND_X} TIME`, lamps: ['green', 'amber'], stencil: 'C · CLOSE', glands: 1, cls: 'cfab' });
-    p.text('Unit 07 works by hand inside the pod, three times slower than a machine. A craft takes its inputs out of the stores when it starts and puts what it makes into the hold.', { dim: true });
+    p.text('By hand in the pod at three times a machine\'s time: inputs leave the stores as a craft starts.', { dim: true });
     const scroll = document.createElement('div'); scroll.className = 'cfab-scroll'; p.body.append(scroll);
     this.rows = [];
     for (const b of ['forge', 'bench'] as Bench[]) {
