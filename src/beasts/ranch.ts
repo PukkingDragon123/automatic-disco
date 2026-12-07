@@ -55,6 +55,7 @@ import { wildGenome } from './genome';
 import { FODDER, SAMPLE, REAGENT, VIAL, itemOr } from './furniture';
 import { RogueRuns } from './rogue';
 import { penCourtship } from '../life/courtship/pen';
+import { FaunaCatch, faunaVial, geneLabel, type FaunaTag } from './specimens';
 
 export type Act = 'idle' | 'eat' | 'sleep' | 'work' | 'caged' | 'led' | 'surgery' | 'recover' | 'sample' | 'mate' | 'rogue' | 'sulk' | 'gone';
 /** a beast's runtime: its creature and what it is doing */
@@ -76,10 +77,12 @@ export interface Rt {
   sampler: FBuilding | null;
 }
 interface Op { table: FBuilding; part: string; kind: 'install' | 'remove'; phase: 'walk' | 'table' | 'rest'; t: number; dur: number }
-/** a tissue sample: which species, and (from a living beast) the alleles it shows, slot by slot */
-export interface Sample { sp: string; name: string; from: number | null; shows?: Partial<Record<Slot, { sp: string; v?: string; n?: number }>> }
-/** the gene bank: samples and vials by source (the stores hold the items, this the labels) */
-export interface Bank { samples: Sample[]; vials: Vial[]; queue: { sample: number; slot: Slot; t: number }[] }
+/** a tissue sample: which species, and (from a living beast) the alleles it shows, slot by slot; a bird's or a bug's
+ *  carries its genes instead (beasts/specimens.ts) */
+export interface Sample { sp: string; name: string; from: number | null; shows?: Partial<Record<Slot, { sp: string; v?: string; n?: number }>>; fauna?: FaunaTag }
+/** the gene bank: samples and vials by source (the stores hold the items, this the labels); a queued read names the
+ *  gene of a fauna sample (two of its genes may land on one slot) */
+export interface Bank { samples: Sample[]; vials: Vial[]; queue: { sample: number; slot: Slot; t: number; gene?: string }[] }
 /** the Splice Rig's loaded pairing: mother, father, the vials (the rig's slot count) */
 export interface Pairing { mother: number; father: number; vials: Vial[] }
 
@@ -107,6 +110,8 @@ export class Ranch {
   rig: Pairing | null = null;
   /** the episodes (rogue.ts) */
   readonly rogue: RogueRuns;
+  /** birds and bugs for the gene lab: the trap's giants, the drone's net and jar (specimens.ts) */
+  readonly fauna: FaunaCatch;
   /** recent events for the BEASTS screen */
   log: { t: number; text: string }[] = [];
   private r: Rand;
@@ -120,6 +125,7 @@ export class Ranch {
   constructor(readonly g: Game) {
     this.r = new Rand(hashi(g.world.seed, 0xbea575));
     this.rogue = new RogueRuns(this);
+    this.fauna = new FaunaCatch(this);
     live = this;
   }
   get now() { return this.g.world.time; }
@@ -245,6 +251,7 @@ export class Ranch {
     this.trapT -= dt;
     if (this.trapT <= 0) { this.trapT = 0.5; this.traps(); }
     this.sequencers(dt);
+    this.fauna.update(dt);
     this.breedPens();
     for (const rt of [...this.rt.values()]) this.step(rt, dt);
     this.useRooms();
@@ -541,6 +548,8 @@ export class Ranch {
           const d = Math.hypot(c.x - t.x, c.z - t.z); if (d < best) { best = d; lured = c; }
         });
         if (lured) { X(lured).__lure = t.id; X(lured).__job = 1; this.emote(lured, 10, 3); }
+        // no beast comes: a giant bug of trap size may (specimens.ts, the same size rule)
+        else this.fauna.lureGiant(t);
         continue;
       }
       const c = lured as Creature;
@@ -710,15 +719,16 @@ export class Ranch {
     if (!SPECIES_GENES[spId]) return 0;
     return this.addSample({ sp: spId, name: speciesName(spId), from: null }, 3, x, z);
   }
-  /** queue a vial: sample index, slot (the Sequencer works them in order) */
-  sequence(sample: number, slot: Slot): string | null {
+  /** queue a vial: sample index, slot, and for a bird's or a bug's sample the gene (the Sequencer works them in order) */
+  sequence(sample: number, slot: Slot, gene?: string): string | null {
     if (!this.nearestKind('sequencer', 0, 0)) return 'Needs a Sequencer';
     const s = this.bank.samples[sample]; if (!s) return 'No such sample';
-    if (!this.vialOf(s, slot)) return `A ${speciesName(s.sp)} has nothing for ${SLOT_NAME[slot]}`;
-    this.bank.queue.push({ sample, slot, t: 0 });
+    if (!this.vialOf(s, slot, gene)) return `A ${s.fauna ? s.name : speciesName(s.sp)} has nothing for ${SLOT_NAME[slot]}`;
+    this.bank.queue.push({ sample, slot, t: 0, gene });
     return null;
   }
-  vialOf(s: Sample, slot: Slot): Vial | null {
+  vialOf(s: Sample, slot: Slot, gene?: string): Vial | null {
+    if (s.fauna) return faunaVial(s, slot, gene);
     const a = s.shows?.[slot];
     if (a) { if (slot === 'organ' && !a.v) return null; return { slot, sp: a.sp, v: a.v, n: a.n }; }
     return makeVial(s.sp, slot);
@@ -739,13 +749,13 @@ export class Ranch {
     this.bank.queue.shift();
     this.bank.samples.splice(q.sample, 1);
     for (const o of this.bank.queue) if (o.sample > q.sample) o.sample--;
-    const v = this.vialOf(s, q.slot); if (!v) return;
+    const v = this.vialOf(s, q.slot, q.gene); if (!v) return;
     const V = VIAL(); if (V) this.f.add(V as ItemId, 1, seq.x, seq.z);
     this.bank.vials.push(v);
     seq.status = 'idle';
     sfx('done', 1, 0.6);
     this.g.fx.burst(seq.x, seq.y + 1.2, seq.z, 10, 0x6ad0c0, { glow: true, speed: 0.8, up: 1.2, size: 2, life: 0.8 });
-    toast(`Gene vial: <b>${SLOT_NAME[q.slot]}</b> of ${s.from ? s.name : `a ${speciesName(s.sp)}`}`, 'good', 3000);
+    toast(`Gene vial: <b>${q.gene ? geneLabel(q.gene) : SLOT_NAME[q.slot]}</b> of ${s.from ? s.name : s.fauna ? `a ${s.name}` : `a ${speciesName(s.sp)}`}`, 'good', 3000);
     this.emit('beast-vial', { vial: v });
   }
   nearestKind(kind: string, x: number, z: number): FBuilding | null {
