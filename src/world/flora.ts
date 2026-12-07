@@ -497,7 +497,7 @@ export class Flora {
         const pg = pgs[lo];
         tris += pg.tris;
         const band = { value: new THREE.Vector4() };
-        const { mat, depth } = plant3dMaterial(this.U, this.tex.tex, { uH: pg.H, uFlex: flex, uPushK: pushK, uBob: s.arch === 'lily' ? 1 : 0, lod: band, decid, fungus: s.arch === 'fungus', small: small && !s.tree });
+        const { mat, depth } = plant3dMaterial(this.U, this.tex.tex, { uH: pg.H, uFlex: flex, uPushK: pushK, uBob: s.arch === 'lily' ? 1 : 0, lod: band, decid, fungus: s.arch === 'fungus', small: small && !s.tree, glow: (GLOW_K[s.arch] ?? 0) >= 0.3 ? glowHue(s.glowRamp) : undefined });
         // far off, only trees and bushes still cast shadows (a herb's shadow is a few pixels there)
         const cast = shadow && (lo < 2 || s.tree || s.arch === 'shrub');
         const b = new Batch(`flora3d:${s.arch}:${v}:${lo}${hi > lo ? '-' + hi : ''}`, pg.geo, mat, cast ? depth : null, 8, I3D, per[v], nc2, 24);

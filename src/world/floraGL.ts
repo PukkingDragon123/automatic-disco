@@ -204,7 +204,7 @@ bool isK(float k, float v) { return abs(k - v) < 0.5; }
 varying float vWither, vUp, vTr, vTintK, vPushG; varying vec2 vFade; varying vec3 vWorld;
 varying vec4 vGraft; varying vec3 vBase, vLocal, vTint, vBloom;
 flat varying float vKind;
-uniform vec3 uCamPos, uNightGlow; uniform sampler2D uGlowPool; uniform float uNightK;
+uniform vec3 uCamPos, uNightGlow, uGlowHue; uniform sampler2D uGlowPool; uniform float uNightK;
 ${SHADER_NOISE}
 ${FOW_FN}
 ${CUT_PARS}
@@ -245,8 +245,8 @@ const CLIP_PARS = 'uniform vec4 uClip; varying vec3 vClip;\n';
 const CLIP_FRAG = 'if (vClip.y < uClip.x || vClip.y > uClip.y || (uClip.z > 0.5 && vKind > 0.5)) discard;\n';
 /** a still (felled: falling or down) plant is the thing being watched: the canopy cutaway leaves its crown alone */
 const clipCut = (s: string) => s.replace('&& stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5', '&& uClip.w < 0.5 && stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5');
-export function plant3dMaterial(U: FloraUniforms, atlas: THREE.Texture, local: { uH: number; uFlex: number; uPushK: number; uGround?: boolean; uBob?: number; lod: THREE.IUniform; decid?: boolean; fungus?: boolean; small?: boolean; clip?: THREE.IUniform<THREE.Vector4> }): { mat: THREE.MeshLambertMaterial; depth: THREE.MeshDepthMaterial } {
-  const LU: FloraUniforms = { ...U, uH: { value: local.uH }, uFlex: { value: local.uFlex }, uPushK: { value: local.uPushK }, uGround: { value: local.uGround ? 1 : 0 }, uBob: { value: local.uBob ?? 0 }, uLod3: local.lod, uDecid: { value: local.decid ? 1 : 0 }, uFungus: { value: local.fungus ? 1 : 0 }, uSmall: { value: local.small ? 1 : 0 } };
+export function plant3dMaterial(U: FloraUniforms, atlas: THREE.Texture, local: { uH: number; uFlex: number; uPushK: number; uGround?: boolean; uBob?: number; lod: THREE.IUniform; decid?: boolean; fungus?: boolean; small?: boolean; clip?: THREE.IUniform<THREE.Vector4>; glow?: number }): { mat: THREE.MeshLambertMaterial; depth: THREE.MeshDepthMaterial } {
+  const LU: FloraUniforms = { ...U, uH: { value: local.uH }, uFlex: { value: local.uFlex }, uPushK: { value: local.uPushK }, uGround: { value: local.uGround ? 1 : 0 }, uBob: { value: local.uBob ?? 0 }, uLod3: local.lod, uDecid: { value: local.decid ? 1 : 0 }, uFungus: { value: local.fungus ? 1 : 0 }, uSmall: { value: local.small ? 1 : 0 }, uGlowHue: { value: local.glow !== undefined ? new THREE.Color(local.glow).convertSRGBToLinear() : new THREE.Color(0) } };
   const clip = !!local.clip;
   if (local.clip) LU.uClip = local.clip;
   const VM = clip ? clipVert(VERT_MAIN_3D) : VERT_MAIN_3D, VP = clip ? VERT_PARS_3D + CLIP_PARS : VERT_PARS_3D, FP = clip ? FRAG_PARS_3D + CLIP_PARS : FRAG_PARS_3D, FC = clip ? CLIP_FRAG : '';
@@ -315,6 +315,8 @@ if (isK(vKind, 10.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * ((0.12 +
 if (vKind > 14.5) totalEmissiveRadiance += ecl * diffuseColor.rgb * veinM * (0.06 + 2.0 * night * night) * (0.85 + 0.15 * sin(uTime * 1.1 + vBase.z * 1.3 + vBase.x)) * (1.0 - vWither);
 // touched at night: the biome's glow kindles in growth something walks through, in pixel clusters
 if (vPushG > 0.0 && night > 0.05 && !(vKind < 0.5 || (vKind > 3.5 && vKind < 5.5))) totalEmissiveRadiance += uNightGlow * night * vPushG * (h2(floor(vLocal.xz * 40.0) + floor(vLocal.y * 40.0) * 3.0) < vPushG * 0.6 ? 0.9 : 0.08);
+// the lantern kinds' undersides: their leaves, petals and lobes shine faintly in the species' glow from beneath
+if (night > 0.05 && !gl_FrontFacing && uGlowHue.r + uGlowHue.g + uGlowHue.b > 0.0 && ((vKind > 0.5 && vKind < 2.5) || isK(vKind, 8.0) || isK(vKind, 10.0) || vKind > 14.5)) totalEmissiveRadiance += uGlowHue * night * (0.25 + 0.35 * veinM) * (1.0 - vWither);
 // the glow pools light the growth standing in them from below: stems, the undersides of leaves, the lower foliage
 if (uNightK > 0.01) {
   vec4 gpl = texture2D(uGlowPool, vWorld.xz / uN);
