@@ -116,7 +116,7 @@ export class RoomUI {
         if (next) B.append(para(`${SHELL_MATS[next].name}: ${R!.matWhy(next) ?? 'locked'}`, { dim: true }));
       }
       const hk = document.createElement('div'); hk.className = 'bp-gkeys';
-      hk.append(keyHint('LMB', waiting ? 'drag again: an L or T wing' : 'drag the walls'), keyHint('RMB', waiting ? 'redraw' : 'drop the tool'));
+      hk.append(keyHint('LMB', waiting ? (T.mergeOk() ? 'drag again: an L or T wing' : 'drag again: a new outline') : 'drag the walls'), keyHint('RMB', waiting ? 'redraw' : 'drop the tool'));
       B.append(hk);
       el.style.minHeight = ''; el.style.minHeight = Math.ceil(el.offsetHeight / 24) * 24 + 'px';
     }

@@ -59,7 +59,7 @@ export class RoomTool {
     if (/[?&]unlockall\b/.test(location.search)) return 5;
     return (this.b.g as unknown as { path?: { tier?: number } }).path?.tier ?? 0;
   }
-  private mergeOk() {
+  mergeOk() {
     if (/[?&]unlockall\b/.test(location.search)) return true;
     const p = (this.b.g as unknown as { path?: { has(f: string): boolean } }).path;
     return p ? p.has('room:merge') : this.ciTier() >= 2;
