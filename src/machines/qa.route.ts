@@ -4,11 +4,11 @@
 //              a pole inside wired home to the core; the buffers are primed so every machine works at once, and the
 //              cutaway is pinned open (&nocut leaves the roof on)
 //   &all       the gallery: every GLB_MACHINES kind near the core (the drills on seams), all forced to work
-//   &t=s       sim seconds run before the first frame (default 12); &dist, &yaw (degrees, default -60: the flow runs
+//   &t=s       sim seconds run before the first frame (default 12); &dist, &yaw (degrees, default -90: the flow runs
 //              left to right) frame the camera; the subtitles are hidden (&subs keeps them)
-// Logs "MACHINES <line|gallery>: <n>/<m> drawn from .glb" (once all are, or after a minute) with each machine's status;
+// Logs "MACHINES <line|gallery>: <n>/<m> drawn from .glb" (once all are, or after 3 minutes) with each machine's status;
 // window.__machines.status() gives the same (a machine the procedural geometry still draws is listed under
-// `procedural`), .phases() each machine's work and part phase.
+// `procedural`), .phases() each machine's work and part phase, .look(tag, dist) frames one machine ('D', 'S', 'K', 'A').
 import type { Engine } from '../app/engine';
 import type { Input } from '../app/input';
 import type { BiomeKey } from '../world/region';
@@ -150,7 +150,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     for (const t of ['S', 'K', 'A'] as const) { f.setRecipe(tags[t], RECIPE[plan[t]]); tags[t].auto = false; }
     for (const [t, items] of Object.entries(plan.prime)) for (const [id, n] of items) f.give(tags[t], id, n);
     if (P.has('nocut')) sys.cutaway(room.id, false); else sys.cutaway(room.id, true);
-    mid = { x: ox + RW / 2, z: oz + RD / 2 };
+    // (the line sits right of the top-left panel: the view looks a little up the flow and across)
+    mid = { x: ox + RW / 2 - 0.5, z: oz + RD / 2 - 1.2 };
     console.log(`MACHINES line: a ${SHELL_MATS[room.mat].name.toLowerCase()} workshop ${room.label()} at ${ox},${oz} over a ${site.item} seam, ${room.shell.stageName()}; powered ${powered}`);
   }
 
@@ -162,21 +163,22 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   const frame = () => {
     g.cam.followFn(null);
     g.cam.lookAt(mid.x, mid.z, true);
-    g.cam.distGoal = g.cam.dist = Number(P.get('dist') ?? (P.has('all') ? 30 : 19));
-    g.cam.yaw = g.cam.yawGoal = (Number(P.get('yaw') ?? -60) * Math.PI) / 180;
+    g.cam.distGoal = g.cam.dist = Number(P.get('dist') ?? (P.has('all') ? 30 : 18));
+    g.cam.yaw = g.cam.yawGoal = (Number(P.get('yaw') ?? -90) * Math.PI) / 180;
   };
   if (!P.has('subs') && !document.getElementById('machines-qa-css')) { const st = document.createElement('style'); st.id = 'machines-qa-css'; st.textContent = '.sub7{display:none!important}'; document.head.append(st); }
   frame(); setTimeout(frame, 300); setTimeout(frame, 1500);
   const status = () => statusOf(f, list);
-  // the .glb files load on their own: report once every machine is drawn from one (or after a minute)
+  // the .glb files load on their own: report once every machine is drawn from one (or after 3 minutes)
   const t0 = performance.now();
   const report = () => {
     const s = status();
-    if (s.glb < s.of && performance.now() - t0 < 60000) { setTimeout(report, 500); return; }
+    if (s.glb < s.of && performance.now() - t0 < 180000) { setTimeout(report, 500); return; }
     console.log(`MACHINES ${P.has('all') ? 'gallery' : 'line'}: ${s.glb}/${s.of} drawn from .glb after ${((performance.now() - t0) / 1000).toFixed(1)} s${s.procedural.length ? ' (procedural: ' + s.procedural.join(', ') + ')' : ''} status ${JSON.stringify(s.status)}`);
   };
   report();
   /** each machine's work (0..1) and part phase: the phase climbing while work is 1 is what moves the .glb parts */
   const phases = () => list.filter((b) => GLB_MACHINES[b.kind]).map((b) => `${b.kind} ${b.work.toFixed(2)} ${b.phase.toFixed(2)}`).join('; ');
-  (window as unknown as { __machines: unknown }).__machines = { f, g, tags, room, list, status, phases };
+  const look = (tag: string, d = 8) => { const b = tags[tag] ?? list.find((q) => q.kind === tag); if (!b) return false; mid = { x: b.x, z: b.z }; frame(); g.cam.distGoal = g.cam.dist = d; return true; };
+  (window as unknown as { __machines: unknown }).__machines = { f, g, tags, room, list, status, phases, look };
 }
