@@ -767,6 +767,131 @@
   "screens": {},
   "notes": "constructor press; part0 = ram (press -y), part1 = flywheel (spin x); work = beast work spot (ground, faces the machine)"
  },
+ "cy_plating": {
+  "name": "cy_plating",
+  "file": "models/v9/cy_plating.glb",
+  "bytes": 64340,
+  "tris": 1691,
+  "atlas": 128,
+  "density": 48,
+  "min": [
+   -0.1657,
+   -0.001,
+   -0.5001
+  ],
+  "max": [
+   3.5733,
+   0.088,
+   0.5002
+  ],
+  "nodes": {
+   "w_shoulder": {
+    "at": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "w_flank": {
+    "at": [
+     2.2,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "w_haunch": {
+    "at": [
+     3.4,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "left-side plates and the spine guard; WRAP nodes"
+ },
+ "cy_spine": {
+  "name": "cy_spine",
+  "file": "models/v9/cy_spine.glb",
+  "bytes": 57228,
+  "tris": 1588,
+  "atlas": 128,
+  "density": 64,
+  "min": [
+   -0.1808,
+   -0.001,
+   -0.2203
+  ],
+  "max": [
+   1.415,
+   0.5,
+   0.2199
+  ],
+  "nodes": {
+   "m_box": {
+    "at": [
+     0.0,
+     0.018,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "clip": {
+    "at": [
+     0.6,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cable": {
+    "at": [
+     1.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "staple": {
+    "at": [
+     1.4,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "socket_front": {
+    "at": [
+     0.0,
+     0.054,
+     0.16
+    ],
+    "parent": "m_box",
+    "kind": "anchor"
+   },
+   "socket_back": {
+    "at": [
+     0.0,
+     0.05,
+     -0.15
+    ],
+    "parent": "m_box",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "spine socket, cable clip, conduit span, skin staple"
+ },
  "door_port": {
   "name": "door_port",
   "file": "models/v9/door_port.glb",
