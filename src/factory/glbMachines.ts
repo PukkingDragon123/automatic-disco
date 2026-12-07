@@ -16,6 +16,7 @@ import type { Part } from './models';
 import { GlbInstances, glbInfo, type GlbAsset } from '../models/glb';
 import { PROPS9, PROP_BUILDINGS } from '../models/props9';
 import type { GFlag } from '../gfx/gbuf';
+import { POSTER_KINDS, POSTER_MODEL } from '../art/posters';
 
 /** building kind -> v9 model name */
 export const GLB_MACHINES: Record<string, string> = {
@@ -38,6 +39,8 @@ export const GLB_MACHINES: Record<string, string> = {
   // art-bio: the bio machines, beast furniture and room props (src/models/props9.ts): sampler, sequencer, splice_rig,
   // implant_table, nest, research_desk, trough, straw_bed, cage_trap, shearing_post, lamp, shelf, planterbox, crate
   ...Object.fromEntries(PROP_BUILDINGS.map((k) => [k, PROPS9[k]])),
+  // the colony posters (src/art/posters.ts): every title stands on the one Poster Board
+  ...Object.fromEntries(POSTER_KINDS.map((k) => [k, POSTER_MODEL])),
 };
 
 export type GlbMotion = Pick<Part, 'mode' | 'axis' | 'speed' | 'amp'>;

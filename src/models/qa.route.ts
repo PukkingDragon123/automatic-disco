@@ -111,7 +111,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     const o = outline({ x: ox, z: oz, w: S0.w, d: S0.d });
     room = sys.place(o, S0.mat, { floor: S0.floor as never });
     if (!room) { console.error(`MODELS ${scene} FAIL: the room would not go down: ${sys.siteWhy(o)}`); return; }
-    room.addOpening('door', ox + S0.w / 2, oz + S0.d);
+    const dw = room.addOpening('door', ox + Math.floor(S0.w / 2) + 0.5, oz + S0.d);
+    if (dw) console.warn(`MODELS ${scene}: door refused: ${dw}`);
     for (const sg of segments(room.outline)) if (sg.nx !== 0 && !sg.corner0 && !sg.corner1 && Math.abs(sg.mz - (oz + S0.d / 2)) < 1.5) room.addOpeningOn('window', sg.key);
     finish(room);
     let fy = groundY(ox + S0.w / 2, oz + S0.d / 2);

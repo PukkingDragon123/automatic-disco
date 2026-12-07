@@ -6596,7 +6596,7 @@
  "unit07_hauler": {
   "name": "unit07_hauler",
   "file": "models/v9/unit07_hauler.glb",
-  "bytes": 94776,
+  "bytes": 94632,
   "tris": 2272,
   "atlas": 256,
   "density": 40,
@@ -6672,7 +6672,7 @@
  "unit07_survey": {
   "name": "unit07_survey",
   "file": "models/v9/unit07_survey.glb",
-  "bytes": 59240,
+  "bytes": 59152,
   "tris": 1228,
   "atlas": 128,
   "density": 48,

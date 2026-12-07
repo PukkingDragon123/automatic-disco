@@ -13,9 +13,12 @@ unit07_hauler   the hauler drone: a box-frame chassis with four ducted fans, bat
 import math
 
 from lib import Model
+import tex
 
 MODELS = ['unit07_survey', 'unit07_hauler']
 
+# the drones' white enamel: worn at the edges, cleaner across the panels than the stock paint at this density
+tex.ZONES['u7_white'] = tex.Z(ramp=tex.ramp('snow'), base=3.7, wear=0.22, bare=tex.ramp('steel'), grime=0.25)
 BOLT = dict(hi=0xa3aaab, lo=0x2a2f32)
 ARM = 0.62
 
@@ -38,7 +41,7 @@ def survey():
     m = Model('unit07_survey', density=48, max_atlas=256, ground=False, ao_dist=0.2)
     b = m.body
     # the fuselage: a chamfered white hull, the orange canopy over the electronics, a battery sled underneath
-    b.box((0.36, 0.14, 0.62), at=(0, 0, 0), zone='paint_white', bevel=0.04)
+    b.box((0.36, 0.14, 0.62), at=(0, 0, 0), zone='u7_white', bevel=0.04)
     b.box((0.3, 0.07, 0.44), at=(0, 0.09, -0.03), zone='paint_orange', bevel=0.03)
     b.box((0.24, 0.07, 0.36), at=(0, -0.1, -0.04), zone='paint_dark', bevel=0.015)
     b.box((0.2, 0.05, 0.03), at=(0, 0.02, 0.31), zone='glass_dark')
@@ -95,7 +98,7 @@ def hauler():
     # the ducts: a white lathe ring each on a strut, the motor on a spider inside
     for i, x, z in corners():
         b.square_tube((math.copysign(0.25, x), 0.0, math.copysign(0.3, z)), (x * 0.62, 0.03, z * 0.62), s=0.06, zone='paint_yellow')
-        b.lathe([(0.27, -0.08), (0.3, -0.06), (0.3, 0.07), (0.27, 0.09), (0.25, 0.07), (0.25, -0.06), (0.27, -0.08)], at=(x, 0.04, z), zone='paint_white', sides=20)
+        b.lathe([(0.27, -0.08), (0.3, -0.06), (0.3, 0.07), (0.27, 0.09), (0.25, 0.07), (0.25, -0.06), (0.27, -0.08)], at=(x, 0.04, z), zone='u7_white', sides=20)
         b.cyl(0.05, 0.12, at=(x, 0.04, z), zone='steel_dark', sides=8)
         for k in range(3):
             a = math.tau * k / 3 + 0.4
