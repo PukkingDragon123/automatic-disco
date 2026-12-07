@@ -13,7 +13,7 @@
 //   __phys.blast()            a charge against the room's wall; wallCheck() once settled   ("PHYSICS WALL")
 //   __phys.bench()            300 bodies dropped in a heap in a world of their own, every step timed ("PHYSICS BENCH")
 //   __phys.claw()             the manipulator arm saws a tree in its reach, bucks it and picks the logs ("PHYSICS CLAW")
-//   __phys.look(x, z, d, yawDeg, pitchDeg?, lift?)  lookTree(k, d, side?)  lookWall(d)  lookLogs(k, d)
+//   __phys.look(x, z, d, yawDeg, pitchDeg?, lift?)  lookTree(k, d, side?)  lookWall(d)  lookLogs(k, d)  lookClaw(d)
 //   __phys.all()              every check in order
 // Params: &seed=11 &biome=meadow
 import * as THREE from 'three';
@@ -303,7 +303,22 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       crates: dropCrates, crateCheck, blast, wallCheck, bench, claw,
       look, lookTree, lookCrates,
       lookWall: (d = 9, side = 0.5, pitchDeg = 24) => { const s = wallSeg(); if (!s || !room) return null; const ox = s.nx + s.dx * side, oz = s.nz + s.dz * side; return look(s.mx + s.nx * 0.6, s.mz + s.nz * 0.6, d, (Math.atan2(ox, oz) * 180) / Math.PI, pitchDeg, 0.6); },
-      lookLogs: (k: number, d = 9) => { const t = rec(k); if (!t) return null; const p = t.logs.length ? t.logs.reduce((a, l) => a.add(l.body.pos), new THREE.Vector3()).multiplyScalar(1 / t.logs.length) : t.base; const ox = t.dir.z - t.dir.x * 0.6, oz = -t.dir.x - t.dir.z * 0.6; return look(p.x, p.z, d, (Math.atan2(ox, oz) * 180) / Math.PI, 30, 0.2); },
+      // the logs from the side of the first one as it lies (side-on, a little from its butt end)
+      lookLogs: (k: number, d = 9) => {
+        const t = rec(k); if (!t) return null;
+        const p = t.logs.length ? t.logs.reduce((a, l) => a.add(l.body.pos), new THREE.Vector3()).multiplyScalar(1 / t.logs.length) : t.base;
+        const l0 = t.logs[0], ax = l0 ? l0.body.toWorld({ x: 1, y: 0, z: 0 }, new THREE.Vector3()).sub(l0.body.pos) : t.dir.clone(), al = Math.hypot(ax.x, ax.z) || 1;
+        const ux = ax.x / al, uz = ax.z / al, ox = uz * 0.94 - ux * 0.34, oz = -ux * 0.94 - uz * 0.34;
+        return look(p.x, p.z, d, (Math.atan2(ox, oz) * 180) / Math.PI, 30, 0.2);
+      },
+      // the claw's tree (the last one cut) and the arm: side-on to the line from the pod to the stump
+      lookClaw: (d = 12) => {
+        const T = fell.trees, t = T[T.length - 1]; if (!t) return null;
+        const mx = (t.base.x + pod.x) / 2, mz = (t.base.z + pod.z) / 2, ux = t.base.x - pod.x, uz = t.base.z - pod.z, ul = Math.hypot(ux, uz) || 1;
+        const ox = (uz / ul) * 0.9 + (ux / ul) * 0.45, oz = (-ux / ul) * 0.9 + (uz / ul) * 0.45;
+        look(mx * 0.35 + t.base.x * 0.65, mz * 0.35 + t.base.z * 0.65, d, (Math.atan2(ox, oz) * 180) / Math.PI, 34, 0.3);
+        return [t.phase, t.logs.length, t.limbed, t.stripped];
+      },
       clean: () => { if (!document.getElementById('phys-qa-css')) { const st = document.createElement('style'); st.id = 'phys-qa-css'; st.textContent = '.sub7{display:none!important}'; document.head.append(st); } return true; },
       all: async () => { fell5(); buck(0); dropCrates(12); step(6); crateCheck(); blast(); step(8); wallCheck(); await bench(); claw(); return lines; },
     });

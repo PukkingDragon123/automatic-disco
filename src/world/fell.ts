@@ -93,6 +93,8 @@ export class Felled {
   top: THREE.Mesh | null = null; clip = new THREE.Vector4(0, 1e9, 0, 0);
   butt: THREE.Object3D | null = null;
   bucked = 0;
+  /** the next bucking cut (tree-local height) when a cutter with a limited reach picked its own, else -1 (LOG_LEN on) */
+  cutHi = -1;
   constructor(readonly i: number, readonly sp: PlantSpecies, readonly si: number, readonly v: number, readonly base: THREE.Vector3, readonly sh: Shape, readonly seedF: number, readonly flex: number) {}
   /** a point on the trunk axis at height y (tree-local) */
   axisAt(y: number, out = new THREE.Vector3()) {
@@ -275,15 +277,18 @@ export class Felling {
    *  arm's ring, never onto the pod), so that the trunk lies where it can buck it */
   private aim(t: Felled, from: { x: number; z: number }, reach?: (x: number, z: number) => boolean) {
     const b = t.base, a0 = Math.atan2(b.z - from.z, b.x - from.x), F = this.F, H = t.sh.H, K = reach ? 7 : 3;
-    // the bucking cuts along the lying bole
-    const cuts: number[] = [];
-    for (let y = t.sh.cutY + LOG_LEN; y < t.sh.boleTop + 0.01; y += LOG_LEN) cuts.push(y);
-    cuts.push(t.sh.boleTop);
+    // the lying bole, every 0.4 m (and half a metre on: the butt kicks forward off the hinge and the trunk settles)
+    const ys: number[] = [];
+    for (let y = t.sh.cutY + 0.5; y < t.sh.boleTop + 0.01; y += 0.4) ys.push(y);
     let best = a0, bs = Infinity;
     for (let k = -K; k <= K; k++) {
       const a = a0 + k * 0.35, dx = Math.cos(a), dz = Math.sin(a);
       let s = Math.abs(k) * 0.35;
-      if (reach) for (const y of cuts) if (!reach(b.x + dx * y, b.z + dz * y)) s += 3;
+      if (reach && ys.length) {
+        let out = 0;
+        for (const y of ys) out += !reach(b.x + dx * y, b.z + dz * y) ? 1 : !reach(b.x + dx * (y + 0.5), b.z + dz * (y + 0.5)) ? 0.4 : 0;
+        s += (8 * out) / ys.length;
+      }
       F.near(b.x + dx * H * 0.55, b.z + dz * H * 0.55, H * 0.6, (j) => {
         if (j === t.i || F.bio[j] <= 0.2 || !F.species[F.sp[j]]?.tree) return;
         const rx = F.x[j] - b.x, rz = F.z[j] - b.z, along = rx * dx + rz * dz, off = Math.abs(rx * dz - rz * dx);
@@ -459,14 +464,15 @@ export class Felling {
     for (const l of t.logs) { const p = l.body.pos, d = pod ? Math.hypot(p.x - pod.x, p.z - pod.z) : 0; if (d < bd) { bd = d; best = l; } }
     if (best) return { k: 'pick', log: best, at: best.body.pos.clone() };
     const b = t.body; if (!b) return null;
-    if (!t.limbed) return { k: 'buck', at: b.toWorld(t.axisAt(Math.min(t.sh.boleTop, t.lo + LOG_LEN), _a), new THREE.Vector3()) };
+    if (!t.limbed) return { k: 'buck', at: b.toWorld(t.axisAt(t.cutHi > t.lo + 0.3 ? t.cutHi : Math.min(t.sh.boleTop, t.lo + LOG_LEN), _a), new THREE.Vector3()) };
     if (t.stripped < 3) return { k: 'strip', at: b.toWorld({ x: t.sh.crown.x, y: t.sh.crown.y, z: t.sh.crown.z }, new THREE.Vector3()) };
     return null;
   }
   /** saw a log off the trunk's butt end (the last one takes the crown off with it); 0 (the logs are picked up after) */
   buck(t: Felled): number {
     const P = this.P, b = t.body; if (!b || t.limbed) return 0;
-    const lo = t.lo, rest = t.sh.boleTop - lo, last = rest < LOG_LEN * 1.6, hi = last ? t.sh.boleTop : lo + LOG_LEN;
+    const lo = t.lo, want = t.cutHi > lo + 0.3 ? t.cutHi : lo + LOG_LEN, last = t.sh.boleTop - want < LOG_LEN * 0.6, hi = last ? t.sh.boleTop : want;
+    t.cutHi = -1;
     const L = hi - lo;
     if (L > 0.35) {
       const a = b.toWorld(t.axisAt(lo, _a), new THREE.Vector3()), e = b.toWorld(t.axisAt(hi, _a), new THREE.Vector3());
@@ -604,7 +610,7 @@ export class Felling {
   private pickClaw(l: LogRec): ExtClaw {
     return {
       name: 'Log', item: 'wood', stroke: PICK_S,
-      work: (_dt, _tip, by) => { const p = l.body.pos; this.moveJob(by, p.x, p.z); },
+      work: (_dt, _tip, by) => { const p = this.logSpot(l, by); this.moveJob(by, p.x, p.z); },
       done: (_tip, by) => {
         if (l.body.removed) return 0;
         const r = this.pick(l);
@@ -621,7 +627,46 @@ export class Felling {
       if (t.phase !== 'falling') this.endJob(by, `the ${t.sp.name.toLowerCase()} is cleared`);
       return;
     }
+    // an arm that cannot reach the spot works the nearest one it can: a shorter or longer log, the log's other end,
+    // the near side of the crown
+    if (isArm(by) && !by.inReach(w.at.x, w.at.z)) {
+      const alt = w.k === 'pick' ? this.logSpot(w.log, by) : w.k === 'buck' ? this.reachCut(t, by) : this.reachCrown(t, by);
+      if (alt) w.at.copy(alt);
+    }
     this.moveJob(by, w.at.x, w.at.z);
+  }
+  /** a bucking cut the arm reaches: the tree-local height nearest a standard log length on (kept in t.cutHi) */
+  private reachCut(t: Felled, by: Arm): THREE.Vector3 | null {
+    const b = t.body; if (!b) return null;
+    const lo = t.lo, top = Math.min(t.sh.boleTop, lo + LOG_LEN * 2), want = Math.min(t.sh.boleTop, lo + LOG_LEN);
+    let best = -1, bd = Infinity;
+    for (let y = lo + 0.45; y <= top + 1e-3; y += 0.1) {
+      const p = b.toWorld(t.axisAt(y, _a), _b);
+      if (Math.abs(y - want) < bd && by.inReach(p.x, p.z)) { bd = Math.abs(y - want); best = y; }
+    }
+    if (best < 0) return null;
+    t.cutHi = best;
+    return b.toWorld(t.axisAt(best, _a), new THREE.Vector3());
+  }
+  /** where an arm takes hold of a log: its middle, else the point along it nearest the middle that it reaches */
+  private logSpot(l: LogRec, by: Unit): THREE.Vector3 {
+    const c = l.body.pos;
+    if (!isArm(by) || by.inReach(c.x, c.z)) return c;
+    for (let k = 1; k <= 4; k++) for (const sg of [1, -1]) {
+      const p = l.body.toWorld({ x: sg * k * 0.11 * l.L, y: 0, z: 0 }, new THREE.Vector3());
+      if (by.inReach(p.x, p.z)) return p;
+    }
+    return c;
+  }
+  /** the near side of the crown an arm reaches */
+  private reachCrown(t: Felled, by: Arm): THREE.Vector3 | null {
+    const b = t.body; if (!b) return null;
+    const c = b.toWorld({ x: t.sh.crown.x, y: t.sh.crown.y, z: t.sh.crown.z }, new THREE.Vector3());
+    for (const f of [0.35, 0.7]) for (let k = 0; k < 8; k++) {
+      const a = (k / 8) * Math.PI * 2, p = new THREE.Vector3(c.x + Math.cos(a) * t.sh.crownR * f, c.y, c.z + Math.sin(a) * t.sh.crownR * f);
+      if (by.inReach(p.x, p.z)) return p;
+    }
+    return null;
   }
   private moveJob(by: Unit, x: number, z: number) {
     const c = this.g.colony; if (!c) return;
