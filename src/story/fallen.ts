@@ -48,7 +48,7 @@ export function placeGrave(g: unknown, at: { x: number; z: number }): THREE.Grou
   placeGlb(root, 'wreck_strut', { x: 0.15, y: 0.6, z: 0.05, rz: Math.PI / 2, s: 0.18 });
   for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; placeGlb(root, k % 2 ? 'wreck_shield_b' : 'wreck_shield', { x: Math.sin(a) * 0.9, y: 0, z: 0.45 + Math.cos(a) * 0.55, ry: a, s: 0.12 }); }
   // his lamp lies at the foot of the grave, still on, turned up at the marker: the grave reads at night
-  try { const f = flashlight(); f.g.position.set(0.05, 0.08, 0.95); f.g.rotation.set(0, Math.PI / 2, 0.5); f.light.intensity = 5; f.light.distance = 5; f.light.angle = 0.6; root.add(f.g); } catch { /* prop */ }
+  try { const f = flashlight(); f.g.position.set(0.05, 0.08, 0.95); f.g.rotation.set(0, Math.PI / 2, 0.5); f.light.intensity = 12; f.light.distance = 7; f.light.angle = 0.75; root.add(f.g); } catch { /* prop */ }
   G.world.scene.add(root); ensureGBuffer(root);
   return root;
 }
@@ -245,8 +245,9 @@ export const FALLEN: EventDef = {
     T.carried = true;
     const prompt = carryPrompt(); c.onEnd(() => prompt.dispose());
     let k = 0;
-    const HU = hatch.clone().setY(hatch.y + 2), cv = view(HU, a + Math.PI / 2 + 0.6, 5.6, 2.8), vox = cv.x - hatch.x, voz = cv.z - hatch.z, voy = cv.y - hatch.y - 2.6;
-    c.cam.track(() => ({ pos: new V3(drone.position.x + vox, drone.position.y + voy, drone.position.z + voz), look: drone.position.clone().setY(drone.position.y - 1.2) }), 2.5);
+    const HU = hatch.clone().setY(hatch.y + 2), cv = view(HU, a + Math.PI / 2 + 0.6, 5.6, 2.8), vox = cv.x - hatch.x, voz = cv.z - hatch.z, voy = cv.y - hatch.y - 3.4;
+    // side-on and a little under the drone: the drone and the body it carries stand against the sky, over the scrub
+    c.cam.track(() => ({ pos: new V3(drone.position.x + vox, drone.position.y + voy, drone.position.z + voz), look: drone.position.clone().setY(drone.position.y - 1) }), 2.5);
     c.task((dt) => {
       if (k >= 1) return true;
       const k0 = k; k = Math.min(1, k + dt * (prompt.held ? 0.16 : 0.07)); prompt.set(k);
