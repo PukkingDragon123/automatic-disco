@@ -14,7 +14,7 @@ The repo is /home/user/automatic-disco, branch claude/fervent-fermat-0l62pf. Oth
     Claude-Session: https://claude.ai/code/session_016xGrUsETkjvsH8k2kAsrR8
     ```
   - Do not push. Never put AI model names or IDs in commits or code.
-- **Dev server:** use your own port, with no HMR: `NOHMR=1 npx vite --port <port>`. Kill it when you are done.
+- **Dev server:** use your own port, with no HMR: `NOHMR=1 npx vite --port <port> 9>&-`. Kill it when you are done. Never start it from a shell that holds the browser lock: `9>&-` stops it inheriting the lock fd, which would freeze every other agent's screenshots.
 - **Screenshots:**
   - Run them under the browser lock: `exec 9>/tmp/oddworld-browser.lock; flock 9; node scripts/shot.mjs <url> <out.png> [waitMs] [stepsJSON]`.
   - The machine has 4 cores and only software GL, so keep runs few and short.
