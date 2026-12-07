@@ -120,8 +120,9 @@ export function cardCSS() {
 .bz-need .kmeter { flex: 1; min-width: 0; }
 .bz-need .kmeter-l { display: none; }
 .bz-rogue { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 1px; cursor: help; }
-.bz-rlab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.bz-rlab .l { display: flex; align-items: center; gap: 5px; }
+.bz-rlab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; overflow: hidden; }
+.bz-rlab .l { display: flex; align-items: center; gap: 5px; flex: none; }
+.bz-rlab > .k7-t16 { min-width: 0; overflow: hidden; white-space: nowrap; }
 .bz-rcv { display: block; image-rendering: pixelated; }
 .bz-pulse { animation: bz-pulse .6s steps(3) infinite; }
 @keyframes bz-pulse { 50% { filter: brightness(1.6); } }
@@ -132,6 +133,19 @@ export function cardCSS() {
 .bz-btn.on { background: linear-gradient(#5a8a3a, #3a5a22); box-shadow: inset 0 1px 0 #9ad070, inset 0 -2px 0 #22381a; }
 `;
   document.head.append(st);
+}
+/** the first of `words` (longest first) that fits: the row (the element's parent unless given) must not overflow, and the
+ *  element itself not spill past its own box; measured once laid out (a card built off the page waits until it is on) */
+export function fitWords(el: HTMLElement, words: string[], row?: HTMLElement) {
+  el.textContent = words[0] ?? '';
+  if (words.length < 2) return;
+  let n = 0;
+  const fit = () => {
+    const box = row ?? el.parentElement;
+    if (!el.isConnected || !box || !box.clientWidth) { if (++n < 120) requestAnimationFrame(fit); return; }
+    for (const w of words) { el.textContent = w; if (box.scrollWidth <= box.clientWidth + 0.5 && el.scrollWidth <= el.clientWidth + 0.5) return; }
+  };
+  requestAnimationFrame(fit);
 }
 export const t16 = (text: string, cls = '') => { const e = document.createElement('span'); e.className = 'k7-t16 ' + cls; e.textContent = text; return e; };
 /** a chip: an icon, a pixel-font word, its tooltip */
@@ -162,11 +176,17 @@ const LIT = { calm: '#9fe08a', uneasy: '#ffc560', brk: '#ff6a4a', rogue: '#ff3a2
 export function rogueMeter(b: Beast, now: number, W = 300): HTMLDivElement {
   const th = thresholds(body(b).temper), v = Math.max(0, Math.min(100, b.stress.v)), max = Math.max(100, th.rogue);
   const w = document.createElement('div'); w.className = 'bz-rogue';
-  const phase = b.stress.phase === 'rogue' ? `ROGUE ${Math.max(0, Math.ceil(b.stress.until - now))} S` : b.stress.phase === 'sulk' ? 'SULKING' : b.stress.phase === 'breaking' ? (W < 290 ? 'BREAKING' : 'ABOUT TO BREAK') : b.stress.phase.toUpperCase();
+  // the phase in the longest wording its row has room for (ABOUT TO BREAK · IMMUNE ... down to BREAKING)
+  const secs = Math.max(0, Math.ceil(b.stress.until - now));
+  const ph = b.stress.phase === 'rogue' ? [`ROGUE ${secs} S`, `${secs} S`] : b.stress.phase === 'sulk' ? ['SULKING', 'SULK'] : b.stress.phase === 'breaking' ? ['ABOUT TO BREAK', 'BREAKING'] : [b.stress.phase.toUpperCase()];
+  const imm = now < b.stress.immuneUntil, joy = b.stress.joyUntil > now;
+  const suf = (long: boolean) => (imm ? (long ? ' · IMMUNE' : ' · IMM') : '') + (joy ? (long ? ' · OVERJOYED' : ' · JOY') : '');
+  const words = [...new Set([ph[0] + suf(true), ph[0] + suf(false), ph[ph.length - 1] + suf(false), ph[ph.length - 1]])];
   const lit = b.stress.phase === 'rogue' ? LIT.rogue : v >= th.brk ? LIT.brk : v >= th.uneasy ? LIT.uneasy : LIT.calm;
   const lab = document.createElement('div'); lab.className = 'bz-rlab';
   const l = document.createElement('span'); l.className = 'l'; l.append(ico('gauge', 18), t16(`ROGUE METER ${Math.round(v)}`));
-  const r = t16(phase + (now < b.stress.immuneUntil ? ' · IMMUNE' : '') + (b.stress.joyUntil > now ? ' · OVERJOYED' : ''), v >= th.uneasy ? '' : 'bz-sub');
+  const r = t16('', v >= th.uneasy ? '' : 'bz-sub');
+  fitWords(r, words, lab);
   if (v >= th.brk || b.stress.phase === 'rogue') r.classList.add('bz-pulse');
   r.style.color = v >= th.uneasy ? lit : '';
   lab.append(l, r);
@@ -261,7 +281,7 @@ export function beastCard(R: Ranch, b: Beast, o: { pic?: number; acts?: boolean;
     need('lamp', 'COMFORT', Math.min(1, b.needs.comfort / 100), b.needs.comfort < exv ? 'red' : 'amber', `${Math.round(b.needs.comfort)}/${Math.round(exv)}`, () => ({ title: 'COMFORT', desc: `Its room's score (windows, lamps, beds, a clean floor) against what it expects: ${NEEDS.expectBase} + ${NEEDS.expectPerTier} per neural tier, + its traits. Out in the open it is ${NEEDS.outdoors}.`, rows: [['Comfort', Math.round(b.needs.comfort)], ['Expects', Math.round(exv)]], status: b.needs.comfort < exv ? ['Below expectation', 'warn'] : ['Content', 'ok'] })),
     need('brain', 'LOAD', Math.min(1, b.needs.load / Math.max(1, cap)), b.needs.load > cap ? 'red' : 'white', `${b.needs.load}/${cap}`, () => ({ title: 'NEURAL LOAD', desc: '5 per job, 4 per cyber limb, 3 per sensor, 2 for armour; the neural tier sets the capacity (N1 10, N2 20, N3 35, N4 50).', rows: [['Load', b.needs.load], ['Capacity', cap]], status: b.needs.load > cap ? ['Overloaded', 'bad'] : ['Within capacity', 'ok'] })),
   );
-  el.append(nd, rogueMeter(b, now, Math.max(200, (o.w ?? 300))));
+  el.append(nd, rogueMeter(b, now, Math.max(200, (o.w ?? 300) - 4)));
   if (o.acts) {
     const acts = document.createElement('div'); acts.className = 'bz-acts';
     const say = t16('', 'bz-sub');

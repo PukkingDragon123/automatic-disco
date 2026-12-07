@@ -94,7 +94,7 @@ function room(g: Game, x: number, z: number, w: number, d: number, floor: string
   r.shell.laid = r.shell.plan.work;
   return r;
 }
-function ranchScene(g: Game) {
+export function ranchScene(g: Game) {
   const R = ranchOf(g)!, f = g.factory, sys = roomsOf(g)!;
   const [ax, az] = findYard(g, 32, 12, [[0, 0, 9, 5]]);
   const yard = (x0: number, z0: number, x1: number, z1: number) => { const F = g.world.flora, cut: number[] = []; F.near((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 1, (i) => { if (F.x[i] >= x0 && F.x[i] <= x1 && F.z[i] >= z0 && F.z[i] <= z1) cut.push(i); }); for (const i of cut) F.remove(i); };

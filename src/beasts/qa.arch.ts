@@ -1,0 +1,215 @@
+// ?test=archetypes (src/archetypes/qa.route.ts opens it): the ten archetypes of V9 2.3 in the real game.
+//   (default)        the gallery: the ten as tame ranch beasts in two rows beside the pod, each labelled with its name, the
+//                    job its body is given (the job assignment's own pick, checked against the table) and its episode
+//   &eval=rogue      the ranch yard (beasts/qa.game.ts ranchScene: a Pen, a Breeding Pen, a lab room with machines, the
+//                    Shearing Post, a Cage Trap) with crates of plates in the yard and all ten living there; then
+//                    __aq.rogue(id) forces one beast's stress to the top (its alert a minute old), lets the model start
+//                    the episode, waits until the episode has done its thing (the room fouled, a machine unbolted, a
+//                    crate knocked over, a wall dug under or burst, the fleece burst, the door webbed, plates eaten,
+//                    blows or bites landed), ends it through the model and logs the catharsis (stress 30, 4 min immune);
+//                    __aq.rogueAll() all ten in turn, the table on screen; __aq.episode(id) starts one and resolves at its
+//                    moment (for a screenshot); __aq.alert(id) the pre-alert card (the real climb past 80)
+//   &eval=reach      the splice paths (beasts/paths.ts: bred for real) and which archetypes each CI tier reaches, logged
+//                    and on screen
+// window.__aq drives the checks from {eval} steps.
+import * as THREE from 'three';
+import type { Engine } from '../app/engine';
+import type { Input } from '../app/input';
+import type { Game } from '../game/game';
+import type { ItemId } from '../factory/items';
+import { TITAN_BUILD } from '../life/titans';
+import { ARCHETYPES, ARCHETYPE, archetypeGenome, type Archetype } from './archetypes';
+import { JOB } from './jobs';
+import { body } from './beast';
+import { thresholds } from './stress';
+import { findYard, ranchScene } from './qa.game';
+import { allPaths, reachableAt } from './paths';
+import { BIOME_TABLE, openSpecies } from './biomes';
+import { speciesName } from './species';
+import { ranchOf, type Rt, type Ranch } from './ranch';
+import { rogueLabel } from './rogue';
+import { roomsOf } from '../rooms/system';
+import { onFrame } from '../ui/kit/juice';
+import { cardCSS, ico, t16, JOB_ICON } from '../ui/lab7/cards';
+
+/** what each episode does that the eval waits for (rogue.ts tallies it on the run) */
+const SIGN: Record<string, string[]> = {
+  foul: ['room fouled'], wreck: ['machine unbolted'], stampede: ['crates knocked over'], undermine: ['wall undermined'],
+  squeal: ['fleece burst'], web: ['door webbed'], burst: ['wall burst'], eatCrates: ['plates eaten'], berserk: ['blows'], hunt: ['bites'],
+};
+/** the order the eval runs them in (the wall breakers last, so the pen stands for the others) */
+const ORDER = ['puffram', 'snapjack', 'bulwark', 'gravelmaw', 'longstride', 'dungbull', 'fourhand', 'loomback', 'burrowsnout', 'tankfrog'];
+
+export async function runArchetypes(engine: Engine, input: Input, P: URLSearchParams) {
+  const seed = Number(P.get('seed') ?? 11);
+  TITAN_BUILD.mode = 'sync';
+  const { Game } = await import('../game/game');
+  try { localStorage.removeItem(`oddworld.colony.${seed}`); } catch { /* storage off */ }
+  const g = new Game(engine, input, { seed, biome: 'meadow', story: false });
+  engine.setScreen(g);
+  g.cam.edgePan = false;
+  const R = ranchOf(g)!;
+  const look = (x: number, z: number, d = 22, yaw = 200) => { g.cam.lookAt(x, z, true); g.cam.dist = g.cam.distGoal = d; g.cam.yaw = g.cam.yawGoal = (yaw * Math.PI) / 180; };
+  const clean = () => { if (!document.getElementById('aq-css')) { const st = document.createElement('style'); st.id = 'aq-css'; st.textContent = '.sub7{display:none!important}'; document.head.append(st); } };
+  clean();
+  const ev = P.get('eval');
+  const Q: Record<string, unknown> = { g, R, look };
+  (window as unknown as { __aq: typeof Q }).__aq = Q;
+  if (ev === 'rogue') Object.assign(Q, rogueEval(g, R, look));
+  else if (ev === 'reach') Object.assign(Q, { reach: () => reachEval() });
+  else Object.assign(Q, gallery(g, R, look));
+}
+
+// ------------------------------------------------------------------------------------------------ the gallery
+function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw?: number) => void) {
+  const [ax, az] = findYard(g, 30, 18);
+  const F = g.world.flora, cut: number[] = [];
+  F.near(ax + 15, az + 9, 22, (i) => { if (F.x[i] >= ax - 3 && F.x[i] <= ax + 33 && F.z[i] >= az - 3 && F.z[i] <= az + 21) cut.push(i); });
+  for (const i of cut) F.remove(i);
+  const rows: { a: Archetype; rt: Rt }[] = [];
+  ARCHETYPES.forEach((a, i) => {
+    const x = ax + 3 + (i % 5) * 6, z = az + 4 + Math.floor(i / 5) * 9;
+    const rt = R.addBeast(archetypeGenome(a, 3 + i), x, z, { implants: a.implants });
+    if (!rt?.c) return;
+    // stood for the camera: the ranch leaves a 'led' beast alone (no wander, no work)
+    R.setAct(rt, 'led'); rt.c.yaw = -0.9; rt.c.mind = 'idle'; rt.c.order = { kind: 'hold', x, z };
+    rows.push({ a, rt });
+  });
+  cardCSS();
+  if (!document.getElementById('aq-lab-css')) {
+    const st = document.createElement('style'); st.id = 'aq-lab-css';
+    st.textContent = `
+.aq-lab { position: fixed; z-index: 20; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 4px 8px 5px; background: linear-gradient(rgba(30,32,26,.92), rgba(14,15,12,.92)); box-shadow: inset 0 0 0 1px #4a4a3a, 0 0 0 2px #08090c; pointer-events: none; white-space: nowrap; }
+.aq-lab .nm { color: #ffc560; }
+.aq-lab .jb { display: flex; align-items: center; gap: 4px; }
+.aq-lab .jb .k7-t16 { font-size: 16px; line-height: 16px; }
+.aq-lab .rg { font: 11px 'OW Num', monospace; color: #ff9a7a; }
+.aq-lab.bad { box-shadow: inset 0 0 0 1px #ff4a2a, 0 0 0 2px #08090c; }`;
+    document.head.append(st);
+  }
+  const labs = rows.map(({ a, rt }) => {
+    const b = rt.b, j = b.jobs[0] ?? null, el = document.createElement('div'); el.className = 'aq-lab' + (j === a.job ? '' : ' bad');
+    const jb = document.createElement('div'); jb.className = 'jb';
+    jb.append(j ? ico(JOB_ICON[j], 16) : ico('lock', 16), t16(j ? `${JOB[j].name} · N${JOB[j].tier}` : 'NO JOB'));
+    const rg = document.createElement('span'); rg.className = 'rg'; rg.textContent = `ROGUE: ${rogueLabel(JOB[a.job].rogue.kind)}`;
+    el.append(t16(a.name.toUpperCase(), 'nm'), jb, rg);
+    document.body.append(el);
+    return { el, rt };
+  });
+  const v = new THREE.Vector3();
+  onFrame(() => {
+    for (const { el, rt } of labs) {
+      const c = rt.c; if (!c) continue;
+      v.set(c.x, c.y + c.size * 1.05 + 0.5, c.z).project(g.cam.cam);
+      el.style.display = v.z < 1 ? '' : 'none';
+      el.style.left = `${Math.round((v.x + 1) / 2 * innerWidth)}px`; el.style.top = `${Math.round((1 - v.y) / 2 * innerHeight)}px`;
+    }
+    return true;
+  });
+  look(ax + 15, az + 8.5, Number(new URLSearchParams(location.search).get('dist') ?? 30), Number(new URLSearchParams(location.search).get('yaw') ?? 180));
+  const jobs = rows.map(({ a, rt }) => `${a.id}:${rt.b.jobs[0] ?? 'none'}${rt.b.jobs[0] === a.job ? '' : ` (table ${a.job})`}`);
+  console.log(`AQ gallery ${rows.length}/10 ${jobs.join(' ')}`);
+  return { jobs: () => jobs, all: rows.length, ok: rows.every(({ a, rt }) => rt.b.jobs[0] === a.job) };
+}
+
+// ------------------------------------------------------------------------------------------------ the splice paths
+function reachEval() {
+  const paths = allPaths({ n: 1000 });
+  const lines = paths.map((p) => `${p.ok ? 'OK  ' : 'FAIL'} ${p.line}`);
+  const tiers = [0, 1, 2, 3, 4].map((t) => `CI ${t} (${BIOME_TABLE.filter((b) => b.ci <= t).map((b) => b.name).join(', ')}; ${openSpecies(t).map(speciesName).join(', ')}): ${reachableAt(t).map((id) => ARCHETYPE[id].name).join(', ') || 'none'}`);
+  for (const l of lines) console.log('AQ ' + l);
+  for (const l of tiers) console.log('AQ ' + l);
+  const box = document.createElement('div'); box.className = 'k7-t16';
+  Object.assign(box.style, { position: 'fixed', left: '16px', right: '16px', top: '16px', zIndex: '90', background: 'rgba(10,12,10,.93)', padding: '10px 14px', border: '2px solid #ffc560', whiteSpace: 'pre-wrap', lineHeight: '19px', fontSize: '16px' });
+  box.textContent = `EVAL: EVERY ARCHETYPE BY A SPLICE PATH FROM THE SPECIES OPEN AT ITS TIER (bred for real, ${paths[0]?.steps[0]?.n ?? 0} births a generation)\n\n${lines.join('\n')}\n\nREACHABLE BY TIER\n${tiers.join('\n')}`;
+  document.body.append(box);
+  return { ok: paths.every((p) => p.ok), n: paths.length, at4: reachableAt(4).length };
+}
+
+// ------------------------------------------------------------------------------------------------ the rogue episodes
+function rogueEval(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw?: number) => void) {
+  const S = ranchScene(g), f = g.factory, sys = roomsOf(g)!;
+  const pen = S.rooms.pen !== null ? sys.set.byId(S.rooms.pen) : null, lab = S.rooms.lab !== null ? sys.set.byId(S.rooms.lab) : null;
+  // the other five archetypes into the Pen (the scene has the Dungbull, Fourhand, Bulwark, Puffram and Longstride)
+  const by: Record<string, Rt | null> = { dungbull: S.beasts.dung, fourhand: S.beasts.four, bulwark: S.beasts.bul, puffram: S.beasts.puff, longstride: S.beasts.stride };
+  for (const id of ['burrowsnout', 'loomback', 'tankfrog', 'gravelmaw', 'snapjack']) {
+    const a = ARCHETYPE[id], [x, z] = pen ? R.spotIn(pen) : [S.at[0] + 5, S.at[1] + 10];
+    by[id] = R.addBeast(archetypeGenome(a, 3 + id.length), x, z, { home: pen?.id ?? null, implants: a.implants });
+  }
+  // two crates of plates in the yard beside the Pen (the stampede's and the gravelmaw's)
+  const crates: unknown[] = [];
+  const st = (g as unknown as { storage?: import('../inv/storage').Storage }).storage;
+  const px = S.post?.x ?? S.at[0] + 6, pz = S.post?.z ?? S.at[1] + 8;
+  for (const [dx, dz] of [[4, 0], [6, 1], [4, 3], [7, -2], [2, 3], [8, 2]]) {
+    if (crates.length >= 2) break;
+    const b = f.place('crate' as never, Math.round(px + dx), Math.round(pz + dz), 0, true); if (!b) continue;
+    b.rise = 1;
+    const k = st?.containers.find((q) => q.b === (b as unknown)) ?? null;
+    k?.insert('iron_plate' as ItemId, 30); k?.insert('copper_wire' as ItemId, 20);
+    crates.push(b);
+  }
+  console.log(`AQ rogue scene: ${Object.entries(by).map(([k, v]) => `${k}:${v ? v.b.jobs[0] : 'x'}`).join(' ')} crates ${crates.length} machines ${lab ? R.rogue.machinesIn(lab).length : 0}`);
+  const all = () => [...R.rt.values()].filter((q) => !q.b.dead && q.act !== 'gone');
+  const calm = () => { for (const q of all()) { q.b.stress.v = 0; q.b.stress.phase = 'calm'; q.b.stress.alertAt = null; q.b.needs.food = q.b.needs.rest = q.b.needs.comfort = 100; } };
+  g.speed = Number(new URLSearchParams(location.search).get('speed') ?? 3);
+  /** wait (game time) until pred, or s game-seconds */
+  const until = (pred: () => boolean, s: number) => new Promise<boolean>((res) => { const t0 = R.now; onFrame(() => { if (pred()) { res(true); return false; } if (R.now - t0 > s) { res(false); return false; } return true; }); });
+  const results: Record<string, string> = {};
+  const ends = new Map<number, { stress: number; immune: number; acts: Record<string, number>; t: number; kind: string }>();
+  g.on('beast-rogue-end' as never, ((d: { id: number; stress: number; immune: number; acts: Record<string, number>; t: number; kind: string }) => ends.set(d.id, d)) as never);
+  const starts = new Map<number, { kind: string; label: string; dur: number }>();
+  g.on('beast-rogue' as never, ((d: { id: number; kind: string; label: string; dur: number }) => starts.set(d.id, d)) as never);
+  const force = (rt: Rt) => {
+    const b = rt.b, T = thresholds(body(b).temper);
+    b.stress.immuneUntil = 0; b.stress.v = T.rogue; b.stress.phase = 'breaking'; b.stress.alertAt = R.now - 61;
+    b.needs.food = 10;   // a need in the red: the meter climbs (held at the top), so the model starts the episode
+  };
+  const focus = (rt: Rt) => { if (rt.c) look(rt.c.x, rt.c.z, 15, 205); };
+  /** start one archetype's episode through the model; resolves at its moment (the tally) or after s game-seconds */
+  const episode = async (id: string, s = 70) => {
+    const rt = by[id]; if (!rt?.c) return `${id}: no beast`;
+    calm(); force(rt); focus(rt);
+    starts.delete(rt.b.id); ends.delete(rt.b.id);
+    const went = await until(() => starts.has(rt.b.id), 6);
+    rt.b.needs.food = 100;
+    if (!went) return `${id}: no episode`;
+    const run = R.rogue.runs.get(rt.b.id), want = SIGN[run?.kind ?? ''] ?? [];
+    const hit = await until(() => { const r = R.rogue.runs.get(rt.b.id); if (rt.c) g.cam.lookAt(rt.c.x, rt.c.z); return !r || want.some((k) => (r.acts[k] ?? 0) > 0); }, s);
+    return hit ? 'moment' : 'timeout';
+  };
+  /** end it through the model (its time up: rogueEnd, catharsis) and log it */
+  const finish = async (id: string) => {
+    const rt = by[id]; if (!rt) return `${id}: no beast`;
+    const a = ARCHETYPE[id], st0 = starts.get(rt.b.id), run = R.rogue.runs.get(rt.b.id);
+    const acts = run ? { ...run.acts } : {};
+    if (rt.b.stress.phase === 'rogue') rt.b.stress.until = R.now;
+    await until(() => ends.has(rt.b.id), 5);
+    const e = ends.get(rt.b.id), kindWant = JOB[a.job].rogue.kind;
+    const did = Object.entries(e?.acts ?? acts).map(([k, n]) => `${k} ${n}`).join(', ') || 'nothing';
+    const ok = !!st0 && st0.kind === kindWant && (SIGN[kindWant] ?? []).some((k) => ((e?.acts ?? acts)[k] ?? 0) > 0) && !!e && Math.round(e.stress) === 30 && Math.abs(e.immune - 240) < 2;
+    const line = `${ok ? 'OK  ' : 'FAIL'} ${a.name.toUpperCase()} (${rt.b.jobs[0] ?? 'no job'}) stress ${thresholds(body(rt.b).temper).rogue} -> ROGUE ${st0?.label ?? '-'} [${st0?.kind ?? '-'}] ${st0?.dur ?? 0}s; did: ${did}; ended at ${Math.round(e?.t ?? 0)}s -> stress ${Math.round(e?.stress ?? -1)}, immune ${Math.round(e?.immune ?? 0)} s`;
+    results[id] = line;
+    console.log('AQ ' + line);
+    return line;
+  };
+  const rogue = async (id: string) => { const m = await episode(id); const l = await finish(id); return `${l} (${m})`; };
+  /** the pre-alert: the meter climbing past 80 with a need in the red (the card goes amber) */
+  const alert = async (id: string) => {
+    const rt = by[id]; if (!rt?.c) return 'no beast';
+    calm(); const T = thresholds(body(rt.b).temper);
+    rt.b.stress.v = T.brk + 12; rt.b.needs.food = 5; rt.b.stress.immuneUntil = 0;
+    focus(rt);
+    const ok = await until(() => rt.b.stress.alertAt !== null, 8);
+    return ok ? `alert ${rt.b.name}` : 'no alert';
+  };
+  const table = () => {
+    const box = document.createElement('div'); box.className = 'k7-t16';
+    Object.assign(box.style, { position: 'fixed', left: '16px', right: '16px', top: '16px', zIndex: '90', background: 'rgba(10,12,10,.93)', padding: '10px 14px', border: '2px solid #ffc560', whiteSpace: 'pre-wrap', lineHeight: '19px', fontSize: '16px' });
+    box.textContent = `EVAL: STRESS FORCED TO THE TOP ON EACH ARCHETYPE: ITS EPISODE, THEN CATHARSIS\n\n${ORDER.map((id) => results[id] ?? `---- ${id}`).join('\n')}`;
+    document.body.append(box);
+    return true;
+  };
+  const rogueAll = async () => { for (const id of ORDER) await rogue(id); return table(); };
+  look(S.mid[0], S.mid[1], 26);
+  return { S, by, crates, episode, finish, rogue, rogueAll, alert, table, results, calm, order: ORDER };
+}

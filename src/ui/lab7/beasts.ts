@@ -19,6 +19,7 @@ import { panel, pkey, bindTip, type Panel, type PKey } from '../kit/panel';
 import { uiSfx } from '../kit/sound';
 import { onFrame } from '../kit/juice';
 import { beastCard, cardCSS, portraitOf, ico, chip, t16, JOB_ICON } from './cards';
+import { installRogueCards } from './rogueCard';
 
 const CSS = `
 .bz-scr { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(380px, 420px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: 12px 16px 14px; background: radial-gradient(ellipse at 50% 30%, rgba(30,34,28,.93), rgba(8,9,8,.97)); }
@@ -228,6 +229,7 @@ const logIcon = (t: string) => (/caught|trap/i.test(t) ? 'lock' : /died|rogue|es
 
 /** the dock's BEASTS slot opens the screen (locked until the PATH grants dock:beasts); the card over a selected beast */
 export function installBeastsUI(game: Game) {
+  installRogueCards(game);
   const G = game as unknown as { dock?: { register(id: string, open: (ctx: { close(after?: () => void): Promise<void> }) => void | Promise<void>, o?: { transition?: string }): void }; unlocks?: { has(f: string): boolean } };
   let hooked: unknown = null, tries = 0;
   const hook = () => {

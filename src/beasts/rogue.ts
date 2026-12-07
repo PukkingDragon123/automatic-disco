@@ -54,6 +54,10 @@ export interface RogueRun {
   rt: Rt; kind: RogueKind | 'generic'; t: number; dur: number; room: number | null; target: number; hitT: number; fxT: number;
   /** the kind's own state: a phase, a machine / wall metre / crate it works on, seconds of work, a one-off done */
   phase: string; at: number; work: number; done: boolean; abT: number; hit: Map<number, number>;
+  /** what it did, counted (the end event carries it: the QA eval and the log read it) */
+  acts: Record<string, number>;
+  /** seconds on the way to its work (arrive) */
+  walkT?: number;
 }
 interface RogueDef {
   label: string;
@@ -104,7 +108,7 @@ const DEF: Record<RogueKind, RogueDef> = {
     label: 'FOULS ITS ROOM',
     start(R, run) {
       const c = run.rt.c!, room = R.roomFor(run);
-      if (room) R.foul(room);
+      if (room) { R.foul(room); R.tally(run, 'room fouled'); }
       R.ranch.pop(c, 'FOULS THE ROOM', 'warn');
       sfx('squelch', 1.4, R.vol(c)); creatureCall(c, R.vol(c));
       run.abT = 4;
@@ -145,7 +149,7 @@ const DEF: Record<RogueKind, RogueDef> = {
       const m = R.building(run.at);
       if (run.phase === 'storm' || !m) { generic('WRECKER').tick(R, run, dt); return; }
       const [x, z] = R.ranch.beside(m, c, run.rt.b.id);
-      if (run.phase === 'walk') { if (R.ranch.run(c, x, z, 0.5)) { run.phase = 'unbolt'; run.work = 0; } return; }
+      if (run.phase === 'walk') { if (R.arrive(run, c, x, z, 0.5, dt)) { run.phase = 'unbolt'; run.work = 0; } return; }
       // unbolting: four hands at the casing, hammering, sparks and bolts flying
       R.ranch.face(c, m.x, m.z); c.mind = 'idle'; c.order = null;
       run.work += dt; run.fxT -= dt;
@@ -170,7 +174,7 @@ const DEF: Record<RogueKind, RogueDef> = {
       try { floatText(R.ranch.g, m.x, m.y + 1.6, m.z, 'UNBOLTED', 'warn', { life: 3 }); } catch { /* no layer */ }
       toast(`<b>${run.rt.b.name}</b> unbolted the <b>${name}</b>: its parts dropped${bill ? ` (${bill} back in the stores)` : ''}. Place it again.`, 'warn', 5200);
       R.ranch.note(`${run.rt.b.name} unbolted the ${name}`);
-      R.ranch.emit('beast-wrecked', { id: run.rt.b.id, kind: m.kind });
+      R.ranch.emit('beast-wrecked', { id: run.rt.b.id, kind: m.kind }); R.tally(run, 'machine unbolted');
       run.phase = 'storm'; run.at = 0;
     },
     end(R, run) { const m = R.building(run.at); if (m) m.work = 0; },
@@ -202,7 +206,7 @@ const DEF: Record<RogueKind, RogueDef> = {
       if (run.phase === 'crate') {
         const k = R.crate(run.at);
         if (!k) run.phase = 'run';
-        else if (R.ranch.run(c, k.x, k.z, 1.0 + c.radius * 0.5)) { R.knockOver(run, k); run.hit.set(-k.id, R.ranch.now); run.phase = 'run'; run.fxT = 0; }
+        else if (R.arrive(run, c, k.x, k.z, 1.0 + c.radius * 0.5, dt)) { R.knockOver(run, k); run.hit.set(-k.id, R.ranch.now); run.phase = 'run'; run.fxT = 0; }
       }
       // dust under its feet, trampling what it runs through
       if (Math.random() < dt * 8) dust(R.host()!, c.x, c.z, c.radius * 0.6, 2);
@@ -231,7 +235,7 @@ const DEF: Record<RogueKind, RogueDef> = {
       if (run.phase === 'storm' || !room || !s) { generic('UNDERMINES').tick(R, run, dt); return; }
       // the inside foot of the wall metre (it digs out under it)
       const px = s.mx - s.nx * (c.radius + 0.35), pz = s.mz - s.nz * (c.radius + 0.35);
-      if (run.phase === 'walk') { if (R.ranch.run(c, px, pz, 0.4)) { run.phase = 'dig'; run.work = 0; } return; }
+      if (run.phase === 'walk') { if (R.arrive(run, c, px, pz, 0.4, dt)) { run.phase = 'dig'; run.work = 0; } return; }
       if (run.phase === 'done') { R.snout(c, 0); generic('UNDERMINES').tick(R, run, dt); return; }
       R.ranch.face(c, s.mx + s.nx, s.mz + s.nz); c.mind = 'idle'; c.order = null;
       R.snout(c, 1);
@@ -256,7 +260,7 @@ const DEF: Record<RogueKind, RogueDef> = {
       sfx('crack', 0.8, R.vol(c)); sfx('tree-creak', 1.3, R.vol(c) * 0.6);
       try { floatText(R.ranch.g, s.mx, room.y + 2.4, s.mz, broke ? 'WALL DOWN' : 'WALL -40% HP', 'warn', { life: 3 }); } catch { /* none */ }
       toast(`<b>${run.rt.b.name}</b> dug under the <b>${room.label()}</b>'s wall: that metre lost 40% of its strength.`, 'warn', 4800);
-      R.ranch.emit('beast-undermined', { id: run.rt.b.id, room: room.id, seg: run.at });
+      R.ranch.emit('beast-undermined', { id: run.rt.b.id, room: room.id, seg: run.at }); R.tally(run, 'wall undermined');
       run.phase = 'done'; R.snout(c, 0);
     },
     end(R, run) { if (run.rt.c) R.snout(run.rt.c, 0); },
@@ -292,7 +296,7 @@ const DEF: Record<RogueKind, RogueDef> = {
           if (Math.hypot(q.c.x - c.x, q.c.z - c.z) > 15) continue;
           run.hit.set(q.b.id, R.ranch.now);
           q.b.stress.v = Math.min(100, q.b.stress.v + 15);
-          R.ranch.pop(q.c, '-15 MOOD', 'warn'); R.ranch.emote(q.c, 3, 3);
+          R.ranch.pop(q.c, '-15 MOOD', 'warn'); R.ranch.emote(q.c, 3, 3); R.tally(run, 'beasts -15 mood');
         }
       }
       // the height of it: the fleece bursts off (it drops its tail as it bolts)
@@ -316,7 +320,7 @@ const DEF: Record<RogueKind, RogueDef> = {
       if (run.phase === 'storm' || run.phase === 'done' || !room || !s) { generic('WEBS THE DOOR').tick(R, run, dt); return; }
       // it backs up to the door from inside, spinnerets to the opening
       const px = s.mx - s.nx * (c.radius + 0.6), pz = s.mz - s.nz * (c.radius + 0.6);
-      if (run.phase === 'walk') { if (R.ranch.run(c, px, pz, 0.4)) { run.phase = 'spin'; run.work = 0; } return; }
+      if (run.phase === 'walk') { if (R.arrive(run, c, px, pz, 0.4, dt)) { run.phase = 'spin'; run.work = 0; } return; }
       R.ranch.face(c, s.mx - s.nx * 4, s.mz - s.nz * 4); c.mind = 'idle'; c.order = null;
       run.work += dt; run.fxT -= dt;
       const k = Math.min(1, run.work / 8);
@@ -332,7 +336,7 @@ const DEF: Record<RogueKind, RogueDef> = {
       }
       if (run.work < 8) return;
       run.phase = 'done';
-      R.webDone(room, run.at);
+      R.webDone(room, run.at); R.tally(run, 'door webbed');
       toast(`<b>${run.rt.b.name}</b> webbed the <b>${room.label()}</b>'s door shut: the beasts inside cannot get out to work until the drone cuts it.`, 'warn', 5200);
     },
     end() { /* the web stays until the drone cuts it */ },
@@ -354,7 +358,7 @@ const DEF: Record<RogueKind, RogueDef> = {
       if (run.phase === 'walk' || run.phase === 'ram') {
         if (!room || !s) { run.phase = 'wander'; return; }
         const px = s.mx - s.nx * (c.radius + 0.9), pz = s.mz - s.nz * (c.radius + 0.9);
-        if (run.phase === 'walk') { if (R.ranch.run(c, px, pz, 0.4)) { run.phase = 'ram'; run.work = 0; run.hitT = 0.4; } return; }
+        if (run.phase === 'walk') { if (R.arrive(run, c, px, pz, 0.4, dt)) { run.phase = 'ram'; run.work = 0; run.hitT = 0.4; } return; }
         // a ram: back off, then throw its weight at the wall
         R.ranch.face(c, s.mx + s.nx, s.mz + s.nz); c.order = null; c.mind = 'idle';
         run.hitT -= dt; run.work += dt;
@@ -369,7 +373,7 @@ const DEF: Record<RogueKind, RogueDef> = {
           if (broke || run.work > 7 || !room.shell.plan.segs[run.at] || room.shell.broken.has(run.at)) {
             if (!broke && P && !room.shell.broken.has(run.at)) P.shells.breakSeg(room, run.at, { x: c.x, y: c.y + 0.6, z: c.z });
             toast(`<b>${run.rt.b.name}</b> burst a wall of the <b>${room.label()}</b> and wanders out.`, 'warn', 4600);
-            R.ranch.emit('beast-burst', { id: run.rt.b.id, room: room.id, seg: run.at });
+            R.ranch.emit('beast-burst', { id: run.rt.b.id, room: room.id, seg: run.at }); R.tally(run, 'wall burst');
             run.phase = 'wander'; run.fxT = 0;
             R.ranch.run(c, s.mx + s.nx * 6, s.mz + s.nz * 6, 1);
           }
@@ -418,7 +422,7 @@ const DEF: Record<RogueKind, RogueDef> = {
         generic('EATS THE CRATES').tick(R, run, dt); return;
       }
       const b = k.b as unknown as { x: number; z: number; y?: number };
-      if (run.phase === 'walk') { if (R.ranch.run(c, b.x, b.z, 0.6 + c.radius * 0.4)) { run.phase = 'eat'; run.fxT = 0.5; } return; }
+      if (run.phase === 'walk') { if (R.arrive(run, c, b.x, b.z, 0.6 + c.radius * 0.4, dt)) { run.phase = 'eat'; run.fxT = 0.5; run.walkT = 0; } return; }
       R.ranch.face(c, b.x, b.z); c.mind = 'idle'; c.order = null;
       run.fxT -= dt;
       if (run.fxT > 0) return;
@@ -432,7 +436,7 @@ const DEF: Record<RogueKind, RogueDef> = {
       const y = (b.y ?? R.ranch.g.world.surfaceY(b.x, b.z)) + 0.7;
       R.chips('metal', b.x, y, b.z, 6, c.x - b.x, c.z - b.z, 2.5);
       try { floatText(R.ranch.g, b.x, y + 0.5, b.z, `-${ate} ${(ITEMS[plate]?.name ?? plate).toUpperCase()}`, 'warn', { life: 2 }); } catch { /* none */ }
-      run.work += ate; run.hitT = run.t + 4;
+      run.work += ate; run.hitT = run.t + 4; R.tally(run, 'plates eaten', ate);
     },
     end(R, run) {
       // what is still in the gizzard comes out
@@ -522,6 +526,8 @@ const DEF: Record<RogueKind, RogueDef> = {
   },
 };
 const defOf = (k: RogueKind | 'generic'): RogueDef => (k === 'generic' ? generic('ROGUE') : DEF[k] ?? generic('ROGUE'));
+/** the episode's name on the card ("STAMPEDE") */
+export const rogueLabel = (k: RogueKind | 'generic') => defOf(k).label;
 
 export class RogueRuns {
   readonly runs = new Map<number, RogueRun>();
@@ -534,7 +540,7 @@ export class RogueRuns {
   start(rt: Rt, dur: number) {
     const c = rt.c; if (!c) return;
     const kind = this.kindOf(rt), room = this.ranch.roomOf(rt) ?? this.ranch.roomAt(c.x, c.z);
-    const run: RogueRun = { rt, kind, t: 0, dur, room: room?.id ?? null, target: 0, hitT: 0.6, fxT: 0, phase: '', at: 0, work: 0, done: false, abT: 0, hit: new Map() };
+    const run: RogueRun = { rt, kind, t: 0, dur, room: room?.id ?? null, target: 0, hitT: 0.6, fxT: 0, phase: '', at: 0, work: 0, done: false, abT: 0, hit: new Map(), acts: {} };
     this.runs.set(rt.b.id, run);
     this.ranch.setAct(rt, 'rogue');
     rt.op = null; rt.sampler = null;
@@ -555,7 +561,7 @@ export class RogueRuns {
     this.ranch.setAct(rt, 'idle');
     if (rt.c) { rt.c.order = null; rt.c.mind = 'idle'; rt.c.shrink = 1; this.ranch.pop(rt.c, 'SPENT', 'info'); this.ranch.emote(rt.c, 6, 4); }
     this.ranch.note(`${rt.b.name} is spent`);
-    this.ranch.emit('beast-rogue-end', { id: rt.b.id, kind: run.kind, stress: rt.b.stress.v });
+    this.ranch.emit('beast-rogue-end', { id: rt.b.id, kind: run.kind, stress: rt.b.stress.v, immune: rt.b.stress.immuneUntil - this.ranch.now, acts: run.acts, t: run.t });
   }
   update(dt: number) {
     for (const run of [...this.runs.values()]) {
@@ -593,7 +599,23 @@ export class RogueRuns {
   /** how loud a sound at the beast is where the camera looks */
   vol(c: Creature) { try { return this.ranch.g.audible(c.x, c.z); } catch { return 0.6; } }
   /** fire a weird ability now (free: the episode's own moment), at a creature or straight ahead */
-  ab(c: Creature, id: string, target: Creature | null): boolean { const A = faunaOf(this.ranch.g)?.abilities; if (!A) return false; try { return A.use(c, id, target, { free: true, trigger: 'manual' }); } catch (e) { console.error('rogue ability', id, e); return false; } }
+  ab(c: Creature, id: string, target: Creature | null): boolean {
+    const A = faunaOf(this.ranch.g)?.abilities; if (!A) return false;
+    let ok = false;
+    try { ok = A.use(c, id, target, { free: true, trigger: 'manual' }); } catch (e) { console.error('rogue ability', id, e); return false; }
+    const run = ok ? this.runs.get(this.ranch.of(c)?.b.id ?? -1) : null; if (run) this.tally(run, id);
+    return ok;
+  }
+  /** walking to its work: there, or near enough after 10 s (a bed or a machine in the way), or 20 s gone (the
+   *  seconds on run.walkT) */
+  arrive(run: RogueRun, c: Creature, x: number, z: number, tol: number, dt: number): boolean {
+    run.walkT = (run.walkT ?? 0) + dt;
+    const ok = this.ranch.run(c, x, z, tol) || (run.walkT > 10 && Math.hypot(c.x - x, c.z - z) < tol + 3) || run.walkT > 20;
+    if (ok) run.walkT = 0;
+    return ok;
+  }
+  /** count what a run did */
+  tally(run: RogueRun, k: string, n = 1) { run.acts[k] = (run.acts[k] ?? 0) + n; }
   /** the rogue's red pulse on its body (a frenzied hunter's); `hard`: the berserker's */
   red(c: Creature, hard = false) {
     const t = this.ranch.now * (hard ? 7 : 5) + c.id;
@@ -623,6 +645,7 @@ export class RogueRuns {
   blow(run: RogueRun, v: Creature, dmg: number, o: { knock: number; up: number; bite?: boolean }) {
     const c = run.rt.c!, g = this.ranch.g, dx = v.x - c.x, dz = v.z - c.z, d = Math.hypot(dx, dz) || 1;
     const dir = new THREE.Vector3(dx / d, 0.25, dz / d);
+    this.tally(run, o.bite ? 'bites' : 'blows');
     const vr = this.ranch.of(v);
     g.world.damage(v, dmg * 0.8, null);
     if (vr) {
@@ -722,7 +745,7 @@ export class RogueRuns {
     sfx('thunk', 0.8, this.vol(c)); sfx('clank', 1, this.vol(c) * 0.8);
     try { floatText(this.ranch.g, b.x, y + 1.2, b.z, n ? `KNOCKED OVER: ${n} SPILLED` : 'KNOCKED OVER', 'warn', { life: 2.6 }); } catch { /* none */ }
     c.vx *= 0.4; c.vz *= 0.4; c.stunT = Math.max(c.stunT, 0.3);
-    this.ranch.emit('beast-spilled', { id: run.rt.b.id, crate: b.id, n });
+    this.ranch.emit('beast-spilled', { id: run.rt.b.id, crate: b.id, n }); this.tally(run, 'crates knocked over');
   }
   // ---- walls and doors
   /** the standing plain wall metre of its room (or the room it stands in) nearest it */
@@ -806,7 +829,7 @@ export class RogueRuns {
     run.rt.prod = 0; run.rt.shear = null;
     this.ranch.pop(c, 'ITS FLEECE BURSTS', 'warn');
     this.ab(c, 'tail_drop', this.nearest(c, 8));
-    this.ranch.emit('beast-fleece-burst', { id: run.rt.b.id });
+    this.ranch.emit('beast-fleece-burst', { id: run.rt.b.id }); this.tally(run, 'fleece burst');
   }
   /** the factory's speed multiplier for a machine (0.5 in a fouled room) */
   slow(b: FBuilding): number {

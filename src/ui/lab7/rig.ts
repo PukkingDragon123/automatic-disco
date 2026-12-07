@@ -33,7 +33,7 @@ import { genesFor, geneLabel, TRAP_MAX_LEN, type FieldTarget } from '../../beast
 import { panel, pkey, slot as kslot, meter, bindTip, type Panel, type PKey, type TipContent } from '../kit/panel';
 import { uiSfx } from '../kit/sound';
 import { onFrame } from '../kit/juice';
-import { beastCard, cardCSS, portrait, ico, chip, t16, house, JOB_ICON } from './cards';
+import { beastCard, cardCSS, portrait, ico, chip, t16, house, fitWords, JOB_ICON } from './cards';
 
 const CSS = `
 .rg-scr { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(290px, 312px) minmax(0, 1fr) minmax(290px, 312px); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 10px 14px 12px; background: radial-gradient(ellipse at 50% 35%, rgba(26,38,40,.94), rgba(6,8,9,.97)); }
@@ -60,12 +60,15 @@ const CSS = `
 .rg-bar { position: relative; overflow: hidden; border-right: 2px solid #08090c; display: flex; align-items: center; padding-left: 4px; background-image: repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 6px, rgba(0,0,0,.18) 6px 8px); }
 .rg-bar:last-child { border-right: 0; }
 .rg-bar::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: rgba(255,255,240,.35); }
-.rg-bar span { font: 11px 'OW Num', monospace; color: #08090c; white-space: nowrap; position: relative; z-index: 1; }
+.rg-bar span { font: 11px 'OW Num', monospace; color: #08090c; white-space: nowrap; position: relative; z-index: 1; min-width: 0; overflow: hidden; }
 .rg-kid { display: flex; align-items: flex-start; gap: 10px; }
 .rg-kv { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .rg-kv .k7-t16 { white-space: normal; line-height: 17px; }
 .rg-jobs { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
-.rg-job { display: grid; grid-template-columns: 22px 100px minmax(0, 1fr) 40px; gap: 6px; align-items: center; cursor: help; }
+.rg-job { display: grid; grid-template-columns: 22px 116px minmax(24px, 1fr) 44px; gap: 6px; align-items: center; cursor: help; }
+.rg-job > .k7-t16 { font-size: 16px; line-height: 18px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.rg-job > .k7-t16:last-child { text-align: right; }
+.rg-when { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .rg-jb { height: 12px; background: #0a0b09; box-shadow: inset 0 0 0 1px #2e3028, 0 0 0 1px #08090c; position: relative; }
 .rg-jb i { position: absolute; left: 1px; top: 1px; bottom: 1px; background: linear-gradient(#ffe7a8, #c89030); }
 .rg-jb i.top { background: linear-gradient(#c8ffb0, #5a9a40); }
@@ -251,7 +254,10 @@ export class SpliceRig {
         const bars = document.createElement('div'); bars.className = 'rg-bars';
         so.out.forEach((e) => {
           const b = document.createElement('div'); b.className = 'rg-bar'; b.style.flex = String(Math.max(0.03, e.p)); b.style.backgroundColor = e.allele.v === 'rump' || e.allele.v === 'arms' ? '#e0b060' : swatch(e.allele.sp);
-          const sp = document.createElement('span'); sp.textContent = e.p >= 0.22 ? `${short(alleleLabel(s, e.allele))} ${Math.round(e.p * 100)}%` : e.p >= 0.1 ? `${Math.round(e.p * 100)}%` : ''; b.append(sp); bars.append(b);
+          // the label the bar has room for: the allele and its share, the share alone, or nothing (the tooltip has all)
+          const sp = document.createElement('span'); b.append(sp); bars.append(b);
+          const pc = `${Math.round(e.p * 100)}%`;
+          fitWords(sp, e.p >= 0.05 ? [`${alleleLabel(s, e.allele)} ${pc}`, `${short(alleleLabel(s, e.allele))} ${pc}`, pc, ''] : [''], b);
         });
         bindTip(bars, () => ({ title: `${SLOT_NAME[s]}: THE LITTER'S ODDS`, desc: so.spliceP ? `A vial is loaded: it lands at ${Math.round(so.spliceP * 100)}%, else the mother passes one of her own.` : 'One allele from each parent, at random; the dominant one shows. 4% mutation per slot.', rows: so.out.map((e) => [alleleLabel(s, e.allele), `${Math.round(e.p * 100)}%`] as [string, string]) }));
         od.append(bars);
@@ -300,7 +306,7 @@ export class SpliceRig {
     const why = canBreed(A, B, R.now);
     if (why) kv.append(t16(`NOT NOW: ${why.toUpperCase()}`));
     kid.append(well, kv); F.append(kid);
-    if (!why) F.append(t16(`BORN IN ${fmt(AGE.gestation * 0.8)} · ADULT AT ${fmt(AGE.grow)}`, 'bz-sub'));
+    if (!why) { const w = document.createElement('div'); w.className = 'rg-when'; w.append(t16(`BORN IN ${fmt(AGE.gestation * 0.8)}`, 'bz-sub'), t16(`ADULT AT ${fmt(AGE.grow)}`, 'bz-sub')); F.append(w); }
     const jobs = document.createElement('div'); jobs.className = 'rg-jobs';
     jobs.append(t16('PREDICTED JOB', 'bz-sub'));
     f.jobs.slice(0, 3).forEach((j, i) => {

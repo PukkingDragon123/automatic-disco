@@ -55,7 +55,7 @@ import { archetypeOf } from './archetypes';
 import { wildGenome } from './genome';
 import { FODDER, SAMPLE, REAGENT, VIAL, itemOr, trapDoor } from './furniture';
 import { glbAnchor } from '../factory/glbMachines';
-import { RogueRuns } from './rogue';
+import { RogueRuns, rogueLabel } from './rogue';
 import { creatureCall } from '../juice/sounds';
 import { penCourtship } from '../life/courtship/pen';
 import { FaunaCatch, faunaVial, geneLabel, type FaunaTag } from './specimens';
@@ -573,7 +573,7 @@ export class Ranch {
         if (!this.rogue.cards) toast(`<b>${b.name}</b> is about to go rogue (${text}) in ${Math.round(e.eta)} s`, 'warn', 4200);
         if (c) { this.emote(c, 7, 5); this.pop(c, 'ABOUT TO GO ROGUE', 'warn'); }
         sfx('qte-tick', 1, 0.7);
-        this.emit('beast-alert', { id: b.id, eta: e.eta, kind: this.rogue.kindOf(rt), text });
+        this.emit('beast-alert', { id: b.id, eta: e.eta, kind: this.rogue.kindOf(rt), text, label: rogueLabel(this.rogue.kindOf(rt)) });
         break;
       }
       case 'rogue': this.release(rt); this.rogue.start(rt, e.dur); break;
