@@ -601,7 +601,7 @@
  "foundry": {
   "name": "foundry",
   "file": "models/v9/foundry.glb",
-  "bytes": 317484,
+  "bytes": 317660,
   "tris": 8100,
   "atlas": 512,
   "density": 32,
@@ -708,7 +708,7 @@
    }
   },
   "screens": {},
-  "notes": "foundry; part0 = ladle (rock x), part1 = blower pulley (spin z), part2 = hoist trolley (slide x); work = beast work spot (ground, faces the machine)"
+  "notes": "foundry; part0 = ladle (rock x), part1 = blower pulley (spin x), part2 = hoist trolley (slide x); work = beast work spot (ground, faces the machine)"
  },
  "implant_fab": {
   "name": "implant_fab",
