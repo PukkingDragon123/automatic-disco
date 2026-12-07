@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { toon } from '../kit/model3d';
 import { renderIcon, type IconOpts } from '../../tools/models/icon';
-import { mPadlock, mPod, mMeal, mBadge, mFlask, mScroll, mMedkit, mFilm } from '../../ship/screen/icons3d';
+import { mPadlock, mPod, mMeal, mBadge, mFlask, mScroll, mMedkit, mFilm } from '../kit3d/icons3d';
 import { mCrate, TOOL_MODELS } from '../kit/models';
 import { moreModel } from './icons3dMore';
 import { iconBitmap, setLegacyIconBuilder } from '../icons8';

@@ -144,7 +144,7 @@ export class ShipVignette extends Vignette {
     this.root.add(this.ship);
     void (async () => {
       try {
-        const [{ buildExterior }, { Bin, Mats }] = await Promise.all([import('../../ship/hub/exterior'), import('../../ship/hub/kit')]);
+        const [{ buildExterior }, { Bin, Mats }] = await Promise.all([import('../../space/base/exterior'), import('../../space/base/kit')]);
         const bin = new Bin(), M = new Mats(bin), ex = buildExterior(bin, M, renderer);
         const box = new THREE.Box3().setFromObject(ex.root), s = box.getSize(new V()), k = 9 / Math.max(s.x, s.y, s.z), c = box.getCenter(new V());
         ex.root.scale.setScalar(k); ex.root.position.set(-c.x * k, -c.y * k, -c.z * k);

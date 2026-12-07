@@ -7,13 +7,13 @@
 // (its job, carry, speed, armour, sight, control, power). FILE pays the parts' bill from the stores and files the
 // fitted worker as a new design. No full 3D room, no text slop.
 import * as THREE from 'three';
-import { shipCSS, div, S, clean } from '../../ship/screen/ui';
-import { partIcon } from '../../ship/screen/icons3d';
+import { shipCSS, div, S, clean } from '../kit3d/ui';
+import { partIcon } from '../kit3d/icons3d';
 import { panel, pkey, slot, meter, section, para, kv, status, bindTip, showTip, hideTip, frame, keyHint, type Panel as KPanel, type PKey, type Slot as KSlot, type Status } from '../kit/panel';
 import { setMxRes, mxRes } from '../kit/machine';
 import { hudIconBitmap } from '../hud7/icons3d';
 import { itemIcon } from '../../factory/items';
-import { KitView, type KView } from '../../ship/screen/kitview';
+import { KitView, type KView } from '../kit3d/kitview';
 import { plate, strip } from '../kit/mat';
 import { Px, P, INK, hex, bevel, rivet, screw, mixHex, glassWell } from '../kit/px';
 import { libColor } from '../kit/libmat';

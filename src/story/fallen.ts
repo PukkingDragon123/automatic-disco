@@ -10,9 +10,9 @@ import type { EventDef, EvCtx } from './events';
 import { spot } from './events';
 import * as E from './effects';
 import { anyG, pick, itemName } from '../research/util';
-import { ROSTER, TEAMMATES, SHIP_NAME } from '../ship/crew/roster';
+import { ROSTER, TEAMMATES, SHIP_NAME } from '../space/crew/roster';
 
-import { buildCrewModel } from '../ship/crew/model';
+import { buildCrewModel } from '../limbo/human/model';
 import { flashlight } from '../ui/cineCast';
 
 const V3 = THREE.Vector3;

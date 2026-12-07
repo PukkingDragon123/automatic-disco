@@ -2,8 +2,8 @@
 // and shoulders into a small target, cut to whole pixels at half resolution, lit from the upper left, with a 1 px ink
 // outline round the silhouette (Limbophobia's rule: every face comes from HumanRig).
 import * as THREE from 'three';
-import { buildCrewModel } from '../ship/crew/model';
-import type { CrewId } from '../ship/crew/roster';
+import { buildCrewModel } from '../limbo/human/model';
+import type { CrewId } from '../space/crew/roster';
 import { registerGuide, GUIDE_ID } from './guide';
 import { portraitHD } from '../ui/title/pview';
 

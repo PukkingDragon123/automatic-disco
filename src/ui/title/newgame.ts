@@ -14,9 +14,9 @@ import { mkey } from './mkit';
 import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { pop } from '../kit/juice';
-import { systemWorlds, type World } from '../../ship/hub/monitor';
-import { ROSTER, CREW_IDS, TEAMMATES, type CrewId } from '../../ship/crew/roster';
-import { crewState } from '../../ship/crew/state';
+import { systemWorlds, type World } from '../../space/base/monitor';
+import { ROSTER, CREW_IDS, TEAMMATES, type CrewId } from '../../space/crew/roster';
+import { crewState } from '../../space/crew/state';
 import { BIOMES } from '../../world/region';
 import { PlanetView, portraitHD, planetGlobe } from './pview';
 

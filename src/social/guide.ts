@@ -6,8 +6,8 @@
 //   new Guide(game) -> { actor, model, camp, x, z, busy, update(dt), hitTest(mx, my), say(text) }
 import * as THREE from 'three';
 import type { Game } from '../game/game';
-import { ROSTER, type CrewDef, type CrewId } from '../ship/crew/roster';
-import { buildCrewModel, type CrewModel } from '../ship/crew/model';
+import { ROSTER, type CrewDef, type CrewId } from '../space/crew/roster';
+import { buildCrewModel, type CrewModel } from '../limbo/human/model';
 import { Actor } from '../ui/cineCast';
 import { buildCamp, type Camp } from './camp';
 import { anyG } from '../research/util';

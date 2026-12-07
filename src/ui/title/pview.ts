@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import type { Planet } from '../../world/planet';
 import { planetHD, bakePlanet, type PlanetHD } from './planetHD';
-import { buildCrewModel } from '../../ship/crew/model';
-import type { CrewId } from '../../ship/crew/roster';
+import { buildCrewModel } from '../../limbo/human/model';
+import type { CrewId } from '../../space/crew/roster';
 import { onFrame } from '../kit/juice';
 
 let uiZoom = 1, lastDpr = 0;

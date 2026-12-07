@@ -5,7 +5,7 @@
 //   top   a flat top other pieces can stand on (its height, m)
 //   weight 0..1  the bounce and the dust when it lands
 import * as THREE from 'three';
-import { placeModel, preload } from '../../ship/hub/models';
+import { placeModel, preload } from '../../models/polyProps';
 import { glowMat } from '../../social/tex';
 import { toon } from '../../ui/kit/model3d';
 import { matMaterial, type MatOpts } from '../../gfx/mat';

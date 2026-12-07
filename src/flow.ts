@@ -20,8 +20,8 @@ import type { Design } from './life/design';
 import { GENE } from './life/genes';
 import { el, panel, ui, Btn, toast } from './ui/kit';
 import { sfx } from './audio/audio';
-import { makeHub } from './ship/hub/flowHub';
-import { setShipHubOpener, setShipLander } from './ship/hub';
+import { makeHub } from './space/base/flowHub';
+import { setShipHubOpener, setShipLander } from './space/base';
 import { setEmpireHost, settledLanding } from './empire/host';
 import { recordSlot } from './ui/title/saves';
 

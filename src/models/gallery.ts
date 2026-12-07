@@ -158,7 +158,7 @@ async function campSet(c: Ctx): Promise<Exhibit[]> {
   try {
     const { registerGuide, GUIDE_ID } = await import('../social/guide');
     registerGuide();
-    const { buildCrewModel } = await import('../ship/crew/model');
+    const { buildCrewModel } = await import('../limbo/human/model');
     const m = buildCrewModel(GUIDE_ID as any, { scale: 1 });
     out.push({ name: 'Teo Barrera', obj: m.rig.root, r: 0.6, h: 1.8, tick: (dt) => { try { m.update(dt, {}); } catch { /* */ } } });
   } catch (e) { out.push(errEx('Teo Barrera', e)); }

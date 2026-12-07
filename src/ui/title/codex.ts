@@ -10,11 +10,11 @@ import { mkey } from './mkit';
 import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { portraitHD, stillHD, PlanetView } from './pview';
-import { ROSTER, CREW_IDS, type CrewId } from '../../ship/crew/roster';
+import { ROSTER, CREW_IDS, type CrewId } from '../../space/crew/roster';
 import { GUIDE_ID, GUIDE_DEF, registerGuide } from '../../social/guide';
-import { Unit07 } from '../../ship/crew/unit07';
-import { Bin, Mats } from '../../ship/hub/kit';
-import { buildExterior } from '../../ship/hub/exterior';
+import { Unit07 } from '../../space/crew/unit07';
+import { Bin, Mats } from '../../space/base/kit';
+import { buildExterior } from '../../space/base/exterior';
 import { desktop } from '../../desktop';
 import CREDITS from '../../../CREDITS.md?raw';
 

@@ -39,7 +39,7 @@ import { Player } from './player';
 import { Details } from './details';
 import { installBiotech } from '../biotech';
 import { installTroops } from '../troops';
-import { installShipScreens } from '../ship/screen';
+import { installShipScreens } from '../space/screen';
 import { installEmpire } from '../empire';
 import { installProgression } from '../research';
 import { attachEco } from '../eco/view';

@@ -16,7 +16,7 @@
 // the jaws open and the finished tool rises and spins with its parts working.
 import * as THREE from 'three';
 import type { Game } from '../../game/game';
-import type { ShipHub } from '../../ship/hub/hub';
+import type { ShipHub } from '../../space/base/hub';
 import { matMaterial } from '../../gfx/mat';
 import { gbuf, F_EMIT } from '../../gfx/gbuf';
 import { toon } from '../kit/model3d';
@@ -249,7 +249,7 @@ export class Bench {
   private async enter() {
     const engine = (this.g.engine ?? (window as unknown as { __engine?: unknown }).__engine) as import('../../app/engine').Engine | undefined;
     if (!engine) throw new Error('no engine');
-    const { ShipHub } = await import('../../ship/hub/hub');
+    const { ShipHub } = await import('../../space/base/hub');
     const was = this.g.paused; this.g.paused = true;
     const hub = this.hub = new ShipHub(engine, { inside: true, fromPlanet: true });
     hub.onDispose(() => { this.g.paused = was; });

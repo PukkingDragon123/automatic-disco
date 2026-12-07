@@ -14,7 +14,7 @@
 import * as THREE from 'three';
 import { gbuf, F_EMIT } from '../../gfx/gbuf';
 import { matMaterial, matTex, type MatOpts } from '../../gfx/mat';
-import { placeModel } from '../../ship/hub/models';
+import { placeModel } from '../../models/polyProps';
 import { PodPhysics, Cloth, Rope, rigidFor, cushionGeo, quiltPanelGeo, boxCol } from './soft';
 import { Breakage, type BreakRefs } from './breakage';
 

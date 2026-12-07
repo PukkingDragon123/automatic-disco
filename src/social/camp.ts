@@ -9,7 +9,7 @@
 // hose to the jerrycan), a salvaged pipe mast on guy wires with the dead dish and a rag, a cracked solar panel cabled
 // to the radio. Every surface from the MATERIAL LIBRARY (hd 2); the hub's lowpix Poly Haven props (CC0) as before.
 import * as THREE from 'three';
-import { placeModel } from '../ship/hub/models';
+import { placeModel } from '../models/polyProps';
 import { mergeStatic } from '../gfx/mergeStatic';
 import { matMaterial } from '../gfx/mat';
 import { gbuf, F_EMIT } from '../gfx/gbuf';

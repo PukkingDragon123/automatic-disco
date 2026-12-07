@@ -16,7 +16,7 @@ import '../limbo/content/textures/materials';
 import '../limbo/content/furniture/b_lab';
 import '../limbo/content/furniture/b_industrial';
 import type { Fx } from '../game/fx';
-import { placeModel } from '../ship/hub/models';
+import { placeModel } from '../models/polyProps';
 import { GN_DECL, gbuf, F_EMIT } from '../gfx/gbuf';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { WorkerProfile } from '../life/cyber/roles';

@@ -6,8 +6,8 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { type Post, resetGrade } from '../../gfx/post';
-import { Bin, Mats } from '../../ship/hub/kit';
-import { buildExterior, type Exterior } from '../../ship/hub/exterior';
+import { Bin, Mats } from '../../space/base/kit';
+import { buildExterior, type Exterior } from '../../space/base/exterior';
 import { makePlanet, type Planet } from '../../world/planet';
 import { planetHD, freeBakes, type PlanetHD } from './planetHD';
 import { spaceHD, type SpaceHD } from './spaceHD';
