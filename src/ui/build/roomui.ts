@@ -25,6 +25,7 @@ import { costSlot } from './catalog';
 import { itemName, fmt } from './info';
 import { bitMeasure } from '../kit/bitfont';
 import { RAMPS as P } from '../../art/palette';
+import { pixelTicks } from './ticks';
 
 const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 const BLUE = P.sapphire.map(hex), WHITE = hex(P.quartz[5]), OKL = '#c7e6ce', BADL = '#da876a', AMB = '#eecc8e', INKC = '#08090c';
@@ -180,6 +181,7 @@ export class RoomUI {
     this.plateM.el.classList.add('bp-smeter');
     B.append(this.plateM.el, kv('Delivered', `${Math.round(del * 100)}%`).el, kv('Score', `${r.score().total} / 100`).el);
     if (c.best) for (const k of c.checks) B.append(kv(k.label, k.ok ? '✓' : k.need && k.need > 1 ? `✗ ${k.have}/${k.need}` : '✗', { color: k.ok ? OKL : '#ff9a7a' }).el);
+    pixelTicks(B);
     P.lamp(0, kind === 'ok'); P.lamp(1, kind !== 'ok'); P.lamp(2, false);
   }
   /** the checklist tooltip over a room (nothing in hand, nothing else under the pointer) */
@@ -192,7 +194,7 @@ export class RoomUI {
       if (room && (this.f.render.hover || room === this.plateFor)) room = null;
     }
     this.T.hover = room;
-    if (room) { showTip(checklistTip(room), { x: g.input.mx + 22, y: g.input.my + 18 }); this.tipOn = true; }
+    if (room) { showTip(checklistTip(room), { x: g.input.mx + 22, y: g.input.my + 18 }); pixelTicks(document.querySelector('.kp-tip')); this.tipOn = true; }
     else if (this.tipOn) { hideTip(); this.tipOn = false; }
   }
 
