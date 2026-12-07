@@ -11,6 +11,12 @@
 //   __robot.mine()         order the claw onto the seam/rock/tree in reach (with &mine the pod lands beside a seam)
 //   __robot.look(x, z, d, yawDeg)  frame the camera
 //   __robot.clean()        screenshot hygiene: drop the float slips left over from synchronous stepping, hide subtitles
+//   __robot.cutWood(n)     the claw cuts the tree in reach until the stores hold n Log Wood (returns the seconds)
+//   __robot.crate()        a Wooden Crate in the arms' reach, paid with the wood the claw cut (8 carbon-class items:
+//                          the BUILD menu is PATH-gated in R2, so the route places it with the real cost taken here)
+//   __robot.droneMine()    the nearest soft ore seam past the arms' reach: the carrier drone works it with its grab
+//   __robot.crateHas()     what the crate in reach holds
+//   __robot.flat()         the carrier's battery runs flat out there: it limps home at 0.5 m/s with its load
 // Params: &seed=11 &biome=meadow; &mine lands the pod next to a soft seam (found on a scratch copy of the region) so
 // the claw can hand-mine it.
 import type { Engine } from '../app/engine';
@@ -20,6 +26,8 @@ import type { Colony } from '../colony/colony';
 import { ITEMS } from '../factory/items';
 import { WRECK_YIELD } from '../models/debris';
 import { floatLayer } from '../ui/floatText';
+import { KIND_INFO } from '../inv/kinds';
+import type { Storage } from '../inv/storage';
 
 type Stock = { total: number; items: Record<string, number> };
 const stockOf = (g: Game): Stock => {
@@ -86,6 +94,67 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       if (!document.getElementById('robot-qa-css')) { const st = document.createElement('style'); st.id = 'robot-qa-css'; st.textContent = '.sub7{display:none!important}'; document.head.append(st); }
       return true;
     },
+    cutWood: (n = 8) => {
+      const arm = c.arms.find((a) => a.kind === 'manipulator'); if (!arm) return -1;
+      const pod = c.pod; let spot: [number, number] | null = null;
+      for (let r = 3.2; r <= arm.reach - 0.2 && !spot; r += 0.4) for (let a = 0; a < 64; a++) {
+        const x = pod.x + Math.sin((a / 64) * Math.PI * 2) * r, z = pod.z + Math.cos((a / 64) * Math.PI * 2) * r;
+        if (!arm.inReach(x, z)) continue;
+        const s = c.salvage.sourceAt(x, z); if (typeof s !== 'string' && s.k === 'tree') { spot = [x, z]; break; }
+      }
+      if (!spot) return -1;
+      const wood = () => c.stock.count('wood');
+      let t = 0;
+      while (wood() < n && t < 120) {
+        if (!arm.job) { const why = c.salvage.mineAt(arm, spot[0], spot[1]); if (why) { console.log('ROBOT CUT WOOD stopped: ' + why); break; } }
+        step(0.5); t += 0.5;
+      }
+      c.salvage.cancel(arm); step(1);
+      console.log(`ROBOT CUT WOOD ${wood()} log wood in ${t.toFixed(1)} s`);
+      return t;
+    },
+    crate: () => {
+      const cost = KIND_INFO.crate.cost as Record<string, number>;
+      if (c.stock.lack(cost)) return 'crate: ' + c.stock.lack(cost);
+      const pod = c.pod, w = c.salvage.wreck, f = g.factory;
+      // the free spot in the arms' reach nearest the hatch, clear of the wreck pieces
+      const door = pod.door, spots: [number, number][] = [];
+      for (let r = 6.5; r <= 10; r += 0.5) for (let i = 0; i < 48; i++) {
+        const a = (i / 48) * Math.PI * 2, x = pod.x + Math.sin(a) * r, z = pod.z + Math.cos(a) * r;
+        if (w && w.pieces.some((p) => !p.taken && Math.hypot(p.x - x, p.z - z) < 2.2)) continue;
+        const cx = Math.floor(x - 1), cz = Math.floor(z - 0.5);
+        if (!f.why('crate', cx, cz, 0, true)) spots.push([cx, cz]);
+      }
+      spots.sort((p, q) => Math.hypot(p[0] + 1 - door.x, p[1] + 0.5 - door.z) - Math.hypot(q[0] + 1 - door.x, q[1] + 0.5 - door.z));
+      for (const [cx, cz] of spots.slice(0, 1)) {
+        if (!c.stock.pay(cost)) return 'crate: could not pay';
+        const b = f.place('crate', cx, cz, 0, true);
+        if (!b) return 'crate: place failed';
+        const ct = (g as unknown as { storage?: Storage }).storage?.containerOf(b);
+        console.log(`ROBOT CRATE ${ct?.label ?? '?'} at ${b.x.toFixed(1)},${b.z.toFixed(1)} (${Math.hypot(b.x - pod.x, b.z - pod.z).toFixed(1)} m from the pod) paid ${JSON.stringify(cost)}; stores now ${JSON.stringify(stockOf(g).items)}`);
+        return ct?.label ?? 'crate';
+      }
+      return 'crate: no room in reach';
+    },
+    crateHas: () => {
+      const st = (g as unknown as { storage?: Storage }).storage; if (!st) return null;
+      const o: Record<string, Record<string, number>> = {};
+      for (const ct of st.containers) { const m: Record<string, number> = {}; for (const e of ct.contents()) m[e.item] = (m[e.item] ?? 0) + e.n; o[ct.label] = m; }
+      const hold: Record<string, number> = {}; for (const e of st.hold.contents()) hold[e.item] = (hold[e.item] ?? 0) + e.n; o['POD HOLD'] = hold;
+      return o;
+    },
+    droneMine: () => {
+      const R = g.region, pod = c.pod, arm = c.arms.find((a) => a.kind === 'manipulator');
+      const seams = R.deposits.map((d, i) => ({ d, i })).filter(({ d }) => d.amount > 0 && !d.hidden && (d.tier ?? 0) === 0 && d.item === 'ore')
+        .map(({ d }) => { const dd = Math.hypot(d.x - pod.x, d.z - pod.z), k = Math.max(0, dd - d.r * 0.5) / (dd || 1); return { d, x: pod.x + (d.x - pod.x) * k, z: pod.z + (d.z - pod.z) * k }; })
+        .filter((s) => !arm?.inReach(s.x, s.z) && c.signalAt(s.x, s.z) >= 0.99)
+        .sort((a, b) => Math.hypot(a.x - pod.x, a.z - pod.z) - Math.hypot(b.x - pod.x, b.z - pod.z));
+      const s = seams[0]; if (!s) return 'no soft ore seam in signal range';
+      const why = c.salvage.mineFar(s.x, s.z);
+      console.log(`ROBOT DRONE MINE ${s.d.item} seam at ${s.d.x.toFixed(0)},${s.d.z.toFixed(0)} (${Math.hypot(s.x - pod.x, s.z - pod.z).toFixed(1)} m out, arm reach ${arm?.reach.toFixed(1)}): ${why || 'ordered'}`);
+      return why || { x: s.x, z: s.z, amount: s.d.amount };
+    },
+    flat: () => { const d = c.drones.find((q) => q.kind === 'carrier'); if (!d) return 'no carrier'; d.battery = 0.01; return d.name; },
     look: (x: number, z: number, d = 14, yawDeg?: number) => { g.cam.lookAt(x, z, true); g.cam.dist = g.cam.distGoal = d; if (yawDeg !== undefined) g.cam.yaw = g.cam.yawGoal = (yawDeg * Math.PI) / 180; return [x, z]; },
   };
   (window as unknown as { __robot: typeof R }).__robot = R;

@@ -10,6 +10,11 @@
 //   THE CARRIER DRONE fetches what no arm reaches: it flies out, lowers its winch, cuts the piece free (DISMANTLE_S),
 //     flies it home on the hook and drops it into the hold. Steered by hand, its WINCH HOOK tool does the same.
 //   THE QUEUE: `all()` (SALVAGE WRECK) queues every piece left; free arms take what they reach, the carrier the rest.
+//   PAST THE ARMS' REACH the carrier's winch grab hand-mines too (`droneMineAt`, right-click a seam, rock or tree out of
+//     reach): it hovers over the spot, breaks off 1 lump per 2 s until the grab holds DRONE_LOAD, flies the lumps home,
+//     and goes back until the source runs out (charging on the pad between runs when its battery is low).
+//   WHERE THINGS GO: into a container in the arms' reach that takes them (a crate stood by the pod), else the hold.
+//     The claw's lumps and the drone's grab fly straight into that crate; stripped pieces swing into the hold.
 // Nothing here makes anything from nothing: every item comes off a piece, a seam, a rock or a tree that is there.
 import * as THREE from 'three';
 import type { Colony } from './colony';
@@ -19,6 +24,8 @@ import { DISMANTLE_S, wreckIn, type Wreck, type WreckPiece } from '../models/deb
 import { ITEMS } from '../factory/items';
 import { ORES } from '../world/geo/ores';
 import type { RockPiece } from '../world/region';
+import type { Container } from '../inv/container';
+import { ARM_REACH, type Storage } from '../inv/storage';
 import { unitOf } from '../world/resources3d/piles';
 import { meshesOf } from '../world/resources3d/mats';
 import { gbuf } from '../gfx/gbuf';
@@ -29,6 +36,8 @@ import { clamp } from '../core/rand';
 
 /** seconds of claw work per ore, stone or log (V9: hand-mines 1 ore per 2 s) */
 export const HAND_MINE_S = 2;
+/** lumps the carrier's winch grab holds before it flies them home */
+export const DRONE_LOAD = 10;
 export type ArmJob = { k: 'salvage'; piece: WreckPiece } | { k: 'mine'; x: number; z: number };
 export type ClawSource =
   | { k: 'piece'; p: WreckPiece; name: string }
@@ -69,7 +78,9 @@ class GroundRing {
   dispose() { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); (this.mesh.material as THREE.Material).dispose(); }
 }
 interface Mark { base: GroundRing; prog: GroundRing; used: boolean }
-interface Flight { obj: THREE.Object3D; from: THREE.Vector3; t: number; dur: number; spin: number; done: () => void }
+interface Flight { obj: THREE.Object3D; from: THREE.Vector3; t: number; dur: number; spin: number; done: () => void; to?: THREE.Vector3 }
+/** where a delivery goes: a container in the arms' reach (null: the pod's hold) and the point things fly to */
+interface Dest { c: Container | null; at: THREE.Vector3 }
 
 export class Salvage {
   /** pieces waiting for a free arm or the carrier */
@@ -183,6 +194,30 @@ export class Salvage {
     this.c.alert(`${a.name}: working the ${s.name.toLowerCase()}`, 'info');
     return '';
   }
+  /** the carrier works the spot (x, z) with its winch grab, run after run, until the source runs out. '' or why not */
+  droneMineAt(d: Drone, x: number, z: number): string {
+    if (d.kind !== 'carrier') return `${d.name} has no winch grab`;
+    if (d.hp <= 0 || this.c.fitOf(d) < 1) return `${d.name} is not ready`;
+    if (this.c.signalAt(x, z) < 0.5) return 'Out of signal range: build a relay mast';
+    const s = this.sourceAt(x, z);
+    if (typeof s === 'string') return s;
+    if (s.k === 'piece') return this.order(s.p, d);
+    if (d.order?.k === 'salvage') this.cancel(d);
+    d.resume = { x, z }; d.mineAcc = 0;
+    // a grab still holding something else goes home with it first; a weak battery charges first
+    if (d.load && d.load.item !== s.item) d.order = { k: 'return' };
+    else if (d.battery < d.def.battery * 0.35) { d.order = d.docked ? null : { k: 'return' }; this.c.alert(`${d.name}: charging first, then the ${s.name.toLowerCase()}`, 'info', undefined, 'dmine-' + d.id); return ''; }
+    else { d.order = { k: 'mine', x, z }; d.docked = false; }
+    this.c.alert(`${d.name}: working the ${s.name.toLowerCase()}`, 'info', undefined, 'dmine-' + d.id);
+    return '';
+  }
+  /** a seam, rock or tree past every arm's reach: the selected carrier, else the first free one. '' or why not */
+  mineFar(x: number, z: number, by?: Drone | null): string {
+    const d = by ?? this.c.drones.filter((q) => q.kind === 'carrier' && q.hp > 0 && !q.steering && !q.cargo && q.order?.k !== 'salvage')
+      .sort((a, b) => (a.resume ? 1 : 0) - (b.resume ? 1 : 0) || b.battery - a.battery)[0];
+    if (!d) return this.c.drones.some((q) => q.kind === 'carrier') ? 'THE CARRIER DRONE IS BUSY' : 'OUT OF THE ARMS\' REACH AND NO CARRIER DRONE';
+    return this.droneMineAt(d, x, z);
+  }
   private armJob(a: Arm, j: ArmJob | null) {
     const old = a.job; if (old?.k === 'salvage' && old.piece.by === a && !old.piece.held) old.piece.by = null;
     a.job = j; a.clawAcc = 0; this.reachT.delete(a);
@@ -201,6 +236,8 @@ export class Salvage {
   cancel(u: Arm | Drone) {
     if ('hpt' in u) { this.armJob(u as Arm, null); return; }
     const d = u as Drone; if (d.order?.k === 'salvage') { d.order.piece.by = null; d.order = { k: 'return' }; }
+    if (d.order?.k === 'mine') { d.order = { k: 'return' }; d.working = false; }
+    d.resume = null; d.mineAcc = 0;
     if (d.winch) { d.winch.by = null; d.winch = null; }
   }
   /** an arm's claw can take piece p (in its sector and not one the boom already failed to get to) */
@@ -272,24 +309,115 @@ export class Salvage {
     if (s.k !== 'tree' && Math.random() < dt * 5) a.sparks(2);
     if (a.clawAcc < HAND_MINE_S) return;
     a.clawAcc -= HAND_MINE_S;
-    const R = g.region;
+    this.breakOff(s, gy);
+    floatText(g, tip.x, gy + 1.3, tip.z, `+1 ${itemName(s.item).toUpperCase()}`, 'good' as never, { life: 1.4 });
+    this.chunkTo(s.item, tip, a.name);
+    g.emit('hand-mined', { item: s.item, source: s.k, x: tip.x, z: tip.z, by: a.name });
+  }
+  /** one lump comes off the source: the seam depletes, the rock loses a chip, the tree thins */
+  private breakOff(s: Exclude<ClawSource, { k: 'piece' }>, gy: number) {
+    const g = this.c.g, R = g.region;
     if (s.k === 'seam') { const d = R.deposits[s.i]; d.amount = Math.max(0, d.amount - 1); }
     else if (s.k === 'rock') this.rockChips.set(s.rock, (this.rockChips.get(s.rock) ?? 0) + 1);
     else { const F = g.world.flora; F.eat(s.i, 0.3); g.fx.burst(F.x[s.i], gy + 0.8, F.z[s.i], 5, 0x6a8a3a, { speed: 1, up: 1.4, size: 2, life: 0.5, grav: 5 }); }
     sfx('crack', 1.1, 0.35);
-    floatText(g, tip.x, gy + 1.3, tip.z, `+1 ${itemName(s.item).toUpperCase()}`, 'good' as never, { life: 1.4 });
-    this.chunkToHold(s.item, tip, a.name);
-    g.emit('hand-mined', { item: s.item, source: s.k, x: tip.x, z: tip.z, by: a.name });
+  }
+
+  // ------------------------------------------------------------------ the carrier's winch grab
+  /** the carrier hovers over its spot with the grab down (drones.ts calls this each sim step there); true when it
+   *  should fly home: the grab is full, the source is gone, or the battery is low */
+  droneMine(d: Drone, o: { x: number; z: number }, dt: number): boolean {
+    const g = this.c.g, s = this.sourceAt(o.x, o.z);
+    if (typeof s === 'string' || s.k === 'piece') {
+      d.resume = null; d.mineAcc = 0;
+      this.c.alert(`${d.name}: ${typeof s === 'string' ? s.toLowerCase() : 'a wreck piece lies on it'}${d.load ? ', bringing the grab home' : ''}`, 'info', undefined, 'dmine-' + d.id);
+      return true;
+    }
+    if (d.load && d.load.item !== s.item) { d.resume = { x: o.x, z: o.z }; return true; }
+    if (d.battery < d.def.battery * 0.22) {
+      d.resume = { x: o.x, z: o.z };
+      this.c.alert(`${d.name}: battery low, ${d.load ? 'bringing the grab home and ' : ''}charging`, 'info', undefined, 'dmine-' + d.id);
+      return true;
+    }
+    const tip = d.tip(_v), gy = this.gy(tip.x, tip.z);
+    if (Math.random() < dt * 8) vfx2d.play('dust', tip.x, gy + 0.1, tip.z, { scale: 0.5, ramp: (s.k === 'seam' ? 'rust' : 'soil') as never });
+    if (Math.random() < dt * 3) sfx(s.k === 'tree' ? 'crack' : 'hit', s.k === 'tree' ? 0.9 : 1.6, 0.12);
+    if (s.k !== 'tree' && Math.random() < dt * 6) vfx2d.play('spark', tip.x, gy + 0.15, tip.z, { scale: 0.2, ramp: 'glowAmber' as never, emit: 2, speed: 2, vel: [0, 1, 0], grav: 7 });
+    d.mineAcc += dt;
+    if (d.mineAcc < HAND_MINE_S) return false;
+    d.mineAcc -= HAND_MINE_S;
+    this.breakOff(s, gy);
+    d.load = { item: s.item, n: (d.load?.n ?? 0) + 1 };
+    this.loadModel(d);
+    floatText(g, tip.x, gy + 1.3, tip.z, `+1 ${itemName(s.item).toUpperCase()} · ${d.load.n}/${DRONE_LOAD}`, 'good' as never, { life: 1.4 });
+    g.emit('hand-mined', { item: s.item, source: s.k, x: tip.x, z: tip.z, by: d.name });
+    if (d.load.n < DRONE_LOAD) return false;
+    d.resume = { x: o.x, z: o.z };
+    return true;
+  }
+  /** the lumps in the grab, as models hanging under the hook */
+  private loadModel(d: Drone) {
+    d.loadObj?.removeFromParent(); d.loadObj = null;
+    const L = d.load; if (!L) return;
+    const grp = new THREE.Group(), proto = this.proto(L.item), k = Math.min(L.n, 7);
+    for (let i = 0; i < k; i++) {
+      const o = proto.clone(), a = i * 2.39996, r = i ? 0.1 + (i % 3) * 0.035 : 0;
+      o.position.set(Math.cos(a) * r, -0.04 * Math.floor(i / 3) - (i ? 0.03 : 0), Math.sin(a) * r);
+      o.rotation.set(i * 0.7, a, i * 0.4);
+      grp.add(o);
+    }
+    this.c.g.world.scene.add(grp); d.loadObj = grp;
+  }
+  /** where a carrier with lumps in its grab flies to drop them: over the crate they go into, else the hatch */
+  dropAt(d: Drone): THREE.Vector3 { return d.load ? this.dest(d.load.item).at : this.holdAt(); }
+  /** the carrier is over its drop point: the lumps go into the crate (or the hold); it goes back if there is more */
+  unloadLoad(d: Drone) {
+    const L = d.load; if (!L) return;
+    const dst = this.dest(L.item), obj = d.loadObj;
+    d.load = null; d.loadObj = null; d.mineAcc = 0;
+    const done = () => { obj?.removeFromParent(); this.deliverTo(dst.c, { [L.item]: L.n }, d.name); };
+    if (obj) this.flights.push({ obj, from: obj.position.clone(), to: dst.at.clone(), t: 0, dur: 0.45, spin: 0.8, done });
+    else done();
+    sfx('hit', 0.8, 0.45);
+    floatText(this.c.g, dst.at.x, dst.at.y + 1.2, dst.at.z, `+${L.n} ${itemName(L.item).toUpperCase()} · ${dst.c ? dst.c.label.toUpperCase() : 'HOLD'}`, 'good' as never, { life: 2 });
+    // more where that came from: straight back while the battery holds, else charge on the pad first (update())
+    const r = d.resume;
+    if (r && !d.limping && d.battery >= d.def.battery * 0.5) { const s = this.sourceAt(r.x, r.z); if (typeof s !== 'string' && s.k !== 'piece') d.order = { k: 'mine', x: r.x, z: r.z }; else d.resume = null; }
+  }
+
+  // ------------------------------------------------------------------ deliveries
+  private proto(item: string) {
+    let proto = this.chunks.get(item);
+    if (!proto) { try { proto = meshesOf(unitOf(item, 0, 0).M.build(), undefined, false); } catch { proto = new THREE.Group(); } this.chunks.set(item, proto); }
+    return proto;
+  }
+  private get storage(): Storage | null { return (this.c.g as unknown as { storage?: Storage }).storage ?? null; }
+  /** a container in the arms' reach of the pod that takes the item (a crate), else the hold */
+  dest(item: string): Dest {
+    const st = this.storage, pod = this.c.pod;
+    const ct = st && ITEMS[item] ? st.find(item as never, { x: pod.x, z: pod.z, reach: ARM_REACH }) : null;
+    const b = ct?.b as unknown as { x: number; z: number; y?: number; def?: { h?: number } } | undefined;
+    if (ct && b) return { c: ct, at: new THREE.Vector3(b.x, (b.y ?? this.gy(b.x, b.z)) + Math.max(0.5, b.def?.h ?? 0.8) + 0.15, b.z) };
+    return { c: null, at: this.holdAt() };
+  }
+  /** items into a container (what does not fit there goes to the stores' usual routing, then waits for room) */
+  private deliverTo(ct: Container | null, y: Readonly<Record<string, number>>, by: string) {
+    const st = this.storage, c = this.c, pod = c.pod;
+    for (const [id, n] of Object.entries(y)) {
+      let got = ct && st ? st.insert(ct, id as never, n) : 0;
+      if (got < n) got += c.stock.put(id, n - got, pod.x, pod.z);
+      if (got < n) this.pending[id] = (this.pending[id] ?? 0) + n - got;
+    }
+    if (Object.keys(this.pending).length) c.alert('THE HOLD IS FULL: place a crate in the arms\' reach', 'warn', undefined, 'hold-full');
+    if (ct) c.g.emit('stored-by-hand', { container: ct.label, items: y, by });
   }
 
   // ------------------------------------------------------------------ into the hold
   private holdAt(out = new THREE.Vector3()) { const pod = this.c.pod; return pod.toWorld(pod.model.door.clone(), out); }
-  /** a lump of the item flies from the claw into the hold, then counts in the stores */
-  private chunkToHold(item: string, from: THREE.Vector3, by: string) {
-    let proto = this.chunks.get(item);
-    if (!proto) { try { proto = meshesOf(unitOf(item, 0, 0).M.build(), undefined, false); } catch { proto = new THREE.Group(); } this.chunks.set(item, proto); }
-    const o = proto.clone(); o.position.copy(from); this.c.g.world.scene.add(o);
-    this.flights.push({ obj: o, from: from.clone(), t: 0, dur: 0.7, spin: 6, done: () => { o.removeFromParent(); this.deliver({ [item]: 1 }, by, false); } });
+  /** a lump of the item flies from the claw into the crate in reach (or the hold), then counts in the stores */
+  private chunkTo(item: string, from: THREE.Vector3, by: string) {
+    const o = this.proto(item).clone(), dst = this.dest(item); o.position.copy(from); this.c.g.world.scene.add(o);
+    this.flights.push({ obj: o, from: from.clone(), to: dst.at, t: 0, dur: 0.7, spin: 6, done: () => { o.removeFromParent(); this.deliverTo(dst.c, { [item]: 1 }, by); } });
   }
   /** a stripped piece swings into the hold; its yield lands in the stores when it gets there */
   private toHold(p: WreckPiece, by: string) {
@@ -353,6 +481,15 @@ export class Salvage {
       d.working = true;
       if (simDt > 0 && this.winch(d, p, simDt)) { d.winch = null; d.working = false; }
     }
+    // carriers on a mining run: back to the spot once charged on the pad
+    for (const d of c.drones) {
+      const r = d.resume; if (!r || d.steering) continue;
+      if (d.docked && !d.order && d.battery >= d.def.battery * 0.95) {
+        const s = this.sourceAt(r.x, r.z);
+        if (typeof s === 'string' || s.k === 'piece') d.resume = null;
+        else { d.order = { k: 'mine', x: r.x, z: r.z }; d.docked = false; }
+      } else if (!d.order && !d.docked && !d.load) d.order = { k: 'return' };
+    }
     // the wreck lies on the growth: what is under a piece stays pressed flat while it is there
     if (w) { const F = g.world.flora; for (const p of w.pieces) if (!p.taken && !p.held) F.push(p.x, p.z, p.r + 0.45, 1); }
     // the queue: hand work to free units four times a second
@@ -363,7 +500,8 @@ export class Salvage {
       for (let i = this.flights.length - 1; i >= 0; i--) {
         const f = this.flights[i]; f.t += Math.max(simDt, 0);
         const k = clamp(f.t / f.dur, 0, 1), e = k * k * (3 - 2 * k);
-        f.obj.position.lerpVectors(f.from, H, e); f.obj.position.y += Math.sin(k * Math.PI) * (1.4 + f.from.distanceTo(H) * 0.12);
+        const to = f.to ?? H;
+        f.obj.position.lerpVectors(f.from, to, e); f.obj.position.y += Math.sin(k * Math.PI) * (Math.min(1.4, 0.3 + f.from.distanceTo(to) * 0.4) + f.from.distanceTo(to) * 0.12);
         f.obj.rotation.y += simDt * f.spin; f.obj.rotation.x += simDt * f.spin * 0.3;
         f.obj.scale.setScalar(k > 0.8 ? 1 - (k - 0.8) * 4.2 : 1);
         if (k >= 1) { this.flights.splice(i, 1); f.done(); }
@@ -399,6 +537,7 @@ export class Salvage {
       if (worked || queued || p === this.hover) mark(p, p.x, p.z, p.r + 0.12, p.work / DISMANTLE_S, p === this.hover);
     }
     for (const a of this.c.arms) if (a.job?.k === 'mine') mark(a, a.job.x, a.job.z, 0.55, a.clawAcc / HAND_MINE_S, false);
+    for (const d of this.c.drones) { const r = d.order?.k === 'mine' ? d.order : d.resume; if (r) mark(d, r.x, r.z, 0.7, d.order?.k === 'mine' && d.working ? d.mineAcc / HAND_MINE_S : 0, false); }
     for (const [k, m] of this.marks) if (!m.used) { m.base.dispose(); m.prog.dispose(); this.marks.delete(k); }
   }
   private labelKey = '';

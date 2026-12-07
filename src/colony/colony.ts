@@ -303,13 +303,13 @@ export class Colony {
   setCtl(c: Ctl) {
     const prev = this.ctl;
     if (prev.k === 'arm') { prev.arm.controlled = false; prev.arm.working = false; prev.arm.target = null; }
-    if (prev.k === 'drone') { const d = prev.drone; d.steering = false; d.working = false; if (d.winch) { d.winch.by = null; d.winch = null; } d.order = d.cargo ? { k: 'return' } : d.docked ? null : { k: 'move', x: d.x, z: d.z }; this.g.cam.followFn(null); }
+    if (prev.k === 'drone') { const d = prev.drone; d.steering = false; d.working = false; if (d.winch) { d.winch.by = null; d.winch = null; } d.order = d.cargo || d.load || d.limping ? { k: 'return' } : d.docked ? null : { k: 'move', x: d.x, z: d.z }; this.g.cam.followFn(null); }
     if (prev.k === 'cannon') { this.cannon.exit(); prev.arm.controlled = false; prev.arm.target = null; }
     if (prev.k === 'place' && this.ghost) { this.ghost.removeFromParent(); this.ghost = null; this.ghostId = null; }
     this.ctl = c;
     this.slots.active = 'slot' in c ? c.slot : -1;
     if (c.k === 'arm') { this.salvage.cancel(c.arm); c.arm.controlled = true; this.sel = { kind: 'arm', ref: c.arm }; }
-    if (c.k === 'drone') { if (c.drone.order?.k === 'salvage') this.salvage.cancel(c.drone); c.drone.steering = true; c.drone.order = null; this.sel = { kind: 'drone', ref: c.drone }; this.g.cam.followFn(() => _v2.set(c.drone.x, 0, c.drone.z)); this.g.cam.distGoal = Math.min(this.g.cam.distGoal, 16); }
+    if (c.k === 'drone') { if (c.drone.order?.k === 'salvage' || c.drone.order?.k === 'mine' || c.drone.resume) this.salvage.cancel(c.drone); c.drone.steering = true; c.drone.order = null; this.sel = { kind: 'drone', ref: c.drone }; this.g.cam.followFn(() => _v2.set(c.drone.x, 0, c.drone.z)); this.g.cam.distGoal = Math.min(this.g.cam.distGoal, 16); }
     if (c.k === 'cannon') { this.salvage.cancel(c.arm); c.arm.controlled = true; this.sel = { kind: 'arm', ref: c.arm }; this.cannon.enter(c.arm); }
     document.body.classList.toggle('c-target', c.k === 'arm' || c.k === 'drone' || c.k === 'place');
     this.g.emit('colony-control', { k: c.k });
@@ -410,8 +410,9 @@ export class Colony {
   }
   private selFlag(s: Sel | null) { if (!s) return null; return s.kind === 'pod' ? this.pod.flag : s.kind === 'drone' || s.kind === 'crew' || s.kind === 'struct' ? s.ref.flag : null; }
   /** right-click: a wreck piece is stripped (the selected carrier, else an arm that reaches it, else the carrier); with
-   *  the pod or nothing selected, a seam, rock or tree in an arm's reach is worked by its claw; else the selected
-   *  drone or teammate is ordered */
+   *  the pod or nothing selected, a seam, rock or tree in an arm's reach is worked by its claw, one past every arm's
+   *  reach by the carrier drone's winch grab; a selected carrier works the seam, rock or tree it is sent to; else the
+   *  selected drone or teammate is ordered */
   private order(mx: number, my: number, queue: boolean) {
     const s = this.sel;
     const piece = this.pieceAt(mx, my);
@@ -426,8 +427,14 @@ export class Colony {
     if (!s || s.kind === 'pod') {
       const src = this.salvage.sourceAt(gp.x, gp.z);
       const arms = this.arms.filter((a) => a.kind === 'manipulator' && a.hp > 0 && !a.controlled && this.fitOf(a) >= 1 && a.inReach(gp.x, gp.z));
-      if (!arms.length) return false;
       if (typeof src === 'string') { if (src.startsWith('TOO HARD') || src.startsWith('NOTHING LOOSE')) { this.alert(src, 'warn', undefined, 'claw-why'); sfx('deny'); return true; } return false; }
+      if (!arms.length) {
+        // past the arms' reach: the carrier drone's winch grab
+        if (!this.drones.some((d) => d.kind === 'carrier')) return false;
+        const why = this.salvage.mineFar(gp.x, gp.z);
+        if (why) { this.alert(why, 'warn', undefined, 'claw-why'); sfx('deny'); } else { this.ping(gp, 0xf0c050); sfx('click', 1.2, 0.5); }
+        return true;
+      }
       const arm = arms.find((a) => !a.job) ?? arms[0];
       const why = this.salvage.mineAt(arm, gp.x, gp.z);
       if (why) { this.alert(why, 'warn', undefined, 'claw-why'); sfx('deny'); } else { this.ping(gp, 0xf0c050); sfx('click', 1.2, 0.5); }
@@ -436,6 +443,16 @@ export class Colony {
     if (s.kind === 'drone') {
       const d = s.ref; if (this.fitOf(d) < 1) return true;
       if (this.signalAt(gp.x, gp.z) <= 0.05) { this.alert('Out of signal range', 'warn', undefined, 'sig'); sfx('deny'); return true; }
+      if (d.kind === 'carrier') {
+        const src = this.salvage.sourceAt(gp.x, gp.z);
+        if (typeof src !== 'string' && src.k !== 'piece') {
+          const why = this.salvage.droneMineAt(d, gp.x, gp.z);
+          if (why) { this.alert(why, 'warn', undefined, 'claw-why'); sfx('deny'); } else { this.ping(gp, 0xf0c050); sfx('click', 1.2, 0.5); }
+          return true;
+        }
+      }
+      if (d.limping) { this.alert(`${d.name}: battery flat, limping home`, 'warn', undefined, 'limp-' + d.id); sfx('deny'); return true; }
+      if (d.order?.k === 'salvage' || d.order?.k === 'mine' || d.resume) this.salvage.cancel(d);
       d.order = { k: 'move', x: gp.x, z: gp.z }; d.docked = false;
       this.ping(gp, 0x7fd48a); sfx('click', 1.3, 0.5); return true;
     }
@@ -640,6 +657,13 @@ export class Colony {
   private hookOrDrop(d: Drone) {
     const g = this.g;
     if (d.cargo) { this.salvage.drop(d); return; }
+    if (d.load) {
+      // the grab opens over the crate it is for (or by the hatch); anywhere else it stays shut
+      const at = this.salvage.dropAt(d), h = d.tip(_v);
+      if (Math.hypot(h.x - at.x, h.z - at.z) < 2.2) this.salvage.unloadLoad(d);
+      else { floatText(g, h.x, h.y + 0.4, h.z, 'FLY THE GRAB OVER THE CRATE OR THE HATCH', 'warn' as never, { life: 1.4 }); sfx('deny'); }
+      return;
+    }
     if (d.carrying) { const c = d.carrying; d.carrying = null; c.air = 0; c.mind = 'idle'; sfx('hit', 1, 0.5); return; }
     // a wreck piece under the hook: the winch goes down and cuts it free while the drone holds over it
     const p = d.tip(_v), piece = this.salvage.wreck?.at(p.x, p.z, 0.7);

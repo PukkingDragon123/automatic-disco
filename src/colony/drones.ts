@@ -2,7 +2,9 @@
 // gimbal; carriers hang a winch hook; repair drones a welding arm. Each docks on the pod's pad to charge, takes
 // orders (move, patrol, return, work a target) or is steered directly (WASD relative to the camera, the mouse
 // points it, the left button works its tool). Control signal: the pod and relay masts; beyond it a drone loses the
-// link and flies home.
+// link and flies home. A carrier also works seams, rocks and trees past the arms' reach by hand (its winch grab, salvage.ts)
+// and carries the lumps home into a crate in the arms' reach or the hold. A flat battery never drops a drone: it limps
+// home at LIMP_SPEED, low over the ground, and keeps what it carries.
 import * as THREE from 'three';
 import { Kit, std, glow, TAU } from './kit';
 import { armSheet, machSheet, COL } from './tex';
@@ -19,7 +21,9 @@ export const DRONE_DEF: Record<DroneKind, DroneDef> = {
   carrier: { name: 'Carrier Drone', short: 'CARRIER', speed: 5, battery: 100, drain: 0.8, hp: 120, alt: 3.6, paint: '#c79a2a', size: 1.25 },
   repair: { name: 'Repair Drone', short: 'REPAIR', speed: 6.5, battery: 100, drain: 0.65, hp: 90, alt: 2.8, paint: '#5d7a8a', size: 1.0 },
 };
-export type DroneOrder = { k: 'move'; x: number; z: number } | { k: 'patrol'; pts: [number, number][]; i: number } | { k: 'return' } | { k: 'work'; x: number; z: number } | { k: 'salvage'; piece: WreckPiece };
+export type DroneOrder = { k: 'move'; x: number; z: number } | { k: 'patrol'; pts: [number, number][]; i: number } | { k: 'return' } | { k: 'work'; x: number; z: number } | { k: 'salvage'; piece: WreckPiece } | { k: 'mine'; x: number; z: number };
+/** m/s a drone with a flat battery limps home at (V9: an empty battery is a slow limp to the charger, never a loss) */
+export const LIMP_SPEED = 0.5;
 const _v = new THREE.Vector3();
 
 export class Drone {
@@ -34,6 +38,16 @@ export class Drone {
   carrying: Creature | null = null;
   /** a wreck piece on the winch hook (salvage.ts), and the one being cut free while steered by hand */
   cargo: WreckPiece | null = null; winch: WreckPiece | null = null;
+  /** lumps of ore, stone or wood in the winch grab (salvage.ts droneMine), on their way to a crate or the hold */
+  load: { item: string; n: number } | null = null;
+  /** the lumps' model under the hook (salvage.ts builds it) */
+  loadObj: THREE.Object3D | null = null;
+  /** grab seconds toward the next lump (salvage.ts HAND_MINE_S) */
+  mineAcc = 0;
+  /** a mining run in progress: the spot it flies back to once it has unloaded and charged */
+  resume: { x: number; z: number } | null = null;
+  /** the battery ran flat away from the pad: it limps home at LIMP_SPEED */
+  limping = false;
   /** steering input (set by the colony each frame while steered): -1..1 */
   input = { x: 0, z: 0, up: 0, boost: false };
   aimYaw = 0;
@@ -117,13 +131,18 @@ export class Drone {
     const ground = g.world.surfaceY(clamp(this.x, 0, N - 0.01), clamp(this.z, 0, N - 0.01));
     const water = R.isWater(this.x, this.z) ? Math.max(ground, R.water) : ground;
     let ax = 0, az = 0, wantAlt = this.alt;
-    const sp = this.speed * (this.input.boost && this.steering ? 1.6 : 1);
+    const sp = this.limping ? LIMP_SPEED : this.speed * (this.input.boost && this.steering ? 1.6 : 1);
     if (simDt > 0) {
       // battery: flying drains it, the pad charges it (from the pod's power)
-      if (this.docked) { const ch = Math.min(this.def.battery - this.battery, simDt * 2.2); if (ch > 0 && c.vitals.powerOk) { this.battery += ch; c.vitals.spend(ch * 0.05); } }
+      if (this.docked) { this.limping = false; const ch = Math.min(this.def.battery - this.battery, simDt * 2.2); if (ch > 0 && c.vitals.powerOk) { this.battery += ch; c.vitals.spend(ch * 0.05); } }
       else this.battery = Math.max(0, this.battery - simDt * this.def.drain * (this.working ? 2 : 1) * (this.input.boost && this.steering ? 1.8 : 1));
-      if (this.battery <= 0 && !this.docked) { this.order = { k: 'return' }; if (this.steering) c.release('BATTERY FLAT: RETURNING'); }
-      if (this.signal() <= 0 && !this.docked && this.order?.k !== 'return') { this.order = { k: 'return' }; if (this.steering) c.release('SIGNAL LOST: DRONE RETURNING'); c.alert(`${this.name}: signal lost, flying home`, 'warn', new THREE.Vector3(this.x, this.y, this.z)); }
+      // flat: the work stops, whatever is on the hook stays on it, and it limps home on what the cells have left
+      if (this.battery <= 0 && !this.docked && !this.limping) {
+        if (this.steering) c.release(`${this.name}: BATTERY FLAT, LIMPING HOME`);
+        this.limping = true; this.abandon(); this.order = { k: 'return' }; this.working = false;
+        c.alert(`${this.name}: battery flat, limping home at ${LIMP_SPEED} m/s`, 'warn', new THREE.Vector3(this.x, this.y, this.z), 'limp-' + this.id);
+      }
+      if (this.signal() <= 0 && !this.docked && this.order?.k !== 'return') { this.abandon(); this.order = { k: 'return' }; if (this.steering) c.release('SIGNAL LOST: DRONE RETURNING'); c.alert(`${this.name}: signal lost, flying home`, 'warn', new THREE.Vector3(this.x, this.y, this.z)); }
     }
     if (this.steering) {
       this.docked = false;
@@ -138,29 +157,39 @@ export class Drone {
       const o = this.order;
       if (o.k === 'move' || o.k === 'work') { tx = o.x; tz = o.z; }
       else if (o.k === 'salvage') { tx = o.piece.x; tz = o.piece.z; arrive = 0.45; }
+      else if (o.k === 'mine') { tx = o.x; tz = o.z; arrive = 0.45; }
       else if (o.k === 'patrol') { [tx, tz] = o.pts[o.i]; arrive = 1.5; }
-      // home: a piece on the hook goes to the foot of the hatch ramp first (it swings in there), then the pad
+      // home: a piece on the hook goes to the foot of the hatch ramp first (it swings in there), then the pad; a grab
+      // full of lumps goes over the crate it is for (or the hatch), then the pad
       else if (this.cargo) { const p = c.pod.door; tx = p.x; tz = p.z; arrive = 0.7; }
+      else if (this.load) { const p = c.salvage.dropAt(this); tx = p.x; tz = p.z; arrive = 0.6; }
       else { const p = c.padPos(this.pad); tx = p.x; tz = p.z; arrive = 0.25; }
       const dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz);
       if (o.k === 'salvage' && (o.piece.taken || o.piece.held || (o.piece.by && o.piece.by !== this))) { this.order = { k: 'return' }; this.working = false; }
       else if (d < arrive) {
         if (o.k === 'patrol') o.i = (o.i + 1) % o.pts.length;
         else if (o.k === 'return' && this.cargo) c.salvage.unload(this);
+        else if (o.k === 'return' && this.load) c.salvage.unloadLoad(this);
         else if (o.k === 'return') { this.order = null; this.docked = true; if (this.carrying) c.deliver(this); }
         else if (o.k === 'move') this.order = null;
         else if (o.k === 'salvage') {
           // hover low over the piece, the winch down: cut it free, then fly it home
           this.working = true;
           if (simDt > 0 && c.salvage.winch(this, o.piece, simDt)) { this.working = false; this.order = { k: 'return' }; }
+        } else if (o.k === 'mine') {
+          // hover low over the spot, the grab down: break lumps off until the grab is full, then fly them home
+          this.working = true;
+          if (simDt > 0 && c.salvage.droneMine(this, o, simDt)) { this.working = false; this.order = { k: 'return' }; }
         }
       } else {
         this.docked = false;
         const k = Math.min(1, d / 3);
         ax = (dx / d) * sp * k; az = (dz / d) * sp * k;
       }
-      if (o.k === 'return') wantAlt = this.cargo ? (d < 2.5 ? 2.0 : this.alt) : d < 2 ? 0.5 : this.alt;
-      if (o.k === 'salvage' && d < 2.5) wantAlt = 2.2;
+      if (o.k === 'return') wantAlt = this.cargo || this.load ? (d < 2.5 ? 2.0 : this.alt) : d < 2 ? 0.5 : this.alt;
+      if ((o.k === 'salvage' || o.k === 'mine') && d < 2.5) wantAlt = 2.2;
+      // limping: it sags low and sputters
+      if (this.limping) wantAlt = Math.min(wantAlt, 1.3);
     } else if (this.docked) {
       const p = c.padPos(this.pad); this.x = damp(this.x, p.x, 4, dt); this.z = damp(this.z, p.z, 4, dt); wantAlt = 0;
     }
@@ -185,11 +214,12 @@ export class Drone {
     this.root.rotation.set(0, 0, 0); this.root.rotateY(this.yaw);
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     this.body.rotation.set(this.bank.y * cy - this.bank.x * sy, 0, -(this.bank.x * cy + this.bank.y * sy));
-    const spin = this.docked && this.y < c.padPos(this.pad).y + 0.5 ? 0.2 : 30;
+    const spin = this.docked && this.y < c.padPos(this.pad).y + 0.5 ? 0.2 : this.limping ? 9 + Math.sin(this.t * 7) * 4 : 30;
+    if (this.limping && simDt > 0 && Math.random() < simDt * 3) g.fx.burst(this.x, this.y + 0.1, this.z, 2, 0x4a4844, { speed: 0.4, up: 0.9, size: 2, life: 0.9 });
     for (let i = 0; i < this.fans.length; i++) this.fans[i].rotation[this.fanAxis] += dt * spin * (i & 1 ? 1 : -1);
     for (let i = 0; i < this.lamps.length; i++) this.lamps[i].visible = ((this.t + i * 0.2) % 1.2) < 0.6;
     if (this.kind === 'carrier') {
-      const line = this.body.getObjectByName('line') as THREE.Mesh | undefined, drop = this.carrying || this.cargo ? 1.4 : this.working ? 1.25 : 0.2;
+      const line = this.body.getObjectByName('line') as THREE.Mesh | undefined, drop = this.carrying || this.cargo ? 1.4 : this.working ? 1.25 : this.load ? 0.9 : 0.2;
       this.hook.position.y = damp(this.hook.position.y, -0.5 * this.def.size - drop, 3, dt);
       if (line) { line.position.y = this.hook.position.y; line.scale.y = Math.max(0.01, -this.hook.position.y - 0.5 * this.def.size); }
     }
@@ -205,11 +235,23 @@ export class Drone {
       p.obj.position.set(hp.x, hp.y - 0.22, hp.z); p.x = hp.x; p.z = hp.z;
       p.obj.rotation.set(Math.sin(this.t * 1.7) * 0.08 + this.bank.y * 0.5, p.obj.rotation.y + dt * 0.3, Math.sin(this.t * 1.3) * 0.08 - this.bank.x * 0.5);
     }
+    // the lumps hang in the grab
+    if (this.loadObj) {
+      const hp = this.hook.getWorldPosition(_v);
+      this.loadObj.position.set(hp.x, hp.y - 0.2, hp.z);
+      this.loadObj.rotation.set(Math.sin(this.t * 1.9) * 0.1 + this.bank.y * 0.5, this.yaw, Math.sin(this.t * 1.4) * 0.1 - this.bank.x * 0.5);
+    }
     if (simDt > 0 && this.hp < this.maxHp * 0.3 && Math.random() < simDt * 4) g.fx.burst(this.x, this.y, this.z, 2, 0x3a3a3a, { speed: 0.5, up: 1.2, size: 2, life: 0.8 });
   }
   /** the tool point (under the nose) */
   tip(out = new THREE.Vector3()) { return this.kind === 'carrier' ? this.hook.getWorldPosition(out) : this.root.localToWorld(out.set(0, -0.3 * this.def.size, 0.5 * this.def.size)); }
+  /** it drops the wreck piece it was cutting free (the piece keeps the work done on it and goes back to the queue) */
+  abandon() {
+    const o = this.order;
+    if (o?.k === 'salvage' && o.piece.by === this && !o.piece.held) o.piece.by = null;
+    if (this.winch) { this.winch.by = null; this.winch = null; }
+  }
   damage(n: number) { this.hp = Math.max(0, this.hp - n); if (this.hp <= 0) this.colony.droneDown(this); }
   repair(n: number) { this.hp = Math.min(this.maxHp, this.hp + n); }
-  dispose() { this.gone = true; this.root.removeFromParent(); }
+  dispose() { this.gone = true; this.root.removeFromParent(); this.loadObj?.removeFromParent(); }
 }
