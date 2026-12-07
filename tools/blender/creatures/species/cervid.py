@@ -206,7 +206,7 @@ def hooved_paint(T, C, rump_patch=True, glow_flank=True, eye_ring=True, gland=Tr
     rings, a bare wet rhinarium and a dark nose bridge, preorbital glands; at night the rump's rim and a flank row"""
     B = C['B']
     zone, tone, glow, M_ = CT.base_paint(T, C, hair=0.005, hair_len=hair_len, muzzle_at=0.6, muzzle_dark=1.0, iris=0.94,
-                                         pupil='h', iris_lift=0, lash=True, orbit=1, lid='mammal')
+                                         pupil='h', iris_lift=-1, lash=True, orbit=1, lid='mammal')   # a deer's iris is dark: the pupil barely shows
     body, head, t, u, x, e, hd = M_['body'], M_['head'], M_['t'], M_['u'], M_['x'], M_['e'], M_['hd']
     coat_ = body & ~M_['eye'] & (zone != Z['mouth']) & (zone != Z['rim'])
     trunk = coat_ & ~head & (T.lf < 0)
