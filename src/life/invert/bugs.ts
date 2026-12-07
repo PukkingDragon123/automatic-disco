@@ -56,6 +56,8 @@ export interface Swarm {
   halo: THREE.Points | null; t: number; threatT: number; callT: number;
   /** the swarm's flash rhythm (fireflies: seconds per cycle) */
   period: number;
+  /** bugs drawn this frame */
+  n: number;
 }
 export type GiantState = 'rest' | 'walk' | 'feed' | 'threat' | 'display' | 'flee';
 export interface Giant {
@@ -87,7 +89,7 @@ function haloTexture() {
 }
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _v = new THREE.Vector3();
-const _qa = new THREE.Quaternion(), _ax = new THREE.Vector3();
+const _qa = new THREE.Quaternion(), _ax = new THREE.Vector3(), _cam = new THREE.Vector3(), _ctr = new THREE.Vector3(), _v2 = new THREE.Vector2();
 const HALO_C = new THREE.Color(0xeecc8e);
 
 export class Invert {
@@ -145,7 +147,7 @@ export class Invert {
     void loadBug(id);
     const count = n ?? Math.round(rnd(sp.count[0], sp.count[1]));
     const s: Swarm = { id: this.nid++, sp, look: LOOK[id], sm: null, bugs: [], cx: x, cz: z, r: sp.habit === 'darter' ? 9 : sp.habit === 'flutter' ? 8 : 6,
-      trail: null, len: 0, halo: null, t: 0, threatT: rnd(0, 1), callT: rnd(2, 8), period: rnd(1.6, 2.4) };
+      trail: null, len: 0, halo: null, n: 0, t: 0, threatT: rnd(0, 1), callT: rnd(2, 8), period: rnd(1.6, 2.4) };
     if (sp.habit === 'trail') this.layTrail(s);
     for (let i = 0; i < count; i++) {
       const b: Bug1 = { x, y: this.ground(x, z), z, vx: 0, vy: 0, vz: 0, yaw: rnd(0, TAU), pitch: 0, roll: 0, mode: 'perch', t: rnd(0, 5), wait: rnd(0, 4), ph: rnd(0, TAU),
@@ -225,6 +227,16 @@ export class Invert {
     if (!sm) return;
     s.sm = sm;
     sm.mesh.name = 'swarm-' + s.sp.id;
+    // culled by the instances' bounding sphere; and once a bug would be under a couple of pixels on screen the swarm
+    // draws nothing (the fireflies' halos still do)
+    sm.mesh.frustumCulled = true;
+    const rec = BUG_MODELS[s.sp.id], size = Math.max(rec?.length ?? 0.05, rec?.width ?? 0.05);
+    sm.mesh.onBeforeRender = (r, _sc, cam) => {
+      const e = cam.projectionMatrix.elements;
+      if (e[15] !== 0) { sm.mesh.count = s.n; return; } // (the sun's shadow pass)
+      const d = Math.max(0.01, _cam.setFromMatrixPosition(cam.matrixWorld).distanceTo(_ctr.set(s.cx, this.ground(s.cx, s.cz), s.cz)));
+      sm.mesh.count = (size * e[5] * 0.5 * r.getDrawingBufferSize(_v2).y) / d < 1.6 ? 0 : s.n;
+    };
     this.group.add(sm.mesh);
     if (s.sp.habit === 'lantern') {
       const geo = new THREE.BufferGeometry();
@@ -432,8 +444,9 @@ export class Invert {
       }
       n++;
     }
-    sm.mesh.count = n;
+    sm.mesh.count = s.n = n;
     sm.mesh.instanceMatrix.needsUpdate = true;
+    if (n) sm.mesh.computeBoundingSphere();
     sm.anim.needsUpdate = true;
     if (halo) { halo.geometry.setDrawRange(0, n); halo.geometry.getAttribute('position').needsUpdate = true; halo.geometry.getAttribute('color').needsUpdate = true; }
   }

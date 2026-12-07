@@ -7,7 +7,8 @@
 // recorded calls and, by day on the ground, a male displays to a female with his species' courtship display.
 //
 //   new Avian(host); avian.populate(biome) | avian.addFlock(id, x, z, state?); avian.update(dt)
-//   avian.flocks, avian.birds(), avian.capture(bird) -> Specimen (removes it; emits 'fauna-specimen')
+//   avian.flocks, avian.birds(), avian.capture(bird) -> Specimen (removes it; emits 'fauna-specimen'; invert/splice.ts
+//   vialsOf(specimen) gives its genes as gene-lab vials)
 //   avian.flush(flock), avian.display(bird), avian.dispose()
 import * as THREE from 'three';
 import type { FaunaHost } from '../abilities/host';
@@ -18,6 +19,7 @@ import { loadBird, makeBirdMesh, poseBird, restPose, type BirdMesh, type BirdPos
 import { play } from '../abilities/sounds';
 import { daylight } from '../../game/daylight';
 import { moveTime, type Move } from '../courtship/defs';
+import { specimenOf, type Specimen } from '../invert/splice';
 
 export type BirdState = 'perch' | 'ground' | 'fly' | 'land';
 export type FlockMode = 'rest' | 'forage' | 'travel' | 'soar';
@@ -44,7 +46,7 @@ export interface Flock {
   soar: { x: number; z: number; r: number; h: number; a: number; dir: number };
   callT: number; threatT: number; home: { x: number; z: number };
 }
-export interface Specimen { kind: 'bird'; species: string; name: string; genes: string[]; male: boolean }
+export type { Specimen };
 
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -263,7 +265,7 @@ export class Avian {
     if (b.m) b.m.root.removeFromParent();
     if (!f.birds.length) this.flocks = this.flocks.filter((o) => o !== f);
     else if (f.mode !== 'travel') this.flush(f, b);
-    const s: Specimen = { kind: 'bird', species: b.sp.id, name: b.sp.name, genes: [...b.sp.genes], male: b.male };
+    const s = specimenOf('bird', b.sp.id, b.sp.name, b.sp.genes, b.male);
     this.host.emit?.('fauna-specimen', s);
     return s;
   }
