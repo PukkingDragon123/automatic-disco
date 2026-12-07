@@ -52,6 +52,11 @@ import { registerGeoItems } from '../world/geo/items';
 import { floatText } from '../ui/floatText';
 import { Colony } from '../colony/colony';
 
+/** V9 systems: `src/<dir>/system.ts` exports `install(game)`; each one is installed once per region, after the built-in
+ *  layers (factory, storage, progression, troops) exist, in path order. */
+type GameSystem = { install(g: Game): void };
+const SYSTEMS = Object.entries(import.meta.glob('../*/system.ts', { eager: true }) as Record<string, GameSystem>).sort(([a], [b]) => a.localeCompare(b));
+
 type Mode = { k: 'normal' } | { k: 'ability'; a: Ability } | { k: 'build'; b: BKind } | { k: 'paint' } | { k: 'amove' } | { k: 'rally' } | { k: 'factory' };
 interface Held { c: Creature; t: number; dur: number; dps: number; grip: number }
 interface Pull { c: Creature; tx: number; tz: number; t: number }
@@ -223,6 +228,7 @@ export class Game implements Screen {
     if (opts.descent) this.awaitPod();
     else this.landColony();
     installEmpire(this); // v7: settlements, roads and rail, trade, diplomacy and the EMPIRE overview (src/empire)
+    for (const [path, sys] of SYSTEMS) { try { sys.install?.(this); } catch (e) { console.error('system', path, e); } }
     (window as any).__game = this;
   }
 

@@ -230,7 +230,17 @@ async function testMirror() {
   engine.start();
 }
 
-if (P.get('test') === 'lab') testLab();
+/**
+ * V9 QA routes: `src/<dir>/qa.route.ts` exports `run(engine, input, params)` and opens with `?test=<dir>`.
+ * A route wins over the built-in tests below, so a task can own its route without touching this file.
+ */
+type QaRoute = { run(engine: Engine, input: Input, params: URLSearchParams): unknown };
+const QA_ROUTES = import.meta.glob('./*/qa.route.ts') as Record<string, () => Promise<QaRoute>>;
+const qaRoute = (dir: string | null) => (dir && /^[\w-]+$/.test(dir) ? QA_ROUTES[`./${dir}/qa.route.ts`] : undefined);
+const route = qaRoute(P.get('test'));
+
+if (route) void route().then(async (m) => { (await import('./ui/kit')).setupUI(); await m.run(engine, input, P); engine.start(); }).catch((e) => console.error('qa route', P.get('test'), e));
+else if (P.get('test') === 'lab') testLab();
 else if (P.get('test') === 'skills') testSkills();
 else if (P.get('test') === 'mastery') import('./ui/kit').then((k) => { k.setupUI(); return import('./research/test'); }).then((m) => { m.testProgression(engine, P); engine.start(); });
 else if (P.get('test') === 'event') import('./research/test').then((m) => m.testEvent(engine, input, P));
