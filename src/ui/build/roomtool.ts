@@ -191,7 +191,7 @@ export class RoomTool {
     return best;
   }
   /** Escape / right-click: the waiting outline goes */
-  cancel() { if (!this.pending && !this.live) return false; this.pending = null; this.live = null; this.info = null; this.ghostV?.hide(); play('clink', 0.8, 0.3); return true; }
+  cancel() { this.ghostV?.hide(); if (!this.pending && !this.live) return false; this.pending = null; this.live = null; this.info = null; play('clink', 0.8, 0.3); return true; }
   /** a click on a room's floor selects it (a second click, or a click elsewhere, lets go) */
   selectAt(mx: number, my: number): boolean {
     const R = this.R, gp = this.b.g.groundAt(mx, my);

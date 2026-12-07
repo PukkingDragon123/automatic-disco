@@ -39,7 +39,7 @@ export function popOver(g: Game, r: Room, text: string, color = POP_OK) {
   const e = document.createElement('div');
   e.className = 'k7-t32 rj-pop';
   e.textContent = text;
-  pixelTicks(e, 2);
+  pixelTicks(e, 2, false);
   Object.assign(e.style, { position: 'fixed', left: Math.round(sx) + 'px', top: Math.round(sy) + 'px', zIndex: '40', pointerEvents: 'none', color, transform: 'translate(-50%, 0) scale(0.6)', opacity: '0' });
   document.body.append(e);
   const t0 = performance.now(), T = 1900;

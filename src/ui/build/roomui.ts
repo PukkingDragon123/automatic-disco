@@ -34,9 +34,10 @@ type ClearFn = (x: number, y: number, w: number, h: number) => [number, number];
 /** the lines of a room's checklist for a tooltip: the type's checks, else the shell's */
 export function checklistTip(r: Room): TipContent {
   const c = r.classify(), enc = r.enclosure(), st = r.shell.stageName();
-  const rows: [string, string, string?][] = [];
-  if (c.best) for (const k of c.checks) rows.push([k.label, k.ok ? '✓' : k.need && k.need > 1 ? `✗ ${k.have}/${k.need}` : '✗', k.ok ? OKL : '#ff9a7a']);
-  for (const k of [['walls', enc.walls], ['roof', enc.roof], ['door', enc.door]] as const) rows.push([k[0], k[1] ? '✓' : '✗', k[1] ? OKL : '#ff9a7a']);
+  // (a row's third field is the kit's unit, not a colour: the ticks colour themselves, ticks.ts)
+  const rows: [string, string][] = [];
+  if (c.best) for (const k of c.checks) rows.push([k.label, k.ok ? '✓' : k.need && k.need > 1 ? `✗ ${k.have}/${k.need}` : '✗']);
+  for (const k of [['walls', enc.walls], ['roof', enc.roof], ['door', enc.door]] as const) rows.push([k[0], k[1] ? '✓' : '✗']);
   const t = c.best ? ROOM_TYPE[c.best] : null;
   const done = !!c.type;
   return {

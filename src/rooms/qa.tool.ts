@@ -62,6 +62,8 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
   const quiet = () => (g as unknown as { subs?: { clear?(): void } }).subs?.clear?.();
   /** n frames of the game loop (build mode's close restores the camera on its next update) */
   const frames = (n: number) => new Promise<void>((res) => { const k = () => (n-- <= 0 ? res() : requestAnimationFrame(k)); k(); });
+  /** the catalogue folded (the player's FOLD key) or shown */
+  const foldCat = (on: boolean) => { const bk = document.querySelector('.bk'); if (bk && bk.classList.contains('fold') !== on) (document.querySelector('.bk-fold') as HTMLElement | null)?.click(); };
   const stock = () => {
     for (const [id, n] of [['plank', 400], ['iron_rod', 20], ['glass', 20], ['iron_plate', 60], ['gravel', 60], ['brick', 80]] as const) f.put(id, n);
   };
@@ -158,15 +160,16 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       if (!b.active) { b.open(null, 'select'); await frames(3); }
       const r = room!, bb = boundsOf(r.outline);
       b.choose('smelter');
-      g.cam.distGoal = 18;
-      // beside the room across the screen (the visible band between the view switch and the catalogue is short)
-      frame(bb.cx, bb.cz, 0.32);
+      foldCat(true);
+      g.cam.distGoal = 22;
+      // beside the room across the screen
+      frame(bb.cx, bb.cz, 0.5);
       const [rx, ry] = scr(bb.cx, bb.cz);
       const tries = [[bb.x1 + 2.5, bb.cz], [bb.x0 - 2.5, bb.cz], [bb.cx, bb.z1 + 2.5], [bb.cx, bb.z0 - 2.5]]
         .map(([x, z]) => { const [sx, sy] = scr(x, z); return { x, z, k: Math.abs(sx - rx) - Math.abs(sy - ry) }; }).sort((a, c) => c.k - a.k);
       let out: unknown = null;
       for (const t of tries) {
-        frame((bb.cx + t.x) / 2, (bb.cz + t.z) / 2, 0.32);
+        frame((bb.cx + t.x) / 2, (bb.cz + t.z) / 2, 0.5);
         ptr('pointermove', t.x, t.z);
         b.hoverAt(...scr(t.x, t.z), true);
         out = { at: [t.x, t.z], why: b.why, ghosts: b.ghosts.map((q) => [q.kind, q.ok, q.why]) };
@@ -179,10 +182,12 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       const r = room!, bb = boundsOf(r.outline);
       // a trough set in the middle (as its site finishes), then nothing in hand and the pointer on the floor
       const t = f.place('trough', Math.floor(bb.cx) - 1, Math.floor(bb.cz) - 1, 0, true);
+      R.syncContents();
       if (!b.active) { b.open(null, 'select'); await frames(3); }
       b.open(null, 'select');
+      foldCat(true);
       g.cam.distGoal = 18;
-      frame(bb.cx, bb.cz, 0.32);
+      frame(bb.cx, bb.cz, 0.48);
       R.cutaway(r.id, true);
       const x = bb.x0 + 0.6, z = bb.z1 - 0.6;
       ptr('pointermove', x, z, r.y);
@@ -204,8 +209,9 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       if (!b.active) { b.open(null, 'select'); await frames(3); }
       const bb = boundsOf(r.outline);
       b.choose('door');
-      g.cam.distGoal = 13;
-      frame(bb.cx, bb.cz, 0.42);
+      R.cutaway(r.id, false);
+      g.cam.distGoal = 14;
+      frame(s.mx, s.mz, 0.5);
       const x = s.mx + s.nx * 0.3, z = s.mz + s.nz * 0.3;
       ptr('pointermove', x, z, r.y);
       b.hoverAt(...scr(x, z, r.y), true);

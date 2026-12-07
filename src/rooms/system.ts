@@ -68,6 +68,8 @@ export interface RoomsSystem {
   cutK(id: number): number;
   /** more furnishing (beds, troughs that are not factory buildings): each returns world-placed contents */
   contentSources: (() => Content[])[];
+  /** read every room's contents now (they are re-read twice a game second anyway) */
+  syncContents(): void;
 }
 /** a feature on the PATH (research/path.ts), when it is installed: has(feature) */
 const pathOf = (g: Game) => ((g as unknown as { path?: { has(f: string): boolean } }).path ?? null);
@@ -219,7 +221,7 @@ export function install(g: Game) {
   };
   const supply = new RoomSupply(g, set);
   const sys: RoomsSystem = {
-    set, view, groundY, save, siteWhy, blockers: [], supply, contentSources: [],
+    set, view, groundY, save, siteWhy, blockers: [], supply, contentSources: [], syncContents: () => syncContents(),
     siteReasons: (o) => site(o, true),
     place(o, mat, opts = {}) {
       if (siteWhy(o)) return null;

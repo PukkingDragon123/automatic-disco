@@ -400,8 +400,10 @@ export class Build {
       for (const [cx0, cz0, r] of cells) {
         const w = footW(def, r), d = footD(def, r);
         const cx = run && this.drag?.on ? cx0 : cx0 - Math.floor((w - 1) / 2), cz = run && this.drag?.on ? cz0 : cz0 - Math.floor((d - 1) / 2);
-        // runs: placement only (the whole run's bill is checked below); machines: placement, the bill, the inside rule
-        let why = run || !f.sites ? f.why(this.kind, cx, cz, r) : f.sites.why(this.kind, cx, cz, r);
+        // runs: placement only (the whole run's bill is checked below; the PATH opened the kind, choose() saw to that, so
+        // the old skill tree's gate is not asked: it refused every run with "Needs Field Works"); machines: placement,
+        // the bill, the inside rule
+        let why = run && f.sites ? f.why(this.kind, cx, cz, r, true) : run || !f.sites ? f.why(this.kind, cx, cz, r) : f.sites.why(this.kind, cx, cz, r);
         if (!why) why = run ? this.wallCross(prev, [cx, cz]) : this.insideWhy(this.kind, cx, cz, r);
         if (!why && run && f.sites?.siteAt(cx, cz)) why = 'A site is already there';
         prev = [cx, cz];
