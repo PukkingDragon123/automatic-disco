@@ -17,6 +17,16 @@
 //   __robot.droneMine()    the nearest soft ore seam past the arms' reach: the carrier drone works it with its grab
 //   __robot.crateHas()     what the crate in reach holds
 //   __robot.flat()         the carrier's battery runs flat out there: it limps home at 0.5 m/s with its load
+//   __robot.reach()        inReach against the claw itself: the arm's own servos drive its fingertips to the ground
+//                          across its whole sector; inReach must say yes exactly where they get there ("ROBOT REACH")
+//   __robot.seam()         the starter seam: a soft ore seam the claw touches, else one well inside the drones' signal
+//                          ("ROBOT STARTER SEAM")
+//   __robot.canopySpot()   the free crate spot in the claw's reach with a bush crown hanging over it from beside;
+//                          crate() then sets the crate there and checks no crown is left over it ("ROBOT CANOPY")
+//   __robot.shed(s)        a Grow Shed beside the pod grows a species of THIS planet from a seed the sampler took off
+//                          a plant here; s sim seconds into its cycle ("ROBOT SHED"); shedDone() runs the cycle out
+//   __robot.vitals()       the HUD's colony vitals are the pod AI's (power, battery, stores, beasts, Teo while he
+//                          lives) and no crew-era row is left ("ROBOT VITALS")
 // Params: &seed=11 &biome=meadow; &mine lands the pod next to a soft seam (found on a scratch copy of the region) so
 // the claw can hand-mine it.
 import * as THREE from 'three';
@@ -28,7 +38,14 @@ import { ITEMS } from '../factory/items';
 import { WRECK_YIELD } from '../models/debris';
 import { floatLayer } from '../ui/floatText';
 import { KIND_INFO } from '../inv/kinds';
-import type { Storage } from '../inv/storage';
+import { seedOfArch, type Storage } from '../inv/storage';
+import { TOUCH_Y } from '../colony/arms';
+import { POD_R } from '../colony/podModel';
+import { FDEFS } from '../factory/defs';
+import { RECIPE, RECIPES } from '../factory/recipes';
+import { growId } from '../factory/v9';
+import { FAR_MAX } from '../world/geo/ores';
+import type { FBuilding } from '../factory/factory';
 
 type Stock = { total: number; items: Record<string, number> };
 /** every real item in the stores: the hold, the containers and the works' central stock (counted per item, so a
@@ -62,8 +79,30 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   g.on('salvaged', (d: { yield: Record<string, number> }) => { for (const [k, n] of Object.entries(d.yield)) salvaged[k] = (salvaged[k] ?? 0) + n; });
   // the colony stepped synchronously; the fog of war follows the units every quarter second as it does in play
   const step = (s: number, dt = 1 / 20) => { let v = 0; for (let t = 0; t < s; t += dt) { c.update(dt, dt); g.world.time += dt; if ((v += dt) >= 0.25) { v = 0; g.vision.update(0.25, true); } } g.vision.update(0, true); };
+  // the colony and the works stepped together (the shed, the crates' machines)
+  const fstep = (s: number, dt = 1 / 20) => { for (let t = 0; t < s; t += dt) { c.update(dt, dt); g.factory.update(dt); g.world.time += dt; } g.vision.update(0, true); };
+  /** the plants whose crown hangs over a footprint (cells cx..cx+w, cz..cz+d): a bush, fern or tall herb by its own
+   *  crown as it stands (flora.crown), a tree within its crown of the footprint up to 2.4 m (the high canopy past
+   *  that clears the machines) */
+  const overhang = (cx: number, cz: number, w: number, d: number) => {
+    const fl = g.world.flora, out: { i: number; name: string; tree: boolean; gap: number; r: number; h: number; on: boolean }[] = [];
+    fl.near(cx + w / 2, cz + d / 2, Math.hypot(w, d) / 2 + 5, (i: number) => {
+      if (fl.bio[i] <= 0) return;
+      const x = fl.x[i], z = fl.z[i], sp = fl.species[fl.sp[i]]; if (!sp) return;
+      const gap = Math.hypot(Math.max(cx - x, 0, x - (cx + w)), Math.max(cz - z, 0, z - (cz + d))), cr = fl.crown(i);
+      const reach = sp.tree ? Math.min(2.4, Math.max(cr.r, 1.2)) : cr.h >= 0.3 ? cr.r : 0;
+      if (gap < reach) out.push({ i, name: sp.name, tree: sp.tree, gap, r: cr.r, h: cr.h, on: gap === 0 });
+    });
+    return out;
+  };
+  /** can the claw's fingertips get down onto the lid of a crate set at cells (cx, cz) (2 x 1): the hold unloads
+   *  only into a container the claw really touches (inv/storage.ts clawCanReach) */
+  const clawLid = (cx: number, cz: number) => { const x = cx + 1, z = cz + 0.5; return c.clawTouches(x, g.world.surfaceY(x, z) + Math.max(0.5, FDEFS.crate?.h ?? 0.8) + 0.15, z); };
+  let shedB: FBuilding | null = null, shedSp = '', shedIn: Record<string, number> = {};
   const R = {
     g, c, landing: atLanding,
+    /** the crate spot canopySpot() picked (crate() sets the crate there) and the crowns that hung over it */
+    spot: null as { cx: number; cz: number; over: string[] } | null,
     /** the tree spot the claw last cut wood at */
     lastTree: null as { x: number; z: number } | null,
     stock: () => stockOf(g),
@@ -150,11 +189,13 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       const pod = c.pod, w = c.salvage.wreck, f = g.factory;
       // the free spot in the arms' reach nearest the hatch, clear of the wreck pieces
       const door = pod.door, spots: [number, number][] = [];
-      for (let r = 6.5; r <= 10; r += 0.5) for (let i = 0; i < 48; i++) {
+      if (R.spot && !f.why('crate', R.spot.cx, R.spot.cz, 0, true)) spots.push([R.spot.cx, R.spot.cz]);
+      else for (let r = 6.5; r <= 10; r += 0.5) for (let i = 0; i < 48; i++) {
         const a = (i / 48) * Math.PI * 2, x = pod.x + Math.sin(a) * r, z = pod.z + Math.cos(a) * r;
         if (w && w.pieces.some((p) => !p.taken && Math.hypot(p.x - x, p.z - z) < 2.2)) continue;
         const cx = Math.floor(x - 1), cz = Math.floor(z - 0.5);
-        if (!f.why('crate', cx, cz, 0, true)) spots.push([cx, cz]);
+        // where the claw's fingertips really get down onto the lid (the hold unloads only into a crate it touches)
+        if (!f.why('crate', cx, cz, 0, true) && clawLid(cx, cz)) spots.push([cx, cz]);
       }
       spots.sort((p, q) => Math.hypot(p[0] + 1 - door.x, p[1] + 0.5 - door.z) - Math.hypot(q[0] + 1 - door.x, q[1] + 0.5 - door.z));
       for (const [cx, cz] of spots.slice(0, 1)) {
@@ -163,6 +204,12 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
         if (!b) return 'crate: place failed';
         const ct = (g as unknown as { storage?: Storage }).storage?.containerOf(b);
         console.log(`ROBOT CRATE ${ct?.label ?? '?'} at ${b.x.toFixed(1)},${b.z.toFixed(1)} (${Math.hypot(b.x - pod.x, b.z - pod.z).toFixed(1)} m from the pod) paid ${JSON.stringify(cost)}; stores now ${JSON.stringify(stockOf(g).items)}`);
+        if (R.spot && R.spot.cx === cx && R.spot.cz === cz) {
+          // flatten() took every crown that hung over the footprint, with the plants standing on it
+          const left = overhang(b.cx, b.cz, b.fw, b.fd);
+          const line = `ROBOT CANOPY ${left.length ? 'FAIL' : 'PASS'}: ${R.spot.over.length} crown(s) hung over the crate's footprint before it was set down (${R.spot.over.slice(0, 4).join('; ')}); ${left.length} after${left.length ? ': ' + left.map((p) => `${p.name} r${p.r.toFixed(1)} @${p.gap.toFixed(1)} m`).join('; ') : ''}`;
+          console.log(line);
+        }
         return ct?.label ?? 'crate';
       }
       return 'crate: no room in reach';
@@ -188,6 +235,155 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     },
     flat: () => { const d = c.drones.find((q) => q.kind === 'carrier'); if (!d) return 'no carrier'; d.battery = 0.01; return d.name; },
     look: (x: number, z: number, d = 14, yawDeg?: number) => { g.cam.lookAt(x, z, true); g.cam.dist = g.cam.distGoal = d; if (yawDeg !== undefined) g.cam.yaw = g.cam.yawGoal = (yawDeg * Math.PI) / 180; return [x, z]; },
+    reach: () => {
+      // every arm whose tool points down at the ground (claw, drill, torch): its sector swept in 0.3 m rings from the
+      // hull out past its reach, 0.24 rad apart and past the yaw stop either side. At each spot the arm's own servos
+      // (Arm.update, the IK the game runs) put the working point on the ground; tip() says where it got
+      const pod = c.pod, tp = new THREE.Vector3(), lines: string[] = [];
+      let ok = true;
+      for (const arm of c.arms.filter((a) => a.kind === 'manipulator' || a.kind === 'drill' || a.kind === 'welder')) {
+        const h = arm.hpt.angle + pod.yaw, saved = arm.target;
+        let n = 0, yes = 0, falseYes = 0, falseNo = 0, worst = 0; const bad: string[] = [];
+        for (let ai = -8; ai <= 8; ai++) for (let r = POD_R + 0.5; r <= arm.reach + 1.5; r += 0.3) {
+          const a = h + ai * 0.24, x = pod.x + Math.sin(a) * r, z = pod.z + Math.cos(a) * r, gy = g.world.surfaceY(x, z);
+          const say = arm.inReach(x, z);
+          arm.target = new THREE.Vector3(x, gy + TOUCH_Y, z);
+          for (let k = 0; k < 90; k++) arm.update(1 / 20, 0);
+          arm.tip(tp);
+          const miss = Math.hypot(tp.x - x, tp.y - gy - TOUCH_Y, tp.z - z);
+          n++;
+          if (say) { yes++; worst = Math.max(worst, miss); }
+          // yes but the fingertips stop short (a 12 cm slack), or no though they touch (the IK's 3 cm stretch band)
+          if (say && miss > 0.12) { falseYes++; if (bad.length < 4) bad.push(`said yes at ${r.toFixed(1)} m/${(ai * 0.24).toFixed(2)} rad, missed by ${miss.toFixed(2)}`); }
+          if (!say && miss < 0.03) { falseNo++; if (bad.length < 4) bad.push(`said no at ${r.toFixed(1)} m/${(ai * 0.24).toFixed(2)} rad, touched`); }
+        }
+        arm.target = saved;
+        const pass = falseYes === 0 && falseNo <= Math.max(3, yes * 0.04);
+        ok &&= pass;
+        lines.push(`${arm.name} (reach ${arm.reach.toFixed(2)} m): ${yes}/${n} spots in reach, the tip within ${worst.toFixed(3)} m of every one; ${falseYes} yes-but-missed, ${falseNo} no-but-touched${bad.length ? ' (' + bad.join('; ') + ')' : ''}`);
+      }
+      for (let k = 0; k < 80; k++) for (const a of c.arms) a.update(1 / 20, 0);
+      const line = `ROBOT REACH ${ok ? 'PASS' : 'FAIL'}: ${lines.join(' | ')}`;
+      console.log(line);
+      return line;
+    },
+    seam: () => {
+      // the nearest soft ore seam: a point of it the claw's fingertips get down to, else its edge within FAR_MAX of
+      // the pod at full drone signal
+      const Rg = g.region, pod = c.pod, claws = c.arms.filter((a) => a.kind === 'manipulator');
+      let best: { name: string; at: string; how: string; key: number } | null = null;
+      Rg.deposits.forEach((d, i) => {
+        if (!(d.amount > 0 && d.kind === 'ore' && !d.hidden && (d.tier ?? 0) === 0)) return;
+        let touch: [number, number] | null = null;
+        for (let k = 0; k < 32 && !touch; k++) for (const fr of [0.2, 0.5, 0.8]) {
+          const x = d.x + Math.cos((k / 32) * Math.PI * 2) * d.r * fr, z = d.z + Math.sin((k / 32) * Math.PI * 2) * d.r * fr;
+          if (Rg.depositAt(x, z, 0) === i && claws.some((a) => a.inReach(x, z))) { touch = [x, z]; break; }
+        }
+        const edge = Math.max(0, Math.hypot(d.x - pod.x, d.z - pod.z) - d.r), sig = c.signalAt(d.x, d.z);
+        const how = touch ? `in the claw's reach (its fingertips get down at ${touch[0].toFixed(1)},${touch[1].toFixed(1)})` : edge <= FAR_MAX && sig >= 0.99 ? `${edge.toFixed(1)} m out at signal ${sig.toFixed(2)}: a drone's work` : '';
+        if (!how) return;
+        const key = touch ? 0 : edge;
+        if (!best || key < best.key) best = { name: `${d.item ?? d.ore ?? 'ore'} (${d.amount} units)`, at: `${d.x.toFixed(1)},${d.z.toFixed(1)} r${d.r.toFixed(1)}`, how, key };
+      });
+      const b = best as { name: string; at: string; how: string } | null;
+      const line = b ? `ROBOT STARTER SEAM PASS: ${b.name} seam at ${b.at} ${b.how}` : `ROBOT STARTER SEAM FAIL: no soft ore seam in the claw's reach or within ${FAR_MAX} m of the pod`;
+      console.log(line);
+      return line;
+    },
+    canopySpot: () => {
+      // the free crate spot in the claw's reach with the most bush crowns hanging over it from beside it
+      const pod = c.pod, w = c.salvage.wreck, f = g.factory, fl = g.world.flora;
+      let best: { cx: number; cz: number; over: string[] } | null = null;
+      for (let r = 4.5; r <= 9; r += 0.5) for (let i = 0; i < 64; i++) {
+        const a = (i / 64) * Math.PI * 2, x = pod.x + Math.sin(a) * r, z = pod.z + Math.cos(a) * r;
+        if (w && w.pieces.some((p) => !p.taken && Math.hypot(p.x - x, p.z - z) < 2.2)) continue;
+        const cx = Math.floor(x - 1), cz = Math.floor(z - 0.5);
+        if (f.why('crate', cx, cz, 0, true) || !clawLid(cx, cz)) continue;
+        const o = overhang(cx, cz, 2, 1).filter((p) => !p.on && !p.tree && p.h >= 0.3);
+        if (o.length && (!best || o.length > best.over.length)) best = { cx, cz, over: o.map((p) => `${p.name} crown r${p.r.toFixed(1)} h${p.h.toFixed(1)} from ${p.gap.toFixed(1)} m`) };
+      }
+      R.spot = best;
+      if (best) R.look(best.cx + 1, best.cz + 0.5, 6.5);
+      console.log(`ROBOT CANOPY SPOT ${best ? `${best.cx},${best.cz}: ${best.over.length} bush crown(s) hang over it (${best.over.slice(0, 4).join('; ')})` : 'none: no bush crown hangs over a free crate spot in reach'} · ${fl.n} plants`);
+      return best;
+    },
+    shed: (s = 12) => {
+      const fl = g.world.flora, pod = c.pod, f = g.factory, w = c.salvage.wreck;
+      // a seed off a plant of THIS planet beside the pod: the sampler's own path (colony.sampleAt: the seed goes in
+      // the hold and storage.learnSeed puts its species on run.plants, the shed's list)
+      let pi = -1, pd = 1e9;
+      fl.near(pod.x, pod.z, 26, (i: number, d2: number) => {
+        const sp = fl.species[fl.sp[i]]; if (!sp || sp.tree || fl.bio[i] <= 0.1 || !ITEMS[seedOfArch(sp.arch)]) return;
+        if (fl.crown(i).h < 0.35) return;
+        let beast = false; g.world.near(fl.x[i], fl.z[i], 2.8, () => { beast = true; }); if (beast) return;
+        if (d2 < pd) { pd = d2; pi = i; }
+      });
+      if (pi < 0) return 'shed: no plant here to take a seed from';
+      const sp = fl.species[fl.sp[pi]], seed = seedOfArch(sp.arch);
+      const seeds0 = c.stock.count(seed);
+      for (let k = 0; k < 2; k++) c.sampleAt(new THREE.Vector3(fl.x[pi], g.world.surfaceY(fl.x[pi], fl.z[pi]) + 0.3, fl.z[pi]), 'QA SAMPLER');
+      const learnt = (g.run.plants ?? []).some((p) => p.name === sp.name);
+      // the shed: three cells square, plugged into the pod's core (within its plug reach), off the wreck
+      let spot: [number, number] | null = null;
+      for (let r = 6.5; r <= 9.5 && !spot; r += 0.5) for (let i = 0; i < 48 && !spot; i++) {
+        const a = (i / 48) * Math.PI * 2, x = pod.x + Math.sin(a) * r, z = pod.z + Math.cos(a) * r;
+        if (w && w.pieces.some((p) => !p.taken && Math.hypot(p.x - x, p.z - z) < 3)) continue;
+        const cx = Math.floor(x - 1.5), cz = Math.floor(z - 1.5);
+        if (!f.why('shed', cx, cz, 0, true)) spot = [cx, cz];
+      }
+      if (!spot) return 'shed: no room beside the pod';
+      // QA scaffolding: the shed is set down without its bill (the BUILD menu is PATH-gated in R2)
+      const b = f.place('shed', spot[0], spot[1], 0, true); if (!b) return 'shed: place failed';
+      shedB = b; shedSp = sp.name;
+      const r = RECIPE[growId(sp.name)];
+      // every shed recipe is a species of this region (no generic crop), and one not harvested here will not run
+      const foreign = RECIPES.filter((q) => q.at === 'shed' && !fl.species.some((x) => growId(x.name) === q.id)).map((q) => q.id);
+      const other = fl.species.find((x) => x && !(g.run.plants ?? []).some((p) => p.name === x.name) && RECIPE[growId(x.name)]);
+      const otherRuns = other ? f.recipeOk(RECIPE[growId(other.name)]) : false;
+      if (r) f.setRecipe(b, r);
+      fstep(3);
+      // its seed from the stores (taken off the plant above) and its water (none in the stores: a QA can)
+      shedIn = {};
+      if (r) for (const [id, n] of Object.entries(r.in) as [string, number][]) {
+        const mine = Math.min(n, c.stock.count(id as never));
+        if (mine > 0) c.stock.pay({ [id]: mine });
+        const got = f.give(b, id as never, n);
+        shedIn[id] = got; if (id !== seed && got > mine) shedIn['qa:' + id] = got - mine;
+      }
+      fstep(s);
+      const beds = (b as unknown as { __beds?: { sp: string; plants: unknown[]; k: number } }).__beds;
+      const ok = !!r && learnt && !foreign.length && !otherRuns && b.running && beds?.sp === sp.name && beds.plants.length === 6;
+      R.look(b.x, b.z, 6, 35);
+      const line = `ROBOT SHED ${ok ? 'PASS' : 'FAIL'}: ${sp.name} (${sp.arch}) · seed ${seed} sampled here ${c.stock.count(seed) + (shedIn[seed] ?? 0) - seeds0}, learnt ${learnt}; recipe ${r ? `${r.id} in ${JSON.stringify(r.in)} out ${JSON.stringify(r.out)} ${r.t} s` : 'MISSING'}; handed ${JSON.stringify(shedIn)}; ${b.status} running=${b.running} prog ${b.prog.toFixed(2)} power ${b.sat.toFixed(2)}; beds ${beds ? `${beds.plants.length} x ${beds.sp || '(bare)'} at ${beds.k.toFixed(2)}` : 'none'}; foreign shed recipes ${foreign.length}; a species not harvested here runs: ${otherRuns}`;
+      console.log(line);
+      return line;
+    },
+    shedDone: () => {
+      const b = shedB; if (!b || !b.recipe) return 'no shed';
+      let t = 0; while (b.running && t < 120) { fstep(1); t++; }
+      fstep(1);
+      const out: Record<string, number> = {}; for (const [k, n] of b.outBuf) if (n > 0) out[k] = n;
+      for (const [k, n] of b.store) if (n > 0) out[k] = (out[k] ?? 0) + n;
+      const want = b.recipe.out as Record<string, number>;
+      const same = Object.entries(want).every(([k, n]) => (out[k] ?? 0) >= n);
+      const beds = (b as unknown as { __beds?: { sp: string; plants: unknown[]; k: number } }).__beds;
+      const line = `ROBOT SHED CYCLE ${same ? 'PASS' : 'FAIL'}: ${shedSp} after ${t} s more · gave ${JSON.stringify(out)} (the recipe: ${JSON.stringify(want)}) · status ${b.status}; beds ${beds ? `${beds.plants.length} x ${beds.sp || '(bare)'} at ${beds.k.toFixed(2)}` : 'none'}`;
+      console.log(line);
+      return line;
+    },
+    vitals: () => {
+      type PV = { crew: boolean; teo: { well: number; state: string; o2: number | null } | null; beasts: { n: number; starving?: number } | null };
+      const pv = (c.vitals as unknown as { podView(): PV }).podView();
+      const tiles = [...document.querySelectorAll<HTMLElement>('.h7-corner .c8-tile')].filter((t) => t.style.display !== 'none').map((t) => (t.textContent ?? '').replace(/\s+/g, ' ').trim());
+      const alerts = (document.querySelector('.h7-corner .c8-alerts')?.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const crewEra = [...tiles, alerts].filter((t) => /\bCREW\b|\bOXYGEN\b|\bmeals?\b|% fit/i.test(t) || (/starving/i.test(t) && !pv.beasts?.starving));
+      const want = ['POWER', 'BATTERY', 'STORES', 'BEASTS', ...(pv.teo ? ['TEO'] : [])];
+      const missing = want.filter((k) => !tiles.some((t) => t.toUpperCase().startsWith(k)));
+      const ok = !pv.crew && !crewEra.length && !missing.length;
+      const line = `ROBOT VITALS ${ok ? 'PASS' : 'FAIL'}: tiles [${tiles.join(' | ')}] alerts [${alerts}]${crewEra.length ? ' crew-era: ' + crewEra.join('; ') : ''}${missing.length ? ' missing: ' + missing.join(',') : ''} · Teo ${pv.teo ? `${Math.round(pv.teo.well * 100)}% ${pv.teo.state}` : 'not here'} · beasts ${pv.beasts?.n ?? '-'}`;
+      console.log(line);
+      return line;
+    },
   };
   (window as unknown as { __robot: typeof R }).__robot = R;
   // frame the pod and the wreck strewn behind it
