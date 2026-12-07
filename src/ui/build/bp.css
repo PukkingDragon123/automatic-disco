@@ -252,6 +252,16 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bk-card.spin .bk-art { opacity: 0; }
 .bk-card.locked .bk-art { filter: grayscale(.9) brightness(.42) contrast(.9); }
 .bk-lock { position: absolute; left: 50%; top: 20px; margin-left: -24px; animation: bk-swing 2.6s ease-in-out infinite alternate; transform-origin: 50% 0; }
+/* the TEASER (V9: the next locked entry, the only one shown): the building as a dark silhouette with a one-pixel rim of
+   lamplight, its name dim, the line that opens it in amber */
+.bk-card.teaser { cursor: help; }
+.bk-card.teaser .bk-art { filter: brightness(0) drop-shadow(1px 0 0 #6d6248) drop-shadow(-1px 0 0 #6d6248) drop-shadow(0 1px 0 #6d6248) drop-shadow(0 -1px 0 #4a4232); opacity: .92; }
+.bk-card.teaser .bk-name.k7-t16 { color: #a89a74; }
+.bk-card.teaser .bk-facts.k7-t16 { color: #d8a848; }
+.bk-card.teaser .bk-why.k7-t16 { color: #f2c862; }
+.bk-card.teaser .bk-tier.k7-t16 { background: #3a3428; color: #d8a848; box-shadow: inset -1px -2px 0 #1a1712, inset 1px 1px 0 #5c5440, 0 0 0 1px #0a0b0c, 1px 2px 0 #0a0b0c; }
+.bk-var.step { top: 76px; }
+.bk-varr { width: 26px; height: 26px; image-rendering: pixelated; display: block; margin: -2px -2px 0; }
 .bk-lock img { width: 48px; height: 48px; image-rendering: pixelated; }
 @keyframes bk-swing { from { rotate: -4deg; } to { rotate: 4deg; } }
 .bk-tier.k7-t16 { position: absolute; left: 10px; top: 9px; z-index: 2; font-weight: normal; color: #1a1408; text-shadow: none; background: #d8ceb0; padding: 0 4px; line-height: 16px; pointer-events: none;

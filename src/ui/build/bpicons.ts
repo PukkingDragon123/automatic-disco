@@ -9,7 +9,7 @@ import { matPixels } from '../../gfx/mat';
 import { RAMPS as P } from '../../art/palette';
 import { play } from './juice';
 
-export type BpIcon = 'move' | 'rotate' | 'info' | 'pause' | 'play' | 'dismantle' | 'cancel' | 'lock' | 'flask' | 'cog' | 'star' | 'bolt' | 'check' | 'jack' | 'up' | 'worker' | 'hand' | 'clock' | 'exit';
+export type BpIcon = 'move' | 'rotate' | 'info' | 'pause' | 'play' | 'dismantle' | 'cancel' | 'lock' | 'flask' | 'cog' | 'star' | 'bolt' | 'check' | 'jack' | 'up' | 'worker' | 'hand' | 'clock' | 'exit' | 'prev' | 'next';
 type Shape = (x: number, y: number) => number; // a colour or -1
 
 const S = 24;
@@ -110,6 +110,9 @@ const SHAPES: Record<BpIcon, Shape> = {
     return -1;
   },
   up: (x, y) => (inPoly(x, y, [[11.5, 3], [21, 13], [16, 13], [16, 21], [7, 21], [7, 13], [2, 13]]) ? GREEN : -1),
+  // the variant stepper's keys (catalog.ts): a stout brass chevron with a dark rib down its spine
+  prev: (x, y) => (inPoly(x, y, [[5, 11.5], [15, 3], [19, 3], [11, 11.5], [19, 20], [15, 20]]) ? (seg(x, y, 7.5, 11.5, 15.5, 4.5) < 0.9 || seg(x, y, 7.5, 11.5, 15.5, 18.5) < 0.9 ? BRASS_L : BRASS) : -1),
+  next: (x, y) => (inPoly(x, y, [[18, 11.5], [8, 3], [4, 3], [12, 11.5], [4, 20], [8, 20]]) ? (seg(x, y, 15.5, 11.5, 7.5, 4.5) < 0.9 || seg(x, y, 15.5, 11.5, 7.5, 18.5) < 0.9 ? BRASS_L : BRASS) : -1),
   worker: (x, y) => {
     if (Math.hypot(x - 11.5, y - 7) < 4.2) return P.hide[4];
     if (y > 12 && Math.hypot((x - 11.5) * 0.85, y - 22) < 10) return P.olive[4];

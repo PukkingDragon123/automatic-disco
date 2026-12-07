@@ -158,26 +158,26 @@ export const NODES: PathNode[] = [
   T(8, 'window', 'Window', 'rooms', ['opening:window'], { pic: 'i:glass', words: 'Light in a room makes a happier beast.' }, 'st_lamp', 'lens', 2),
   // 0:45 CI 2
   T(9, 'foundry', 'Foundry', 'works', ['foundry', 'item:steel_ingot'], { pic: 'b:foundry', words: 'Ore and coal together. Steel, for what has to last.' }, 'b:foundry', 'furnace'),
-  T(9, 'assembler', 'Assembler', 'works', ['assembler'], { pic: 'b:assembler', words: 'Two parts in, one better part out.' }, 'b:assembler', 'gear', 1),
+  T(9, 'assembler', 'Assembler', 'works', ['assembler', 'miner2', 'sys:blueprint'], { pic: 'b:assembler', words: 'Two parts in, one better part out.' }, 'b:assembler', 'gear', 1),
   T(9, 'composter', 'Composter', 'beasts', ['composter', 'item:fertilizer'], { pic: 'b:composter', words: 'Dung and stalks rot into fertilizer. Nothing wasted.' }, 'b:spreader', 'sprout', 2),
   // 0:55 the first Dungbull
   T(10, 'feed_mixer', 'Feed Mixer', 'beasts', ['feed_mixer', 'item:fodder'], { pic: 'b:feed_mixer', words: 'Grass and grain mixed right. A herd eats a lot.' }, 'b:feedvat', 'sapling'),
   T(10, 'barn', 'Barn', 'rooms', ['room:barn', 'lamp'], { pic: 'b:floodlight', words: 'A pen with a window, a lamp and a bed each.' }, 'room_barn', 'shield', 1),
-  T(10, 'field_zone', 'Field', 'beasts', ['field', 'item:grass'], { pic: 'i:grass', words: 'Fertilize a field and the grass comes back thicker.' }, 'b:planter', 'sprout', 2),
+  T(10, 'field_zone', 'Field', 'beasts', ['field', 'item:grass', 'planter'], { pic: 'i:grass', words: 'Fertilize a field and the grass comes back thicker.' }, 'b:planter', 'sprout', 2),
   // 1:05 CI 3
   T(11, 'research_desk', 'Research Desk', 'lab', ['research_desk', 'room:research_room', 'sys:rp'], { pic: 'b:research_desk', words: 'Samples and notes on a desk. Read them, learn more.' }, 'station', 'lens'),
-  T(11, 'refinery', 'Refinery', 'works', ['refinery', 'pole', 'item:plastic', 'item:rubber'], { pic: 'b:refinery', words: 'Oil and water into plastic and rubber.' }, 'b:refinery', 'drop', 1),
+  T(11, 'refinery', 'Refinery', 'works', ['refinery', 'pole', 'item:plastic', 'item:rubber', 'belt2', 'lift'], { pic: 'b:refinery', words: 'Oil and water into plastic and rubber.' }, 'b:refinery', 'drop', 1),
   T(11, 'cortex_chip', 'Cortex Chip (N2)', 'lab', ['item:cortex_chip'], { pic: 'i:cortex_chip', words: 'Two jobs, machines, a fight. A smarter beast.' }, 'logic', 'nodes', 2),
   // 1:20 an N2 beast runs a machine
   T(12, 'clinic', 'Clinic', 'rooms', ['room:clinic'], { pic: 'b:implant_table', words: 'A clean floor and a lamp. Implants heal faster here.' }, 'station', 'cross'),
   T(12, 'splice_slot3', 'Third Splice Slot', 'lab', ['splice:3'], { pic: 'dock_lab', words: 'Three grafts on one calf. Read the odds first.' }, 'dock_lab', 'dna', 1),
   T(12, 'cargo_frame', 'Cargo Frame', 'cyber', ['cy:cy_cargo'], { pic: 'cy_cargo', words: 'A frame on a long back. Thirty loads at a trot.' }, 'arm_grapple', 'crate', 2),
   // 1:35 CI 4
-  T(13, 'implant_fab', 'Manufacturer + Implant Fab', 'works', ['manufacturer', 'implant_fab'], { pic: 'b:manufacturer', words: 'Servos, control units, implants. The big shop.' }, 'b:manufacturer', 'factory'),
+  T(13, 'implant_fab', 'Manufacturer + Implant Fab', 'works', ['manufacturer', 'implant_fab', 'belt3', 'miner3'], { pic: 'b:manufacturer', words: 'Servos, control units, implants. The big shop.' }, 'b:manufacturer', 'factory'),
   T(13, 'gripper_arm', 'Gripper Arm', 'cyber', ['cy:cy_gripper'], { pic: 'cy_gripper', words: 'Two more hands on a Fourhand. Twice the work.' }, 'arm_grapple', 'claw', 1),
   T(13, 'sheet_iron', 'Sheet-Iron Walls', 'rooms', ['room:sheet_iron'], { pic: 'i:iron_plate', words: 'Corrugated iron on rails. Cold, but it holds.' }, 'pod_plating', 'shield', 2),
   // 1:50 the first Fourhand
-  T(14, 'guard_job', 'Guard Job', 'beasts', ['job:guard', 'dock:troops'], { pic: 'dock_troops', words: 'Something on the ridge is watching. Post a guard.' }, 'dock_troops', 'arms'),
+  T(14, 'guard_job', 'Guard Job', 'beasts', ['job:guard', 'dock:troops', 'turret'], { pic: 'dock_troops', words: 'Something on the ridge is watching. Post a guard.' }, 'dock_troops', 'arms'),
   T(14, 'armour_plating', 'Armour Plating', 'cyber', ['cy:cy_plating'], { pic: 'cy_plating', words: 'Bolt plate over the shoulders. Guards come home.' }, 'pod_plating', 'shield', 1),
   // 2:00 CI 5
   T(15, 'cortex_lattice', 'Cortex Lattice (N3)', 'lab', ['item:cortex_lattice'], { pic: 'i:cortex_lattice', words: 'Three jobs, production lines, squads. Mind the load.' }, 'logic', 'nodes'),
@@ -189,6 +189,7 @@ export const NODES: PathNode[] = [
   R('room_merge', 'L and T Rooms', 'rooms', 2, 30, ['room:merge'], { pic: 'dock_build', words: 'Join two rooms into an L or a T.' }, 'dock_build', 'factory', [], 1),
   R('sedative_dart', 'Sedative Dart', 'beasts', 2, 40, ['item:sedative_dart', 'capture:large'], { pic: 'tool_sampler', words: 'The big ones need a dart before the cage.' }, 'tool_sampler', 'vial', [], 1),
   R('clean_bench', 'Clean Bench', 'lab', 2, 40, ['splice:+10'], { pic: 'dock_lab', words: 'Wipe everything twice. Splices take ten percent more.' }, 'dock_lab', 'flask', [], 2),
+  R('posters', 'Colony Posters', 'rooms', 3, 15, ['posters', 'loom', 'item:paper'], { pic: 'b:poster_teo_barrera_he_taught_us', words: 'Rag paper, char ink. Put the lessons up on the walls.' }, 'b:loom', 'photo', [], 3),
   R('carrier_test', 'Carrier Test', 'lab', 3, 60, ['lab:carrier_test'], { pic: 'tool_sampler', words: 'Read the hidden half of a genome before you breed.' }, 'tool_sampler', 'dna', ['clean_bench']),
   R('drone_cells2', 'Long-Range Cells', 'works', 3, 60, ['battery:2'], { pic: 'drone_hauler', words: 'Two more minutes again. Mine the far seams.' }, 'drone_hauler', 'battery', ['drone_cells'], 1),
   R('cy_digclaw', 'Digging Claws', 'cyber', 4, 40, ['cy:cy_digclaw'], { pic: 'cy_digclaw', words: 'Steel claws on a Scaleback. It digs ore all day.' }, 'arm_drill', 'pick'),
@@ -230,6 +231,12 @@ export const KIND_ALIAS: Record<string, string> = {
  *  an N1 job (the Neural Tab opens BEASTS), running a machine an N2 one (V9 2.5) */
 export const SKILL_FEATURE: Record<string, string> = {
   works: 'dock:build', steam: 'foundry', chem: 'refinery', robotics: 'robotfab', haul: 'dock:beasts', operate: 'item:cortex_chip',
+  // the rest of the v8 tree: each gate now opens with the PATH node that took its place
+  belt2: 'belt2', belt3: 'belt3', miner2: 'miner2', miner3: 'miner3', turret: 'turret',
+  sow: 'planter',            // the Seed Planter comes with the Field (row 0:55)
+  convert: 'cage_trap',      // the Neural Graft's conversion is the Cage Trap's catch now (row 0:12)
+  blueprint: 'sys:blueprint', // copy and paste a group of machines: with the Assembler (CI 2)
+  atomic: 'robotfab',        // the Atomic Pile powers nothing in ODDWORLD before the robot works (RP, CI 5)
 };
 /** the build menu's entries (V9 1: at most 6 to 0:30): kinds that share an entry show as one card with variants.
  *  The table's own groupings ("Pen (Trough, Straw Bed)", "Sampler + Sequencer") and room fittings are one entry each;
@@ -241,13 +248,18 @@ export const MENU_ENTRY: Record<string, string> = {
   implant_table: 'lab', sampler: 'lab', sequencer: 'lab', splice_rig: 'lab', research_desk: 'lab',
   campfire_forge: 'benches', field_bench: 'benches',
   room: 'room', door: 'room', window: 'room', 'opening:door': 'room', 'opening:window': 'room',
-  composter: 'farm', feed_mixer: 'farm', field: 'farm',
+  composter: 'farm', feed_mixer: 'farm', field: 'farm', planter: 'farm',
+  // the conveyor marks and the lift are one card (MK I / MK II / MK III / LIFT); the miners stand with the burner drill
+  belt2: 'belt', belt3: 'belt', lift: 'belt', miner2: 'machines', miner3: 'machines',
+  // the posters (one card, a title each) and the loom that makes their paper
+  posters: 'posters', loom: 'posters',
 };
 /** the menu caps (V9 1): entries at most 6 to 0:30, 12 to 1:00, 20 at 2:00 */
 export const menuCap = (min: number) => (min < 30 ? 6 : min <= 60 ? 12 : 20);
 /** own keys only: a kind named like an Object member ('constructor') is not looked up on the prototype */
 const ownKey = (o: Record<string, string>, k: string) => (Object.prototype.hasOwnProperty.call(o, k) ? o[k] : undefined);
-export const featureOfKind = (kind: string) => ownKey(KIND_ALIAS, kind) ?? kind;
+/** every poster title (art/posters.ts 'poster_<id>') is one PATH feature: 'posters' */
+export const featureOfKind = (kind: string) => ownKey(KIND_ALIAS, kind) ?? (kind.startsWith('poster_') ? 'posters' : kind);
 /** the build-menu entry a kind shows under (QA counts distinct entries; the menu may group by it) */
 export const entryOf = (kind: string) => ownKey(MENU_ENTRY, featureOfKind(kind)) ?? featureOfKind(kind);
 
@@ -300,6 +312,9 @@ export class Path {
   quests: unknown = null; social: unknown = null;
   /** a banked row's wait after the row above it (play seconds; the QA shortens it) */
   gap = ROW_GAP;
+  /** the build menu's cap (V9 1: 6 entries to 0:30, 12 to 1:00, 20 at 2:00): false holds a row whose new entries would
+   *  run the menu over the cap for the play clock until the cap rises (research/index.ts sets it from research/menu.ts) */
+  capOk: ((row: number) => boolean) | null = null;
   /** play seconds when each row opened, and when each row trigger was met ('step:<key>' | 'ci:<tier>') */
   private rowAt = new Map<number, number>();
   private metAt = new Map<string, number>();
@@ -428,12 +443,13 @@ export class Path {
     const prev = this.rowAt.get(i - 1), met = this.metAt.get(rowKey(i));
     return prev === undefined || met === undefined || met > prev || now - prev >= this.gap;
   }
-  /** a row whose trigger is met but waits its turn */
-  waiting(i: number) { return !this.rows.has(i) && this.rowReached(i) && !this.inTurn(i); }
+  /** a row whose trigger is met but waits its turn (the table's order, the banked gap, the menu cap) */
+  waiting(i: number) { return !this.rows.has(i) && this.rowReached(i) && (!this.inTurn(i) || (!!this.capOk && !this.capOk(i))); }
   /** rows whose trigger is met open, in the table's order, their nodes and fire their world change (polled; cheap) */
   tick() {
     for (let i = 0; i < ROWS.length; i++) {
       if (this.rows.has(i) || !this.rowReached(i) || !this.inTurn(i)) continue;
+      if (this.capOk && !this.capOk(i)) break;
       this.rows.add(i); this.rowAt.set(i, this.played());
       for (const id of ROWS[i].unlocks) if (!this.own.has(id)) this.unlock(id, true);
       this.emit('row', { row: i });

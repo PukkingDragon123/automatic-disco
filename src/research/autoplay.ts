@@ -40,6 +40,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   engine.setScreen(g);
   const G = g as unknown as Any;
   g.speed = 1;
+  // the page's own frame loop stays off (main.ts starts it after the route): the bot steps the sim itself
+  (engine as unknown as { ticking: boolean }).ticking = true;
   if (!G.colony?.ready) g.beginStory();
   const path = (): Path => G.path;
   const STEP = Math.max(1, Number(P.get('speed') ?? 8)) / 30;

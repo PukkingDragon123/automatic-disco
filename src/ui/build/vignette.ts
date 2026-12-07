@@ -3,8 +3,10 @@
 // colony). One shared WebGL canvas is laid over whichever panel is open, at half resolution and shown at 2x with
 // nearest-neighbour filtering, so the models read as pixel art like the lowpix textures they wear. Stages are
 // DOM elements: each frame every visible stage's scene is drawn into its rectangle (scissored to a clip element
-// when it sits in a scrolling list). Live models come from the user's lowpix tool where one exists
-// (public/models/logistics/<kind>.glb, built from src/logistics/lowpix/*.json), else from the factory's own models.
+// when it sits in a scrolling list). Live models are the real ones: the Blender .glb of every v9 machine, bio bench,
+// beast furniture, room prop and poster board (factory/glbMachines.ts GLB_MACHINES, models/props9.ts; fetched once,
+// the first time any card asks, its moving 'part<k>' nodes turning as in the world), else the user's lowpix tool's
+// (public/models/logistics/<kind>.glb), else the factory's own models.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { FDEFS, isBelt, type FKind } from '../../factory/defs';
@@ -15,6 +17,8 @@ import { shapeOf } from '../../logistics/catalog';
 import { ContainerModel } from '../../inv/models';
 import { Container } from '../../inv/container';
 import { CONTAINER_KINDS, type ContainerKind } from '../../inv/kinds';
+import { GLB_MACHINES, GLB_MOTION } from '../../factory/glbMachines';
+import { cloneGlb, glbReady, loadGlb, preloadGlb } from '../../models/glb';
 
 export interface Stage {
   el: HTMLElement;
@@ -143,13 +147,27 @@ export function lowpixModel(kind: string, onLoad?: () => void): THREE.Group | nu
   return null;
 }
 let mat: THREE.Material | null = null;
+/** the v9 .glb a building kind is drawn with (own keys only: 'constructor' is not Object's) */
+const glbOf = (kind: string) => (Object.prototype.hasOwnProperty.call(GLB_MACHINES, kind) ? GLB_MACHINES[kind] : null);
+let preloaded = false;
+/** a v9 model for a kind now (a clone), or null while it loads (onLoad is called once it has arrived) */
+function v9Model(kind: string, onLoad?: () => void): THREE.Group | null {
+  const name = glbOf(kind); if (!name) return null;
+  if (!preloaded) { preloaded = true; void preloadGlb([...new Set(Object.values(GLB_MACHINES))]); }
+  if (glbReady(name)) return cloneGlb(name);
+  void loadGlb(name).then((a) => { if (a) onLoad?.(); });
+  return null;
+}
 export interface Live { root: THREE.Group; tick(dt: number, running: boolean): void; size: THREE.Vector3; center: THREE.Vector3; lowpix: boolean }
 const _box = new THREE.Box3();
 /** a building as a live model: its moving parts turn, press and rock while it runs; a container is the inventory
  *  agent's own model, showing its real load when the container is given */
 export function liveModel(kind: FKind, onReady?: () => void, box?: unknown): Live {
   const def = FDEFS[kind], root = new THREE.Group();
-  const lp = lowpixModel(kind, onReady);
+  const v9 = v9Model(kind, onReady);
+  const lp = v9 ? null : lowpixModel(kind, onReady);
+  /** a .glb's moving nodes: their rest pose, then the motion */
+  const gparts: { o: THREE.Object3D; p: Pick<Part, 'mode' | 'axis' | 'speed' | 'amp'>; pos: THREE.Vector3; rot: THREE.Euler }[] = [];
   const spin: { o: THREE.Object3D; ax: 'x' | 'y' | 'z'; sp: number }[] = [];
   const parts: { o: THREE.Object3D; p: Part; base: THREE.Vector3 }[] = [];
   let cm: ContainerModel | null = null;
@@ -160,6 +178,17 @@ export function liveModel(kind: FKind, onReady?: () => void, box?: unknown): Liv
   if (cm) { /* the container model is the whole thing */ }
   else if (tool) { try { root.add(roomModel(tool)); } catch (e) { console.error('room preview', e); } }
   else if (kind === 'field') { try { root.add(fieldModel()); } catch (e) { console.error('field preview', e); } }
+  else if (v9) {
+    root.add(v9);
+    const name = glbOf(kind)!, mo = GLB_MOTION[name];
+    const proc = mo ? null : (() => { try { const sh = shapeOf(kind); return modelFor(sh.key, def?.model, sh.hook).parts; } catch { return null; } })();
+    v9.traverse((o) => {
+      if (!o.name.startsWith('part')) return;
+      const k = Number(o.name.slice(4)); if (!Number.isInteger(k)) return;
+      const p = mo?.[k] ?? proc?.[k]; if (!p) return;
+      gparts.push({ o, p, pos: o.position.clone(), rot: o.rotation.clone() });
+    });
+  }
   else if (lp) {
     const c = lp.clone(true);
     root.add(c);
@@ -178,9 +207,19 @@ export function liveModel(kind: FKind, onReady?: () => void, box?: unknown): Liv
   const size = _box.getSize(new THREE.Vector3()), center = _box.getCenter(new THREE.Vector3());
   let ph = 0;
   return {
-    root, size, center, lowpix: !!lp,
+    root, size, center, lowpix: !!lp || !!v9,
     tick(dt, running) {
       ph += dt * (running ? 1 : 0.15);
+      for (const { o, p, pos, rot } of gparts) {
+        o.position.copy(pos); o.rotation.copy(rot);
+        switch (p.mode) {
+          case 'spin': o.rotation[p.axis] += ph * p.speed; break;
+          case 'rock': o.rotation[p.axis] += Math.sin(ph * p.speed * Math.PI) * (p.amp ?? 0.3); break;
+          case 'yaw': o.rotation.y += Math.sin(ph * p.speed) * (p.amp ?? 0.5); break;
+          case 'bob': o.position.y += Math.sin(ph * p.speed * 6) * (p.amp ?? 0.1); break;
+          case 'press': { if (p.axis === 'x') { o.position.x += Math.sin(ph * p.speed * 2) * (p.amp ?? 0.5); break; } const c = (ph * p.speed) % 1; o.position.y -= (c < 0.3 ? c / 0.3 : c < 0.5 ? 1 : 1 - (c - 0.5) / 0.5) * (p.amp ?? 0.3); break; }
+        }
+      }
       if (cm && Math.floor(ph * 2) !== Math.floor((ph - dt) * 2)) cm.update();
       for (const s of spin) s.o.rotation[s.ax] += dt * s.sp * (running ? 1 : 0.08);
       for (const { o, p, base } of parts) {

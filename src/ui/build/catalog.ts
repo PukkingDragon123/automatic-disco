@@ -9,6 +9,10 @@
 //   turns right round on its own turntable under the pointer), its tier, how many stand already, its name, size and
 //   power, and its bill as item icons with the stores' count (red where short); locked ones dark with a padlock and the
 //   one line that unlocks them.
+// V9 1 (not overwhelming): ONE CARD PER MENU ENTRY (research/path.ts MENU_ENTRY groups kinds: the fittings, the lab
+// benches, the ROOM tool and its openings, the conveyor marks ...): its open kinds are the card's variants (kit keys
+// for up to three, a stepper past that). Locked entries are HIDDEN except the next one on the PATH, the TEASER: its
+// card stands as a dark silhouette with the one line that opens it (research/menu.ts). A tab with no card hides.
 // Hover a card: the detail card (detail.ts) shows everything about it. Click a card: it is picked and taken in hand.
 // Drag a card onto the map: the ghost follows the pointer; let go to stake the site.
 import type { Factory } from '../../factory/factory';
@@ -24,6 +28,8 @@ import { buildingStill as spinFrame, PIC_RES } from '../icons8/building'; // ICO
 import { bpIcon } from './bpicons';
 import { play } from './juice';
 import { bill, billSum, tierOf, ROMAN, CAT_DESC, catName, esc, fmt, builtOf, oneLine, say, upkeep, lockWords, type BillLine } from './info';
+import { menuEntries, type MenuView } from '../../research/menu';
+import { entryOf } from '../../research/path';
 
 export interface CatalogHost {
   /** a click: take the building in hand */
@@ -88,11 +94,24 @@ function cardSpec(w: number, h: number, tone: Tone, lamp: 'green' | 'amber' | 'r
 /** the ROOM tool's three openings are ONE menu entry (research/path.ts MENU_ENTRY) and so ONE card, with a three-way
  *  DOOR / WINDOW / PORT choice on it (the room panel keeps its own DOOR / WINDOW / PORT keys) */
 const OPENINGS = ['door', 'window', 'wall_port'] as FKind[];
-const VAR_LABEL: Record<string, [string, number]> = { door: ['DOOR', 40], window: ['WINDOW', 50], wall_port: ['PORT', 40] };
-/** a list with the openings folded into the first of them that is in it */
+const VAR_LABEL: Record<string, [string, number]> = { door: ['DOOR', 40], window: ['WINDOW', 50], wall_port: ['PORT', 40], room: ['ROOM', 40], belt1: ['MK I', 36], belt2: ['MK II', 40], belt3: ['MK III', 46], lift: ['LIFT', 38] };
+/** a list with each menu entry folded into the first of its kinds that is in it */
 export function oneCardEach(ks: FKind[]): FKind[] {
-  let seen = false;
-  return ks.filter((k) => { if (!OPENINGS.includes(k)) return true; if (seen) return false; seen = true; return true; });
+  const seen = new Set<string>();
+  return ks.filter((k) => { const e = entryOf(k); if (seen.has(e)) return false; seen.add(e); return true; });
+}
+/** a menu entry as the catalogue shows it: its kinds (the open ones; the teaser's one), its tab, whether it is the teaser */
+interface EntryCard { entry: string; kinds: FKind[]; home: BuildCat; teaser: boolean }
+/** every card of the menu now, in catalogue order: an entry lives in the tab of its first open kind */
+function entryCards(view: MenuView): EntryCard[] {
+  const out = new Map<string, EntryCard>();
+  for (const c of BUILD_CATS) for (const k of kindsIn(c.k)) {
+    const e = entryOf(k);
+    const open = view.kinds[e]?.includes(k);
+    if (open) { const x = out.get(e); if (x) x.kinds.push(k); else out.set(e, { entry: e, kinds: [k], home: c.k, teaser: false }); }
+    else if (view.teaserKind === k && !out.has(e)) out.set(e, { entry: e, kinds: [k], home: c.k, teaser: true });
+  }
+  return [...out.values()];
 }
 let varCss = false;
 function installVarCSS() {
@@ -101,7 +120,9 @@ function installVarCSS() {
   st.textContent = `.bk-var { position: absolute; left: 6px; right: 6px; top: 80px; z-index: 3; display: flex; justify-content: center; gap: 1px; }
 .bk-card.vars .bk-built { display: none; }
 .bk-var .kkey { cursor: pointer; }
-.bk-var .kkey-t.k7-t16 { font: 11px 'OW Num', monospace; letter-spacing: 0; }`;
+.bk-var .kkey-t.k7-t16 { font: 11px 'OW Num', monospace; letter-spacing: 0; }
+.bk-var.step { justify-content: space-between; align-items: center; left: 10px; right: 10px; }
+.bk-var.step .bk-vn.k7-t16 { color: #f2ecd4; background: rgba(10,11,12,.82); padding: 0 6px; line-height: 18px; box-shadow: 0 0 0 1px #0a0b0c, inset 0 1px 0 rgba(255,255,255,.08); }`;
   document.head.append(st);
 }
 
@@ -110,16 +131,17 @@ class Card {
   private cv: HTMLCanvasElement; private g: CanvasRenderingContext2D; private img: HTMLImageElement; private costEl: HTMLDivElement; private builtEl: HTMLElement;
   private nameEl: HTMLElement; private factsEl: HTMLElement; private tierEl: HTMLElement; private lockEl: HTMLElement | null = null;
   lock: Lock; short = false; hot = false; ang = 0; private spin = 0; private cur = -1; private key = ''; private fr: Frame;
-  /** the kinds this card offers (the openings: three, else just its own) and the one chosen */
-  readonly variants: FKind[]; private vi = 0; private varKeys: PKey[] = [];
+  /** the kinds this card offers (its menu entry's open kinds) and the one chosen */
+  readonly variants: FKind[]; private vi = 0; private varKeys: PKey[] = []; private stepN: HTMLElement | null = null;
   get kind(): FKind { return this.variants[this.vi]; }
-  constructor(kind: FKind, readonly cat: BuildCatalog, i: number) {
-    this.variants = OPENINGS.includes(kind) ? OPENINGS.filter((k) => FDEFS[k]) : [kind];
-    this.vi = Math.max(0, this.variants.indexOf(kind));
+  constructor(kinds: FKind[], readonly cat: BuildCatalog, i: number, readonly teaser = false) {
+    const kind = kinds[0];
+    this.variants = kinds.filter((k) => FDEFS[k]);
+    this.vi = 0;
     const d = FDEFS[kind], f = cat.f;
     this.lock = buildingLock(f.g, kind);
     const el = (this.el = document.createElement('div'));
-    el.className = 'bk-card' + (this.lock.ok ? '' : ' locked');
+    el.className = 'bk-card' + (this.lock.ok ? '' : ' locked') + (teaser ? ' teaser' : '');
     el.dataset.kind = kind;
     el.style.setProperty('--i', String(i));
     el.innerHTML = `<div class="bk-pic"><img class="bk-art" src="${art(kind)}" alt="" draggable="false"><canvas class="bk-spin" width="${PW * PIC_RES}" height="${PH * PIC_RES}"></canvas></div>`
@@ -129,25 +151,40 @@ class Card {
     this.img = el.querySelector('.bk-art')!; this.costEl = el.querySelector('.bk-cost')!; this.builtEl = el.querySelector('.bk-built')!;
     this.nameEl = el.querySelector('.bk-name')!; this.factsEl = el.querySelector('.bk-facts')!; this.tierEl = el.querySelector('.bk-tier')!;
     if (this.variants.length > 1) {
-      // the three-way choice: a row of kit keys over the foot of the picture well; a key picks that opening and
-      // takes it in hand (its own tooltip says what it is and costs)
       installVarCSS();
       el.classList.add('vars');
       const row = document.createElement('div'); row.className = 'bk-var';
-      this.variants.forEach((k, j) => {
-        const [lab, w] = VAR_LABEL[k] ?? [FDEFS[k].name.toUpperCase(), 48];
-        const key = pkey(lab, () => this.choose(j, true), { w, h: 22, tone: 'cream', lamp: false, sound: 'switch' });
-        key.addEventListener('pointerdown', (e) => e.stopPropagation());
-        bindTip(key, () => ({ ...buildingTip(this.cat.f, k), hint: [['Click', `take a ${FDEFS[k].name.toLowerCase()} in hand`]] }));
-        row.append(key); this.varKeys.push(key);
-      });
+      const labels = this.variants.map((k) => VAR_LABEL[k] ?? [shortName(k), 8 + shortName(k).length * 7] as [string, number]);
+      if (this.variants.length <= 3 && labels.reduce((s, [, w]) => s + w + 1, 0) <= 128) {
+        // up to three: a row of kit keys over the foot of the picture well; a key picks that kind and takes it in hand
+        // (its own tooltip says what it is and costs)
+        this.variants.forEach((k, j) => {
+          const [lab, w] = labels[j];
+          const key = pkey(lab, () => this.choose(j, true), { w, h: 22, tone: 'cream', lamp: false, sound: 'switch' });
+          key.addEventListener('pointerdown', (e) => e.stopPropagation());
+          bindTip(key, () => ({ ...buildingTip(this.cat.f, k), hint: [['Click', `take a ${FDEFS[k].name.toLowerCase()} in hand`]] }));
+          row.append(key); this.varKeys.push(key);
+        });
+      } else {
+        // more: a stepper (the previous and next kit keys either side of "2 / 5"); the card shows the one chosen
+        row.classList.add('step');
+        const n = document.createElement('b'); n.className = 'bk-vn k7-t16'; this.stepN = n;
+        const arrow = (d: -1 | 1) => {
+          const key = pkey('', () => this.choose((this.vi + d + this.variants.length) % this.variants.length), { w: 28, h: 26, tone: 'cream', lamp: false, sound: 'switch' });
+          const im = new Image(); im.src = bpIcon(d < 0 ? 'prev' : 'next'); im.alt = ''; im.className = 'bk-varr'; key.querySelector('.kkey-t')!.append(im);
+          key.addEventListener('pointerdown', (e) => e.stopPropagation());
+          bindTip(key, () => ({ title: d < 0 ? 'PREVIOUS' : 'NEXT', desc: `The ${this.variants.length} kinds on this card: ${this.variants.map((k) => FDEFS[k].name).join(', ')}.`, hint: [['Click', 'show the ' + (d < 0 ? 'previous' : 'next') + ' one']] }));
+          return key;
+        };
+        row.append(arrow(-1), n, arrow(1));
+      }
       el.append(row);
     }
     this.paintKind();
-    this.fr = frame(el, (w, h) => cardSpec(w, h, this.lock.ok ? (this.cat.pick === this.kind ? 'brass' : 'steel') : 'dark', !this.lock.ok ? 'red' : this.short ? 'amber' : 'green', 31), { pad: 8 });
+    this.fr = frame(el, (w, h) => cardSpec(w, h, this.teaser ? 'dark' : this.lock.ok ? (this.cat.pick === this.kind ? 'brass' : 'steel') : 'dark', this.teaser ? 'amber' : !this.lock.ok ? 'red' : this.short ? 'amber' : 'green', 31), { pad: 8 });
     el.addEventListener('pointerenter', () => this.setHot(true));
     el.addEventListener('pointerleave', () => this.setHot(false));
-    bindTip(el, () => buildingTip(this.cat.f, this.kind));
+    bindTip(el, () => (this.teaser ? teaserTip(this.cat.f, this.kind) : buildingTip(this.cat.f, this.kind)));
   }
   /** the chosen kind's name, facts, tier, picture, lock and bill */
   private paintKind() {
@@ -156,11 +193,12 @@ class Card {
     this.el.classList.toggle('locked', !this.lock.ok);
     this.el.dataset.kind = kind;
     const pw = d.power > 0 ? `${fmt(d.power)} MW` : d.power < 0 ? `+${fmt(-d.power)} MW` : 'no power';
-    this.tierEl.textContent = `TIER ${ROMAN[tierOf(kind)]}`;
+    this.tierEl.textContent = this.teaser ? 'NEXT' : `TIER ${ROMAN[tierOf(kind)]}`;
     this.nameEl.textContent = d.name;
-    this.factsEl.textContent = `${footW(d, 0)}x${footD(d, 0)} m  ·  ${pw}`;
+    this.factsEl.textContent = this.teaser ? 'NEXT ON THE PATH' : `${footW(d, 0)}x${footD(d, 0)} m  ·  ${pw}`;
+    if (this.stepN) this.stepN.textContent = `${this.vi + 1} / ${this.variants.length}`;
     this.lockEl?.remove(); this.lockEl = null;
-    if (!this.lock.ok) { const l = document.createElement('span'); l.className = 'bk-lock'; l.innerHTML = `<img src="${bpIcon('lock')}" alt="">`; this.el.querySelector('.bk-pic')!.append(l); this.lockEl = l; }
+    if (!this.lock.ok && !this.teaser) { const l = document.createElement('span'); l.className = 'bk-lock'; l.innerHTML = `<img src="${bpIcon('lock')}" alt="">`; this.el.querySelector('.bk-pic')!.append(l); this.lockEl = l; }
     this.img.src = art(kind); this.img.style.imageRendering = ''; wantHiArt(kind, this.img);
     this.cur = -1;
     this.varKeys.forEach((k, j) => k.setOn(j === this.vi));
@@ -246,6 +284,16 @@ export function itemTip(l: BillLine): TipContent {
     status: l.short ? [`Short: haulers deliver what there is; the site waits for ${l.need - l.have} more.`, 'warn'] : ['Enough in the stores.', 'ok'],
   };
 }
+/** a variant key's label: the kind's name, shortened to fit a key (STRAW BED, TROUGH, CRATE ...) */
+function shortName(k: FKind): string {
+  const n = FDEFS[k].name.toUpperCase().replace(/^(STORAGE|BAIT|TIMBER|CAGE) /, '').replace(/ (MK\.?|MARK) /, ' ');
+  return n.length > 9 ? n.split(' ')[0].slice(0, 9) : n;
+}
+/** the teaser card in a tooltip: what is coming next on the PATH and what opens it (its bill stays a surprise) */
+function teaserTip(f: Factory, kind: FKind): TipContent {
+  const lk = buildingLock(f.g, kind), d = FDEFS[kind];
+  return { title: d.name.toUpperCase(), sub: 'NEXT ON THE PATH', desc: oneLine(say(d.desc)), status: [lk.why ? shortWhy(lk.why) : 'Soon.', 'info'] };
+}
 /** a building in a tooltip: what it is, what it costs, what it takes to run, where it goes, whether it can be built */
 export function buildingTip(f: Factory, kind: FKind): TipContent {
   const d = FDEFS[kind], lines = bill(f, kind), [n, s] = builtOf(f, kind), lk = buildingLock(f.g, kind), short = lines.filter((l) => l.short);
@@ -280,6 +328,10 @@ export class BuildCatalog {
   hot: FKind | null = null; pick: FKind | null = null;
   private drag: { kind: FKind; card: Card; x: number; y: number; on: boolean; out: boolean; ghost: HTMLDivElement | null } | null = null;
   private lockKey = ''; private t = 0;
+  /** the menu now (research/menu.ts): open entries, the teaser */
+  private view: MenuView | null = null;
+  private entries(): EntryCard[] { this.view = menuEntries(this.f.g); return entryCards(this.view); }
+  private inCat(c: BuildCat, es = this.entries()) { return es.filter((e) => e.home === c); }
 
   constructor(readonly f: Factory, readonly host: CatalogHost) {
     registerColonyBuildings();
@@ -337,8 +389,9 @@ export class BuildCatalog {
 
   // ------------------------------------------------------------------ open / close, tabs, filters
   open(cat?: BuildCat) {
+    const es = this.entries();
     if (cat) this.cat = cat;
-    else if (!kindsIn(this.cat).some((k) => buildingLock(this.f.g, k).ok)) { const c = BUILD_CATS.find((x) => kindsIn(x.k).some((k) => buildingLock(this.f.g, k).ok)); if (c) this.cat = c.k; }
+    if (!this.inCat(this.cat, es).some((e) => !e.teaser)) { const c = BUILD_CATS.find((x) => this.inCat(x.k, es).some((e) => !e.teaser)) ?? BUILD_CATS.find((x) => this.inCat(x.k, es).length); if (c) this.cat = c.k; }
     this.isOpen = true;
     this.root.classList.remove('out'); void this.root.offsetWidth;
     this.root.classList.add('on', 'in');
@@ -367,32 +420,32 @@ export class BuildCatalog {
     for (const [s, k] of this.sortKeys) k.setOn(s === this.sort);
   }
   private headTip(): TipContent {
-    const f = this.f, all = this.query ? this.list() : oneCardEach(kindsIn(this.cat)), open = all.filter((k) => buildingLock(f.g, k).ok), can = open.filter((k) => !bill(f, k).some((l) => l.short));
+    const f = this.f, all = this.query ? this.list().map((e) => e.kinds[0]) : this.inCat(this.cat).map((e) => e.kinds[0]), open = all.filter((k) => buildingLock(f.g, k).ok), can = open.filter((k) => !bill(f, k).some((l) => l.short));
     return { title: this.query ? 'SEARCH RESULTS' : catName(this.cat).toUpperCase(), desc: this.query ? 'Buildings whose name, description, materials or products match every word.' : CAT_DESC[this.cat],
       rows: [['Buildings', all.length], ['Unlocked', open.length], ['Affordable now', can.length], ['Shown', this.cards.length], ['Show', SHOW.find((x) => x[0] === this.show)![1]], ['Sort', SORT.find((x) => x[0] === this.sort)![1]]] };
   }
   private tabTip(c: BuildCat) {
-    const ks = oneCardEach(kindsIn(c)), open = ks.filter((k) => buildingLock(this.f.g, k).ok);
+    const ks = this.inCat(c).map((e) => e.kinds[0]), open = ks.filter((k) => buildingLock(this.f.g, k).ok);
     const can = open.filter((k) => !bill(this.f, k).some((l) => l.short));
     return { title: catName(c).toUpperCase(), desc: CAT_DESC[c], rows: [['Buildings', ks.length] as [string, number], ['Unlocked', open.length] as [string, number], ['Affordable now', can.length] as [string, number]], status: open.length ? [`${open.length} of ${ks.length} can be built`, 'ok'] as [string, 'ok'] : ['Locked: unlock it on the skill tree', 'bad'] as [string, 'bad'] };
   }
 
   // ------------------------------------------------------------------ the cards
   /** what matches the search (every category) or the open tab, through the SHOW filter, in the SORT order */
-  private list(): FKind[] {
-    const f = this.f, q = this.query;
-    let ks: FKind[];
-    if (q) {
-      ks = BUILD_CATS.flatMap((c) => kindsIn(c.k)).filter((k) => {
-        const d = FDEFS[k]; if (!d) return false;
-        const outs = d.station ? recipesAt(d.station).flatMap((r) => Object.keys(r.out)) : [];
-        const hay = [d.name, d.desc, catName(catOf(k)), ...Object.keys(d.cost).map((id) => ITEMS[id]?.name ?? id), ...outs.map((id) => ITEMS[id]?.name ?? id)].join(' ').toLowerCase();
-        return q.split(/\s+/).every((w) => hay.includes(w));
-      });
-    } else ks = kindsIn(this.cat);
+  private list(): EntryCard[] {
+    const f = this.f, q = this.query, es = this.entries();
+    const match = (k: FKind) => {
+      const d = FDEFS[k]; if (!d) return false;
+      const outs = d.station ? recipesAt(d.station).flatMap((r) => Object.keys(r.out)) : [];
+      const hay = [d.name, d.desc, catName(catOf(k)), ...Object.keys(d.cost).map((id) => ITEMS[id]?.name ?? id), ...outs.map((id) => ITEMS[id]?.name ?? id)].join(' ').toLowerCase();
+      return q.split(/\s+/).every((w) => hay.includes(w));
+    };
+    let cs = q ? es.filter((e) => e.kinds.some(match)) : es.filter((e) => e.home === this.cat);
     const ok = (k: FKind) => buildingLock(f.g, k).ok;
-    if (this.show === 'ready') ks = ks.filter((k) => ok(k) && !bill(f, k).some((l) => l.short));
-    if (this.show === 'locked') ks = ks.filter((k) => !ok(k));
+    if (this.show === 'ready') cs = cs.filter((e) => !e.teaser && e.kinds.some((k) => ok(k) && !bill(f, k).some((l) => l.short)));
+    if (this.show === 'locked') cs = cs.filter((e) => e.teaser);
+    const byKind = new Map(cs.map((e) => [e.kinds[0], e]));
+    const ks = cs.map((e) => e.kinds[0]);
     const base = new Map(ks.map((k, i) => [k, i]));
     const by: Record<Sort, (a: FKind, b: FKind) => number> = {
       cat: (a, b) => Number(!ok(a)) - Number(!ok(b)) || base.get(a)! - base.get(b)!,
@@ -401,7 +454,7 @@ export class BuildCatalog {
       cost: (a, b) => billSum(a) - billSum(b),
       size: (a, b) => FDEFS[a].w * FDEFS[a].d - FDEFS[b].w * FDEFS[b].d || billSum(a) - billSum(b),
     };
-    return oneCardEach([...ks].sort(by[this.sort]));
+    return [...ks].sort(by[this.sort]).map((k) => byKind.get(k)!);
   }
   /** (re)build the strip; the old cards drop out, the new ones bounce in one after another */
   private fill(first = false, swap = false) {
@@ -418,29 +471,32 @@ export class BuildCatalog {
     this.syncKeys();
     const ks = this.list(), f = this.f;
     const row = document.createElement('div'); row.className = 'bk-row' + (first ? ' first' : '');
-    ks.forEach((k, i) => { const c = new Card(k, this, i); this.cards.push(c); row.appendChild(c.el); });
+    ks.forEach((e, i) => { const c = new Card(e.kinds, this, i, e.teaser); this.cards.push(c); row.appendChild(c.el); });
     if (!ks.length) row.innerHTML = `<div class="bk-none k7-t16">${this.query ? `Nothing matches "${esc(this.query)}". Try a material (ferrite, copper) or a product (ingot, glass).` : this.show === 'ready' ? 'Nothing here can be built from the stores right now: gather more materials, or show ALL.' : this.show === 'locked' ? 'Nothing locked here: everything in this category is open.' : 'Nothing in this category yet.'}</div>`;
     this.strip.appendChild(row);
     // the header: the category (or the search), what it is for, its counts
-    const all = this.query ? ks : oneCardEach(kindsIn(this.cat)), open = all.filter((k) => buildingLock(f.g, k).ok), can = open.filter((k) => !bill(f, k).some((l) => l.short));
+    const all = (this.query ? ks : this.inCat(this.cat)).map((e) => e.kinds[0]), open = all.filter((k) => buildingLock(f.g, k).ok), can = open.filter((k) => !bill(f, k).some((l) => l.short));
     const title = this.query ? `SEARCH: "${this.query.toUpperCase()}"` : catName(this.cat).toUpperCase();
     this.head.innerHTML = `<span class="bk-head-t k7-t16">${esc(title)}</span><span class="bk-head-r k7-t16">${all.length} building${all.length === 1 ? '' : 's'}  ·  ${open.length} unlocked  ·  ${can.length} affordable now${ks.length !== all.length ? `  ·  ${ks.length} shown` : ''}</span>`;
-    this.sub.textContent = this.query ? `Across every category: ${[...new Set(ks.map((k) => catName(catOf(k))))].join(', ') || 'none'}.` : `${CAT_DESC[this.cat]} Click a card to take it in hand, or drag it onto the map.`;
+    this.sub.textContent = this.query ? `Across every category: ${[...new Set(ks.map((e) => catName(e.home)))].join(', ') || 'none'}.` : `${CAT_DESC[this.cat]} Click a card to take it in hand, or drag it onto the map.`;
     this.head.classList.remove('flash'); void this.head.offsetWidth; this.head.classList.add('flash');
     this.lockKey = this.locks();
     this.counts();
     requestAnimationFrame(() => this.placeThumb());
   }
-  private locks() { return BUILD_CATS.map((c) => kindsIn(c.k).map((k) => (buildingLock(this.f.g, k).ok ? 1 : 0)).join('')).join('|'); }
+  private locks() { return this.entries().map((e) => `${e.entry}:${e.kinds.length}${e.teaser ? '?' : ''}`).join('|'); }
   /** the tabs' counts and lamps */
   private counts() {
+    const es = this.entries();
     for (const c of BUILD_CATS) {
-      const ks = oneCardEach(kindsIn(c.k)), open = ks.filter((k) => buildingLock(this.f.g, k).ok).length;
+      const cs = this.inCat(c.k, es), open = cs.filter((e) => !e.teaser).length;
       const n = this.tabN.get(c.k)!;
-      n.textContent = String(ks.length);
+      n.textContent = String(open);
       const k = this.tabs.get(c.k)!;
+      // V9: a tab with nothing open and no teaser is hidden; a tab holding only the teaser is dim
+      k.style.display = cs.length ? '' : 'none';
       k.classList.toggle('dead', !open);
-      n.title = `${open} of ${ks.length} unlocked`;
+      n.title = `${open} open${cs.some((e) => e.teaser) ? ' and the next one' : ''}`;
     }
   }
   private placeThumb() {
