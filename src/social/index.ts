@@ -50,7 +50,7 @@ export function installSocial(g: Game, quests: Quests): SocialLayer {
   // Unit 07's lines are the pod AI's log (no face, no voice); Teo's only while he lives
   quests.say = (who, lines) => { if (who === 'guide' && L.guide?.dead) return; subs.lines(who === 'unit07' ? null : who, lines); };
   // V9: Teo's death keeps his bond where it was (the storm, story/teo.ts)
-  g.on('teo-dead', () => { social.gone.add('guide'); });
+  g.on('teo-dead', () => { social.gone.add('guide'); subs.drop('guide'); });
   // Teo's word after the colony's trouble (the director's events), and a little closeness for getting through it
   // (closeness gates nothing in V9)
   const AFTER: Record<string, string> = {

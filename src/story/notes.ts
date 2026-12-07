@@ -28,6 +28,8 @@ export class Notes {
   private el: HTMLDivElement | null = null;
   private busy = false;
   private timer = 0;
+  /** how long a card stays, x its usual 5.2 s (7 s big): tests that shoot at a few frames a second raise it */
+  linger = 1;
   constructor() {
     if (!document.getElementById('tn9-css')) { const s = document.createElement('style'); s.id = 'tn9-css'; s.textContent = CSS; document.head.append(s); }
   }
@@ -55,7 +57,7 @@ export class Notes {
     this.timer = window.setTimeout(() => {
       el.classList.remove('on');
       window.setTimeout(() => { el.remove(); if (this.el === el) this.el = null; this.next(); }, 500);
-    }, c.big ? 7000 : 5200);
+    }, (c.big ? 7000 : 5200) * this.linger);
   }
   dispose() { clearTimeout(this.timer); this.q = []; this.el?.remove(); this.el = null; this.busy = false; }
 }

@@ -160,11 +160,13 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     collapse: () => {
       fresh();
       const D = G.director, S = G.teo?.state;
+      // Teo's notebook cards stay up long enough to be shot at a frame or two a second
+      if (G.notes) G.notes.linger = 5;
       if (S && S.storm < 0) G.teo?.tick?.(0.016);
       if (D && !D.busy && !D.done?.has?.('fallen')) D.trigger('fallen');
       return { busy: D?.busy, storm: S?.storm, cine: document.body.classList.contains('cine-on') };
     },
-    grave: () => { const c = check(6); const gr = G.teo?.state?.grave; if (gr) look(gr.x, gr.z, 9, 20); return { c, grave: gr, dead: G.teo?.state?.dead, crisis: G.teo?.state?.crisis, food: ranchOf(g)?.byId(catchId)?.needs?.food }; },
+    grave: () => { const c = check(6); const gr = G.teo?.state?.grave; if (gr) look(gr.x, gr.z, 6.5, 20); return { c, grave: gr, dead: G.teo?.state?.dead, crisis: G.teo?.state?.crisis, food: ranchOf(g)?.byId(catchId)?.needs?.food }; },
     genelab: () => {
       fresh();
       const b2 = addToPen('mossback', 23);

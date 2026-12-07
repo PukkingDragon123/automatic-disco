@@ -29,7 +29,8 @@ export function installTeo(g: Game, o: { path: Path; director: Director; quests:
   /** the play clock since the landing (the PATH's: saved with the colony; the world clock restarts each session) */
   const clock = () => path.played();
   const S: TeoState = { cough: 0, nextCough: COUGH_AT, o2: 41, o2On: false, storm: -1, capped: false, dead: false, grave: null, crisis: false };
-  const say = (text: string) => { const gd = G.guide; if (!gd || gd.dead) return; G.subs?.say?.('guide', text); try { gd.actor.gesture('think'); } catch { /* actor */ } };
+  // (not under a playing scene: the strip would hold the line and play it after, too late)
+  const say = (text: string) => { const gd = G.guide; if (!gd || gd.dead || document.body.classList.contains('cine-on')) return; G.subs?.say?.('guide', text); try { gd.actor.gesture('think'); } catch { /* actor */ } };
   // the O2 gauge: a small machined label over his head (pixel font), falling
   const gauge = document.createElement('div'); gauge.className = 'teo-o2 k7-t16'; gauge.style.display = 'none';
   if (!document.getElementById('teo-o2-css')) { const s = document.createElement('style'); s.id = 'teo-o2-css'; s.textContent = '.teo-o2{position:fixed;z-index:585;transform:translate(-50%,-100%);padding:3px 8px;background:#1a1612;border:2px solid #6a5a40;color:#ffb02a;box-shadow:0 2px 0 #000;pointer-events:none;white-space:nowrap}.teo-o2.low{color:#ff6a4a;border-color:#8a3a2a}body.cine-on .teo-o2,body.menu7 .teo-o2{display:none!important}'; document.head.append(s); }

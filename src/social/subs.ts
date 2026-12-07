@@ -89,6 +89,8 @@ export class Subs {
   /** skip the line that is playing (a click on the band, Space while talking) */
   skip() { if (this.cur) { if (this.cur.shown < this.cur.text.length) this.cur.shown = this.cur.text.length; else this.cur.t = this.cur.dur; } }
   clear() { this.q = []; this.cur = null; this.paint(); this.hide(); this.endChoice(-1); }
+  /** drop one speaker's lines, waiting and playing (someone who can no longer speak) */
+  drop(who: string) { this.q = this.q.filter((l) => l.who !== who); if (this.cur?.who === who) this.cur.t = this.cur.dur; }
   private show() { if (!this.el.classList.contains('on')) { this.el.classList.add('on'); uiSfx('swishIn', 0.3); } if (!this.fr) requestAnimationFrame(() => { if (!this.fr && this.el.isConnected) this.fr = frame8(this.box, { tone: 'dark', seed: 61, guards: true, glands: 1 }); }); }
   private hide() { this.el.classList.remove('on'); }
   /** offer choices and wait for one */

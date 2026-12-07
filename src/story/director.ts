@@ -51,6 +51,12 @@ export class Director {
   calm(s = CALM_AFTER) { this.calmEnd = Math.max(this.calmEnd, this.now() + s); this.next = Math.max(this.next, this.calmEnd); }
   /** inside a calm no threat lands: the rival programmes' next raid wave waits for its end */
   private holdThreats(t: number) {
+    // nothing lands on top of a scene: a rival programme's lander due now waits for the film to end (its touchdown
+    // call on the radio would talk over the scene)
+    if (document.body.classList.contains('cine-on')) {
+      const F = anyG(this.g)?.factions, ft = F?.t;
+      if (typeof ft === 'number') for (const p of [...(F.programmes ?? []), ...(F.expeditions ?? [])] as { state?: string; site?: { arrive?: number } }[]) if (p?.state === 'pending' && typeof p.site?.arrive === 'number' && p.site.arrive < ft + 3) p.site.arrive = ft + 3;
+    }
     const hold = this.calmEnd - t; if (hold <= 0) return;
     for (const p of (anyG(this.g)?.factions?.programmes ?? []) as { waveT?: number }[]) if (p && typeof p.waveT === 'number' && p.waveT < hold) p.waveT = hold;
   }

@@ -197,25 +197,29 @@ export const FALLEN: EventDef = {
     G.fx?.burst?.(pen.x, ridgeY + 0.5, pen.z, 70, 0xfff0c0, { glow: true, speed: 6, up: 2, size: 3, life: 1.2, grav: 6 });
     T.die(new V3(pen.x, ridgeY + 6, pen.z)); x.data.dead = true;
     if (x.data.lamp) (x.data.lamp as THREE.Light).intensity = 0;
+    if (x.data.lampG) (x.data.lampG as THREE.Object3D).visible = false;
     // he comes off the eaves onto the ground outside the wall; the sheet slides off the ridge onto him
     const fx = edge.x + ux * 0.6, fz = edge.z + uz * 0.6;
     T.set(fx, st.ground(fx, fz), fz);
     const x0 = sheet.position.x, y0 = sheet.position.y, z0 = sheet.position.z, gx = edge.x + ux * 0.25, gz = edge.z + uz * 0.25, gy = st.ground(gx, gz) + 0.25;
     await c.tween(0.6, (u) => { sheet.position.set(x0 + (gx - x0) * u, y0 + (gy - y0) * u * u, z0 + (gz - z0) * u); sheet.rotation.z = u * 0.5; }, 'in');
     c.sfx('impact', 0.8, 0.8); c.cam.shake(0.5, 0.8);
-    // the grass where he lies goes flat (the sheet came down on it); it stands again when the scene ends
-    const F = G.world?.flora, flat: number[] = [];
-    const flatten = (px: number, pz: number, r: number) => { try { F?.near?.(px, pz, r, (i: number) => { if (!flat.includes(i)) { flat.push(i); F.setGrow(i, 0.1); } }); } catch { /* no flora */ } };
-    c.onEnd(() => { for (const i of flat) { try { F.setGrow(i, 1); } catch { /* flora gone */ } } });
-    flatten(fx, fz, 2.6);
-    beat('strike');
+    // the growth gives way where things press on it (the flora's own push field, held each frame of the scene; it
+    // stands again after): the sheet's blow, his body, the drone's downwash, the ground by the hatch and the grave
+    const F = G.world?.flora as { push?: (x: number, z: number, r: number, s: number) => void; impulse?: (x: number, z: number, r: number, s: number) => void } | undefined;
+    const press: { at: () => { x: number; z: number }; r: number; s: number }[] = [];
+    c.task(() => { for (const q of press) { const p = q.at(); try { F?.push?.(p.x, p.z, q.r, q.s); } catch { /* no flora */ } } });
+    try { F?.impulse?.(fx, fz, 2.4, 1.4); } catch { /* no flora */ }
+    press.push({ at: () => T, r: 1.8, s: 1 });
     rain.set(0.4);
     await c.wait(1.4);
     // close on him: the sheet across him, the rain on it
     const L4 = st.at(fx, fz, 0.4);
-    c.cam.move({ pos: view(L4, a + Math.PI - 0.55, 4.6, 1.6), look: L4, fov: 40, dur: 1.6, ease: 'inOut' });
+    c.cam.move({ pos: view(L4, a + Math.PI - 0.55, 4.6, 1.9), look: L4, fov: 40, dur: 1.6, ease: 'inOut' });
     st.keep({ pos: view(L4, a + Math.PI - 0.55, 7, 2), look: L4, fov: 46 });
-    await c.say('TEO. RESPOND.', { who: 'UNIT 07', style: 'plain' });
+    const respond = c.say('TEO. RESPOND.', { who: 'UNIT 07', style: 'plain' });
+    await c.wait(1.8); beat('strike');
+    await respond;
     // 4. the forced carry: the carrier drone lifts him and brings him to the pod (always arrives; holding speeds it)
     const drone = new THREE.Group(); scene.add(drone); st.props.push(drone);
     void import('../colony/models').then(async (mm) => { const d = await mm.lowpixModel?.('drone_carrier', { height: 0.9, origin: 'ground' }); if (d) drone.add(d); }).catch(() => { /* drone stays empty */ });
@@ -223,19 +227,22 @@ export const FALLEN: EventDef = {
     drone.position.set(start.x, start.y + 6, start.z);
     // the drone's lamp: his own light, clipped under the frame and turned down on him
     const lampG = x.data.lampG as THREE.Group | undefined, lamp = x.data.lamp as THREE.SpotLight | undefined;
-    if (lampG && lamp) { drone.add(lampG); lampG.position.set(0, -0.1, 0); lampG.rotation.set(0, 0, -Math.PI / 2); lamp.intensity = 10; lamp.distance = 10; lamp.angle = 0.7; }
+    if (lampG && lamp) { drone.add(lampG); lampG.visible = true; lampG.position.set(0, -0.1, 0); lampG.rotation.set(0, 0, -Math.PI / 2); lamp.intensity = 10; lamp.distance = 10; lamp.angle = 0.7; }
+    press.push({ at: () => drone.position, r: 2.6, s: 0.9 });
     await c.tween(1.6, (u) => { drone.position.y = start.y + 6 - 4.2 * u; }, 'out');
     T.carried = true;
     const prompt = carryPrompt(); c.onEnd(() => prompt.dispose());
     let k = 0;
-    const HU = hatch.clone().setY(hatch.y + 2), cv = view(HU, a + Math.PI / 2 + 0.6, 6.5, 3.6), vox = cv.x - hatch.x, voz = cv.z - hatch.z, voy = cv.y - hatch.y - 1.8;
-    c.cam.track(() => ({ pos: new V3(drone.position.x + vox, drone.position.y + voy, drone.position.z + voz), look: drone.position.clone().setY(drone.position.y - 1) }), 2.5);
+    const HU = hatch.clone().setY(hatch.y + 2), cv = view(HU, a + Math.PI / 2 + 0.6, 5.6, 2.8), vox = cv.x - hatch.x, voz = cv.z - hatch.z, voy = cv.y - hatch.y - 2.6;
+    c.cam.track(() => ({ pos: new V3(drone.position.x + vox, drone.position.y + voy, drone.position.z + voz), look: drone.position.clone().setY(drone.position.y - 1.2) }), 2.5);
     c.task((dt) => {
       if (k >= 1) return true;
       const k0 = k; k = Math.min(1, k + dt * (prompt.held ? 0.16 : 0.07)); prompt.set(k);
       if (k0 < 0.5 && k >= 0.5) beat('carry');
       const px = start.x + (hatch.x - start.x) * k, pz = start.z + (hatch.z - start.z) * k, gy = st.ground(px, pz);
-      drone.position.set(px, gy + 1.8 + Math.sin(k * Math.PI) * 1.2, pz);
+      // up off the ground, carried clear of the scrub, set down at the hatch
+      const lift = Math.min(1, k / 0.12, (1 - k) / 0.12), up = lift * lift * (3 - 2 * lift);
+      drone.position.set(px, gy + 1.8 + up * 1.4 + Math.sin(k * Math.PI) * 0.5, pz);
       T.set(px, drone.position.y - 1.45, pz);
       return false;
     });
@@ -245,11 +252,11 @@ export const FALLEN: EventDef = {
     T.carried = false; T.set(hatch.x, st.ground(hatch.x, hatch.z), hatch.z);
     await c.tween(1.2, (u) => { drone.position.y += 2.5 * u * 0.05; });
     // 5. at the pod: his last three lines
-    // the grass where he lies goes flat under the drone's downwash (it stands again when the scene ends)
-    flatten(hatch.x, hatch.z, 2.8);
+    // the drone hangs over him: its downwash lays the growth flat around him
+    press.push({ at: () => hatch, r: 2.8, s: 1 });
     const L5 = hatch.clone().setY(hatch.y + 0.3);
-    c.cam.cut(view(L5, a + 1.3, 3, 1.5), L5, 34);
-    c.cam.move({ pos: view(L5, a + 1.15, 2.3, 1.25), look: hatch.clone().setY(hatch.y + 0.25), fov: 30, dur: 12, ease: 'inOut' });
+    c.cam.cut(view(L5, a + 1.3, 3.2, 1.9), L5, 34);
+    c.cam.move({ pos: view(L5, a + 1.15, 2.6, 1.6), look: hatch.clone().setY(hatch.y + 0.25), fov: 30, dur: 12, ease: 'inOut' });
     rain.set(0.3);
     await c.wait(1.2);
     await c.say(`Seven... the filter. It cracked when we came down. Six years ago.`, { who: 'TEO', style: 'plain', pitch: 0.74, hold: 1 });
@@ -266,6 +273,7 @@ export const FALLEN: EventDef = {
     const gv = x.data.grave as { x: number; z: number };
     const grave = placeGrave(g, gv); x.data.graveObj = grave;
     const GV = st.at(gv.x, gv.z);
+    press.length = 0; press.push({ at: () => gv, r: 2.4, s: 1 });
     const L6 = GV.clone().setY(GV.y + 0.6);
     c.cam.cut(view(L6, a + 2.8, 5.5, 1.6), L6, 40);
     await c.fade(0, 2.2);
