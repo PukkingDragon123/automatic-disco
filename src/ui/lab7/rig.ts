@@ -64,7 +64,7 @@ const CSS = `
 .rg-kid { display: flex; align-items: flex-start; gap: 10px; }
 .rg-kv { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .rg-kv .k7-t16 { white-space: normal; line-height: 17px; }
-.rg-jobs { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.rg-jobs { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
 .rg-job { display: grid; grid-template-columns: 22px 100px minmax(0, 1fr) 40px; gap: 6px; align-items: center; cursor: help; }
 .rg-jb { height: 12px; background: #0a0b09; box-shadow: inset 0 0 0 1px #2e3028, 0 0 0 1px #08090c; position: relative; }
 .rg-jb i { position: absolute; left: 1px; top: 1px; bottom: 1px; background: linear-gradient(#ffe7a8, #c89030); }
@@ -207,7 +207,7 @@ export class SpliceRig {
       const ad = this.adults(), at = b ? ad.findIndex((x) => x.id === b.id) : -1;
       st.append(key('<', () => this.stepParent(which, -1), { w: 34, h: 24, tip: () => ({ title: 'PREVIOUS', desc: 'The previous tame adult.' }) }), t16(b ? `${which === 'm' ? 'MOTHER' : 'FATHER'} ${at + 1} / ${ad.length}` : 'NO BEAST', 'nm bz-sub'), key('>', () => this.stepParent(which, 1), { w: 34, h: 24, tip: () => ({ title: 'NEXT', desc: 'The next tame adult.' }) }));
       p.body.append(st);
-      if (b) p.body.append(beastCard(R, b, { pic: 72, w: 268, house: false }));
+      if (b) p.body.append(beastCard(R, b, { pic: 64, w: 268, house: false }));
       else p.body.append(t16('Two tame adults are needed. Catch beasts with a Cage Trap and tame them in a pen.', 'bz-empty'));
     }
     const opts = R.spliceOpts(this.vials), f = A && B ? forecast(A.genome, B.genome, opts) : null;
@@ -287,23 +287,23 @@ export class SpliceRig {
     const kid = document.createElement('div'); kid.className = 'rg-kid';
     const g = likely(f.slots, A.genome.seed ^ B.genome.seed), arch = archetypeOf(g);
     const well = document.createElement('div'); well.className = 'bz-well';
-    try { well.append(portrait(designOf(g), 'likely|' + JSON.stringify(f.slots.map((x) => x.out[0]?.key)), 92)); } catch { /* no sculpt */ }
+    try { well.append(portrait(designOf(g), 'likely|' + JSON.stringify(f.slots.map((x) => x.out[0]?.key)), 76)); } catch { /* no sculpt */ }
     const stamp = document.createElement('span'); stamp.className = 'bz-stamp'; stamp.textContent = arch ? arch.name.toUpperCase() : 'CROSSBRED'; well.append(stamp);
     house(well, { tone: 'dark', well: true, pad: 6 });
     bindTip(well, () => ({ title: 'MOST LIKELY OFFSPRING', sub: arch ? `ARCHETYPE · ${arch.name.toUpperCase()}` : 'A NEW COMBINATION', desc: arch ? `${arch.name}: ${JOB[arch.job].does}. Rogue: ${arch.rogue}. Overjoyed: ${arch.joy}.` : 'Each slot\'s most likely allele, sculpted. New combinations become lineages in the family tree.' }));
     const kv = document.createElement('div'); kv.className = 'rg-kv';
     const odds = spliceOdds(opts);
     kv.append(t16(arch ? arch.name.toUpperCase() : 'CROSSBRED', ''), t16(this.vials.length ? `${this.vials.length} VIAL${this.vials.length > 1 ? 'S' : ''} · ${Math.round(odds * 100)}% EACH` : 'NO VIALS: A PLAIN CROSSOVER', 'bz-sub'));
-    const sm = meter('SPLICE', this.vials.length ? odds : 0, { w: 140, segs: 8, col: 'teal', value: this.vials.length ? `${Math.round(odds * 100)}%` : '-' });
+    const sm = meter('ODDS', this.vials.length ? odds : 0, { w: 150, segs: 8, col: 'teal', value: this.vials.length ? `${Math.round(odds * 100)}%` : '-' });
     bindTip(sm.el, () => ({ title: 'SPLICE ODDS', desc: 'Each loaded vial lands at this chance; a failure uses the vial and inheritance runs normally.', rows: [['Base', '70%'], ['Gene Lab', opts.geneLab ? '+10%' : 'none (build one)'], ['Lab nodes', `+${(opts.labNodes ?? 0) * 10}%`]] }));
     kv.append(sm.el);
     const why = canBreed(A, B, R.now);
     if (why) kv.append(t16(`NOT NOW: ${why.toUpperCase()}`));
-    else kv.append(t16(`GESTATION ${fmt(AGE.gestation * 0.8)}`, 'bz-sub'), t16(`GROWN IN ${fmt(AGE.grow)}`, 'bz-sub'));
     kid.append(well, kv); F.append(kid);
+    if (!why) F.append(t16(`GESTATION ${fmt(AGE.gestation * 0.8)} · GROWN IN ${fmt(AGE.grow)}`, 'bz-sub'));
     const jobs = document.createElement('div'); jobs.className = 'rg-jobs';
     jobs.append(t16('PREDICTED JOB', 'bz-sub'));
-    f.jobs.slice(0, 4).forEach((j, i) => {
+    f.jobs.slice(0, 3).forEach((j, i) => {
       const r = document.createElement('div'); r.className = 'rg-job';
       r.append(j.job ? ico(JOB_ICON[j.job], 20) : ico('lock', 20), t16(j.job ? JOB[j.job].name : 'NO JOB'));
       const bar = document.createElement('div'); bar.className = 'rg-jb'; const fill = document.createElement('i'); if (i === 0) fill.className = 'top'; fill.style.width = `calc(${Math.round(j.p * 100)}% - 2px)`; bar.append(fill);
@@ -387,7 +387,7 @@ export class SpliceRig {
         const c = chip(t.trap ? 'CAGE TRAP' : 'TOO BIG', { cls: t.trap ? 'ok' : 'warn', icon: t.trap ? 'lock' : 'danger', tip: () => fieldTip(t) });
         it.append(c);
       } else {
-        const k = key(busy ? busy.phase.toUpperCase() : t.kind === 'bird' ? 'NET' : 'JAR', () => { const why = R.fauna.net(t); if (why) { uiSfx('error', 0.5); this.note(why); } else { this.note(`A drone goes out for the ${t.name}`); } this.paint(true); }, { w: 56, icon: 'drone', lamp: 'green', tip: () => fieldTip(t) });
+        const k = key(busy ? busy.phase.toUpperCase() : t.kind === 'bird' ? 'NET' : 'JAR', () => { const why = R.fauna.net(t); if (why) { uiSfx('error', 0.5); this.note(why); } else { this.note(`A drone goes out for the ${t.name}`); } this.paint(true); }, { w: 76, icon: 'drone', tip: () => fieldTip(t) });
         if (busy) { k.setOn(true); k.setDisabled(true); }
         it.append(k);
       }

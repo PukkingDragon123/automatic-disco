@@ -168,7 +168,7 @@ function ranchScene(g: Game) {
     /** a beast's card (the rogue meter at v): 'calm' picks one of no temper, its ticks at 50 / 80 / 100 (a Docile
      *  head shifts them up 15, a Volatile one down 15) */
     card: (v = 72, who: 'bul' | 'four' | 'dung' | 'puff' | 'stride' | 'calm' = 'calm') => {
-      const all = [bul, four, puff, stride, dung].filter(Boolean) as Rt[];
+      const all = [bul, four, puff, stride, dung, father, mother].filter(Boolean) as Rt[];
       const rt = who === 'calm' ? all.find((q) => !body(q.b).temper) ?? all[0] : { bul, four, dung, puff, stride }[who];
       if (!rt?.c) return false; rt.b.stress.v = v; sel(rt); look(rt.c.x, rt.c.z, 14, 215); return rt.b.name;
     },
@@ -201,6 +201,8 @@ function ranchScene(g: Game) {
     /** the trap's drop door: shut (down) or open, and the drone's lead (pole and sack) on the caught beast */
     door: (shut = true) => { if (!trap) return 'no trap'; trapDoor(trap.id, shut); look(trap.x, trap.z, 8, 215); return trapShut(trap.id); },
     /** a baited trap with a Woolpuff walking up to it (and the drone's lead once it is shut) */
+    /** the drone's lead task on the caught beast (its phase), the camera on it */
+    leadView: () => { const L = (g as unknown as { lead?: { tasks: { k: string; phase: string; drone: { x: number; z: number } | null }[] } }).lead; const t = L?.tasks.find((q) => q.k === 'lead'); if (t?.drone) look(t.drone.x, t.drone.z, 9, 215); return t ? t.phase : 'none'; },
     capture: () => {
       if (!trap) return 'no trap';
       trap.inBuf.set(FODDER() as ItemId, 2);

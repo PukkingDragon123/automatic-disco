@@ -231,7 +231,7 @@ export function beastCard(R: Ranch, b: Beast, o: { pic?: number; acts?: boolean;
   for (const [a, z, col] of [[0, gx, '#4a8a9a'], [gx, ex, '#5a8a3a'], [ex, 100, '#8a5a3a']] as [number, number, string][]) { const i = document.createElement('i'); i.style.left = a + '%'; i.style.width = (z - a) + '%'; i.style.background = col; life.append(i); }
   const mk = document.createElement('b'); mk.style.left = `calc(${Math.min(100, (b.age / L) * 100)}% - 1px)`; life.append(mk);
   bindTip(life, () => ({ title: 'LIFE', sub: `${STAGE_TXT[st]} · ${fmt(b.age)} OF ${fmt(b.lifespan)}`, desc: 'Juvenile until 6:00 (it eats 1.5x and does not work), adult, then elder past three quarters of its life (-30% work). Beasts live about three hours; death comes from fights, hunger, injuries or going rogue.', rows: [['Age', fmt(b.age)], ['Grown at', fmt(AGE.grow)], ['Elder at', fmt(b.lifespan * AGE.elderAt)], ['Lifespan', fmt(b.lifespan)]] }));
-  hd.append(t16(`${STAGE_TXT[st]} · ${fmt(b.age)} · ${b.tamed ? 'TAME' : `TAMING ${Math.floor(b.tameT)}/120`}`, 'bz-sub'), life);
+  hd.append(t16(`${STAGE_TXT[st]} · ${fmt(b.age)}${b.tamed ? '' : ` · TAMING ${Math.floor(b.tameT)}/120`}`, 'bz-sub'), life);
   // chips: job, tier, implants, temper, litter, act
   const chips = document.createElement('div'); chips.className = 'bz-chips';
   const j = b.jobs[0];
