@@ -11,7 +11,8 @@
 //              item consumed equals the recipe-tree sums for one chip exactly; placed + produced - consumed equals
 //              what is left on the line for every item. Logs "FACTORY CHAIN PASS" / "FACTORY CHAIN FAIL"; the
 //              result is window.__factoryQA.
-//   &t=s       (drawn) run s sim seconds before the first frame (screenshots mid-chain); &dist, &yaw frame the camera
+//   &t=s       (drawn) run s sim seconds before the first frame (screenshots mid-chain); &dist, &yaw frame the camera;
+//              window.__factoryLine.run(s) steps on, .labels() tags every machine and head with what it does and holds
 //   &seed=5 &biome=meadow
 import type { Engine } from '../app/engine';
 import type { Input } from '../app/input';
@@ -20,7 +21,8 @@ import type { Game } from '../game/game';
 import type { Factory, FBuilding } from './factory';
 import type { FKind } from './defs';
 import { RECIPE, type Recipe } from './recipes';
-import type { ItemId } from './items';
+import { ITEMS, type ItemId } from './items';
+import { floatText } from '../ui/floatText';
 
 type Piece = { k: FKind; x: number; z: number; r: number; tag?: string };
 /** the line in local cells (+z is the flow; r 0 faces +z, 1 faces -x) */
@@ -169,7 +171,22 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     console.log(`FACTORY CHAIN ${res.pass ? 'PASS' : 'FAIL'} t=${res.simSeconds}s chip@${res.chipAt}s placed=${JSON.stringify(placed)} consumed=${JSON.stringify(used)} recipeSums=${JSON.stringify(want.used)} cycles=${JSON.stringify(starts)} left=${JSON.stringify(left)}${errs.length ? ' ERRORS: ' + errs.join('; ') : ''}`);
     return res;
   };
-  const qa = { f, g, tags, line, report, run: (s: number) => { runFor(s); return report(); } };
+  /** (drawn) a tag over each machine (what goes in, what it makes, the cycles it has run) and over each head and the
+   *  out crate (what they hold), so a screenshot reads as the chain; life in seconds */
+  const labels = (life = 60) => {
+    const nm = (id: string) => (ITEMS[id as ItemId]?.name ?? id).toUpperCase();
+    const o = { life, rise: 0 };
+    for (const [tag, rid] of Object.entries(RECIPES_AT)) {
+      const b = tags[tag], r = RECIPE[rid];
+      floatText(g, b.x, b.y + (b.def.h ?? 2) + 0.7, b.z, `${Object.keys(r.in).map(nm).join(' + ')} > ${nm(rid)} x${starts[rid] ?? 0}`, 'info', o);
+    }
+    for (const tag of ['cu', 'sand', 'coal', 'out']) {
+      const b = tags[tag], m = onLine([b]);
+      floatText(g, b.x, b.y + 1.5, b.z, `${tag === 'out' ? 'OUT' : 'HEAD'}: ${Object.entries(m).map(([k, n]) => `${n} ${nm(k)}`).join(', ') || 'empty'}`, tag === 'out' ? 'good' : 'ore', o);
+    }
+    return true;
+  };
+  const qa = { f, g, tags, line, report, labels, run: (s: number) => { runFor(s); return report(); } };
   (window as unknown as { __factoryLine: typeof qa }).__factoryLine = qa;
 
   if (P.has('headless')) {
