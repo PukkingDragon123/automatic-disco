@@ -17,7 +17,7 @@ sys.path.insert(0, HERE)
 import numpy as np  # noqa: E402
 
 VIEWS = {'3q': (35, 14, 1.0), 'side': (90, 6, 1.0), 'front': (0, 10, 1.0), 'back': (180, 20, 1.0), 'close': (55, 8, 0.38),
-         'top': (90, 75, 1.0), 'rts': (40, 50, 2.6), 'under': (70, -25, 1.0), 'face': (20, 5, 0.28)}
+         'top': (90, 75, 1.0), 'rts': (40, 50, 2.6), 'under': (70, -25, 1.0), 'face': (20, 5, 0.28), 'eye': (70, 4, 0.07), 'eyef': (25, 4, 0.1), 'foot': (60, 10, 0.12)}
 
 
 def g2b(P):
@@ -94,7 +94,9 @@ def render_views(sc, co, lo, hi, views, size, out, focus=None):
         az, el, k = VIEWS[v]
         d = r * 3.2 * k
         tgt = c
-        if v in ('close', 'face') and focus is not None:
+        if isinstance(focus, dict) and v in focus:
+            tgt = Vector(g2b(focus[v]))
+        elif v in ('close', 'face') and focus is not None and not isinstance(focus, dict):
             tgt = Vector(g2b(focus))
         a, e = math.radians(az), math.radians(el)
         co.location = tgt + Vector((math.sin(a) * math.cos(e), -math.cos(a) * math.cos(e), math.sin(e))) * d

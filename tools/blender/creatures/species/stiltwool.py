@@ -66,3 +66,168 @@ def build():
         S.sphere(V(0.14 * s, 0.15, -0.432), 0.033, k=0.025, group=h)                 # fetlock
     B.params.update(fleece=0.075, coat='fleece', sock_w=1.0)
     return B
+
+
+# ------------------------------------------------------------------------------------------------ look
+import numpy as np  # noqa: E402
+
+import topo  # noqa: E402
+from topo import M, RINGS, NL  # noqa: E402
+import parts as PT  # noqa: E402
+import coat as CT  # noqa: E402
+from paint import ZONES as Z, worley, vnoise, fbm  # noqa: E402
+from topo import REGION_IDS as RID  # noqa: E402
+from sdf import nrm  # noqa: E402
+
+ZONE_COLORS = dict(skin=('basalt', 2), keratin=('basalt', 1), nose=('basalt', 1), mouth=('flesh', 2), inner=('hide', 3),
+                   pad=('basalt', 2), rim=('ink', 1), sclera=('hide', 4), pupil=('ink', 0), dark=('basalt', 1), teeth=('bone', 4))
+FLEECE = 0.07
+
+
+def _knee_frac(F, key):
+    path, cum, fr = F.info['limb_path'][key]
+    return cum[2] / cum[-1]
+
+
+def coat(B, F, P, N):
+    """the fleece: a thick, lumpy coat over the body, neck and upper legs; thinner under the belly, none on the face
+    or the bare stilts below the knees"""
+    T = F.T
+    d = np.zeros(T.n)
+    S = F.S
+    q = P / 0.11
+    F1, F2, _ = worley(q, 5)
+    lump = 0.8 + 0.45 * (1 - np.clip(F1, 0, 1))
+    for v, role in enumerate(T.roles):
+        kind = role[0]
+        if kind in ('ring', 'lip'):
+            r, k = role[1], role[2]
+            th = min(k, M - k) / (M / 2)
+            if r < RINGS['PO'] - 1:
+                w = 1.0
+                if r >= RINGS['NB']:
+                    w = 0.8 - 0.5 * (r - RINGS['NB']) / (RINGS['PO'] - RINGS['NB'])
+                if r < 3:
+                    w *= 0.6
+                w *= 1.0 - 0.45 * max(0.0, th - 0.7) / 0.3
+                d[v] = FLEECE * w
+            elif r <= RINGS['PO'] + 2 and th < 0.3:
+                d[v] = FLEECE * 0.35 * (1 - th / 0.3)        # the topknot
+        elif kind == 'limb':
+            key = role[1][0]
+            if key not in B.limbs:
+                continue
+            j = role[2]
+            f = F.info['limb_path'][key][2][j - 1]
+            kf = _knee_frac(F, key)
+            if f < kf:
+                d[v] = FLEECE * 0.7 * (1 - (f / kf) ** 1.5)
+        elif kind == 'tailtip':
+            d[v] = FLEECE * 0.5
+    return d * lump
+
+
+def parts(B, F, K):
+    out = []
+    hd = B.marks['head']
+    root = B.marks['ear']['root']
+    # banana ears: tall, curving in toward each other at the tips, the hollow facing forward and out
+    V, Fc, vt = PT.ear_leaf(root, nrm(np.array([0.32, 1.0, -0.38])), np.array([0.55, 0.15, 1.0]), 0.15, 0.058, 0.006, cup=0.55, curl=0.0, tip=0.18, n=8, m=10, twist=0.25)
+    # the banana: the upper half bends inward (-X) and a little forward
+    t = np.clip(((V - root) @ nrm(np.array([0.32, 1.0, -0.38]))) / 0.15, 0, 1)
+    V = V + np.outer(t ** 2.2, np.array([-0.045, -0.004, 0.022]))
+    ear = PT.Part('earl', V, Fc, 'ear1', 'ear', 'head')
+    ear.vtag = vt
+    out += [ear, ear.mirrored('earr')]
+    for key in ('f', 'h'):
+        lb = B.limbs[key]
+        pair = 0 if key == 'f' else 1
+        V, Fc, tags = PT.camel_foot(lb, 1)
+        p = PT.Part('foot%sl' % key, V, Fc, 'foot%d1' % pair, 'foot', 'fore' if key == 'f' else 'hind')
+        p.vtag = tags
+        out += [p, p.mirrored('foot%sr' % key)]
+    return out
+
+
+def paint(T, C):
+    B, F = C['B'], C['F']
+    n = T.n
+    zone = np.full(n, Z['base'])
+    tone = np.zeros(n)
+    tg = T.tag
+    TAGS = C['TAGS']
+    body = tg == TAGS.index('body')
+    # ---------------------------------------------------------------- fleece: locks with lit tips and dark crevices
+    fleece = body & (T.disp > 0.008)
+    h, crev, cid = CT.wool(T, 0.028)
+    tf = (h - 0.5) * 2.4 - crev * 1.6 + (cid - 0.5) * 0.8
+    # weathered, sun-bleached tips on the back; a darker, dirtier fleece low on the flanks
+    tf += (0.5 - T.th) * 1.2
+    ao = np.clip(1 - T.N[:, 1], 0, 2) * 0.0
+    zone[fleece] = np.where(T.th[fleece] > 0.8, Z['belly'], Z['base'])
+    tone[fleece] = CT.quant(tf[fleece] - ao[fleece], T.dither[fleece])
+    # ---------------------------------------------------------------- short hair: face, ears' backs, fleece edges
+    hair = body & ~fleece
+    st = CT.strokes(T, B, 0.006, length=5.0)
+    tone[hair] = CT.quant((st[hair] - 0.5) * 2.2, T.dither[hair])
+    # ---------------------------------------------------------------- the bare stilts: black skin with fine hair below the knees
+    legs = body & (T.lf >= 0) & ~fleece
+    zone[legs] = Z['skin']
+    st2 = CT.strokes(T, B, 0.004, length=8.0, seed=4)
+    # knobbed joints: a lighter, callused knob at the carpus and hock fronts
+    tone[legs] = CT.quant((st2[legs] - 0.5) * 2.0, T.dither[legs])
+    # the fleece's ragged lower edge over the legs: a fringe of dark tips
+    fr_edge = legs & (T.disp > 0.0005)
+    tone[fr_edge] -= 1
+    # ---------------------------------------------------------------- the face: a darker muzzle, the split lip, nostril slits
+    t, u, x = CT.head_frame(T, B)
+    head = body & ((T.reg == RID['head']) | (T.reg == RID['jaw']) | (T.reg == RID['eye']))
+    muzzle = head & (t > 0.62)
+    tone[muzzle] -= np.clip((t[muzzle] - 0.62) * 6, 0, 1.5)
+    hd = B.marks['head']
+    # nostrils: short slits angled up and back on top of the nose
+    nos = head & (t > 0.885) & (t < 0.985) & (x > 0.008) & (x < 0.028)
+    ny = u - (0.016 + (t - 0.9) * 0.05)
+    slit = nos & (np.abs(ny + (x - 0.016) * 0.9) < 0.0045)
+    zone[slit] = Z['nose']
+    tone[slit] = -1
+    # the cleft in the upper lip, down the midline from between the nostrils
+    cleft = head & (t > 0.93) & (x < 0.0035) & (T.th < 0.5)
+    zone[cleft] = Z['dark']
+    # the lip line and the mouth corner
+    lip = body & ((T.reg == RID['jaw']) | (T.reg == RID['head'])) & (np.abs(T.th - 0.344) < 0.022) & (T.s > 0.0)
+    mouth = body & (T.reg == RID['mouth'])
+    zone[mouth] = Z['mouth']
+    tone[mouth] = CT.quant(-((1 - T.s[mouth]) * 30).clip(0, 2), T.dither[mouth])
+    # the eye: a dark lid margin and lashes over the upper lid
+    eye_r = body & (T.reg == RID['eye'])
+    zone[eye_r] = Z['rim']
+    tone[eye_r] = 0
+    e = B.marks['eye']
+    for s in (1, -1):
+        c = e['c'] * np.array([s, 1, 1])
+        dv = T.R - c
+        dist = np.linalg.norm(dv, axis=1)
+        ring = body & ~eye_r & (dist < e['r'] * 1.55) & (dist > e['r'] * 1.0)
+        above = (dv @ hd['up']) > e['r'] * 0.25
+        zone[ring & above] = Z['rim']
+        tone[ring & ~above] -= 1
+    # ---------------------------------------------------------------- appendages
+    eye_m, ez, et = CT.eye_block(T, C, iris=0.86, pupil='h', nigra=True)
+    zone[eye_m] = ez[eye_m]
+    tone[eye_m] = et[eye_m]
+    ear = tg == TAGS.index('ear')
+    ez2, et2 = CT.ear_paint(T, C, ear)
+    zone[ear] = ez2[ear]
+    tone[ear] = et2[ear]
+    foot = tg == TAGS.index('foot')
+    nail = foot & (T.vt > 0.75)
+    pad = foot & (np.abs(T.vt - 0.5) < 0.1)
+    skin = foot & (T.vt < 0.25)
+    zone[skin] = Z['skin']
+    tone[skin] = CT.quant((vnoise(T.R * 400, 3)[skin] - 0.5) * 1.5, T.dither[skin])
+    zone[nail] = Z['keratin']
+    tone[nail] = CT.quant((vnoise(T.R * np.array([900, 120, 900]), 8)[nail] - 0.5) * 2 + 0.5, T.dither[nail])
+    zone[pad] = Z['pad']
+    tone[pad] = -1
+    return zone, tone

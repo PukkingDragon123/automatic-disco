@@ -1,0 +1,632 @@
+"""Build one creature species end to end: anatomy -> fitted hide -> coat -> skeleton and weights -> appendages ->
+UV atlas (Blender) -> painted zone/tone map -> .glb (public/models/v9/creatures/<name>.glb) and its manifest record.
+
+    tools/blender/.venv/bin/python tools/blender/creatures/make.py stiltwool [--look]
+
+A species module (species/<name>.py) provides build() -> anat.Beast and, optionally:
+    coat(B, F, P, N) -> per template vertex displacement along the normal (fleece, shag), metres
+    parts(B, F, K) -> [parts.Part]  (eyes are added for every species)
+    paint(T, C) -> (zone, tone) arrays over the texels (paint.py); C is the painting context
+    ZONE_COLORS: zone name -> (ramp, step) for the zones the design does not colour (skin, keratin, nose, ...)
+"""
+from __future__ import annotations
+
+import json
+import math
+import os
+import struct
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
+OUT = os.path.join(REPO, 'public', 'models', 'v9', 'creatures')
+
+import numpy as np  # noqa: E402
+
+import topo  # noqa: E402
+from topo import M, RINGS, REGION_IDS  # noqa: E402
+import fit as FIT  # noqa: E402
+import rigging  # noqa: E402
+import parts as PARTS  # noqa: E402
+import paint as PAINT  # noqa: E402
+from sdf import nrm  # noqa: E402
+
+TEX = 512
+TAGS = ['body', 'eye', 'pupil', 'ear', 'nail', 'pad', 'foot', 'horn', 'teeth', 'shell', 'plate', 'hair', 'claw', 'misc']
+
+
+class Mesh:
+    """the assembled mesh: body (template) vertices first, then the parts'"""
+
+    def __init__(self):
+        self.V = []
+        self.F = []          # polygons (vertex indices)
+        self.ftag = []       # per face: tag name
+        self.freg = []       # per face: splice region
+        self.fprim = []      # per face: True on the +X side (unwrapped), False mirrored
+        self.fpart = []      # per face: part index (-1 body)
+        self.W = []          # per vertex: dict bone name -> w
+        self.tv = []         # per vertex: template vertex or -1
+        self.vtag = []       # per vertex: float sub-tag for the painter
+        self.vpart = []
+
+    def add(self, V, F, W, tag, reg, prim, tv=None, vtag=None, part=-1):
+        off = len(self.V)
+        self.V += list(V)
+        self.W += list(W)
+        self.tv += list(tv) if tv is not None else [-1] * len(V)
+        self.vtag += list(vtag) if vtag is not None else [0.0] * len(V)
+        self.vpart += [part] * len(V)
+        for i, f in enumerate(F):
+            self.F.append(tuple(x + off for x in f))
+            self.ftag.append(tag if isinstance(tag, str) else tag[i])
+            self.freg.append(reg if isinstance(reg, str) else reg[i])
+            self.fprim.append(prim if isinstance(prim, bool) else prim[i])
+            self.fpart.append(part)
+        return off
+
+
+def vertex_normals(V, F):
+    V = np.asarray(V)
+    N = np.zeros_like(V)
+    for f in F:
+        p = V[list(f)]
+        n = np.zeros(3)
+        for i in range(len(f)):
+            a, b = p[i], p[(i + 1) % len(f)]
+            n += np.cross(a, b)
+        for i in f:
+            N[i] += n
+    return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+
+
+def body_coords(F, T, P):
+    """per template vertex: s_norm (0 tail tip .. 1 nose along the tube; limbs: their socket's station), theta (0
+    dorsal .. 1 ventral; limbs: 0 outside .. 1 inside), region id, limb fraction (0 socket .. 1 foot, -1 body)"""
+    n = T.n
+    s = np.zeros(n)
+    th = np.zeros(n)
+    reg = np.zeros(n)
+    lf = np.full(n, -1.0)
+    Smax = F.S[-1]
+    for v, role in enumerate(T.roles):
+        kind = role[0]
+        if kind in ('ring', 'lip'):
+            r, k = role[1], role[2]
+            s[v] = F.S[r] / Smax
+            th[v] = min(k, M - k) / (M / 2)
+            reg[v] = REGION_IDS[topo.ring_region(r)]
+            if kind == 'lip':
+                th[v] = min(1.0, th[v] + 0.02)
+        elif kind in ('palate', 'floor'):
+            s[v] = F.S[role[1]] / Smax
+            th[v] = 0.5
+            reg[v] = REGION_IDS['mouth']
+        elif kind in ('nosecap', 'frontlip'):
+            s[v] = 1.0
+            th[v] = 0.2 if role[1] == 'u' else 0.8
+            reg[v] = REGION_IDS['head'] if role[1] == 'u' else REGION_IDS['jaw']
+        elif kind == 'tailtip':
+            s[v] = 0.0
+            th[v] = 0.5
+            reg[v] = REGION_IDS['tail']
+        elif kind == 'lid':
+            s[v] = F.S[(RINGS['EY0'] + RINGS['EY1']) // 2] / Smax
+            th[v] = 0.25
+            reg[v] = REGION_IDS['eye']
+        elif kind in ('limb', 'limbcap'):
+            lb = role[1]
+            reg[v] = REGION_IDS[dict(f='fore', m='mid', h='hind')[lb[0]]]
+            r0, r1, k0, k1 = T.holes[lb]
+            s[v] = F.S[(r0 + r1) // 2] / Smax
+            if kind == 'limb':
+                j = role[2]
+                key = lb[0]
+                fr = F.info.get('limb_path', {}).get(key, (None, None, [j / topo.NL for j in range(1, topo.NL + 1)]))[2]
+                lf[v] = fr[j - 1]
+            else:
+                lf[v] = 1.0
+    # limbs: theta from the limb's outward side
+    for lbn in topo.LIMBS:
+        if lbn[0] + 'l' not in T.loops:
+            continue
+    # the lower jaw region
+    for v, role in enumerate(T.roles):
+        if role[0] == 'ring' and role[1] > RINGS['CM'] and KL_lower(role[2]):
+            reg[v] = REGION_IDS['jaw']
+        if role[0] == 'lip':
+            reg[v] = REGION_IDS['jaw']
+    # limb theta: angle round the limb measured from the outside (+X for left limbs)
+    for v, role in enumerate(T.roles):
+        if role[0] == 'limb':
+            i = role[3]
+            th[v] = abs(((i / topo.L) * 2) % 2 - 1)
+    return s, th, reg, lf
+
+
+def KL_lower(k):
+    return topo.KL < k < M - topo.KL
+
+
+# ------------------------------------------------------------------------------------------------ UV (Blender)
+def unwrap(mesh, dens_head=1.6):
+    """unwrap the +X half (and unmirrored parts) with Blender, pack with an eye block; returns per-face-corner uvs"""
+    import bpy
+    import bmesh
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    V = np.asarray(mesh.V)
+    prim = [i for i in range(len(mesh.F)) if mesh.fprim[i] and mesh.ftag[i] not in ('eye', 'pupil')]
+    used = sorted({v for i in prim for v in mesh.F[i]})
+    loc = {v: j for j, v in enumerate(used)}
+    me = bpy.data.meshes.new('half')
+    faces = [tuple(loc[v] for v in mesh.F[i]) for i in prim]
+    # an eye block: a square island sized for the eye texture (dense: the iris must read)
+    area = 0.0
+    for i in prim:
+        p = V[list(mesh.F[i])]
+        for j in range(1, len(p) - 1):
+            area += 0.5 * np.linalg.norm(np.cross(p[j] - p[0], p[j + 1] - p[0]))
+    side = math.sqrt(area) * 0.12
+    verts = [tuple(V[v]) for v in used]
+    e0 = len(verts)
+    verts += [(50, 0, 0), (50 + side, 0, 0), (50 + side, side, 0), (50, side, 0)]
+    faces.append((e0, e0 + 1, e0 + 2, e0 + 3))
+    me.from_pydata(verts, [], faces)
+    me.validate()
+    ob = bpy.data.objects.new('half', me)
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.objects.active = ob
+    ob.select_set(True)
+    # seams: socket loops, eye loops, the lip line, one line down each limb, part borders are separate islands anyway
+    T = topo.template()
+    seam_pairs = set()
+
+    def mark(a, b):
+        if a in loc and b in loc:
+            seam_pairs.add((min(loc[a], loc[b]), max(loc[a], loc[b])))
+    for lbn in ('fl', 'ml', 'hl', 'eyel'):
+        lp = T.loops[lbn]
+        for i in range(len(lp)):
+            mark(lp[i], lp[(i + 1) % len(lp)])
+    for r in range(RINGS['CM'], topo.R - 1):
+        mark(T.index[('ring', r, topo.KL)], T.index[('ring', r + 1, topo.KL)])
+        a = T.index[('lip', r, topo.KL)] if ('lip', r, topo.KL) in T.index else T.index[('ring', r, topo.KL)]
+        b = T.index[('lip', r + 1, topo.KL)]
+        mark(a, b)
+    for lbn in ('fl', 'ml', 'hl'):
+        lp = T.loops[lbn]
+        # the seam runs down the limb's inner side: the loop vertex nearest the body's midline
+        i_s = int(np.argmin([abs(mesh.V[v][0]) for v in lp]))
+        prev = lp[i_s]
+        for j in range(1, topo.NL + 1):
+            cur = T.index[('limb', lbn, j, i_s)]
+            mark(prev, cur)
+            prev = cur
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.edges.ensure_lookup_table()
+    for e in bm.edges:
+        a, b = e.verts[0].index, e.verts[1].index
+        if (min(a, b), max(a, b)) in seam_pairs:
+            e.seam = True
+    bm.to_mesh(me)
+    bm.free()
+    me.uv_layers.new(name='uv')
+    # the hide unwraps along its seams; the parts (closed little shapes) are projected in angle-limited islands
+    nb_ = sum(1 for i in prim if mesh.ftag[i] == 'body')
+    def select(pred):
+        for v in me.vertices:
+            v.select = False
+        for e in me.edges:
+            e.select = False
+        for fi, poly in enumerate(me.polygons):
+            poly.select = bool(pred(fi))
+    select(lambda fi: fi == len(prim) or mesh.ftag[prim[fi]] == 'body')
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_mode(type='FACE')
+    bpy.ops.uv.unwrap(method='ANGLE_BASED', margin=0.0)
+    bpy.ops.object.mode_set(mode='OBJECT')
+    select(lambda fi: fi < len(prim) and mesh.ftag[prim[fi]] != 'body')
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_mode(type='FACE')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.object.mode_set(mode='OBJECT')
+    # texel density: the head (and its parts) denser than the body
+    uvd = me.uv_layers['uv'].data
+    face_list = list(me.polygons)
+    hi_d = {}
+    for fi, i in enumerate(prim):
+        k = 1.0
+        if mesh.freg[i] in ('head', 'jaw', 'eye', 'mouth') or mesh.ftag[i] in ('ear',):
+            k = dens_head
+        if mesh.ftag[i] in ('nail', 'claw', 'pad', 'foot', 'horn', 'teeth'):
+            k = 1.3
+        hi_d[fi] = k
+    hi_d[len(prim)] = 1.0
+    # scale every island about its own centre by its faces' factor (islands are face-connected through non-seams)
+    isl = _islands(me)
+    for faces_ in isl:
+        k = max(hi_d.get(f, 1.0) for f in faces_)
+        if k == 1.0:
+            continue
+        loops = [li for f in faces_ for li in face_list[f].loop_indices]
+        c = np.mean([tuple(uvd[li].uv) for li in loops], axis=0)
+        for li in loops:
+            u = uvd[li].uv
+            uvd[li].uv = ((u[0] - c[0]) * k + c[0], (u[1] - c[1]) * k + c[1])
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.pack_islands(rotate=True, rotate_method='AXIS_ALIGNED', scale=True, margin_method='ADD', margin=2.5 / TEX, shape_method='CONCAVE')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    uvd = me.uv_layers['uv'].data
+    corner = {}
+    for fi, i in enumerate(prim):
+        poly = me.polygons[fi]
+        corner[i] = [tuple(uvd[li].uv) for li in poly.loop_indices]
+    eb = me.polygons[len(prim)]
+    eu = np.array([tuple(uvd[li].uv) for li in eb.loop_indices])
+    eye_block = (eu[:, 0].min(), eu[:, 1].min(), eu[:, 0].max(), eu[:, 1].max())
+    return corner, eye_block
+
+
+def _islands(me):
+    """face islands: faces joined across non-seam edges"""
+    from collections import defaultdict
+    e2f = defaultdict(list)
+    seam = {tuple(sorted(e.vertices)) for e in me.edges if e.use_seam}
+    for p in me.polygons:
+        vs = list(p.vertices)
+        for i in range(len(vs)):
+            k = tuple(sorted((vs[i], vs[(i + 1) % len(vs)])))
+            e2f[k].append(p.index)
+    seen = [False] * len(me.polygons)
+    out = []
+    for s in range(len(me.polygons)):
+        if seen[s]:
+            continue
+        stack, cur = [s], []
+        seen[s] = True
+        while stack:
+            f = stack.pop()
+            cur.append(f)
+            vs = list(me.polygons[f].vertices)
+            for i in range(len(vs)):
+                k = tuple(sorted((vs[i], vs[(i + 1) % len(vs)])))
+                if k in seam:
+                    continue
+                for g in e2f[k]:
+                    if not seen[g]:
+                        seen[g] = True
+                        stack.append(g)
+        out.append(cur)
+    return out
+
+
+def mirror_faces(mesh, corner, Tmir):
+    """corner uvs for the mirrored faces: the twin face's uvs, corner by corner"""
+    # map each primary face by its sorted vertex tuple
+    key = {}
+    for i, uv in corner.items():
+        key[tuple(sorted(mesh.F[i]))] = (i, uv)
+    out = dict(corner)
+    for i, f in enumerate(mesh.F):
+        if i in out or mesh.ftag[i] in ('eye', 'pupil'):
+            continue
+        tw = [Tmir(v) for v in f]
+        k = tuple(sorted(tw))
+        if k not in key:
+            continue
+        j, uv = key[k]
+        pos = {v: c for v, c in zip(mesh.F[j], uv)}
+        out[i] = [pos[t] for t in tw]
+    return out
+
+
+# ------------------------------------------------------------------------------------------------ GLB
+def write_glb(path, P, N, UV, J, Wt, idx, extra, png, bones):
+    """a glTF 2.0 binary: one skinned mesh, the skeleton as nodes, the zone/tone map as the base colour texture;
+    `extra` dict name -> (array, componentType, type) for custom attributes (names start with _)"""
+    bin_ = bytearray()
+    views, accs = [], []
+
+    def push(arr, ctype, typ, target=None, minmax=False):
+        nonlocal bin_
+        while len(bin_) % 4:
+            bin_ += b'\0'
+        b = arr.tobytes()
+        v = dict(buffer=0, byteOffset=len(bin_), byteLength=len(b))
+        if target:
+            v['target'] = target
+        views.append(v)
+        bin_ += b
+        a = dict(bufferView=len(views) - 1, componentType=ctype, count=int(arr.shape[0]), type=typ)
+        if minmax:
+            a['min'] = [float(x) for x in arr.min(axis=0)]
+            a['max'] = [float(x) for x in arr.max(axis=0)]
+        accs.append(a)
+        return len(accs) - 1
+
+    attrs = dict(POSITION=push(P.astype(np.float32), 5126, 'VEC3', 34962, True), NORMAL=push(N.astype(np.float32), 5126, 'VEC3', 34962),
+                 TEXCOORD_0=push(UV.astype(np.float32), 5126, 'VEC2', 34962), JOINTS_0=push(J.astype(np.uint16), 5123, 'VEC4', 34962),
+                 WEIGHTS_0=push(Wt.astype(np.float32), 5126, 'VEC4', 34962))
+    for nm, (arr, ct, typ) in extra.items():
+        attrs[nm] = push(arr, ct, typ, 34962)
+    ind = push(idx.astype(np.uint16 if idx.max() < 65535 else np.uint32), 5123 if idx.max() < 65535 else 5125, 'SCALAR', 34963)
+    while len(bin_) % 4:
+        bin_ += b'\0'
+    img_off = len(bin_)
+    bin_ += png
+    views.append(dict(buffer=0, byteOffset=img_off, byteLength=len(png)))
+    img_view = len(views) - 1
+    names, parent, pos = bones
+    nb = len(names)
+    ibm = np.zeros((nb, 16), dtype=np.float32)
+    for i in range(nb):
+        m = np.eye(4, dtype=np.float32)
+        m[:3, 3] = -pos[i]
+        ibm[i] = m.T.reshape(-1)  # column major
+    ibm_acc = push(ibm, 5126, 'MAT4')
+    nodes = []
+    for i in range(nb):
+        loc = pos[i] - (pos[parent[i]] if parent[i] >= 0 else 0)
+        nd = dict(name=names[i], translation=[float(x) for x in loc])
+        ch = [j for j in range(nb) if parent[j] == i]
+        if ch:
+            nd['children'] = ch
+        nodes.append(nd)
+    mesh_node = len(nodes)
+    nodes.append(dict(name='body', mesh=0, skin=0))
+    roots = [i for i in range(nb) if parent[i] < 0]
+    gl = dict(asset=dict(version='2.0', generator='oddworld creatures'), scene=0, scenes=[dict(nodes=roots + [mesh_node])], nodes=nodes,
+              meshes=[dict(name='body', primitives=[dict(attributes=attrs, indices=ind, material=0)])],
+              skins=[dict(joints=list(range(nb)), inverseBindMatrices=ibm_acc, skeleton=roots[0])],
+              materials=[dict(name='body', pbrMetallicRoughness=dict(baseColorTexture=dict(index=0), metallicFactor=0.0, roughnessFactor=1.0))],
+              textures=[dict(source=0, sampler=0)], samplers=[dict(magFilter=9728, minFilter=9728)],
+              images=[dict(bufferView=img_view, mimeType='image/png')],
+              accessors=accs, bufferViews=views, buffers=[dict(byteLength=len(bin_))])
+    js = json.dumps(gl, separators=(',', ':')).encode()
+    while len(js) % 4:
+        js += b' '
+    while len(bin_) % 4:
+        bin_ += b'\0'
+    out = struct.pack('<III', 0x46546C67, 2, 12 + 8 + len(js) + 8 + len(bin_))
+    out += struct.pack('<II', len(js), 0x4E4F534A) + js
+    out += struct.pack('<II', len(bin_), 0x004E4942) + bytes(bin_)
+    with open(path, 'wb') as f:
+        f.write(out)
+    return len(out)
+
+
+def png_bytes(img):
+    import io
+    from PIL import Image
+    b = io.BytesIO()
+    Image.fromarray(img, 'RGBA').save(b, 'PNG', optimize=True)
+    return b.getvalue()
+
+
+# ------------------------------------------------------------------------------------------------ the build
+def build(name, look=False):
+    import importlib
+    t0 = time.time()
+    sp = importlib.import_module('species.' + name)
+    B = sp.build()
+    F = FIT.Fit(B)
+    P = F.run().copy()
+    T = F.T
+    K = rigging.build_skeleton(B, F)
+    Wb = rigging.body_weights(B, F, K)
+    # the coat: fleece and shag displace the hide outward
+    Nb = vertex_normals(P, T.faces)
+    disp = np.zeros(T.n)
+    if hasattr(sp, 'coat'):
+        disp = sp.coat(B, F, P, Nb)
+        P = P + Nb * disp[:, None]
+        Nb = vertex_normals(P, T.faces)
+    mesh = Mesh()
+    names = K.names
+    Wn = [{names[b]: x for b, x in w.items()} for w in Wb]
+    s_, th_, reg_, lf_ = body_coords(F, T, F.P)
+    rnames = {v: k for k, v in REGION_IDS.items()}
+    freg = []
+    for f in T.faces:
+        rs = [int(reg_[v]) for v in f]
+        freg.append(rnames[max(set(rs), key=rs.count)])
+    mesh.add(P, T.faces, Wn, 'body', freg, [all(T.primary[v] or T.mir[v] == v for v in f) for f in T.faces], tv=range(T.n))
+    plist = PARTS.eye_parts(B) + (sp.parts(B, F, K) if hasattr(sp, 'parts') else [])
+    for pi, p in enumerate(plist):
+        W = p.weights or [{p.bone: 1.0}] * len(p.V)
+        prim = not p.info.get('mirror', False)
+        mesh.add(p.V, p.F, W, p.tag, p.region, prim, vtag=p.vtag if p.vtag is not None else None, part=pi)
+    print('  fit+rig+parts %.1fs  verts %d faces %d' % (time.time() - t0, len(mesh.V), len(mesh.F)))
+    # UVs
+    corner, eye_block = unwrap(mesh)
+    nbody = T.n
+
+    def tmir(v):
+        if v < nbody:
+            return int(T.mir[v])
+        # part vertices: the twin part (built as a mirrored copy, same vertex order)
+        pi = mesh.vpart[v]
+        p = plist[pi]
+        twin = _twin_part(plist, pi)
+        off_a = _part_offset(mesh, pi)
+        off_b = _part_offset(mesh, twin)
+        return off_b + (v - off_a)
+    corner = mirror_faces(mesh, corner, tmir)
+    # eyes: a planar projection along the gaze into the eye block
+    x0, y0, x1, y1 = eye_block
+    for i, f in enumerate(mesh.F):
+        if mesh.ftag[i] not in ('eye', 'pupil'):
+            continue
+        p = plist[mesh.fpart[i]]
+        c, g, r = p.info['c'], p.info['g'], p.info['r']
+        up = B.marks['head']['up']
+        a = nrm(B.marks['head']['f'] - g * float(B.marks['head']['f'] @ g))
+        if p.info.get('mirror'):
+            a = a  # the mirrored eye projects the same way round (its iris is symmetric)
+        b = nrm(np.cross(g, a))
+        if b @ up < 0:
+            b = -b
+        uvs = []
+        for v in f:
+            q = np.asarray(mesh.V[v]) - c
+            front = q @ g
+            u_, v_ = (q @ a) / r, (q @ b) / r
+            if p.tag == 'pupil':
+                u_, v_ = 0.0, 0.0
+            elif front < 0:
+                # the back of the ball: pushed to the block's rim (sclera)
+                ln = max(math.hypot(u_, v_), 1e-6)
+                u_, v_ = u_ / ln * 0.98, v_ / ln * 0.98
+            uvs.append((x0 + (x1 - x0) * (0.5 + 0.5 * u_ * 0.98), y0 + (y1 - y0) * (0.5 + 0.5 * v_ * 0.98)))
+        corner[i] = uvs
+    missing = [i for i in range(len(mesh.F)) if i not in corner]
+    if missing:
+        print('  WARNING faces without uv:', len(missing))
+        for i in missing:
+            corner[i] = [(0.0, 0.0)] * len(mesh.F[i])
+    # triangulate (fan) and split vertices on uv seams
+    V = np.asarray(mesh.V)
+    Nall = np.zeros_like(V)
+    Nall[:nbody] = Nb
+    for pi, p in enumerate(plist):
+        o = _part_offset(mesh, pi)
+        Nall[o:o + len(p.V)] = vertex_normals(p.V, p.F) if p.smooth else vertex_normals(p.V, p.F)
+    key2i = {}
+    outP, outN, outUV, outW, outTV, outReg, outTag = [], [], [], [], [], [], []
+    tris, tri_face = [], []
+    for i, f in enumerate(mesh.F):
+        ids = []
+        for v, uv in zip(f, corner[i]):
+            kk = (v, round(uv[0], 6), round(uv[1], 6))
+            j = key2i.get(kk)
+            if j is None:
+                j = len(outP)
+                key2i[kk] = j
+                outP.append(V[v])
+                outN.append(Nall[v])
+                outUV.append((uv[0], 1 - uv[1]))
+                outW.append(mesh.W[v])
+                outTV.append(mesh.tv[v])
+                outReg.append(mesh.freg[i])
+                outTag.append(mesh.ftag[i])
+            ids.append(j)
+        for k in range(1, len(ids) - 1):
+            tris.append((ids[0], ids[k], ids[k + 1]))
+            tri_face.append(i)
+    outP, outN, outUV = np.array(outP), np.array(outN), np.array(outUV)
+    bidx = {n: i for i, n in enumerate(names)}
+    J, Wt = rigging.pack4([{bidx[b]: x for b, x in w.items()} for w in outW])
+    # ------------------------------------------------------------------ paint
+    t1 = time.time()
+    tri_uv = np.array([[(outUV[c][0], 1 - outUV[c][1]) for c in tri] for tri in tris])
+    tv = np.array(outTV)
+    s_all = np.where(tv >= 0, s_[np.maximum(tv, 0)], 0.5)
+    th_all = np.where(tv >= 0, th_[np.maximum(tv, 0)], 0.0)
+    reg_all = np.array([REGION_IDS.get(r, 0) for r in outReg], dtype=np.float64)
+    lf_all = np.where(tv >= 0, lf_[np.maximum(tv, 0)], -1.0)
+    vt_all = np.zeros(len(outP))
+    for kk, j in key2i.items():
+        vt_all[j] = mesh.vtag[kk[0]]
+    tag_ids = np.array([TAGS.index(t) if t in TAGS else len(TAGS) - 1 for t in outTag], dtype=np.float64)
+    restP = np.zeros_like(outP)
+    for kk, j in key2i.items():
+        v = kk[0]
+        restP[j] = F.P[v] if v < nbody else V[v]
+    tris_a = np.array(tris)
+    attrs = dict(P=outP[tris_a], R=restP[tris_a], N=outN[tris_a], s=s_all[tris_a][..., None], th=th_all[tris_a][..., None],
+                 reg=np.array([reg_all[t[0]] for t in tris])[:, None], lf=lf_all[tris_a][..., None], vt=vt_all[tris_a][..., None],
+                 tag=np.array([tag_ids[t[0]] for t in tris])[:, None], disp=np.where(tv >= 0, disp[np.maximum(tv, 0)], 0)[tris_a][..., None])
+    dims = dict(P=3, R=3, N=3, s=1, th=1, reg=1, lf=1, vt=1, tag=1, disp=1)
+    Tx = PAINT.rasterise(TEX, tri_uv, attrs, list(attrs), dims)
+    Tx.N = Tx.N / np.maximum(np.linalg.norm(Tx.N, axis=1, keepdims=True), 1e-9)
+    length = float(np.ptp(F.P[:, 2]))
+    C = dict(B=B, F=F, K=K, L=length, eye_block=eye_block, TAGS=TAGS, plist=plist)
+    zone, tone = sp.paint(Tx, C)
+    pat = PAINT.pattern_bits(Tx, Tx.s, Tx.th, Tx.reg, Tx.R, length)
+    coat = (zone == PAINT.ZONES['base'])
+    pat = np.where(coat, pat, 0)
+    img = PAINT.encode(Tx, zone, tone, pat)
+    print('  uv+paint %.1fs  glb verts %d tris %d' % (time.time() - t1, len(outP), len(tris)))
+    png = png_bytes(img)
+    os.makedirs(OUT, exist_ok=True)
+    extra = {'_TV': (np.array([t if t >= 0 else 65535 for t in outTV], dtype=np.uint16), 5123, 'SCALAR'),
+             '_REG': (np.array([REGION_IDS.get(r, 0) for r in outReg], dtype=np.uint8), 5121, 'SCALAR'),
+             '_DISP': (np.where(tv >= 0, disp[np.maximum(tv, 0)], 0).astype(np.float32), 5126, 'SCALAR')}
+    size = write_glb(os.path.join(OUT, name + '.glb'), outP, outN, outUV, J, Wt, np.array(tris).reshape(-1), extra, png, (names, K.parent, K.pos))
+    rec = manifest_record(name, B, F, K, P, sp, size, len(tris))
+    if look:
+        np.save(os.path.join(HERE, '..', 'out', 'cr_%s_img.npy' % name), img)
+    print('  %s: %.1f KB in %.1fs' % (name, size / 1024, time.time() - t0))
+    return rec, img, (outP, outN, outUV, tris, J, Wt, names, K)
+
+
+def _part_offset(mesh, pi):
+    return mesh.vpart.index(pi)
+
+
+def _twin_part(plist, pi):
+    p = plist[pi]
+    base = p.name[:-1]
+    want = base + ('r' if p.name.endswith('l') else 'l')
+    for j, q in enumerate(plist):
+        if q.name == want:
+            return j
+    return pi
+
+
+def manifest_record(name, B, F, K, P, sp, size, tris):
+    e = B.marks['eye']
+    lo, hi = P.min(axis=0), P.max(axis=0)
+    rec = dict(
+        file='models/v9/creatures/%s.glb' % name, bytes=size, tris=tris,
+        bones=[dict(name=n, parent=int(p), pos=[round(float(x), 4) for x in pos]) for n, p, pos in zip(K.names, K.parent, K.pos)],
+        legs=K.meta['legs'],
+        length=round(float(hi[2] - lo[2]), 3), height=round(float(hi[1]), 3), width=round(float(hi[0] - lo[0]), 3),
+        rideH=round(float(K.pos[0][1]), 3),
+        eye=dict(r=round(float(e['r']), 4), pupil=e.get('pupil', 'round')),
+        lid=dict(amp=round(math.radians(e.get('upper', 34) + e.get('lower', 26) * 0.8), 3)),
+        zones={k: list(v) for k, v in getattr(sp, 'ZONE_COLORS', {}).items()},
+    )
+    return rec
+
+
+def write_manifest(recs):
+    """src/life/anatomy/real/creatures.gen.ts: every built species' skeleton and sizes (the runtime builds the rig
+    before the .glb has arrived)"""
+    path = os.path.join(REPO, 'src', 'life', 'anatomy', 'real', 'creatures.gen.ts')
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    old = {}
+    if os.path.exists(path):
+        src = open(path, encoding='utf8').read()
+        a = src.find('= ') + 2
+        b = src.rfind(';')
+        try:
+            old = json.loads(src[a:b])
+        except Exception:
+            old = {}
+    old.update(recs)
+    body = json.dumps(old, separators=(',', ':'))
+    with open(path, 'w', encoding='utf8') as f:
+        f.write('// GENERATED by tools/blender/creatures/make.py: do not edit. The realistic creature models (one .glb per species in\n')
+        f.write('// public/models/v9/creatures): skeleton, legs, sizes and the zone colours each species paints with.\n')
+        f.write('import type { CreatureRec } from \'./types\';\n')
+        f.write('export const CREATURES: Record<string, CreatureRec> = ' + body + ';\n')
+
+
+if __name__ == '__main__':
+    args = sys.argv[1:]
+    look = '--look' in args
+    names = [a for a in args if not a.startswith('--')]
+    recs = {}
+    for n in names:
+        rec, img, _ = build(n, look)
+        recs[n] = rec
+    write_manifest(recs)
