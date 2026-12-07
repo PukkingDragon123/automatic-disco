@@ -1,8 +1,9 @@
 // The event director, PHOEBE (V9 1): it watches the colony and rolls a random event weighted by the colony's state and
 // the difficulty; then it plays the event's cinematic, pauses the colony for the decision, and applies the
 // consequences. V9 pacing: NO threat before 1:45 of game time (CALM_UNTIL), and 5 minutes of calm after every big
-// event (CALM_AFTER: the storm that takes Teo, a raid, any event marked big). Teo's death is scripted by
-// story/teo.ts (it calls trigger('fallen') after the beast hauls, 0:40 at the latest).
+// event (CALM_AFTER: the storm that takes Teo, a rival raid wave, every event it plays). Inside a calm Phoebe holds
+// every threat she knows, the rival programmes' raid waves too (their wave timers wait for the calm to end). Teo's
+// death is scripted by story/teo.ts (it calls trigger('fallen') after the beast hauls, 0:40 at the latest).
 import type { Game } from '../game/game';
 import { Stage } from './stage';
 import { EVENTS, EVENT, type EventDef, type EvCtx } from './events';
@@ -26,6 +27,8 @@ export class Director {
   busy = false;
   /** game time of the next roll */
   next = CALM_UNTIL;
+  /** game time the current calm ends (1:45 at first, then 5 min after each big event): no threat lands before it */
+  calmEnd = CALM_UNTIL;
   history: { id: string; t: number; choice: string }[] = [];
   done = new Set<string>();
   /** switch off random rolls (tests, the intro) */
@@ -35,6 +38,8 @@ export class Director {
   constructor(readonly g: Game) {
     const q = new URLSearchParams(location.search);
     if (q.has('noevents')) this.auto = false;
+    // a rival raid wave is a big event too: 5 quiet minutes after it
+    g.on('faction-wave', () => this.calm());
   }
   private now() { return gtime(this.g); }
   /** run fn after s seconds of game time */
@@ -42,11 +47,17 @@ export class Director {
   private get st() { return (this.stage ??= new Stage(this.g)); }
 
   /** quiet for s seconds from now (a big beat elsewhere: the storm, a raid) */
-  calm(s = CALM_AFTER) { this.next = Math.max(this.next, this.now() + s); }
+  calm(s = CALM_AFTER) { this.calmEnd = Math.max(this.calmEnd, this.now() + s); this.next = Math.max(this.next, this.calmEnd); }
+  /** inside a calm no threat lands: the rival programmes' next raid wave waits for its end */
+  private holdThreats(t: number) {
+    const hold = this.calmEnd - t; if (hold <= 0) return;
+    for (const p of (anyG(this.g)?.factions?.programmes ?? []) as { waveT?: number }[]) if (p && typeof p.waveT === 'number' && p.waveT < hold) p.waveT = hold;
+  }
   tick(dt: number) {
     if (dt <= 0) return;
     const t = this.now();
     for (let i = this.timers.length - 1; i >= 0; i--) if (t >= this.timers[i].at) { const k = this.timers[i]; this.timers.splice(i, 1); try { k.fn(); } catch (e) { console.error('director timer', e); } }
+    this.holdThreats(t);
     if (this.busy || !this.auto) return;
     // never on top of another scene (the landing, a colony cinematic) or an open decision
     if (document.body.classList.contains('cine-on') || document.querySelector('.evc')) return;
@@ -101,13 +112,13 @@ export class Director {
     finally {
       if (weather) this.later(e.id === 'fallen' ? 40 : 150, () => G.climate?.force?.(null, null));
       this.busy = false;
-      this.next = Math.max(this.next, this.now() + Math.max(CALM_AFTER, 240 / this.difficulty));
+      this.calm(Math.max(CALM_AFTER, 240 / this.difficulty));
     }
   }
-  toJSON() { return { morale: this.ownMorale, next: this.next, history: this.history, done: [...this.done], difficulty: this.difficulty }; }
+  toJSON() { return { morale: this.ownMorale, next: this.next, calmEnd: this.calmEnd, history: this.history, done: [...this.done], difficulty: this.difficulty }; }
   load(d: any) {
     if (!d || typeof d !== 'object') return;
-    this.morale = Number(d.morale ?? 62); this.next = Math.max(CALM_UNTIL, Number(d.next ?? CALM_UNTIL)); this.history = Array.isArray(d.history) ? d.history : [];
+    this.morale = Number(d.morale ?? 62); this.next = Math.max(CALM_UNTIL, Number(d.next ?? CALM_UNTIL)); this.calmEnd = Math.max(CALM_UNTIL, Number(d.calmEnd ?? CALM_UNTIL)); this.history = Array.isArray(d.history) ? d.history : [];
     this.done = new Set(Array.isArray(d.done) ? d.done : []); this.difficulty = Number(d.difficulty ?? 1);
   }
   note(s: string) { toast(s, 'story', 5000); }

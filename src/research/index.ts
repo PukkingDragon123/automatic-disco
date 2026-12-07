@@ -114,7 +114,8 @@ export function installProgression(game: Game) {
     while (path.paid.items >= CI_POINTS.perItems) { path.paid.items -= CI_POINTS.perItems; path.addCI(1, '100 machine-made items'); }
   });
   game.on('built', (d: { kind: string }) => { if (!d?.kind) return; quests.hit('build:' + d.kind); const f = featureOfKind(d.kind); if (f !== d.kind) quests.hit('build:' + f); });
-  for (const ev of ['beast-captured', 'beast-caught', 'captured']) game.on(ev, (d: { expedition?: boolean } | null) => { if (!d?.expedition) path.step('capture'); });
+  // (a rival expedition's own 'captured' { by: 'expedition' } is not the colony's catch)
+  for (const ev of ['beast-captured', 'beast-caught', 'captured']) game.on(ev, (d: { expedition?: boolean; by?: string } | null) => { if (!d?.expedition && d?.by !== 'expedition') path.step('capture'); });
   for (const ev of ['beast-hauls', 'beast-work']) game.on(ev, (d: { job?: string } | null) => { if (!d?.job || d.job === 'hauler') path.step('hauls'); });
   game.on('squad-order', () => quests.hit('order'));
   game.on('screen-open', (d: { id: string }) => quests.hit('open:' + d?.id));

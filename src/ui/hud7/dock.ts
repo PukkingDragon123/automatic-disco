@@ -2,8 +2,8 @@
 // beast), LAB (a gene tank with an embryo in lit fluid), PATH (a brass compass: the PATH board) and TROOPS (a soldier's
 // helmet: hidden until the Guard job is on the PATH), each with its name floating under it in Alagard. Hover lifts, glows and
 // tilts the model toward the pointer; a press squashes it in 3D with a click; a badge pops when something needs you.
-// Each slot opens its mode through its own TRANSITION (BUILD swoops, RESEARCH and SHIP iris on the icon, TROOPS slams
-// the blast shutters, LAB dissolves). The modes belong to other agents: they plug in with dock.register(id, open);
+// Each slot opens its mode through its own TRANSITION (BUILD swoops, PATH irises on the icon, TROOPS slams the blast
+// shutters, BEASTS and LAB dissolve). The modes belong to other agents: they plug in with dock.register(id, open);
 // until then a slot opens a stub stage (its model on a painted plate) or a known game hook.
 import type { Game } from '../../game/game';
 import { floatIcon, type FloatIcon } from '../kit/floatIcon';
@@ -46,7 +46,7 @@ const INFO: Record<DockId, [string, string]> = {
 /** the dock's hotkeys (the game routes them to dock.open: game.ts key()) */
 export const DOCK_KEYS: Record<DockId, string> = { build: 'B', beasts: 'H', lab: 'L', path: 'K', troops: 'T' };
 const KEY_DOCK: Record<string, DockId> = { b: 'build', h: 'beasts', l: 'lab', k: 'path', t: 'troops' };
-/** for screens that hold the keyboard (troops, lab, ship): a dock hotkey switches mode (its own key closes it).
+/** for screens that hold the keyboard (troops, lab, beasts): a dock hotkey switches mode (its own key closes it).
  *  Returns true when it took the key. The open runs a tick later, after every listener has seen this key. */
 export function dockHotkey(e: KeyboardEvent): boolean {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return false;
