@@ -58,6 +58,7 @@ export class Shells {
   /** the standing metres' colliders ("room:seg") */
   private walls = new Map<string, PBody>();
   private syncT = 0;
+  private pending: (() => void)[] = [];
   constructor(readonly g: Game, readonly P: PhysicsWorld, readonly chips: Chips | null) {
     P.onExplode((at, r, power) => this.blast(at, r, power));
     // a heavy body striking a wall: damage by its kinetic energy (a felled trunk breaks a plank wall, a thrown crate
@@ -66,7 +67,9 @@ export class Shells {
       if (!c.started || !c.other || c.speed < 2.5) return;
       const d = c.self?.data as { room: number; seg: number } | undefined, r = d && this.roomOf(d.room); if (!r) return;
       const m = c.other.dynamic ? c.other.mass() : 0, e = 0.5 * m * c.speed * c.speed;
-      if (e > 400) this.damage(r, d.seg, e / 100, { x: c.point.x - c.normal.x, y: c.point.y, z: c.point.z - c.normal.z });
+      // after the step (the world is not changed while its events drain)
+      const from = { x: c.point.x - c.normal.x, y: c.point.y, z: c.point.z - c.normal.z };
+      if (e > 400) this.pending.push(() => this.damage(r, d.seg, e / 100, from));
     });
     if (g.opts.resumeColony) queueMicrotask(() => this.restore()); else this.clearSave();
   }
@@ -211,6 +214,7 @@ export class Shells {
 
   // ------------------------------------------------------------------ the frame and the save
   update(dt: number) {
+    if (this.pending.length) { const p = this.pending; this.pending = []; for (const f of p) f(); }
     this.syncT -= dt;
     if (this.syncT <= 0) { this.syncT = 0.5; this.syncWalls(); }
     // a demolished room's rubble stays (it is still material on the ground); its broken record goes
