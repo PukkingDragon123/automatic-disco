@@ -285,7 +285,7 @@ export function installFleetCSS() {
 .fl-trade .purse .k7-t16 { color: #fff4d0; }
 .fl-trade .purse .mr-st { color: #8e9190; }
 .fl-man { display: grid; gap: 3px; align-content: start; }
-.fl-man .hd, .fl-man .row { display: grid; grid-template-columns: 40px minmax(84px, 1fr) 64px 70px 22px 70px 64px 176px; gap: 6px; align-items: center; }
+.fl-man .hd, .fl-man .row { display: grid; grid-template-columns: 40px minmax(84px, 1fr) 56px 64px 22px 64px 52px 186px; gap: 6px; align-items: center; }
 .fl-man .hd { padding: 0 6px 3px; box-shadow: 0 2px 0 #060708, 0 3px 0 rgba(150,160,150,.22); margin-bottom: 3px; }
 .fl-man .hd .mr-st { color: #8e9190; }
 .fl-man .row { padding: 3px 6px; background: linear-gradient(#14181c, #0c0f12); box-shadow: inset 0 0 0 1px #050607, inset 1px 1px 0 #2a3036, inset -1px -1px 0 #050607; }
