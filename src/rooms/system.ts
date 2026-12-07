@@ -102,6 +102,8 @@ export function install(g: Game) {
   }
   const view = new RoomsView(g.world.scene, set);
   view.onPiece = (room, sub) => g.emit('room-piece', { room, sub });
+  // door leaves swing open for the creatures and drones that come close (render/view.ts)
+  view.movers = () => [...g.world.creatures.filter((c) => !c.dead), ...(g.colony?.drones ?? [])];
   set.onStage = (room, stage, prev) => g.emit('room-stage', { room, stage, prev });
   set.onEnclosed = (room) => g.emit('room-enclosed', room);
   set.onRemoved = (room, refund) => g.emit('room-removed', { room, refund });
