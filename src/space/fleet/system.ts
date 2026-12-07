@@ -160,7 +160,7 @@ export class FleetSystem {
     });
   }
   mapClosed(m: object) { this.mine.delete(m); if (this.mapScreen === m) this.mapScreen = null; this.persist(); }
-  trade(t: TradeWith) { if (!this.mapScreen) { this.open(); setTimeout(() => this.mapScreen?.trade(t), 400); } else this.mapScreen.trade(t); }
+  trade(t: TradeWith) { if (!this.mapScreen) { this.open(); this.whenMap(() => this.mapScreen?.trade(t)); } else this.mapScreen.trade(t); }
   /** the place a fight happens at, for the backdrop */
   where(n: SNode): Backdrop { return n.kind === 'home' ? 'home' : n.kind === 'station' ? 'station' : n.kind === 'pirate' ? 'pirate' : n.kind === 'derelict' ? 'derelict' : 'field'; }
   spec(c: Contact): BattleSpec {
@@ -221,6 +221,8 @@ export class FleetSystem {
     this.qaDone = true;
     setTimeout(() => this.runQa(want, P), 1200);
   }
+  /** QA: run once the star map is up and drawn */
+  private whenMap(fn: () => void) { const iv = setInterval(() => { const m = this.mapScreen as unknown as { ready?: boolean } | null; if (m?.ready) { clearInterval(iv); setTimeout(fn, 600); } }, 200); }
   private runQa(want: string, P: URLSearchParams) {
     const s = this.sector!, f = s.fleet;
     const give = (g: GoodId, n: number) => { f.hold[g] = n; };
@@ -232,7 +234,7 @@ export class FleetSystem {
     if (want === 'map') { this.open(); return; }
     if (want === 'trade') {
       three(); f.at = Number(P.get('fnode') ?? 3); f.to = -1; give('ore', 60); give('ice', 30); give('salvage', 12); f.credits = 1240;
-      this.open(); setTimeout(() => this.mapScreen?.trade(s.nodes[f.at].kind === 'home' ? { k: 'home' } : { k: 'station', node: f.at }), 900);
+      this.open(); this.whenMap(() => this.mapScreen?.trade(s.nodes[f.at].kind === 'home' ? { k: 'home' } : { k: 'station', node: f.at }));
       return;
     }
     if (want === 'contact') { three(); f.at = Number(P.get('fnode') ?? 4); f.to = -1; s.checkContact(); this.open(); return; }
@@ -242,7 +244,7 @@ export class FleetSystem {
       n.garrison = (['raider', 'marauder', 'raider'] as ClassId[]).map((c) => s.pirateSpec(c));
       s.contact = { k: 'garrison', node: n.id };
       this.open();
-      setTimeout(() => this.fight(true, { ff: Number(P.get('bt') ?? (want === 'loot' ? 240 : 20)), auto: true }), 900);
+      this.whenMap(() => this.fight(true, { ff: Number(P.get('bt') ?? (want === 'loot' ? 240 : 20)), auto: true }));
       return;
     }
     if (want === 'eval') { const r = evalBattles(20); (window as unknown as Record<string, unknown>).__eval = r; console.log('fleet eval', JSON.stringify(r.summary)); console.table(r.rows); }

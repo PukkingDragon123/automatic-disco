@@ -65,7 +65,7 @@ export class StarmapScreen implements Screen {
   private hoverTip = -1;
   private contactShown: Contact | null = null;
   private V = new THREE.Vector3();
-  private ready = false;
+  ready = false;
 
   constructor(readonly engine: Engine, readonly input: Input, readonly sys: FleetSystem) {
     installFleetCSS();
