@@ -21,23 +21,26 @@ import { DOCK8, DOCK8_ANIM } from '../icons8/dock';
 import { mCompass } from '../icons8/hud';
 import * as THREE from 'three';
 import { designOf } from '../../beasts/pheno';
-import { ARCHETYPES, archetypeGenome } from '../../beasts/archetypes';
+import { wildGenome } from '../../beasts/genome';
 import { buildSpeciesModel, makeInstance } from '../../life/creatureMesh';
 
 /** the BEASTS slot's hero prop: the first archetype sculpted from its genome (the gene tank if the sculpt fails) */
 function mBeast(): THREE.Group | Promise<THREE.Group> {
   try {
-    const m = buildSpeciesModel(designOf(archetypeGenome(ARCHETYPES[0], 3))), { mesh } = makeInstance(m);
+    // the first beast a colony pens: a Stiltwool (a plain species, its Blender body streamed in; a splice would wait
+    // on every donor's body)
+    const m = buildSpeciesModel(designOf(wildGenome('stiltwool', 3))), { mesh } = makeInstance(m);
     const fit = () => {
       const g = new THREE.Group(), box = new THREE.Box3().setFromObject(mesh), sz = box.getSize(new THREE.Vector3()), k = 1.6 / Math.max(sz.x, sz.y, sz.z, 0.01);
       mesh.scale.setScalar(k); mesh.position.set(-((box.min.x + box.max.x) / 2) * k, -box.min.y * k - 0.6, -((box.min.z + box.max.z) / 2) * k); mesh.rotation.y = -0.6;
       g.add(mesh); return g;
     };
-    // a realistic model streams in: until it lands the instance holds a one-triangle placeholder (life/anatomy/real),
-    // and the dock's still is shot once, so the icon waits for the real body (framed on a placeholder it would be blank)
-    const arrived = () => (mesh.geometry.getAttribute('position')?.count ?? 0) > 3;
+    // a streamed model holds a placeholder until its body lands (the model's live list empties then) and the dock's
+    // still is shot once, so the icon waits for it (framed on a placeholder it would be blank); if it never lands, the
+    // jar stands in
+    const arrived = () => !(m as unknown as { live?: unknown }).live;
     if (arrived()) return fit();
-    return new Promise((res) => { const t0 = performance.now(), f = () => { if (arrived() || performance.now() - t0 > 20000) res(fit()); else setTimeout(f, 200); }; f(); });
+    return new Promise((res) => { const t0 = performance.now(), f = () => { if (arrived()) res(fit()); else if (performance.now() - t0 > 30000) res(DOCK8.lab()); else setTimeout(f, 200); }; f(); });
   } catch (e) { console.warn('dock beast icon', e); return DOCK8.lab(); }
 }
 const MODEL: Record<DockId, () => THREE.Group | Promise<THREE.Group>> = { build: DOCK8.build, beasts: mBeast, lab: DOCK8.lab, path: mCompass, troops: DOCK8.troops };
