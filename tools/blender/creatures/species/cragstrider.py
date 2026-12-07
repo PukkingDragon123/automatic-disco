@@ -56,7 +56,7 @@ def build():
           cranium=dict(w=0.2, h=0.15, l=0.18, at=0.22, u=0.025),
           muzzle=dict(w0=0.18, h0=0.13, w1=0.12, h1=0.09, at0=0.42, u0=0.0, u1=-0.01),
           jaw=dict(drop=0.1, w=0.15, r0=0.05, r1=0.04, angle_at=0.24, chin_at=0.92, chin_drop=0.5),
-          eye=dict(at=0.36, up=0.055, out=0.15, r=0.022, fwd=0.35, pupil='h', canthus=30, upper=30, lower=30, open=0.85),
+          eye=dict(at=0.36, up=0.055, out=0.15, r=0.022, fwd=0.35, pupil='h', canthus=30, upper=30, lower=30, open=0.85, seat=0.3),
           nose_pad=dict(at=0.96, u=0.005, w=0.05, h=0.035, l=0.02),
           brow=1.1, cheek=0.9, k=0.04)
     hd = B.marks['head']

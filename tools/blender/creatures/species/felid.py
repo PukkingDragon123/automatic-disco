@@ -35,7 +35,7 @@ def build():
     S = B.S
     tailtip, tailroot = V(0, 0.32, -1.98), V(0, 0.9, -0.86)
     rump, loin, chest = V(0, 0.93, -0.7), V(0, 0.97, -0.2), V(0, 1.0, 0.35)
-    nb, poll, nose = V(0, 1.05, 0.62), V(0, 1.12, 0.84), V(0, 0.99, 1.2)
+    nb, poll, nose = V(0, 1.05, 0.62), V(0, 1.12, 0.84), V(0, 1.0, 1.17)
     tail = [tailroot, V(0, 0.72, -1.08), V(0, 0.48, -1.42), V(0, 0.34, -1.72), tailtip]
     B.axis = [tailtip, tail[3], tail[2], tail[1], tailroot, rump, loin, chest, nb, poll, lerp(poll, nose, 0.5), nose]
     S.chain([V(0, 1.07, -0.7), V(0, 1.08, -0.2), V(0, 1.15, 0.38)], [0.1, 0.11, 0.13], k=0.09)          # spine
@@ -48,9 +48,9 @@ def build():
     S.chain(tail, [0.07, 0.05, 0.04, 0.034, 0.028], k=0.03)
     skull(B, poll, nose,
           cranium=dict(w=0.105, h=0.1, l=0.11, at=0.26, u=0.03),
-          muzzle=dict(w0=0.095, h0=0.09, w1=0.07, h1=0.064, at0=0.52, u0=-0.01, u1=-0.022),
+          muzzle=dict(w0=0.1, h0=0.092, w1=0.082, h1=0.07, at0=0.5, u0=-0.008, u1=-0.02),
           jaw=dict(drop=0.085, w=0.08, r0=0.03, r1=0.024, angle_at=0.24, chin_at=0.92, chin_drop=0.65),
-          eye=dict(at=0.44, up=0.05, out=0.066, r=0.02, fwd=0.7, pupil='v', canthus=30, upper=22, lower=20, open=1.0),
+          eye=dict(at=0.42, up=0.052, out=0.074, r=0.02, fwd=0.7, pupil='v', canthus=30, upper=32, lower=28, open=1.0, seat=0.35),
           ear=dict(at=0.16, up=0.09, out=0.072),
           nose_pad=dict(at=0.975, u=-0.004, w=0.032, h=0.022, l=0.012),
           brow=0.7, cheek=1.0, k=0.025)
@@ -83,7 +83,8 @@ def _mane(F):
     T = F.T
 
     def sel(r, k, th):
-        return r0 - 1 <= r <= r1 + 1
+        # the ruff frames the face down the cheeks and under the jaw, never over the forehead
+        return r0 - 1 <= r <= RINGS['PO'] + 1 or (r <= r1 + 1 and th > 0.2)
 
     def thick(r, k, th):
         if r < r0 or r > r1:
@@ -93,7 +94,7 @@ def _mane(F):
             return 0.09 * math.sin(math.pi * (0.15 + 0.85 * min(1.0, a * 1.1))) ** 0.6 * (0.8 + 0.4 * th) + 0.02
         # the ruff round the face: on the crown behind the brow and down the cheeks, none on the forehead's front
         a = (r - RINGS['PO']) / (r1 - RINGS['PO'])
-        return (0.05 * (1 - a) + 0.012) * min(1.0, 0.25 + th / 0.35)
+        return (0.05 * (1 - a) + 0.012) * float(np.clip((th - 0.2) / 0.25, 0, 1))
 
     V_, Fc, Wo, vt, fl = WL.shell(F, sel, thick, lumps=0.9, cell=0.03, seed=13, with_flare=True)
     # the locks: blades of hair rooted on the shell's surface, lying back and down

@@ -106,7 +106,8 @@ def skull(B: Beast, poll, nose, *, cranium, muzzle, jaw, eye, ear=None, brow=0.0
     muzzle:  dict(w0, h0, w1, h1, at0=0.4)  the face from at0 (width/height there) to the nose (w1/h1)
     jaw:     dict(drop, w, r0, r1, angle_at=0.2, chin_at=0.92)  the mandible: its lower edge `drop` below the axis
     eye:     dict(at, up, out, r, fwd)  the eyeball: `at` along the head, `up` above the axis, `out` from the midline,
-             radius `r`, `fwd` 0 looking sideways .. 1 straight ahead
+             radius `r`, `fwd` 0 looking sideways .. 1 straight ahead; `seat` (optional) slides it along its gaze until
+             the skin lies that many radii in front of its centre
     ear:     dict(at, up, out) where the ear's root sits (the ear itself is an appendage)
     brow, cheek: masses over the orbit and the cheek muscle (0 none .. 1 heavy)
     """
@@ -157,6 +158,16 @@ def skull(B: Beast, poll, nose, *, cranium, muzzle, jaw, eye, ear=None, brow=0.0
     e = eye
     ec = A(e['at'], e['up'], e['out'])
     gaze = nrm(side * math.cos(e.get('fwd', 0.0) * math.pi / 2) + f * math.sin(e.get('fwd', 0.0) * math.pi / 2) + up * e.get('tilt', 0.0))
+    if 'seat' in e:
+        # seat the eyeball in the face: slide it along its gaze until the skin crosses `seat` radii in front of its
+        # centre (0.3 a prominent eye .. 0.6 a small eye sunk under the brow), so it is never buried in the head
+        for _ in range(3):
+            ts = np.linspace(-1.5, 5.0, 131)
+            d = S.eval(np.array([ec + gaze * e['r'] * t for t in ts]))
+            cross = [t for t, a_, b_ in zip(ts, d[:-1], d[1:]) if a_ < 0 <= b_]
+            if not cross:
+                break
+            ec = ec + gaze * e['r'] * (cross[0] - e['seat'])
     for s in (1, -1):
         c2 = ec.copy()
         c2[0] *= s

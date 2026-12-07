@@ -21,7 +21,7 @@ from sdf import nrm
 from species import cervid as CV
 from species import varanid as VR
 
-ZONE_COLORS = dict(skin=('stone', 2), keratin=('basalt', 1), nose=('basalt', 1), mouth=('flesh', 2), inner=('flesh', 2),
+ZONE_COLORS = dict(skin=('stone', 2), keratin=('soil', 1), nose=('basalt', 1), mouth=('flesh', 2), inner=('flesh', 2),
                    pad=('basalt', 1), rim=('stone', 2), sclera=('olive', 1), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
                    horn=('bone', 2), scar=('hide', 3))
 PROOF = dict(base=('olive', 3), belly=('sand', 4), pattern=('olive', 1), accent=('glowAmber', 3), eye=('brass', 4))
@@ -51,7 +51,7 @@ def build(six=None, name='ankylo'):
           cranium=dict(w=0.15, h=0.1, l=0.13, at=0.22, u=0.02),
           muzzle=dict(w0=0.14, h0=0.09, w1=0.095, h1=0.06, at0=0.42, u0=0.0, u1=-0.008),
           jaw=dict(drop=0.06, w=0.11, r0=0.03, r1=0.024, angle_at=0.2, chin_at=0.93, chin_drop=0.45),
-          eye=dict(at=0.42, up=0.035, out=0.11, r=0.015, fwd=0.2, pupil='round', canthus=30, upper=30, lower=32, open=0.85),
+          eye=dict(at=0.42, up=0.035, out=0.11, r=0.015, fwd=0.2, pupil='round', canthus=30, upper=30, lower=32, open=0.85, seat=0.3),
           nose_pad=dict(at=0.95, u=0.01, w=0.02, h=0.016, l=0.01),
           brow=0.9, cheek=0.8, k=0.025)
     hd = B.marks['head']
@@ -129,8 +129,9 @@ def paint(T, C):
     B = C['B']
     zone, tone, glow, M_, skin = VR.scaly_paint(T, C, cell=0.016, belly_scutes=0.0)
     head, t = M_['head'], M_['t']
-    bk = skin & head & (t > 0.85) & (np.abs(T.th - 0.5) < 0.3)
+    bk = skin & head & (t > 0.9) & (np.abs(T.th - 0.5) < 0.22)
     zone[bk] = Z['keratin']
+    tone[bk] = CT.quant((vnoise(T.R * np.array([60, 260, 60]), 3)[bk] - 0.5) * 1.2 + 0.4, T.dither[bk])
     CT.feet_paint(T, C, zone, tone, skin_zone=Z['base'])
     # the osteoderms: horn over bone, the keels paler and worn, the free rims dark
     pl = T.tag == C['TAGS'].index('plate')

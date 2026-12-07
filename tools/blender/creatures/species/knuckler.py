@@ -39,7 +39,7 @@ def build():
           cranium=dict(w=0.17, h=0.15, l=0.17, at=0.25, u=0.05),
           muzzle=dict(w0=0.15, h0=0.15, w1=0.12, h1=0.11, at0=0.45, u0=-0.01, u1=-0.03),
           jaw=dict(drop=0.17, w=0.13, r0=0.055, r1=0.045, angle_at=0.25, chin_at=0.93, chin_drop=0.75),
-          eye=dict(at=0.42, up=0.06, out=0.09, r=0.024, fwd=0.72, pupil='round', canthus=35, upper=30, lower=26, open=0.9),
+          eye=dict(at=0.42, up=0.06, out=0.09, r=0.024, fwd=0.72, pupil='round', canthus=35, upper=30, lower=26, open=0.9, seat=0.3),
           ear=dict(at=0.16, up=0.09, out=0.135),
           nose_pad=dict(at=0.93, u=0.0, w=0.085, h=0.06, l=0.05),
           brow=1.4, cheek=1.0, k=0.03)
