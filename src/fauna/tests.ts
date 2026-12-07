@@ -11,6 +11,12 @@ import { BEASTS } from '../life/bestiary';
 import { wildDesign } from '../life/design';
 import { PALETTES } from '../world/palette';
 import { Rand } from '../core/rand';
+import { BIRDS, BIOME_BIRDS } from '../life/avian/species';
+import { BIRD_MODELS } from '../life/avian/birds.gen';
+import { BUGS, BIOME_BUGS } from '../life/invert/species';
+import { BUG_MODELS } from '../life/invert/bugs.gen';
+import { FAUNA_GENES, vialsOf } from '../life/invert/splice';
+import { isAbilityTag } from '../life/abilities/defs';
 
 export interface Check { name: string; ok: boolean; info: string }
 
@@ -74,5 +80,29 @@ export function runFaunaTests(): Check[] {
   const fallbacks = ['hexapod', 'octopod', 'serpent', 'gastropod', 'quadruped'].map((plan) => displayFor({ plan, genes: [] }).name);
   t('other body plans get a display', new Set(fallbacks).size >= 4, fallbacks.join(', '));
   t('pen odds stay a probability', PEN_ODDS.base > 0 && PEN_ODDS.base + PEN_ODDS.display <= 1, `${PEN_ODDS.base}+${PEN_ODDS.display}`);
+
+  // birds and invertebrates: built models, three or more bird species a biome, displays, splice genes the lab knows
+  const noBird = Object.keys(BIRDS).filter((id) => !BIRD_MODELS[id]);
+  t('every bird species has its model', !noBird.length, noBird.join(' '));
+  const thin = (['meadow', 'jungle', 'savanna', 'marsh', 'highland', 'tundra', 'desert', 'crystal', 'ashland', 'coast', 'archipelago', 'reef', 'ocean'] as const).filter((b) => (BIOME_BIRDS[b]?.length ?? 0) < 3);
+  t('three or more bird species in every biome', !thin.length, thin.join(' '));
+  const noBug = Object.keys(BUGS).filter((id) => !BUG_MODELS[id] || BUG_MODELS[id].kind !== BUGS[id].kind);
+  t('every invertebrate has its model (swarm or giant)', !noBug.length, noBug.join(' '));
+  const kinds = Object.values(BUGS);
+  t('swarms and solitary giants', kinds.filter((b) => b.kind === 'swarm').length >= 4 && kinds.filter((b) => b.kind === 'giant').length >= 4);
+  const winged = kinds.filter((b) => b.kind === 'swarm' && b.habit !== 'trail' && !(BUG_MODELS[b.id]?.hinge && BUG_MODELS[b.id].attrs.includes('wing')));
+  const walkers = kinds.filter((b) => b.habit === 'trail' && !BUG_MODELS[b.id]?.attrs.includes('leg'));
+  t('swarm wings beat and ants walk (vertex attributes)', !winged.length && !walkers.length, [...winged, ...walkers].map((b) => b.id).join(' '));
+  const gen = [...Object.values(BIRDS).flatMap((b) => b.genes), ...kinds.flatMap((b) => b.genes)].filter((g2) => !FAUNA_GENES[g2]);
+  t('every bird and bug gene splices', !gen.length, gen.join(' '));
+  const badVial = Object.entries(FAUNA_GENES).filter(([, f]) => !BEASTS[f.vial.sp] || (f.vial.ab && !isAbilityTag(f.vial.ab)));
+  t('fauna vials name real donors and ability genes', !badVial.length, badVial.map(([k]) => k).join(' '));
+  const need = ['carapace', 'mandibles', 'silk', 'venom'].filter((k) => !kinds.some((b) => b.genes.includes(k)));
+  t('bugs give carapace, mandibles, silk and venom', !need.length, need.join(' '));
+  const sv = vialsOf(BUGS.siegetail);
+  t('a scorpion splices venom (ab_venom_spit)', sv.some((v) => v.ab === 'ab_venom_spit'), JSON.stringify(sv));
+  const dull = kinds.filter((b) => !b.display || !b.display.moves.length);
+  t('every invertebrate has a display', !dull.length, dull.map((b) => b.id).join(' '));
+  t('the first region (meadow) only holds gentle giants', (BIOME_BUGS.meadow ?? []).every((id) => BUGS[id].kind !== 'giant' || BUGS[id].gentle));
   return out;
 }

@@ -7,6 +7,8 @@
 //   &scene=ai         predators loose among carriers: the AI's own triggers (logged) and courtship in the herds
 //   &scene=birds      flocks perched, foraging, flying, soaring, a wader and a displaying peacock: __fq.flock(k), bird(k, i),
 //                     display(k), flush(k), birds() (&perch, &ground, &fly, &show, &wade pick other species)
+//   &scene=bugs       swarms (glimmerflies flashing, sailwings at flowers, glass darters, a weaver-ant trail) and the four
+//                     giants: __fq.swarm(k), giant(k), threaten(k), display(k), night(on), bugs()
 // window.__fq: { g, A (abilities), C (courtship), tests, fire, bay, all, court, log, step } for {eval} steps.
 // The checks (pure: genes, carriers, inheritance, splicing, odds) log "FAUNA PASS n/n".
 import type { Engine } from '../app/engine';
@@ -182,6 +184,41 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     console.log(`FQ birds: ${AV.flocks.map((f) => `${f.sp.id}:${f.mode}@${f.spot}`).join(', ')}`);
     Q.all = () => look(ax + 12, az + 12, 40);
     look(ax + 12, az + 12, 30);
+  },
+  bugs: () => {
+    // invertebrates: four swarms and the four giants on a cleared stage (&night=1 starts at night)
+    const IV = F.invert;
+    IV.clear();
+    const [ax, az] = findYard(g, 30, 30);
+    quiet(ax + 15, az + 15, 60);
+    const sw = {
+      fireflies: IV.addSwarm('glimmerfly', ax + 7, az + 7, 26),
+      butterflies: IV.addSwarm('sailwing', ax + 16, az + 7, 9),
+      darters: IV.addSwarm('glassdarter', ax + 24, az + 10, 6),
+      ants: IV.addSwarm('weaverant', ax + 8, az + 16, 34),
+    };
+    const gi = {
+      beetle: IV.addGiant('ironhorn', ax + 17, az + 15),
+      centipede: IV.addGiant('lanternpede', ax + 8, az + 24),
+      scorpion: IV.addGiant('siegetail', ax + 23, az + 22),
+      octopus: IV.addGiant('mirecrawler', ax + 15, az + 25),
+    };
+    for (const k of Object.values(gi)) if (k) { k.state = 'rest'; k.dur = 1e9; }
+    const night = (on: boolean) => { IV.night = on; g.world.day = on ? 0.78 : 0.32; return on; };
+    if (P.get('night') === '1') night(true);
+    Object.assign(Q, {
+      IV, sw, gi, night,
+      bugs: () => ({ swarms: IV.swarms.map((s) => ({ sp: s.sp.id, n: s.bugs.length, ready: !!s.sm, modes: [...new Set(s.bugs.map((b) => b.mode))].join(',') })),
+        giants: IV.giants.map((x) => ({ sp: x.sp.id, state: x.state, ready: !!x.m, at: [+x.x.toFixed(1), +x.z.toFixed(1)] })), log: IV.log.slice(-12) }),
+      swarm: (k: keyof typeof sw, d = 4, yaw = 200) => { const s = sw[k]; if (!s) return null; const b = s.bugs[0]; return look(b ? (b.x + s.cx) / 2 : s.cx, b ? (b.z + s.cz) / 2 : s.cz, d, yaw); },
+      giant: (k: keyof typeof gi, d = 4, yaw = 200) => { const x = gi[k]; return x ? look(x.x, x.z, d, yaw) : null; },
+      walk: (k: keyof typeof gi) => { const x = gi[k]; if (!x) return false; x.tx = x.x + 5; x.tz = x.z - 4; x.state = 'walk'; x.t = 0; x.dur = 30; return true; },
+      threaten: (k: keyof typeof gi) => { const x = gi[k]; if (!x) return false; x.cdThreat = 0; return IV.threaten(x, x.x + Math.sin(x.yaw) * 3, x.z + Math.cos(x.yaw) * 3); },
+      display: (k: keyof typeof gi) => { const x = gi[k]; return x ? IV.display(x) : false; },
+    });
+    console.log(`FQ bugs: ${IV.swarms.map((s) => s.sp.id).join(', ')} | ${IV.giants.map((x) => x.sp.id).join(', ')}`);
+    Q.all = () => look(ax + 15, az + 15, 42);
+    look(ax + 15, az + 15, 30);
   },
   };
   (stages[scene] ?? stages.abilities)();

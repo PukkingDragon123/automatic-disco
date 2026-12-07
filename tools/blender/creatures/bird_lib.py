@@ -480,6 +480,7 @@ def proof(glb, out, views=('3q', 'side', 'top', 'close'), size=360, morphs=None,
     so.rotation_euler = (math.radians(42), math.radians(10), math.radians(-35))
     cam = bpy.data.cameras.new('cam')
     cam.lens = 50
+    cam.clip_start = 0.001
     co = bpy.data.objects.new('cam', cam)
     sc.collection.objects.link(co)
     sc.camera = co
