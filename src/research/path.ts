@@ -164,7 +164,7 @@ export const NODES: PathNode[] = [
   T(9, 'assembler', 'Assembler', 'works', ['assembler', 'miner2', 'sys:blueprint'], { pic: 'b:assembler', words: 'Two parts in, one better part out.' }, 'b:assembler', 'gear', 1),
   T(9, 'composter', 'Composter', 'beasts', ['composter', 'item:fertilizer'], { pic: 'b:composter', words: 'Dung and stalks rot into fertilizer. Nothing wasted.' }, 'b:spreader', 'sprout', 2),
   // 0:55 the first Dungbull
-  T(10, 'feed_mixer', 'Feed Mixer', 'beasts', ['feed_mixer', 'item:fodder'], { pic: 'b:feed_mixer', words: 'Grass and grain mixed right. A herd eats a lot.' }, 'b:feedvat', 'sapling'),
+  T(10, 'feed_mixer', 'Feed Mixer', 'beasts', ['feed_mixer', 'item:fodder', 'pump'], { pic: 'b:feed_mixer', words: 'Grass and grain mixed right. A herd eats a lot.' }, 'b:feedvat', 'sapling'),
   T(10, 'barn', 'Barn', 'rooms', ['room:barn', 'lamp'], { pic: 'b:floodlight', words: 'A pen with a window, a lamp and a bed each.' }, 'room_barn', 'shield', 1),
   T(10, 'field_zone', 'Field', 'beasts', ['field', 'item:grass', 'planter'], { pic: 'i:grass', words: 'Fertilize a field and the grass comes back thicker.' }, 'b:planter', 'sprout', 2),
   // 1:05 CI 3
@@ -248,6 +248,8 @@ export const SKILL_FEATURE: Record<string, string> = {
 export const MENU_ENTRY: Record<string, string> = {
   crate: 'fittings', trough: 'fittings', straw_bed: 'fittings', nest: 'fittings', lamp: 'fittings', cage_trap: 'fittings',
   burner_drill: 'machines', smelter: 'machines',
+  // the Water Pump (with the Feed Mixer, 0:55: wet fodder; the Refinery's plastic and reagent) stands with the drills
+  pump: 'machines',
   implant_table: 'lab', sampler: 'lab', sequencer: 'lab', splice_rig: 'lab', research_desk: 'lab',
   campfire_forge: 'benches', field_bench: 'benches',
   room: 'room', door: 'room', window: 'room', 'opening:door': 'room', 'opening:window': 'room',
