@@ -26,7 +26,8 @@ for _k, _z in {
     'rope': tex.Z(ramp=_R('straw'), base=2.8, pat='fabric', wear=0.0, grime=0.4, noise=0.5, edge=0.4, crease=0.4),
     'blanket': tex.Z(ramp=_R('coral'), base=2.4, pat='weave', wear=0.0, grime=0.3, noise=0.3, edge=0.5, crease=0.6),
     # deep bedding straw: darker and streakier than the factory kit's 'straw' (which reads neon under the game's grade)
-    'bedding': tex.Z(ramp=_R('straw'), base=2.5, pat='wood', wear=0.0, grime=0.5, noise=0.8, edge=0.3, crease=0.6),
+    'bedding': tex.Z(ramp=_R([0x453624, 0x745820, 0x99702a, 0xa9945f, 0xc7b589, 0xe0cfa6]), base=2.3,   # cured straw: soil, ochre, sand, bone
+                      pat='wood', wear=0.0, grime=0.5, noise=0.8, edge=0.3, crease=0.6),
     'hay': tex.Z(ramp=_R('moss', lo=2), base=3.4, pat='wood', wear=0.0, grime=0.2, noise=0.6, edge=0.3, crease=0.5),
     # vitreous enamel (lamp shades, basins, the chiller): chips show the iron
     'enamel': tex.Z(ramp=_R('snow'), base=3.9, wear=0.35, bare=_R('iron'), grime=0.45),

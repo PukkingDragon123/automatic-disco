@@ -43,23 +43,28 @@ stain(b, -0.6, CW + 0.28, 0.26, zone='blood', seed=5)
 stain(b, 0.2, CW + 0.32, 0.14, zone='blood', seed=6)
 m.anchor('beast', ((X0 + X1) / 2 + 0.05, SY + 0.07, 0))
 # ---- the portal frames and the spine beam
-PY = 2.1
+PY = 2.45                      # the beam clears a lying Fourhand's back (~2 m)
+FW = 0.95                      # the portal posts stand out at the footprint's edge
+LY = PY - 2.1
 for x in (-1.06, 0.86):
     for s in (-1, 1):
-        b.square_tube((x, 0.0, s * (CW + 0.18)), (x, PY, s * (CW + 0.18)), 0.08, zone='paint_slate', bevel=0.006)
-        b.box((0.2, 0.016, 0.2), at=(x, 0.008, s * (CW + 0.18)), zone='steel_dark', bevel=0.003)
-        b.bolts([(x + dx, 0.016, s * (CW + 0.18) + dz) for dx in (-0.07, 0.07) for dz in (-0.07, 0.07)], (0, 1, 0), 0.016)
-        gusset(b, (x, PY - 0.04, s * (CW + 0.14)), 0.16, rot=(0, -PI / 2 if s > 0 else PI / 2, PI), zone='paint_slate')
-    b.square_tube((x, PY, -(CW + 0.22)), (x, PY, CW + 0.22), 0.08, zone='paint_slate', bevel=0.006)
+        b.square_tube((x, 0.0, s * FW), (x, PY, s * FW), 0.08, zone='paint_slate', bevel=0.006)
+        b.box((0.2, 0.016, 0.2), at=(x, 0.008, s * FW), zone='steel_dark', bevel=0.003)
+        b.bolts([(x + dx, 0.016, s * FW + dz) for dx in (-0.07, 0.07) for dz in (-0.07, 0.07)], (0, 1, 0), 0.016)
+        gusset(b, (x, PY - 0.04, s * (FW - 0.04)), 0.16, rot=(0, -PI / 2 if s > 0 else PI / 2, PI), zone='paint_slate')
+    b.square_tube((x, PY, -(FW + 0.04)), (x, PY, FW + 0.04), 0.08, zone='paint_slate', bevel=0.006)
 b.ibeam((-1.2, PY + 0.11, 0), (1.0, PY + 0.11, 0), w=0.1, h=0.14, t=0.01, zone='paint_slate')
 stencil(m, b, 'IMPLANT', (-0.1, PY + 0.11, 0.051), (0, 0, 1), size=(0.7, 0.1), fg=0xe8e2cc)
 deco(m, b, 'hazard', (-0.92, PY + 0.11, 0.052), (0, 0, 1), size=(0.36, 0.1))
 deco(m, b, 'hazard', (0.72, PY + 0.11, 0.052), (0, 0, 1), size=(0.36, 0.1))
 # ---- the restraint hoops: padded steel bows hinged on the back side, latched on the front
-HR, HH = CW + 0.1, 1.72        # tall bows: they arch over a lying beast's back
+HR, HH = 0.88, 2.12            # big bows: they arch over a lying beast's back and flanks (a Fourhand is ~1.8 m wide)
 for k, x in enumerate((-0.82, -0.12, 0.56)):
     bow = [(x, SY + 0.08, -HR)] + [(x, SY + 0.08 + math.sin(t) * (HH - SY - 0.08), -math.cos(t) * HR) for t in [PI * j / 10 for j in range(1, 10)]] + [(x, SY + 0.08, HR)]
-    b.tube(bow, 0.028, zone='steel', sides=6)
+    b.tube(bow, 0.034, zone='steel', sides=6)
+    # outriggers: the bows foot out past the skid on channel arms
+    for s in (-1, 1):
+        b.channel((x, SY / 2, s * (CW - 0.03)), (x, SY / 2, s * (HR + 0.07)), w=0.07, h=SY, t=0.008, zone='paint_slate', up=(0, 1, 0))
     sleeve = bow[2:-2]
     b.sweep([(-0.045, -0.05), (0.045, -0.05), (0.05, 0.0), (0.045, 0.05), (-0.045, 0.05), (-0.05, 0.0)], sleeve, zone='leather', up=(1, 0, 0))
     for p in (sleeve[1], sleeve[len(sleeve) // 2], sleeve[-2]):
@@ -71,8 +76,8 @@ for k, x in enumerate((-0.82, -0.12, 0.56)):
     b.box((0.12, 0.12, 0.06), at=(x, SY + 0.06, HR + 0.01), zone='paint_red', bevel=0.008)
     lever(b, (x + 0.07, SY + 0.1, HR + 0.05), length=0.26, tilt=0.5, axis='x', zone='steel', grip='rubber')
     # a leather tie-down under each hoop, buckled
-    strap(b, [(x + 0.1, SY + 0.12, -HR + 0.05), (x + 0.1, 1.2, -0.42), (x + 0.1, 1.42, 0.0), (x + 0.1, 1.2, 0.42), (x + 0.1, SY + 0.12, HR - 0.05)], w=0.07, t=0.008, zone='leather', across=(1, 0, 0))
-    buckle(b, (x + 0.1, 1.24, 0.4), normal=(0, 0.6, 0.8), up=(0, -0.8, 0.6), w=0.09, h=0.06)
+    strap(b, [(x + 0.1, SY + 0.12, -HR + 0.05), (x + 0.1, 1.45, -0.6), (x + 0.1, 1.78, 0.0), (x + 0.1, 1.45, 0.6), (x + 0.1, SY + 0.12, HR - 0.05)], w=0.07, t=0.008, zone='leather', across=(1, 0, 0))
+    buckle(b, (x + 0.1, 1.5, 0.58), normal=(0, 0.6, 0.8), up=(0, -0.8, 0.6), w=0.09, h=0.06)
 # ---- the neck yoke at the head end: two padded uprights, a pivot, a top bar, a chin rest
 YX = X1 - 0.06
 for s in (-1, 1):
@@ -97,12 +102,12 @@ for (dx, dz) in ((X0 + 0.25, -CW + 0.12), (X0 + 0.25, CW - 0.12), (0.62, -CW + 0
 LX0 = 0.35
 b.cyl(0.03, 0.26, at=(LX0, PY - 0.06, 0), zone='steel_dark', sides=8)
 b.cyl(0.045, 0.06, at=(LX0, PY - 0.2, 0), zone='steel_dark', sides=8)
-b.tube([(LX0, PY - 0.2, 0), (LX0 + 0.1, PY - 0.25, 0.35), (LX0 + 0.05, 1.7, 0.42)], 0.022, zone='paint_slate', sides=6)
+b.tube([(LX0, PY - 0.2, 0), (LX0 + 0.1, PY - 0.25, 0.35), (LX0 + 0.05, 1.7 + LY, 0.42)], 0.022, zone='paint_slate', sides=6)
 b.cyl(0.035, 0.05, at=(LX0 + 0.1, PY - 0.25, 0.35), rot=AX, zone='steel_dark', sides=8)
-b.lathe([(0, 1.69), (0.05, 1.68), (0.19, 1.6), (0.235, 1.545), (0.24, 1.55), (0.2, 1.62), (0.06, 1.72), (0.0, 1.72)], at=(LX0 + 0.05, 0, 0.42), zone='enamel', sides=14,
+b.lathe([(r, y + LY) for r, y in [(0, 1.69), (0.05, 1.68), (0.19, 1.6), (0.235, 1.545), (0.24, 1.55), (0.2, 1.62), (0.06, 1.72), (0.0, 1.72)]], at=(LX0 + 0.05, 0, 0.42), zone='enamel', sides=14,
         zones=['chrome', 'chrome', 'chrome', 'steel_dark', 'enamel', 'enamel', 'enamel'])
-b.cyl(0.17, 0.01, at=(LX0 + 0.05, 1.6, 0.42), zone='glow_white', sides=14)
-b.handle((LX0 - 0.15, 1.56, 0.42), (LX0 - 0.25, 1.52, 0.42), r=0.01, out=0.03, normal=(0, -1, 0))
+b.cyl(0.17, 0.01, at=(LX0 + 0.05, 1.6 + LY, 0.42), zone='glow_white', sides=14)
+b.handle((LX0 - 0.15, 1.56 + LY, 0.42), (LX0 - 0.25, 1.52 + LY, 0.42), r=0.01, out=0.03, normal=(0, -1, 0))
 # ---- the welder trolley on the beam (wheels on the lower flange), balancer, cable loop, the gun
 WX = -0.45
 for s in (-1, 1):
