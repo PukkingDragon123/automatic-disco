@@ -5,6 +5,8 @@
 //   &scene=court      courting pairs in the wild (Stilt Dance, Push-up Bob, Moss Offering, Rut Strut, Firefly Code) and
 //                     a Breeding Pen pair through the pen gate; __fq.court(i) frames pair i
 //   &scene=ai         predators loose among carriers: the AI's own triggers (logged) and courtship in the herds
+//   &scene=birds      flocks perched, foraging, flying, soaring, a wader and a displaying peacock: __fq.flock(k), bird(k, i),
+//                     display(k), flush(k), birds() (&perch, &ground, &fly, &show, &wade pick other species)
 // window.__fq: { g, A (abilities), C (courtship), tests, fire, bay, all, court, log, step } for {eval} steps.
 // The checks (pure: genes, carriers, inheritance, splicing, odds) log "FAUNA PASS n/n".
 import type { Engine } from '../app/engine';
@@ -82,6 +84,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       return `${b.id}: ${ok ? 'fired' : 'FAILED'}`;
     },
     resume: () => { g.paused = false; pauseAt = -1; return true; },
+    /** set up another stage in the same game (abilities, court, ai, birds) */
+    stage: (n: string) => { g.paused = false; stages[n]?.(); return n; },
     step: (n: number) => { g.paused = false; seen = 0; pauseAt = n; return n; },
     bay: (i: number, d = 6.5, yaw = 200) => { const b = bays[i]; if (!b) return null; return look(b.x, b.z, d, yaw); },
     all: (d = 46, yaw = 200) => { if (!bays.length) return null; const x = bays.reduce((s, b) => s + b.x, 0) / bays.length, z = bays.reduce((s, b) => s + b.z, 0) / bays.length; return look(x, z, d, yaw); },
@@ -90,7 +94,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   };
   (window as unknown as { __fq: typeof Q }).__fq = Q;
 
-  if (scene === 'abilities') {
+  const stages: Record<string, () => void> = {
+  abilities: () => {
     // five bays a row, three rows: each carrier on the left facing its threat on the right
     const W = 5, gapX = 7, gapZ = 7;
     const [ax, az] = findYard(g, W * gapX, 3 * gapZ);
@@ -114,7 +119,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     });
     console.log(`FQ abilities: ${bays.length}/${ABILITY_LIST.length} bays at ${ax},${az}: ${bays.map((b) => `${b.id}<${b.user.sp.name}>`).join(', ')}`);
     Q.all();
-  } else if (scene === 'court') {
+  },
+  court: () => {
     const SPP = ['stiltwool', 'scaleback', 'mossback', 'lancehorn', 'ribbon'];
     const [ax, az] = findYard(g, 30, 10);
     clearYard(ax - 2, az - 2, ax + 32, az + 12);
@@ -134,7 +140,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     if (pa && pb) { pairs.push({ a: pa, b: pb, x, z, pen: true }); C.penGate(pa, pb); }
     console.log(`FQ court: ${pairs.length} pairs: ${pairs.map((p) => `${p.a.sp.name}${p.pen ? ' (pen)' : ''}: ${C.pairOf(p.a)?.disp.name}`).join(', ')}`);
     Q.court(0);
-  } else if (scene === 'ai') {
+  },
+  ai: () => {
     // carriers in herds, hungry hunters let loose among them: the AI's own triggers
     const [ax, az] = findYard(g, 30, 30);
     quiet(ax + 15, az + 15, 60);
@@ -148,7 +155,36 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       if (c) { (c as unknown as { __job?: number }).__job = 0; c.energy = 0.25; c.cdHunt = 0; }
     }
     Q.all(40);
-  }
+  },
+  birds: () => {
+    // birds: a finch flock perched in a tree crown, ground foragers, swallows sweeping low, a kite soaring, a peacock
+    // displaying (&biome picks the region; the region's own flocks are cleared off the stage)
+    const AV = F.avian;
+    AV.clear();
+    const [ax, az] = findYard(g, 24, 24);
+    quiet(ax + 12, az + 12, 60);
+    const fl = {
+      perch: AV.addFlock(P.get('perch') ?? 'emberfinch', ax + 4, az + 4, 'rest', 8),
+      ground: AV.addFlock(P.get('ground') ?? 'frostgrouse', ax + 12, az + 10, 'forage', 6),
+      fly: AV.addFlock(P.get('fly') ?? 'ribbonswallow', ax + 12, az + 12, 'soar', 7),
+      soar: AV.addFlock('galekite', ax + 14, az + 14, 'soar', 2),
+      show: AV.addFlock(P.get('show') ?? 'haloplume', ax + 18, az + 6, 'forage', 2),
+      wade: AV.addFlock(P.get('wade') ?? 'sickleheron', ax + 20, az + 20, 'forage', 2),
+    };
+    Object.assign(Q, {
+      AV, fl,
+      birds: () => AV.flocks.map((f) => ({ sp: f.sp.id, mode: f.mode, spot: f.spot, at: [Math.round(f.cx), Math.round(f.cz)], states: f.birds.map((b) => b.state).join(','), ready: f.birds.every((b) => !!b.m) })),
+      flock: (k: keyof typeof fl, d = 5, yaw = 200) => { const f = fl[k]; if (!f) return null; const b = f.birds[0]; return look(f.mode === 'soar' ? f.soar.x : b ? (b.x + f.cx) / 2 : f.cx, f.mode === 'soar' ? f.soar.z : b ? (b.z + f.cz) / 2 : f.cz, d, yaw); },
+      bird: (k: keyof typeof fl, i = 0, d = 2.5, yaw = 200) => { const b = fl[k]?.birds[i]; if (!b) return null; g.cam.lookAt(b.x, b.z, true); g.cam.dist = g.cam.distGoal = d; g.cam.yaw = g.cam.yawGoal = (yaw * Math.PI) / 180; return [b.x, b.y, b.z, b.state]; },
+      display: (k: keyof typeof fl = 'show') => { const f = fl[k]; const m = f?.birds.find((b) => b.male) ?? f?.birds[0]; return m ? AV.display(m) : false; },
+      flush: (k: keyof typeof fl) => { const f = fl[k]; if (f) AV.flush(f); return !!f; },
+    });
+    console.log(`FQ birds: ${AV.flocks.map((f) => `${f.sp.id}:${f.mode}@${f.spot}`).join(', ')}`);
+    Q.all = () => look(ax + 12, az + 12, 40);
+    look(ax + 12, az + 12, 30);
+  },
+  };
+  (stages[scene] ?? stages.abilities)();
   console.log(`FQ ready: scene=${scene}${tests ? `, FAUNA ${tests.every((t) => t.ok) ? 'PASS' : 'FAIL'} ${tests.filter((t) => t.ok).length}/${tests.length}` : ''}`);
   if (tests) for (const t of tests) if (!t.ok) console.log(`FAUNA FAIL: ${t.name} ${t.info}`);
   void ABILITIES;

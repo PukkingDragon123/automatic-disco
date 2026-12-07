@@ -124,6 +124,7 @@ class Build:
         self.atlas = Atlas(*tex)
         self.smooth_groups = []   # (start, end) vertex ranges to smooth-shade together (lofts)
         self.sockets = {}
+        self.vattr = {}           # custom per-vertex float attributes (glTF _NAME): name -> {vertex: value}
 
     # skeleton --------------------------------------------------------------------------------------------
     def bone(self, name, parent, pos):
@@ -218,6 +219,40 @@ class Build:
             self.quad(a, b, c, d)
         return i0, len(P)
 
+    def tube(self, pts, rads, W, rect, n=6, cap=True, s0=0.0, s1=1.0, ref=None):
+        """a tapered tube through pts (legs, toes, antennae, claws), rings of n; W per point (dict or bone index);
+        uv: across the rect round the tube (mirrored), s0..s1 down its length. ref: a reference direction for the
+        rings' frame (default: whichever of X, Z is less along the tube)"""
+        rings, uvs = [], []
+        pts = [np.asarray(p, dtype=np.float64) for p in pts]
+        prev = None
+        for j, p in enumerate(pts):
+            tg = nrm(pts[min(j + 1, len(pts) - 1)] - pts[max(j - 1, 0)])
+            if prev is None:
+                r0 = ref if ref is not None else (V(1, 0, 0) if abs(tg[0]) < 0.9 else V(0, 0, 1))
+                a_ = nrm(np.cross(tg, r0))
+            else:
+                a_ = nrm(prev - tg * np.dot(prev, tg))
+            prev = a_
+            b_ = nrm(np.cross(a_, tg))  # (a, b, along) right-handed: the faces wind outward
+            ring, ruv = [], []
+            for k in range(n):
+                a = k / n * 2 * math.pi
+                ring.append(p + (a_ * math.cos(a) + b_ * math.sin(a)) * rads[j])
+                ruv.append(self.atlas.uv(rect, min(k, n - k) / (n / 2), s0 + (s1 - s0) * j / max(1, len(pts) - 1)))
+            rings.append(ring)
+            uvs.append(ruv)
+        Ws = [w if isinstance(w, dict) else {w: 1.0} for w in W]
+        capp = None
+        if cap:
+            capp = (pts[-1] + nrm(pts[-1] - pts[-2]) * rads[-1] * 0.6, self.atlas.uv(rect, 0.5, s1), Ws[-1])
+        return self.loft(np.array(rings), np.array(uvs), Ws, cap1=capp)
+
+    def attr(self, name, ids, value):
+        m = self.vattr.setdefault(name, {})
+        for i in ids:
+            m[int(i)] = float(value)
+
     def morph(self, name, ids, P):
         m = self.morphs.setdefault(name, {})
         for i, p in zip(ids, P):
@@ -261,8 +296,14 @@ class Build:
             names.append(name)
         os.makedirs(OUT, exist_ok=True)
         path = os.path.join(OUT, self.name + '.glb')
+        extra = {}
+        for an, m in self.vattr.items():
+            a = np.zeros((len(P), 1), dtype=np.float32)
+            for i, v in m.items():
+                a[i, 0] = v
+            extra['_' + an.upper()] = (a, 5126, 'SCALAR')
         n = write_glb(path, P, N, UV, J, Wt, idx, png_bytes(self.atlas.img), (self.names, self.parent, np.array(self.pos)), targets, names,
-                      extras=dict(sockets=self.sockets, **(extra_json or {})))
+                      extras=dict(sockets=self.sockets, **(extra_json or {})), attrs=extra)
         return path, n, len(self.F)
 
 
@@ -274,7 +315,7 @@ def png_bytes(img):
     return b.getvalue()
 
 
-def write_glb(path, P, N, UV, J, Wt, idx, png, bones, targets, tnames, extras=None):
+def write_glb(path, P, N, UV, J, Wt, idx, png, bones, targets, tnames, extras=None, attrs=None):
     """glTF 2.0 binary: one skinned, alpha-tested, double-sided mesh; the skeleton as nodes; morph targets (named in
     the mesh's extras.targetNames, as three.js reads them); nearest-filtered texture; extras on the scene"""
     bin_ = bytearray()
@@ -297,9 +338,11 @@ def write_glb(path, P, N, UV, J, Wt, idx, png, bones, targets, tnames, extras=No
         accs.append(a)
         return len(accs) - 1
 
-    attrs = dict(POSITION=push(P.astype(np.float32), 5126, 'VEC3', 34962, True), NORMAL=push(N.astype(np.float32), 5126, 'VEC3', 34962),
+    attributes = dict(POSITION=push(P.astype(np.float32), 5126, 'VEC3', 34962, True), NORMAL=push(N.astype(np.float32), 5126, 'VEC3', 34962),
                  TEXCOORD_0=push(UV.astype(np.float32), 5126, 'VEC2', 34962), JOINTS_0=push(J.astype(np.uint16), 5123, 'VEC4', 34962),
                  WEIGHTS_0=push(Wt.astype(np.float32), 5126, 'VEC4', 34962))
+    for an, (arr, ct, typ) in (attrs or {}).items():
+        attributes[an] = push(np.asarray(arr, dtype=np.float32), ct, typ, 34962)
     def sparse(arr, minmax=False):
         """a morph delta as a sparse accessor (only the moved vertices are stored)"""
         nonlocal bin_
@@ -350,7 +393,7 @@ def write_glb(path, P, N, UV, J, Wt, idx, png, bones, targets, tnames, extras=No
     mesh_node = len(nodes)
     nodes.append(dict(name='body', mesh=0, skin=0))
     roots = [i for i in range(nb) if parent[i] < 0]
-    prim = dict(attributes=attrs, indices=ind, material=0)
+    prim = dict(attributes=attributes, indices=ind, material=0)
     mesh = dict(name='body', primitives=[prim])
     if tg:
         prim['targets'] = tg
