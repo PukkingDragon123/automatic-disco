@@ -320,7 +320,7 @@ if (uNightK > 0.01) {
   vec4 gpl = texture2D(uGlowPool, vWorld.xz / uN);
   if (gpl.a > 0.01) {
     float hgt = clamp(1.0 - (vWorld.y - vBase.y) / 1.8, 0.0, 1.0), below = 0.4 + 0.6 * clamp(-inverseTransformDirection(normal, viewMatrix).y, 0.0, 1.0);
-    totalEmissiveRadiance += diffuseColor.rgb * gpl.rgb * (hgt * hgt * below * uNightK * 1.3) * (1.0 - vWither * 0.7);
+    totalEmissiveRadiance += diffuseColor.rgb * gpl.rgb * (hgt * hgt * below * uNightK * 1.8) * (1.0 - vWither * 0.7);
   }
 }
 if (isK(vKind, 11.0)) totalEmissiveRadiance += diffuseColor.rgb * 0.25;

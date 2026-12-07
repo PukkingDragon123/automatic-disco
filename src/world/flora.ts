@@ -322,8 +322,9 @@ export class Flora {
         if (bk === B.GRASS || bk === B.CLAY) {
           nG = dryLand ? clumps(0.3) : Math.floor(0.3 + lush * (0.6 + patch * patch * 3.4) * (1 - glade * 0.45) + hash01(x, z, 3) * 1.1);
           if (patch > 0.62 && glade < 0.3 && r.chance(dryLand ? 0.3 * stand : 0.7)) nTall = r.int(1, 2);
-          if (nz.n2(x * 0.16 + 30, z * 0.16) > 0.42) nClover = r.int(1, 2);
-          nFl = nz.n2(x * 0.11 + 50, z * 0.11 - 20) > 0.38 ? r.int(1, 3) : r.chance(0.04) ? 1 : 0;
+          if (nz.n2(x * 0.16 + 30, z * 0.16) > (glade > 0.4 ? 0.15 : 0.42)) nClover = r.int(1, 2);
+          // glades are flowering lawns (patches of one bloom), so a clearing reads from above as well as by its edge
+          nFl = nz.n2(x * 0.11 + 50, z * 0.11 - 20) > (glade > 0.4 ? 0.1 : 0.38) ? r.int(1, 3) : r.chance(0.04) ? 1 : 0;
           if (fo > 0.25 && r.chance(fo * 0.5)) nFern = 1;
         } else if (bk === B.DRY) {
           nDry = dryLand ? clumps(0.4) : Math.floor(0.3 + lush * (0.5 + patch * patch * 2.6) + hash01(x, z, 3) * 1.1);

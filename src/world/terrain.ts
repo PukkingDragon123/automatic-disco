@@ -475,9 +475,9 @@ if (uNightK > 0.01 && vNw.y > 0.6) {
   if (gp.a > 0.004) {
     vec3 gc = gp.rgb / gp.a;
     float Iq = floor(gp.a * 4.0 + bayer4(pxw) * 0.9) / 4.0;
-    emis += gc * Iq * uNightK * 0.2;
+    emis += gc * Iq * uNightK * 0.42;
     float sp = h2(floor(vWp.xz * 16.0) + 7.0);
-    if (sp < gp.a * gp.a * 0.12) emis += gc * uNightK * (0.45 + 0.25 * sin(uTime * 1.3 + sp * 60.0));
+    if (sp < gp.a * gp.a * 0.2) emis += gc * uNightK * (0.7 + 0.3 * sin(uTime * 1.3 + sp * 60.0));
   }
   // footfall: sparse moss sparks kindle where the growth is being pushed aside (the spring bend; growth lying
   // trampled flat does not keep glowing)
@@ -533,7 +533,7 @@ diffuseColor.rgb *= base;
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;')
         .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = applyFow(gl_FragColor.rgb, vWp);');
     };
-    m.customProgramCacheKey = () => 'oddworld-terrain-pixel51';
+    m.customProgramCacheKey = () => 'oddworld-terrain-pixel52';
     return gbuf(m, 0);
   }
 

@@ -65,7 +65,7 @@ void main() {
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = (vA < 0.02 || v.g < 0.5) ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * mv;
   // whole-pixel squares: 2 px at play range, 3 close by
-  gl_PointSize = floor(clamp(70.0 / -mv.z, 1.0, 3.0) + 0.5);
+  gl_PointSize = floor(clamp(95.0 / -mv.z, 1.0, 3.0) + 0.5);
 }`;
 const MOTE_FRAG = /* glsl */`
 ${GN_DECL}
@@ -73,7 +73,7 @@ varying vec3 vCol; varying float vA;
 ${SHADER_NOISE}
 void main() {
   if (bayer4(gl_FragCoord.xy) > vA) discard;
-  gl_FragColor = vec4(vCol * 1.5, 1.0);
+  gl_FragColor = vec4(vCol * 2.2, 1.0);
   gNormal = vec4(0.5, 1.0, 0.5, 32.0);
 }`;
 
