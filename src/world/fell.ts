@@ -19,7 +19,9 @@
 //   F.provider(x, z) -> ExtClaw | null          what salvage asks
 //   F.fell(i, dir, push?)                       fell flora plant i toward dir {x, z} now (blasts, QA)
 //   F.cut(i, from, strokes?)                    start cutting it as a claw would (QA)
-//   F.trees / F.logs                             the records (QA)
+//   F.stroke(i, from)                           one saw stroke as a claw's (a worker's axe, QA): the last one fells it
+//   F.buck(t)                                   saw the next log off felled tree t (a worker's bucking, QA)
+//   F.trees (each Felled with its logs)          the records (QA)
 // Events: tree-cut (the saw went in), tree-falling, tree-crash, log-bucked, log-picked, tree-limbed, tree-cleared.
 import * as THREE from 'three';
 import type { Game } from '../game/game';
@@ -302,6 +304,12 @@ export class Felling {
     }
     return t;
   }
+  /** one stroke of the saw on plant i from `from` (what a claw's stroke does): chips, the lean; the last one fells it */
+  stroke(i: number, from: { x: number; z: number }): Felled | null {
+    const t = this.cut(i, from); if (!t || t.phase !== 'cut') return t;
+    this.cutWork(t, STROKE * 0.5); this.cutStroke(t);
+    return t;
+  }
   private cutPoint(t: Felled, out = new THREE.Vector3()) { return out.copy(t.base).add(t.axisAt(t.sh.cutY, _a)).addScaledVector(t.dir, -t.radiusAt(t.sh.cutY)); }
   /** the saw in the cut for dt: chips, the creak on the last stroke */
   private cutWork(t: Felled, dt: number) {
@@ -446,8 +454,8 @@ export class Felling {
     if (t.stripped < 3) return { k: 'strip', at: b.toWorld({ x: t.sh.crown.x, y: t.sh.crown.y, z: t.sh.crown.z }, new THREE.Vector3()) };
     return null;
   }
-  /** saw a log off the trunk's butt end (the last one takes the crown off with it) */
-  private buck(t: Felled): number {
+  /** saw a log off the trunk's butt end (the last one takes the crown off with it); 0 (the logs are picked up after) */
+  buck(t: Felled): number {
     const P = this.P, b = t.body; if (!b || t.limbed) return 0;
     const lo = t.lo, rest = t.sh.boleTop - lo, last = rest < LOG_LEN * 1.6, hi = last ? t.sh.boleTop : lo + LOG_LEN;
     const L = hi - lo;

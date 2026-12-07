@@ -5,7 +5,7 @@
 // its sources while the clock has run on without a frame (QA routes that step the colony synchronously), so a tree
 // cut there still falls. Paused, nothing moves.
 //
-//   physicsOf(game)   -> { world, chips, fell, shells } | null (null until Rapier is up)
+//   physicsOf(game)   -> { world, chips, fell, shells, advance } | null (null until Rapier is up)
 //   whenPhysics(game) -> Promise of the same
 // Teammates: world.addBody / addRagdoll / impulse / explode / raycast / onContact (world.ts header), chips.spray,
 // shells.damage / shells.blast. Events: tree-cut, tree-falling, tree-crash, log-bucked, log-picked, tree-limbed,
@@ -17,7 +17,11 @@ import { Chips } from './chips';
 import { Felling } from '../world/fell';
 import { Shells } from './shells';
 
-export interface Physics { world: PhysicsWorld; chips: Chips; fell: Felling; shells: Shells }
+export interface Physics {
+  world: PhysicsWorld; chips: Chips; fell: Felling; shells: Shells;
+  /** run the world up to the sim clock now (a QA route that steps the clock itself calls it after each slice) */
+  advance(): void;
+}
 const live = new WeakMap<Game, Physics>();
 const waiting = new WeakMap<Game, Promise<Physics>>();
 export const physicsOf = (g: Game): Physics | null => live.get(g) ?? null;
@@ -46,7 +50,7 @@ export function install(g: Game) {
     world.onExplode((at, r, power) => g.world.flora.impulse(at.x, at.z, r, Math.min(3, power / 4)));
     if (g.opts.resumeColony) fell.restore(); else fell.clearSave();
     lastT = g.world.time;
-    P = { world, chips, fell, shells };
+    P = { world, chips, fell, shells, advance };
     live.set(g, P);
     (window as unknown as { __physics?: Physics }).__physics = P;
     return P;

@@ -7,7 +7,12 @@
 // when the body budget needs room). Half the material comes back: the claw (or the carrier's grab) picks the chunks
 // up; the big ones that carry the recoverable half fly into the crate as items, the rest crumble to dust in the claw.
 //
+// Every standing metre is also a solid wall in the physics world (a fixed box, kind 'wall', data { room, seg }): debris,
+// logs and falling trees stop against it, a raycast finds it, and a heavy body striking it does damage by its energy.
+//
 //   shells.damage(room, segIndex, amount, from?)  -> true when the metre broke
+//   shells.hit(body, amount, from?)                the same for a raycast's 'wall' body
+//   shells.roomOf(id)                              the room by id
 //   shells.blast(at, r, power)                     every wall metre in reach (the world's explode calls it)
 //   shells.breakSeg(room, segIndex, from?)         knock a metre out now
 // Events: wall-broken { room, seg, x, z, chunks }, chunk-salvaged { item, n }.
@@ -20,6 +25,7 @@ import type { ExtClaw } from '../colony/salvage';
 import { roomsOf } from '../rooms/system';
 import type { Room } from '../rooms/rooms';
 import { SHELL_MATS, type ShellMatId } from '../rooms/materials';
+import { WALL_SPLIT } from '../rooms/shell';
 import { matMaterial } from '../gfx/mat';
 import { sfx } from '../audio/audio';
 import { vfx2d } from '../game/vfx2d';
@@ -29,15 +35,15 @@ import type { RampName } from '../art/palette';
 const WALL_H = 3;
 /** per shell material: outside and broken-face textures, wall thickness, density, debris kind, dust */
 const LOOK: Record<ShellMatId, { out: string; cut: string; t: number; rho: number; chip: ChipKind; dust: RampName }> = {
-  plank: { out: 'plank', cut: 'wood_light', t: 0.16, rho: 520, chip: 'wood', dust: 'soil' as RampName },
-  brick: { out: 'wall_brick', cut: 'concrete_b', t: 0.24, rho: 1800, chip: 'stone', dust: 'sand' as RampName },
-  sheet_iron: { out: 'metal_sheet', cut: 'metal_dark', t: 0.1, rho: 1400, chip: 'metal', dust: 'soil' as RampName },
-  concrete: { out: 'wall_concrete', cut: 'concrete_b', t: 0.25, rho: 2300, chip: 'stone', dust: 'sand' as RampName },
-  steel: { out: 'q_steel_grey', cut: 'q_steel_dark', t: 0.12, rho: 2000, chip: 'metal', dust: 'soil' as RampName },
+  plank: { out: 'plank', cut: 'wood_light', t: 0.16, rho: 520, chip: 'wood', dust: 'soil' },
+  brick: { out: 'wall_brick', cut: 'concrete_b', t: 0.24, rho: 1800, chip: 'stone', dust: 'clay' },
+  sheet_iron: { out: 'metal_sheet', cut: 'metal_dark', t: 0.1, rho: 1400, chip: 'metal', dust: 'rust' },
+  concrete: { out: 'wall_concrete', cut: 'concrete_b', t: 0.25, rho: 2300, chip: 'stone', dust: 'stone' },
+  steel: { out: 'q_steel_grey', cut: 'q_steel_dark', t: 0.12, rho: 2000, chip: 'metal', dust: 'steel' },
 };
 const SAVE_KEY = (seed: number) => `oddworld.shells.${seed}`;
 
-export interface ChunkRec { body: PBody; room: number; seg: number; item: string; n: number; size: number }
+export interface ChunkRec { body: PBody; room: number; seg: number; mat: ShellMatId; item: string; n: number; size: number }
 
 export class Shells {
   readonly chunks: ChunkRec[] = [];
@@ -46,12 +52,31 @@ export class Shells {
   private mats = new Map<string, THREE.Material[]>();
   /** broken metres per room id, with their fracture seeds (the save) */
   private broken = new Map<number, Map<number, number>>();
+  /** per room: the fraction of an item owed to the next chunks (half of what each broken metre was made of) */
+  private carry = new Map<number, number>();
   private dirty = false; private saveT = 7;
+  /** the standing metres' colliders ("room:seg") */
+  private walls = new Map<string, PBody>();
+  private syncT = 0;
   constructor(readonly g: Game, readonly P: PhysicsWorld, readonly chips: Chips | null) {
     P.onExplode((at, r, power) => this.blast(at, r, power));
+    // a heavy body striking a wall: damage by its kinetic energy (a felled trunk breaks a plank wall, a thrown crate
+    // dents brick)
+    P.onContact('wall', (c) => {
+      if (!c.started || !c.other || c.speed < 2.5) return;
+      const d = c.self?.data as { room: number; seg: number } | undefined, r = d && this.roomOf(d.room); if (!r) return;
+      const m = c.other.dynamic ? c.other.mass() : 0, e = 0.5 * m * c.speed * c.speed;
+      if (e > 400) this.damage(r, d.seg, e / 100, { x: c.point.x - c.normal.x, y: c.point.y, z: c.point.z - c.normal.z });
+    });
     if (g.opts.resumeColony) queueMicrotask(() => this.restore()); else this.clearSave();
   }
   private rooms(): Room[] { return roomsOf(this.g)?.set.list ?? []; }
+  roomOf(id: number): Room | null { return this.rooms().find((r) => r.id === id) ?? null; }
+  /** damage the wall a raycast or contact found (a body of kind 'wall') */
+  hit(b: PBody, amount: number, from?: V3): boolean {
+    const d = b.data as { room: number; seg: number } | undefined, r = d && this.roomOf(d.room);
+    return r ? this.damage(r, d.seg, amount, from) : false;
+  }
   private matsOf(m: ShellMatId): THREE.Material[] {
     let x = this.mats.get(m);
     if (!x) { const L = LOOK[m] ?? LOOK.plank; x = [matMaterial(L.out, { hd: 2 }), matMaterial(L.cut, { hd: 2 })]; this.mats.set(m, x); }
@@ -60,6 +85,8 @@ export class Shells {
   /** a wall metre standing: its cladding laid, not broken */
   private standing(r: Room, seg: number) {
     const sh = r.shell; if (sh.broken.has(seg)) return false;
+    // a door or window metre holds (its frame and lintel): blasts take the plain wall round it
+    const key = sh.plan.segs[seg]?.key; if (r.openings.some((o) => o.seg === key)) return false;
     const p = sh.plan.pieces.find((q) => q.seg === seg && q.kind === 'clad');
     return !!p && sh.progress(p.i) >= 0.99;
   }
@@ -97,6 +124,7 @@ export class Shells {
   breakSeg(r: Room, seg: number, from?: V3, seed?: number, quiet = false) {
     const sh = r.shell; if (sh.broken.has(seg) && seed === undefined) return;
     sh.broken.add(seg);
+    const wk = `${r.id}:${seg}`, wb = this.walls.get(wk); if (wb) { this.P.remove(wb); this.walls.delete(wk); }
     const sd = seed ?? ((r.id * 7919 + seg * 104729 + Math.floor(this.P.time * 10)) | 0);
     let m = this.broken.get(r.id); if (!m) this.broken.set(r.id, (m = new Map())); m.set(seg, sd);
     this.dirty = true;
@@ -107,12 +135,18 @@ export class Shells {
   private spawn(r: Room, seg: number, sd: number, from?: V3, poses?: number[][]) {
     const f = this.frame(r, seg), L = LOOK[r.mat] ?? LOOK.plank, mats = this.matsOf(r.mat);
     const n = 4 + (Math.abs(sd) % 5);
-    const parts = fractureBox(f.len, WALL_H - 0.12, L.t, n, sd);
-    // the wall frame as a rotation: x along the wall, y up, z out
-    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.along, new THREE.Vector3(0, 1, 0), f.out));
-    const origin = f.c.clone().add(new THREE.Vector3(0, 0.06, 0));
-    // half the metre's material comes back, carried by the biggest chunks (whole items)
-    const item = SHELL_MATS[r.mat]?.item ?? 'plank', units = Math.floor(f.len * 0.5 + 1e-6 + (seg % 2) * 0.5);
+    // the wall body as the kits build it: on the footing's damp course (6 cm) to just under the plate
+    // at a corner the wall round the corner holds the end: the broken body stops short of it
+    const sg = r.shell.plan.segs[seg], e0 = sg.corner0 ? L.t / 2 : 0, e1 = sg.corner1 ? L.t / 2 : 0;
+    const h = WALL_H - 0.16, parts = fractureBox(f.len - e0 - e1, h, L.t, n, sd);
+    // the wall frame as a rotation: x along the wall, y up, z = x cross y (the box is symmetric through the wall)
+    const up = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.along, up, new THREE.Vector3().crossVectors(f.along, up)));
+    const origin = new THREE.Vector3(f.c.x, r.y + 0.06 + h / 2, f.c.z).addScaledVector(f.along, (e0 - e1) / 2);
+    // half the metre's material (its frame and cladding; the footing stays in the ground) comes back, carried by the
+    // biggest chunks as whole items; the fraction left over rides on to the room's next broken metre
+    const item = SHELL_MATS[r.mat]?.item ?? 'plank';
+    let units = 0;
+    if (!poses) { const owed = (this.carry.get(r.id) ?? 0) + 0.5 * f.len * (WALL_SPLIT.frame + WALL_SPLIT.clad); units = Math.min(parts.length, Math.floor(owed + 1e-6)); this.carry.set(r.id, owed - units); }
     const order = parts.map((p, i) => [p.vol, i] as const).sort((a, b) => b[0] - a[0]).map(([, i]) => i);
     const carry = new Set(order.slice(0, units));
     const push = from ? new THREE.Vector3(f.c.x - from.x, 0, f.c.z - from.z) : f.out.clone();
@@ -129,7 +163,7 @@ export class Shells {
         shapes: [{ shape: { t: 'hull', pts: p.hull } }], density: L.rho, friction: 0.8, restitution: 0.12, damping: [0.08, 0.35],
         obj: mesh, group: G.DEBRIS, events: true, expire: 'freeze',
       });
-      const rec: ChunkRec = { body: b, room: r.id, seg, item, n: carry.has(i) ? 1 : 0, size: Math.cbrt(p.vol) };
+      const rec: ChunkRec = { body: b, room: r.id, seg, mat: r.mat, item, n: carry.has(i) ? 1 : 0, size: Math.cbrt(p.vol) };
       b.data = rec;
       this.chunks.push(rec);
       if (P0) b.rb.sleep();
@@ -169,27 +203,44 @@ export class Shells {
       return { n: ch.n, obj: obj ?? undefined };
     }
     this.P.remove(ch.body);
-    vfx2d.play('dust', p.x, p.y, p.z, { scale: 0.9, ramp: 'sand' as RampName });
-    this.chips?.spray('stone', p, 5, { speed: 1.5, spread: 1, up: 0.8 });
+    const L = LOOK[ch.mat] ?? LOOK.plank;
+    vfx2d.play('dust', p.x, p.y, p.z, { scale: 0.9, ramp: L.dust });
+    this.chips?.spray(L.chip, p, 5, { speed: 1.5, spread: 1, up: 0.8 });
     return { n: 0 };
   }
 
   // ------------------------------------------------------------------ the frame and the save
   update(dt: number) {
+    this.syncT -= dt;
+    if (this.syncT <= 0) { this.syncT = 0.5; this.syncWalls(); }
     // a demolished room's rubble stays (it is still material on the ground); its broken record goes
     if (this.broken.size) for (const id of [...this.broken.keys()]) if (!this.rooms().some((r) => r.id === id)) { this.broken.delete(id); this.dirty = true; }
     this.saveT -= dt;
     if (this.saveT <= 0) { this.saveT = 10; if (this.dirty) this.save(); }
   }
+  /** a fixed box for every standing metre (the frame and cladding laid, not broken), gone when it is not */
+  private syncWalls() {
+    const live = new Set<string>();
+    for (const r of this.rooms()) for (const sg of r.shell.plan.segs) {
+      if (!this.standing(r, sg.i)) continue;
+      const k = `${r.id}:${sg.i}`; live.add(k);
+      if (this.walls.has(k)) continue;
+      const f = this.frame(r, sg.i), L = LOOK[r.mat] ?? LOOK.plank, h = WALL_H - 0.16, up = new THREE.Vector3(0, 1, 0);
+      const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.along, up, new THREE.Vector3().crossVectors(f.along, up)));
+      this.walls.set(k, this.P.addBody({ kind: 'wall', type: 'fixed', pos: { x: f.c.x, y: r.y + 0.06 + h / 2, z: f.c.z }, rot: { x: q.x, y: q.y, z: q.z, w: q.w }, shapes: [{ shape: { t: 'box', hx: f.len / 2, hy: h / 2, hz: L.t / 2 } }], group: G.STATIC, events: true, data: { room: r.id, seg: sg.i } }));
+    }
+    for (const [k, b] of this.walls) if (!live.has(k)) { this.P.remove(b); this.walls.delete(k); }
+  }
   private save() {
     this.dirty = false;
-    const out = { v: 1, broken: [...this.broken].map(([id, m]) => [id, [...m]]), chunks: this.chunks.map((c) => { const p = c.body.pos, q = c.body.quat; return [c.room, c.seg, p.x, p.y, p.z, q.x, q.y, q.z, q.w, c.n]; }) };
+    const out = { v: 1, carry: [...this.carry], broken: [...this.broken].map(([id, m]) => [id, [...m]]), chunks: this.chunks.map((c) => { const p = c.body.pos, q = c.body.quat; return [c.room, c.seg, p.x, p.y, p.z, q.x, q.y, q.z, q.w, c.n]; }) };
     try { localStorage.setItem(SAVE_KEY(this.g.opts.seed), JSON.stringify(out)); } catch { /* storage off */ }
   }
   private restore() {
-    let d: { v: number; broken: [number, [number, number][]][]; chunks: number[][] } | null = null;
+    let d: { v: number; carry?: [number, number][]; broken: [number, [number, number][]][]; chunks: number[][] } | null = null;
     try { d = JSON.parse(localStorage.getItem(SAVE_KEY(this.g.opts.seed)) ?? 'null'); } catch { d = null; }
     if (!d || d.v !== 1) return;
+    for (const [id, k] of d.carry ?? []) this.carry.set(id, k);
     for (const [id, segs] of d.broken) {
       const r = this.rooms().find((q) => q.id === id); if (!r) continue;
       for (const [seg, sd] of segs) {
@@ -206,5 +257,5 @@ export class Shells {
     }
   }
   private clearSave() { try { localStorage.removeItem(SAVE_KEY(this.g.opts.seed)); } catch { /* storage off */ } }
-  dispose() { for (const m of this.mats.values()) for (const x of m) x.dispose(); this.mats.clear(); }
+  dispose() { for (const b of this.walls.values()) this.P.remove(b); this.walls.clear(); for (const m of this.mats.values()) for (const x of m) x.dispose(); this.mats.clear(); }
 }
