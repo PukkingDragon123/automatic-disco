@@ -1,14 +1,16 @@
 // BEASTS in the game: the V9 system (game.ts installs every src/<dir>/system.ts). It makes the ranch (game.beasts,
 // beasts/ranch.ts) and the lead (game.lead, robot/lead.ts), registers the pen and lab furniture as buildings
 // (beasts/furniture.ts), and hooks them into the rest of the game:
-//   the factory   a fouled room's machines run at -50% (machine and extractor steps take rogue.slow(b)); a Cage Trap
+//   the factory   a fouled room's machines run at -50% (machine and extractor steps take rogue.slow(b)), a beast
+//                 operator's Assembler job +50% (2x overjoyed: ranch.machineBoost); a Cage Trap
 //                 wants its 2 fodder of bait from the haulers
 //   the harvest   a harvested carcass gives 3 tissue samples (game/dnaHarvest.ts Harvest.onSamples)
 //   the world     the Stiltwool herd walks in on the PATH's 0:12 world change ('stiltwool-herd'; at 12:00 anyway)
 //   the dock      BEASTS opens the herd screen (ui/lab7/beasts.ts); LAB the Splice Rig (ui/lab7/fit.ts installLabSlot)
 //   the save      the ranch saves itself every 20 s and loads with a resumed colony
 // Events out: beast-caught, beast-tamed, beast-born, beast-conceived, beast-rogue, beast-rogue-end, beast-escaped,
-// beast-overjoyed, beast-died, beast-installed, beast-uninstalled, beast-sample, beast-vial, room-fouled, room-cleaned.
+// beast-overjoyed, beast-died, beast-installed, beast-uninstalled, beast-sample, beast-vial, room-fouled, room-cleaned,
+// beast-alert, room-webbed, beast-wrecked, beast-spilled, beast-burst, beast-undermined, beast-fleece-burst, biome-open.
 import type { Game } from '../game/game';
 import type { FBuilding } from '../factory/factory';
 import type { ItemId } from '../factory/items';
@@ -57,7 +59,7 @@ export function install(g: Game) {
   if (F) {
     for (const k of ['machineStep', 'extractStep']) {
       const o = F[k] as ((b: FBuilding, dt: number) => void) | undefined;
-      if (typeof o === 'function') { const f0 = o.bind(F); F[k] = (b: FBuilding, dt: number) => f0(b, dt * R.rogue.slow(b)); }
+      if (typeof o === 'function') { const f0 = o.bind(F); F[k] = (b: FBuilding, dt: number) => f0(b, dt * R.rogue.slow(b) * R.machineBoost(b)); }
     }
     const w0 = F.wants.bind(F);
     F.wants = (t: FBuilding, id: ItemId) => (t.kind === 'cage_trap' ? (id === FODDER() ? Math.max(0, 2 - (t.inBuf.get(id) ?? 0)) : 0) : w0(t, id));

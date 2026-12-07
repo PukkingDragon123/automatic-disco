@@ -188,7 +188,8 @@ export const CARRIERS: Record<string, { slot: AbSlot; ab: string }[]> = {
   woolpuff: [{ slot: 'tail', ab: 'tail_drop' }],
   mossback: [{ slot: 'back', ab: 'dreamspore' }],
   stiltwool: [{ slot: 'hindlimbs', ab: 'quake_drum' }],
-  gapejaw: [{ slot: 'jaw', ab: 'stomach_oil' }],
+  // the gape's eyes squirt blood on a threat as the Scaleback's do (the Gravelmaw and the Tankfrog keep the head)
+  gapejaw: [{ slot: 'jaw', ab: 'stomach_oil' }, { slot: 'head', ab: 'blood_squirt' }],
   // further biomes
   gillnewt: [{ slot: 'torso', ab: 'electric' }],
   lancehorn: [{ slot: 'back', ab: 'quill_volley' }],

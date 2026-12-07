@@ -30,7 +30,7 @@ export const JOB: Record<JobId, JobInfo> = {
   miner: { name: 'MINER', tier: 1, skill: 'dig', does: 'mines 1 ore / 6 s', rogue: { kind: 'undermine', text: 'digs under a wall (-40% HP)' }, joy: { text: '+1 crystal', dur: 0, mul: 1 } },
   assembler: { name: 'ASSEMBLER', tier: 2, skill: 'operate', does: 'runs an assembler or manufacturer +50%', rogue: { kind: 'wreck', text: 'Wrecker: unbolts a machine (parts drop)' }, joy: { text: '2x speed for 90 s', dur: 90, mul: 2 } },
   fertilizer: { name: 'FERTILIZER', tier: 0, does: 'drops 1 dung / 40 s', rogue: { kind: 'foul', text: 'fouls its room: machines -50% until cleaned' }, joy: { text: '3x dung for 2 min', dur: 120, mul: 3 } },
-  wool: { name: 'WOOL', tier: 0, does: 'grows 4 wool / 3 min (cloth, paper)', rogue: { kind: 'squeal', text: 'panic squeal: -15 mood within 15 m' }, joy: { text: 'double coat', dur: 180, mul: 2 } },
+  wool: { name: 'WOOL', tier: 0, does: 'grows 4 wool / 3 min (cloth, paper)', rogue: { kind: 'squeal', text: 'panic squeal: -15 mood within 15 m' }, joy: { text: 'double coat (8 wool a clip)', dur: 180, mul: 1 } },
   silk: { name: 'SILK', tier: 1, does: 'spins 1 silk / min', rogue: { kind: 'web', text: 'webs a door shut' }, joy: { text: '5x silk', dur: 120, mul: 5 } },
   oil: { name: 'OIL', tier: 0, does: 'sweats 1 oil / 90 s (plastic, rubber)', rogue: { kind: 'burst', text: 'bursts a pen wall, wanders' }, joy: { text: '3x oil', dur: 120, mul: 3 } },
   crusher: { name: 'CRUSHER', tier: 1, does: '1 crushed ore -> 2 iron pellets / 30 s', rogue: { kind: 'eatCrates', text: 'eats crate plates (they come out as pellets)' }, joy: { text: 'copper pellets too', dur: 120, mul: 1 } },

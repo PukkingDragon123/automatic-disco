@@ -56,6 +56,7 @@ import { wildGenome } from './genome';
 import { FODDER, SAMPLE, REAGENT, VIAL, itemOr, trapDoor } from './furniture';
 import { glbAnchor } from '../factory/glbMachines';
 import { RogueRuns } from './rogue';
+import { creatureCall } from '../juice/sounds';
 import { penCourtship } from '../life/courtship/pen';
 import { FaunaCatch, faunaVial, geneLabel, type FaunaTag } from './specimens';
 
@@ -79,6 +80,8 @@ export interface Rt {
   sampler: FBuilding | null;
   /** a Wool beast's fleece is grown: the Shearing Post it walks to, and its seconds in the bail */
   shear?: FBuilding | null; shearT?: number;
+  /** overjoyed Wool beast: the next fleece is a double coat */
+  coat2?: boolean;
 }
 interface Op { table: FBuilding; part: string; kind: 'install' | 'remove'; phase: 'walk' | 'table' | 'rest'; t: number; dur: number }
 /** a tissue sample: which species, and (from a living beast) the alleles it shows, slot by slot; a bird's or a bug's
@@ -90,10 +93,10 @@ export interface Bank { samples: Sample[]; vials: Vial[]; queue: { sample: numbe
 /** the Splice Rig's loaded pairing: mother, father, the vials (the rig's slot count) */
 export interface Pairing { mother: number; father: number; vials: Vial[] }
 
-interface CX { __job?: number; __beast?: Rt; __lure?: number }
+interface CX { __job?: number; __beast?: Rt; __lure?: number; __speedMul?: number; __armour?: number; __dmgMul?: number }
 const X = (c: Creature) => c as unknown as CX;
 export { LARGE };
-const TRAP_RANGE = 14, SAMPLE_S = 10, SEQ_S = 40, SURGERY_S = 30, RECOVER_S = 60;
+const GUARD_R = 14, TRAP_RANGE = 14, SAMPLE_S = 10, SEQ_S = 40, SURGERY_S = 30, RECOVER_S = 60;
 const PEN_TYPES: RoomTypeId[] = ['pen', 'barn', 'breeding_pen'];
 
 export function ranchOf(g: Game): Ranch | null { return (g as unknown as { beasts?: Ranch }).beasts ?? null; }
@@ -271,6 +274,7 @@ export class Ranch {
       return;
     }
     X(c).__job = 1;
+    this.perks(rt, c);
     if (b.age < AGE.grow) c.growth = Math.max(c.growth, 0.35 + 0.65 * grownOf(b.age));
     rt.t += dt; rt.acc += dt;
     // the model, in 1 s steps
@@ -347,6 +351,12 @@ export class Ranch {
       this.setAct(rt, 'sleep'); this.emote(c, 1, 3);
       return;
     }
+    // its pen's door webbed shut (a Silk beast's episode): no work until the drone cuts it; it paces inside
+    if (home && this.rogue.isWebbed(home.id) && home.contains(c.x, c.z)) {
+      if (rt.act === 'work') { this.release(rt); this.setAct(rt, 'idle'); }
+      if (this.r.chance(dt * 0.08)) { this.pop(c, 'WEBBED IN', 'warn'); this.emote(c, 7, 2); }
+      this.idle(rt, dt); return;
+    }
     // work
     const j = b.jobs[0] as JobId | undefined, mul = workMul(b, this.now);
     if (j && mul > 0 && stage(b) !== 'juvenile') { this.work(rt, j, dt); return; }
@@ -404,6 +414,18 @@ export class Ranch {
         const home = this.roomOf(rt), pod = this.g.colony?.pod;
         let gx = pod ? pod.x + 3 : c.x, gz = pod ? pod.z + 3 : c.z;
         if (home?.openings?.length) { const o = home.openings[0] as unknown as { x?: number; z?: number }; if (typeof o.x === 'number' && typeof o.z === 'number') { gx = o.x; gz = o.z; } }
+        // a hostile thing within 14 m of the post: charged and struck (creature.ts strike, world.ts damage; perks()
+        // gives the guard its hide and, overjoyed, the +25%)
+        const foe = this.foeNear(gx, gz, GUARD_R, c);
+        if (foe) {
+          if (c.mind !== 'attack' || c.target !== foe.id) {
+            c.mind = 'attack'; c.target = foe.id; c.order = null; c.path = null;
+            this.pop(c, 'ENGAGES', 'warn'); this.emote(c, 7, 2); creatureCall(c, 1);
+          }
+          return;
+        }
+        if (c.mind === 'attack' && !this.g.world.get(c.target)?.dead) return;
+        if (c.mind === 'attack') { c.mind = 'idle'; c.target = 0; }
         if (this.walk(c, gx + ((rt.b.id % 3) - 1) * 1.2, gz + 1.4, 0.8)) { c.mind = 'idle'; if (pod) this.face(c, c.x + (c.x - pod.x), c.z + (c.z - pod.z)); }
         return;
       }
@@ -449,9 +471,10 @@ export class Ranch {
     const o = glbAnchor(p, 'out') ?? p;
     this.clip(rt, o.x, o.z);
   }
-  /** the fleece off: 4 wool (6 overjoyed) at x, z */
+  /** the fleece off: 4 wool, a double coat 8 (overjoyed now, or since the last clip) at x, z */
   private clip(rt: Rt, x: number, z: number) {
-    const f = this.f, c = rt.c, id = itemOr('wool', 'fibre'), n = this.isJoy(rt.b) ? 6 : 4;
+    const f = this.f, c = rt.c, id = itemOr('wool', 'fibre'), n = this.isJoy(rt.b) || rt.coat2 ? 8 : 4;
+    rt.coat2 = false;
     const got = f && ITEMS[id as ItemId] ? f.add(id as ItemId, n, x, z) : 0;
     if (got > 0 && c) { this.pop(c, `+${got} ${(ITEMS[id as ItemId]?.name ?? id).toUpperCase()}`, 'good'); sfx('click', 1, 0.5); }
     rt.shear = null; rt.shearT = 0; rt.prod = 0;
@@ -471,8 +494,10 @@ export class Ranch {
         const ore = itemOr('crushed_ore'), out = itemOr('iron_pellet');
         if (ITEMS[ore as ItemId] && f.take(ore as ItemId, 1)) {
           f.add(out as ItemId, 2, c.x, c.z);
-          if (this.isJoy(b) && ITEMS['copper_pellet' as ItemId]) f.add('copper_pellet' as ItemId, 1, c.x, c.z);
-          this.pop(c, '+2 ' + (ITEMS[out as ItemId]?.name ?? out).toUpperCase(), 'good');
+          // overjoyed: copper too (copper pellets where the item exists; copper ore otherwise)
+          const cu = itemOr('copper_pellet', 'copper_ore');
+          const extra = this.isJoy(b) && ITEMS[cu as ItemId] ? f.add(cu as ItemId, 1, c.x, c.z) : 0;
+          this.pop(c, '+2 ' + (ITEMS[out as ItemId]?.name ?? out).toUpperCase() + (extra ? ` +1 ${(ITEMS[cu as ItemId]?.name ?? cu).toUpperCase()}` : ''), 'good');
           c.atkAnim = 0;
         }
       }
@@ -485,7 +510,9 @@ export class Ranch {
     if (j === 'wool' && rt.prod >= p[2]) { const post = this.shearPost(rt); if (post) { rt.shear = post; rt.shearT = 0; return; } }
     if (rt.prod >= p[2]) {
       rt.prod = 0;
-      const got = f.add(p[0] as ItemId, p[1], c.x, c.z);
+      // no Shearing Post: the fleece is shed where it stands (a double coat too)
+      const dbl = j === 'wool' && (this.isJoy(b) || rt.coat2); if (j === 'wool') rt.coat2 = false;
+      const got = f.add(p[0] as ItemId, p[1] * (dbl ? 2 : 1), c.x, c.z);
       if (got > 0) {
         this.pop(c, `+${got} ${(ITEMS[p[0] as ItemId]?.name ?? p[0]).toUpperCase()}`, 'good');
         if (j === 'fertilizer') this.g.fx.burst(c.x - Math.sin(c.yaw) * c.radius, c.y + c.size * 0.2, c.z - Math.cos(c.yaw) * c.radius, 6, 0x5a4022, { speed: 0.5, up: 0.4, size: 3, life: 0.9, grav: 6 });
@@ -494,6 +521,38 @@ export class Ranch {
     }
   }
   isJoy(b: Beast) { return b.stress.joyUntil > this.now; }
+  /** the job's standing perks on the creature (game/world.ts reads them): a guard's hide takes a third of each blow
+   *  (the table's 3x HP) and, overjoyed, hits 25% harder; an overjoyed hauler walks 50% faster (a rogue run sets its
+   *  own pace) */
+  private perks(rt: Rt, c: Creature) {
+    const x = X(c), b = rt.b, j = b.jobs[0], joy = this.isJoy(b);
+    x.__armour = b.jobs.includes('guard') && b.tamed ? 1 / 3 : undefined;
+    x.__dmgMul = j === 'guard' && joy ? JOB.guard.joy.mul : undefined;
+    if (rt.act !== 'rogue') x.__speedMul = j === 'hauler' && joy ? JOB.hauler.joy.mul : undefined;
+  }
+  /** a hostile creature within r of (x, z): a wild hunter or a rival, or anything going for a ranch beast or the pod */
+  private foeNear(x: number, z: number, r: number, self: Creature): Creature | null {
+    let best: Creature | null = null, bd = r;
+    this.g.world.near(x, z, r, (o) => {
+      if (o === self || o.dead || X(o).__beast || X(o).__lure || o.titan) return;
+      if (o.faction !== 'wild' && o.faction !== 'rival') return;
+      const t = o.target ? this.g.world.get(o.target) : null;
+      const hostile = o.faction === 'rival' || o.diet === 'carn' || ((o.mind === 'attack' || o.mind === 'hunt' || o.mind === 'stalk') && (!t || !!X(t).__beast || t.faction !== 'wild'));
+      if (!hostile) return;
+      const d = Math.hypot(o.x - x, o.z - z); if (d < bd) { bd = d; best = o; }
+    });
+    return best;
+  }
+  /** a station's speed from its beast operator (beasts/system.ts wraps the machine step): the Assembler job's +50%,
+   *  2x overjoyed, less when uneasy (net of the factory's own operator bonus, factory.ts speedOf) */
+  machineBoost(m: FBuilding): number {
+    const op = m.operator; if (!op || op.dead) return 1;
+    const rt = this.of(op); if (!rt || !rt.b.jobs.includes('assembler')) return 1;
+    const W = this.f?.workers; if (!W || !W.operating(m)) return 1;
+    const own = 1 + 0.5 * W.moodOf(op), mul = workMul(rt.b, this.now);
+    const want = this.isJoy(rt.b) && rt.b.jobs[0] === 'assembler' ? 2 : 1 + 0.5 * Math.min(1, mul);
+    return want / own;
+  }
   pop(c: Creature, text: string, kind: 'good' | 'warn' | 'info' = 'info') { try { floatText(this.g, c.x, c.y + c.size * 0.9 + 0.4, c.z, text, kind, { life: 2.2 }); } catch { /* no layer */ } }
 
   // ---------------------------------------------------------------------------------------------- model events
@@ -509,7 +568,14 @@ export class Ranch {
       case 'grown': this.note(`${b.name} is grown`); if (c) c.growth = 1; break;
       case 'uneasy': if (c) this.emote(c, 7, 2.4); break;
       case 'breaking': if (c) { this.emote(c, 7, 4); this.pop(c, 'BREAKING', 'warn'); } this.note(`${b.name} is breaking (${Math.round(b.stress.v)})`); break;
-      case 'alert': toast(`<b>${b.name}</b> is about to go rogue (${JOB[b.jobs[0] ?? 'fertilizer']?.rogue.text ?? 'it will lash out'}) in ${Math.round(e.eta)} s`, 'warn', 4200); sfx('qte-tick', 1, 0.7); break;
+      case 'alert': {
+        const j = b.jobs[0], text = j ? JOB[j].rogue.text : 'it will lash out';
+        if (!this.rogue.cards) toast(`<b>${b.name}</b> is about to go rogue (${text}) in ${Math.round(e.eta)} s`, 'warn', 4200);
+        if (c) { this.emote(c, 7, 5); this.pop(c, 'ABOUT TO GO ROGUE', 'warn'); }
+        sfx('qte-tick', 1, 0.7);
+        this.emit('beast-alert', { id: b.id, eta: e.eta, kind: this.rogue.kindOf(rt), text });
+        break;
+      }
       case 'rogue': this.release(rt); this.rogue.start(rt, e.dur); break;
       case 'rogueEnd': this.rogue.end(rt); break;
       case 'sulk': this.release(rt); this.setAct(rt, 'sulk'); if (c) { this.emote(c, 7, 6); c.mind = 'rest'; } this.note(`${b.name} sulks`); break;
@@ -547,6 +613,7 @@ export class Ranch {
     // the instant gifts
     if (j === 'miner' && ITEMS['crystal' as ItemId] && c) this.f?.add('crystal' as ItemId, 1, c.x, c.z);
     if (j === 'scout' && c) this.wildNear(c.x, c.z);
+    if (j === 'wool') rt.coat2 = true;
     this.note(`${b.name} is overjoyed`); this.emit('beast-overjoyed', { id: b.id, job: j });
   }
   /** the bio-loop species open now: the first region's, then each biome's at its CI tier (beasts/biomes.ts; no PATH,
@@ -569,7 +636,8 @@ export class Ranch {
       if (c) { c.homeX = px; c.homeZ = pz; this.pop(c, 'BROUGHT IN', 'good'); this.note(`A ${speciesName(sp)} was driven in${trap ? ' to the Cage Trap' : ''}`); }
     }).catch(() => { /* no design */ });
   }
-  private died(rt: Rt) {
+  /** the record is dead (age, hunger, a fight): the creature too, the herd told */
+  died(rt: Rt) {
     const b = rt.b, c = rt.c;
     this.release(rt);
     this.setAct(rt, 'gone');

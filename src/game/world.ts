@@ -203,7 +203,9 @@ export class World {
     const m = this.moss[i], cr = this.creep[i];
     if (m > 0.5) k *= c.faction === 'veyr' ? 1.18 : 0.7;
     if (cr > 0.5) k *= c.faction === 'rival' ? 1.18 : 0.7;
-    return k;
+    // a ranch beast's own pace (beasts/rogue.ts: a stampede's charge; beasts/ranch.ts: an overjoyed hauler)
+    const sm = (c as unknown as { __speedMul?: number }).__speedMul;
+    return sm ? k * sm : k;
   }
   herdCenter(c: Creature): [number, number] | null {
     const h = this.herds.get(c.herd); if (!h) return null;
@@ -218,8 +220,14 @@ export class World {
   damage(c: Creature, amount: number, by: Creature | null) {
     if (c.dead || amount <= 0) return;
     if (by && this.attackMul) amount *= this.attackMul(by);
+    // a ranch beast's blows (beasts/ranch.ts: an overjoyed guard's +25%)
+    const dm = by ? (by as unknown as { __dmgMul?: number }).__dmgMul : undefined;
+    if (dm) amount *= dm;
     // curled up: rollers' plates take most of a blow, a hunched animal shields its belly
     if (c.mind === 'curl') amount *= c.roller ? 0.3 : 0.75;
+    // a ranch guard's hide (beasts/ranch.ts: the Bulwark job's 3x HP is a third of each blow)
+    const arm = (c as unknown as { __armour?: number }).__armour;
+    if (arm) amount *= arm;
     const dealt = amount * (1 - c.st.armor);
     c.hp -= dealt;
     c.fx.flash.value = 1;
