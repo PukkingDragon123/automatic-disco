@@ -11,7 +11,7 @@
 //  - rivals display at each other over territory, partners court before mating, mothers give birth at the den
 //  - lures (eco.attract / repel), sown plants, watered ground, bases and danger memory steer where they go
 // The golem takes part: predators hunt it, provoked animals fight back or bolt, small ones keep clear of it, its
-// attacks frighten a whole herd and mark the place as dangerous, and a rival's brood goes for it on sight.
+// attacks frighten a whole herd and mark the place as dangerous, and a rival's pack goes for it on sight.
 // Machines (robots, faction hardware: MACHINES) are danger too: the timid bolt from them, big or fierce animals and
 // mothers stand and fight, and anything a machine shoots answers it by its temperament.
 import { Creature, GOLEM, GOLEM_REF, Emote, MACHINES, machineId, machineOf, machineMass, isMachine, type Mind, type Spot, type Memory, type Machine } from './creature';
@@ -428,10 +428,8 @@ function thinkOwned(c: Creature, w: World) {
       if (p >= 0) { c.mind = 'graze'; c.target = -1 - p; c.goalX = w.flora.x[p]; c.goalZ = w.flora.z[p]; return; }
     }
   }
-  if (c.mature && c.energy > 0.82 && w.canBreed(c)) {
-    c.gestT += THINK;
-    if (c.gestT >= c.st.gestation) { w.breed(c); c.gestT = 0; c.energy -= 0.3; }
-  }
+  // V9: the colony's animals never breed on their own (no free spawns): beasts breed by crossover in a Breeding Pen
+  // (beasts/ranch.ts), and a pregnancy carried over from the wild runs out below
   if (c.mind === 'wander' && Math.hypot(c.goalX - c.x, c.goalZ - c.z) > 1) return;
   if (Math.random() < 0.15) {
     const rad = 3 + c.size * 2;
@@ -882,7 +880,7 @@ function golemMind(c: Creature, w: World): boolean {
     if (c.faction === 'wild') { bolt(c, w, GOLEM, 3); alarm(c, w, GOLEM); return true; }
     c.mind = 'flee'; c.target = GOLEM; c.fleeT = 3; return true;
   }
-  // predators stalk it on sight (more at their hunting hour); rival broods go straight for it
+  // predators stalk it on sight (more at their hunting hour); rival packs go straight for it
   if (d < sight * 0.6 && ((c.diet === 'carn' && c.mass > G.mass * 0.7 && c.energy < 0.92 && c.mind !== 'sleep' && Math.random() < 0.3) || (c.faction === 'rival' && Math.random() < 0.5))) {
     c.mind = 'hunt'; c.target = GOLEM; c.aggro = Math.max(c.aggro, 8); c.path = null; return true;
   }
@@ -957,7 +955,7 @@ export function act(c: Creature, w: World, dt: number) {
     if (c.preg <= 0) {
       c.preg = 0;
       // the land decides: past what it carries, most young are lost before they are born
-      if (c.faction !== 'wild' || w.canBreed(c) || Math.random() < 0.25) { w.breed(c); emote(c, Emote.NEST, 3.5); c.energy -= 0.2; }
+      if (c.faction === 'wild' && (w.canBreed(c) || Math.random() < 0.25)) { w.breed(c); emote(c, Emote.NEST, 3.5); c.energy -= 0.2; }
     }
   }
   if (c.atkAnim >= 0) {

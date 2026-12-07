@@ -1,9 +1,11 @@
 // Workers: creatures the golem has broken to the harness (converted, penned or bred) put to labour. Each wears a
 // load harness and is given a job: HAUL (carry items between machines and stores where no belt runs), OPERATE
 // (stand at a machine: it runs faster), MINE (dig a seam by hand and carry the load home), FORAGE (bring in fruit
-// and husk carbon) or PEN (keep to a breeding pen). Big species carry more. They get hungry and must eat (fruit,
-// protein or carbon from a worker pen or the stores); hungry workers slow down and sulk, and a miserable one slips
-// its harness and runs wild. Robot worker units (src/robots) haul too, without the appetite.
+// and husk carbon) or PEN (keep to a breeding pen). Big species carry more. A ranch beast (beasts/ranch.ts) brings
+// its own needs and meter (beasts/needs.ts, stress.ts: one model for every beast): its food and stress stand in for
+// hunger and mood here, it eats and sleeps in its pen, and it is the ranch, not the harness, that lets it go rogue or
+// escape. Other creature workers keep the same clock (a full stomach lasts NEEDS.foodMin). Robot worker units
+// (src/robots) haul too, without the appetite.
 import * as THREE from 'three';
 import type { Factory, FBuilding } from './factory';
 import type { Creature } from '../game/creature';
@@ -19,6 +21,11 @@ import { Logistics, type Job as LJob } from '../logistics/network';
 import { Sites } from '../logistics/sites';
 import { mod } from '../logistics/unlocks';
 import { workerProfile, type WorkerProfile } from '../life/cyber';
+import { NEEDS } from '../beasts/needs';
+
+/** a ranch beast's runtime as the harness reads it (beasts/ranch.ts Rt) */
+interface BeastLink { b: { needs: { food: number }; stress: { v: number } } }
+const beastOf = (c: Creature) => (c as unknown as { __beast?: BeastLink }).__beast ?? null;
 
 export type Job = 'idle' | 'haul' | 'build' | 'operate' | 'mine' | 'forage' | 'pen';
 export const JOB_NAME: Record<Job, string> = { idle: 'UNASSIGNED', haul: 'HAULING', build: 'CONSTRUCTION', operate: 'OPERATING', mine: 'MINING', forage: 'FORAGING', pen: 'PENNED' };
@@ -119,8 +126,9 @@ export class Workers {
     return typeof v === 'number' ? 0.6 + v * 0.14 : 1;
   }
   whyJob(job: Job): string | null { const s = JOB_SKILL[job]; return s && !this.f.g.run.skills.has(s) ? `Needs ${SKILL[s]?.name ?? s}` : null; }
-  assign(c: Creature, job: Job, target: FBuilding | null = null, seam = -1): string | null {
-    const why = this.whyJob(job); if (why) return why;
+  /** put a creature to a job; `force` skips the skill gate (a ranch beast's job comes from its body and implants) */
+  assign(c: Creature, job: Job, target: FBuilding | null = null, seam = -1, force = false): string | null {
+    const why = force ? null : this.whyJob(job); if (why) return why;
     const w = this.enlist(c);
     this.release(c, true);
     // the biotech runtime's own field jobs give way to the harness (game.biotech)
@@ -178,11 +186,14 @@ export class Workers {
       }
       // on a biotech field job (game.biotech): theirs, not ours
       if ((c as unknown as { __bjob?: number }).__bjob === 1) { if (w.job !== 'idle') this.release(c); continue; }
-      if (w.job === 'idle') { w.hunger = Math.min(1, w.hunger + dt / 200); w.mood = Math.min(1, w.mood + dt / 300); continue; }
+      // a ranch beast: its model's food and meter are the harness's hunger and mood (the ranch feeds it)
+      const bk = beastOf(c);
+      if (bk) { w.hunger = bk.b.needs.food / 100; w.mood = clamp(1 - bk.b.stress.v / 100, 0, 1); }
+      if (w.job === 'idle') { if (!bk) { w.hunger = Math.min(1, w.hunger + dt / 200); w.mood = Math.min(1, w.mood + dt / 300); } continue; }
       // dedicated to a route on the node map: it hauls, whatever it was doing
       if (w.job !== 'haul' && w.job !== 'build' && this.L.dedicated(w)) { w.job = 'haul'; w.state = 'find'; }
-      this.needs(w, dt);
-      if (w.state === 'eat') { this.eat(w, dt); continue; }
+      if (!bk) this.needs(w, dt);
+      if (w.state === 'eat') { if (bk) { w.state = 'find'; continue; } this.eat(w, dt); continue; }
       w.think -= dt;
       switch (w.job) {
         case 'haul': case 'build': this.haul(w, dt); break;
@@ -198,28 +209,15 @@ export class Workers {
     this.L.update(dt);
     this.sites.update(dt);
   }
-  /** hunger and mood; the animal's own appetite is kept out of it (we feed it) */
+  /** hunger and mood of a creature worker that is not a ranch beast, on the beasts' clock (beasts/needs.ts: a full
+   *  stomach lasts NEEDS.foodMin minutes); the animal's own appetite is kept out of it (we feed it) */
   private needs(w: Worker, dt: number) {
     const c = w.c, big = clamp(c.mass / 120, 0.5, 2);
-    w.hunger = Math.max(0, w.hunger - (dt / 280) * (0.7 + 0.3 * big) * (w.state === 'work' || w.carry ? 1.25 : 1));
+    w.hunger = Math.max(0, w.hunger - (dt / (NEEDS.foodMin * 60)) * (0.7 + 0.3 * big) * (w.state === 'work' || w.carry ? 1.25 : 1));
     c.energy = Math.max(c.energy, 0.55);
-    if (w.hunger < 0.15) w.mood = Math.max(0, w.mood - dt / 90);
+    if (w.hunger < NEEDS.red / 100) w.mood = Math.max(0, w.mood - dt / 90);
     else if (w.hunger > 0.5) w.mood = Math.min(1, w.mood + dt / 260);
     if (w.hunger < 0.3 && w.state !== 'eat' && !w.carry) { if (w.lj) { this.L.abort(w); w.lj = null; } w.state = 'eat'; w.src = null; this.unreserve(w); }
-    // a miserable worker slips its harness
-    if (w.mood < 0.06) {
-      w.miser += dt;
-      if (w.miser > 15) this.escape(w);
-    } else w.miser = 0;
-  }
-  private escape(w: Worker) {
-    const c = w.c, h = this.f.hive;
-    this.release(c);
-    h.allies.delete(c);
-    c.faction = 'wild'; c.fx.moss.value = 0; c.fx.flash.value = 0; c.order = null; c.mind = 'flee'; c.fleeT = 6; c.target = 0;
-    (c as unknown as { __mk?: number }).__mk = 0;
-    toast(`A starving <b>${c.sp.name}</b> slips its harness and runs wild`, 'warn', 3600);
-    sfx('call', c.size, 0.8);
   }
   /** where a hungry worker can eat: a worker pen with food, the stores (fruit, protein, carbon), a fruiting plant */
   private eat(w: Worker, dt: number) {

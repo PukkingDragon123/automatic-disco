@@ -77,6 +77,6 @@ export function slotOfGene(id: string): Slot | 'plan' | null {
   if (/^(osteoderms|quills|crest|sail|shell_scute)$/.test(id)) return 'back';
   if (/^(shaggy|fur|amphib_skin|cryptic)$/.test(id)) return 'cover';
   if (/^tail_/.test(id)) return 'tail';
-  if (/^(endotherm|ectotherm|fat_stores|live_birth|brood_care|spawn|hump|ferment_gut)$/.test(id)) return 'torso';
+  if (/^(endotherm|ectotherm|fat_stores|live_birth|nest_care|spawn|hump|ferment_gut)$/.test(id)) return 'torso';
   return null;
 }

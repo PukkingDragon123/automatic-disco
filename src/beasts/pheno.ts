@@ -5,7 +5,8 @@
 // the donors' own recipes (beasts/compose.ts), extra arm pair and extra rumps included.
 import { Rand, hashi, hashStr, clamp } from '../core/rand';
 import { beastDesign, BEASTS } from '../life/bestiary';
-import { mutate, type Design, type SpliceForm } from '../life/design';
+import { mutate, type Design, type SpliceForm, type Pattern } from '../life/design';
+import { RAMPS, type RampName } from '../art/palette';
 import { FN_TAG_GENE } from '../life/genesBio';
 import { SLOTS, BODY_SLOTS, expressed, rumpsOf, armsOf, type Genome, type Slot, type Tag, type OrganKind, type Allele } from './genome';
 import { SPECIES_GENES, ORGAN_COMFORT, slotOfGene, speciesName } from './species';
@@ -118,6 +119,7 @@ export function designOf(g: Genome, o: { fit?: string[]; grown?: number } = {}):
   d.plan = plan;
   d.beast = b.base;
   d.name = lineageName(g, b);
+  if (!pure) breedCoat(d);
   if (o.fit?.length) d.fit = [...o.fit];
   if (o.grown !== undefined && o.grown < 1) d.size = clamp(d.size * (0.45 + 0.55 * o.grown), 0, 1);
   if (!pure) {
@@ -129,6 +131,42 @@ export function designOf(g: Genome, o: { fit?: string[]; grown?: number } = {}):
   }
   return d;
 }
+
+// ------------------------------------------------------------------------------------------------ coats
+type C = [RampName, number];
+/** V9 art bible, lead's review of R1: a domestic breed reads at the RTS camera's distance under the game's sun: a
+ *  mid-to-light hide (ramp steps 3-5, never the wild knuckler's near-black fur), a belly and a pattern a clear step
+ *  apart so the limbs, rumps and arms separate from the trunk, and its own hue per archetype. Wild species keep their
+ *  bestiary coats; a spliced lineage that is not an archetype lifts a dark cover donor's coat to step 3. */
+const BREED: Record<string, { base: C; belly: C; pattern: C; accent: C; pat?: Pattern; scale?: number }> = {
+  dungbull: { base: ['clay', 4], belly: ['bone', 4], pattern: ['soil', 1], accent: ['moss', 4], pat: 'saddle', scale: 1 },
+  fourhand: { base: ['ochre', 5], belly: ['bone', 5], pattern: ['fur', 1], accent: ['teal', 4], pat: 'shoulderStripes', scale: 1 },
+  longstride: { base: ['bone', 4], belly: ['snow', 4], pattern: ['rust', 3], accent: ['rust', 4], pat: 'flankSpots', scale: 0.8 },
+  burrowsnout: { base: ['sand', 4], belly: ['bone', 4], pattern: ['stone', 1], accent: ['ochre', 5], pat: 'bands', scale: 0.8 },
+  puffram: { base: ['snow', 4], belly: ['bone', 5], pattern: ['sand', 2], accent: ['coral', 4], pat: 'plain' },
+  loomback: { base: ['teal', 4], belly: ['bone', 4], pattern: ['slate', 1], accent: ['coral', 4], pat: 'bands', scale: 1 },
+  tankfrog: { base: ['olive', 4], belly: ['straw', 4], pattern: ['moss', 1], accent: ['brass', 4], pat: 'spots', scale: 0.7 },
+  gravelmaw: { base: ['stone', 4], belly: ['bone', 4], pattern: ['basalt', 1], accent: ['ochre', 4], pat: 'mottled', scale: 1 },
+  bulwark: { base: ['rust', 4], belly: ['bone', 4], pattern: ['hide', 1], accent: ['brass', 5], pat: 'saddle', scale: 1 },
+  snapjack: { base: ['plum', 4], belly: ['bone', 4], pattern: ['ink', 1], accent: ['coral', 4], pat: 'stripes', scale: 0.8 },
+};
+const T = (c: C) => { const R = RAMPS[c[0]] as readonly number[]; return R[Math.max(0, Math.min(R.length - 1, c[1]))]; };
+const lum = (h: number) => (0.2126 * ((h >> 16) & 255) + 0.7152 * ((h >> 8) & 255) + 0.0722 * (h & 255)) / 255;
+function breedCoat(d: Design) {
+  const k = BREED[(d.name ?? '').toLowerCase()];
+  if (k) {
+    d.colors = { ...d.colors, base: T(k.base), belly: T(k.belly), pattern: T(k.pattern), accent: T(k.accent) };
+    if (k.pat) d.pattern = k.pat;
+    if (k.scale) d.patScale = k.scale;
+    return;
+  }
+  // a spliced lineage: a dark coat is lifted to a readable value, its belly a step lighter
+  if (lum(d.colors.base) < 0.2) d.colors = { ...d.colors, base: mixHex(d.colors.base, 0xc8a878, 0.45), belly: mixHex(d.colors.belly, 0xe8d8b8, 0.5) };
+}
+const mixHex = (a: number, b: number, t: number) => {
+  const ch = (s: number) => Math.round(((a >> s) & 255) * (1 - t) + ((b >> s) & 255) * t);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+};
 
 // ------------------------------------------------------------------------------------------------ lineages
 /** a lineage: a new combination of shown regions and grafts (V9: new combinations become lineages) */

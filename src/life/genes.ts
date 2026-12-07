@@ -136,7 +136,7 @@ export const GENES: GeneDef[] = [
   G({ id: 'egg_clutch', name: 'Egg Clutches', cat: 'repro', lineage: 'arthropod', tier: 1, desc: 'Many small eggs. Most are eaten. Enough are not.', fx: { litter: 4, gestation: 30, maturity: 40 } }),
   G({ id: 'live_birth', name: 'Live Birth', cat: 'repro', lineage: 'vertebrate', tier: 1, desc: 'Few young, carried long and born strong.', fx: { litter: 1, gestation: 70, maturity: 70, hp: 10 } }),
   G({ id: 'budding', name: 'Budding', cat: 'repro', lineage: 'annelid', tier: 1, desc: 'Splits off copies of itself. Fast, and every copy is the same.', fx: { litter: 2, gestation: 25, maturity: 30 } }),
-  G({ id: 'brood_care', name: 'Brood Care', cat: 'repro', lineage: 'vertebrate', tier: 2, desc: 'Parents guard and feed their young.', fx: { litter: 1, maturity: -25, hp: 5 } }),
+  G({ id: 'nest_care', name: 'Nest Care', cat: 'repro', lineage: 'vertebrate', tier: 2, desc: 'Parents guard and feed their young.', fx: { litter: 1, maturity: -25, hp: 5 } }),
   G({ id: 'egg_capsule', name: 'Egg Capsules', cat: 'repro', lineage: 'mollusc', tier: 1, desc: 'Gel-wrapped eggs laid in damp places.', fx: { litter: 3, gestation: 40, maturity: 50 } }),
   G({ id: 'spawn', name: 'Frogspawn', cat: 'repro', lineage: 'vertebrate', tier: 1, desc: 'Clouds of jelly-wrapped eggs laid in still water. The tadpoles do the rest.', fx: { litter: 4, gestation: 26, maturity: 35 } }),
   G({ id: 'rapid_molt', name: 'Rapid Molting', cat: 'repro', lineage: 'arthropod', tier: 2, desc: 'Young shed and grow in a fraction of the time.', fx: { maturity: -20 } }),

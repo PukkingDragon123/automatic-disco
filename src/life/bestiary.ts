@@ -149,7 +149,7 @@ export const BEASTS: Record<string, Beast> = {
   fanfin: {
     id: 'fanfin', name: 'Fanfin Wader', latin: 'Flabellipinna vadans', role: 'grazer', plan: 'quadruped', lineage: 'vertebrate', cover: 'skin',
     concept: 'A tall wader descended from the lungfish-lizards: smooth wet skin, a fan of rayed frills behind the jaw that it spreads to cool its blood and to court, and a second fan at the tail tip. It sieves the shallows with a long soft snout.',
-    genes: ['vert_quadruped', 'leg_hooved', 'eye_camera', 'molars', 'sail', 'ectotherm', 'brood_care'],
+    genes: ['vert_quadruped', 'leg_hooved', 'eye_camera', 'molars', 'sail', 'ectotherm', 'nest_care'],
     sliders: { size: 0.45, len: 0.45, girth: 0.42, legLen: 0.85, legThick: 0.35, neck: 0.9, head: 0.4, tail: 0.6 },
     colors: { base: ['coral', 4], belly: ['bone', 4], pattern: ['coral', 2], accent: ['teal', 4], eye: ['ink', 1] }, pattern: 'spots', patScale: 0.5,
     form: {
@@ -163,7 +163,7 @@ export const BEASTS: Record<string, Beast> = {
   gillnewt: {
     id: 'gillnewt', name: 'Gill-Eel', latin: 'Branchioserpens lentus', role: 'stalker', plan: 'quadruped', lineage: 'vertebrate', cover: 'slime',
     concept: 'A two-and-a-half-metre ambusher of the flooded grass: an eel-long body on four short paddling limbs, frilled external gills fanning behind the head, a crest fin from nape to tail. It lies in the mud with only the gills moving.',
-    genes: ['vert_quadruped', 'leg_sprawl', 'eye_camera', 'tongue', 'amphib_skin', 'tail_fin', 'carnassials', 'brood_care'],
+    genes: ['vert_quadruped', 'leg_sprawl', 'eye_camera', 'tongue', 'amphib_skin', 'tail_fin', 'carnassials', 'nest_care'],
     sliders: { size: 0.32, len: 1, girth: 0.3, legLen: 0.4, legThick: 0.45, neck: 0.2, head: 0.5, tail: 1 },
     colors: { base: ['slate', 3], belly: ['teal', 4], pattern: ['ink', 1], accent: ['coral', 4], eye: ['brass', 4] }, pattern: 'spots', patScale: 0.6,
     form: {
@@ -205,7 +205,7 @@ export const BEASTS: Record<string, Beast> = {
   ribbon: {
     id: 'ribbon', name: 'Ribbon Strider', latin: 'Taeniocursor tenuis', role: 'stalker', plan: 'quadruped', lineage: 'vertebrate', cover: 'scales',
     concept: 'Three metres of scaled ribbon slung between four tiny, widely spread legs: it slides through the grass stems like a dropped belt, flat head first, and strikes small animals from below. Barely ankle-high.',
-    genes: ['vert_quadruped', 'leg_sprawl', 'eye_camera', 'tongue', 'carnassials', 'tail_balance', 'ectotherm', 'brood_care'],
+    genes: ['vert_quadruped', 'leg_sprawl', 'eye_camera', 'tongue', 'carnassials', 'tail_balance', 'ectotherm', 'nest_care'],
     sliders: { size: 0.38, len: 1, girth: 0.02, legLen: 0.12, legThick: 0.3, neck: 0.5, head: 0.2, tail: 1 },
     colors: { base: ['slate', 4], belly: ['sand', 4], pattern: ['ink', 1], accent: ['ochre', 5], eye: ['brass', 4] }, pattern: 'bands', patScale: 0.7,
     form: {
@@ -218,7 +218,7 @@ export const BEASTS: Record<string, Beast> = {
   reedneck: {
     id: 'reedneck', name: 'Reedneck', latin: 'Calamicollis insidians', role: 'stalker', plan: 'quadruped', lineage: 'vertebrate', cover: 'skin',
     concept: 'An ambusher that is mostly neck: a squat, mud-coloured body hidden in the marsh and a single stalk of neck standing straight up like a reed, topped by a head fringed in green leaf-frills. Birds land on it.',
-    genes: ['vert_quadruped', 'leg_sprawl', 'eye_camera', 'carnassials', 'tongue', 'ectotherm', 'brood_care'],
+    genes: ['vert_quadruped', 'leg_sprawl', 'eye_camera', 'carnassials', 'tongue', 'ectotherm', 'nest_care'],
     sliders: { size: 0.3, len: 0.3, girth: 0.75, legLen: 0.2, legThick: 0.5, neck: 1, head: 0.3, tail: 0.3 },
     colors: { base: ['olive', 3], belly: ['straw', 3], pattern: ['moss', 2], accent: ['moss', 4], eye: ['ochre', 4] }, pattern: 'mottled', patScale: 1,
     form: {

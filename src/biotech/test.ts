@@ -24,7 +24,7 @@ export async function testBiotech(engine: Engine, input: Input, P: URLSearchPara
   // the tech: lab, splicing, the works and every biotech node
   for (const id of ['torso', 'armR', 'drill', 'excavate', 'siphon', 'intake', 'tanks', 'graft', 'sow', 'convert', 'command', 'lab', 'splice', 'sequencer', 'vat', 'print', 'works', 'haul', 'operate', 'bt_works', 'bt_reactor', 'bt_vat', 'bt_habitat', 'bt_field', 'bt_lock', 'bt_clone']) run.skills.owned.add(id);
   for (const b of BIO_GENES) run.add(b.id, 'test', 0);
-  run.res = { ore: 400, carbon: 400, water: 400, soil: 400 };
+  for (const [id, n] of [['ore', 400], ['wood', 200], ['water', 200], ['soil', 400]] as const) (g as any).storage?.hold?.insert?.(id, n);
   g.veyr.res.helix = 80;
   const pal = planetPalette(seed);
   const core = hive.core!;

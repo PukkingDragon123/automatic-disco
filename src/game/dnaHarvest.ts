@@ -77,6 +77,10 @@ interface Gene { id: string; col: THREE.Color; i: number; status: 'new' | 'up' |
 interface Cell { delay: number; dur: number; seed: number; r: number; h: number; col: THREE.Color }
 
 export class Harvest {
+  /** V9: a harvested carcass also gives its tissue as items (3 tissue samples for the Sequencer and the Research
+   *  Desk): beasts/system.ts sets this; called once per harvest with the species' name and where the body lay */
+  static onSamples: ((speciesName: string, at: THREE.Vector3) => void) | null = null;
+  private species = '';
   open = false;
   child: VeyrChild | null = null;
   private genes: Gene[] = [];
@@ -102,6 +106,7 @@ export class Harvest {
     if (this.open) this.finish(true);
     this.cleanup();
     css();
+    this.species = speciesName;
     this.open = true; this.done = done; this.T = 0; this.fade = 0; this.got = 0; this.nNew = 0; this.nUp = 0;
     this.src.copy(at); this.coreAt.copy(core);
     const ids = [...new Set(genes.filter((g) => GENE[g]))];
@@ -233,6 +238,7 @@ export class Harvest {
     this.fade = abrupt ? 0.01 : 0.9;
     removeEventListener('keydown', this.onKey, true);
     const d = this.done; this.done = null;
+    if (d) { try { Harvest.onSamples?.(this.species, this.src.clone()); } catch (e) { console.error('harvest samples', e); } }
     d?.(this.genes.map((g) => g.id));
     if (abrupt) this.cleanup();
   }

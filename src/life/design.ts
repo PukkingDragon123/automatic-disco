@@ -202,7 +202,7 @@ const KINDS: Record<Kind, KindSpec> = {
     },
   },
   // ---------------------------------------------------------------- grazers
-  grazer: { plans: ['quadruped', 'quadruped', 'hexapodV'], size: [0.15, 0.45], genes: (r, p) => [p === 'hexapodV' ? 'vert_hexapod' : 'vert_quadruped', legFor(r, p, ['leg_hooved', 'leg_cursorial', 'leg_padded']), 'eye_camera', r.chance(0.6) ? 'ears' : 'eye_camera', 'molars', r.chance(0.5) ? 'horns' : r.chance(0.5) ? 'antlers' : 'fur', r.chance(0.3) ? 'tail_brush' : r.chance(0.3) ? 'crest' : r.chance(0.25) ? 'wattle' : 'endotherm', 'endotherm', r.chance(0.5) ? 'ferment_gut' : 'fat_stores', r.chance(0.7) ? 'live_birth' : 'brood_care', 'tail_balance'] },
+  grazer: { plans: ['quadruped', 'quadruped', 'hexapodV'], size: [0.15, 0.45], genes: (r, p) => [p === 'hexapodV' ? 'vert_hexapod' : 'vert_quadruped', legFor(r, p, ['leg_hooved', 'leg_cursorial', 'leg_padded']), 'eye_camera', r.chance(0.6) ? 'ears' : 'eye_camera', 'molars', r.chance(0.5) ? 'horns' : r.chance(0.5) ? 'antlers' : 'fur', r.chance(0.3) ? 'tail_brush' : r.chance(0.3) ? 'crest' : r.chance(0.25) ? 'wattle' : 'endotherm', 'endotherm', r.chance(0.5) ? 'ferment_gut' : 'fat_stores', r.chance(0.7) ? 'live_birth' : 'nest_care', 'tail_balance'] },
   boar: {
     plans: ['quadruped'], size: [0.2, 0.42], genes: (r) => ['vert_quadruped', 'leg_hooved', 'eye_camera', 'ears', 'tusks', 'molars', 'fur', 'crest', r.chance(0.5) ? 'shaggy' : 'fat_stores', 'endotherm', 'live_birth'],
     tune: (d, r) => {
@@ -230,7 +230,7 @@ const KINDS: Record<Kind, KindSpec> = {
   // ---------------------------------------------------------------- tanks
   tank: { plans: ['quadruped', 'hexapodV'], size: [0.5, 0.8], genes: (r, p) => [p === 'hexapodV' ? 'vert_hexapod' : 'vert_quadruped', legFor(r, p, ['leg_pillar']), 'eye_camera', 'molars', 'osteoderms', r.chance(0.5) ? 'tail_club' : 'horns', 'endotherm', 'fat_stores', 'live_birth'], tune: (d, r) => { d.legThick = sl(r, 0.7, 0.95); } },
   tortoise: {
-    plans: ['quadruped'], size: [0.32, 0.58], genes: (r) => ['vert_quadruped', 'leg_pillar', 'eye_camera', 'molars', 'beak', 'shell_scute', 'fat_stores', 'ectotherm', 'brood_care'],
+    plans: ['quadruped'], size: [0.32, 0.58], genes: (r) => ['vert_quadruped', 'leg_pillar', 'eye_camera', 'molars', 'beak', 'shell_scute', 'fat_stores', 'ectotherm', 'nest_care'],
     tune: (d, r) => {
       const radiated = r.chance(0.45);
       d.colors.base = r.pick([T('olive', 3), T('soil', 3), T('olive', 2), T('stone', 3)]); d.colors.belly = T('straw', 3);
@@ -250,13 +250,13 @@ const KINDS: Record<Kind, KindSpec> = {
     },
   },
   sailback: {
-    plans: ['quadruped'], size: [0.45, 0.68], genes: (r) => ['vert_quadruped', 'leg_sprawl', 'eye_camera', 'molars', 'sail', r.chance(0.5) ? 'crest' : 'tail_balance', 'ectotherm', 'brood_care', 'tail_balance'],
+    plans: ['quadruped'], size: [0.45, 0.68], genes: (r) => ['vert_quadruped', 'leg_sprawl', 'eye_camera', 'molars', 'sail', r.chance(0.5) ? 'crest' : 'tail_balance', 'ectotherm', 'nest_care', 'tail_balance'],
     tune: (d, r) => { d.colors.accent = r.pick(VIVID); d.cover = 'scales'; d.pattern = r.pick(['bands', 'mottled', 'stripes', 'spots'] as Pattern[]); d.girth = sl(r, 0.6, 0.85); d.legThick = sl(r, 0.55, 0.7); d.tail = sl(r, 0.5, 0.9); d.neck = sl(r, 0.15, 0.35); },
   },
   // ---------------------------------------------------------------- hunters
-  stalker: { plans: ['biped', 'octopod', 'hexapod', 'quadruped'], size: [0.1, 0.35], genes: (r, p) => p === 'octopod' ? ['exo_octopod', 'leg_jointed', 'eye_compound', 'venom_fangs', r.chance(0.5) ? 'aposematic' : 'chitin_spines', 'ectotherm', 'egg_clutch'] : p === 'hexapod' ? ['exo_hexapod', 'leg_jointed', 'eye_compound', 'antennae', 'mandibles', 'leg_raptorial', 'ectotherm', 'egg_clutch'] : [p === 'biped' ? 'vert_biped' : 'vert_quadruped', legFor(r, p, ['leg_cursorial', 'leg_padded']), 'eye_binocular', r.chance(0.5) ? 'ears' : 'electro', 'carnassials', 'tail_balance', r.chance(0.5) ? 'cryptic' : 'fur', r.chance(0.3) ? 'whiskers' : 'endotherm', 'endotherm', r.chance(0.6) ? 'brood_care' : 'live_birth'] },
+  stalker: { plans: ['biped', 'octopod', 'hexapod', 'quadruped'], size: [0.1, 0.35], genes: (r, p) => p === 'octopod' ? ['exo_octopod', 'leg_jointed', 'eye_compound', 'venom_fangs', r.chance(0.5) ? 'aposematic' : 'chitin_spines', 'ectotherm', 'egg_clutch'] : p === 'hexapod' ? ['exo_hexapod', 'leg_jointed', 'eye_compound', 'antennae', 'mandibles', 'leg_raptorial', 'ectotherm', 'egg_clutch'] : [p === 'biped' ? 'vert_biped' : 'vert_quadruped', legFor(r, p, ['leg_cursorial', 'leg_padded']), 'eye_binocular', r.chance(0.5) ? 'ears' : 'electro', 'carnassials', 'tail_balance', r.chance(0.5) ? 'cryptic' : 'fur', r.chance(0.3) ? 'whiskers' : 'endotherm', 'endotherm', r.chance(0.6) ? 'nest_care' : 'live_birth'] },
   monitor: {
-    plans: ['quadruped'], size: [0.15, 0.4], genes: (r) => ['vert_quadruped', 'leg_sprawl', 'eye_camera', 'tongue', 'carnassials', r.chance(0.5) ? 'crest' : 'cryptic', r.chance(0.4) ? 'wattle' : 'tail_balance', 'tail_balance', 'ectotherm', 'brood_care'],
+    plans: ['quadruped'], size: [0.15, 0.4], genes: (r) => ['vert_quadruped', 'leg_sprawl', 'eye_camera', 'tongue', 'carnassials', r.chance(0.5) ? 'crest' : 'cryptic', r.chance(0.4) ? 'wattle' : 'tail_balance', 'tail_balance', 'ectotherm', 'nest_care'],
     tune: (d, r) => {
       const vivid = r.chance(0.45); d.cover = 'scales';
       if (vivid) { d.colors.base = r.pick([T('moss', 4), T('teal', 4), T('sage', 4), T('violet', 4), T('olive', 4)]); d.colors.pattern = r.pick([INK, T('ochre', 5), T('bone', 5)]); }
@@ -264,7 +264,7 @@ const KINDS: Record<Kind, KindSpec> = {
     },
   },
   frillneck: {
-    plans: ['biped'], size: [0.1, 0.32], genes: (r) => ['vert_biped', 'leg_cursorial', 'eye_binocular', 'frill', 'carnassials', r.chance(0.4) ? 'crest' : r.chance(0.5) ? 'wattle' : 'cryptic', 'tail_balance', 'ectotherm', 'brood_care'],
+    plans: ['biped'], size: [0.1, 0.32], genes: (r) => ['vert_biped', 'leg_cursorial', 'eye_binocular', 'frill', 'carnassials', r.chance(0.4) ? 'crest' : r.chance(0.5) ? 'wattle' : 'cryptic', 'tail_balance', 'ectotherm', 'nest_care'],
     tune: (d, r) => { d.colors.accent = r.pick(VIVID); d.colors.pattern = r.chance(0.5) ? r.pick(VIVID) : d.colors.pattern; d.cover = 'scales'; d.pattern = r.pick(['bands', 'stripes', 'spots'] as Pattern[]); d.neck = sl(r, 0.35, 0.6); },
   },
   apex: { plans: ['quadruped', 'biped'], size: [0.55, 0.85], genes: (r, p) => [p === 'biped' ? 'vert_biped' : 'vert_quadruped', legFor(r, p, ['leg_padded', 'leg_cursorial']), 'eye_binocular', 'ears', 'carnassials', 'tail_balance', r.chance(0.5) ? 'quills' : 'fur', r.chance(0.4) ? 'horns' : 'cryptic', r.chance(0.3) ? 'frill' : 'endotherm', 'endotherm', 'live_birth'], tune: (d, r) => { d.head = sl(r, 0.6, 0.9); d.legThick = sl(r, 0.55, 0.8); } },

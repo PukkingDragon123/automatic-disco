@@ -363,7 +363,7 @@ const REACT = {
       const run = G!.run;
       if (f?.take?.('algae_fuel', 1)) s.fuel += 26;
       else if (f?.take?.('bio_oil', 1)) s.fuel += 20;
-      else if (run.res.carbon >= 3) { run.res.carbon -= 3; s.fuel += 15; }
+      else if (f?.take?.('carbon', 3)) s.fuel += 15;
     }
     if (s.fuel <= 0) { b.status = 'starved'; b.running = false; return; }
     s.fuel = Math.max(0, s.fuel - dt * (1 / opBoost(b)));
@@ -381,8 +381,11 @@ function dispose(b: any) {
 // ------------------------------------------------------------------------------------------------ vats
 export function vatTime(sp: Species) { const g = sp.design.genes; return clamp(sp.pheno.buildTime * 0.45 * (g.includes('growth_accel') ? 0.5 : 1), 6, 90); }
 export function vatCost(sp: Species) { return { carbon: Math.round(clamp(sp.pheno.cost * 0.25, 8, 90)), water: Math.round(clamp(sp.pheno.cost * 0.2, 6, 70)) }; }
-/** queue a species in a vat (pays now). Returns why not, or null */
+/** queue a species in a vat (pays now). Returns why not, or null. In ODDWORLD (V9 2.3-2.5) no beast is grown from
+ *  carbon and water: they are caught in a Cage Trap and bred in a Breeding Pen (beasts/ranch.ts), so a game with a
+ *  ranch refuses (?test=biotech, which has none, still decants) */
 export function queueVat(b: any, sp: Species): string | null {
+  if ((G as unknown as { beasts?: unknown } | null)?.beasts) return 'Retired: beasts are caught in a Cage Trap and bred in a Breeding Pen';
   const s = S(b), hive = G!.veyr;
   if (s.queue.length >= 4) return 'Queue full';
   const c = vatCost(sp), why = hive.lack(c); if (why) return why;

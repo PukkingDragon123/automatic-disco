@@ -11,6 +11,7 @@ import { act } from './ai';
 import { Eco, WILD_CAP } from '../eco/eco';
 import { profileOf, activity } from '../eco/profile';
 import { wildDesign, mutate, divergence, nameFor, type Role } from '../life/design';
+import { FIRST_REGION } from '../beasts/species';
 import { Rand, clamp, hash01 } from '../core/rand';
 import { BEASTS } from '../life/bestiary';
 import { B } from '../world/blockTex';
@@ -93,6 +94,33 @@ export class World {
       }
     });
     this.spawnTitans(r);
+    this.spawnBioHerds(r);
+  }
+
+  /** V9 2.3: the first region's catchable species graze within reach of the camp (20-70 m), a herd of each; the
+   *  Stiltwool herd walks in later (the PATH's 0:12 world change, beasts/system.ts calls this with its id) */
+  spawnBioHerds(r: Rand, only?: string[]) {
+    const R = this.region, ids = only ?? FIRST_REGION.filter((id) => id !== 'stiltwool');
+    ids.forEach((id, i) => {
+      if (!BEASTS[id]) return;
+      const d = wildDesign(id, R.pal, this.seed * 977 + 4021 + i * 173);
+      const sp = this.reg.add(d, 'wild', null, 'grazer', 0);
+      this.roles.set(sp.id, 'grazer');
+      let at: [number, number] | null = null;
+      for (let t = 0; t < 200 && !at; t++) {
+        const a = r.range(0, Math.PI * 2), dist = r.range(22, 70), x = R.landing.x + Math.cos(a) * dist, z = R.landing.z + Math.sin(a) * dist;
+        if (x < 6 || z < 6 || x > R.N - 6 || z > R.N - 6 || R.isWater(x, z) || R.isSolid(x, z)) continue;
+        at = [x, z];
+      }
+      if (!at) return;
+      const herd = this.newHerd(), n = r.int(3, 5);
+      for (let k = 0; k < n; k++) {
+        const c = this.spawn(sp, 'wild', at[0] + r.range(-3, 3), at[1] + r.range(-3, 3), r.chance(0.2));
+        if (!c) continue;
+        c.herd = herd; c.energy = r.range(0.6, 0.95); c.homeX = at[0]; c.homeZ = at[1];
+        this.herds.get(herd)!.push(c);
+      }
+    });
   }
 
   /** titans: rare colossi, by biome (0..2 per region; n forces the count) */

@@ -4,8 +4,10 @@
 // back rig, power pack, plating, fore and hind limbs). The parts float on the tool rack beside it as outlined 3D tool
 // models: drag one onto its slot on the creature and it is welded on (a spark burst, the creature bounces, the weld
 // sound); click a fitted slot to strip the part off again. What it becomes shows as icon and number chips under it
-// (its job, carry, speed, armour, sight, control, power). FILE pays the parts' bill from the stores and files the
-// fitted worker as a new design. No full 3D room, no text slop.
+// (its job, carry, speed, armour, sight, control, power). V9: the bench holds ONE of the colony's beasts (beasts/
+// ranch.ts); INSTALL books the new parts (and the removals) on that beast at the Implant Table (30 s each, then 60 s
+// of rest; a removed part goes to the spares shelf at +10% wear). Nothing is filed as a design. The dock's LAB slot
+// opens the Splice Rig (ui/lab7/rig.ts); its FITTING BENCH key opens this bench on the rig's beast. No text slop.
 import * as THREE from 'three';
 import { shipCSS, div, S, clean } from '../kit3d/ui';
 import { copy as copyIcon } from '../kit3d/icons3d';
@@ -36,7 +38,10 @@ import { beastDesign } from '../../life/bestiary';
 import { loadPart } from '../labBay';
 import { have, pay } from '../../research/util';
 
-export interface LabFitOpts { close?: (after: () => void) => Promise<void> | void; base?: Design }
+export interface LabFitOpts { close?: (after: () => void) => Promise<void> | void; base?: Design; /** the ranch beast on the bench (its id) */ beast?: number }
+/** the ranch as the bench reads it (beasts/ranch.ts) */
+interface RanchLike { all(): { id: number; name: string; implants: { id: string }[] }[]; byId(id: number): unknown; operate(id: number, part: string, kind: 'install' | 'remove'): string | null; partBill(part: string): Record<string, number>; canPay(b: Record<string, number>): boolean }
+const ranchOf = (g: any): RanchLike | null => g?.beasts ?? null;
 const SLOT_ICON: Record<Slot, string> = { head: 'lens', collar: 'brain', tool: 'drill', back: 'crate', power: 'battery', armour: 'shield', fore: 'claw', hind: 'muscle' };
 const ROLE_ICON: Record<string, string> = { hauler: 'crate', miner: 'pick', farmer: 'wheat', builder: 'wrench', operator: 'gear', guard: 'shield', scout: 'telescope' };
 const ROLE_TEXT: Record<string, string> = {
@@ -122,6 +127,8 @@ export class LabFit {
   private sockets = new Map<Slot, { sl: KSlot; lb: HTMLDivElement }>();
   private stat!: Status; private info: HTMLDivElement; private fileKey: PKey | null = null; private billEl: HTMLDivElement | null = null;
   private bases: Design[] = []; private bi = 0;
+  /** the ranch beast each base is (-1: a species on the bench for a look) */
+  private ids: number[] = [];
   private d!: Design; private start!: Design;
   private spec: Specimen | null = null; private prevSpec: Specimen | null = null; private kv: KitView | null = null;
   private ghost: THREE.Object3D | null = null; private ghostSlot: Slot | null = null;
@@ -162,7 +169,8 @@ export class LabFit {
     document.body.append(this.el);
     if (game) { this.wasPaused = !!game.paused; game.paused = true; }
     this.bases = this.candidates();
-    this.d = cloneD(o.base ?? this.bases[0]); this.start = cloneD(this.d);
+    if (o.beast !== undefined) { const i = this.ids.indexOf(o.beast); if (i >= 0) this.bi = i; }
+    this.d = cloneD(o.base ?? this.bases[this.bi]); this.start = cloneD(this.d);
     this.layout();
     this.buildSpecimen(true);
     this.buildRack();
@@ -172,14 +180,19 @@ export class LabFit {
     this.off.push(() => { removeEventListener('keydown', this.onKey, true); removeEventListener('resize', this.onResize); hideTip(); });
     game?.emit?.('screen-open', { id: 'lab' });
   }
+  /** the colony's beasts (tame first), as their designs with their fitted parts; no beasts yet: two species to look at */
   private candidates(): Design[] {
-    const reg = this.game?.run?.reg?.list ?? [];
-    const mine = reg.filter((s: any) => s.owner === 'veyr' && s.role === 'design').map((s: any) => s.design as Design).reverse();
-    const wild = reg.filter((s: any) => s.owner !== 'veyr' && s.design).map((s: any) => s.design as Design);
-    const out = [...mine, ...wild].filter((d) => { try { return isAnatomy(d); } catch { return false; } }).slice(0, 8);
-    if (!out.length) out.push(beastDesign('knuckler', 7), beastDesign('woolpuff', 3));
-    return out;
+    const R = ranchOf(this.game), out: Design[] = [];
+    this.ids = [];
+    if (R) for (const b of R.all()) {
+      try { const d = (R as unknown as { designOf?(b: unknown): Design }).designOf?.(b); if (d && isAnatomy(d)) { d.name = b.name; out.push(d); this.ids.push(b.id); } } catch { /* skip */ }
+    }
+    if (!out.length) { out.push(beastDesign('knuckler', 7), beastDesign('woolpuff', 3)); this.ids.push(-1, -1); }
+    return out.slice(0, 24);
   }
+  /** the beast on the bench (null: a species shown for a look) */
+  private beastId() { const id = this.ids[this.bi]; return id !== undefined && id >= 0 ? id : null; }
+  private removedParts() { const now = new Set(this.d.fit ?? []); return (this.start.fit ?? []).filter((id) => !now.has(id)); }
   private enter() {
     [this.worker.el, this.bench.el, this.rack.el].forEach((e, i) => { e.style.transform = `translateY(${innerHeight}px)`; void tween(560 + i * 100, (k) => { e.style.transform = `translateY(${Math.round((1 - k) * 220)}px)`; }, ease.outBack).then(() => { e.style.transform = ''; }); });
     uiSfx('swishIn', 0.6); setTimeout(() => uiSfx('metalClose', 0.45), 400);
@@ -205,7 +218,7 @@ export class LabFit {
     const ti = div('lf8-ti', hd); const t = document.createElement('span'); t.className = 'k7-t32'; t.textContent = 'LAB'; ti.append(t);
     const cr = div('lf8-cr', ti); for (const [s, c] of [[String(this.game?.regionName ?? 'SETTLEMENT').toUpperCase(), ''], ['>', 'sep'], ['LAB', ''], ['>', 'sep'], ['FITTING BENCH', 'here']]) { const e = document.createElement('span'); e.className = 'k7-t16 ' + c; e.textContent = s; cr.append(e); }
     const chip = (label: string) => { const c = div('lf8-chip', hd); const l = document.createElement('span'); l.className = 'k7-t16 lab'; l.textContent = label; const v = document.createElement('span'); v.className = 'k7-t16 val'; c.append(l, v); frame(c, (w, h) => ({ w, h, seed: 33 + label.length, tone: 'dark', depth: 4, cut: 4, rivets: false, cornerBolts: false, guards: false }), { pad: 6 }); return v; };
-    this.hdWho = chip('ON THE BENCH'); this.hdFit = chip('PARTS FITTED'); this.hdFiled = chip('DESIGNS FILED');
+    this.hdWho = chip('ON THE BENCH'); this.hdFit = chip('PARTS FITTED'); this.hdFiled = chip('BEASTS');
     const keys = div('lf8-keys', hd); keys.append(keyHint('DRAG', 'turn'), keyHint('WHEEL', 'zoom'), keyHint('< >', 'worker'));
     const close = div('lf8-close', hd); const ic = hudIconBitmap('close', Math.round(40 * Math.max(1, (devicePixelRatio || 1) * this.Z)));
     if (ic) { ic.style.width = ic.style.height = '40px'; close.append(ic); }
@@ -217,7 +230,7 @@ export class LabFit {
     if (!this.hdWho) return;
     this.hdWho.textContent = `${clean(this.d.name || 'Specimen')} (${this.bi + 1} / ${this.bases.length})`;
     this.hdFit.textContent = `${(this.d.fit ?? []).length} / ${slotsFor(this.d.plan).length}`;
-    const reg = this.game?.run?.reg?.list ?? []; this.hdFiled.textContent = String(reg.filter((s: any) => s.owner === 'veyr' && s.role === 'design').length);
+    this.hdFiled.textContent = String(ranchOf(this.game)?.all().length ?? 0);
   }
   private layout() {
     const W = this.LW, H = this.LH, m = 12, hdH = 64, top = m + hdH + 10, bot = 52;
@@ -337,12 +350,13 @@ export class LabFit {
     const n = Object.values(bl).reduce((a, x) => a + x, 0);
     if (!np.length) this.stat.set('Drag a part from the rack onto its socket. Click a fitted socket to take the part off.', 'info');
     else if (short.length) this.stat.set(`Short of ${short.map(([k, x]) => `${x - have(this.game, k)} ${clean(ITEMS[k]?.name ?? k)}`).join(', ')}: the stores cannot pay for the new parts yet.`, 'warn');
-    else this.stat.set(`${np.length} new part${np.length > 1 ? 's' : ''}: FILE pays ${n} items from the stores and files this worker as a new design.`, 'ok');
+    else if (this.beastId() === null) this.stat.set('No beast of yours on the bench: catch one with a Cage Trap first.', 'warn');
+    else this.stat.set(`${np.length} new part${np.length > 1 ? 's' : ''}: INSTALL books ${clean(this.d.name)} on the Implant Table (30 s each, 60 s rest) and pays ${n} items.`, 'ok');
     // the bill, item by item
     if (this.billEl) {
       this.billEl.replaceChildren();
       const ents = Object.entries(bl).filter(([, x]) => x > 0);
-      if (!ents.length) this.billEl.append(para('No new parts yet: fitted parts are paid for when you file the design.', { dim: true }));
+      if (!ents.length) this.billEl.append(para('No new parts yet: parts are paid for when the robot installs them at the Implant Table (spares first).', { dim: true }));
       for (const [k, x] of ents) {
         const h = this.game ? have(this.game, k) : x, ok = h >= x, r = div('lf8-br ' + (ok ? 'ok' : 'no'), this.billEl);
         const im = new Image(); im.src = itemIcon(k, 32); im.width = im.height = 24; im.style.imageRendering = 'pixelated'; r.append(im);
@@ -354,7 +368,7 @@ export class LabFit {
     // FILE: in the worker panel's foot, as wide as the panel, its words saying why when it cannot file
     const off = this.fileOff(), w = Math.max(160, (this.infoFoot.clientWidth || 300));
     this.fileKey?.remove();
-    this.fileKey = pkey(off ? (off === 'NOTHING FITTED' ? 'FIT A PART TO FILE' : 'STORES SHORT OF PARTS') : 'FILE THE DESIGN', () => this.file(), { w, h: 40, tone: off ? 'steel' : 'yellow', lamp: off ? 'red' : 'green', hazard: !off, sound: 'confirm' });
+    this.fileKey = pkey(off ? (off === 'NOTHING FITTED' ? 'FIT OR REMOVE A PART' : off === 'NO BEAST' ? 'NO BEAST ON THE BENCH' : 'STORES SHORT OF PARTS') : `INSTALL ON ${clean(this.d.name).toUpperCase()}`, () => this.file(), { w, h: 40, tone: off ? 'steel' : 'yellow', lamp: off ? 'red' : 'green', hazard: !off, sound: 'confirm' });
     this.fileKey.setDisabled(!!off);
     this.infoFoot.append(this.fileKey);
     this.paintHeader();
@@ -551,24 +565,33 @@ export class LabFit {
     this.buildSpecimen(true); this.buildRack();
   }
   private newParts() { const was = new Set(this.start.fit ?? []); return (this.d.fit ?? []).filter((id) => !was.has(id)); }
-  private bill() { return fitCost(this.newParts()); }
+  /** the new parts' bill: the ranch's (a spare on the shelf costs nothing), else the catalogue's */
+  private bill() {
+    const R = ranchOf(this.game); if (!R) return fitCost(this.newParts());
+    const out: Record<string, number> = {};
+    for (const id of this.newParts()) for (const [k, n] of Object.entries(R.partBill(id))) out[k] = (out[k] ?? 0) + n;
+    return out;
+  }
   private fileOff(): string | false {
     if (JSON.stringify(this.d.fit ?? []) === JSON.stringify(this.start.fit ?? [])) return 'NOTHING FITTED';
+    if (this.beastId() === null) return 'NO BEAST';
     if (!this.game) return false;
     const b = this.bill(); for (const k in b) if (have(this.game, k) < b[k]) return 'SHORT OF PARTS';
     return false;
   }
+  /** book the operations on the beast: each new part installed, each stripped part removed (the table pays) */
   private file() {
-    const g = this.game, b = this.bill();
-    if (g && Object.keys(b).length && !pay(g, b)) { uiSfx('error', 0.5); return; }
-    const d = cloneD(this.d), p = workerProfile(d);
-    d.name = `${clean(d.name || 'Worker').replace(/ (HAULER|MINER|FARMER|BUILDER|OPERATOR|GUARD|SCOUT)( \d+)?$/i, '')} ${p.roleName}`;
-    try { g?.addDesign?.(d, null, 0); } catch (e) { console.error('file design', e); }
-    g?.emit?.('prefab', { kind: 'creature', name: d.name });
+    const R = ranchOf(this.game), id = this.beastId();
+    if (!R || id === null) { uiSfx('error', 0.5); return; }
+    const errs: string[] = [];
+    for (const p of this.removedParts()) { const e = R.operate(id, p, 'remove'); if (e) errs.push(e); }
+    for (const p of this.newParts()) { const e = R.operate(id, p, 'install'); if (e) errs.push(e); }
+    if (errs.length && errs.length >= this.newParts().length + this.removedParts().length) { uiSfx('error', 0.5); this.stat.set(errs[0], 'warn'); return; }
     this.sq.kick(10); this.yaw.kick(18); shake(this.bench.el, 4, 300); uiSfx('confirm', 0.8); uiSfx('bong', 0.5);
     const r = this.cv.getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height * 0.5, { n: 40, ramp: P.glowTeal, kind: 'spark', layer: 'ui', speed: 300 });
-    floatUp(r.left + r.width / 2, r.top + r.height * 0.3, 'FILED: ' + clean(d.name).toUpperCase(), { color: '#b8f0a0', size: 32 });
-    this.start = cloneD(this.d); this.bases.unshift(cloneD(d)); this.bi = 0; this.paintStatus();
+    floatUp(r.left + r.width / 2, r.top + r.height * 0.3, 'BOOKED: ' + clean(this.d.name).toUpperCase(), { color: '#b8f0a0', size: 32 });
+    this.game?.emit?.('beast-booked', { id, parts: this.newParts() });
+    this.start = cloneD(this.d); this.bases[this.bi] = cloneD(this.d); this.paintStatus();
   }
 
   // ---------------------------------------------------------------- frame
@@ -684,8 +707,8 @@ export function partIcon(id: string, size = 40): Promise<HTMLCanvasElement> {
 
 interface DockCtx { x: number; y: number; close(after?: () => void): Promise<void> }
 interface DockLike { register(id: string, open: (ctx: DockCtx) => void | Promise<void>, o?: { transition?: string }): void }
-/** V9: the dock's LAB slot opens this bench (the SHIP slot went with the ship, to MERIDIAN). Registers as soon as
- *  the HUD has made the dock; locked until research grants dock:lab. */
+/** V9: the dock's LAB slot opens the Splice Rig (ui/lab7/rig.ts; its FITTING BENCH key opens this bench). Registers
+ *  as soon as the HUD has made the dock; locked until the PATH grants dock:lab. */
 export function installLabSlot(game: any) {
   const G = game as { dock?: DockLike; update$: ((dt: number) => void)[]; unlocks?: { has(f: string): boolean } };
   let hooked: DockLike | null = null;
@@ -695,7 +718,8 @@ export function installLabSlot(game: any) {
     hooked = d;
     d.register('lab', async (ctx) => {
       if (!(G.unlocks?.has('dock:lab') ?? true)) { uiSfx('error', 0.5); return; }
-      await openLabFit(game, { close: (after) => ctx.close(after) });
+      const { openRig } = await import('./rig');
+      await openRig(game, { close: (after) => ctx.close(after) });
     }, { transition: 'dissolve' });
   };
   G.update$.push(hook);

@@ -1,0 +1,221 @@
+// ?test=beasts&game: the bio loop in the real game (game.ts, story off), under the game's own sun, sky and grade.
+//   &scene=arch      the ten archetypes beside the pod at the RTS camera's working distance (&close: a close-up)
+//   &scene=ranch     the ranch yard: a Pen, a Breeding Pen and a lab room, furnished, with tame beasts living in them;
+//                    then __bq.rig() the Splice Rig (a Mossback x Gapejaw pairing, two vials loaded, the odds),
+//                    __bq.card(stress) the selected beast's card, __bq.foul() a Dungbull's episode in the work room
+//                    (its machines at -50%), __bq.implant() a Fourhand on the Implant Table (sparks), __bq.grid() the
+//                    BEASTS screen's work grid, __bq.capture() a baited Cage Trap and the drone's lead,
+//                    __bq.eval20() 20 pairings bred through the ranch (crossover, not clones)
+// window.__bq drives the checks and the screenshots from {eval} steps (see the bottom of this file).
+import type { Engine } from '../app/engine';
+import type { Input } from '../app/input';
+import type { Game } from '../game/game';
+import { TITAN_BUILD } from '../life/titans';
+import { ARCHETYPES, archetypeGenome } from './archetypes';
+import { designOf } from './pheno';
+import { fitOf } from './implants';
+import { roomsOf } from '../rooms/system';
+import { outline, segments } from '../rooms/grid';
+import type { Room } from '../rooms/rooms';
+import { ranchOf, type Rt } from './ranch';
+import { ARCHETYPE } from './archetypes';
+import { wildGenome, SLOTS, type Genome } from './genome';
+import { conceive, deliver, type Beast } from './beast';
+import { Rand } from '../core/rand';
+import { FODDER } from './furniture';
+import type { ItemId } from '../factory/items';
+
+export async function runGame(engine: Engine, input: Input, P: URLSearchParams) {
+  const seed = Number(P.get('seed') ?? 11), biome = (P.get('biome') ?? 'meadow') as import('../world/region').BiomeKey;
+  TITAN_BUILD.mode = 'sync';
+  const { Game } = await import('../game/game');
+  try { localStorage.removeItem(`oddworld.colony.${seed}`); } catch { /* storage off */ }
+  const g = new Game(engine, input, { seed, biome, story: false });
+  engine.setScreen(g);
+  g.cam.edgePan = false;
+  const pod = g.colony!.pod;
+  const scene = P.get('scene') ?? 'arch';
+  const Q = {
+    g,
+    look: (x: number, z: number, d = 22, yawDeg?: number) => { g.cam.lookAt(x, z, true); g.cam.dist = g.cam.distGoal = d; if (yawDeg !== undefined) g.cam.yaw = g.cam.yawGoal = (yawDeg * Math.PI) / 180; return [x, z]; },
+    arch: [] as { id: string; x: number; z: number }[],
+    /** screenshot hygiene: no subtitles or talk card, no float slips */
+    clean: () => {
+      if (!document.getElementById('bq-css')) { const st = document.createElement('style'); st.id = 'bq-css'; st.textContent = '.sub7{display:none!important}'; document.head.append(st); }
+      return true;
+    },
+    /** the family tree on its RANCH LINEAGES page */
+    tree: async () => {
+      const { TreeScreen } = await import('../ui/tree');
+      engine.push(new TreeScreen(g.run.reg, { close: () => engine.pop(), time: g.world.time, ranch: true }));
+      return true;
+    },
+    /** clear the plants off a yard (a pen's trampled ground) */
+    yard: (x0: number, z0: number, x1: number, z1: number) => {
+      const F = g.world.flora, cut: number[] = [];
+      F.near((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 1, (i) => { if (F.x[i] >= x0 && F.x[i] <= x1 && F.z[i] >= z0 && F.z[i] <= z1) cut.push(i); });
+      for (const i of cut) F.remove(i);
+      return cut.length;
+    },
+  };
+  (window as unknown as { __bq: typeof Q }).__bq = Q;
+  if (scene === 'arch') {
+    // a row of the ten in front of the pod, facing the camera's left so the flank shows
+    const [ax, az] = findYard(g, 22, 13);
+    Q.yard(ax - 2, az - 3, ax + 22, az + 11);
+    ARCHETYPES.forEach((a, i) => {
+      const gen = archetypeGenome(a, 3);
+      const d = designOf(gen, { fit: fitOf(a.implants.map((id) => ({ id, wear: 0 }))) });
+      const sp = g.run.reg.add(d, 'veyr', null, 'beast', g.world.time);
+      const x = ax + 1.5 + (i % 5) * 4.4, z = az + 2 + Math.floor(i / 5) * 5.5;
+      const c = g.world.spawn(sp, 'veyr', x, z, false);
+      if (!c) return;
+      c.yaw = -0.9; c.order = { kind: 'hold', x: c.x, z: c.z }; (c as unknown as { __job?: number }).__job = 1;
+      Q.arch.push({ id: a.id, x: c.x, z: c.z });
+    });
+    const cx = ax + 10.3, cz = az + 4.75;
+    console.log(`BQ arch: ${Q.arch.length}/10 at ${ax},${az}: ${Q.arch.map((a) => a.id).join(',')}`);
+    if (P.has('close')) Q.look(Number(P.get('fx') ?? ax), Number(P.get('fz') ?? az), Number(P.get('dist') ?? 9), Number(P.get('yaw') ?? 200));
+    else Q.look(cx, cz, Number(P.get('dist') ?? 26), Number(P.get('yaw') ?? 200));
+  }
+  if (scene === 'ranch') Object.assign(window as unknown as Record<string, unknown>, { __bq: Object.assign(Q, ranchScene(g)) });
+}
+
+/** a room finished on the spot (its shell delivered and laid), a door on its south wall */
+function room(g: Game, x: number, z: number, w: number, d: number, floor: string | null = null): Room | null {
+  const sys = roomsOf(g); if (!sys) return null;
+  const o = outline({ x, z, w, d }), seg = segments(o).find((q) => q.nz === 1 && !q.corner0 && !q.corner1) ?? segments(o)[0];
+  const r = sys.place(o, 'plank', { floor: floor as never, openings: [{ kind: 'door', seg: seg.key }] as never });
+  if (!r) { console.warn('BQ room refused', x, z, sys.siteWhy(o)); return null; }
+  for (const [id, n] of Object.entries(r.shell.need)) r.shell.deliver(id, Math.ceil(n));
+  r.shell.laid = r.shell.plan.work;
+  return r;
+}
+function ranchScene(g: Game) {
+  const R = ranchOf(g)!, f = g.factory, sys = roomsOf(g)!;
+  const [ax, az] = findYard(g, 30, 16, [[0, 0, 9, 7], [10, 0, 9, 7], [20, 0, 10, 8]]);
+  const yard = (x0: number, z0: number, x1: number, z1: number) => { const F = g.world.flora, cut: number[] = []; F.near((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 1, (i) => { if (F.x[i] >= x0 && F.x[i] <= x1 && F.z[i] >= z0 && F.z[i] <= z1) cut.push(i); }); for (const i of cut) F.remove(i); };
+  yard(ax - 3, az - 3, ax + 33, az + 19);
+  const put = (kind: string, x: number, z: number, r = 0) => { const b = f.place(kind as never, Math.round(x), Math.round(z), r, true); if (!b) console.warn('BQ place refused', kind, x, z, f.why(kind as never, Math.round(x), Math.round(z), r, true)); else { b.rise = 1; } return b; };
+  // the Pen (west), the Breeding Pen (middle), the work room (east)
+  const pen = room(g, ax, az, 9, 7), bpen = room(g, ax + 10, az, 9, 7), lab = room(g, ax + 20, az, 10, 8, 'concrete');
+  const troughs = [put('trough', ax + 1, az + 1), put('trough', ax + 11, az + 1)];
+  put('straw_bed', ax + 6, az + 1); put('straw_bed', ax + 6, az + 3); put('straw_bed', ax + 6, az + 5);
+  put('nest', ax + 16, az + 1); put('straw_bed', ax + 11, az + 5); put('straw_bed', ax + 14, az + 5);
+  const table = put('implant_table', ax + 21, az + 1), rig = put('splice_rig', ax + 25, az + 1), samp = put('sampler', ax + 28, az + 1), seq = put('sequencer', ax + 27, az + 4);
+  const smelter = put('smelter', ax + 21, az + 5), cons = put('constructor', ax + 24, az + 5);
+  const trap = put('cage_trap', ax + 4, az + 11);
+  for (const t of troughs) t?.inBuf.set(FODDER() as ItemId, 24);
+  sys.set.tick();
+  const homes = { pen: pen?.id ?? null, bpen: bpen?.id ?? null, lab: lab?.id ?? null };
+  const add = (gen: Genome, home: Room | null, o: { implants?: string[]; stress?: number } = {}) => {
+    const [x, z] = home ? R.spotIn(home) : [ax + 5, az + 10];
+    const rt = R.addBeast(gen, x, z, { home: home?.id ?? null, implants: o.implants, stress: o.stress });
+    return rt;
+  };
+  const arch = (id: string, home: Room | null, o: { stress?: number } = {}) => { const a = ARCHETYPE[id]; return add(archetypeGenome(a, 3 + id.length), home, { implants: a.implants, stress: o.stress }); };
+  const mother = add(wildGenome('mossback', 41), bpen), father = add(wildGenome('gapejaw', 77), bpen);
+  const dung = arch('dungbull', lab), four = arch('fourhand', pen), bul = arch('bulwark', pen), puff = arch('puffram', pen), stride = arch('longstride', pen);
+  console.log(`BQ ranch: rooms ${[pen, bpen, lab].map((r) => r ? r.type ?? r.label() : 'x').join(',')} beasts ${R.all().length} at ${ax},${az}`);
+  const look = (x: number, z: number, d: number, yaw = 200) => { g.cam.lookAt(x, z, true); g.cam.dist = g.cam.distGoal = d; g.cam.yaw = g.cam.yawGoal = (yaw * Math.PI) / 180; };
+  look(ax + 15, az + 5, 30);
+  const sel = (rt: Rt | null) => { if (!rt?.c) return; for (const c of g.sel) c.selected = false; rt.c.selected = true; g.sel = [rt.c]; };
+  return {
+    R, rooms: homes, at: [ax, az], look, table, rig, samp, seq, smelter, cons, trap,
+    beasts: { mother, father, dung, four, bul, puff, stride },
+    /** the Splice Rig: Mossback x Gapejaw with a torso and an extra-rump vial loaded */
+    rig2: async () => {
+      R.bank.vials.push({ slot: 'torso', sp: 'gapejaw' }, { slot: 'extra', sp: 'mossback', v: 'rump', n: 1 }, { slot: 'back', sp: 'lancehorn' });
+      R.bank.samples.push(R.sampleOf(father!.b), { sp: 'scaleback', name: 'Scaleback', from: null });
+      const { openRig } = await import('../ui/lab7/rig');
+      const rg = await openRig(g, { mother: mother!.b.id, father: father!.b.id });
+      rg?.load(R.bank.vials[0]); rg?.load(R.bank.vials[1]);
+      return !!rg;
+    },
+    /** the selected beast's card (the rogue meter at `v`) */
+    card: (v = 72, who: 'bul' | 'four' | 'dung' = 'bul') => { const rt = { bul, four, dung }[who]; if (!rt) return false; rt.b.stress.v = v; sel(rt); look(rt.c!.x, rt.c!.z, 14, 215); return true; },
+    /** the Dungbull's episode in the work room: the room fouled, its machines at -50% */
+    foul: () => { if (!dung) return false; dung.b.stress.v = 100; dung.b.stress.phase = 'rogue'; dung.b.stress.until = R.now + 60; R.rogue.start(dung, 60); look(ax + 24.5, az + 4, 17, 205); return R.rogue.isFouled(lab?.id ?? -1); },
+    /** the Fourhand booked onto the Implant Table (a neural tab from the stores) and walked there */
+    implant: () => {
+      if (!four?.c || !table) return 'no table';
+      f.put('neural_tab' as ItemId, 2);
+      const why = R.operate(four.b.id, 'neural_tab', 'install'); if (why) return why;
+      four.c.x = table.x + 0.2; four.c.z = table.z + 0.2;
+      look(table.x, table.z, 9, 210);
+      return 'booked';
+    },
+    /** the BEASTS screen, the work grid (prio: the 1-4 toggle on) */
+    grid: async (prio = false) => {
+      for (const id of ['burrowsnout', 'loomback', 'tankfrog', 'gravelmaw', 'snapjack']) arch(id, pen);
+      const { openBeasts } = await import('../ui/lab7/beasts');
+      const s = openBeasts(g);
+      if (prio && s) (s as unknown as { prioMode: boolean }).prioMode = true;
+      s?.paint();
+      return !!s;
+    },
+    /** a baited trap with a Woolpuff walking up to it (and the drone's lead once it is shut) */
+    capture: () => {
+      if (!trap) return 'no trap';
+      trap.inBuf.set(FODDER() as ItemId, 2);
+      const d = (Object.values(g.run.reg.list) as { design: { beast?: string } }[]).find((s) => s.design?.beast === 'woolpuff');
+      const sp = d ?? g.run.reg.add(designOf(wildGenome('woolpuff', 5)), 'wild', null, 'grazer' as never, g.world.time);
+      const c = g.world.spawn(sp as never, 'wild', trap.x + 6, trap.z + 3, false);
+      look(trap.x + 3, trap.z, 16, 200);
+      return c ? 'lured' : 'no spawn';
+    },
+    /** 20 pairings through the ranch's own breed (conceive, deliver): each child's alleles come one from each parent,
+     *  and no child is a copy of either parent */
+    eval20: () => {
+      const sp = ['stiltwool', 'woolpuff', 'mossback', 'scaleback', 'gapejaw', 'knuckler', 'lancehorn', 'spiracle'];
+      const r = new Rand(20), rows: string[] = []; let crossover = 0, clones = 0, fromBoth = 0;
+      for (let i = 0; i < 20; i++) {
+        const a = R.addBeast(wildGenome(r.pick(sp), 100 + i), ax + 12, az + 12)!.b, b = R.addBeast(wildGenome(r.pick(sp), 300 + i), ax + 13, az + 12)!.b;
+        const p = conceive(a, b, R.now, r, {}); p.due = R.now;
+        const kids: Beast[] = deliver(a, b, R.now, () => R.nextId++);
+        for (const k of kids) {
+          const same = (x: Genome) => SLOTS.every((s) => JSON.stringify(x.slots[s]) === JSON.stringify(k.genome.slots[s]));
+          const ok = SLOTS.every((s) => { const [k0, k1] = k.genome.slots[s]; const inA = (al: unknown) => a.genome.slots[s].some((x) => x.sp === (al as { sp: string }).sp), inB = (al: unknown) => b.genome.slots[s].some((x) => x.sp === (al as { sp: string }).sp); return (inA(k0) && inB(k1)) || (inA(k1) && inB(k0)); });
+          if (ok) fromBoth++;
+          if (same(a.genome) || same(b.genome)) clones++; else crossover++;
+          rows.push(`${String(i + 1).padStart(2)} ${a.lineageName} x ${b.lineageName} -> ${k.lineageName}${ok ? '' : ' (mutation)'}`);
+        }
+        for (const x of [a, b]) { const rt = R.rtOf(x); if (rt?.c) g.world.remove(rt.c); R.rt.delete(x.id); x.dead = { cause: 'age', at: R.now }; }
+      }
+      const out = { pairs: 20, children: crossover + clones, crossover, clones, oneAlleleFromEach: fromBoth };
+      console.log('BQ eval20', JSON.stringify(out)); for (const l of rows) console.log('BQ ' + l);
+      const box = document.createElement('div'); box.className = 'k7-t16';
+      Object.assign(box.style, { position: 'fixed', left: '16px', top: '16px', zIndex: '90', background: 'rgba(10,12,10,.9)', padding: '10px 14px', border: '2px solid #ffc560', whiteSpace: 'pre', lineHeight: '19px' });
+      box.textContent = `EVAL: 20 PAIRS BRED IN THE RANCH\n${out.children} children · ${out.crossover} crossovers · ${out.clones} clones · ${out.oneAlleleFromEach} with one allele per slot from each parent\n\n${rows.join('\n')}`;
+      document.body.append(box);
+      return out;
+    },
+  };
+}
+
+/** a dry, level, open rectangle of ground near the pod (the rooms system's site rules, trees allowed: they are
+ *  cleared), searched outward in rings; its low corner */
+export function findYard(g: Game, w: number, d: number, rects: [number, number, number, number][] = [[0, 0, 6, 6], [w - 6, 0, 6, 6], [0, d - 6, 6, 6], [w - 6, d - 6, 6, 6]]): [number, number] {
+  const pod = g.colony!.pod, R = g.region;
+  const ok = (x0: number, z0: number) => {
+    if (x0 < 4 || z0 < 4 || x0 + w > R.N - 4 || z0 + d > R.N - 4) return false;
+    let lo = 1e9, hi = -1e9;
+    for (let z = z0; z <= z0 + d; z += 1) for (let x = x0; x <= x0 + w; x += 1) {
+      if (R.isWater(x, z) || R.isSolid(x, z)) return false;
+      const h = R.heightAt(x, z); lo = Math.min(lo, h); hi = Math.max(hi, h);
+    }
+    if (hi - lo > 1.6) return false;
+    // keep clear of the pod, the wreck and Teo's camp (the rooms system's own reasons, the trees aside)
+    const sys = roomsOf(g);
+    if (sys) for (const [ox, oz, rw, rd] of rects) {
+      const why = sys.siteReasons(outline({ x: x0 + ox, z: z0 + oz, w: rw, d: rd })).filter((r) => !/tree|plant|room/i.test(r));
+      if (why.length) return false;
+    }
+    return true;
+  };
+  for (let r = 8; r < 180; r += 2) for (let k = 0, n = Math.max(24, Math.round(r * 0.8)); k < n; k++) {
+    const a = (k / n) * Math.PI * 2, x0 = Math.round(pod.x + Math.cos(a) * r - w / 2), z0 = Math.round(pod.z + Math.sin(a) * r - d / 2);
+    if (ok(x0, z0)) return [x0, z0];
+  }
+  return [Math.round(pod.x + 8), Math.round(pod.z + 6)];
+}

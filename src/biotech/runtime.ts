@@ -371,10 +371,10 @@ export class Biotech {
     const sx = p.x + (dx / d) * (rad + c.radius + 0.4), sz = p.z + (dz / d) * (rad + c.radius + 0.4);
     if (w.state !== 'work') { if (!this.goTo(w, sx, sz, 0.9 + c.radius)) { w.note = 'TO THE MOUND'; return; } w.state = 'work'; }
     // it cements soil from the hold if there is any, else scrapes its own at half speed
-    const run = this.run, haveSoil = run.res.soil >= 1;
+    const fac = this.factory, haveSoil = (fac?.count?.('soil') ?? 0) >= 1;
     const vol = (fn.rate / 60) * dt * this.mul(w) * (haveSoil ? 1 : 0.5);
     w.shapeAcc += vol; w.acc += vol;
-    if (haveSoil && w.acc >= 0.4) { run.res.soil = Math.max(0, run.res.soil - 1); w.acc -= 0.4; }
+    if (haveSoil && w.acc >= 0.4) { fac.take('soil', 1); w.acc -= 0.4; }
     w.note = `RAISING · ${Math.round(clamp((R.heightAt(p.x, p.z) - w.base) / (w.goal - w.base), 0, 1) * 100)}%${haveSoil ? '' : ' · SCRAPING SOIL'}`;
     this.stroke(w, p.x, p.z, 0.9, dt, () => {
       const y = this.y(p.x, p.z);
@@ -700,7 +700,7 @@ export class Biotech {
     const F = g.factions; if (F) { for (const u of F.units ?? []) out.push(u); for (const u of F.stubs ?? []) if (!out.includes(u)) out.push(u); }
     return out;
   }
-  /** the nearest hostile thing to a point: wild predators on the hunt, rival broods, faction units */
+  /** the nearest hostile thing to a point: wild predators on the hunt, rival packs, faction units */
   hostileNear(x: number, z: number, r: number): Hostile | null {
     let best: Hostile | null = null, bd = r * r;
     this.w.near(x, z, r, (o) => { if (o.dead || o.faction === 'veyr') return; if (o.faction === 'wild' && o.mind !== 'hunt' && o.mind !== 'attack') return; const d = (o.x - x) ** 2 + (o.z - z) ** 2; if (d < bd) { bd = d; best = o as unknown as Hostile; } });
@@ -816,13 +816,13 @@ export class Biotech {
       else if (f?.take?.('protein', 1)) this.food += 1.6;
       else if ((this.store.fruit ?? 0) >= 1) { this.store.fruit--; this.food += 1; }
       else if ((this.store.protein ?? 0) >= 1) { this.store.protein--; this.food += 1.6; }
-      else if (this.run.res.carbon >= 2) { this.run.res.carbon -= 2; this.food += 0.8; }
+      else if (f?.take?.('carbon', 2)) this.food += 0.8;
       else break;
     }
     const got = Math.min(n, this.food); this.food -= got; return got;
   }
   private takeWater(n: number): number {
-    for (let k = 0; k < 6 && this.water < n; k++) { if (this.run.res.water >= 1) { this.run.res.water -= 1; this.water += 1; } else break; }
+    for (let k = 0; k < 6 && this.water < n; k++) { if (this.factory?.take?.('water', 1)) this.water += 1; else break; }
     const got = Math.min(n, this.water); this.water -= got; return got;
   }
   private nearWater(x: number, z: number) { const R = this.w.region; for (let k = 0; k < 8; k++) { const a = k * 0.785; if (R.isWater(x + Math.cos(a) * 5, z + Math.sin(a) * 5)) return true; } return false; }

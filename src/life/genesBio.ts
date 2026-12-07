@@ -290,7 +290,7 @@ export const BIO_GENES: BioGeneDef[] = [
     fx: { attack: -1, stealth: -0.05 },
     fn: F('docile', 'control', 0.25, '%', 'OBEYS', 'none', 0),
     anat: { at: 'head', part: 'Softer, rounder face, drooping ears, a white blaze on the forehead (domestication marks).' },
-    src: { marker: ['brood_care', 'molars'], note: 'Herd animals that care for their young.' },
+    src: { marker: ['nest_care', 'molars'], note: 'Herd animals that care for their young.' },
   }),
   B({
     id: 'gene_lock', name: 'Gene-Lock', cat: 'meta', lineage: 'annelid', tier: 3, part: 'genelock',
@@ -305,7 +305,7 @@ export const BIO_GENES: BioGeneDef[] = [
     desc: 'The worker caste: it cannot breed at all and spends what it would have spent on young on the work. Grown in vats only.',
     fx: { upkeep: -0.01 },
     fn: F('sterile', 'control', 0.2, '%', 'STERILE', 'none', 0),
-    anat: { at: 'belly', part: 'A small, unpigmented abdomen; no brood pouch or display colours.' },
+    anat: { at: 'belly', part: 'A small, unpigmented abdomen; no belly pouch or display colours.' },
     src: { marker: ['antennae'], note: 'Social insects with worker castes.' },
   }),
   B({

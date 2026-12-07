@@ -1,7 +1,8 @@
 // Land and water works: structures that engineer the ecosystem around the base. A sluice gate in a dam line holds
 // water back and floods the hollow behind it (or lets it run and irrigates downstream), sprinklers water the ground,
-// the spreader fertilises it, the sprayer poisons it, the seed planter sows saved plant prefabs on a grid, troughs
-// bait herds in, capture pens shut wild creatures in and break them to the harness, breeding pens breed them.
+// the spreader fertilises it, the sprayer poisons it, the seed planter sows saved plant prefabs on a grid. Troughs only
+// hold fodder (the beasts of the room eat from them: beasts/ranch.ts); the old capture pen and clone breeder are gone
+// (V9: a Cage Trap catches, a Breeding Pen room breeds by crossover; the kinds stay inert for old saves).
 // Each calls the ecosystem simulation (game.eco: irrigate, attract, repel, fertilise...) when it exists, and
 // falls back to the region's own fertility and moisture fields when it does not.
 import * as THREE from 'three';
@@ -26,11 +27,12 @@ export interface EcoAPI {
   moisture?(x: number, z: number): number;
 }
 type Eco = EcoAPI | undefined;
-interface EcoState { t?: number; shut?: number; captive?: Creature | null; capT?: number; flood?: number[]; level?: number; mesh?: THREE.Mesh | null; old?: Float32Array; grid?: number; prefab?: string; breedT?: number; dungT?: number }
+interface EcoState { t?: number; captive?: Creature | null; flood?: number[]; level?: number; mesh?: THREE.Mesh | null; old?: Float32Array; grid?: number; prefab?: string }
 const S = (b: FBuilding) => b as unknown as EcoState & FBuilding;
 const take = (b: FBuilding, ids: ItemId[], n = 1): ItemId | null => { for (const id of ids) { const h = b.inBuf.get(id) ?? 0; if (h >= n) { b.inBuf.set(id, h - n); return id; } } return null; };
 const has = (b: FBuilding, ids: ItemId[]) => ids.some((id) => (b.inBuf.get(id) ?? 0) >= 1);
-const FOOD: ItemId[] = ['fruit', 'protein', 'carbon'];
+/** what a trough holds: the Feed Mixer's fodder (the old feed until the catalogue has it) */
+const FODDER = (ITEMS['fodder' as ItemId] ? 'fodder' : 'feed') as ItemId;
 
 export function ecoOf(f: Factory): Eco { return (f.g as unknown as { eco?: EcoAPI }).eco ?? (f.g.world as unknown as { eco?: EcoAPI }).eco; }
 /** which items an eco structure takes */
@@ -39,7 +41,8 @@ export function ecoWants(b: FBuilding, id: ItemId): boolean {
     case 'sprinkler': return id === 'water';
     case 'spreader': return id === 'dung' || id === 'carbon';
     case 'sprayer': return id === 'herbicide';
-    case 'trough': case 'pen': case 'breeder': return (ITEMS[id]?.food ?? 0) > 0;
+    case 'trough': return id === FODDER;
+    case 'pen': case 'breeder': return false;
     default: return false;
   }
 }
@@ -94,16 +97,8 @@ export function ecoStep(f: Factory, b: FBuilding, dt: number) {
       return;
     }
     case 'planter': return planter(f, b);
-    case 'trough': {
-      if (!has(b, FOOD)) { b.status = 'starved'; return; }
-      b.status = 'working'; b.running = true;
-      if (s.t < 3) return;
-      s.t = 0; if (Math.random() < 0.3) take(b, FOOD);
-      lure(f, b, rad);
-      return;
-    }
-    case 'pen': return pen(f, b, dt);
-    case 'breeder': return breeder(f, b, dt);
+    case 'trough': { const n = b.inBuf.get(FODDER) ?? 0; b.status = n >= 1 ? 'idle' : 'starved'; b.running = false; b.note = n >= 1 ? `${Math.floor(n)} FODDER` : 'NEEDS FODDER'; return; }
+    case 'pen': case 'breeder': b.status = 'offline'; b.note = 'RETIRED: BUILD A CAGE TRAP / A BREEDING PEN ROOM'; return;
     default: b.status = 'idle';
   }
 }
@@ -207,58 +202,3 @@ function planter(f: Factory, b: FBuilding) {
   b.status = 'starved'; b.note = why; b.running = false;
 }
 
-// ------------------------------------------------------------------ capture and breeding pens
-function pen(f: Factory, b: FBuilding, dt: number) {
-  const s = S(b), w = f.g.world, h = f.hive;
-  const c = s.captive;
-  if (c && (c.dead || c.faction === 'veyr')) { s.captive = null; s.shut = 0; }
-  if (s.captive) {
-    const cc = s.captive;
-    // keep it inside; it paces and butts the gate
-    const dx = cc.x - b.x, dz = cc.z - b.z, d = Math.hypot(dx, dz);
-    if (d > 1.1) { cc.x = b.x + (dx / d) * 1.1; cc.z = b.z + (dz / d) * 1.1; }
-    cc.order = { kind: 'hold', x: b.x, z: b.z }; cc.fleeT = 0;
-    s.capT = (s.capT ?? 0) + dt;
-    b.status = 'working';
-    if (s.capT > 8) {
-      const why = h.whyConvert(cc);
-      if (!why) { cc.order = null; h.convert(cc); f.workers.enlist(cc); toast(`The pen breaks a <b>${cc.sp.name}</b> to the harness: a new worker`, 'good', 3000); s.captive = null; s.shut = 0; }
-      else { b.note = why.toUpperCase(); if (Math.random() < dt * 0.3 && h.allyCount() < h.allyCap() && !f.g.run.skills.has('convert')) b.note = 'NEEDS NEURAL GRAFT'; }
-    }
-    return;
-  }
-  s.shut = 0;
-  if (has(b, FOOD)) { if ((s.t ?? 0) > 4) { s.t = 0; lure(f, b, 16); if (Math.random() < 0.25) take(b, FOOD); } b.status = 'idle'; }
-  else b.status = 'starved';
-  // anything wild and small enough that walks in is shut in
-  w.near(b.x, b.z, b.def.radius ?? 1.6, (cr) => {
-    if (s.captive || cr.dead || cr.faction !== 'wild' || cr.radius > 1.3 || cr.boss) return;
-    s.captive = cr; s.capT = 0; s.shut = 1; cr.order = { kind: 'hold', x: b.x, z: b.z }; cr.target = 0; cr.mind = 'idle';
-    f.g.fx.burst(b.x, b.y + 1.2, b.z + b.fd / 2, 12, RAMPS.ochre[4], { speed: 1.5, up: 1.5, size: 2.5, life: 0.5, grav: 6 });
-    sfx('hit', 0.8, f.g.audible(b.x, b.z) * 0.7); sfx('call', cr.size, 0.5);
-  });
-}
-function breeder(f: Factory, b: FBuilding, dt: number) {
-  const s = S(b), w = f.g.world, h = f.hive;
-  // its creatures: allies inside the fence
-  const inside: Creature[] = [];
-  w.near(b.x, b.z, b.def.radius ?? 2.2, (c) => { if (!c.dead && c.faction === 'veyr') inside.push(c); });
-  // dung from everyone, milk (protein) from a pair, a calf now and then when fed
-  s.dungT = (s.dungT ?? 0) + dt * inside.length;
-  if (s.dungT > 20) { s.dungT = 0; if ((b.outBuf.get('dung') ?? 0) < 30) b.outBuf.set('dung', (b.outBuf.get('dung') ?? 0) + 1); }
-  const bySp = new Map<number, Creature[]>();
-  for (const c of inside) { const l = bySp.get(c.sp.id) ?? []; l.push(c); bySp.set(c.sp.id, l); }
-  const pair = [...bySp.values()].find((l) => l.length >= 2 && l.filter((c) => c.mature).length >= 2);
-  if (!pair) { b.status = inside.length ? 'idle' : 'starved'; b.note = inside.length ? 'NEEDS A PAIR OF ONE KIND' : 'NO ANIMALS PENNED'; s.breedT = 0; return; }
-  b.status = 'working'; b.note = '';
-  s.breedT = (s.breedT ?? 0) + dt;
-  if (Math.floor(s.breedT / 30) !== Math.floor((s.breedT - dt) / 30) && (b.outBuf.get('protein') ?? 0) < 30) b.outBuf.set('protein', (b.outBuf.get('protein') ?? 0) + 1);
-  if (s.breedT < 60) return;
-  if (h.allyCount() >= h.allyCap()) { b.note = 'NO ROOM FOR MORE (BUILD WORKER PENS)'; return; }
-  let fed = 0; for (const id of FOOD) fed += b.inBuf.get(id) ?? 0;
-  if (fed < 4) { b.status = 'starved'; b.note = 'FEED IT (4 FOOD A LITTER)'; return; }
-  for (let k = 0; k < 4; k++) take(b, FOOD);
-  s.breedT = 0;
-  const kid = w.spawn(pair[0].sp, 'veyr', b.x + (Math.random() - 0.5), b.z + (Math.random() - 0.5), true);
-  if (kid) { h.adopt(kid); f.g.fx.burst(kid.x, kid.y + 0.4, kid.z, 14, RAMPS.glowTeal[3], { glow: true, speed: 1, up: 1.6, size: 2.2, life: 0.8 }); sfx('birth', 1, 0.6); toast(`A <b>${pair[0].sp.name}</b> is born in the breeding pen`, 'good', 2400); }
-}

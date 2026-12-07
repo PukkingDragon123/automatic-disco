@@ -5,6 +5,7 @@
 //                      the beast's own (two butts side by side, each with its tail stub and stapled scar)
 //   &arch              the ten archetypes of V9 2.3, each built from its genome
 //   &cross=a,b&vial=sp:slot&seed=n   another cross (species ids; the vial's donor species and slot)
+//   &game              the bio loop in the real game (beasts/qa.game.ts: archetypes, Splice Rig, cards, rogue, implants)
 //   &yaw &pitch &dist  the camera (degrees, metres); &kyaw the offspring's heading (degrees); &tests=0 skips the checks
 // window.__beasts: { tests, forecast, kids, setCam } for {eval} steps.
 import * as THREE from 'three';
@@ -28,6 +29,7 @@ import { runTests } from './tests';
 interface Pen { g: Genome; title: string; sub: string; x: number; z: number; yaw: number }
 
 export async function run(engine: Engine, input: Input, P: URLSearchParams) {
+  if (P.has('game')) { const { runGame } = await import('./qa.game'); return runGame(engine, input, P); }
   void input;
   const tests = P.get('tests') === '0' ? null : runTests();
   TITAN_BUILD.mode = 'sync'; // the full sculpt now, not a placeholder upgraded later

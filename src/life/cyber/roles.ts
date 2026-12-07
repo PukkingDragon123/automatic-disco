@@ -7,7 +7,10 @@ import { pheno, type Design } from '../design';
 import { GENE } from '../genes';
 import { BIO } from '../genesBio';
 import { CYBER, ROLES, ROLE_NAME, ROLE_SKILL, SKILLS, type Role, type Skill } from './catalog';
+import { NEEDS } from '../../beasts/needs';
 
+/** a worker's upkeep as the profile shows it. The live needs are the beasts' (beasts/needs.ts: food, rest, comfort,
+ *  load, one model for every beast); work and rest here are that model's clock, not a second one. */
 export interface WorkerNeeds {
   /** biomass (food units) per minute of work */
   food: number;
@@ -95,7 +98,7 @@ export function workerProfile(d: Design): WorkerProfile {
   const food = r1(cl(0.2 + st.upkeep * 1.5 + Math.sqrt(mass) * 0.03 + fit.length * 0.05, 0.1, 8));
   const strain = fit.length * 0.035;
   const needs: WorkerNeeds = {
-    food, work: Math.round(cl(22 + st.stamina * 6 + control * 6, 12, 50)), rest: Math.round(cl(8 - st.stamina * 0.8, 3, 10)),
+    food, work: NEEDS.workMin, rest: NEEDS.bedMin,
     maint: r1(wear), power: r1(power), morale: r1(cl(0.55 + control * 0.3 + (docile ? 0.1 : 0) - strain, 0.15, 0.95)),
   };
   return {

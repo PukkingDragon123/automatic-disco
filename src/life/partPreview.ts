@@ -1,7 +1,7 @@
 // Body regions and part previews. Every vertex of a sculpted creature is sorted into a body region (torso, back,
 // head, eyes, horns, mouth, feelers, legs, forelimbs, tail, wings) from the bone that carries it and the rig box
 // it sits on; the gene lab highlights regions under the cursor and the part icons are cut out of a creature along
-// the same lines (one leg, the head, the tail, a wing...). Genes that grow no visible part (organs, brood) get a
+// the same lines (one leg, the head, the tail, a wing...). Genes that grow no visible part (organs, nesting) get a
 // small modelled symbol instead: a heart, a coiled gut, an egg clutch.
 import * as THREE from 'three';
 import type { SpeciesModel } from './creatureMesh';
@@ -13,7 +13,7 @@ import { gbuf } from '../gfx/gbuf';
 import { makeRamp, mixHex } from '../limbo/gfx/pixel';
 import { hash01 } from '../core/rand';
 
-// region ids (kept in step with REG in ui/labRules.ts)
+// region ids (the old lab editor's regions)
 const TORSO = 1, BACK = 2, HEAD = 3, EYES = 4, CROWN = 5, JAW = 6, FEELERS = 7, LEGS = 8, ARMS = 9, TAIL = 10, WINGS = 11;
 
 /** the default region of every bone */
@@ -297,7 +297,7 @@ export function symbolFor(id: string): SymbolMesh {
       return { geo: merge(g), tex: organTex(id === 'spawn' ? 0x9ac8b0 : id === 'egg_capsule' ? 0xc8d8a0 : 0xe8d8a8, id === 'spawn' ? 'jelly' : 'shell', 3) };
     }
     case 'live_birth': { const s = sph(0.5); s.scale(1, 1.25, 1); const k = new THREE.TorusGeometry(0.22, 0.1, 6, 12, Math.PI * 1.5); return { geo: merge([s, at(k, 0, 0, 0.1)]), tex: organTex(0xd88a8a, 'flesh', 5) }; }
-    case 'brood_care': { const n = new THREE.TorusGeometry(0.5, 0.18, 6, 14); n.rotateX(Math.PI / 2); return { geo: merge([n, at(sph(0.17), 0, 0.05, 0), at(sph(0.17), 0.2, 0.05, 0.1), at(sph(0.17), -0.15, 0.05, 0.15)]), tex: organTex(0x8a6a3a, 'shell', 7) }; }
+    case 'nest_care': { const n = new THREE.TorusGeometry(0.5, 0.18, 6, 14); n.rotateX(Math.PI / 2); return { geo: merge([n, at(sph(0.17), 0, 0.05, 0), at(sph(0.17), 0.2, 0.05, 0.1), at(sph(0.17), -0.15, 0.05, 0.15)]), tex: organTex(0x8a6a3a, 'shell', 7) }; }
     case 'budding': return { geo: merge([at(ico(0.45, 2), 0, 0, 0), at(ico(0.3, 2), 0.55, 0.15, 0), at(ico(0.16, 1), 0.85, 0.3, 0)]), tex: organTex(0xb89ad0, 'jelly', 9) };
     case 'rapid_molt': { const s = sph(0.5); s.scale(1.2, 0.6, 1.6); return { geo: merge([s, at(sph(0.3), 0, 0.15, 0.7)]), tex: organTex(0xb89a5a, 'shell', 11) }; }
     case 'endotherm': case 'ectotherm': {
@@ -349,5 +349,5 @@ export function symbolMaterial(tex: THREE.Texture, U: RegU): THREE.MeshLambertMa
   return regionHighlight(m, U, 'sym');
 }
 /** genes whose part is not worth cutting out of a body (or has no visible part at all) */
-export const SYMBOLIC = new Set(['egg_clutch', 'spawn', 'egg_capsule', 'live_birth', 'brood_care', 'budding', 'rapid_molt', 'endotherm', 'ectotherm', 'fat_stores', 'ferment_gut', 'scav_gut', 'tracheal', 'chloro_skin', 'tentacles']);
+export const SYMBOLIC = new Set(['egg_clutch', 'spawn', 'egg_capsule', 'live_birth', 'nest_care', 'budding', 'rapid_molt', 'endotherm', 'ectotherm', 'fat_stores', 'ferment_gut', 'scav_gut', 'tracheal', 'chloro_skin', 'tentacles']);
 void _q;
