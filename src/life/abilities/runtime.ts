@@ -19,6 +19,7 @@ import { socketPos, centre, Sprays, Quills, makeTail, wriggle, jet, cloud, ring,
 import { play } from './sounds';
 import type { FaunaHost } from './host';
 import { daylight } from '../../game/daylight';
+import { setGlow } from '../courtship/display';
 
 interface Eff { s: Status; t: number; dur: number; by: number; next: number }
 interface Cloud { x: number; y: number; z: number; r: number; t: number; life: number; s: Status; dur: number; by: number }
@@ -486,7 +487,7 @@ export class Abilities {
         const p = 0.5 + 0.5 * Math.sin(s.t * 4.2);
         if (Math.random() < dt * 30) fx.burst(h.x, h.y, h.z, 2, s.col, { glow: true, speed: 0.15, up: 0.15, size: 2 + p * 2.2, life: 0.35, grav: -0.2 });
         c.fx.flashCol.value.setHex(s.col); c.fx.flash.value = Math.max(c.fx.flash.value, (0.1 + p * 0.2) * fade);
-        c.fx.glow.value = 1 + p * 1.5 * fade;
+        setGlow(c, (0.3 + p * 1.8) * fade);
         if (s.tick <= 0) {
           s.tick = 0.7;
           // small animals wander to the light; one that comes close is taken
@@ -497,7 +498,7 @@ export class Abilities {
             o.mind = 'wander'; o.goalX = c.x + Math.sin(c.yaw) * (c.radius + 0.6); o.goalZ = c.z + Math.cos(c.yaw) * (c.radius + 0.6); o.path = null;
           });
         }
-        if (s.t >= s.dur) c.fx.glow.value = 1;
+        if (s.t >= s.dur) setGlow(c, null);
       }
     }
     this.selfs = this.selfs.filter((s) => s.t < s.dur);

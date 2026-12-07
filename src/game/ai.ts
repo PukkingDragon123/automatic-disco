@@ -20,6 +20,15 @@ import { clamp } from '../core/rand';
 import { profileOf, activity, midday, morning, evening, type Profile } from '../eco/profile';
 
 const THINK = 0.35, THINK_FAR = 1.2;
+/** fauna hooks (src/fauna/system.ts sets them): weird abilities after each think, courtship displays in 'mate' */
+export const FAUNA: {
+  /** after a think: fire an ability for a threat, a hunt or the herd's defence (true when it did) */
+  think?(c: Creature, w: World): boolean;
+  /** a frame of the 'mate' state: the courtship display drives it (true while it does) */
+  court?(c: Creature, m: Creature, w: World, dt: number): boolean;
+  /** keepGoing for 'mate' while a display runs (undefined: the default) */
+  courting?(c: Creature): boolean | undefined;
+} = {};
 const TAU = Math.PI * 2;
 
 // ================================================================================================ small helpers
@@ -546,7 +555,7 @@ function keepGoing(c: Creature, w: World, P: Profile, awake: number): boolean {
       return true;
     }
     case 'rest': return c.actT < (c.stam < 0.3 ? 9 : P.shade && midday(w.day) ? 50 : 14) && c.energy > 0.2 && c.thirst < 0.75;
-    case 'mate': return c.actT < 6.5 && !!w.get(c.mate) && !w.get(c.mate)!.dead;
+    case 'mate': { const k = FAUNA.courting?.(c); if (k !== undefined) return k && !!w.get(c.mate) && !w.get(c.mate)!.dead; return c.actT < 6.5 && !!w.get(c.mate) && !w.get(c.mate)!.dead; }
     case 'display': return c.actT < 3.2;
     case 'carry': return !!c.carry && c.actT < 14;
     case 'stalk': case 'ambush': return c.actT < (c.mind === 'ambush' ? 45 : 26) && !!w.get(c.target) && !w.get(c.target)!.dead || (c.mind === 'ambush' && c.actT < 45 && c.energy > 0.15);
@@ -934,7 +943,7 @@ export function act(c: Creature, w: World, dt: number) {
     if (c.perch < 0.02 && !hang) c.perch = 0;
     if (c.perch > 0 || was > 0) c.air = c.perch;
   }
-  if (c.thinkT >= (c.far ? THINK_FAR : THINK)) think(c, w);
+  if (c.thinkT >= (c.far ? THINK_FAR : THINK)) { think(c, w); if (FAUNA.think && !c.far) FAUNA.think(c, w); }
   if (c.stunT > 0) { c.stunT -= dt; c.vx *= 0.8; c.vz *= 0.8; return; }
   if (c.mind === 'held') { c.vx *= 0.6; c.vz *= 0.6; return; }
   if (c.fleeT > 0) c.fleeT -= dt;
@@ -1173,6 +1182,8 @@ export function act(c: Creature, w: World, dt: number) {
     case 'mate': {
       const m = w.get(c.mate);
       if (!m || m.dead) { setMind(c, 'idle'); break; }
+      // a species' own courtship display (src/life/courtship) when the fauna system is in
+      if (FAUNA.court?.(c, m, w, dt)) break;
       // a courtship dance: circling each other round the midpoint
       const mx = (c.x + m.x) / 2, mz = (c.z + m.z) / 2, d = Math.hypot(m.x - c.x, m.z - c.z);
       if (d > 6) { go(c, w, m.x, m.z, 0.5, dt); break; }

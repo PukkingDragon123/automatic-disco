@@ -1,0 +1,155 @@
+// ?test=fauna: the fauna in the real game (story off), under the game's sun, sky and grade.
+//   &scene=abilities  (default) every weird ability on a stage: each carrier faces a threat in its own bay; __fq.fire(i)
+//                     fires bay i (free: no cost, no cooldown) and pauses the sim after &frames frames for the shot;
+//                     __fq.bay(i, dist?, yaw?) frames bay i; __fq.all() the RTS view of every bay
+//   &scene=court      courting pairs in the wild (Stilt Dance, Push-up Bob, Moss Offering, Rut Strut, Firefly Code) and
+//                     a Breeding Pen pair through the pen gate; __fq.court(i) frames pair i
+//   &scene=ai         predators loose among carriers: the AI's own triggers (logged) and courtship in the herds
+// window.__fq: { g, A (abilities), C (courtship), tests, fire, bay, all, court, log, step } for {eval} steps.
+// The checks (pure: genes, carriers, inheritance, splicing, odds) log "FAUNA PASS n/n".
+import type { Engine } from '../app/engine';
+import type { Input } from '../app/input';
+import type { Game } from '../game/game';
+import type { Creature } from '../game/creature';
+import { TITAN_BUILD } from '../life/titans';
+import { wildDesign } from '../life/design';
+import { ABILITY_LIST, ABILITIES } from '../life/abilities/defs';
+import { faunaOf } from './system';
+import { findYard } from '../beasts/qa.game';
+import { runFaunaTests } from './tests';
+
+interface Bay { id: string; user: Creature; foe: Creature | null; x: number; z: number }
+/** each ability's stage: its carrier and what it faces */
+const STAGE: Record<string, { user: string; foe: string | null; n?: number }> = {
+  blood_squirt: { user: 'scaleback', foe: 'gallowneck' },
+  autothysis: { user: 'spiracle', foe: 'knuckler', n: 3 },
+  bombardier: { user: 'knuckler', foe: 'gallowneck' },
+  electric: { user: 'gillnewt', foe: 'woolpuff', n: 3 },
+  ink_cloud: { user: 'duskwing', foe: 'gallowneck' },
+  quill_volley: { user: 'lancehorn', foe: 'knuckler' },
+  glow_lure: { user: 'ribbon', foe: 'woolpuff', n: 2 },
+  chroma_camo: { user: 'fanfin', foe: 'gallowneck' },
+  sonic_snap: { user: 'shellhunter', foe: 'scaleback' },
+  venom_spit: { user: 'reedneck', foe: 'gallowneck' },
+  tail_drop: { user: 'woolpuff', foe: 'gallowneck' },
+  stomach_oil: { user: 'gapejaw', foe: 'gallowneck' },
+  dreamspore: { user: 'mossback', foe: 'gallowneck' },
+  quake_drum: { user: 'stiltwool', foe: 'woolpuff', n: 3 },
+  sun_mirror: { user: 'gallowneck', foe: 'knuckler' },
+};
+
+export async function run(engine: Engine, input: Input, P: URLSearchParams) {
+  const seed = Number(P.get('seed') ?? 11), biome = (P.get('biome') ?? 'meadow') as import('../world/region').BiomeKey;
+  TITAN_BUILD.mode = 'sync';
+  const tests = P.get('tests') === '0' ? null : runFaunaTests();
+  const { Game } = await import('../game/game');
+  try { localStorage.removeItem(`oddworld.colony.${seed}`); } catch { /* storage off */ }
+  const g = new Game(engine, input, { seed, biome, story: false });
+  engine.setScreen(g);
+  g.cam.edgePan = false;
+  const F = faunaOf(g)!;
+  const A = F.abilities, C = F.courtship;
+  const scene = P.get('scene') ?? 'abilities';
+  const frames = Number(P.get('frames') ?? 6);
+  // no subtitles, toasts or float slips over the shots
+  const st = document.createElement('style'); st.textContent = '.sub7,.toast,.toasts{display:none!important}'; document.head.append(st);
+  const spawn = (sp: string, x: number, z: number, yaw: number, faction: 'wild' | 'veyr' = 'wild') => {
+    const d = wildDesign(sp, g.region.pal, 4000 + sp.length * 31 + Math.round(x * 7 + z * 13));
+    const s = g.run.reg.add(d, faction, null, 'grazer', g.world.time);
+    const c = g.world.spawn(s, faction, x, z, false);
+    if (!c) return null;
+    c.yaw = yaw; c.energy = 0.95; c.thirst = 0; c.tired = 0; (c as unknown as { __job?: number }).__job = 1; c.mind = 'idle';
+    return c;
+  };
+  const clearYard = (x0: number, z0: number, x1: number, z1: number) => { const Fl = g.world.flora, cut: number[] = []; Fl.near((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 1, (i) => { if (Fl.x[i] >= x0 && Fl.x[i] <= x1 && Fl.z[i] >= z0 && Fl.z[i] <= z1) cut.push(i); }); for (const i of cut) Fl.remove(i); };
+  // keep the stage's wild out of it
+  const quiet = (x: number, z: number, r: number) => { for (const c of g.world.creatures) if (!c.dead && c.faction === 'wild' && !(c as unknown as { __job?: number }).__job && Math.hypot(c.x - x, c.z - z) < r) g.world.remove(c); };
+  let pauseAt = -1, seen = 0;
+  g.update$.push(() => { seen++; if (pauseAt >= 0 && seen >= pauseAt) { g.paused = true; pauseAt = -1; } });
+  const look = (x: number, z: number, d = 9, yawDeg = 200) => { g.cam.lookAt(x, z, true); g.cam.dist = g.cam.distGoal = d; g.cam.yaw = g.cam.yawGoal = (yawDeg * Math.PI) / 180; return [x, z]; };
+
+  const bays: Bay[] = [];
+  const pairs: { a: Creature; b: Creature; x: number; z: number; pen: boolean }[] = [];
+  const Q = {
+    g, A, C, tests, bays, pairs,
+    log: () => ({ abilities: A.log.slice(-40), courtship: C.log.slice(-20) }),
+    /** fire bay i and pause the sim after n frames (the effect mid-flight) */
+    fire: (i: number, n = frames) => {
+      const b = bays[i]; if (!b) return 'no bay';
+      g.paused = false;
+      const ok = A.use(b.user, b.id, b.foe ?? null, { free: true });
+      seen = 0; pauseAt = n;
+      return `${b.id}: ${ok ? 'fired' : 'FAILED'}`;
+    },
+    resume: () => { g.paused = false; pauseAt = -1; return true; },
+    step: (n: number) => { g.paused = false; seen = 0; pauseAt = n; return n; },
+    bay: (i: number, d = 6.5, yaw = 200) => { const b = bays[i]; if (!b) return null; return look(b.x, b.z, d, yaw); },
+    all: (d = 46, yaw = 200) => { if (!bays.length) return null; const x = bays.reduce((s, b) => s + b.x, 0) / bays.length, z = bays.reduce((s, b) => s + b.z, 0) / bays.length; return look(x, z, d, yaw); },
+    court: (i: number, d = 6, yaw = 200) => { const p = pairs[i]; if (!p) return null; return look(p.x, p.z, d, yaw); },
+    status: () => bays.map((b) => ({ id: b.id, user: b.user.sp.name, dead: b.user.dead, foe: b.foe ? { mind: b.foe.mind, stun: +b.foe.stunT.toFixed(1), st: A.statusOf(b.foe).map((e) => e.s), hp: Math.round(b.foe.hp) } : null })),
+  };
+  (window as unknown as { __fq: typeof Q }).__fq = Q;
+
+  if (scene === 'abilities') {
+    // five bays a row, three rows: each carrier on the left facing its threat on the right
+    const W = 5, gapX = 7, gapZ = 7;
+    const [ax, az] = findYard(g, W * gapX, 3 * gapZ);
+    clearYard(ax - 2, az - 2, ax + W * gapX + 2, az + 3 * gapZ + 2);
+    quiet(ax + W * gapX / 2, az + 1.5 * gapZ, 50);
+    ABILITY_LIST.forEach((a, i) => {
+      const S = STAGE[a.id]; if (!S) return;
+      const x = ax + 1.5 + (i % W) * gapX, z = az + 2 + Math.floor(i / W) * gapZ;
+      const user = spawn(S.user, x, z, Math.PI / 2);
+      if (!user) return;
+      let foe: Creature | null = null;
+      const n = S.n ?? 1;
+      for (let k = 0; k < n && S.foe; k++) {
+        const ang = n === 1 ? 0 : (k - (n - 1) / 2) * 0.7, r = a.effect.k === 'blast' ? 2 + user.radius : Math.min(a.reach * 0.7, 3.2) + user.radius;
+        const f = spawn(S.foe, x + Math.cos(ang) * r, z + Math.sin(ang) * r, -Math.PI / 2 + ang * 0.5);
+        if (f && !foe) foe = f;
+        if (f) { f.target = user.id; f.yaw = Math.atan2(user.x - f.x, user.z - f.z); }
+      }
+      user.target = foe?.id ?? 0;
+      bays.push({ id: a.id, user, foe, x: x + 1.4, z });
+    });
+    console.log(`FQ abilities: ${bays.length}/${ABILITY_LIST.length} bays at ${ax},${az}: ${bays.map((b) => `${b.id}<${b.user.sp.name}>`).join(', ')}`);
+    Q.all();
+  } else if (scene === 'court') {
+    const SPP = ['stiltwool', 'scaleback', 'mossback', 'lancehorn', 'ribbon'];
+    const [ax, az] = findYard(g, 30, 10);
+    clearYard(ax - 2, az - 2, ax + 32, az + 12);
+    quiet(ax + 15, az + 5, 50);
+    SPP.forEach((sp, i) => {
+      const x = ax + 3 + i * 6, z = az + 4;
+      const a = spawn(sp, x - 1.2, z, Math.PI / 2), b = spawn(sp, x + 1.4, z + 0.3, -Math.PI / 2);
+      if (!a || !b) return;
+      for (const c of [a, b]) { (c as unknown as { __job?: number }).__job = 0; c.mind = 'mate'; c.breedCD = 0; c.cdDisplay = 999; }
+      a.mate = b.id; b.mate = a.id;
+      C.begin(a, b);
+      pairs.push({ a, b, x, z, pen: false });
+    });
+    // a Breeding Pen pair: tame beasts displaying where they stand, through the pen gate
+    const x = ax + 15, z = az + 9;
+    const pa = spawn('woolpuff', x - 0.6, z, Math.PI / 2, 'veyr'), pb = spawn('woolpuff', x + 0.6, z, -Math.PI / 2, 'veyr');
+    if (pa && pb) { pairs.push({ a: pa, b: pb, x, z, pen: true }); C.penGate(pa, pb); }
+    console.log(`FQ court: ${pairs.length} pairs: ${pairs.map((p) => `${p.a.sp.name}${p.pen ? ' (pen)' : ''}: ${C.pairOf(p.a)?.disp.name}`).join(', ')}`);
+    Q.court(0);
+  } else if (scene === 'ai') {
+    // carriers in herds, hungry hunters let loose among them: the AI's own triggers
+    const [ax, az] = findYard(g, 30, 30);
+    quiet(ax + 15, az + 15, 60);
+    const herds: string[] = ['scaleback', 'woolpuff', 'mossback', 'stiltwool', 'gapejaw', 'lancehorn'];
+    herds.forEach((sp, i) => {
+      const hx = ax + 5 + (i % 3) * 10, hz = az + 6 + Math.floor(i / 3) * 14, herd = g.world.newHerd();
+      for (let k = 0; k < 3; k++) { const c = spawn(sp, hx + k * 1.6, hz + (k % 2) * 1.4, Math.random() * 6); if (c) { (c as unknown as { __job?: number }).__job = 0; c.herd = herd; g.world.herds.get(herd)!.push(c); } }
+    });
+    for (const [i, sp] of ['knuckler', 'gallowneck', 'reedneck', 'shellhunter'].entries()) {
+      const c = spawn(sp, ax + 3 + i * 8, az + 26, 0);
+      if (c) { (c as unknown as { __job?: number }).__job = 0; c.energy = 0.25; c.cdHunt = 0; }
+    }
+    Q.all(40);
+  }
+  console.log(`FQ ready: scene=${scene}${tests ? `, FAUNA ${tests.every((t) => t.ok) ? 'PASS' : 'FAIL'} ${tests.filter((t) => t.ok).length}/${tests.length}` : ''}`);
+  if (tests) for (const t of tests) if (!t.ok) console.log(`FAUNA FAIL: ${t.name} ${t.info}`);
+  void ABILITIES;
+}

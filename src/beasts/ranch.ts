@@ -54,6 +54,7 @@ import { archetypeOf } from './archetypes';
 import { wildGenome } from './genome';
 import { FODDER, SAMPLE, REAGENT, VIAL, itemOr } from './furniture';
 import { RogueRuns } from './rogue';
+import { penCourtship } from '../life/courtship/pen';
 
 export type Act = 'idle' | 'eat' | 'sleep' | 'work' | 'caged' | 'led' | 'surgery' | 'recover' | 'sample' | 'mate' | 'rogue' | 'sulk' | 'gone';
 /** a beast's runtime: its creature and what it is doing */
@@ -622,6 +623,9 @@ export class Ranch {
         for (const a of here) { for (const o of here) if (a !== o && !canBreed(a.b, o.b, this.now) && a.b.id !== this.rig?.mother && a.b.id !== this.rig?.father) { pairM = a; pairF = o; break; } if (pairM) break; }
       }
       if (!pairM || !pairF) continue;
+      // fauna (life/courtship): the pair court first; a won display lifts the odds, a refusal waits for another try
+      const court = penCourtship(this.g.world, pairM.c, pairF.c);
+      if (court === 'wait' || court === 'lost') continue;
       // the vials come out of the stores (a vial the stores no longer hold is dropped from the pairing)
       const V = VIAL();
       vials = vials.filter(() => !V || this.f!.take(V as ItemId, 1));

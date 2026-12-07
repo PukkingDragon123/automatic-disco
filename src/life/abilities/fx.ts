@@ -13,9 +13,22 @@ const _v = new THREE.Vector3(), _w = new THREE.Vector3(), _c = new THREE.Color()
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 // ------------------------------------------------------------------------------------------------ sockets
-/** where an ability comes out of the body, in world space. creature-art's named sockets win when the mesh has them
- *  (mesh.userData.sockets[name] or a child 'socket_<name>'); until then the rig's bones stand in. */
+/** where an ability comes out of the body, in world space. Models built from the creature standard have named sockets
+ *  (anatomy/real/types.ts SOCKETS: eyeL, eyeR, mouth, tailTip, back, head, chest, hips; each a rest point riding its
+ *  bone), used first; older models fall back on their rig's bones. */
+const STD: Record<string, readonly string[]> = { eyes: ['eyeR', 'eyeL'], mouth: ['mouth'], tail: ['tailTip'], back: ['back'], head: ['head'], body: ['chest'], hips: ['hips'] };
+type StdModel = { real?: { sockets: Partial<Record<string, { bone: number; at: [number, number, number] }>> }; restWorld?: [number, number, number][] };
 export function socketPos(c: Creature, s: string, out = new THREE.Vector3(), side = 0): THREE.Vector3 {
+  const M = c.sp.model as unknown as StdModel, std = STD[s];
+  if (M.real && M.restWorld && std) {
+    const k = M.real.sockets[std[std.length > 1 && side > 0 ? 1 : 0]];
+    const bone = k ? c.anim.bones[k.bone] : null;
+    if (k && bone) {
+      const r = M.restWorld[k.bone];
+      bone.updateWorldMatrix(true, false);
+      return out.set(k.at[0] - r[0], k.at[1] - r[1], k.at[2] - r[2]).applyMatrix4(bone.matrixWorld);
+    }
+  }
   const m = c.mesh as THREE.Object3D & { userData: { sockets?: Record<string, THREE.Object3D> } };
   m.updateMatrixWorld(true);
   const named = m.userData.sockets?.[s] ?? (m.getObjectByName('socket_' + s) as THREE.Object3D | undefined);
