@@ -10,10 +10,16 @@
 //   REQUIREMENTS & UNLOCK: the ground it needs, whether it is unlocked and the skill-tree node / research that opens it;
 //   a STATUS line saying what happens if you place it now, and the keys.
 // With nothing to show it explains build mode and sums up the settlement.
+// The ROOM tool and its fittings (DOOR, WINDOW, WALL PORT) are not buildings: their card says how to use them in four
+// short steps, prices a 3 x 4 plank shed as the example, and lists the wall materials (unlocked, or what opens them).
 import type { Factory } from '../../factory/factory';
 import { FDEFS, footW, footD, type FKind } from '../../factory/defs';
 import { ITEMS, itemIcon } from '../../factory/items';
-import { catOf, workOf } from '../../logistics/catalog';
+import { catOf, workOf, toolOf, OPENING_OF, type BuildTool } from '../../logistics/catalog';
+import { roomsOf } from '../../rooms/system';
+import { quote, OPENINGS } from '../../rooms/shell';
+import { outline, segments, maxSideFor, ROOM_RULES } from '../../rooms/grid';
+import { SHELL_MATS, SHELL_MAT_IDS, BUILDERS } from '../../rooms/materials';
 import { panel, section, para, kv, status, keyHint, meter, slot, bindTip, type Panel } from '../kit/panel';
 import { recipesAt, perMin, type Recipe } from '../../factory/recipes';
 import { costSlot, itemTip } from './catalog';
@@ -96,11 +102,14 @@ export class BuildDetail {
   }
   private keyOf(k: FKind) {
     const ls = bill(this.f, k), [n, s] = builtOf(this.f, k);
-    return `${k}|${ls.map((l) => l.have).join(',')}|${n}|${s}|${unlockPath(this.f, k).ok}|${this.host.inHand() === k}|${this.host.moving()}`;
+    const R = toolOf(k) ? roomsOf(this.f.g) : null, rm = R ? `${R.set.list.length},${R.set.list.filter((r) => r.done).length},${R.set.list.reduce((a, r) => a + r.openings.length, 0)},${R.matOk('brick')}` : '';
+    return `${k}|${ls.map((l) => l.have).join(',')}|${n}|${s}|${unlockPath(this.f, k).ok}|${this.host.inHand() === k}|${this.host.moving()}|${rm}`;
   }
 
   // ------------------------------------------------------------------ a building
   private render(k: FKind) {
+    const tool = toolOf(k);
+    if (tool) { this.renderTool(k, tool); return; }
     const f = this.f, d = FDEFS[k], c = catOf(k), t = tierOf(k), [n, s] = builtOf(f, k), lines = bill(f, k), up = unlockPath(f, k);
     const short = lines.filter((l) => l.short), work = Math.round(workOf(d));
     this.pan.lamp(0, up.ok && !short.length); this.pan.lamp(1, up.ok && short.length > 0); this.pan.lamp(2, !up.ok);
@@ -154,6 +163,75 @@ export class BuildDetail {
     B.append(section('REQUIREMENTS & UNLOCK', up.ok ? 'unlocked' : 'locked'));
     B.append(para(`Ground: ${siteRule(k)}`, { cls: 'bd-eff' }));
     for (const l of up.lines) B.append(para(l, { dim: true, cls: 'bd-eff' }));
+  }
+
+  // ------------------------------------------------------------------ the ROOM tool and its fittings
+  private renderTool(k: FKind, tool: BuildTool) {
+    const f = this.f, d = FDEFS[k], up = unlockPath(f, k), R = roomsOf(f.g), inHand = this.host.inHand() === k;
+    const tipKv = (r: { el: HTMLElement }, title: string, desc: string) => { bindTip(r.el, () => ({ title, desc })); return r.el; };
+    const rooms = R?.set.list ?? [], done = rooms.filter((r) => r.done).length, rising = rooms.length - done;
+    const side = document.createElement('div'); side.className = 'bd-facts';
+    const B = this.bodyEl; B.innerHTML = '';
+    this.pan.lamp(0, up.ok); this.pan.lamp(1, false); this.pan.lamp(2, !up.ok);
+    if (tool === 'room') {
+      const tier = (f.g as unknown as { path?: { tier?: number } }).path?.tier ?? 0, max = maxSideFor(/[?&]unlockall\b/.test(location.search) ? 5 : tier);
+      this.top.innerHTML = `<div class="bd-name k7-t32">ROOM</div><div class="bd-sub k7-t16">${esc(catName(catOf(k)))}  ·  DRAW IT, WATCH IT RISE</div>`;
+      side.append(
+        tipKv(kv('Size', `${ROOM_RULES.minSide} x ${ROOM_RULES.minSide} to ${max} x ${max} m`), 'SIZE', 'Rooms are drawn on the 1 m grid. Bigger rooms open with the Colony Index (8 x 8 at CI 1, 12 x 12 at CI 3).'),
+        tipKv(kv('Walls', `${ROOM_RULES.wallHeight} m high`), 'WALLS', 'Every wall metre is a footing, a frame and its cladding; the roof goes on last.'),
+        tipKv(kv('Bill', '1 a wall metre'), 'BILL', 'One unit of the wall material per metre of wall, half a unit per square metre of roof. A door adds 2 units and an iron rod.'),
+        tipKv(kv('Rooms', rooms.length ? `${done}${rising ? ` (+${rising} rising)` : ''}` : 'none yet', { color: done ? '#9fe08a' : undefined }), 'ROOMS', `${done} finished, ${rising} going up.`),
+        tipKv(kv('Laying', `${fmt(BUILDERS.robot * SHELL_MATS.plank.sPerUnit)} s a unit`), 'LAYING', 'The pod\'s drones lay a plank in 1.5 s; a builder beast in 1 s. Brick, iron and concrete take longer.'),
+      );
+      const st = !up.ok ? status(`${up.why}.`, 'bad')
+        : inHand ? status('In hand: drag an outline on the ground, then pick the walls. Right-click puts it back.', 'busy')
+          : status('Click the card, then drag the walls out on the map.', 'ok');
+      st.el.classList.add('bd-st');
+      B.append(side, st.el);
+      B.append(section('HOW IT GOES UP'));
+      for (const l of ['1. Drag the outline on the grid.', '2. Pick the walls (what you have unlocked).', '3. The drones fly the material in. It rises stage by stage.', '4. Fit doors and windows. Machines go inside.']) B.append(para(l, { cls: 'bd-eff' }));
+      // the worked example: a 3 x 4 plank shed with its door
+      const o = outline({ x: 0, z: 0, w: 3, d: 4 }), door = segments(o).find((q) => q.nz > 0.5 && !q.corner0 && !q.corner1);
+      const q = quote(o, 'plank', { openings: door ? [{ kind: 'door', seg: door.key }] : [] });
+      const lines = Object.entries(q.cost).map(([id, v]) => { const need = Math.ceil(v - 1e-6), have = Math.floor(f.sites ? f.sites.avail(id) : f.count(id)); return { id, name: itemName(id), have, need, short: have < need }; });
+      B.append(section('COST', 'a 3 x 4 plank shed  ·  in stores / needed'));
+      for (const l of lines) {
+        const row = document.createElement('div'); row.className = 'bd-crow';
+        const txt = document.createElement('div'); txt.className = 'bd-ct';
+        txt.innerHTML = `<span class="k7-t16 bd-cn">${esc(l.name)}</span><span class="k7-t16 bd-cv${l.short ? ' short' : ''}">${Math.min(99999, l.have)} / ${l.need}</span>`;
+        txt.append(meter(l.short ? 'SHORT' : 'STOCK', Math.min(1, l.have / Math.max(1, l.need)), { w: 160, segs: 14, col: l.short ? 'red' : 'green', value: l.short ? `-${l.need - l.have}` : 'OK' }).el);
+        row.append(costSlot(l, 42).el, txt);
+        bindTip(txt, () => itemTip(l));
+        B.append(row);
+      }
+      B.append(para(`About ${fmt(q.seconds.robot)} s of laying by the drones once it is all delivered.`, { dim: true, cls: 'bd-eff' }));
+      // the wall materials
+      B.append(section('WALLS', `${SHELL_MAT_IDS.filter((m) => !R || R.matOk(m)).length} of ${SHELL_MAT_IDS.length} unlocked`));
+      for (const m of SHELL_MAT_IDS) {
+        const M = SHELL_MATS[m], why = R?.matWhy(m) ?? null;
+        B.append(tipKv(kv(M.name, why ? why.replace(/^Unlocks /, '') : `${M.hpPerM} HP/m · beauty +${M.beauty}`, { color: why ? '#8a8a7a' : '#c7e6ce' }), `${M.name.toUpperCase()} WALLS`, `From ${M.from}. ${M.hpPerM} HP per wall metre, insulation ${M.insulation}, beauty +${M.beauty}.${why ? ' ' + why + '.' : ''}`));
+      }
+      return;
+    }
+    // a fitting: a door, a window or a wall port
+    const kind = OPENING_OF[tool], O = OPENINGS[kind];
+    this.top.innerHTML = `<div class="bd-name k7-t32">${esc(d.name)}</div><div class="bd-sub k7-t16">${esc(catName(catOf(k)))}  ·  FITS A WALL METRE</div>`;
+    const fitted = rooms.reduce((a, r) => a + r.openings.filter((o) => o.kind === kind).length, 0);
+    const extra = Object.entries(O.extra).map(([id, n]) => ` + ${n} ${itemName(id)}`).join('');
+    side.append(
+      tipKv(kv('Fits', 'one wall metre'), 'FITS', 'It snaps to the wall metre under the pointer; not on a corner.'),
+      tipKv(kv('Opening', `${fmt(O.h)} m high`), 'OPENING', O.y > 0 ? `Its sill is ${fmt(O.y)} m up the wall.` : 'It starts at the floor.'),
+      tipKv(kv('Bill', `${O.units} of the wall${extra}`), 'BILL', `${O.units} unit${O.units > 1 ? 's' : ''} of the room's own wall material${extra ? ` and${extra.slice(2)}` : ''}.`),
+      tipKv(kv('Fitted', fitted || 'none yet', { color: fitted ? '#9fe08a' : undefined }), 'FITTED', `${fitted} in the colony's rooms.`),
+    );
+    const st = !up.ok ? status(`${up.why}.`, 'bad')
+      : !rooms.length ? status('Draw a room first: it fits on a room\'s wall.', 'warn')
+        : inHand ? status('In hand: point at a room\'s wall and click to fit it. Click a fitted one to take it out.', 'busy')
+          : status('Click the card, then click a room\'s wall.', 'ok');
+    st.el.classList.add('bd-st');
+    B.append(side, st.el, para(say(d.desc), { cls: 'bd-desc' }));
+    B.append(section('WHY', ''));
+    B.append(para(kind === 'door' ? 'No door, no room: walls, a roof and a door make it one. Beasts and builders go in by it.' : kind === 'window' ? 'Light raises the room score. A Barn needs a window.' : 'Belts and pipes cross a wall only through a port.', { cls: 'bd-eff' }));
   }
 
   // ------------------------------------------------------------------ nothing picked: how build mode works, the settlement in numbers

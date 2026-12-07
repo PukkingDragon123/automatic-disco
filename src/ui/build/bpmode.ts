@@ -293,6 +293,8 @@ export class BuildMode {
     this.catalog.update(dt);
     this.updateDrops(dt);
     this.rooms.update(this.on && this.phase === 'on');
+    // an outline being drawn (or waiting for its walls) gets the map: the catalogue sinks to its title band
+    this.catalog.root.classList.toggle('sink', this.on && !!(this.b.room.live || this.b.room.pending));
     if (this.phase === 'off') { if (this.ov.width) this.clearOv(); return; }
     this.draw();
     this.renderCost();

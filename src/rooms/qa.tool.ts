@@ -48,6 +48,9 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
   const api = {
     setup() {
       stock();
+      // where a player stands at 0:04: landed, ten plates made by hand (the ROOM tool and the door are open)
+      const P = (g as unknown as { path?: { step(k: string, n?: number): boolean; has(f: string): boolean } }).path;
+      P?.step('landing'); P?.step('plates', 10);
       // the stage shots set the deliveries themselves; the drones are let loose later (room2)
       R.supply.paused = true;
       const p = g.colony?.pod ?? { x: g.player.x, z: g.player.z };
@@ -75,7 +78,7 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       g.cam.lookAt(bb.cx + 1.5, bb.cz + 1, true);
       b.open(null, 'select');
       g.cam.distGoal = 24;
-      return { spot: spot.rects[0], pod: [px, pz] };
+      return { spot: spot.rects[0], pod: [px, pz], path: !!P, room: P?.has('room'), door: P?.has('opening:door') };
     },
     dragStart() {
       const o = spot!.rects[0];

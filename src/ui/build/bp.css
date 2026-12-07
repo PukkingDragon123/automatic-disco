@@ -366,3 +366,5 @@ body.bp-on .c8-box { padding-bottom: 16px; }
 .bp-cost.bp-room.on { pointer-events: auto; }
 .bp-rmats { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
 .bp-rplate .bp-acts-row { gap: 14px; }
+/* while an outline is drawn or waits for its walls, the catalogue sinks to its title band (the player's FOLD is kept) */
+.bk.on.sink { transform: translateY(calc(100% - 46px)); }

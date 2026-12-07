@@ -5,7 +5,9 @@
 //   the PLATE     a selected room: its type checklist, stage and progress, and DOOR / WINDOW / PORT / CUTAWAY / TAKE DOWN
 //   the TOOLTIP   hovering a room with nothing in hand: its type checklist (Pen: trough ✓ straw bed ✗ space ✓ 2/3)
 //   the OVERLAY   every room's label (its type or what it is short of), its stage strip while it goes up; the dragged
-//                 outline with its dimensions; the waiting outline dashed; the wall metre a door or window would take
+//                 outline with its dimensions; the waiting outline dashed; the wall metre a door or window would take;
+//                 with an indoor machine in hand, every finished room's walls lit green (where it can go) and the rising
+//                 ones dashed amber
 import type { Factory } from '../../factory/factory';
 import type { Build } from '../../factory/build';
 import type { RoomTool } from './roomtool';
@@ -15,7 +17,7 @@ import { boundsOf, segments, type Outline } from '../../rooms/grid';
 import { STAGE_LABEL, OPENINGS, type OpeningKind } from '../../rooms/shell';
 import { SHELL_MATS, SHELL_MAT_IDS } from '../../rooms/materials';
 import { ROOM_TYPE } from '../../rooms/classify';
-import type { Room } from '../../rooms/rooms';
+import { placeClass, type Room } from '../../rooms/rooms';
 import { itemIcon } from '../../factory/items';
 import { panel, pkey, bindTip, para, section, kv, status, keyHint, meter, showTip, hideTip, type Panel, type Meter, type TipContent, type StatusKind } from '../kit/panel';
 import { floatBtn, type FloatBtn } from './bpicons';
@@ -199,7 +201,14 @@ export class RoomUI {
   draw(g: CanvasRenderingContext2D) {
     const R = roomsOf(this.f.g); if (!R) return;
     for (const r of R.set.list) this.label(g, r);
-    const T = this.T;
+    const T = this.T, k = this.b.kind;
+    // an indoor machine in hand: where it can go
+    if (k && this.b.tool === 'place' && placeClass(k) === 'indoor') for (const r of R.set.list) this.outline(g, r.outline, r.enclosed ? OKL : AMB, !r.enclosed, r.y, false, r.enclosed ? 0.75 + 0.25 * Math.sin(performance.now() / 220) : 0.7);
+    // the tool in hand, nothing drawn yet: what to do, by the cursor
+    if (T.tool === 'room' && !T.live && !T.pending && this.b.ground && !this.b.drag?.on) {
+      const gp = this.b.ground, [sx, sy, ok] = this.f.g.screenOf(gp.x, gp.y, gp.z), s = 'DRAG THE WALLS', tw = bitMeasure(s);
+      if (ok) { g.fillStyle = INKC; g.fillRect(Math.round(sx + 18), Math.round(sy + 10), Math.ceil(tw + 12), 22); this.text(g, s, Math.round(sx + 24), Math.round(sy + 27), AMB, 16); }
+    }
     if (T.pending) this.outline(g, T.pending, AMB, true, R.groundY(T.pending));
     if (T.live) this.outline(g, T.live, T.why ? BADL : OKL, false, R.groundY(T.live), true);
     if (T.opening) this.openingMark(g, T.opening.room, T.opening.seg, T.opening.why ? BADL : T.opening.has ? AMB : OKL, T.opening.has ? `TAKE OUT ${OPENINGS[T.opening.kind].name.toUpperCase()}` : OPENINGS[T.opening.kind].name.toUpperCase());
