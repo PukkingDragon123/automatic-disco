@@ -94,12 +94,15 @@ def paint(T, C):
     # a dark tear-line from the eye down the muzzle (a sight-hunter's glare mark)
     e = M_['e']
     tear = head & (x > 0.02) & (np.abs(u - (e['c'][1] - C['B'].marks['head']['A'](0.33)[1]) + (t - 0.33) * 0.18) < 0.012) & (t > 0.34) & (t < 0.75)
-    zone[tear] = Z['dark']
+    # (in the coat's own darker pattern colour, starting clear of the eye: a soft glare streak, never an ink ring)
+    streak = tear & (t > 0.41)
+    zone[streak] = Z['pattern']
+    tone[streak] = np.minimum(tone[streak], 0) - 1
     # at night the glare marks are a line of photophores from the eye's corner down the muzzle
     hdm = C['B'].marks['head']
     u0 = e['c'][1] - hdm['A'](0.33)[1]
     tpts = [hdm['A'](tt, u0 - (tt - 0.33) * 0.18, 0.065 - (tt - 0.38) * 0.05) for tt in np.linspace(0.38, 0.7, 6)]
-    CT.glow_marks(T, C, zone, tone, glow, tear, tpts, radius=0.0045, core=5)
+    CT.glow_marks(T, C, zone, tone, glow, tear, tpts[1:], radius=0.0045)
     CT.feet_paint(T, C, zone, tone, skin_zone=Z['skin'])
     cr = T.tag == C['TAGS'].index('hair')
     zone[cr] = Z['accent']

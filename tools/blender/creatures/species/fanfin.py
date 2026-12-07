@@ -176,7 +176,7 @@ def paint(T, C):
     # hand's breadth along it
     trunk_ = skin & ~head & (T.lf < 0)
     ld = CT.line_dist(T, trunk_, 0.08, 0.8, 0.46, 0.44)
-    CT.glow_line(T, C, zone, tone, glow, trunk_, ld, width=0.006, core=3)
+    CT.glow_line(T, C, zone, tone, glow, trunk_, ld, width=0.006, core=6)
     CT.glow_marks(T, C, zone, tone, glow, trunk_, CT.row_points(T, trunk_, 0.1, 0.78, 0.46, 12, 0.44), radius=0.009)
     # gill slits: three dark arcs on the neck behind each fan root
     hd = B.marks['head']

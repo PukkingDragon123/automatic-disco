@@ -134,11 +134,10 @@ def eye_block(T, C, iris=0.8, pupil='round', limbus=0.06, ring=0.0, nigra=False,
         zn = zi & (v > ph * 0.8) & (v < ph + 0.14) & (np.abs(u) < pw * 0.85) & (g > 0.42)
         tone[zn] = -3
     # the back of the ball (where it shows above a protruding eye's lids, as on a toad's turret) is hide, not sclera
-    back = m & (r > 0.955) & ~corner
+    back = m & (r > 0.955)
     zone[back] = Z['base']
     tone[back] = -1
-    zone[corner] = Z['pupil']
-    tone[corner] = 0
+    # (the block's corners lie on the ball's far side, under the lids: hide like the back, never a black ring)
     return m, zone, tone
 
 
@@ -385,11 +384,17 @@ def texel_size(T, C):
     return C.get('texel', 0.01)
 
 
-def glow_marks(T, C, zone, tone, glow, mask, pts, radius=None, halo=True, core=6, zone_id=None):
-    """photophores: a soft-edged dot of `radius` metres (default ~1.3 texels) round each point (+X side points; both
+def mark_r(C, k=1.0):
+    """the smallest mark that still reads at the strategy camera at night: about 0.65% of the body's length in
+    radius (a 3 m beast's photophores 4 cm across, a lateral line 2.7 cm wide), never under 1.3 texels"""
+    return max(C.get('texel', 0.01) * 1.3, C['L'] * 0.0065 * k)
+
+
+def glow_marks(T, C, zone, tone, glow, mask, pts, radius=None, halo=True, core=7, zone_id=None):
+    """photophores: a soft-edged dot of `radius` metres (at least mark_r) round each point (+X side points; both
     sides get them), clipped to `mask`"""
     tx = texel_size(T, C)
-    rad = radius or tx * 1.3
+    rad = max(radius or 0.0, mark_r(C))
     R = _abs_x(T.R)
     d = np.full(T.n, np.inf)
     for p in snap(T, mask, pts):
@@ -404,10 +409,11 @@ def glow_marks(T, C, zone, tone, glow, mask, pts, radius=None, halo=True, core=6
     return c | h
 
 
-def glow_line(T, C, zone, tone, glow, mask, dist, width=None, core=5, halo=True, zone_id=None):
-    """a continuous line where the per-texel distance field `dist` (metres from the line) is under half `width`"""
+def glow_line(T, C, zone, tone, glow, mask, dist, width=None, core=6, halo=True, zone_id=None):
+    """a continuous line where the per-texel distance field `dist` (metres from the line) is under half `width` (at
+    least 0.7 mark_r: a lateral line reads as one stroke of light down the flank)"""
     tx = texel_size(T, C)
-    w = (width or tx * 1.2) / 2
+    w = max((width or 0.0) / 2, mark_r(C, 0.7))
     c = mask & (np.abs(dist) < w)
     h = mask & ~c & (np.abs(dist) < w + tx * 1.1) if halo else np.zeros(T.n, bool)
     zid = Z['accent'] if zone_id is None else zone_id
@@ -434,3 +440,95 @@ def line_dist(T, mask, s0, s1, th, th1=None, n=40):
         q = np.clip(((R - a) @ ab) / max(ab @ ab, 1e-12), 0, 1)
         d = np.minimum(d, np.linalg.norm(R - (a + np.outer(q, ab)), axis=1))
     return d
+
+
+# ------------------------------------------------------------------------------------------------ finishing passes
+def _img(T, a, fill=0):
+    out = np.full((T.size, T.size) + a.shape[1:], fill, dtype=a.dtype)
+    out[T.iy, T.ix] = a
+    return out
+
+
+_N8 = ((0, 1), (0, -1), (1, 0), (-1, 0), (1, 1), (1, -1), (-1, 1), (-1, -1))
+
+
+def glow_finish(T, C, zone, tone, glow):
+    """every species' bioluminescence made to read at the strategy camera at night: marks are grown to at least the
+    mark radius (mark_r: cores dilated over the hide in atlas space, never across a seam), cores burn at full level
+    (7), and a soft two-step halo rings each mark. Faint washes (levels 1-3 on their own) are left as they are."""
+    G = _img(T, glow.astype(np.int64))
+    Rm = _img(T, T.R.astype(np.float64))
+    cov = _img(T, np.ones(T.n, dtype=bool), False)
+    tx = C.get('texel', 0.01)
+    core = (G >= 4) & cov
+    # how far to grow: the mark radius over the texel, less the texel the core already covers
+    n = int(np.clip(round(mark_r(C) / tx - 1.0), 0, 4))
+    near = tx * 2.2
+    for _ in range(n):
+        add = np.zeros_like(core)
+        for dy, dx in _N8[:4]:
+            nb = np.roll(np.roll(core, dy, 0), dx, 1)
+            nr = np.roll(np.roll(Rm, dy, 0), dx, 1)
+            ok = nb & cov & ~core & (np.linalg.norm(Rm - nr, axis=-1) < near)
+            add |= ok
+        core |= add
+    G = np.where(core, np.maximum(G, 7), G)
+    # halos: the first ring 3, the second 2 (only over texels not already brighter)
+    ring = core.copy()
+    for lvl in (3, 2):
+        add = np.zeros_like(core)
+        for dy, dx in _N8:
+            nb = np.roll(np.roll(ring, dy, 0), dx, 1)
+            nr = np.roll(np.roll(Rm, dy, 0), dx, 1)
+            add |= nb & cov & ~ring & (np.linalg.norm(Rm - nr, axis=-1) < near * 1.2)
+        G = np.where(add, np.maximum(G, lvl), G)
+        ring |= add
+    out = G[T.iy, T.ix]
+    grown = (out >= 7) & (glow < 4)
+    zone[grown] = Z['accent']
+    tone[grown] = 2
+    return out
+
+
+def organise(T, C, zone, tone, zones=None, passes=2):
+    """the coat's tones as a pixel artist clusters them: a texel standing alone against its neighbours (no edge
+    neighbour of its own tone, in the same zone and on the same patch of hide) takes the tone most of them share, so
+    hair, scales and countershading read as strokes, rows and bands instead of per-texel noise. Lines two texels wide
+    and every stroke along the hair's lie survive."""
+    zl = zones or (Z['base'], Z['belly'], Z['pattern'], Z['skin'], Z['accent'], Z['horn'])
+    body = T.tag == C['TAGS'].index('body')
+    sh = np.isin(T.tag, [C['TAGS'].index(k) for k in ('shell', 'plate', 'misc', 'hair')])
+    m = (body | sh) & np.isin(zone, zl)
+    Zi = _img(T, np.where(m, zone, -1).astype(np.int64), -1)
+    Rm = _img(T, T.R.astype(np.float64))
+    near = C.get('texel', 0.01) * 2.2
+    Tn = _img(T, np.round(tone).astype(np.int64), 0)
+    for _ in range(passes):
+        same4 = np.zeros(Zi.shape, dtype=bool)
+        votes = {}
+        valid = np.zeros(Zi.shape, dtype=np.int64)
+        for i, (dy, dx) in enumerate(_N8):
+            nz = np.roll(np.roll(Zi, dy, 0), dx, 1)
+            nt = np.roll(np.roll(Tn, dy, 0), dx, 1)
+            nr = np.roll(np.roll(Rm, dy, 0), dx, 1)
+            ok = (Zi >= 0) & (nz == Zi) & (np.linalg.norm(Rm - nr, axis=-1) < near)
+            valid += ok
+            if i < 4:
+                same4 |= ok & (nt == Tn)
+            for v in range(-6, 7):
+                c = ok & (nt == v)
+                if c.any():
+                    votes[v] = votes.get(v, 0) + c.astype(np.int64)
+        lone = (Zi >= 0) & ~same4 & (valid >= 5)
+        if not lone.any():
+            break
+        best = np.full(Zi.shape, -99, dtype=np.int64)
+        bc = np.zeros(Zi.shape, dtype=np.int64)
+        for v, c in votes.items():
+            better = c > bc
+            best = np.where(better, v, best)
+            bc = np.where(better, c, bc)
+        Tn = np.where(lone & (best > -99), best, Tn)
+    out = tone.copy()
+    out[m] = Tn[T.iy, T.ix][m]
+    return out

@@ -14,7 +14,7 @@ from sdf import nrm
 
 ZONE_COLORS = dict(glow=('malachite', 5), skin=('stone', 2), keratin=('bone', 2), nose=('basalt', 1), mouth=('flesh', 1), inner=('hide', 2),
                    pad=('basalt', 2), rim=('basalt', 1), sclera=('hide', 2), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
-                   horn=('bone', 3), scar=('hide', 3))
+                   horn=('fur', 3), scar=('hide', 3))
 SHAG = 0.16
 SHELL = dict(r0=RINGS['HS0'] - 1, r1=RINGS['FS1'] + 1, k=10)
 
@@ -153,31 +153,71 @@ def paint(T, C):
     ring = np.sin(T.s * 2 * np.pi * 60) > 0.2
     zone[tail] = Z['horn']
     tone[tail] = np.where(ring[tail], 0, -2)
-    # ------------------------------------------------ the shield: bone bands of rosette osteoderms, mossed over
+    # ------------------------------------------------ the shield: keratin scutes over the bone bands, mossed in the grooves
+    # Each of the seven bands carries a row of scutes as a tortoise's shell does: a vertebral scute astride the spine,
+    # two costal scutes down each side and a marginal one on the flared rim. Each scute is dark horn at its seams,
+    # stepped growth rings parallel to its edges, a paler amber areola toward its rear centre, and a fine keratin grain
+    # running back along the band. Moss settles in the seams and the band's front groove and spreads over the oldest,
+    # flattest crowns; lichen rosettes crust the bare horn beyond it.
     sh = T.tag == C['TAGS'].index('shell')
-    F1, F2, cid = worley(T.R / 0.07, 17)
-    ros = np.clip((F2 - F1) * 4, 0, 1)
     zone[sh] = Z['horn']
-    tone[sh] = CT.quant((cid[sh] - 0.5) * 1.5 - (ros[sh] < 0.25) * 2 + (T.N[sh, 1] - 0.5) * 0.8, T.dither[sh])
+    R_ = T.R
+    zs = R_[sh, 2]
+    z0, z1 = np.percentile(zs, 0.5), np.percentile(zs, 99.5)
+    zn = np.clip((R_[:, 2] - z0) / max(z1 - z0, 1e-6), 0, 0.9999)
+    nb = 7
+    band = np.floor(zn * nb)
+    ub = zn * nb - band                                    # 0 the band's rear lip .. 1 its front
+    # the rim's height under each station: the shell's curvature centre, so the angle round it walks the rows
+    ybot = np.zeros(T.n)
+    for b in range(nb):
+        mb = sh & (band == b)
+        if mb.any():
+            ybot[band == b] = np.percentile(R_[mb, 1], 3)
+    ang = np.arctan2(np.abs(R_[:, 0]), np.maximum(R_[:, 1] - ybot + 0.25, 1e-3))
+    amax = np.zeros(T.n)
+    for b in range(nb):
+        mb = sh & (band == b)
+        if mb.any():
+            amax[band == b] = np.percentile(ang[mb], 99)
+    an = np.clip(ang / np.maximum(amax, 1e-3), 0, 1)       # 0 on the spine .. 1 at the rim's edge
+    cuts = np.array([0.0, 0.2, 0.47, 0.76, 1.0001])          # vertebral | costal | costal | marginal
+    col = np.clip(np.searchsorted(cuts, an, side='right') - 1, 0, 3)
+    lo_, hi_ = cuts[col], cuts[col + 1]
+    vb = np.where(col == 0, an / 0.2, (an - lo_) / (hi_ - lo_))
+    # the costal seams zig a little band to band, as real scutes interlock
+    wob = 0.06 * np.sin(band * 2.3 + 1.1)
+    vb = np.clip(vb + np.where(col > 0, wob, 0), 0, 1)
+    # distance to the scute's border in scute units (the vertebral one is a single scute either side of the spine)
+    du = np.minimum(ub, 1 - ub)
+    dv = np.where(col == 0, 1 - vb, np.minimum(vb, 1 - vb))
+    de = np.minimum(du * 1.0, dv * 0.85)
+    grain = vnoise(R_ / np.array([0.006, 0.006, 0.05]), 17)
+    rings_ = (np.floor(de * 9.0) % 2 == 1) & (de > 0.08) & (de < 0.42)
+    areola = np.clip((de - 0.3) / 0.15, 0, 1)
+    t_sh = -0.6 + areola * 2.0 - rings_ * 0.9 + (grain - 0.5) * 0.8 + np.clip(T.N[:, 1], 0, 1) * 0.6 - (de < 0.05) * 1.8 - (col == 3) * 0.4
+    tone[sh] = CT.quant(t_sh[sh], T.dither[sh], 0.3)
+    seam = sh & (de < 0.035)
     lip = sh & (T.vt > 0.5)
-    tone[lip] -= 2
-    # moss grows where rain and dust settle: over the top of the shield and down into the grooves between plates,
-    # thinning to scattered tufts at its ragged edge. Cushions: rounded tufts lit on their crowns, dark in the
-    # crevices between them, a few straggling strands. Lichen crusts the bare bone beyond it in pale rosettes.
+    tone[lip] = np.minimum(tone[lip], 0) - 2
+    F1, F2, cid = worley(T.R / 0.07, 17)
+    ros = np.clip(1 - de / 0.12, 0, 1)
+    # moss in the grooves and over the oldest crowns, thinning to tufts at its edge. Cushions: rounded tufts lit on
+    # their crowns, dark in the crevices between them, a few straggling strands. Lichen crusts the bare horn beyond.
     warp = np.stack([fbm(T.R / 0.2, 2, 41), fbm(T.R / 0.2 + 5.3, 2, 42), fbm(T.R / 0.2 + 9.1, 2, 43)], 1) - 0.5
-    cover = fbm(T.R / 0.42 + warp * 0.8, 3, 9) + (T.N[:, 1] - 0.45) * 0.55 + (ros < 0.3) * 0.08
+    cover = fbm(T.R / 0.42 + warp * 0.8, 3, 9) + (T.N[:, 1] - 0.45) * 0.4 + ros * 0.22
     Fc, F2c, cc = worley((T.R + warp * 0.03) / 0.028, 44)
-    moss = sh & (cover > 0.5) & ~lip
-    tuft = sh & ~moss & (cover > 0.44) & (Fc < 0.32) & ~lip
+    moss = sh & (cover > 0.66) & ~lip
+    tuft = sh & ~moss & (cover > 0.56) & (Fc < 0.3) & ~lip
     moss |= tuft
     zone[moss] = Z['accent']
     crown = 1 - np.clip(Fc / 0.5, 0, 1)
     crev = np.clip(1 - (F2c - Fc) / 0.1, 0, 1)
-    strand = vnoise(T.R / np.array([0.004, 0.012, 0.004]), 45)
-    tone[moss] = CT.quant(crown[moss] * 1.8 - 0.7 - crev[moss] * 1.5 + (strand[moss] - 0.5) * 0.9 + (cc[moss] - 0.5) * 0.8, T.dither[moss])
-    lichen = sh & ~moss & ~lip
+    strand = vnoise(T.R / np.array([0.008, 0.02, 0.008]), 45)
+    tone[moss] = CT.quant(crown[moss] * 1.8 - 0.7 - crev[moss] * 1.5 + (strand[moss] - 0.5) * 0.7 + (cc[moss] - 0.5) * 0.6, T.dither[moss], 0.3)
+    lichen = sh & ~moss & ~lip & ~seam
     Fl, _, cl = worley(T.R / 0.03, 46)
-    lr = lichen & (Fl < 0.34) & (cl > 0.62) & (cover > 0.3)
+    lr = lichen & (Fl < 0.34) & (cl > 0.8) & (cover > 0.4)
     tone[lr] = np.where((Fl[lr] > 0.24) | (Fl[lr] < 0.08), 2, 1)
     # spore capsules: clean glowing points standing on the cushions' crowns, evenly scattered
     sp = moss & (Fc < 0.11) & (cc > 0.72) & (cover > 0.56)

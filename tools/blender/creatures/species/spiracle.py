@@ -139,12 +139,13 @@ def paint(T, C):
         glow[lip & (np.abs(dist - 0.026) >= 0.0035) & (np.abs(dist - 0.026) < 0.008)] = 2
         zone[hole] = Z['dark']
         tone[hole] = 0
-    # the head: a dark ring round each lower eye
+    # the head: each lower eye in a soft socket shade (the hide a step darker, never a ring)
     hd = B.marks['head']
     for s in (1, -1):
         c = hd['A'](EYE2['at'], EYE2['up'], EYE2['out'] * s)
         dist = np.linalg.norm(T.R - c, axis=1)
-        zone[skin & (dist < EYE2['r'] * 1.5)] = Z['rim']
+        sock = skin & (dist < EYE2['r'] * 1.5)
+        tone[sock] = np.minimum(tone[sock], 0) - 1
     CT.feet_paint(T, C, zone, tone, skin_zone=Z['skin'])
     # plates: dark olive horn, keels and growth rings pale
     sc = T.tag == C['TAGS'].index('plate')

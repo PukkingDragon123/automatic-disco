@@ -583,6 +583,10 @@ def build(name, look=False):
     shade = getattr(sp, 'SHADE', {})
     if shade is not None:
         tone = COAT.anat_shade(Tx, C, zone, tone, **shade)
+    # per-texel noise clustered into strokes and bands; the glow grown to read at the strategy camera at night
+    tone = COAT.organise(Tx, C, zone, tone)
+    if glow is not None:
+        glow = COAT.glow_finish(Tx, C, zone, tone, glow)
     pat = PAINT.pattern_bits(Tx, Tx.s, Tx.th, Tx.reg, Tx.R, length)
     coat = (zone == PAINT.ZONES['base'])
     pat = np.where(coat, pat, 0)

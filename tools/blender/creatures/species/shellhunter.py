@@ -190,12 +190,13 @@ def paint(T, C):
     core_ = spot & (np.cos(ang_ * 9) > 0.85) & (np.abs(T.vt - 0.56) < 0.03)
     zone[core_] = Z['accent']
     glow[core_] = 5
-    # dark rings round the extra eyes
+    # the extra eyes sit in a soft socket shade (the coat a step darker, never a ring)
     hd = B.marks['head']
     for e in EXTRA_EYES:
         for s in (1, -1):
             c = hd['A'](e['at'], e['up'], e['out'] * s)
-            zone[body & (np.linalg.norm(T.R - c, axis=1) < e['r'] * 1.5)] = Z['rim']
+            sock = body & (np.linalg.norm(T.R - c, axis=1) < e['r'] * 1.5) & ~M_['eye']
+            tone[sock] = np.minimum(tone[sock], 0) - 1
     return zone, tone, glow
 
 
