@@ -72,9 +72,11 @@ const shots = (P.get('lineup') === '1' || P.get('group') === '1' || P.get('fish'
     if (!fit || face) return;
     mesh.computeBoundingBox(); const bb = mesh.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
     const c = bb.getCenter(new THREE.Vector3()), r = bb.getSize(new THREE.Vector3()).length() * 0.5;
-    const Df = (r / Math.sin(THREE.MathUtils.degToRad(cam.fov) * 0.5)) * (P.has('dist') ? dk : 1) * 0.92;
+    // (by the narrower of the cell's two fields of view, the far plane past the whole body: titans are tens of metres)
+    const half = Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov) * 0.5) * Math.min(1, W / H));
+    const Df = (r / Math.sin(half)) * (P.has('dist') ? dk : 1) * 0.92;
     cam.position.set(c.x + Math.sin(yaw) * Math.cos(pit) * Df, c.y + Math.sin(pit) * Df, c.z + Math.cos(yaw) * Math.cos(pit) * Df);
-    cam.lookAt(c);
+    cam.lookAt(c); cam.far = Math.max(100, Df + r * 2);
   };
   return { scene, cam, reframe };
 });

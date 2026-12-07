@@ -225,8 +225,10 @@ def hooved_paint(T, C, rump_patch=True, glow_flank=True, eye_ring=True, gland=Tr
     for s in (1, -1) if eye_ring else ():
         c = e['c'] * np.array([s, 1, 1])
         dist = np.linalg.norm(T.R - c, axis=1) / e['r']
-        ring = coat_ & head & (dist > 1.16) & (dist < 1.4) & (T.R[:, 0] * s > 0)
+        # (a soft band of pale hair, its outer edge broken by the dither: never a hard frame)
+        ring = coat_ & head & (dist > 1.16) & (dist < 1.5 + 0.45 * (T.dither * 0.5 + 0.5)) & (T.R[:, 0] * s > 0)
         zone[ring] = Z['belly']
+        tone[ring] = np.minimum(tone[ring], CT.quant(-(dist[ring] - 1.16) * 0.9, T.dither[ring], 0.3))
     # preorbital glands: a dark slit sloping down before each eye
     eo = e['c']
     a = eo + hd['f'] * e['r'] * 1.5 - hd['up'] * e['r'] * 0.6
@@ -291,12 +293,12 @@ def ornaments_paint(T, C, zone, tone, glow):
     # horn tips: a lit ring below the point
     ht = misc & (kind == WL.HORN) & (f > 0.86) & (f < 0.9)
     glow[ht] = np.maximum(glow[ht], 3)
-    # a cervid's bell is hair, not bare skin: the coat's darker step, long strands along its fall, its edge lit
+    # a cervid's bell is hair, not bare skin: the coat's own colour a step darker, long strands along its fall, its edge lit
     bell = misc & (kind == WL.DEWLAP)
     if bell.any():
         st = CT.strokes(T, C['B'], max(0.006, CT.texel_size(T, C) * 2.5), length=9.0, seed=44)
-        zone[bell] = Z['pattern']
-        tone[bell] = CT.quant((st[bell] - 0.5) * 2.4 - 0.3, T.dither[bell], 0.3)
+        zone[bell] = Z['base']
+        tone[bell] = CT.quant((st[bell] - 0.5) * 2.4 - 0.6, T.dither[bell], 0.3)
         glow[bell] = np.where(f[bell] > 0.9, 3, 0)
 
 
