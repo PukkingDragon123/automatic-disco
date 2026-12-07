@@ -61,7 +61,7 @@ const shots = (P.get('lineup') === '1' || P.get('group') === '1' || P.get('fish'
   if (face && m.rig.head >= 0) { bones[m.rig.head].getWorldPosition(tgt); tgt.z += m.rig.dims.hl ? m.rig.dims.hl * 0.25 : 0; D = Math.max(m.rig.dims.hw ?? 0.2, 0.08) * 2.2 * dk; }
   cam.position.set(tgt.x + Math.sin(yaw) * Math.cos(pit) * D, tgt.y + Math.sin(pit) * D, tgt.z + Math.cos(yaw) * Math.cos(pit) * D);
   cam.lookAt(tgt);
-  console.log(spec, d.name, 'tris', m.geo.index!.count / 3, 'build ms', ms.toFixed(0));
+  console.log(spec, d.name, 'tris', (m.geo.index?.count ?? 0) / 3, 'build ms', ms.toFixed(0));
   return { scene, cam };
 });
 // &fish=1: every sea-life kind side-on in a grid on blue water
@@ -75,7 +75,7 @@ if (P.get('fish') === '1') {
     const cam = new THREE.PerspectiveCamera(30, cw / chh, 0.01, 500); cam.position.set(c.x + sz * 0.3, c.y + sz * 0.5, c.z + sz * 1.7); cam.lookAt(c);
     const x = (i % cn) * cw, y = innerHeight - (Math.floor(i / cn) + 1) * chh;
     R.setViewport(x, y, cw, chh); R.setScissor(x, y, cw, chh); R.render(scene, cam);
-    console.log(k, 'L', m.length, 'tris', m.geo.index!.count / 3);
+    console.log(k, 'L', m.length, 'tris', (m.geo.index?.count ?? 0) / 3);
   });
   throw new Error('fish drawn');
 }
@@ -121,7 +121,7 @@ if (P.get('lineup') === '1') {
     const box = new THREE.Box3().setFromObject(mesh), wdt = box.max.x - box.min.x;
     mesh.position.x = x - box.min.x; scene.add(mesh); x += wdt + 0.6; top = Math.max(top, box.max.y - box.min.y);
     if (row === 1) { mesh.position.y = 0; }
-    console.log(spec, d.name, 'L', m.rig.length.toFixed(2), 'tris', m.geo.index!.count / 3);
+    console.log(spec, d.name, 'L', m.rig.length.toFixed(2), 'tris', (m.geo.index?.count ?? 0) / 3);
   }
   rowX.push(x);
   // render the two rows into the top and bottom halves of the sheet at one common scale
