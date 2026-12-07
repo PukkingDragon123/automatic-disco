@@ -129,6 +129,7 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
     ghost() {
       if (!b.active) b.open(null, 'select');
       const r = room!, bb = boundsOf(r.outline);
+      frame(bb.cx + 1.5, bb.cz, 0.3);
       b.choose('smelter');
       const x = bb.x1 + 3.5, z = bb.z0 - 1.5;
       ptr('pointermove', x, z);
@@ -141,6 +142,7 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       const t = f.place('trough', Math.floor(bb.cx) - 1, Math.floor(bb.cz) - 1, 0, true);
       if (!b.active) b.open(null, 'select');
       b.open(null, 'select');
+      frame(bb.cx, bb.cz, 0.3);
       R.cutaway(r.id, true);
       const x = bb.x0 + 0.6, z = bb.z1 - 0.6;
       ptr('pointermove', x, z, r.y);
