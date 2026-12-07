@@ -273,6 +273,15 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       const w0 = c.stock.count('wood'), e0 = { ...seen };
       const alerts: string[] = [], a0 = c.alert.bind(c);
       (c as unknown as { alert: (...a: unknown[]) => unknown }).alert = (...a: unknown[]) => { alerts.push(String(a[0])); return (a0 as (...x: unknown[]) => unknown)(...a); };
+      // the arm's ground round the tree before it is cut: for each fall heading the felling aim tries (straight away
+      // from the pod, then 20 degrees at a time either way), how many points of a lying bole 0.8-2.0 m out it reaches
+      const s0 = c.salvage.sourceAt(sp.x, sp.z), ti = typeof s0 !== 'string' && s0.k === 'tree' ? s0.i : -1;
+      const envl = ti < 0 ? '' : (() => {
+        const bx = F.x[ti], bz = F.z[ti], a0 = Math.atan2(bz - pod.z, bx - pod.x), o: string[] = [];
+        for (let k = -7; k <= 7; k++) { const a = a0 + k * 0.35; let n = 0; for (let y = 0.8; y <= 2.01; y += 0.4) if (arm.inReach(bx + Math.cos(a) * y, bz + Math.sin(a) * y)) n++; o.push(String(n)); }
+        const hd = arm.hpt.angle + pod.yaw, ab = Math.atan2(bx - pod.x, bz - pod.z) - hd;
+        return `reach by heading (-140..140 deg, of 4) ${o.join('')}; the base ${(Math.atan2(Math.sin(ab), Math.cos(ab)) * 57.3).toFixed(0)} deg off the arm's heading, base in reach ${arm.inReach(bx, bz)}`;
+      })();
       const why = c.salvage.mineAt(arm, sp.x, sp.z); if (why) return log(`PHYSICS CLAW FAIL: ${why}`);
       const phases: string[] = []; let t = 0, last = '';
       const tr = () => fell.trees.find((q) => Math.hypot(q.base.x - sp.x, q.base.z - sp.z) < 1.5);
@@ -290,7 +299,15 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
         const turn = Math.atan2(Math.sin(fa - away), Math.cos(fa - away)) * 57.3;
         const pts: string[] = [];
         for (let y = ft.sh.cutY + 1.3; y < ft.sh.boleTop + 0.01; y += 1.3) { const p = ft.body ? ft.body.toWorld(ft.axisAt(y), new THREE.Vector3()) : ft.base; pts.push(arm.inReach(p.x, p.z) ? 'in' : 'out'); }
-        return `base ${bd.toFixed(1)} m from the pod, fell ${turn.toFixed(0)} deg off straight away, bole ${ft.sh.cutY.toFixed(1)}-${ft.sh.boleTop.toFixed(1)} m, cuts ${pts.join('/') || 'none'}`;
+        // how it really lies: the bole's heading against the aim, the butt from the pod, the bole in reach every 0.3 m
+        let lie = '';
+        if (ft.body) {
+          const a = ft.body.toWorld(ft.axisAt(ft.lo), new THREE.Vector3()), e = ft.body.toWorld(ft.axisAt(ft.sh.boleTop), new THREE.Vector3());
+          const la = Math.atan2(e.z - a.z, e.x - a.x), dd = Math.atan2(Math.sin(la - fa), Math.cos(la - fa)) * 57.3, bits: string[] = [];
+          for (let y = ft.lo; y <= ft.sh.boleTop + 0.01; y += 0.3) { const p = ft.body.toWorld(ft.axisAt(y), new THREE.Vector3()); bits.push(arm.inReach(p.x, p.z) ? '1' : '0'); }
+          lie = `; lies ${dd.toFixed(0)} deg off its aim, butt ${Math.hypot(a.x - pod.x, a.z - pod.z).toFixed(1)} m and top of the bole ${Math.hypot(e.x - pod.x, e.z - pod.z).toFixed(1)} m from the pod, ${(a.y - gy(a.x, a.z)).toFixed(2)}/${(e.y - gy(e.x, e.z)).toFixed(2)} m up, bole in reach ${bits.join('')}`;
+        }
+        return `base ${bd.toFixed(1)} m from the pod, fell ${turn.toFixed(0)} deg off straight away, bole ${ft.sh.cutY.toFixed(1)}-${ft.sh.boleTop.toFixed(1)} m, cuts ${pts.join('/') || 'none'}${lie}; ${envl}`;
       })() : 'no tree';
       return log(`PHYSICS CLAW ${ok ? 'PASS' : 'FAIL'}: the arm at ${sp.r.toFixed(1)} m: ${phases.join(' > ')}; bucked ${d('log-bucked')}, picked ${d('log-picked')}, +${wood} Log Wood in the stores in ${t.toFixed(0)} s${arm.job ? ' (still working)' : ''}; ${diag}; alerts: ${alerts.join(' | ') || 'none'}`);
     };
