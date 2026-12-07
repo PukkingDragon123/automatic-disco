@@ -73,15 +73,19 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     log(`PHYSICS STAGE ${room ? `brick room ${room.label()} at ${rc!.x.toFixed(1)},${rc!.z.toFixed(1)}, ${room.shell.stageName()}` : 'no room (no flat ground)'}; pod at ${pod.x.toFixed(1)},${pod.z.toFixed(1)}`);
 
     // ---------------------------------------------------------------- five trees: the biggest 11-30 m out, apart
-    const cand: { i: number; d: number; h: number }[] = [];
-    F.near(pod.x, pod.z, 30, (i, d2) => {
+    // the shots see past the fog of war (the trees fall away from the pod, out of its sight)
+    g.vision.revealAll = true; g.vision.update(0, true);
+    const cand: { i: number; d: number; h: number; s: number }[] = [];
+    F.near(pod.x, pod.z, 26, (i, d2) => {
       const sp = F.species[F.sp[i]]; if (!sp?.tree || F.bio[i] <= 0.5) return;
-      const d = Math.sqrt(d2); if (d < 11) return;
+      const d = Math.sqrt(d2); if (d < 10) return;
       if (rc && Math.hypot(F.x[i] - rc.x, F.z[i] - rc.z) < 8) return;
       const h = F.crown(i).h; if (h < 4) return;
-      cand.push({ i, d, h });
+      // a tree standing clear of others, so its fall is seen whole
+      let crowd = 0; F.near(F.x[i], F.z[i], 4, (j) => { if (j !== i && F.species[F.sp[j]]?.tree && F.bio[j] > 0.3) crowd++; });
+      cand.push({ i, d, h, s: Math.min(h, 12) - crowd * 1.5 - Math.max(0, d - 18) * 0.3 });
     });
-    cand.sort((a, b) => b.h - a.h);
+    cand.sort((a, b) => b.s - a.s);
     const trees: number[] = [];
     for (const q of cand) { if (trees.length >= 5) break; if (trees.every((j) => Math.hypot(F.x[j] - F.x[q.i], F.z[j] - F.z[q.i]) > 6)) trees.push(q.i); }
     log(`PHYSICS TREES ${trees.length} picked: ${trees.map((i) => `${F.species[F.sp[i]].name} ${F.crown(i).h.toFixed(1)} m at ${Math.hypot(F.x[i] - pod.x, F.z[i] - pod.z).toFixed(0)} m`).join(', ')}`);
