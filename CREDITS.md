@@ -229,6 +229,10 @@ Kenney samples in `public/sfx/ui/`, and `cine` thuds reuse its rubberduck hits.
 | `game/crack_2` | Hard Candy / Bone Crunch by clif_creates | clif_creates | https://freesound.org/people/clif_creates/sounds/392883/ | CC0 |
 | `game/crack_3-4`, `game/hit_1-3`, `cine/crunch_2`, `cine/glass_1-2` | 75 CC0 breaking / falling / hit sfx (bfh1_glass_breaking_01.ogg, bfh1_glass_breaking_03.ogg, bfh1_hit_01.ogg, bfh1_hit_03.ogg, bfh1_hit_06.ogg, bfh1_rock_breaking_03.ogg ...) | rubberduck | https://opengameart.org/content/75-cc0-breaking-falling-hit-sfx | CC0 |
 | `game/hit_4` | 100 CC0 SFX #2 (sfx100v2_hit_01.ogg) | rubberduck | https://opengameart.org/content/100-cc0-sfx-2 | CC0 |
+| `game/tree_creak_1`, `game/tree_crash_1` | Big Tree Fall in Forest | Kinoton | https://freesound.org/people/Kinoton/sounds/494071/ | CC0 |
+| `game/tree_creak_2`, `game/tree_crash_3` | timber tree falling 1 | matt_beer | https://freesound.org/people/matt_beer/sounds/515313/ | CC0 |
+| `game/tree_crash_2` | timber tree falling 2 | matt_beer | https://freesound.org/people/matt_beer/sounds/515312/ | CC0 |
+| `game/tree_crash_4` | A Tree Falling Down.wav | ecfike | https://freesound.org/people/ecfike/sounds/139952/ | CC0 |
 | `game/zap_1` | Electric zap.wav by michael_grinnell | michael_grinnell | https://freesound.org/people/michael_grinnell/sounds/512471/ | CC0 |
 | `game/zap_2` | Spark by elliott.klein | elliott.klein | https://freesound.org/people/elliott.klein/sounds/189630/ | CC0 |
 | `game/zap_3` | jacobs ladder from side.wav by parabolix | parabolix | https://freesound.org/people/parabolix/sounds/449013/ | CC0 |
