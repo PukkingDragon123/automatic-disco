@@ -66,6 +66,10 @@ export const GLB_MOTION: Record<string, GlbMotion[]> = {
   bio_splice_rig: [{ mode: 'press', axis: 'x', speed: 0.25, amp: 0.45 }, { mode: 'spin', axis: 'y', speed: 0.6 }],
 };
 
+/** per building kind: a pose for any other named node (relative to its pivot, as a part's), or null to leave it at
+ *  rest. Registered by the kind's owner, e.g. the Cage Trap's drop door (beasts/furniture.ts) */
+export const GLB_NODE_POSE: Record<string, (b: FBuilding, node: string) => THREE.Matrix4 | null> = {};
+
 /** the index into the part motions for a .glb node name ('part0' -> 0), or -1 */
 export const partIndex = (node: string) => (node.startsWith('part') ? Number(node.slice(4)) : -1);
 

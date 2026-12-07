@@ -26,7 +26,7 @@ import { FAUNA_GENES, vialsOf, type Specimen } from '../life/invert/splice';
 import { abilityOfTag } from '../life/abilities/defs';
 import { BUG_MODELS } from '../life/invert/bugs.gen';
 import { faunaOf } from '../fauna/system';
-import { FODDER } from './furniture';
+import { FODDER, trapDoor } from './furniture';
 import { sfx } from '../audio/audio';
 import { toast } from '../ui/kit';
 
@@ -65,6 +65,10 @@ export class FaunaCatch {
   tasks: NetTask[] = [];
   /** giant id -> the trap that lures it */
   private lured = new Map<number, number>();
+  /** traps shut on a giant: trap id -> ranch time the drone has carried it off to the lab (the door is raised then) */
+  private held = new Map<number, number>();
+  /** the trap's door is down on a giant (a few seconds, until the drone has lifted it out) */
+  holds(t: FBuilding) { const u = this.held.get(t.id); if (u === undefined) return false; if (this.R.now < u) return true; this.held.delete(t.id); return false; }
   constructor(readonly R: Ranch) {}
   private get F() { return faunaOf(this.R.g); }
   private seen(x: number, z: number) { return this.F?.host.seen?.(x, z) ?? true; }
@@ -93,6 +97,7 @@ export class FaunaCatch {
     if (d > 0.9) { g.state = 'walk'; g.tx = t.x; g.tz = t.z; g.t = 0; g.dur = 60; return true; }
     // the drop door falls: the giant goes live to the lab
     this.lured.delete(g.id);
+    this.held.set(t.id, this.R.now + 8); trapDoor(t.id, true);
     const len = giantLength(g);
     const spec = inv.capture(g);
     t.inBuf.set(FODDER() as ItemId, Math.max(0, (t.inBuf.get(FODDER() as ItemId) ?? 0) - 2));

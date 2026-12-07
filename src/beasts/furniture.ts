@@ -19,6 +19,8 @@ import { MG } from '../factory/models';
 import { L } from '../factory/tex';
 import { ITEMS } from '../factory/items';
 import { registerContent } from '../rooms/classify';
+import * as THREE from 'three';
+import { GLB_NODE_POSE } from '../factory/glbMachines';
 
 type V3 = [number, number, number];
 /** an item id if the catalogue has it, else a stand-in that does */
@@ -174,6 +176,27 @@ const MODELS: Record<string, (m: MG) => void> = {
 };
 
 // ------------------------------------------------------------------------------------------------ registration
+// the Cage Trap's drop door (the Blender model's node 'door', raised): it falls 1.1 m when the trap shuts (a quarter
+// second, accelerating) and is wound back up over a second when the cage is emptied (beasts/ranch.ts traps / shut)
+const DOOR_DROP = 1.1, _door = new THREE.Matrix4();
+const doors = new Map<number, { shut: boolean; t: number }>();
+const clock = () => performance.now() / 1000;
+/** the trap's door falls (shut) or is raised (open); a no-op when it already is */
+export function trapDoor(id: number, shut: boolean) {
+  const d = doors.get(id);
+  if (d ? d.shut === shut : !shut) return;
+  doors.set(id, { shut, t: clock() });
+}
+export const trapShut = (id: number) => !!doors.get(id)?.shut;
+GLB_NODE_POSE.cage_trap = (b, node) => {
+  if (node !== 'door') return null;
+  const d = doors.get(b.id); if (!d) return null;
+  const k = clock() - d.t;
+  const down = d.shut ? Math.min(1, (k / 0.25) ** 2) : 1 - Math.min(1, k / 1.0);
+  if (down <= 0) { if (!d.shut) doors.delete(b.id); return null; }
+  return _door.makeTranslation(0, -DOOR_DROP * down, 0);
+};
+
 export const BIO_KINDS = ['trough', 'straw_bed', 'nest', 'cage_trap', 'sampler', 'sequencer', 'splice_rig', 'implant_table'] as const;
 export type BioKind = (typeof BIO_KINDS)[number];
 type Hooks = NonNullable<FDef['hooks']>;

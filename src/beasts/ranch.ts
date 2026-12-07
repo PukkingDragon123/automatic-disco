@@ -52,7 +52,7 @@ import {
 } from './beast';
 import { archetypeOf } from './archetypes';
 import { wildGenome } from './genome';
-import { FODDER, SAMPLE, REAGENT, VIAL, itemOr } from './furniture';
+import { FODDER, SAMPLE, REAGENT, VIAL, itemOr, trapDoor } from './furniture';
 import { RogueRuns } from './rogue';
 import { penCourtship } from '../life/courtship/pen';
 import { FaunaCatch, faunaVial, geneLabel, type FaunaTag } from './specimens';
@@ -534,7 +534,9 @@ export class Ranch {
     const traps = f.buildings.filter((b) => !b.dead && b.kind === 'cage_trap');
     for (const t of traps) {
       const held = [...this.rt.values()].find((q) => q.trap === t && q.act === 'caged');
-      if (held) { t.status = 'blocked'; continue; }
+      const giant = this.fauna.holds(t);
+      trapDoor(t.id, !!held || giant);
+      if (held || giant) { t.status = 'blocked'; continue; }
       const bait = t.inBuf.get(FODDER() as ItemId) ?? 0;
       if (bait < 2) { t.status = 'starved'; continue; }
       t.status = 'working';
@@ -571,7 +573,7 @@ export class Ranch {
     this.beasts.push(b);
     const lin = this.book.note(b.genome, this.now);
     const rt = this.link(b, c);
-    rt.trap = t; this.setAct(rt, 'caged');
+    rt.trap = t; this.setAct(rt, 'caged'); trapDoor(t.id, true);
     t.inBuf.set(FODDER() as ItemId, Math.max(0, (t.inBuf.get(FODDER() as ItemId) ?? 0) - 2));
     // bait is the cage's food while it waits
     sfx('crack', 1, 0.8); sfx('callS', c.size, 0.7);

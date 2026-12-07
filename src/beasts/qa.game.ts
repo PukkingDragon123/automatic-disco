@@ -96,7 +96,7 @@ function room(g: Game, x: number, z: number, w: number, d: number, floor: string
 }
 function ranchScene(g: Game) {
   const R = ranchOf(g)!, f = g.factory, sys = roomsOf(g)!;
-  const [ax, az] = findYard(g, 24, 12, [[0, 0, 7, 5]]);
+  const [ax, az] = findYard(g, 30, 12, [[0, 0, 9, 5]]);
   const yard = (x0: number, z0: number, x1: number, z1: number) => { const F = g.world.flora, cut: number[] = []; F.near((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 1, (i) => { if (F.x[i] >= x0 && F.x[i] <= x1 && F.z[i] >= z0 && F.z[i] <= z1) cut.push(i); }); for (const i of cut) F.remove(i); };
   yard(ax - 3, az - 3, ax + 33, az + 19);
   const put = (kind: string, x: number, z: number, r = 0) => { const b = f.place(kind as never, Math.round(x), Math.round(z), r, true); if (!b) console.warn('BQ place refused', kind, x, z, f.why(kind as never, Math.round(x), Math.round(z), r, true)); else { b.rise = 1; } return b; };
@@ -115,14 +115,16 @@ function ranchScene(g: Game) {
     yard(at[0] - 1, at[1] - 1, at[0] + w + 1, at[1] + d + 1);
     return room(g, at[0], at[1], w, d, floor);
   };
-  const pen = roomAt(7, 5, ax, az), P0 = pen ? boundsOf(pen.outline) : null;
-  const bpen = roomAt(7, 5, P0 ? P0.x1 + 1 : ax + 8, P0 ? P0.z0 : az), B0 = bpen ? boundsOf(bpen.outline) : null;
-  const lab = roomAt(9, 6, B0 ? B0.x1 + 1 : ax + 16, B0 ? B0.z0 : az, 'concrete'), L0 = lab ? boundsOf(lab.outline) : null;
+  // 9 x 5 pens: the straw beds are 2 x 3 stalls (art-bio's model, the beasts are cow-sized)
+  const pen = roomAt(9, 5, ax, az), P0 = pen ? boundsOf(pen.outline) : null;
+  const bpen = roomAt(9, 5, P0 ? P0.x1 + 1 : ax + 10, P0 ? P0.z0 : az), B0 = bpen ? boundsOf(bpen.outline) : null;
+  const lab = roomAt(9, 6, B0 ? B0.x1 + 1 : ax + 20, B0 ? B0.z0 : az, 'concrete'), L0 = lab ? boundsOf(lab.outline) : null;
   const o = (q: { x0: number; z0: number } | null, dx: number, dz: number, fx: number, fz: number): [number, number] => (q ? [q.x0 + dx, q.z0 + dz] : [fx + dx, fz + dz]);
-  const pp = (dx: number, dz: number) => o(P0, dx, dz, ax, az), bp = (dx: number, dz: number) => o(B0, dx, dz, ax + 8, az), lp = (dx: number, dz: number) => o(L0, dx, dz, ax + 16, az);
+  const pp = (dx: number, dz: number) => o(P0, dx, dz, ax, az), bp = (dx: number, dz: number) => o(B0, dx, dz, ax + 10, az), lp = (dx: number, dz: number) => o(L0, dx, dz, ax + 20, az);
   const troughs = [put('trough', ...pp(1, 1)), put('trough', ...bp(1, 1))];
-  put('straw_bed', ...pp(4, 1)); put('straw_bed', ...pp(4, 3)); put('straw_bed', ...pp(1, 3));
-  put('nest', ...bp(4, 1)); put('straw_bed', ...bp(1, 3)); put('straw_bed', ...bp(4, 3));
+  // trough 2 x 1 at (1,1); straw beds 2 x 3: (1,2) under the trough, (4,1) and (6,1) along the back; the nest 2 x 2
+  put('straw_bed', ...pp(1, 2)); put('straw_bed', ...pp(4, 1)); put('straw_bed', ...pp(6, 1));
+  put('nest', ...bp(4, 1)); put('straw_bed', ...bp(1, 2)); put('straw_bed', ...bp(6, 1));
   const table = put('implant_table', ...lp(1, 1)), rig = put('splice_rig', ...lp(5, 1)), samp = put('sampler', ...lp(1, 4)), seq = put('sequencer', ...lp(2, 4));
   const smelter = put('smelter', ...lp(5, 3)), cons = put('constructor', ...lp(7, 1));
   const [tx, tz] = pp(2, 8);

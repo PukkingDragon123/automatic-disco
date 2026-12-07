@@ -11,6 +11,7 @@
 //   view.settle(id)                               the finished roof dips 5 cm and springs back (the completion juice)
 //   view.filter = (room, piece) => bool           show only some pieces (the ROOM tool's ghost of a door or window)
 //   view.movers = () => [{ x, z }, ...]           what walks or flies about (beasts, drones): a door swings open as one comes near
+//   view.onDoor = (room, x, z, open) => ...       a leaf starts to swing (src/juice plays the hinge creak)
 // A room staked out after the view's first frame drops its batter boards and stakes in from 0.3 m with a bounce.
 // art-structures: the members come from the Blender shell kits (glbKit.ts: shell_<mat>.glb wall, roof and gable
 // modules, shell_floor tiles, door / window / port fittings, the scaffold bays and the stockpile pallet); the code-built
@@ -176,7 +177,7 @@ class RoomView {
   kitRev = -1;
 
   // ---------------------------------------------------------------- door leaves (they swing on their hinge)
-  private leaves: { piece: number; pivot: THREE.Group; meshes: THREE.Mesh[]; ang: number; goal: number; hold: number; swing: number; vis: boolean; t0: number; x: number; z: number }[] = [];
+  private leaves: { piece: number; pivot: THREE.Group; meshes: THREE.Mesh[]; ang: number; goal: number; hold: number; swing: number; vis: boolean; t0: number; x: number; z: number; near?: boolean }[] = [];
   private buildLeaves(ls: Leaf[]) {
     for (const lf of ls) {
       const pivot = new THREE.Group();
@@ -201,11 +202,11 @@ class RoomView {
       pivot.visible = false;
       this.group.add(pivot);
       const w = new THREE.Vector3(0.4, 0, 0).applyMatrix4(lf.M);
-      this.leaves.push({ piece: lf.piece, pivot, meshes, ang: 0, goal: 0, hold: 0, swing: lf.swing, vis: false, t0: 0, x: w.x, z: w.z });
+      this.leaves.push({ piece: lf.piece, pivot, meshes, ang: 0, goal: 0, hold: 0, swing: lf.swing, vis: false, t0: 0, x: w.x, z: w.z, near: false });
     }
   }
   /** show the leaves of laid doors (dropping in), swing them toward open when a mover is near */
-  private updateLeaves(now: number, dt: number, movers: { x: number; z: number }[] | null, filter?: ((room: Room, piece: number) => boolean) | null) {
+  private updateLeaves(now: number, dt: number, movers: { x: number; z: number }[] | null, filter?: ((room: Room, piece: number) => boolean) | null, door?: ((x: number, z: number, open: boolean) => void) | null) {
     for (const l of this.leaves) {
       const want = (!filter || filter(this.room, l.piece)) && this.room.shell.progress(l.piece) >= 1 - 1e-6;
       if (want !== l.vis) { l.vis = want; l.pivot.visible = want; l.t0 = this.first ? now - 1 : now; }
@@ -214,6 +215,8 @@ class RoomView {
       l.pivot.children.forEach((m) => { m.position.y = -0.3 * (1 - easeOutBack(e)); });
       let near = false;
       if (movers) for (const m of movers) if ((m.x - l.x) ** 2 + (m.z - l.z) ** 2 < 2.2 * 2.2) { near = true; break; }
+      // the hinge creaks as the leaf starts to swing (juice: RoomsView.onDoor)
+      if (near !== l.near) { l.near = near; if (door && !this.first && (near || l.ang > 0.4)) door(l.x, l.z, near); }
       l.goal = near ? 1.35 : 1.35 * l.hold;
       const k = 1 - Math.exp(-dt * (near ? 5 : 2.5));
       l.ang += (l.goal - l.ang) * k;
@@ -265,11 +268,11 @@ class RoomView {
   /** the roof's settle (performance.now() / 1000 when it started; -1 none) */
   settleT0 = -1;
   /** reveal / hide members for the shell's progress; returns the members that appeared this frame */
-  update(now: number, onAppear?: (st: Sub) => void, filter?: ((room: Room, piece: number) => boolean) | null, movers?: { x: number; z: number }[] | null) {
+  update(now: number, onAppear?: (st: Sub) => void, filter?: ((room: Room, piece: number) => boolean) | null, movers?: { x: number; z: number }[] | null, door?: ((x: number, z: number, open: boolean) => void) | null) {
     const sh = this.room.shell, plan = sh.plan;
     const animate = !this.first;
     const dt = this.lastNow ? Math.min(0.1, Math.max(0, now - this.lastNow)) : 0; this.lastNow = now;
-    this.updateLeaves(now, dt, movers ?? null, filter);
+    this.updateLeaves(now, dt, movers ?? null, filter, door);
     // the scaffold: up while the frame, cladding and roof go up (stages 2..4), struck for the finish
     const si = sh.stageIndex(), scaf = si >= 2 && si <= 4 && !filter ? 1 : 0;
     if (scaf !== this.scafVis) {
@@ -373,6 +376,8 @@ export class RoomsView {
   filter: ((room: Room, piece: number) => boolean) | null = null;
   /** what walks or flies about (beasts, drones): a door swings open as one comes within 2.2 m of it */
   movers: (() => Iterable<{ x: number; z: number }>) | null = null;
+  /** a door leaf starts to swing open (a mover came near) or shut (src/juice: the hinge's recorded creak) */
+  onDoor: ((room: Room, x: number, z: number, open: boolean) => void) | null = null;
   /** rooms seen at the first frame are the loaded ones; a room added after it is staked out now (its marks fall in) */
   private ready = false;
   constructor(parent: THREE.Object3D, public rooms: RoomSet) { this.group.name = 'rooms'; parent.add(this.group); preload(); }
@@ -390,7 +395,7 @@ export class RoomsView {
       let v = this.views.get(r.id);
       if (!v) { v = new RoomView(r); this.views.set(r.id, v); this.group.add(v.group); v.build(this.animateExisting || this.ready); }
       else if (v.rev !== r.rev || v.room !== r || v.kitRev !== glbRev) { v.room = r; v.build(false); }
-      v.update(now, this.onPiece ? (s) => this.onPiece!(r, s) : undefined, this.filter, mv);
+      v.update(now, this.onPiece ? (s) => this.onPiece!(r, s) : undefined, this.filter, mv, this.onDoor ? (x, z, open) => this.onDoor!(r, x, z, open) : null);
       v.updateCut(dt);
     }
     this.ready = true;

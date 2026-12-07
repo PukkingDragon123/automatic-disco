@@ -1,12 +1,14 @@
 // BUILD MODE JUICE: the blueprint mode's little physical reactions, on the UI CORE kit (src/ui/kit: recorded CC0
-// sounds, the placement dust, the bitmap Alagard). This file only maps the build mode's words onto the kit and adds the
-// two curves the drops use.
+// sounds, the placement dust). This file only maps the build mode's words onto the kit; the drop itself (0.3 m, squash
+// 0.85 / 1.12, overshoot 1.05, settled in 0.25 s, dust, thunk) is src/juice/place.ts dropIn, and squash() here is that
+// same curve for anything else that lands.
 //   play(name, rate?, vol?)       'drop' 'thud' 'dirt' 'lift' 'turn' 'open' 'close' 'tick' 'deny' 'pick' 'confirm'
 //                                 'swoosh' 'swooshOut' 'paper' 'lock' 'clink' 'creak' (kit uiSfx kinds underneath)
 //   placeDust(x, y, weight, o?)   the kit's dust ring at a screen point; weight here is the build weight 0.25 .. 3
 //   squash(t, weight)             the squash-and-stretch of a landing [sxz, sy] (t = 0 at touch-down)
 import { uiSfx, type UiSfx } from '../kit/sound';
 import { placeDust as kitDust } from '../kit/juice';
+import { placeCurve, LAND_MS } from '../../juice/place';
 
 export const ease = {
   out3: (t: number) => 1 - (1 - t) ** 3,
@@ -15,13 +17,12 @@ export const ease = {
   outBack: (t: number, s = 1.70158) => 1 + (s + 1) * (t - 1) ** 3 + s * (t - 1) ** 2,
 };
 export const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-/** squash and stretch for a drop that lands at t = 0: [sxz, sy] (stretched while it falls, settles by 0.55 s) */
+/** squash and stretch for a drop that lands at t = 0 (seconds): [sxz, sy], the V9 placement curve (settled 0.18 s
+ *  after touch-down); weight is kept for old callers (the curve is the same for every weight) */
 export function squash(t: number, weight = 1): [number, number] {
-  if (t < 0) return [0.93, 1.1];
-  if (t > 0.55) return [1, 1];
-  const a = Math.min(1.4, 0.5 + weight * 0.35);
-  const e = Math.exp(-t * 7.5) * Math.cos(t * 26);
-  return [1 + 0.16 * a * e, 1 - 0.24 * a * e];
+  void weight;
+  const c = placeCurve(LAND_MS + t * 1000);
+  return [c.sxz, c.sy];
 }
 
 const MAP: Record<string, [UiSfx, number, number]> = {

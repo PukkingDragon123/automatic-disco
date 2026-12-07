@@ -11,7 +11,7 @@ import { machineMaterial, MU } from './tex';
 import { iconArray, ITEM_INDEX, ITEM_IDS, type ItemId } from './items';
 import { gbuf, F_SEL, F_HOVER } from '../gfx/gbuf';
 import { loadGlb, glbReady } from '../models/glb';
-import { GLB_MACHINES, GLB_MOTION, GlbMachineBatch, GlbSingle, partIndex, type GlbMotion } from './glbMachines';
+import { GLB_MACHINES, GLB_MOTION, GLB_NODE_POSE, GlbMachineBatch, GlbSingle, partIndex, type GlbMotion } from './glbMachines';
 
 const _m = new THREE.Matrix4(), _p = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _e = new THREE.Euler();
 const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
@@ -276,7 +276,8 @@ export class FactoryRender {
    *  model's parts[k]) */
   private glbPose(inst: GlbMachineBatch['inst'], i: number, b: FBuilding) {
     const parts: GlbMotion[] = GLB_MOTION[inst.asset.name] ?? this.modelOf(b).parts;
-    inst.set(i, _m, (node) => { const p = parts[partIndex(node)]; if (!p) return null; this.partPose(b, p); return _p; });
+    const np = GLB_NODE_POSE[b.kind];
+    inst.set(i, _m, (node) => { const q = np?.(b, node); if (q) return q; const p = parts[partIndex(node)]; if (!p) return null; this.partPose(b, p); return _p; });
   }
   /** the selected and hovered buildings, drawn singly so the post pass rims them */
   private highlight() {
