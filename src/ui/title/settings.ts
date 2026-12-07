@@ -10,7 +10,7 @@ import { panel, section, status, keyHint, bindTip, hideTip, type PKey } from '..
 import { mkey, mslider, mkeyText } from './mkit';
 import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
-import { settings, setSettings, resetSettings, onSettings, qualityProfile, MOTION_BLUR_LEVELS, type Settings, type Quality } from '../../settings';
+import { settings, setSettings, resetSettings, onSettings, qualityProfile, MOTION_BLUR_LEVELS, type Settings, type Quality, type Gore } from '../../settings';
 import { displayModes, displayMode, setDisplayMode, onDisplayMode, lastSavedAt } from './services';
 import { desktop } from '../../desktop';
 import { agoText } from './saves';
@@ -130,7 +130,7 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
       row('MOTION BLUR', 'Camera and fast-object blur, like a film camera. Always off on LOW quality and when your system asks for reduced motion.', (c) => { choice<number>(c, MOTION_BLUR_LEVELS.map(([l, v]) => [v, l] as [number, string]), () => MOTION_BLUR_LEVELS.reduce((b, [, v]) => (Math.abs(v - settings.motionBlur) < Math.abs(b - settings.motionBlur) ? v : b), 0), (v) => setSettings({ motionBlur: v })); });
       body.append(section('INTERFACE'));
       row('UI SCALE', 'The size of the interface. AUTO follows the window height; larger sizes suit TVs and very dense screens.', (c) => { choice<number>(c, [[0, 'AUTO'], [2, '1X'], [3, '1.5X'], [4, '2X']], () => settings.uiScale, (v) => setSettings({ uiScale: v })); });
-      row('SCREEN SHAKE', 'Shake on impacts, heavy placements and explosions.', (c) => { choice<boolean>(c, [[true, 'ON'], [false, 'OFF']], () => settings.shake, (v) => setSettings({ shake: v })); });
+      row('SCREEN SHAKE', 'How hard the view shakes for heavy machines (2 t and up) set down, explosions, titan stomps and the storm. Nothing else shakes. 0% turns it off; your system asking for reduced motion does too.', (c) => { const p = slider(c, () => (settings.shake ? settings.shakeK : 0), (v) => setSettings({ shakeK: v, shake: v > 0 }), 'amber'); off.push(onSettings((_s, ch) => { if (ch.includes('shakeK') || ch.includes('shake')) p(); })); });
     } else if (t === 'audio') {
       body.append(section('VOLUME'));
       const vol = (label: string, k: keyof Settings, desc: string, col: 'amber' | 'teal' | 'green') => row(label, desc, (c) => { const p = slider(c, () => settings[k] as number, (v) => setSettings({ [k]: v } as Partial<Settings>), col); off.push(onSettings((_s, ch) => { if (ch.includes(k)) p(); })); });
@@ -162,6 +162,7 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
     } else {
       body.append(section('PLAY'));
       row('PAUSE ON FOCUS LOSS', 'When the window loses focus (another app, alt-tab), the game pauses and opens its pause panel.', (c) => { choice<boolean>(c, [[true, 'ON'], [false, 'OFF']], () => settings.pauseOnBlur, (v) => setSettings({ pauseOnBlur: v })); });
+      row('GORE', 'ON: blood sprays and stains, wounds, severed limbs and corpses. REDUCED: a few dark specks, no wounds or severing. OFF: no blood at all.', (c) => { choice<Gore>(c, [['on', 'ON'], ['reduced', 'REDUCED'], ['off', 'OFF']], () => settings.gore, (v) => setSettings({ gore: v })); });
       row('TOOLTIPS', 'FULL shows every number and hint; BRIEF only the name and status; OFF hides them.', (c) => { choice<number>(c, [[0, 'OFF'], [1, 'BRIEF'], [2, 'FULL']], () => settings.tips, (v) => setSettings({ tips: v })); });
       const asD = row('AUTOSAVE', '', (c) => { choice<number>(c, [[0, 'OFF'], [2, '2 MIN'], [5, '5 MIN'], [10, '10 MIN'], [15, '15 MIN']], () => settings.autosave, (v) => { setSettings({ autosave: v }); paintAs(); }); });
       const paintAs = () => { (asD.querySelector('.st-d') as HTMLElement).textContent = settings.autosave ? `Saves the colony every ${settings.autosave} minutes of unpaused play. Last save: ${agoText(lastSavedAt())}.` : 'Off: the colony saves only when you save (the pause panel) or leave.'; };

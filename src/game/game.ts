@@ -27,6 +27,7 @@ import type { Post } from '../gfx/post';
 import type { Species } from './species';
 import { aimCorePod, startCrashSite, defaultSkid } from './podCore';
 import { Factions } from './factions';
+import { creatureCall } from '../juice/sounds';
 import { Factory } from '../factory/factory';
 import { installInventory, type Inventory } from '../inv';
 import type { Storage } from '../inv/storage';
@@ -411,14 +412,14 @@ export class Game implements Screen {
     if (tgt) {
       for (const c of own) { c.order = { kind: 'attack', x: tgt.x, z: tgt.z, target: tgt.id }; c.path = null; }
       tgt.fx.flash.value = 0.7; tgt.fx.flashCol.value.setRGB(1, 0.3, 0.2);
-      sfx('call', own[0].size, 0.5);
+      creatureCall(own[0], 0.5);
       return;
     }
     const g = this.groundAt(mx, my);
     if (!g) return;
     this.formation(own, g.x, g.z, 'move');
     this.fx.burst(g.x, g.y + 0.1, g.z, 6, VEYR.vein, { glow: true, up: 0.8, speed: 1.2, size: 2, life: 0.5 });
-    sfx('call', own[0].size, 0.35);
+    creatureCall(own[0], 0.35);
     void queue;
   }
   formation(units: Creature[], x: number, z: number, kind: 'move' | 'amove') {
@@ -480,7 +481,7 @@ export class Game implements Screen {
       for (const h of this.world.hives) h.update(simDt);
       // the space race: the robot programmes and the human expeditions (factions/*)
       this.factions?.update(simDt);
-      if (Math.random() < simDt * 0.4) { const c = this.world.creatures[Math.floor(Math.random() * this.world.creatures.length)]; if (c && !c.dead && c.mesh.visible) sfx('call', c.size, this.audible(c.x, c.z) * 0.35); }
+      if (Math.random() < simDt * 0.4) { const c = this.world.creatures[Math.floor(Math.random() * this.world.creatures.length)]; if (c && !c.dead && c.mesh.visible) creatureCall(c, this.audible(c.x, c.z) * 0.35); }
     } else for (const h of this.world.hives) for (const b of h.buildings) b.sync(dt, this.world.time);
     // v6: the colony (pod, arms, drones, structures, crew, vitals); servos and the UI run on real time, work on sim time
     try { this.colony?.update(dt, simDt); } catch (e) { if (this.colErr++ < 5) console.error('colony', e); }

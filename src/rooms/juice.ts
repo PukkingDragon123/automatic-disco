@@ -1,8 +1,9 @@
 // ROOM JUICE (V9.md 4, "Room build-up"): a room is felt going up, and nothing shakes the camera for it.
 //   a member laid   every board, stud, course or sheet sliding into place knocks once in its material: a tok per
 //                   delivered unit as the builders lay it (at most one every 90 ms, quieter with distance)
-//   completion      a ring of dust rolls out along every wall metre, the roof settles (RoomsView.settle), three
-//                   hammer blows and a bell, and "PLANK ROOM ✓" (or its type, "WORKSHOP ✓") pops over the roof
+//   completion      a ring of dust rolls out along every wall metre (3D grit and the kit's pixel dust), the roof
+//                   settles (RoomsView.settle), three recorded hammer blows (src/juice/sounds.ts) and a bell, and
+//                   "PLANK ROOM ✓" (or its type, "WORKSHOP ✓") pops over the roof
 //   a new type      a finished room furnished into a Workshop, a Pen ...: the bell and "WORKSHOP ✓"
 //   the stake-out   the batter boards drop in (the view); ui/build/roomtool.ts adds the dust ring and the thunk
 //
@@ -17,6 +18,9 @@ import { SHELL_MATS, type ShellMatId } from './materials';
 import { landSfx } from '../world/resources3d/sound';
 import type { Sound } from '../world/resources3d/forms';
 import { uiSfx } from '../ui/kit/sound';
+import { placeDust } from '../ui/kit/juice';
+import { sfx } from '../audio/audio';
+import '../juice/sounds';
 import { csfx } from '../ui/cineAudio';
 import { pixelTicks } from '../ui/build/ticks';
 
@@ -60,11 +64,14 @@ export function popOver(g: Game, r: Room, text: string, color = POP_OK) {
 export function finishJuice(g: Game, R: RoomsSystem, r: Room) {
   const plan = r.shell.plan, col = DUST[r.mat] ?? 0xb89a6c;
   for (const s of plan.segs) g.fx.burst(s.mx + s.nx * 0.35, r.y + 0.12, s.mz + s.nz * 0.35, 3, col, { speed: 1.5, up: 0.5, size: 3.4, life: 0.8, grav: 1.5 });
+  // the perimeter dust ring in the kit's pixel dust (src/juice): a puff rolling out from every other wall metre
+  plan.segs.forEach((s, i) => { if (i % 2) return; const [sx, sy, ok] = g.screenOf(s.mx + s.nx * 0.4, r.y + 0.05, s.mz + s.nz * 0.4); if (ok) placeDust(sx, sy, 0.3, { ground: 'dirt', sound: false, scale: 0.8 }); });
   R.view.settle(r.id);
   const v = audible(g, r);
   if (v > 0.02) {
     const knock = KNOCK[r.mat] ?? 'wood';
-    [0, 150, 300].forEach((ms, i) => setTimeout(() => { landSfx(knock, 0.55 + i * 0.1, v); uiSfx('metal', 0.35 * v, 1.25 - i * 0.04 + (Math.random() - 0.5) * 0.1); }, ms));
+    // three recorded hammer blows on the last nail, then the bell
+    [0, 170, 340].forEach((ms, i) => setTimeout(() => { sfx('hammer', 1 + i * 0.03, 0.85 * v); landSfx(knock, 0.3, v * 0.45); }, ms));
     setTimeout(() => csfx('chime', 0.9 * v, 1), 560);
   }
   const t = r.type;
