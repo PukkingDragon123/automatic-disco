@@ -46,7 +46,8 @@ export function dockHotkey(e: KeyboardEvent): boolean {
 }
 
 export type DockId = 'build' | 'research' | 'troops' | 'lab' | 'ship';
-export const DOCK_IDS: DockId[] = ['build', 'research', 'troops', 'lab', 'ship'];
+/** the slots the dock draws (V9: no SHIP slot, the ship is MERIDIAN's; 'ship' stays in DockId until R2's dock) */
+export const DOCK_IDS: DockId[] = ['build', 'research', 'troops', 'lab'];
 const NAMES: Record<DockId, string> = { build: 'BUILD', research: 'RESEARCH', troops: 'TROOPS', lab: 'LAB', ship: 'SHIP' };
 const KIND: Record<DockId, TransitionKind> = { build: 'swoop', research: 'iris', troops: 'shutter', lab: 'dissolve', ship: 'iris' };
 const STAGE: Record<DockId, Mat> = { build: 'blueprint', research: 'brass', troops: 'olive', lab: 'enamel', ship: 'steel' };
