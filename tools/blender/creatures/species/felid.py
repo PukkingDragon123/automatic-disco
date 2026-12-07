@@ -35,7 +35,7 @@ def build():
     S = B.S
     tailtip, tailroot = V(0, 0.32, -1.98), V(0, 0.9, -0.86)
     rump, loin, chest = V(0, 0.93, -0.7), V(0, 0.97, -0.2), V(0, 1.0, 0.35)
-    nb, poll, nose = V(0, 1.05, 0.62), V(0, 1.12, 0.84), V(0, 1.0, 1.15)
+    nb, poll, nose = V(0, 1.05, 0.62), V(0, 1.12, 0.84), V(0, 1.01, 1.12)
     tail = [tailroot, V(0, 0.72, -1.08), V(0, 0.48, -1.42), V(0, 0.34, -1.72), tailtip]
     B.axis = [tailtip, tail[3], tail[2], tail[1], tailroot, rump, loin, chest, nb, poll, lerp(poll, nose, 0.5), nose]
     S.chain([V(0, 1.07, -0.7), V(0, 1.08, -0.2), V(0, 1.15, 0.38)], [0.1, 0.11, 0.13], k=0.09)          # spine
@@ -47,13 +47,13 @@ def build():
     S.chain([V(0, 1.0, 0.5), V(0, 1.06, 0.68), V(0, 1.11, 0.82)], [0.24, 0.2, 0.16], k=0.07)              # neck
     S.chain(tail, [0.07, 0.05, 0.04, 0.034, 0.028], k=0.03)
     skull(B, poll, nose,
-          cranium=dict(w=0.118, h=0.1, l=0.11, at=0.28, u=0.03),
-          muzzle=dict(w0=0.106, h0=0.094, w1=0.088, h1=0.072, at0=0.56, u0=-0.008, u1=-0.02),
+          cranium=dict(w=0.12, h=0.118, l=0.12, at=0.3, u=0.036),
+          muzzle=dict(w0=0.108, h0=0.1, w1=0.09, h1=0.082, at0=0.56, u0=-0.012, u1=-0.022),
           jaw=dict(drop=0.085, w=0.08, r0=0.03, r1=0.024, angle_at=0.24, chin_at=0.92, chin_drop=0.65),
           eye=dict(at=0.47, up=0.05, out=0.078, r=0.02, fwd=0.7, pupil='v', canthus=30, upper=32, lower=28, open=1.0, seat=0.35),
           ear=dict(at=0.16, up=0.09, out=0.072),
           nose_pad=dict(at=0.975, u=-0.004, w=0.032, h=0.022, l=0.012),
-          brow=0.7, cheek=1.0, k=0.025)
+          brow=0.95, cheek=1.0, k=0.025)
     hd = B.marks['head']
     for s in (1, -1):
         S.ell(hd['A'](0.86, -0.025, 0.035 * s), (0.032, 0.03, 0.04), k=0.02)                       # whisker pads
