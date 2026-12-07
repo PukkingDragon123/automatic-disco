@@ -206,7 +206,7 @@ def _outward(V, F, c):
 def pupil_size(pupil):
     """the pupil's half width and half height as fractions of the eye's radius (as seen along the gaze)"""
     if pupil == 'h':
-        return 0.42, 0.15
+        return 0.32, 0.12      # a goat's or deer's bar: about two thirds of the iris across, never lid to lid
     if pupil == 'v':
         return 0.09, 0.5
     if pupil == 'pinhole':
