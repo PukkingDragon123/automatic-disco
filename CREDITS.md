@@ -347,6 +347,46 @@ author is credited with thanks.
 | `game/bug_buzz_2` | Bumblebee | Breviceps | https://freesound.org/people/Breviceps/sounds/466795/ | CC0 |
 | `game/bug_wing_1`, `game/bug_wing_2` | Cicada Wings Closeup Buzzes Denoised | loganzsound | https://freesound.org/people/loganzsound/sounds/872856/ | CC0 |
 
+## Juice and audio v9: placing, building, beasts, Teo, weather (src/juice, public/sfx/{game,amb})
+Recorded sounds only, all CC0 Freesound originals (their HQ previews; each page's licence checked when it was fetched),
+cut to single events, high-passed, peak-matched, faded and encoded mono MP3 at 40 kbps, 22.05 kHz by an offline script
+(ffmpeg). Nothing is synthesised: the game only plays, pitches (+-5 % for the placement thunk), mixes and loops them.
+CC0 needs no attribution; every author is credited with thanks.
+
+| files | source (original title) | author | page | licence |
+|---|---|---|---|---|
+| `game/thunk_1-3` | big log on dirt throwing.wav | KrystianPawlowski | https://freesound.org/people/KrystianPawlowski/sounds/584891/ | CC0 |
+| `game/thunk_4` | Heavy Metal Thud on Ground | 7of9Designs | https://freesound.org/people/7of9Designs/sounds/640204/ | CC0 |
+| `game/hammer_1-3` | Hammering Nail | se2001 | https://freesound.org/people/se2001/sounds/513346/ | CC0 |
+| `game/hammer_4` | Outside Hammer | sgrowe | https://freesound.org/people/sgrowe/sounds/342542/ | CC0 |
+| `game/saw_1-2` | Hand Saw.wav | LiezelDippenaar | https://freesound.org/people/LiezelDippenaar/sounds/707527/ | CC0 |
+| `game/door_creak_1` | Door_creak.wav | Taykiraro | https://freesound.org/people/Taykiraro/sounds/638490/ | CC0 |
+| `game/door_creak_2` | Heavy Door Creaking_05.wav | rambler52 | https://freesound.org/people/rambler52/sounds/455324/ | CC0 |
+| `game/door_creak_3` | Opening a creaking door | Ryding | https://freesound.org/people/Ryding/sounds/125957/ | CC0 |
+| `game/clank_1-2` | FX METAL CLANKING ON CONCRETE 501.wav | metrostock99 | https://freesound.org/people/metrostock99/sounds/345080/ | CC0 |
+| `game/clank_3` | Metal Clank (Light and Wobbling) | Mish7913 | https://freesound.org/people/Mish7913/sounds/741355/ | CC0 |
+| `game/cough_1` | Man Coughing.wav | jpkweli | https://freesound.org/people/jpkweli/sounds/154766/ | CC0 |
+| `game/cough_2-3` | Man Coughing | ckvoiceover | https://freesound.org/people/ckvoiceover/sounds/401334/ | CC0 |
+| `game/alarm_bell_1` | fire alarm bell | msx2plus | https://freesound.org/people/msx2plus/sounds/678345/ | CC0 |
+| `game/weld_1` | Welding_Electric Sparks.wav | weaveofkev | https://freesound.org/people/weaveofkev/sounds/396240/ | CC0 |
+| `amb/rain` | Heavy_Rain_Loop.wav | Rubaoliva | https://freesound.org/people/Rubaoliva/sounds/624645/ | CC0 |
+| `amb/rain_light` | Short Rain Loop | dmk67 | https://freesound.org/people/dmk67/sounds/392980/ | CC0 |
+| `game/call_stiltwool_1` | Camelids - Alpaca; High Moan, Take 2 | TheKingOfGeeks360 | https://freesound.org/people/TheKingOfGeeks360/sounds/868310/ | CC0 |
+| `game/call_dungbull_1` | Bovines - Cattle; Loud Bellow from Hereford Bull | TheKingOfGeeks360 | https://freesound.org/people/TheKingOfGeeks360/sounds/827111/ | CC0 |
+| `game/call_dungbull_2` | ANMLFarm_Kuh-Bulle-Agressiv 19_IOKA_NONE_Hofefeld.wav | JakobGille | https://freesound.org/people/JakobGille/sounds/610801/ | CC0 |
+| `game/call_mossback_1-2` | Bovines - American Bison; Nasal Huffs, Close Perspective | TheKingOfGeeks360 | https://freesound.org/people/TheKingOfGeeks360/sounds/867549/ | CC0 |
+| `game/call_mossback_3` | Bovines - Water Buffalo | TheKingOfGeeks360 | https://freesound.org/people/TheKingOfGeeks360/sounds/844327/ | CC0 |
+| `game/call_fourhand_1-3` | chimpanzee.wav | Radio_fragola_gorizia | https://freesound.org/people/Radio_fragola_gorizia/sounds/400085/ | CC0 |
+| `game/call_fourhand_4` | Primates - Vervet Monkey; Alarm Call | TheKingOfGeeks360 | https://freesound.org/people/TheKingOfGeeks360/sounds/879962/ | CC0 |
+| `game/call_knuckler_1` | Gorillaschrei.wav | J0ck0 | https://freesound.org/people/J0ck0/sounds/397054/ | CC0 |
+| `game/call_gapejaw_1` | frog.mp3 | BinaryMonkFlint | https://freesound.org/people/BinaryMonkFlint/sounds/251938/ | CC0 |
+| `game/call_fanfin_1` | goose honk | jahjahjahjah | https://freesound.org/people/jahjahjahjah/sounds/805297/ | CC0 |
+| `game/call_woolpuff_1-2` | guinea_pig.wav | Hatayde | https://freesound.org/people/Hatayde/sounds/580283/ | CC0 |
+| `game/call_titan_1` | Elephant Trumpets Growls.flac | D.jones | https://freesound.org/people/D.jones/sounds/527845/ | CC0 |
+| `game/call_titan_2-3` | Elephant sound | ikbenraar | https://freesound.org/people/ikbenraar/sounds/819668/ | CC0 |
+
+The room completion's bell reuses `cine/chime_1` and the beast birth `game/birth_1-2`, both credited above.
+
 ## Colony posters and the game's fonts (V9: tools/posters, public/posters, public/fonts)
 
 ### Fonts
