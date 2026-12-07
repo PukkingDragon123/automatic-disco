@@ -674,12 +674,14 @@ def fungus(seed=97):
                 top = base + tilt * h
                 sr = cr * 0.22
                 sides = [6, 5, 4][lod]
+                # caps keep a round silhouette at every LOD: a four-sided far cap read as a flat square on the floor
+                csides = [12, 10, 6][lod]
                 tube(g, spline([base, base + tilt * h * 0.5 + v3(r.r(-0.02, 0.02), 0, r.r(-0.02, 0.02)), top], 2 if lod < 2 else 1),
                      [sr * 1.25, sr, sr * 0.9] if lod < 2 else [sr * 1.2, sr * 0.9], sides, a.rect('stalk'), (16, 24), STEM, (0, 0.2), cap=False, col=lambda t, p: 0.7 + 0.3 * t)
                 glowk = (k + v) % 2 == 0
                 # the gills: under the cap from the stalk out to the rim
                 g.pivot = tuple(top)
-                lathe(g, [top, top + tilt], [(sr * 0.9, -0.01), (cr * 0.97, -0.02 - cr * 0.1)][::-1], sides * 2 if lod < 2 else sides, a.rect('gillsg' if glowk else 'gills'),
+                lathe(g, [top, top + tilt], [(sr * 0.9, -0.01), (cr * 0.97, -0.02 - cr * 0.1)][::-1], csides, a.rect('gillsg' if glowk else 'gills'),
                       kind=LUM if glowk else SOLID, branch=0.3, colfn=lambda p, t: 0.6, pivot=tuple(top), nfn=lambda p, nn, t, tl=tilt: -tl)
                 # the cap: the big one a parasol with an umbo, the others cones or upturned funnels; wavy rims
                 form = 'parasol' if big else ('cone', 'funnel', 'parasol')[(k + v) % 3]
@@ -689,7 +691,9 @@ def fungus(seed=97):
                     prof = [(cr * 0.85, -0.02 - cr * 0.05), (cr * 0.88, 0.0), (cr * 0.66, cr * 0.36), (cr * 0.34, cr * 0.78), (0.0, cr * 1.08)]
                 else:
                     prof = [(cr, cr * 0.22), (cr * 1.02, cr * 0.3), (cr * 0.7, cr * 0.16), (cr * 0.3, cr * 0.06), (0.0, cr * 0.08)]
-                rings = lathe(g, [top, top + tilt], prof, sides * 2 if lod < 2 else sides, a.rect('cap' if k % 2 == 0 else 'cap2'), kind=SOLID, branch=0.3,
+                if lod == 2:
+                    prof = [prof[1], prof[len(prof) // 2], prof[-1]]
+                rings = lathe(g, [top, top + tilt], prof, csides, a.rect('cap' if k % 2 == 0 else 'cap2'), kind=SOLID, branch=0.3,
                               pivot=tuple(top), colfn=lambda p, t: 0.62 + 0.38 * t)
                 wav = r.r(4, 7)
                 for ri, ring in enumerate(rings[:2]):
