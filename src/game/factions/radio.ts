@@ -1,12 +1,19 @@
 // Radio intercepts: enemy chatter Unit 07's receiver picks up, shown as typed subtitles under a stencilled tag
-// ("[CONCORD NET] Unit Granite-4: deposit secured"), and the Meridian's warnings when a wave is coming (a relay toast;
-// the old story's Calder dialog when that legacy story runs).
+// ("[CONCORD NET] Unit Granite-4: deposit secured"), and the pod's own warnings when a wave is coming (Unit 07's
+// long-range receiver logs what it reads; the old story's Calder dialog when that legacy story runs). ODDWORLD lands no
+// crew: no human voice warns Unit 07 (MERIDIAN is its own game).
 import type { Game } from '../game';
 import type { FactionId } from './plan';
 import { FACTION_TAG } from './plan';
 import { el, ui, toast } from '../../ui/kit';
 import { sfx } from '../../audio/audio';
 
+/** a spoken warning as the pod's log line: no "Seven" addressed, no orders ("Hold them.", "Let them."), upper case */
+export function podLog(text: string): string {
+  const t = text.replace(/,?\s*Seven\b,?\s*/g, (m) => (m.trim().startsWith(',') && m.trim().endsWith(',') ? ', ' : m.includes(',') && !m.trim().startsWith(',') ? '' : ' '))
+    .replace(/\s*(Hold them|Let them|Get the works ready)\.\s*/g, ' ').replace(/\s+/g, ' ').replace(/\s+([.,:])/g, '$1').trim();
+  return (t.charAt(0).toUpperCase() + t.slice(1)).toUpperCase();
+}
 export type RadioEv = 'land' | 'deposit' | 'build' | 'wave' | 'raid' | 'sighted' | 'lost' | 'hit' | 'vsOther' | 'chatter' | 'eliminated' | 'exhausted' | 'arty' | 'truce' | 'refused' | 'capture' | 'leave';
 const CALL: Record<FactionId, string[]> = {
   soviet: ['Unit Granite-4', 'Column Bastion-2', 'Base {B}', 'Armour group Tern', 'Battery Anvil-1', 'Drone Kite-7', 'Coordinator Varga'],
@@ -80,11 +87,13 @@ export class Radio {
     if (this.queue.length > 4) this.queue.shift();
     this.queue.push({ tag, who, text, f });
   }
-  /** the warning voice: the Meridian's lead scientist over the relay (the legacy story's Calder when it runs) */
+  /** the warning: Unit 07's long-range receiver logs what it reads, in the pod AI's own readout (the legacy story's
+   *  Calder when it runs). The callers word it as speech to "Seven": the address and the orders are dropped, since
+   *  nobody is out there to say them */
   calder(text: string, expr: 'surprised' | 'think' | 'happy' | 'sad' = 'surprised') {
     const st = (this.g as any).story;
     if (st && st.calder && !st.calder.dead && st.beat !== 'opening' && st.beat !== 'wake') { st.say([{ text, expr }]); return; }
-    toast(`<b>DR. SOLANO · MERIDIAN</b> · ${text}`, 'story', 6500);
+    toast(`<b>UNIT 07 · RECEIVER</b> · LOG: ${podLog(text)}`, 'story', 6500);
     sfx('open', 1, 0.4);
   }
   update(dt: number) {

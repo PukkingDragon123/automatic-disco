@@ -51,7 +51,7 @@ export class Corner {
   private keys: { k: 'pause' | 'x1' | 'x2' | 'x3'; b: PKey; on: boolean }[] = [];
   private tiles = new Map<VitalK, Tile>();
   private st: Status; private alerts: HTMLDivElement; private alertKey = '';
-  private trends: Record<string, Trend> = { power: new Trend(), oxygen: new Trend(), food: new Trend(), hull: new Trend(), morale: new Trend() };
+  private trends: Record<string, Trend> = { power: new Trend(), oxygen: new Trend(), food: new Trend(), hull: new Trend(), morale: new Trend(), rogue: new Trend() };
   private acc = 0; private t = 0; private lampsK = ''; private redrawN = 0;
   constructor(readonly g: G) {
     installKitStyle(); installFrame8CSS(); injectCornerCSS();
@@ -243,10 +243,11 @@ export class Corner {
     if (key !== this.podK) {
       this.podK = key;
       const lab = (k: VitalK, l: string, u: string) => { const t = this.tiles.get(k)!; const e = t.el.querySelector('.c8-lab'); if (e) e.textContent = l; t.unit.textContent = u; t.icKey = ''; };
-      if (on) { lab('power', 'POWER', 'kW'); lab('oxygen', 'BATTERY', '%'); lab('food', 'STORES', '%'); lab('crew', 'BEASTS', ''); lab('morale', 'TEO', '%'); }
+      if (on) { lab('power', 'POWER', 'kW'); lab('oxygen', 'BATTERY', '%'); lab('food', 'STORES', '%'); lab('crew', 'BEASTS', ''); lab('morale', pv!.teo ? 'TEO' : 'ROGUE', '%'); }
       else for (const k of ['power', 'oxygen', 'food', 'crew', 'morale'] as VitalK[]) lab(k, TILE[k][0], TILE[k][2]);
-      // V9: the morale well reads TEO (the only human) while he lives
-      this.tiles.get('morale')!.el.style.display = on && !pv!.teo ? 'none' : '';
+      // V9: the morale well reads TEO (the only human) while he lives, then the herd's ROGUE METER (its most stressed
+      // beast): the six wells always full, never an empty slot
+      this.tiles.get('morale')!.el.style.display = '';
       this.tiles.get('crew')!.el.style.display = on && !pv!.beasts ? 'none' : '';
     }
     if (!on || !pv || !v) return false;
@@ -264,6 +265,12 @@ export class Corner {
     if (hb) this.setTile('crew', hb.n, { lvl: L.food === 'crit' ? 'crit' : L.food === 'warn' || hb.content < hb.n ? 'warn' : 'ok', dir: 0, delta: !hb.n ? 'none yet' : hb.starving ? `${hb.starving} starving` : hb.hungry ? `${hb.hungry} hungry` : hb.fed !== undefined ? `${hb.fed} fed` : `${hb.content} calm`, icon: 'heart#' });
     const te = pv.teo;
     if (te) this.setTile('morale', te.well * 100, { fill: te.well, lvl: te.well < 0.35 ? 'crit' : te.well < 0.6 ? 'warn' : 'ok', dir: te.o2 !== null || te.coughs > 0 ? -1 : 0, good: false, delta: te.o2 !== null ? `O2 ${Math.round(te.o2)}%` : te.state, icon: 'worker#' });
+    else {
+      const rg = this.rogue(), sr = this.trends.rogue;
+      sr.push(this.g.world?.time ?? this.t, rg.v);
+      const r = sr.perMin();
+      this.setTile('morale', rg.v, { fill: rg.v / 100, lvl: rg.lvl, dir: dir(r, 0.5), good: r <= 0, delta: rg.top ? (rg.phase === 'calm' ? rg.top.toUpperCase() : `${rg.top.toUpperCase()} ${rg.phase.toUpperCase()}`) : 'no herd', icon: `gauge#|${rg.lvl}` });
+    }
     // the most urgent line, and the hood lamps
     const lines: [number, string, 'bad' | 'warn'][] = [];
     if (L.power === 'crit') lines.push([3, `Power failing${tm.power != null ? `: blackout in ${mmss(tm.power)}` : ''}. Build a generator or cut draw.`, 'bad']);
@@ -281,6 +288,19 @@ export class Corner {
     if (worst !== this.lampsK && this.fr) { this.lampsK = worst; this.fr.lamp(0, worst === 'ok'); this.fr.lamp(1, worst === 'warn'); this.fr.lamp(2, worst === 'bad'); }
     return true;
   }
+  /** the herd's rogue meter (beasts/stress.ts): the most stressed beast, its phase; uneasy at 50, breaking at 80 */
+  private rogue(): { v: number; top: string; phase: string; lvl: string; uneasy: number; breaking: number; rogue: number; n: number } {
+    type B = { name: string; stress: { v: number; phase: string } };
+    const all = ((this.g.beasts as { all?(): B[] } | undefined)?.all?.() ?? []);
+    let top: B | null = null, uneasy = 0, breaking = 0, rogue = 0;
+    for (const b of all) {
+      if (!top || b.stress.v > top.stress.v) top = b;
+      const p = b.stress.phase;
+      if (p === 'uneasy') uneasy++; else if (p === 'breaking') breaking++; else if (p === 'rogue' || p === 'sulk') rogue++;
+    }
+    const lvl = rogue || breaking ? 'crit' : uneasy ? 'warn' : 'ok';
+    return { v: top ? top.stress.v : 0, top: top?.name ?? '', phase: top?.stress.phase ?? 'calm', lvl, uneasy, breaking, rogue, n: all.length };
+  }
   private podTip(k: VitalK): TipContent | null {
     const pv = this.podView(); if (!pv || pv.crew) return null;
     const s = pv.stores;
@@ -289,7 +309,7 @@ export class Corner {
       case 'oxygen': return { title: 'BATTERY', sub: 'THE POD CELLS', desc: 'Stored charge between generation and draw. At zero the pod browns out and the arms stop.', rows: [['Charge', `${Math.round(pv.battery)} / ${pv.batteryCap}`, 'kWh'], ['Level', Math.round(pv.charge * 100), '%']], status: pv.charge < 0.12 ? ['Nearly flat', 'bad'] : pv.charge < 0.3 ? ['Low', 'warn'] : ['Holding', 'ok'] };
       case 'food': return { title: 'STORES', sub: 'THE HOLD AND THE CONTAINERS', desc: 'How full the pod\'s hold and every container are. What is gathered or made goes into them; when they are full it has nowhere to go.', rows: [['Full', Math.round(s.fill * 100), '%'], ['Items', s.items], ['Kinds', s.kinds], ['Containers', s.boxes]], status: s.fill > 0.97 ? ['Full', 'bad'] : s.fill > 0.85 ? ['Nearly full', 'warn'] : ['Room to spare', 'ok'] };
       case 'hull': return null;
-      case 'morale': { const te = pv.teo; if (!te) return null; return { title: 'TEO BARRERA', sub: 'THE ONLY HUMAN', desc: 'Six years alone beside his own wreck. He eats from his camp and breathes through a suit filter that cracked in the crash; the pod reads his suit.', rows: [['Wellbeing', Math.round(te.well * 100), '%'], ['Suit air', te.o2 !== null ? Math.round(te.o2) : 'not reading', te.o2 !== null ? '%' : ''], ['Coughing fits', te.coughs], ['Food', 'his camp']], status: te.well < 0.35 ? ['Failing', 'bad'] : te.well < 0.6 ? [te.state === 'coughing' ? 'Coughing' : 'Short of air', 'warn'] : [te.coughs ? 'Coughing' : 'Well', te.coughs ? 'warn' : 'ok'] }; }
+      case 'morale': { const te = pv.teo; if (!te) { const r = this.rogue(); return { title: 'ROGUE METER', sub: 'THE HERD\'S MOST STRESSED BEAST', desc: 'Stress climbs 4 a minute for every need in the red (food or rest under 20, comfort below what the beast expects, neural load over capacity) and falls 6 a minute when all are green. At 50 a beast is uneasy (-20% work), at 80 it is about to break, at 100 it goes rogue for 45-90 s.', rows: [['Highest', Math.round(r.v), r.top ? `(${r.top})` : ''], ['Beasts', r.n], ['Uneasy', r.uneasy], ['About to break', r.breaking], ['Rogue or sulking', r.rogue]], status: r.rogue ? ['A beast has gone rogue', 'bad'] : r.breaking ? ['About to break: feed, bed and settle it', 'bad'] : r.uneasy ? ['Uneasy beasts work 20% slower', 'warn'] : r.n ? ['The herd is calm', 'ok'] : ['No beasts yet', 'ok'] }; } return { title: 'TEO BARRERA', sub: 'THE ONLY HUMAN', desc: 'Six years alone beside his own wreck. He eats from his camp and breathes through a suit filter that cracked in the crash; the pod reads his suit.', rows: [['Wellbeing', Math.round(te.well * 100), '%'], ['Suit air', te.o2 !== null ? Math.round(te.o2) : 'not reading', te.o2 !== null ? '%' : ''], ['Coughing fits', te.coughs], ['Food', 'his camp']], status: te.well < 0.35 ? ['Failing', 'bad'] : te.well < 0.6 ? [te.state === 'coughing' ? 'Coughing' : 'Short of air', 'warn'] : [te.coughs ? 'Coughing' : 'Well', te.coughs ? 'warn' : 'ok'] }; }
       case 'crew': { const b = pv.beasts; if (!b) return null; return { title: 'BEASTS', sub: 'THE HERD', desc: 'The beasts you caught or bred. They eat fodder from the troughs; a calm, fed beast works, a hungry or uneasy one slows, sulks or turns rogue.', rows: [['Beasts', b.n], ['Calm', b.content], ...(b.fed !== undefined ? [['Fed', b.fed], ['Hungry', b.hungry ?? 0], ['Starving', b.starving ?? 0], ['Fodder', b.fodder ?? 0, 'bales'], ['Health', Math.round((b.health ?? 1) * 100), '%']] as [string, string | number, string?][] : [])], status: !b.n ? ['None caught yet', 'ok'] : b.starving ? ['Starving', 'bad'] : b.hungry ? ['Hungry', 'warn'] : b.content < b.n ? ['Some are uneasy', 'warn'] : ['Fed and calm', 'ok'] }; }
       default: return null;
     }

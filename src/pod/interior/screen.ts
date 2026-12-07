@@ -208,7 +208,7 @@ export class PodInterior implements Screen {
   /** a tray piece's tooltip: what it is, what it does, its cost in words with what the stores hold */
   private decorTip(d: DecorDef): TipContent {
     const KIND: Record<string, string> = { need: 'NECESSITY', furn: 'FURNITURE', decor: 'DECOR' };
-    const DOES: Record<string, string> = { bunk: 'A real bed: the crew sleep in the pod instead of on the deck.', heater: 'Warms the cabin: worth most at night.', filter: 'Cleans a can of water from the condensate every 40 s.', lamp: 'Light in the ruin: worth most at night.', radio: 'Teo listens in: a little closeness with him every 40 s.' };
+    const DOES: Record<string, string> = { bunk: 'A real bed: the crew sleep in the pod instead of on the deck.', heater: 'Warms the cabin: worth most at night.', filter: 'Keeps the pod\'s closed water loop sweet: a basic comfort (it makes no water: cans come from a Water Pump).', lamp: 'Light in the ruin: worth most at night.', radio: 'Teo listens in: a little closeness with him every 40 s.' };
     const placed = this.home.count(d.id), cost = Object.entries(d.cost);
     const short = cost.filter(([id, n]) => have(this.g, id) < n);
     const rows: [string, string | number, string?][] = cost.map(([id, n]) => [(ITEMS as Record<string, { name?: string }>)[id]?.name ?? id, `${have(this.g, id)} / ${n}`]);

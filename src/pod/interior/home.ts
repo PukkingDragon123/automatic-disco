@@ -1,11 +1,12 @@
 // game.podHome: what has been built inside the pod and the HAPPINESS it makes (0..100). Happiness lifts every
 // crew member's morale target (up to +22), warms the teammates to each other and to UNIT 07 (src/social), and the
-// necessities work: the heater keeps the night off, the water filter fills a can now and then, the radio hums the
-// Pathfinder's old frequency (Teo comes closer).
+// necessities work: the heater keeps the night off, the water filter keeps the pod's own closed water loop sweet
+// (it makes no water: V9 2.6, nothing appears from nowhere; water cans come only from a Water Pump on open water), the
+// radio hums the Pathfinder's old frequency (Teo comes closer).
 //   placed: { id, x, z, y, rot }[]   happiness()   count(id)   add(p) / remove(i)   on('change', fn)
 import type { Game } from '../../game/game';
 import { DECOR_BY } from './decor';
-import { anyG, give } from '../../research/util';
+import { anyG } from '../../research/util';
 
 export interface Placed { id: string; x: number; z: number; y: number; rot: number }
 export class PodHome {
@@ -35,7 +36,6 @@ export class PodHome {
     if (this.t < 40) return;
     this.t = 0;
     const G = anyG(this.g);
-    if (this.count('filter')) give(this.g, { water: this.count('filter') });
     if (this.count('radio')) G.social?.add?.('guide', 0.6, 'radio');
   }
   /** wired once: the morale target takes the pod's happiness into account */
