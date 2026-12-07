@@ -25,7 +25,7 @@
 // Events: tree-cut (the saw went in), tree-falling, tree-crash, log-bucked, log-picked, tree-limbed, tree-cleared.
 import * as THREE from 'three';
 import type { Game } from '../game/game';
-import { G, type PBody, type PhysicsWorld, type Contact, type ShapeSpec, type Q } from '../physics/world';
+import { G, groups, type PBody, type PhysicsWorld, type Contact, type ShapeSpec, type Q } from '../physics/world';
 import type { Chips } from '../physics/chips';
 import type { ExtClaw } from '../colony/salvage';
 import type { Arm } from '../colony/arms';
@@ -270,13 +270,20 @@ export class Felling {
     this.byPlant.set(i, t); this.trees.push(t);
     return t;
   }
-  /** fall direction: away from `from`, turned up to 60 degrees toward the side with the fewest standing trees in the way */
-  private aim(t: Felled, from: { x: number; z: number }) {
-    const b = t.base, a0 = Math.atan2(b.z - from.z, b.x - from.x), F = this.F, H = t.sh.H;
+  /** fall direction: away from `from`, turned up to 60 degrees toward the side with the fewest standing trees in the way;
+   *  for a cutter that can only work within reach (an arm on the pod), up to 105 degrees round, so that the trunk lies
+   *  where it can buck it */
+  private aim(t: Felled, from: { x: number; z: number }, reach?: (x: number, z: number) => boolean) {
+    const b = t.base, a0 = Math.atan2(b.z - from.z, b.x - from.x), F = this.F, H = t.sh.H, K = reach ? 5 : 3;
+    // the bucking cuts along the lying bole
+    const cuts: number[] = [];
+    for (let y = t.sh.cutY + LOG_LEN; y < t.sh.boleTop + 0.01; y += LOG_LEN) cuts.push(y);
+    cuts.push(t.sh.boleTop);
     let best = a0, bs = Infinity;
-    for (let k = -3; k <= 3; k++) {
+    for (let k = -K; k <= K; k++) {
       const a = a0 + k * 0.35, dx = Math.cos(a), dz = Math.sin(a);
       let s = Math.abs(k) * 0.35;
+      if (reach) for (const y of cuts) if (!reach(b.x + dx * y, b.z + dz * y)) s += 3;
       F.near(b.x + dx * H * 0.55, b.z + dz * H * 0.55, H * 0.6, (j) => {
         if (j === t.i || F.bio[j] <= 0.2 || !F.species[F.sp[j]]?.tree) return;
         const rx = F.x[j] - b.x, rz = F.z[j] - b.z, along = rx * dx + rz * dz, off = Math.abs(rx * dz - rz * dx);
@@ -294,10 +301,10 @@ export class Felling {
 
   // ------------------------------------------------------------------ cutting
   /** start cutting plant i as a claw at `from` would: the tree is ours, aimed away from `from` */
-  cut(i: number, from: { x: number; z: number }, strokes?: number): Felled | null {
+  cut(i: number, from: { x: number; z: number }, strokes?: number, reach?: (x: number, z: number) => boolean): Felled | null {
     const t = this.take(i); if (!t) return null;
     if (t.phase === 'cut' && t.cuts === 0 && t.acc === 0) {
-      this.aim(t, from);
+      this.aim(t, from, reach);
       t.strokes = strokes ?? Math.max(2, Math.min(4, Math.round(t.radiusAt(t.sh.cutY) / 0.1)));
       t.stumpObj!.visible = true;
       this.g.emit('tree-cut', { x: t.base.x, z: t.base.z, species: t.sp.name });
@@ -375,6 +382,8 @@ export class Felling {
     const r0 = t.radiusAt(t.sh.cutY);
     const sa = t.axisAt(0, new THREE.Vector3()).add(t.base), sb = t.axisAt(t.sh.cutY, new THREE.Vector3()).add(t.base);
     t.stump = P.addBody({ kind: 'stump', type: 'fixed', pos: { x: 0, y: 0, z: 0 }, shapes: [{ shape: { t: 'hull', pts: prism(sa, sb, r0 * 1.1, r0) } }], group: G.STATIC, data: t });
+    // while the hinge wood holds, the butt turns on the stump's edge: the stump is solid to it only once it tears
+    stumpSolid(t, false);
     (t.stumpObj!.getObjectByName('stump-top') as THREE.Object3D).visible = true;
     // the body: posed as the tree stands now (with its lean), hinged on the uncut wood at the fall side
     const q = _q.setFromAxisAngle(t.axis, t.lean);
@@ -564,10 +573,12 @@ export class Felling {
     const self = this;
     // the cutter stands at the pod (the arms are mounted on it, the drones fly from it): the tree falls away from it
     const from = (by: Unit) => { const pod = self.g.colony?.pod; if (pod) return { x: pod.x, z: pod.z }; const p = by.tip(_v); return { x: p.x, z: p.z }; };
+    // an arm bucks only what it reaches: the tree is laid down inside its sector
+    const reach = (by: Unit) => (isArm(by) ? (x: number, z: number) => by.inReach(x, z) : undefined);
     return {
       name: 'Tree', item: 'wood', tree: i, stroke: STROKE,
-      work(dt, _tip, by) { const t = self.cut(i, from(by)); if (t) self.cutWork(t, dt); },
-      done(_tip, by) { const t = self.cut(i, from(by)); return t ? self.cutStroke(t) : 0; },
+      work(dt, _tip, by) { const t = self.cut(i, from(by), undefined, reach(by)); if (t) self.cutWork(t, dt); },
+      done(_tip, by) { const t = self.cut(i, from(by), undefined, reach(by)); return t ? self.cutStroke(t) : 0; },
     };
   }
   private waitClaw(t: Felled): ExtClaw {
@@ -682,7 +693,7 @@ export class Felling {
         const tl = this.tilt(b);
         if (t.hinge && (tl > t.release || t.t > 8)) {
           // the hinge wood tears: the butt drops off the stump
-          this.P.unjoint(t.hinge as never); t.hinge = null;
+          this.P.unjoint(t.hinge as never); t.hinge = null; stumpSolid(t, true);
           const hp = t.hingeP;
           this.chips?.spray('wood', hp, 8, { dir: { x: -t.dir.x, y: 0.4, z: -t.dir.z }, speed: 2.5, spread: 0.7 });
           sfx('crack', 0.8, this.g.audible(hp.x, hp.z) * 0.8);
@@ -745,6 +756,7 @@ export class Felling {
       // down or cleared: the stump; the trunk where it lay
       this.startFall(t, 0);
       if (t.hinge) { this.P.unjoint(t.hinge as never); t.hinge = null; }
+      stumpSolid(t, true);
       t.crashT = 0; t.phase = 'down'; t.lo = s.lo; t.limbed = s.limbed; t.stripped = s.stripped; t.slashT = s.slashT; t.clip.x = s.lo;
       const b = t.body!;
       if (s.ph === 'cleared' || !s.pose) { this.removeSlash(t); }
@@ -770,6 +782,8 @@ export class Felling {
   dispose() { for (const t of this.trees) { t.pivot.removeFromParent(); t.stumpObj?.removeFromParent(); } }
 }
 
+/** the stump's collider against the falling trunk: off while the hinge holds (the butt turns on its edge), on after */
+function stumpSolid(t: Felled, on: boolean) { for (const c of t.stump?.colliders ?? []) c.setCollisionGroups(groups(G.STATIC, on ? G.ALL : G.ALL & ~G.TRUNK)); }
 /** a unit's stroke clock back to zero (it starts a fresh stroke where it now works) */
 function zeroAcc(by: Unit) { if (isArm(by)) by.clawAcc = 0; else by.mineAcc = 0; }
 function disposeObj(o: THREE.Object3D) { o.traverse((c) => { const m = c as THREE.Mesh; if (m.isMesh && m.geometry && !(m.geometry instanceof THREE.InstancedBufferGeometry)) m.geometry.dispose(); }); }
