@@ -8,7 +8,7 @@
 //   &scene=birds      flocks perched, foraging, flying, soaring, a wader and a displaying peacock: __fq.flock(k), bird(k, i),
 //                     display(k), flush(k), birds() (&perch, &ground, &fly, &show, &wade pick other species)
 //   &scene=bugs       swarms (glimmerflies flashing, sailwings at flowers, glass darters, a weaver-ant trail) and the four
-//                     giants: __fq.swarm(k), giant(k), threaten(k), display(k), night(on), bugs()
+//                     giants: __fq.swarm(k), bug(k, i), giant(k), walk(k), threaten(k), display(k), night(on), bugs()
 // window.__fq: { g, A (abilities), C (courtship), tests, fire, bay, all, court, log, step } for {eval} steps.
 // The checks (pure: genes, carriers, inheritance, splicing, odds) log "FAUNA PASS n/n".
 import type { Engine } from '../app/engine';
@@ -212,6 +212,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       bugs: () => ({ swarms: IV.swarms.map((s) => ({ sp: s.sp.id, n: s.bugs.length, ready: !!s.sm, modes: [...new Set(s.bugs.map((b) => b.mode))].join(',') })),
         giants: IV.giants.map((x) => ({ sp: x.sp.id, state: x.state, ready: !!x.m, at: [+x.x.toFixed(1), +x.z.toFixed(1)] })), log: IV.log.slice(-12) }),
       swarm: (k: keyof typeof sw, d = 4, yaw = 200) => { const s = sw[k]; if (!s) return null; const b = s.bugs[0]; return look(b ? (b.x + s.cx) / 2 : s.cx, b ? (b.z + s.cz) / 2 : s.cz, d, yaw); },
+      /** frame bug i of a swarm close up and freeze the sim two frames on (resume() to go on) */
+      bug: (k: keyof typeof sw, i = 0, d = 1.6, yaw = 200) => { const b = sw[k]?.bugs[i]; if (!b) return null; g.paused = false; g.cam.lookAt(b.x, b.z, true); g.cam.dist = g.cam.distGoal = d; g.cam.yaw = g.cam.yawGoal = (yaw * Math.PI) / 180; seen = 0; pauseAt = 2; return [+b.x.toFixed(2), +b.y.toFixed(2), +b.z.toFixed(2), b.mode]; },
       giant: (k: keyof typeof gi, d = 4, yaw = 200) => { const x = gi[k]; return x ? look(x.x, x.z, d, yaw) : null; },
       walk: (k: keyof typeof gi) => { const x = gi[k]; if (!x) return false; x.tx = x.x + 5; x.tz = x.z - 4; x.state = 'walk'; x.t = 0; x.dur = 30; return true; },
       threaten: (k: keyof typeof gi) => { const x = gi[k]; if (!x) return false; x.cdThreat = 0; return IV.threaten(x, x.x + Math.sin(x.yaw) * 3, x.z + Math.cos(x.yaw) * 3); },
