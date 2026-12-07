@@ -70,7 +70,7 @@ b.inset(b.side(cr, (0, 0, 1)), 0.05, -0.012)
 b.inset(b.side(cr, (0, 0, -1)), 0.05, -0.012)
 m.rivet_line((-0.62, CR1 - 0.03, 0.432), (0.62, CR1 - 0.03, 0.432), 0.09)
 m.rivet_line((-0.62, CR0 + 0.03, 0.432), (0.62, CR0 + 0.03, 0.432), 0.09)
-plate(m, b, '40T', (-0.34, (CR0 + CR1) / 2, 0.42), (0, 0, 1), size=(0.3, 0.16))
+plate(m, b, '40T', (-0.36, (CR0 + CR1) / 2, 0.42), (0, 0, 1), size=(0.46, 0.24))
 deco(m, b, 'hazard', (0.25, CR0 + 0.05, 0.431), size=(0.7, 0.06))
 b.cyl(0.13, 0.12, at=(0.74, (CR0 + CR1) / 2, 0), rot=AX, zone='paint_dark', sides=12)   # crank boss
 # the motor on the crown, its V-belt down to the flywheel, a belt guard
@@ -86,7 +86,7 @@ FX, FY, FZ = 0.86, (CR0 + CR1) / 2, 0.0
 b.cyl(0.07, 0.04, at=(0.8, MY + 0.02, MZ), rot=AX, zone='steel', sides=10)
 # guard: a steel box over the belt drive on the crown end
 g = b.box((0.05, 0.62, 0.5), at=(0.96, FY + 0.12, -0.08), zone='perf', bevel=0.006)
-stencil(m, b, 'GUARD', (0.988, FY + 0.12, -0.08), (1, 0, 0), size=(0.44, 0.12), fg=0xe8e2cc, up=(0, 1, 0))
+deco(m, b, 'warn', (0.988, FY + 0.3, -0.2), (1, 0, 0), size=(0.14, 0.14))
 fly = m.part('part1', pivot=(FX, FY, FZ))
 fw = fly.cyl(0.36, 0.1, at=(FX, FY, FZ), rot=AX, zone='iron', sides=18)
 fly.inset(fly.side(fw, (1, 0, 0)), 0.06, -0.03, zone='paint_dark')
@@ -106,7 +106,8 @@ ram.box((0.5, 0.08, 0.4), at=(0, 1.0, 0), zone='steel_dark', bevel=0.006)       
 ram.box((0.3, 0.06, 0.24), at=(0, 0.94, 0), zone='chrome', bevel=0.004)          # punch
 ram.bolts([(sx * 0.2, 1.04, 0.2) for sx in (-1, 1)], (0, 0, 1), 0.016)
 deco(m, ram, 'hazard', (0, 1.12, 0.281), size=(0.76, 0.08))
-deco(m, ram, 'warn', (0.28, 1.35, 0.293), size=(0.12, 0.12))
+deco(m, ram, 'warn', (0.28, 1.38, 0.293), size=(0.14, 0.14))
+stencil(m, ram, 'K2', (-0.16, 1.38, 0.293), (0, 0, 1), size=(0.3, 0.2), fg=0x1e232c)
 
 # ---- the feed from the back: intake hopper, a roller table into the die, the stock on it
 intake(m, b, 0, 1.05, 2.0)

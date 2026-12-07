@@ -207,6 +207,7 @@ export class FactoryRender {
         if (b.kind === 'sluice') { _p.makeTranslation(0, b.on ? 1.15 : 0, 0); break; }
         if (b.kind === 'pen') { _p.makeTranslation(0, (b as unknown as { shut?: number }).shut ? 0 : 1.1, 0); break; }
         if (p.axis === 'x') { _p.makeTranslation(Math.sin(ph * p.speed * 2) * (p.amp ?? 0.5), 0, 0); break; }
+        if (p.axis === 'z') { _p.makeTranslation(0, 0, Math.sin(ph * p.speed * 2) * (p.amp ?? 0.5)); break; }
         const c = (ph * p.speed) % 1; _p.makeTranslation(0, -(c < 0.3 ? c / 0.3 : c < 0.5 ? 1 : 1 - (c - 0.5) / 0.5) * (p.amp ?? 0.3), 0); break;
       }
     }

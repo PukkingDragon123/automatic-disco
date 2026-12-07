@@ -279,7 +279,7 @@
  "constructor_press": {
   "name": "constructor_press",
   "file": "models/v9/constructor_press.glb",
-  "bytes": 171604,
+  "bytes": 171548,
   "tris": 4037,
   "atlas": 256,
   "density": 28.88,
@@ -437,6 +437,194 @@
   "screens": {},
   "notes": "field bench; part0 = grindstone (spin x), part1 = treadle (rock x); work = beast work spot (ground, faces the machine)"
  },
+ "foundry": {
+  "name": "foundry",
+  "file": "models/v9/foundry.glb",
+  "bytes": 317484,
+  "tris": 8100,
+  "atlas": 512,
+  "density": 32,
+  "min": [
+   -1.48,
+   -0.085,
+   -1.56
+  ],
+  "max": [
+   1.48,
+   3.55,
+   1.5834
+  ],
+  "nodes": {
+   "part1": {
+    "at": [
+     1.4,
+     0.62,
+     -0.3
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "part2": {
+    "at": [
+     0.0,
+     2.9,
+     -0.95
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "part0": {
+    "at": [
+     -0.08,
+     1.02,
+     0.42
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "lamp": {
+    "at": [
+     1.25,
+     3.2,
+     -1.32
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "smoke": {
+    "at": [
+     -0.78,
+     3.6,
+     -0.5
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "smoke1": {
+    "at": [
+     0.62,
+     3.6,
+     -0.5
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "work": {
+    "at": [
+     1.75,
+     0.0,
+     0.62
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "out": {
+    "at": [
+     0.72,
+     0.47,
+     1.6
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "in0": {
+    "at": [
+     -0.55,
+     0.98,
+     -1.28
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "in1": {
+    "at": [
+     0.55,
+     0.98,
+     -1.28
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "foundry; part0 = ladle (rock x), part1 = blower pulley (spin z), part2 = hoist trolley (slide x); work = beast work spot (ground, faces the machine)"
+ },
+ "kiln": {
+  "name": "kiln",
+  "file": "models/v9/kiln.glb",
+  "bytes": 135220,
+  "tris": 3374,
+  "atlas": 256,
+  "density": 32,
+  "min": [
+   -0.9612,
+   0.0,
+   -1.0275
+  ],
+  "max": [
+   1.08,
+   2.25,
+   1.0545
+  ],
+  "nodes": {
+   "lamp": {
+    "at": [
+     -0.23,
+     1.56,
+     -0.67
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "part0": {
+    "at": [
+     0.84,
+     0.6,
+     0.52
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "smoke": {
+    "at": [
+     0.07,
+     2.28,
+     -0.77
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "work": {
+    "at": [
+     1.34,
+     0.0,
+     0.52
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "in0": {
+    "at": [
+     0.65,
+     0.5,
+     -0.78
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "out": {
+    "at": [
+     -0.58,
+     0.35,
+     0.72
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "beehive kiln; part0 = blower crank wheel (spin x); work = beast work spot (ground, faces the machine)"
+ },
  "miner1": {
   "name": "miner1",
   "file": "models/v9/miner1.glb",
@@ -485,6 +673,91 @@
   },
   "screens": {},
   "notes": "factory miner tier 1: crawler, derrick, head; part0 = auger (spin y about x=z=0)"
+ },
+ "sawbench": {
+  "name": "sawbench",
+  "file": "models/v9/sawbench.glb",
+  "bytes": 158696,
+  "tris": 3692,
+  "atlas": 256,
+  "density": 32,
+  "min": [
+   -0.98,
+   -0.085,
+   -1.0324
+  ],
+  "max": [
+   0.98,
+   1.522,
+   0.98
+  ],
+  "nodes": {
+   "part0": {
+    "at": [
+     -0.1,
+     0.66,
+     0.05
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "part2": {
+    "at": [
+     -0.43,
+     0.42,
+     -0.35
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "part1": {
+    "at": [
+     0.48,
+     0.86,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "lamp": {
+    "at": [
+     -0.82,
+     1.45,
+     -0.82
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "work": {
+    "at": [
+     1.23,
+     0.0,
+     0.62
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "in0": {
+    "at": [
+     0.1,
+     0.86,
+     -0.85
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "out": {
+    "at": [
+     -0.1,
+     0.96,
+     0.92
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "sawbench; part0 = blade (spin x), part1 = carriage (slide z), part2 = motor pulley (spin x); work = beast work spot (ground, faces the machine)"
  },
  "smelter": {
   "name": "smelter",
