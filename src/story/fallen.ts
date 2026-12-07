@@ -20,6 +20,7 @@ import { placeGlb } from '../models/glb';
 import { roomsOf } from '../rooms/system';
 import { boundsOf } from '../rooms/grid';
 import { WALL_H } from '../rooms/render/common';
+import { POD_R, HULL_TOP } from '../colony/podModel';
 
 const V3 = THREE.Vector3;
 type V = THREE.Vector3;
@@ -45,6 +46,36 @@ export function placeGrave(g: unknown, at: { x: number; z: number }): THREE.Grou
   for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; placeGlb(root, k % 2 ? 'wreck_shield_b' : 'wreck_shield', { x: Math.sin(a) * 0.9, y: 0, z: 0.45 + Math.cos(a) * 0.55, ry: a, s: 0.12 }); }
   G.world.scene.add(root); ensureGBuffer(root);
   return root;
+}
+
+/** a camera spot on bearing `a` (tried first) and distance `d` from `at`, `h` over the ground, that SEES `at`: not
+ *  inside a room, a machine or the pod, and nothing of theirs between it and `at` (the scene plays wherever the
+ *  colony built; a fixed offset ends up inside a drill). Tries bearings either side, then closer, then climbs.
+ *  What `at` itself stands in or on (his pen, the pod by the hatch) does not block the view of it. */
+export function clearSpot(st: EvCtx['st'], g: unknown, at: V, a: number, d: number, h: number): V {
+  const G = anyG(g as never), P = st.pod();
+  const boxes: { x0: number; z0: number; x1: number; z1: number; top: number }[] = [];
+  try { for (const r of roomsOf(g as never)?.set.list ?? []) { const b = boundsOf(r.outline); boxes.push({ x0: b.x0 - 0.5, z0: b.z0 - 0.5, x1: b.x1 + 0.5, z1: b.z1 + 0.5, top: st.ground(b.cx, b.cz) + WALL_H + 2 }); } } catch { /* no rooms */ }
+  for (const b of (G.factory?.buildings ?? []) as { x: number; z: number; fw?: number; fd?: number; dead?: boolean; def?: { w: number; d: number; h: number } }[]) {
+    if (!b || b.dead) continue;
+    const hw = (b.fw ?? b.def?.w ?? 2) / 2 + 0.5, hd = (b.fd ?? b.def?.d ?? 2) / 2 + 0.5;
+    boxes.push({ x0: b.x - hw, z0: b.z - hd, x1: b.x + hw, z1: b.z + hd, top: st.ground(b.x, b.z) + (b.def?.h ?? 2) + 0.8 });
+  }
+  const pr = POD_R + 0.7; boxes.push({ x0: P.x - pr, z0: P.z - pr, x1: P.x + pr, z1: P.z + pr, top: P.y + HULL_TOP + 2.5 });
+  const inBox = (b: (typeof boxes)[number], x: number, z: number) => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1;
+  const own = boxes.filter((b) => inBox(b, at.x, at.z));
+  const ok = (c: V) => {
+    if (boxes.some((b) => inBox(b, c.x, c.z) && c.y < b.top)) return false;
+    for (let k = 1; k <= 10; k++) {
+      const u = k / 11, x = c.x + (at.x - c.x) * u, y = c.y + (at.y - c.y) * u, z = c.z + (at.z - c.z) * u;
+      if (boxes.some((b) => !own.includes(b) && inBox(b, x, z) && y < b.top)) return false;
+    }
+    return true;
+  };
+  for (const dd of [d, d * 0.75, d * 1.3]) for (const da of [0, 0.4, -0.4, 0.8, -0.8, 1.2, -1.2, 1.7, -1.7, 2.3, -2.3, Math.PI]) {
+    const c = spot(st, at, a + da, dd, h); if (ok(c)) return c;
+  }
+  return spot(st, at, a, d, h + 6);
 }
 
 /** Teo as the scene's stand-in: walked by the scene, killed by the roof, then lifted by the drone */
@@ -131,16 +162,20 @@ export const FALLEN: EventDef = {
     c.task((dt) => { T.tick(dt); });
     const rain = c.loop('night', 0.9);
     // 1. the pens in the storm
-    c.cam.cut(spot(st, PEN, a + 2.4, 16, 4), PEN.clone().setY(PEN.y + 1.5), 44);
+    const view = (at: V, b: number, d: number, h: number) => clearSpot(st, g, at, b, d, h);
+    const L1 = PEN.clone().setY(PEN.y + 1.5), L2 = PEN.clone().setY(PEN.y + 1.8);
+    c.cam.cut(view(L1, a + 2.4, 16, 4), L1, 44);
     await c.fade(0, 1.4);
     c.stamp('THE STORM · THE PENS', true);
-    c.cam.move({ pos: spot(st, PEN, a + 2.1, 10, 3), look: PEN.clone().setY(PEN.y + 1.8), dur: 7, ease: 'inOut' });
+    c.cam.move({ pos: view(L2, a + 2.1, 10, 3), look: L2, dur: 7, ease: 'inOut' });
     await c.say(`The pen roof is lifting. If it goes, the beasts go with it.`, { who: 'TEO', style: 'plain', pitch: 0.8 });
     await c.say('WIND 90. YOUR OXYGEN READS 31 PERCENT.', { who: 'UNIT 07', style: 'plain' });
     await c.say(`It always reads low. Hold the light on me.`, { who: 'TEO', style: 'plain', pitch: 0.8 });
     // 2. he climbs to the roof edge
     T.go(edge.x, edge.z, roofY - 0.2);
-    c.cam.track(() => ({ pos: new V3(T.x - Math.sin(a) * 5 + Math.cos(a) * 2, T.y + 2.2, T.z - Math.cos(a) * 5 - Math.sin(a) * 2), look: new V3(T.x, T.y + 1.2, T.z) }), 3);
+    const EAVE = st.at(edge.x, edge.z, roofY - PEN.y + 1), cc = view(EAVE, a + Math.PI - 0.38, 5.4, roofY - PEN.y + 2.2);
+    const cox = cc.x - EAVE.x, coz = cc.z - EAVE.z, coy = cc.y - (roofY - 0.2);
+    c.cam.track(() => ({ pos: new V3(T.x + cox, T.y + coy, T.z + coz), look: new V3(T.x, T.y + 1.2, T.z) }), 3);
     await c.wait(1.2);
     c.flash('#dfe8ff', 0.3, 0.7); c.sfx('boom', 0.6, 0.7);
     await c.say(`Six years of these. They always sound closer than they are.`, { who: 'TEO', style: 'plain', pitch: 0.8 });
@@ -148,7 +183,8 @@ export const FALLEN: EventDef = {
     await c.say(`Rope's on. One more knot.`, { who: 'TEO', style: 'plain', pitch: 0.82 });
     // 3. the strike: the roof comes down on him
     c.cam.track(null);
-    c.cam.cut(spot(st, PEN, a + Math.PI - 0.5, 13, 2.4), PEN.clone().setY(PEN.y + 2.5), 46);
+    const L3 = new V3((PEN.x + edge.x) / 2, PEN.y + 2.5, (PEN.z + edge.z) / 2);
+    c.cam.cut(view(L3, a + Math.PI - 0.5, 12, 2.4), L3, 46);
     await c.wait(0.8);
     c.flash('#ffffff', 0.9, 1); c.sfx('boom', 1.4, 0.5); c.sfx('impact', 1, 0.6); c.cam.shake(0.9, 1.4);
     G.fx?.burst?.(pen.x, ridgeY + 0.5, pen.z, 70, 0xfff0c0, { glow: true, speed: 6, up: 2, size: 3, life: 1.2, grav: 6 });
@@ -162,7 +198,8 @@ export const FALLEN: EventDef = {
     c.sfx('impact', 0.8, 0.8); c.cam.shake(0.5, 0.8);
     rain.set(0.4);
     await c.wait(1.4);
-    st.keep({ pos: spot(st, PEN, a + Math.PI - 0.55, 9, 2), look: st.at(fx, fz, 0.5), fov: 46 });
+    const L4 = st.at(fx, fz, 0.5);
+    st.keep({ pos: view(L4, a + Math.PI - 0.55, 7, 2), look: L4, fov: 46 });
     await c.say('TEO. RESPOND.', { who: 'UNIT 07', style: 'plain' });
     // 4. the forced carry: the carrier drone lifts him and brings him to the pod (always arrives; holding speeds it)
     const drone = new THREE.Group(); scene.add(drone); st.props.push(drone);
@@ -173,7 +210,8 @@ export const FALLEN: EventDef = {
     T.carried = true;
     const prompt = carryPrompt(); c.onEnd(() => prompt.dispose());
     let k = 0;
-    c.cam.track(() => ({ pos: new V3(drone.position.x - Math.sin(a) * 6 + Math.cos(a) * 3, drone.position.y + 1.6, drone.position.z - Math.cos(a) * 6 - Math.sin(a) * 3), look: drone.position.clone().setY(drone.position.y - 1) }), 2.5);
+    const HU = hatch.clone().setY(hatch.y + 2), cv = view(HU, a + Math.PI / 2 + 0.6, 6.5, 3.6), vox = cv.x - hatch.x, voz = cv.z - hatch.z, voy = cv.y - hatch.y - 1.8;
+    c.cam.track(() => ({ pos: new V3(drone.position.x + vox, drone.position.y + voy, drone.position.z + voz), look: drone.position.clone().setY(drone.position.y - 1) }), 2.5);
     c.task((dt) => {
       if (k >= 1) return true;
       k = Math.min(1, k + dt * (prompt.held ? 0.16 : 0.07)); prompt.set(k);
@@ -188,8 +226,9 @@ export const FALLEN: EventDef = {
     T.carried = false; T.set(hatch.x, st.ground(hatch.x, hatch.z), hatch.z);
     await c.tween(1.2, (u) => { drone.position.y += 2.5 * u * 0.05; });
     // 5. at the pod: his last three lines
-    c.cam.cut(spot(st, hatch, a + 1.3, 3.2, 0.9), hatch.clone().setY(hatch.y + 0.3), 34);
-    c.cam.move({ pos: spot(st, hatch, a + 1.15, 2.4, 0.7), look: hatch.clone().setY(hatch.y + 0.25), fov: 30, dur: 12, ease: 'inOut' });
+    const L5 = hatch.clone().setY(hatch.y + 0.3);
+    c.cam.cut(view(L5, a + 1.3, 3.2, 0.9), L5, 34);
+    c.cam.move({ pos: view(L5, a + 1.15, 2.4, 0.7), look: hatch.clone().setY(hatch.y + 0.25), fov: 30, dur: 12, ease: 'inOut' });
     rain.set(0.3);
     await c.wait(1.2);
     await c.say(`Seven... the filter. It cracked when we came down. Six years ago.`, { who: 'TEO', style: 'plain', pitch: 0.74, hold: 1 });
@@ -204,9 +243,10 @@ export const FALLEN: EventDef = {
     const gv = x.data.grave as { x: number; z: number };
     const grave = placeGrave(g, gv); x.data.graveObj = grave;
     const GV = st.at(gv.x, gv.z);
-    c.cam.cut(spot(st, GV, a + 2.8, 5.5, 1.6), GV.clone().setY(GV.y + 0.6), 40);
+    const L6 = GV.clone().setY(GV.y + 0.6);
+    c.cam.cut(view(L6, a + 2.8, 5.5, 1.6), L6, 40);
     await c.fade(0, 2.2);
-    c.cam.move({ pos: spot(st, GV, a + 2.6, 4, 1.1), look: GV.clone().setY(GV.y + 0.5), dur: 8, ease: 'inOut' });
+    c.cam.move({ pos: view(L6, a + 2.6, 4, 1.1), look: GV.clone().setY(GV.y + 0.5), dur: 8, ease: 'inOut' });
     await c.wait(2.5);
     st.keep();
     await c.card('TEO BARRERA', 'SURVEY LEAD · UNAA PATHFINDER', 'HE TAUGHT US', 4.2, 'IN MEMORIAM');
