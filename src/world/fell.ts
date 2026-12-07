@@ -552,12 +552,13 @@ export class Felling {
       if (t.phase === 'cleared') continue;
       const b = t.base, dStump = Math.hypot(x - b.x, z - b.z);
       if (t.phase === 'cut') { if (dStump < 1.3) return this.cutClaw(t.i); continue; }
-      if (t.phase === 'falling') { if (dStump < 1.2 || (t.body && this.nearTrunk(t, x, z, 0.6))) return this.waitClaw(t); continue; }
+      // (the claw that cut it works from within 1.3 m of the stump: it keeps its job through the fall and after)
+      if (t.phase === 'falling') { if (dStump < 1.45 || (t.body && this.nearTrunk(t, x, z, 0.6))) return this.waitClaw(t); continue; }
       // down: the bole to buck, the crown to strip; at the stump, whatever is next
       if (!t.body) continue;
       if (!t.limbed && this.nearTrunk(t, x, z, 0.55)) return this.workClaw(t);
       if (t.limbed && t.stripped < 3) { const c = t.body.toWorld({ x: t.sh.crown.x, y: t.sh.crown.y, z: t.sh.crown.z }, _v); if (Math.hypot(x - c.x, z - c.z) < t.sh.crownR * 0.9) return this.workClaw(t); }
-      if (dStump < 1.1 && this.next(t)) return this.workClaw(t);
+      if (dStump < 1.45 && this.next(t)) return this.workClaw(t);
     }
     // a standing tree
     const F = this.F; let tree = -1, bd = 1.3 * 1.3;

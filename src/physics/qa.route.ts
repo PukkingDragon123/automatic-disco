@@ -83,7 +83,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       const h = F.crown(i).h; if (h < 4) return;
       // a tree standing clear of others, so its fall is seen whole
       let crowd = 0; F.near(F.x[i], F.z[i], 4, (j) => { if (j !== i && F.species[F.sp[j]]?.tree && F.bio[j] > 0.3) crowd++; });
-      cand.push({ i, d, h, s: Math.min(h, 12) - crowd * 1.5 - Math.max(0, d - 18) * 0.3 });
+      cand.push({ i, d, h, s: Math.min(h, 12) + F.crown(i).r * 1.5 - crowd * 1.5 - Math.max(0, d - 18) * 0.3 });
     });
     cand.sort((a, b) => b.s - a.s);
     const trees: number[] = [];
@@ -114,12 +114,24 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       return [x, z];
     };
     /** from the side of tree k's fall (a little behind the stump) */
+    /** framed from the side of the tree as it is now (standing, leaning, falling or lying): the middle of stump to crown */
     const lookTree = (k: number, d?: number, side = 1, pitchDeg = 22) => {
       const t = rec(k), i = trees[k]; if (i === undefined) return null;
       const H = t?.sh.H ?? F.crown(i).h, dir = t?.dir ?? new THREE.Vector3(F.x[i] - pod.x, 0, F.z[i] - pod.z).normalize();
-      const mx = F.x[i] + dir.x * H * 0.42, mz = F.z[i] + dir.z * H * 0.42;
-      const ox = dir.z * side * 0.94 - dir.x * 0.34, oz = -dir.x * side * 0.94 - dir.z * 0.34;
-      return look(mx, mz, d ?? H * 1.5 + 3, (Math.atan2(ox, oz) * 180) / Math.PI, pitchDeg, H * 0.25);
+      const base = new THREE.Vector3(F.x[i], gy(F.x[i], F.z[i]), F.z[i]);
+      const top = t?.body ? t.body.toWorld({ x: t.sh.crown.x, y: t.sh.crown.y, z: t.sh.crown.z }, new THREE.Vector3()) : base.clone().add(new THREE.Vector3(0, H * 0.75, 0));
+      const mid = base.clone().lerp(top, 0.5);
+      const hx = top.x - base.x, hz = top.z - base.z, hl = Math.hypot(hx, hz);
+      const ax = hl > 0.8 ? hx / hl : dir.x, az = hl > 0.8 ? hz / hl : dir.z;
+      const ox = az * side * 0.94 - ax * 0.34, oz = -ax * side * 0.94 - az * 0.34;
+      const span = Math.max(H * 0.8, base.distanceTo(top) * 1.25);
+      return look(mid.x, mid.z, d ?? span * 1.5 + 3, (Math.atan2(ox, oz) * 180) / Math.PI, pitchDeg, Math.max(0, mid.y - gy(mid.x, mid.z) - 0.5));
+    };
+    /** the crates as they lie */
+    const lookCrates = (d = 9) => {
+      const c0 = new THREE.Vector3(); let n = 0; for (const b of crates) if (!b.removed) { c0.add(b.pos); n++; }
+      if (!n) return null; c0.multiplyScalar(1 / n);
+      return look(c0.x, c0.z, d, (Math.atan2(c0.x - pod.x, c0.z - pod.z) * 180) / Math.PI + 30, 34, 0);
     };
 
     // ---------------------------------------------------------------- felling
@@ -165,7 +177,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       for (let k = 0; k < trees.length; k++) { const t = rec(k); if (t?.body && !t.limbed) spots.push(t.body.toWorld(t.axisAt(t.lo + (t.sh.boleTop - t.lo) * 0.5), new THREE.Vector3())); }
       if (!spots.length && trees.length) spots.push(new THREE.Vector3(F.x[trees[0]], 0, F.z[trees[0]]));
       for (let k = 0; k < n; k++) {
-        const s = spots[k % Math.min(2, spots.length)], x = s.x + (Math.random() - 0.5) * 1.4, z = s.z + (Math.random() - 0.5) * 1.4;
+        const s = spots[0], x = s.x + (Math.random() - 0.5) * 1.2, z = s.z + (Math.random() - 0.5) * 1.2;
         const o = new THREE.Group(), m = meshesOf(crateParts); m.scale.setScalar(3); m.position.y = -0.27; o.add(m);
         const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.random() * 6.28, Math.random() * 6.28, Math.random() * 6.28));
         const b = W.addBody({ kind: 'crate', pos: { x, y: gy(x, z) + 3 + k * 0.7, z }, rot: q, shapes: [{ shape: { t: 'box', hx: 0.36, hy: 0.27, hz: 0.3 } }], density: 260, friction: 0.7, restitution: 0.15, obj: o, group: G.ITEM, events: true, expire: 'freeze' });
@@ -199,7 +211,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       chunks0 = Ph.shells.chunks.length;
       W.explode(at, 4.5, power);
       // the charge going off (light, smoke, the shock ring on the ground, grit)
-      g.fx.burst(at.x, at.y, at.z, 34, 0xffc27a, { speed: 8, up: 2.5, size: 2.2, life: 0.45, glow: true, spread: 0.4 });
+      Ph.chips.spray('stone', at, 16, { speed: 7, spread: 0.9, up: 1.5 });
       vfx2d.play('shock', at.x, gy(at.x, at.z) + 0.05, at.z, { scale: 2.2, flat: true });
       vfx2d.play('dust', at.x, gy(at.x, at.z) + 0.3, at.z, { scale: 2.4, ramp: 'soil' });
       for (let k = 0; k < 3; k++) vfx2d.play('smoke', at.x + (Math.random() - 0.5), at.y + k * 0.5, at.z + (Math.random() - 0.5), { scale: 2.6 + k * 0.5, delay: 0.05 + k * 0.08 });
@@ -209,7 +221,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     const wallCheck = () => {
       if (!room) return log('PHYSICS WALL FAIL: no room');
       const ch = Ph.shells.chunks.slice(chunks0), rest = ch.filter((q) => q.body.sleeping || q.body.frozen || q.body.speed() < 0.1).length;
-      const under = ch.filter((q) => q.body.pos.y - gy(q.body.pos.x, q.body.pos.z) < -0.2).length, carry = ch.reduce((a, q) => a + q.n, 0);
+      const low = ch.filter((q) => q.body.pos.y - gy(q.body.pos.x, q.body.pos.z) < -0.2), under = low.length, carry = ch.reduce((a, q) => a + q.n, 0);
+      if (low.length) log(`PHYSICS WALL low chunks: ${low.map((q) => `${(q.body.pos.y - gy(q.body.pos.x, q.body.pos.z)).toFixed(2)} m (size ${q.size.toFixed(2)}, ${room!.contains(q.body.pos.x, q.body.pos.z) ? 'inside' : 'outside'}, room floor ${(q.body.pos.y - room!.y).toFixed(2)})`).join(', ')}`);
       // salvage: the claw's source at a carrying chunk gives its item; a plain one crumbles
       const arm = c.arms[0];
       const big = ch.find((q) => q.n > 0), small = ch.find((q) => q.n === 0);
@@ -255,6 +268,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       spots.sort((p, q) => Math.abs(p.r - 5.2) - Math.abs(q.r - 5.2));
       const sp = spots[0]; if (!sp) return log('PHYSICS CLAW SKIP: no tree in the claw\'s reach');
       const w0 = c.stock.count('wood'), e0 = { ...seen };
+      const alerts: string[] = [], a0 = c.alert.bind(c);
+      (c as unknown as { alert: (...a: unknown[]) => unknown }).alert = (...a: unknown[]) => { alerts.push(String(a[0])); return (a0 as (...x: unknown[]) => unknown)(...a); };
       const why = c.salvage.mineAt(arm, sp.x, sp.z); if (why) return log(`PHYSICS CLAW FAIL: ${why}`);
       const phases: string[] = []; let t = 0, last = '';
       const tr = () => fell.trees.find((q) => Math.hypot(q.base.x - sp.x, q.base.z - sp.z) < 1.5);
@@ -265,7 +280,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       step(3);
       const d = (k: string) => (seen[k] ?? 0) - (e0[k] ?? 0), wood = c.stock.count('wood') - w0;
       const ok = d('tree-falling') === 1 && d('tree-crash') === 1 && d('log-bucked') >= 1 && d('log-picked') >= 1 && wood >= 1;
-      return log(`PHYSICS CLAW ${ok ? 'PASS' : 'FAIL'}: the arm at ${sp.r.toFixed(1)} m: ${phases.join(' > ')}; bucked ${d('log-bucked')}, picked ${d('log-picked')}, +${wood} Log Wood in the stores in ${t.toFixed(0)} s${arm.job ? ' (still working)' : ''}`);
+      (c as unknown as { alert: unknown }).alert = a0;
+      return log(`PHYSICS CLAW ${ok ? 'PASS' : 'FAIL'}: the arm at ${sp.r.toFixed(1)} m: ${phases.join(' > ')}; bucked ${d('log-bucked')}, picked ${d('log-picked')}, +${wood} Log Wood in the stores in ${t.toFixed(0)} s${arm.job ? ' (still working)' : ''}; alerts: ${alerts.join(' | ') || 'none'}`);
     };
 
     Object.assign(Q, {
@@ -274,8 +290,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       hold: (on = true) => { g.paused = on; return on; },
       saw, tilt, fell5, fellCheck, buck,
       crates: dropCrates, crateCheck, blast, wallCheck, bench, claw,
-      look, lookTree,
-      lookWall: (d = 9, side = 0.5) => { const s = wallSeg(); if (!s || !room) return null; const ox = s.nx + s.dx * side, oz = s.nz + s.dz * side; return look(s.mx + s.nx * 1.2, s.mz + s.nz * 1.2, d, (Math.atan2(ox, oz) * 180) / Math.PI, 24, 0.6); },
+      look, lookTree, lookCrates,
+      lookWall: (d = 9, side = 0.5, pitchDeg = 24) => { const s = wallSeg(); if (!s || !room) return null; const ox = s.nx + s.dx * side, oz = s.nz + s.dz * side; return look(s.mx + s.nx * 0.6, s.mz + s.nz * 0.6, d, (Math.atan2(ox, oz) * 180) / Math.PI, pitchDeg, 0.6); },
       lookLogs: (k: number, d = 9) => { const t = rec(k); if (!t) return null; const p = t.logs[0]?.body.pos ?? t.base; const ox = t.dir.z - t.dir.x * 0.6, oz = -t.dir.x - t.dir.z * 0.6; return look(p.x, p.z, d, (Math.atan2(ox, oz) * 180) / Math.PI, 30, 0.2); },
       clean: () => { if (!document.getElementById('phys-qa-css')) { const st = document.createElement('style'); st.id = 'phys-qa-css'; st.textContent = '.sub7{display:none!important}'; document.head.append(st); } return true; },
       all: async () => { fell5(); buck(0); dropCrates(12); step(6); crateCheck(); blast(); step(8); wallCheck(); await bench(); claw(); return lines; },
