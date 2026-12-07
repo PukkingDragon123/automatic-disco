@@ -19,13 +19,14 @@ export type FnKind =
   | 'resin' | 'metalroot' | 'algae' | 'fruit' | 'nitro' | 'greener'
   | 'wetland' | 'binder' | 'pollinate' | 'decompose' | 'pest'
   | 'haul' | 'operate' | 'guard' | 'soldier'
-  | 'docile' | 'lock' | 'sterile' | 'growth';
+  | 'docile' | 'lock' | 'sterile' | 'growth'
+  | 'dung' | 'assemble';
 /** the job board column a function belongs to */
 export type FnGroup = 'dig' | 'produce' | 'eco' | 'labour' | 'war' | 'control';
 /** how the work looks: the runtime picks the animation and the drawn effects from it */
 export type WorkLook = 'paw' | 'snout' | 'cement' | 'sniff' | 'chew' | 'peck' | 'spin' | 'still' | 'graze' | 'weep' | 'root' | 'bloom' | 'wade' | 'flit' | 'rend' | 'carry' | 'tend' | 'watch' | 'none';
 /** the items a function makes (factory item ids: src/factory/items.ts draws them) */
-export type BioItemId = 'iron_pellet' | 'glass_bead' | 'silk' | 'bio_oil' | 'resin' | 'crystal' | 'protein' | 'algae_fuel' | 'fruit' | 'ore' | 'soil' | 'water' | 'carbon';
+export type BioItemId = 'iron_pellet' | 'glass_bead' | 'silk' | 'bio_oil' | 'resin' | 'crystal' | 'protein' | 'algae_fuel' | 'fruit' | 'ore' | 'soil' | 'water' | 'carbon' | 'dung';
 
 export interface BioFn {
   kind: FnKind; group: FnGroup;
@@ -315,7 +316,34 @@ export const BIO_GENES: BioGeneDef[] = [
     anat: { at: 'glands', part: 'A swollen, pulsing gland at the base of the skull; fast-growing, slightly oversized limbs.' },
     src: { marker: ['rapid_molt', 'egg_clutch', 'spawn'], note: 'Fast-molting and fast-hatching species.' },
   }),
+
+  // ------------------------------------------------------------------------------------------ V9 grafts (splice only)
+  B({
+    id: 'extra_rump', name: 'Extra Rump', cat: 'limb', lineage: 'vertebrate', tier: 2, part: 'extrarump',
+    desc: 'A whole second hindquarter grafted on beside the first: another gut loop, another rump, another tail stub. It eats a little more and drops twice the dung, and dung is what the fields want.',
+    fx: { hp: 15, upkeep: 0.04, speed: -0.4 },
+    fn: F('dung', 'produce', 1.5, 'DUNG', 'DROPS', 'still', 0.3, { item: 'dung' }),
+    anat: { at: 'tail', part: 'A rounded haunch and tail stub beside the first, joined by a stapled graft-scar ring.' },
+    src: { marker: [], note: 'Spliced only: a rump vial sequenced from any sample stacks one more rump (two at most).' },
+  }),
+  B({
+    id: 'extra_arms', name: 'Extra Arms', cat: 'limb', lineage: 'vertebrate', tier: 3, part: 'extraarms',
+    desc: 'A third limb pair behind the shoulders, taken from the six-limbed Spiracle Strider. On a body with hands it holds the work while the front pair does it: assemblers and manufacturers run half again as fast.',
+    fx: { hp: 10, upkeep: 0.03 },
+    fn: F('assemble', 'labour', 1, 'MACHINE', 'ASSEMBLES', 'tend', 0.15, { needs: 'machine' }),
+    anat: { at: 'forelimbs', part: 'A middle limb pair under the barrel, its root ringed by a stapled graft scar.' },
+    src: { marker: [], note: 'Spliced only: an extra-limb vial from a Spiracle Strider sample.' },
+  }),
 ];
+
+/** V9 functional-gene tags (src/beasts): the organ slot's four products and the extra slot's two grafts, and the gene
+ *  that carries each (the design's genes list carries it, so the sculptor grows the organ and roles.ts counts it) */
+export type FnTag = 'silk' | 'oil' | 'gizzard' | 'fleece' | 'extra-rump' | 'extra-arms';
+export const FN_TAGS: FnTag[] = ['silk', 'oil', 'gizzard', 'fleece', 'extra-rump', 'extra-arms'];
+export const FN_TAG_GENE: Record<FnTag, string> = { silk: 'silk_glands', oil: 'oil_glands', gizzard: 'ore_gizzard', fleece: 'fleece', 'extra-rump': 'extra_rump', 'extra-arms': 'extra_arms' };
+export const GENE_FN_TAG: Record<string, FnTag> = Object.fromEntries(FN_TAGS.map((t) => [FN_TAG_GENE[t], t]));
+/** the functional tags a gene list carries */
+export const fnTagsOf = (genes: readonly string[]): FnTag[] => genes.map((g) => GENE_FN_TAG[g]).filter(Boolean);
 
 export const BIO: Record<string, BioInfo & { id: string }> = Object.fromEntries(BIO_GENES.map((g) => [g.id, { id: g.id, ...g.bio }]));
 export const isBio = (id: string) => id in BIO;

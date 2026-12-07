@@ -23,8 +23,11 @@ import { gapejaw } from './gapejaw';
 export type SpeciesFn = (d: Design, rig: Rig) => VertSpec;
 /** the recipe a design is built from: its bestiary species', or the gene recipe for any other vertebrate (quadruped,
  *  six-limbed or biped); none for the plans other builders cover */
-export const recipeFor = (d: Design): SpeciesFn | undefined => (d.beast && SPECIES[d.beast] ? SPECIES[d.beast] : (d.plan === 'quadruped' || d.plan === 'hexapodV' || d.plan === 'biped') && d.lineage === 'vertebrate' && !(d.beast && !SPECIES[d.beast]) ? geneRecipe : undefined);
+export const recipeFor = (d: Design): SpeciesFn | undefined => (d.splice ? spliced : d.beast && SPECIES[d.beast] ? SPECIES[d.beast] : (d.plan === 'quadruped' || d.plan === 'hexapodV' || d.plan === 'biped') && d.lineage === 'vertebrate' && !(d.beast && !SPECIES[d.beast]) ? geneRecipe : undefined);
 export const SPECIES: Record<string, SpeciesFn> = { mossback, stiltwool, lancehorn, scaleback, gallowneck, shellhunter, fanfin, gillnewt, woolpuff, spiracle, ribbon, reedneck, knuckler, duskwing, gapejaw };
 
 export { rs, sh } from './util';
 import { geneRecipe } from './genes';
+import { composeRecipe } from '../../beasts/compose';
+/** a bred or spliced beast (src/beasts): its recipe composed from its donor species' recipes */
+const spliced: SpeciesFn = (d, rig) => composeRecipe(d, rig, SPECIES);

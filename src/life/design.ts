@@ -24,6 +24,19 @@ export interface Design {
   beast?: string;
   /** robotic parts fitted to it (cyborg workers: life/cyber/catalog.ts ids), built onto the body by the sculptor */
   fit?: string[];
+  /** a bred or spliced beast (src/beasts): which bestiary species each body region comes from; the sculptor composes
+   *  its recipe from those species' recipes (beasts/compose.ts). `beast` is then the base species (its rig form). */
+  splice?: SpliceForm;
+}
+/** the donor species of each body region of a composed beast (bestiary ids), and its grafts */
+export interface SpliceForm {
+  head: string; jaw: string; torso: string; fore: string; hind: string; back: string; rump: string; tail: string; cover: string;
+  /** the extra limb pair's donor (a six-limbed species: the design's plan is then hexapodV) */
+  arms?: string;
+  /** extra rumps grafted beside the first (0..2), and the species they came from */
+  rumps?: number; rumpFrom?: string;
+  /** slots whose allele was spliced in (the sculptor rings their grafts with a stapled scar) */
+  grafts?: string[];
 }
 
 export interface Pheno {

@@ -51,7 +51,11 @@ export type VPart =
   | { k: 'warts'; n: number; size: number; c?: C2 }
   | { k: 'eyeRows'; rows: number; c?: C2; r?: number }
   | { k: 'beak'; c: C2; hook?: number }
-  | { k: 'arms'; r?: number; claws?: number };
+  | { k: 'arms'; r?: number; claws?: number }
+  /** extra hindquarters grafted beside the first (a spliced beast, src/beasts): 1 or 2, each with a stapled graft scar */
+  | { k: 'rumps'; n: number; scar?: C2 }
+  /** a stapled graft-scar ring round the root of each middle (spliced) leg */
+  | { k: 'graftRing'; at: 'mid'; scar?: C2 };
 
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -81,6 +85,17 @@ function vOfS(X: VCtx, s: number) {
 const vT = (X: VCtx, t: number) => vOfS(X, X.F.sNeck + (X.F.sRump - X.F.sNeck) * t);
 const onTr = (X: VCtx, u: number, v: number) => gridSurf(X.tr.m, X.tr.grids[0], u, Math.max(0, Math.min(1, v)));
 const onSk = (X: VCtx, j: number, s: 1 | -1, st: number) => gridSurf(X.sk.m, X.sk.grids[0], X.skCol(j, s), X.skRow(st));
+/** a graft's scar: a raised ring of puckered scar tissue round an axis, crossed by steel staples */
+function graftRing(X: VCtx, name: string, c: V3, axis: V3, r: number, w: Wt, scar: C2 = ['flesh', 2]) {
+  const ax = nrm(axis), u = nrm(crs(Math.abs(ax[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], ax)), v = crs(ax, u), N = 16;
+  const ring: V3[] = Array.from({ length: N + 1 }, (_, j) => { const a = (j / N) * Math.PI * 2; return add(c, add(scl(u, Math.cos(a) * r), scl(v, Math.sin(a) * r))); });
+  X.body.add(stalk({ name, path: ring, r: () => r * 0.085, around: 5, skin: () => w, paint: lookPaint({ ramp: scar[0], step: scar[1], creases: 1, pebbles: { size: r * 0.05, depth: 0.8 } }), levels: 0 })).reg = 1;
+  const steel = keratinPaint('steel', 4, { glint: true });
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2 + 0.2, out = add(scl(u, Math.cos(a)), scl(v, Math.sin(a))), p0 = add(c, scl(out, r)), h = r * 0.16;
+    X.body.add(stalk({ name: name + 's' + k, path: [add(sub(p0, scl(ax, h)), scl(out, -r * 0.04)), add(sub(p0, scl(ax, h)), scl(out, r * 0.1)), add(add(p0, scl(ax, h)), scl(out, r * 0.1)), add(add(p0, scl(ax, h)), scl(out, -r * 0.04))], r: () => r * 0.03, around: 4, skin: () => w, paint: steel, levels: 0 })).reg = 1;
+  }
+}
 
 export function growParts(X: VCtx) {
   for (const p of X.spec.parts) {
@@ -391,6 +406,42 @@ const PARTS: { [K in VPart['k']]: (X: VCtx, p: Extract<VPart, { k: K }>) => void
       const u = 0.5 + (h3(k, 1, X.seed) - 0.5) * 0.55, v = v0 + h3(k, 2, X.seed) * (v1 - v0), q = onTr(X, u, v);
       const d = nrm(add(q.n, [0, 0, -1.2])), hp = X.body.add(spine({ levels: 0, around: 5, name: 'quill' + k, at: sub(q.p, scl(q.n, X.W * 0.02)), dir: d, len: X.W * p.len * (0.7 + 0.5 * h3(k, 3, X.seed)), r: X.W * 0.018, skin: X.spine, paint: keratinPaint(p.c[0], p.c[1]) }));
       hp.reg = 2; hp.levels = 0; hp.farSkip = true;
+    }
+  },
+  rumps: (X, p) => {
+    // each extra rump is a whole second haunch grafted on behind the hip: a thick neck out of the flank (where the
+    // graft's scar ring and its steel staples sit; V9 art bible), swelling into a rounded haunch that ends in two
+    // cheeks either side of a cleft, with a short drooping tail stub over the cleft. One rides the right flank, two
+    // flank the beast's own rump left and right, so from behind it shows two or three butts in a row.
+    const n = Math.max(0, Math.min(2, Math.round(p.n)));
+    const vR = vOfS(X, X.F.sRump), vH = vOfS(X, X.F.sHips), v = vR + (vH - vR) * 0.3;
+    const paint = coatPaint(X.C, 'trunk'), w: Wt = [X.rig.root, 1];
+    for (let i = 0; i < n; i++) {
+      const s = n === 1 ? 1 : i === 0 ? -1 : 1, a = s * 1.25;
+      const q = onTr(X, 0.5 + a / (Math.PI * 2), v);
+      const R = X.W * 0.36, dir = nrm(add(scl(q.n, 0.62), [0, -0.12, -0.8]));
+      const side = nrm(crs([0, 1, 0], dir)), up = crs(dir, side);
+      // the haunch: deep in the body, out through the flank, round at the end
+      const st = [-0.7, -0.35, 0, 0.22, 0.5, 0.85, 1.15, 1.35], rk = [0.7, 0.74, 0.76, 0.72, 0.86, 1.0, 0.92, 0.55];
+      const path = st.map((f) => add(q.p, scl(dir, f * R)));
+      X.body.add(stalk({ name: 'rump' + i, path, r: (t) => R * rk[Math.round(t * (st.length - 1))], sec: (ang) => 1 + 0.12 * Math.cos(2 * ang), up, around: 14, capE: true, skin: () => w, paint, levels: 1, k: 1.1 })).reg = 1;
+      // the two cheeks, split by the cleft (vertical, along the haunch's up)
+      for (const c of [-1, 1]) {
+        const at = add(add(q.p, scl(dir, R * 1.0)), add(scl(side, c * R * 0.4), scl(up, -R * 0.08)));
+        X.body.add(sac({ name: `cheek${i}${c > 0 ? 'r' : 'l'}`, at, n: nrm(add(dir, scl(side, c * 0.35))), up, r: [R * 0.58, R * 0.82, R * 0.52], sink: 0.35, skin: () => w, paint, levels: 1 })).reg = 1;
+      }
+      // the tail stub from the top of the cleft, drooping down over it
+      const t0 = add(add(q.p, scl(dir, R * 1.2)), scl(up, R * 0.62)), td = nrm(add(dir, scl(up, 0.25)));
+      X.body.add(stalk({ name: 'rtail' + i, path: curve([sub(t0, scl(td, R * 0.25)), t0, add(add(t0, scl(td, R * 0.45)), scl(up, R * 0.05)), add(add(t0, scl(td, R * 0.75)), scl(up, -R * 0.35))], 6), r: (t) => R * 0.16 * (1 - t * 0.75) + 0.002, around: 7, skin: () => w, paint, levels: 0 })).reg = 10;
+      // the graft: a scar ring round the neck where it leaves the flank
+      graftRing(X, 'rscar' + i, add(q.p, scl(dir, R * 0.22)), dir, R * 0.76, w, p.scar);
+    }
+  },
+  graftRing: (X, p) => {
+    for (const lg of X.legs) {
+      if (!(lg.lg.kind === 'fore' && lg.lg.pair === 1 && X.rig.plan === 'hexapodV')) continue;
+      const fr = lg.frame(0.1), d = nrm(fr.d);
+      graftRing(X, 'gscar' + lg.lg.side, fr.c, d, lg.r * 1.25, [lg.lg.bones[0], 1], p.scar);
     }
   },
   spiracles: (X, p) => {
