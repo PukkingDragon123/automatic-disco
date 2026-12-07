@@ -1843,6 +1843,42 @@
   "screens": {},
   "notes": "trough; in0 = fodder drop, eat = head position (floor, front)"
  },
+ "poster_frame": {
+  "name": "poster_frame",
+  "file": "models/v9/poster_frame.glb",
+  "bytes": 53024,
+  "tris": 1028,
+  "atlas": 256,
+  "density": 48,
+  "min": [
+   -0.485,
+   0.0,
+   -0.31
+  ],
+  "max": [
+   0.485,
+   2.0603,
+   0.31
+  ],
+  "nodes": {
+   "poster": {
+    "at": [
+     0.0,
+     1.38,
+     0.07
+    ],
+    "parent": "body",
+    "kind": "screen"
+   }
+  },
+  "screens": {
+   "poster": {
+    "w": 0.64,
+    "h": 0.88
+   }
+  },
+  "notes": "poster board: timber posts, plywood board, rain hood; screen node \"poster\" 0.64 x 0.88"
+ },
  "prop_crate": {
   "name": "prop_crate",
   "file": "models/v9/prop_crate.glb",
