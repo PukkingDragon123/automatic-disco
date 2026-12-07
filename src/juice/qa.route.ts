@@ -15,7 +15,7 @@ import type { Game } from '../game/game';
 import type { FBuilding } from '../factory/factory';
 import type { FKind } from '../factory/defs';
 import type { Room } from '../rooms/rooms';
-import { freezeJuice, stepJuice, clearJuiceFx } from '../ui/kit/juice';
+import { freezeJuice, stepJuice, clearJuiceFx, juiceNow } from '../ui/kit/juice';
 import { dropIn, placeCurve, massOf, LAND_MS } from './place';
 
 export async function run(engine: Engine, input: Input, P: URLSearchParams) {
@@ -24,6 +24,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   engine.setScreen(g);
   const W = window as unknown as { __jq: Record<string, unknown>; __jqErr: string[] };
   W.__jqErr = []; addEventListener('error', (e) => W.__jqErr.push(String(e.message)));
+  const ce = console.error.bind(console); console.error = (...a: unknown[]) => { W.__jqErr.push(a.map((x) => String((x as Error)?.stack ?? x)).join(' ').slice(0, 400)); ce(...a); };
   const readout = document.createElement('div');
   readout.className = 'k7-t16 jq-keep';
   Object.assign(readout.style, { position: 'fixed', left: '12px', bottom: '12px', zIndex: '60', color: '#e8e2c8', background: '#14171bcc', padding: '6px 10px', outline: '2px solid #08090c', whiteSpace: 'pre', pointerEvents: 'none' });
@@ -35,11 +36,13 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   await new Promise((r) => setTimeout(r, 2500));
   // frames held exactly: the juice clock frozen (kit tweens and pixel dust, the drop, room build-up, creature squash) and
   // the world's puffs held with it, moved on only by what hold() is told
-  const fu = g.fx.update.bind(g.fx);
-  let held = false, owed = 0;
-  g.fx.update = (dt: number, h: number, fov: number) => { if (held) { fu(owed, h, fov); owed = 0; } else fu(dt, h, fov); };
-  const hold = (fire: () => void, ms: number, fxMs = ms) => { freezeJuice(false); clearJuiceFx(); g.fx.clearPuffs(); freezeJuice(true); held = true; fire(); stepJuice(ms); owed = Math.max(0, fxMs) / 1000; };
-  const step = (ms: number) => { stepJuice(ms); owed += ms / 1000; };
+  // (only the juice's own pools: the rest of the world's particles go on as they would)
+  const pools = [g.fx.puffs, g.fx.glowPuffs], owed = new Map<object, number>();
+  let held = false;
+  for (const pl of pools) { const u = pl.update.bind(pl); pl.update = (dt: number) => { if (held) { u(owed.get(pl) ?? 0); owed.set(pl, 0); } else u(dt); }; }
+  const owe = (ms: number) => { for (const pl of pools) owed.set(pl, (owed.get(pl) ?? 0) + Math.max(0, ms) / 1000); };
+  const hold = (fire: () => void, ms: number, fxMs = ms) => { freezeJuice(false); clearJuiceFx(); g.fx.clearPuffs(); freezeJuice(true); held = true; for (const pl of pools) owed.set(pl, 0); fire(); stepJuice(ms); owe(fxMs); };
+  const step = (ms: number) => { stepJuice(ms); owe(ms); };
   const let_go = () => { held = false; freezeJuice(false); };
   // a clean frame: only the 3D view, the world-layer pixel dust, the vignette, the room pops and this readout (&hud keeps all)
   if (!P.has('hud')) {
@@ -85,7 +88,7 @@ function room(g: Game, P: URLSearchParams, W: { __jq: Record<string, unknown> },
     const sys = roomsOf(g); if (!sys) { console.error('JUICE: no rooms system'); return; }
     const p = pod();
     let r: Room | null = null;
-    void import('../rooms/grid').then(({ outline }) => {
+    void import('../rooms/grid').then(({ outline, boundsOf }) => {
       for (let k = 0; k < 96 && !r; k++) {
         const o = outline({ x: p.x + 3 + Math.round(((k % 6) - 2.5) * 2.5), z: p.z + 5 + Math.floor(k / 6) * 2, w: 3, d: 4 });
         if (!sys.siteWhy(o)) r = sys.place(o, 'plank');
@@ -100,14 +103,22 @@ function room(g: Game, P: URLSearchParams, W: { __jq: Record<string, unknown> },
       };
       fill(0.92);
       aim(b.x + 1.5, b.z + 2, 15);
+      // the name pop's life, for the probe: when it was added and removed (wall ms, juice ms)
+      const popLog: string[] = [];
+      new MutationObserver((ms) => { for (const m of ms) { for (const n of m.addedNodes) if ((n as HTMLElement).classList?.contains('rj-pop')) popLog.push(`+${(n as HTMLElement).textContent} ${Math.round(performance.now())}/${Math.round(juiceNow())}`); for (const n of m.removedNodes) if ((n as HTMLElement).classList?.contains('rj-pop')) popLog.push(`-${Math.round(performance.now())}/${Math.round(juiceNow())}`); } }).observe(document.body, { childList: true });
+      // each stage as it fires, and whether the name pop stood right after the completion's handlers ran
+      g.on('room-stage', (e: { room: Room; stage: string }) => { if (e.room === rr) popLog.push(`stage ${e.stage} pop=${!!document.querySelector('.rj-pop')}`); });
+      const anchor = () => { const bb = boundsOf(rr.outline), [x, y, ok] = g.screenOf(bb.cx, rr.y + 4.2, bb.cz); return `${Math.round(x)},${Math.round(y)} ${ok} y=${rr.y.toFixed(2)}`; };
       W.__jq = {
-        room: rr,
+        room: rr, popLog, anchor,
+        /** the name pop on its own (rooms/juice.ts popOver) */
+        pop() { void import('../rooms/juice').then(({ popOver }) => popOver(g, rr, 'PLANK ROOM ✓')); return anchor(); },
         /** complete it with the juice clock frozen and hold the frame ms later (the dust, the roof, the pop) */
-        finish(ms = 0) { hold(() => fill(1), ms); return rr.shell.stageName(); },
+        finish(ms = 0) { hold(() => { fill(1); sys.set.tick(); }, ms); return rr.shell.stageName(); },
         step(ms: number) { step(ms); return ms; },
         run() { let_go(); },
         /** what the completion put on screen (the name pop) and any error since load */
-        state() { const p = document.querySelector('.rj-pop') as HTMLElement | null; return { stage: rr.shell.stageName(), done: rr.done, pop: p ? `${p.textContent} ${p.style.left},${p.style.top} ${p.style.opacity}` : null, errs: (window as unknown as { __jqErr: string[] }).__jqErr }; },
+        state() { const p = document.querySelector('.rj-pop') as HTMLElement | null; return { stage: rr.shell.stageName(), done: rr.done, pop: p ? `${p.textContent} ${p.style.left},${p.style.top} ${p.style.opacity} ${p.style.transform}` : null, anchor: anchor(), popLog, errs: (window as unknown as { __jqErr: string[] }).__jqErr }; },
       };
       console.log(`JUICE ready: room ${rr.label()} at ${b.x},${b.z} (${rr.shell.stageName()})`);
     });

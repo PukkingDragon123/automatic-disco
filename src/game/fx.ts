@@ -4,22 +4,39 @@ import * as THREE from 'three';
 import { GN_DECL } from '../gfx/gbuf';
 import { VEYR } from '../world/palette';
 
+// size by distance, capped (uMaxPx: a mote by the lens never fills the view); vPx tells the fragment how big it came out
 const PVERT = /* glsl */`
 attribute float aSize; attribute vec4 aCol;
-varying vec4 vCol;
-uniform float uScale;
+varying vec4 vCol; varying float vPx;
+uniform float uScale; uniform float uMaxPx; uniform float uMaxK;
 void main() {
   vCol = aCol;
+  float cap = uMaxPx * uMaxK;
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = max(1.0, floor(aSize * uScale / -mv.z + 0.5));
+  float px = aSize * uScale / -mv.z;
+  // past the cap it thins instead of growing (the same light spread wider)
+  if (px > cap) vCol.a *= cap / px;
+  vPx = min(px, cap);
+  gl_PointSize = max(1.0, floor(vPx + 0.5));
 }`;
+// a pixel speck stays a crisp square; anything drawn bigger than a few pixels is a soft round mote, never a flat quad
 const PFRAG = /* glsl */`
-varying vec4 vCol;
-void main() { if (vCol.a <= 0.003) discard; gl_FragColor = vec4(vCol.rgb * vCol.a, vCol.a); }`;
+varying vec4 vCol; varying float vPx;
+void main() {
+  if (vCol.a <= 0.003) discard;
+  float a = vCol.a;
+  if (vPx > 3.5) {
+    vec2 q = gl_PointCoord * 2.0 - 1.0;
+    float r = dot(q, q);
+    if (r > 1.0) discard;
+    a *= 1.0 - smoothstep(0.35, 1.0, r);
+  }
+  gl_FragColor = vec4(vCol.rgb * a, a);
+}`;
 // a puff: a soft round sprite, feathered to nothing at its rim, lit a touch on its upper left (dust, glows)
 const DFRAG = /* glsl */`
-varying vec4 vCol;
+varying vec4 vCol; varying float vPx;
 void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0;
   float r = dot(q, q);
@@ -36,7 +53,7 @@ class Pool {
   readonly points: THREE.Points; private g: THREE.BufferGeometry;
   /** puffs: soft round sprites that swell as they age (size0: the size at birth) and fade in, then out */
   private size0: Float32Array | null = null;
-  constructor(n: number, additive: boolean, readonly U: { uScale: { value: number } }, readonly puff = false, readonly swell = 1.3) {
+  constructor(n: number, additive: boolean, readonly U: { uScale: { value: number }; uMaxPx: { value: number } }, readonly puff = false, readonly swell = 1.3) {
     this.n = n;
     if (puff) this.size0 = new Float32Array(n);
     this.pos = new Float32Array(n * 3); this.vel = new Float32Array(n * 3); this.col = new Float32Array(n * 4); this.base = new Float32Array(n * 4);
@@ -47,7 +64,7 @@ class Pool {
     g.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     const m = new THREE.ShaderMaterial({
-      vertexShader: PVERT, fragmentShader: puff ? DFRAG : PFRAG, uniforms: U, transparent: true, depthWrite: false, depthTest: true,
+      vertexShader: PVERT, fragmentShader: puff ? DFRAG : PFRAG, uniforms: { ...U, uMaxK: { value: puff ? 2.5 : 1 } }, transparent: true, depthWrite: false, depthTest: true,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
       blendSrc: THREE.OneFactor, blendDst: additive ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor,
       blendSrcAlpha: additive ? THREE.ZeroFactor : THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
@@ -127,7 +144,7 @@ interface Tendril { root: THREE.Vector3; tip: () => THREE.Vector3 | null; t: num
 const _c = new THREE.Color(), _c2 = new THREE.Color(), _v = new THREE.Vector3();
 
 export class Fx {
-  readonly U = { uScale: { value: 600 } };
+  readonly U = { uScale: { value: 600 }, uMaxPx: { value: 12 } };
   /** particle size multiplier: the close-up player camera shrinks the pixel squares so they keep a sane size */
   sizeK = 1;
   readonly glow: Pool; readonly matter: Pool;
@@ -233,6 +250,7 @@ export class Fx {
 
   update(dt: number, viewH: number, fovY: number) {
     this.U.uScale.value = viewH / (2 * Math.tan((fovY * Math.PI) / 360)) * 0.032 * this.sizeK;
+    this.U.uMaxPx.value = Math.max(6, viewH * 0.017);
     // vortex streams: every particle is re-placed on its spiral each frame
     let nm = 0, ng = 0;
     for (let i = this.strm.length - 1; i >= 0; i--) {
