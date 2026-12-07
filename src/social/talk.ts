@@ -14,9 +14,9 @@ import { uiSfx } from '../ui/kit/sound';
 /** what Teo says when there is nothing new, by how close you are */
 const CHAT: string[][] = [
   ['Hm. You again.', 'Watch the beasts at dusk. They get bold.', 'Don\'t drink from the pools that steam.'],
-  ['The Pathfinder came down sixty kilometres east. I walked the rest.', 'Crystal hums before a storm. Learn to listen for it.', 'Four of us lived through the landing. I buried three.'],
-  ['You think differently from the old units. Slower. Kinder.', 'Ivalu reminds me of my sister. Don\'t tell her.', 'Most of what I know I learned by getting it wrong.'],
-  ['I stopped counting days in year three. You made me start again.', 'If they recall you, I would like to come. If there is room.', 'I kept the Pathfinder\'s log. All of it. You can have it, one day.'],
+  ['The Pathfinder came down sixty kilometres east. I walked the rest.', 'Crystal hums before a storm. Learn to listen for it.', 'Five of us lived through the landing. I buried four.'],
+  ['You think differently from the old units. Slower. Kinder.', 'My sister talked to her machines too. I used to laugh at her.', 'Most of what I know I learned by getting it wrong.'],
+  ['I stopped counting days in year three. You made me start again.', 'If the programme ever sends a ship, I would like a seat. If there is room.', 'I kept the Pathfinder\'s log. All of it. You can have it, one day.'],
   ['You are the closest thing to family I have left down here.', 'Whatever comes next, we face it together, eh?'],
 ];
 const LORE_GAIN = 2;

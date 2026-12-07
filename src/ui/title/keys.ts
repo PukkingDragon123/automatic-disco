@@ -20,7 +20,6 @@ export const KEY_SLOTS: KeySlot[] = [
   { key: 'k', group: 'MODES', does: 'RESEARCH: the skill tree' },
   { key: 't', group: 'MODES', does: 'TROOPS roster' },
   { key: 'l', group: 'MODES', does: 'LAB' },
-  { key: 'u', group: 'MODES', does: 'SHIP' },
   { key: 'm', group: 'MODES', does: 'Survey map' },
   { key: 'o', group: 'MODES', does: 'Empire overview' },
   { key: 'g', group: 'TOOLS', does: 'The arsenal' },

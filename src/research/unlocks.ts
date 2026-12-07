@@ -4,7 +4,7 @@
 //   KNOWLEDGE  research data (bio / geo / energy / xeno) from scanning and studying,
 //   RESOURCES  real items out of the colony's stores ('a|b' = the first id that exists),
 //   a QUEST    one that must be done first (src/story/quests.ts),
-//   CLOSENESS  a bond level with an NPC (src/social: 'guide' is Teo Barrera, the teammates by crew id).
+//   CLOSENESS  a bond level with Teo Barrera ('guide', src/social: V9 has no teammates, so no other bond gates).
 // Feature ids a node grants (game.unlocks.has(id) / game.research.unlocked(id) answer for all of them):
 //   dock:<build|research|troops|lab>          the main dock's slots (dock:ship is never granted: V9 has no ship)
 //   cat:<BuildCat>                             a build-menu category (src/logistics/catalog.ts)
@@ -56,7 +56,7 @@ export const NODES: UnlockNode[] = [
   N('boot', 'Crash Boot', 'core', 0, 'pod', 'core', [], {}, ['tool:scanner', 'pod:interior', 'cat:storage', 'arm_manipulator'], { start: true }),
   N('dock_research', 'Research', 'core', 1, 'dock_research', 'lens', ['boot'], { quest: 'q_look' }, ['dock:research'], { auto: true }),
   N('dock_build', 'Build', 'core', 2, 'dock_build', 'factory', ['dock_research'], { know: { geo: 4 }, items: { iron_plate: 4 }, close: ['guide', 1] }, ['dock:build', 'tech:field_works', 'cat:storage']),
-  N('dock_troops', 'Troops', 'core', 3, 'dock_troops', 'arms', ['dock_build'], { quest: 'q_orders', close: ['kristiansen', 1] }, ['dock:troops']),
+  N('dock_troops', 'Troops', 'core', 3, 'dock_troops', 'arms', ['dock_build'], { quest: 'q_orders' }, ['dock:troops']),
   N('dock_lab', 'Lab', 'core', 4, 'dock_lab', 'dna', ['dock_research'], { know: { bio: 14 }, items: { glass: 2, 'protein|fruit': 2 }, quest: 'q_life' }, ['dock:lab', 'tech:gene_lab', 'tech:labour']),
   N('station', 'Field Lab', 'core', 7, 'station', 'flask', ['dock_lab'], { know: { bio: 10, geo: 6 }, items: { glass: 4, circuit: 2, iron_plate: 6 } }, ['research_station', 'cat:research', 'tech:research_station']),
 
@@ -76,8 +76,8 @@ export const NODES: UnlockNode[] = [
   N('cat_power', 'Power', 'build', 4, 'b:boiler', 'battery', ['cat_extraction'], { know: { energy: 8 }, items: { copper_wire: 6 }, quest: 'q_spark' }, ['cat:power']),
   N('cat_processing', 'Processing', 'build', 5, 'b:smelter', 'furnace', ['cat_power'], { know: { geo: 14, energy: 6 }, items: { iron_plate: 6, gear: 2 } }, ['cat:processing', 'tech:assembly']),
   N('cat_logistics', 'Logistics', 'build', 4, 'b:belt', 'belt', ['cat_extraction'], { know: { geo: 10 }, items: { iron_rod: 4 } }, ['cat:logistics', 'tech:logic_split'], { row: 1 }),
-  N('cat_habitat', 'Habitat', 'build', 5, 'b:bunkhouse', 'shield', ['cat_logistics'], { know: { bio: 8, geo: 8 }, items: { iron_plate: 8 }, close: ['mamani', 2] }, ['cat:habitat'], { row: 1 }),
-  N('cat_defence', 'Defence', 'build', 6, 'b:turret', 'gauge', ['cat_processing'], { know: { geo: 18, energy: 10 }, items: { steel_beam: 2, iron_plate: 8 }, close: ['kristiansen', 2] }, ['cat:defence', 'tech:turrets']),
+  N('cat_habitat', 'Habitat', 'build', 5, 'b:bunkhouse', 'shield', ['cat_logistics'], { know: { bio: 8, geo: 8 }, items: { iron_plate: 8 } }, ['cat:habitat'], { row: 1 }),
+  N('cat_defence', 'Defence', 'build', 6, 'b:turret', 'gauge', ['cat_processing'], { know: { geo: 18, energy: 10 }, items: { steel_beam: 2, iron_plate: 8 } }, ['cat:defence', 'tech:turrets']),
   N('cat_decor', 'Decoration', 'build', 6, 'b:flagpole', 'pole', ['cat_habitat'], { know: { bio: 6 }, items: { iron_rod: 2 } }, ['cat:decor'], { row: 1 }),
   N('steam', 'Steam Power', 'build', 7, 'b:steamgen', 'steam', ['cat_processing'], { know: { energy: 20, geo: 12 }, items: { steel_beam: 2, iron_plate: 10 } }, ['tech:steam_power', 'tech:alloys']),
 
@@ -89,14 +89,14 @@ export const NODES: UnlockNode[] = [
   N('drone_carrier', 'Carrier Drone', 'pod', 4, 'drone_hauler', 'crate', ['drone_scout'], { know: { energy: 12, geo: 10 }, items: { motor: 2, gear: 4 } }, ['drone_carrier', 'tool:carry', 'tech:bp_drone_hauler', 'tech:bp_drone_bay'], { install: ['drone_bay'] }),
   N('drone_repair', 'Repair Drone', 'pod', 5, 'drone_builder', 'cross', ['drone_carrier', 'tool_weld'], { know: { energy: 14, geo: 12 }, items: { motor: 2, circuit: 3 } }, ['drone_repair', 'tech:bp_drone_builder']),
   N('pod_plating', 'Hull Plating', 'pod', 3, 'pod_plating', 'shield', ['upgrader'], { know: { geo: 12 }, items: { iron_plate: 12 } }, ['tech:bp_plating', 'limb_brace'], { install: ['pod_plating'], row: 1 }),
-  N('arm_socket', 'Arm Socket', 'pod', 4, 'arm_socket', 'armsocket', ['pod_plating'], { know: { geo: 14, energy: 8 }, items: { gear: 6, motor: 2 }, close: ['kristiansen', 2] }, ['tech:bp_socket'], { install: ['arm_socket'], row: 1 }),
+  N('arm_socket', 'Arm Socket', 'pod', 4, 'arm_socket', 'armsocket', ['pod_plating'], { know: { geo: 14, energy: 8 }, items: { gear: 6, motor: 2 } }, ['tech:bp_socket'], { install: ['arm_socket'], row: 1 }),
   N('pod_sensor', 'Sensor Mast', 'pod', 5, 'st_sensor', 'lens', ['pod_relay', 'arm_socket'], { know: { geo: 8, xeno: 4 }, items: { glass: 4, circuit: 3 } }, ['st_sensor', 'limb_mast', 'tech:bp_sensor'], { row: 1 }),
   N('gravpole', 'Gravity Pole', 'pod', 6, 'st_gravpole', 'pole', ['tool_lift', 'pod_sensor'], { know: { energy: 18, xeno: 8 }, items: { crystal: 6, circuit: 4 } }, ['st_gravpole', 'tech:grav_pole']),
   N('pod_capacitor', 'Capacitor', 'pod', 6, 'pod_capacitor', 'capacitor', ['cat_power', 'pod_plating'], { know: { energy: 16 }, items: { copper_wire: 12, circuit: 2 } }, ['tech:bp_capacitor'], { install: ['pod_capacitor'], row: 1 }),
 
   // ---------------------------------------------------------------- LIFE: creatures, plants, the lab
   N('cat_bio', 'Bio-Eng', 'life', 5, 'b:planter', 'sapling', ['dock_lab', 'tool_seeder'], { know: { bio: 18 }, items: { 'fruit': 4, water: 4 } }, ['cat:bio', 'tech:agronomy']),
-  N('labour', 'Labour Harness', 'life', 6, 'b:pen', 'socket', ['cat_bio'], { know: { bio: 20 }, items: { iron_plate: 6 }, close: ['mamani', 3] }, ['tech:labour']),
+  N('labour', 'Labour Harness', 'life', 6, 'b:pen', 'socket', ['cat_bio'], { know: { bio: 20 }, items: { iron_plate: 6 } }, ['tech:labour']),
   N('bio_reactor', 'Bio-Reactor', 'life', 6, 'b:bt_reactor', 'flame', ['cat_bio', 'cat_power'], { know: { bio: 12, energy: 12 }, items: { iron_plate: 8, gear: 2 } }, ['tech:bio_reactor'], { row: 1 }),
   N('vats', 'Growth Vats', 'life', 7, 'b:bt_vat', 'vial', ['labour'], { know: { bio: 30, energy: 8 }, items: { glass: 6, circuit: 2 } }, ['tech:vats', 'tech:habitat']),
 
@@ -108,13 +108,14 @@ export const NODES: UnlockNode[] = [
   N('arm_long', 'Long Boom', 'pod', 8, 'arm_long', 'telescope', ['gravpole', 'pod_coolant'], { know: { geo: 24, energy: 12 }, items: { steel_beam: 4, motor: 2 } }, ['tech:bp_long'], { install: ['arm_long'] }),
   N('force', 'Force Dome', 'life', 8, 'b:bt_field', 'shield', ['vats', 'bio_reactor'], { know: { energy: 24, xeno: 10 }, items: { crystal: 6 } }, ['tech:force_field', 'tech:biofuel', 'tech:silk']),
   N('rare', 'Rare Ores', 'core', 8, 'crystal', 'core', ['station'], { know: { geo: 30, xeno: 14 } }, ['tech:lumen', 'tech:gravium']),
-  // the empire's nodes, less the ship's pod drops; prerequisites on the ship's old nodes are dropped (V9: no ship)
-  ...EMPIRE_NODES.filter((n) => n.id !== 'empire_drop').map((n) => ({ ...n, needs: n.needs.filter((x) => !SHIP_GONE.has(x)) })),
+  // the empire's nodes, less the ship's pod drops; prerequisites on the ship's old nodes are dropped (V9: no ship),
+  // and so are bonds with anyone but Teo (V9: no teammates)
+  ...EMPIRE_NODES.filter((n) => n.id !== 'empire_drop').map((n) => ({ ...n, needs: n.needs.filter((x) => !SHIP_GONE.has(x)), close: n.close?.[0] === 'guide' ? n.close : undefined })),
 ];
 export const NODE: Record<string, UnlockNode> = Object.fromEntries(NODES.map((n) => [n.id, n]));
 /** grid size of the lattice */
 export const COLS = Math.max(...NODES.map((n) => n.col)) + 1;
 
-/** the dock slots, in dock order ('ship' stays listed so research/dock.ts keeps its slot locked until R2's dock drops it) */
-export const DOCK_IDS = ['build', 'research', 'troops', 'lab', 'ship'] as const;
+/** the dock slots, in dock order (V9: no SHIP slot) */
+export const DOCK_IDS = ['build', 'research', 'troops', 'lab'] as const;
 export type DockId = typeof DOCK_IDS[number];
