@@ -1,0 +1,171 @@
+{
+ "rounds": [
+  {
+   "name": "R1: Split + foundations (no deps; split lands the qa.route/system.ts loaders in its first commit)",
+   "tasks": [
+    {
+     "key": "split",
+     "owns": "src/ship/** (git mv to src/space/**), src/space/**, space.html, vite.space.config.ts, electron/** (main.cjs + new electron/space/{main.cjs,electron-builder.yml}), package.json, scripts/check-split.mjs, src/flow.ts, src/main.ts, src/game/game.ts, src/game/descent.ts, src/ui/title/**, src/ui/{planetScreen,deploy,deployHull,deployKit,deployPod,deployShip,labBay}.ts, src/ui/carrier/**, src/ui/hud7/{pause,bench,icons3d}.ts, src/ui/lab7/fit.ts, src/ui/kit3d/**, src/models/{gallery,polyProps}.ts, src/limbo/human/**, src/pod/interior/{decor,room}.ts, src/social/**, src/story/fallen.ts, src/research/{mission,unlocks}.ts, src/research/ui/vignettes.ts",
+     "brief": "Read src/game/V9.md sections 3 and 5. FIRST COMMIT within ~30 min: in main.ts, a ?test=<dir> loader over import.meta.glob('./*/qa.route.ts') (exports run(engine,input,params)); in game.ts, a system loader over import.meta.glob('../*/system.ts') (exports install(game)). Then: (1) git mv src/ship/** to src/space/{base,sim,crew,screen,intro,render}. Extract the shared pieces: ship/hub/models.ts \u2192 src/models/polyProps.ts; the human builder from crew/{model,paint}.ts \u2192 src/limbo/human/; screen/{icons3d,kitview,ui}.ts \u2192 src/ui/kit3d/. Repoint every ODDWORLD importer. Add space.html \u2192 src/space/main.ts, booting the old hub/tycoon as MERIDIAN with save key 'meridian.save1'. src/space/compat.ts is the only space file allowed to import game/colony/research/story/factory/world/flow. (2) vite.space.config.ts \u2192 dist-space/. electron/space/{main.cjs,electron-builder.yml}: appId com.oddworld.meridian, productName MERIDIAN, app://meridian/space.html. Add npm scripts space:dev/space:build/space:win. ODDWORLD's electron stays com.oddworld.game. (3) ODDWORLD start path: title \u2192 NEW COLONY \u2192 world/site pick (ui/planetScreen) \u2192 descent \u2192 landing. Delete BOARD/boardShip/hubToTitle/shipLander/openShipHub, the 'BACK TO THE SHIP' buttons and installShipScreens' SHIP slot; LAB stays as a planet slot. Remove the pause SHIP LINK key, the 'ship-link' events, the research/mission.ts quotas (stub them to nothing) and the 8 ship:* + dock:ship nodes in research/unlocks.ts. Title backdrop/codex/pview/newgame use planet and Teo content, not ship exterior or roster. Teo is the only human: social/guide/portrait and story/fallen use src/limbo/human. The test routes crew/intro move to space. (4) scripts/check-split.mjs fails when a file outside src/space imports src/space, or a space file other than compat.ts imports an ODDWORLD-only module. Save format v9: the title tells players to start a new game when an old save is found. Do not touch src/colony/** (owned by robot); its import.meta.glob of ../ship resolves to nothing after the move.",
+     "accept": "Leave the tree passing `npx tsc --noEmit -p .` and `node scripts/check-split.mjs`. `npx vite build` and `npx vite build --config vite.space.config.ts` both succeed, and `electron-builder --dir` works for both configs (release/ODDWORLD\u2026 and release/MERIDIAN\u2026 folders). Screenshots via `flock /tmp/oddworld-browser.lock node scripts/shot.mjs` (on your own vite port, NOHMR=1): title; NEW COLONY; site pick; descent; landed, with Teo visible and no teammates; space.html booting the MERIDIAN hub. grep shows no 'boardShip|shipLander|openShipHub|ship-link' outside src/space. Commit only your owned paths under the git flock."
+    },
+    {
+     "key": "robot",
+     "owns": "src/colony/** (incl. teammates.ts, catalog.ts), src/robot/** (new), src/game/player.ts, src/game/podCore.ts, src/models/debris.ts, src/robots/golem.ts, src/factory/items.ts (adding items only)",
+     "brief": "Read V9.md 2.1, 2.2 and 2.6. Unit 07 becomes a walking 1.4 m utility robot (src/robot/**) that replaces the stationary pod as the player. Use a stand-in body built from the existing golem 'frame' stage until art-structures ships the Blender model in R3. Controls: WASD or right-click move at 4 m/s; follow camera at 50\u00b0 with free RTS pan (app/rtsCam). The robot carries 1 stack (20) plus 1 item in the arm. It hand-mines 1 ore/2 s on seams and rocks and drops into crates. Battery 240 s, recharged in 20 s at the wreck charger; at 0 it limps at 0.5 m/s, and it never dies. The crashed pod becomes the wreck + charger. models/debris.ts gives each debris piece a yield: 12 iron_plate, 8 copper_wire, 1 burner_engine in total, 3 s each to dismantle, and the pieces physically disappear as they are taken. src/robot/handcraft.ts holds the hand recipes at 3x machine time: Campfire Forge (ore + wood \u2192 ingot), Field Bench (ingot \u2192 plate, rod, gear, wire; wood \u2192 4 planks; Neural Tab = 2 copper_wire + 1 iron_plate in 10 s). Add the burner_engine and neural_tab items. Set STARTING_CARGO to {} and remove the QA 'full' doubling. Remove the teammates spawn (colony/teammates.ts), shipLink() and the SHIP_MODS glob. game/player.ts proxies the robot for systems that look up game.player. Provide src/robot/qa.route.ts (?test=robot) once split's loader lands.",
+     "accept": "tsc is clean for owned files and check-split passes. ?test=robot screenshots (browser flock): the robot walking; mining a seam; carrying into a crate; salvaging the wreck; the battery limp. An {eval} step logs a stock of 0 at landing and exactly 12 plates / 8 wire / 1 burner after a full salvage. grep shows no STARTING_CARGO stocking and no SHIP_MODS/CREW_MODS in src/colony."
+    },
+    {
+     "key": "beasts-core",
+     "owns": "src/beasts/** (new), src/life/design.ts, src/life/genes.ts, src/life/genesBio.ts",
+     "brief": "Read V9.md 2.3-2.5. Build the pure, deterministic (seeded rand) beast model in src/beasts/:\n- Individual records: id, lineage, genome, implants, needs, stress, age, job.\n- An 11-slot diploid genome with dominance; crossover; splice override with success odds (70% base + modifiers); 4% mutation per slot reusing life/design.ts mutate.\n- forecast(parentA, parentB, vials) \u2192 per-slot odds plus predicted job odds.\n- Genome \u2192 Design (pheno), so the existing sculpt builder (life/creatureMesh) renders spliced bodies, including extra arm pairs and extra rumps.\n- Body tags \u2192 job scores wrapping life/cyber/roles.ts workerProfile.\n- needs.ts: food, rest, comfort vs expectation, neural load vs tier capacity.\n- Stress/rogue state machine: 50/80/100 thresholds, a 60 s pre-alert, catharsis at 30 with 4 min immunity, Docile/Volatile shifts, N0 escape, overjoyed roll.\n- The 10 archetype genomes from the table as data.\n- save/load.\nKeep the life/* public APIs backward compatible. Add the functional-gene tags (silk, oil, gizzard, fleece, extra-rump, extra-arms) in genesBio. Provide src/beasts/qa.route.ts.",
+     "accept": "?test=beasts logs 'PASS n/n'. Over 10k seeded births, the forecast odds match sampled frequencies within \u00b13% per slot. Each of the 10 archetype genomes derives its table job. Threshold and catharsis timings match V9 2.4. save \u2192 load round-trips. Screenshot (browser flock) of 3 sculpted offspring of Stiltwool \u00d7 Mossback, showing the rump splice. tsc is clean for owned files."
+    },
+    {
+     "key": "rooms-core",
+     "owns": "src/rooms/** (new)",
+     "brief": "Read V9.md 2.7. Build the room model in src/rooms/:\n- Outlines as rectangles on a 1 m grid (min 3\u00d73; max set by a tier param) with L/T merge; wall segments per metre; door/window/wall-port openings snapped to segments.\n- The shell material table (plank, brick, sheet iron, concrete, steel): HP/m, insulation, beauty, s/unit.\n- Cost: 1 unit per wall m, 0.5/m\u00b2 roof, optional 0.5/m\u00b2 floor. Build time.\n- A 5-stage shell state (footings, frame per segment, cladding per segment, roof, door/floor) driven by delivered units.\n- Enclosure detection (walls + roof + door).\n- A classifier: room type from contents, with a checklist ('Pen: trough \u2713 straw bed \u2717 2/3') and a 0-100 score from 5\u00d720 parts.\n- canPlaceInside(defId, pos).\n- save/load.\n- A stage renderer with per-segment build-up: pieces slide up with a 0-40 ms stagger. Stand-in pieces must already read as planks with studs, not plain boxes; Blender kits replace them in R3.\nProvide src/rooms/qa.route.ts and src/rooms/system.ts (install, once split's loader lands).",
+     "accept": "?test=rooms screenshots (browser flock) of a 3\u00d74 plank shed at 0/25/50/75/100% delivered. The log shows cost = 20 planks and ~30 s of build at 1.5 s/unit. Pen and Workshop checklists are logged correctly for test contents. The score changes when a window or poster is added. tsc is clean for owned files."
+    }
+   ]
+  },
+  {
+   "name": "R2: Systems in the game (depends on R1 merged)",
+   "tasks": [
+    {
+     "key": "onboard",
+     "owns": "src/story/**, src/social/**, src/research/** (new path.ts; upgrades.ts, progress.ts, dock gating, mission.ts), src/game/skills.ts, src/logistics/unlocks.ts, src/ui/hud7/dock.ts, src/ui/skillTree.ts",
+     "brief": "Read V9.md section 1 and 2.2.\n- Consolidation: replace research/unlocks.ts, progress.ts, research.ts, tech.ts, mastery.ts, upgrades.ts, the dock locks, logistics/unlocks.ts and the game/skills.ts gating with one ordered src/research/path.ts. Node gates are a lesson step, a CI tier, or RP + a CI tier.\n- Colony Index: CI points and tiers at 10/25/45/70/100, each with one visible world change hook.\n- Research Desk RP: tissue samples (20 for a new species, 2 otherwise) and survey notes (5).\n- Dock: BUILD/BEASTS/LAB/PATH, with TROOPS hidden until the Guard job.\n- Lessons: Teo's first-30-minute lessons as a quest chain (questData/quests/tracker).\n- Death beat: telegraphed (cough 0:15, O2 gauge 0:16, storm 0:20), with forced carry, 3 last lines, blackout, rain and grave, using the fallen.ts template. It triggers after 'the beast hauls', hard cap 0:40.\n- After the death: the rogue-meter reveal with the hunger crisis, the Memorial room hook, and 'Teo's notes' unlock cards (picture + \u226412 words).\n- Phoebe director: no threats before 1:45, 5 min calm after big events.\n- Rewards: remove every quest/mission/event item reward. effects.ts give() may only reveal things already in the world.\n- Upgrades: research/upgrades.ts install becomes a 20 s bench job with delivered parts.\n- Pacing: the unlock table rows are data.",
+     "accept": "?test=onboard&speed=8 screenshots (browser flock) at each beat: landing lesson, first shed, trap, install, storm, collapse, grave plus rogue meter, Gene Lab unlock. An {eval} at each milestone shows the unlocked set equal to the V9 table row. The build menu never exceeds 6 entries before 0:30. grep shows no item give(/add( in src/story or the quest rewards. tsc and check-split are clean."
+    },
+    {
+     "key": "production",
+     "owns": "src/factory/** except {workers,eco,build}.ts, src/logistics/** except {unlocks,catalog}.ts and lowpix/**, src/inv/**, src/colony/**, src/robot/** except lead.ts, src/robots/**, src/world/geo/ores.ts, src/game/{game,hive,buildings,child,rival,story}.ts, scripts/check-spawns.mjs",
+     "brief": "Read V9.md 2.5 and 2.6. Implement the chains:\n- New items: fodder, wool, oil, fertilizer, cloth, paper, ink, tissue_sample, reagent, gene_vial, burner_engine, neural_tab, cortex_chip, cortex_lattice, mind_crown.\n- New machines: Campfire Forge, Field Bench, Burner Drill, Sawbench, Kiln, Composter, Feed Mixer, Loom, Sampler, Sequencer, Implant Fab. Each is built from items, e.g. Burner Drill = 6 plate + 4 gear + 4 rod + burner; Smelter = 12 gravel + 4 plate.\n- Cyberware line: N2 at the Assembler, N3/N4 and the cy_* parts at the Implant Fab.\n- Beast product intake: dung \u2192 Composter, wool \u2192 Loom \u2192 cloth \u2192 paper, oil \u2192 Refinery.\nCut every free spawn:\n- RES/run.res and the Veyr hive (hive.ts, buildings.ts, print/produce, child.ts, rival.ts, story.ts), removed from Game.\n- colony.ts build: arms, drones and area structures go through logistics/sites.ts with delivery and timers.\n- bot_* recipes move past 2 h and get a power upkeep.\nWrite scripts/check-spawns.mjs, whitelisting the inventory-add call sites: machine output, salvage, mining/harvest, beast product, deconstruct refund. Coordinate API only: rooms-game converts factory/build.ts runs to site jobs through your sites.ts API, so keep it backward compatible.",
+     "accept": "A headless sim (?test=factory&headless) running 10 min turns placed ore into 1 cortex_chip; the eval shows the consumed inputs equal the recipe sums exactly. `node scripts/check-spawns.mjs` passes. grep shows no 'run.res' or 'hive.print'. ?test=factory screenshot (browser flock) of ore \u2192 plate \u2192 circuit \u2192 chip. tsc and check-split are clean."
+    },
+    {
+     "key": "beasts-game",
+     "owns": "src/beasts/**, src/life/**, src/biotech/**, src/game/{ai,world,species,dnaHarvest}.ts, src/factory/{workers,eco}.ts, src/robot/lead.ts, src/ui/{forge,babyEditor,tree}.ts, src/ui/lab*.ts, src/ui/lab7/**",
+     "brief": "Read V9.md 2.3-2.5. Put the beasts-core model into the game:\n- Capture: Cage Trap (6 planks + 2 rods, bait 2 fodder, medium size and under); the robot leads the catch on src/robot/lead.ts; stress 60 \u2192 Tame after 2 min fed and rested.\n- Pens: beasts live in rooms (rooms API), eating from troughs and resting in straw beds.\n- Breeding: in a Breeding Pen, crossover offspring with gestation 3:00, growth 6:00, litter and cooldown per spec. Remove the eco.ts clone pen.\n- Sampler/Sequencer flow: tissue_sample \u2192 gene_vial. dnaHarvest gives samples as items.\n- LAB slot Splice Rig UI: 2 parent cards, slot grid, vial loading, live odds forecast, predicted job. It replaces the ui/forge.ts free-form editor and babyEditor.\n- Needs and stress: unify ai.ts/workers.ts/roles WorkerNeeds into beasts/needs.\n- Rogue episodes: a generic framework plus Dungbull 'fouls room' and Bulwark 'berserk' as the first two. The rest come in R5. N0 beasts escape.\n- Overjoyed: the roll.\n- Implants: per-individual install at the Implant Table (30 s + 60 s rest, removal returns the part at 10% wear). lab7/fit.ts installs on one beast instead of filing designs.\n- Jobs: auto-assigned best job; BEASTS screen work grid as checkboxes, with an opt-in 1-4 priorities toggle.\n- Lineages appear in the family tree.",
+     "accept": "Screenshots (browser flock): Splice Rig with forecast odds; a beast card with the rogue meter ticks at 50/80/100; a Dungbull fouling its room (machines show -50%); an implant install with sparks; the work grid. An eval breeds 20 pairs and shows crossover (not clones). grep shows no hive.print/brood. tsc and check-split are clean."
+    },
+    {
+     "key": "rooms-game",
+     "owns": "src/rooms/**, src/ui/build/**, src/factory/build.ts, src/logistics/catalog.ts, src/logistics/lowpix/**, src/pod/interior/**",
+     "brief": "Read V9.md 2.7. Add the ROOM tool to the BUILD blueprint mode (ui/build/bpmode, bpworld): drag an outline with a live readout (size, cost, time, predicted score), then pick the shell material (only unlocked ones). This creates a site whose material is delivered by the robot or haulers and built stage by stage (rooms renderer). Door, window and wall-port placement snaps to segments. Indoor machines get a red ghost with 'needs a room' outside a finished room and need 0.5 m clear at their ports; the outdoor class is exempt. factory/build.ts isRun instant runs (belt, pipe, wall, foundation, fence, dam) become ghost tiles that are site jobs (0.5 s per tile after delivery), using production's sites.ts API. Remove the premade habitat buildings from logistics/catalog.ts and lowpix: kiln, sawbench, crusher and feedvat become machines; bunkhouse and messhall become room types; cropplot becomes the Field zone. Add the room-type checklist tooltip and an overlay. Cutaway: the roof fades to 15% and near walls cut to 1 m (reuse pod/interior). Demolish drops 75% of the material as items.",
+     "accept": "Screenshots (browser flock): the drag readout; scaffold at 25/50/75%; a finished plank shed with its door; a red ghost outside a room; a Pen checklist tooltip; the cutaway. An eval shows that nothing completes without delivered units and that a belt run places 0 tiles instantly. tsc and check-split are clean."
+    }
+   ]
+  },
+  {
+   "name": "R3: Art I (structures, machines), space base, posters + fonts (art needs R1; in-game wiring needs R2)",
+   "tasks": [
+    {
+     "key": "art-structures",
+     "owns": "tools/blender/models/{_shell,shell_*,door_*,window_*,roof_*,scaffold*,grave*,unit07*}.py and their public/models/v9/*.glb, src/rooms/render/**, src/robot/model.ts",
+     "brief": "Read V7.md 'MODELS v9' and V9.md section 4. In Blender, build the 5 material wall kits (plank with studs and nails, brick with mortar courses, corrugated sheet iron on rails, concrete with form-tie holes, steel panel), each 1 m segment with separate frame and clad stages. Also corner posts, roof panels and rafters, floor tiles, door (hinged 'leaf' part node), window (glass), wall port, scaffold set, site stockpile marker and Teo's grave marker. Build Unit 07 (1.4 m walking utility robot: tracked base, torso, 2 arms, with part nodes for tracks, arms and head, anchors for carry and tools). Wire the rooms renderer stages to the GLBs (the stand-ins stay as fallback) and the robot model. Budgets: up to 3k tris per piece. Use the models flock for builds.",
+     "accept": "Each model's preview contact sheet and atlas has been looked at. An in-game screenshot (browser flock) shows 4 sheds of different materials mid-build and complete, plus the robot walking and carrying. The manifest merged without clobbering other entries. tsc is clean."
+    },
+    {
+     "key": "art-machines",
+     "owns": "tools/blender/models/{_factory,smelter,assembler,miner,drill,constructor,foundry,refinery,manufacturer,implant_fab,campfire_forge,field_bench,burner,sawbench,kiln,composter,feed_mixer,loom}.py and their .glb, src/factory/{glbMachines,models,render}.ts",
+     "brief": "Read V7.md 'MODELS v9' and V9.md section 4. Convert or build every production machine in Blender: Burner Drill, Constructor, Foundry, Refinery, Manufacturer, Implant Fab, Campfire Forge, Field Bench, Burner Engine, Sawbench, Kiln, Composter, Feed Mixer, Loom. Smelter, assembler and miner1 already exist; revise them only if needed. Each machine shows visible input/output ports, hoppers and chutes, construction (frames, bolts, welds), wear stencils, and moving part<k> nodes plus a 'lamp' node. Machines are up to 12k tris. Map them in GLB_MACHINES.",
+     "accept": "Each preview and atlas has been looked at. An in-game screenshot (browser flock) shows a running line (drill \u2192 smelter \u2192 constructor \u2192 assembler) inside a brick workshop with parts animating. No procedural fallback is visible for the mapped machines. tsc is clean."
+    },
+    {
+     "key": "space-base",
+     "owns": "src/space/** except src/space/{fleet,starmap,battle,trade}/**",
+     "brief": "Read V9.md section 3. MERIDIAN first playable, part 1:\n- Flow: a space title screen, then pick 3 crew from the 8-person roster.\n- Base: a top-down 3D ONI-style base carved into a 64\u00d764-tile asteroid, reusing the hub cutaway, RTS cam and tycoon sections as room types.\n- Resources: O2, water (from ice), power (solar/RTG), food (hydroponics). Ore, ice and carbon are mined from tiles and used as building material.\n- Robots: miner and hauler drones built from parts, expensive.\n- Saves: meridian.save1.\n- Lose: crew dead or O2 out.\nShrink src/space/compat.ts: copy the item, quest and progression data the space game needs into src/space/data instead of importing ODDWORLD modules. Leave clean hooks for fleet/starmap (R4).",
+     "accept": "space.html screenshots (browser flock): title; crew pick; base at minute 1 and minute 10 (accelerated sim), with O2/water/power/food readouts; a mined tunnel; a drone working. An eval of the 10 min sim shows the crew alive with the resources balanced. check-split passes and compat.ts has fewer imports than after R1. tsc is clean."
+    },
+    {
+     "key": "posters-fonts",
+     "owns": "tools/posters/**, public/posters/**, public/fonts/**, src/style.css, src/art/posters.ts, tools/blender/models/poster_frame.py (+ .glb), CREDITS.md",
+     "brief": "Read V9.md section 4. Fonts: download Jersey 25/15 (OFL, google/fonts raw) and Pixeloid Sans + Bold (OFL zip), each with its licence file in public/fonts/<face>/. Set headings in Jersey 25 at 41/82 px, subheads in Jersey 15 at 27/54, body in Pixeloid at 18/27, numbers in Departure Mono at 11/22, always at integer multiples with smoothing off. Remove Alagard and the unlicensed public/fonts/hi/*. Posters: a scripted pipeline in tools/posters/ with no hand drawing.\n- Render: a Blender subject (the Quaternius CC0 Eagle from the OpenGameArt zip plus cy_* style parts = the cyber eagle; Fourhand, Dungbull and Unit 07 stand-ins) with flat 3-4 ink toon shading and Freestyle outlines.\n- Composite: over PD NARA/LoC elements (stars, stripe bands, eagle forms; respect the LoC 429 rate limit) and CC0 ambientCG paper (Paper006/003), with type from the font files.\n- Finish: quantize to 4 inks (red, navy, black, cream); a diagonal composition with the picture in the top 60-70% and a text panel below.\n- Output: 512 px codex images and 128\u00d7176 nearest wall textures for the 8 v1 titles.\n- In game: a poster_frame Blender model, and src/art/posters.ts registering posters as craftable decor (paper + ink).\nCredit every source in CREDITS.md.",
+     "accept": "A contact sheet of the 8 posters at both sizes has been looked at. Screenshots (browser flock) of the title and HUD with the new fonts at integer sizes, with no blurry text. The licence files exist. grep finds no 'Alagard' in src/style.css. The pipeline re-runs from a clean checkout with one command."
+    }
+   ]
+  },
+  {
+   "name": "R4: Art II (bio props, cyberware), space fleet, juice + audio (depends on R3)",
+   "tasks": [
+    {
+     "key": "art-bio",
+     "owns": "tools/blender/models/{bio_*,pen_*,prop_*}.py and their .glb, src/models/props9.ts, src/factory/glbMachines.ts",
+     "brief": "Read V9.md section 4. In Blender, build the bio machines and animal furniture: Sampler, Sequencer, Splice Rig, Nest/Incubator, Implant Table, Trough, Straw Bed, Shearing Post, Cage Trap, lead pole, fodder sack, crates, shelves, lamps, Research Desk and decor plants. Each shows its function and construction details. Register them in src/models/props9.ts (id \u2192 glb), map the machines in glbMachines.ts, and give rooms/beasts consumers the props9 lookup.",
+     "accept": "Each preview and atlas has been looked at. In-game screenshots (browser flock) of a furnished Gene Lab, a Barn with beasts, and a Clinic mid-install. No placeholder boxes remain for these ids. tsc is clean."
+    },
+    {
+     "key": "art-cyber",
+     "owns": "tools/blender/models/{cy_*,implant_*}.py and their .glb, src/life/cyber/**, src/life/anatomy/**",
+     "brief": "Read V9.md section 4. Build the 14 cy_* parts from life/cyber/catalog.ts and the 4 neural implants (Neural Tab, Cortex Chip, Cortex Lattice, Mind Crown) as Blender models, up to 2k tris each, with mount anchors. Each part shows a mounting plate, bolts through a bandaged scar ring and cable runs to the spine. Mount them via cyber/mount.ts on the sculpted bodies. In the life/anatomy sculpt kit, add graft seams to spliced parts: a stapled scar ring and a slight muscle bulge.",
+     "accept": "Close-up screenshots (browser flock) of a Fourhand (2 gripper arms + N2 chip), a Bulwark (armour plating), a Longstride (cargo frame) and a Dungbull rump graft seam. The parts sit on the body surface without floating or clipping in 3 poses. tsc is clean."
+    },
+    {
+     "key": "space-fleet",
+     "owns": "src/space/fleet/**, src/space/starmap/**, src/space/battle/**, src/space/trade/**",
+     "brief": "Read V9.md section 3. MERIDIAN first playable, part 2:\n- Star map: 1 sector of 12 nodes (stations, asteroid fields, a pirate base), with travel time and fuel.\n- Merchants: 3 merchant ship classes roam the map; trade (sell ore/ice, buy parts) or raid them.\n- Fleet: up to 3 ships.\n- RTS battles: top-down 3D; select, move and attack; 2-6 ships per side; autocannon, missile and shield; loot on victory.\n- Win condition: hold 5 nodes.\nPlug into space-base through its hooks only.",
+     "accept": "space.html screenshots (browser flock): star map; trade screen; a 3v3 battle mid-fight; the victory loot. An eval auto-resolves 20 battles with plausible outcomes by fleet strength. check-split passes and tsc is clean."
+    },
+    {
+     "key": "juice-audio",
+     "owns": "src/ui/kit/{juice,sound,transitions}.ts, src/ui/build/juice.ts, src/game/{fx,vfx2d,details}.ts, src/juice/** (new), src/settings.ts, src/rooms/render/**, public/sfx/**, CREDITS.md",
+     "brief": "Read V9.md section 4, juice and audio. Implement:\n- Placement: drop 0.3 m, squash 0.85/1.12, overshoot 1.05, settle at 1.0 in ~0.25 s, a dust ring scaled by weight, a recorded thunk at \u00b15% pitch.\n- Room build-up: a tok per delivered unit, segments slide up with a 0-40 ms stagger; on completion a perimeter dust ring, the roof settles, hammer + bell, a 'WORKSHOP \u2713' pop.\n- Beasts: a birth puff + squash; implant sparks + welder zap + eye glow; one red vignette pulse + a recorded alarm for a rogue episode.\n- UI: press 0.92 \u2192 1.04 \u2192 1; rolling counters; 180 ms ease-out-back panels.\n- Shake: trauma\u00b2 (decay 1.5/s, max 6 px / 1.5\u00b0) only for machines of 2 t or more, explosions, titan stomps and Teo's storm, with a settings slider (default 60%).\n- Persistent decals.\nSource the new recorded CC0/CC-BY sounds (hammer, saw, door creak, clank, cough, rain, alarm, arc zap, per-species calls) as mono mp3 at 40 kbps, credited. Never synthesize.",
+     "accept": "Frame screenshots (browser flock, shot steps) of a placement at 0/80/160/250 ms show the squash curve. Shots of a room completion burst and of the shake slider in settings. grep finds no OscillatorNode/createOscillator used for game sfx. CREDITS.md lists every new sound. tsc is clean."
+    }
+   ]
+  },
+  {
+   "name": "R5: Content + pacing (depends on R4)",
+   "tasks": [
+    {
+     "key": "archetypes",
+     "owns": "src/beasts/**, src/life/**, src/game/{ai,world,species}.ts",
+     "brief": "Read V9.md 2.3-2.4. Make all 10 archetypes (Dungbull, Fourhand, Longstride, Burrowsnout, Puffram, Loomback, Tankfrog, Gravelmaw, Bulwark, Snapjack) reachable through capture + splicing from the species of their biomes. Implement and animate every species-specific rogue behaviour (with the aggressive ones attacking) and every overjoyed bonus, with the table numbers. Fill the biome spawn tables: the first region has Stiltwool, Woolpuff, Mossback, Scaleback and Gapejaw; the others open with CI tiers. Tune the needs per archetype.",
+     "accept": "A ?test=archetypes gallery screenshot (browser flock) of the 10 beasts with their job labels. An eval forces stress to 100 on each and logs the matching rogue episode, then catharsis. An eval shows each archetype reachable by a splice path from the available species. tsc is clean."
+    },
+    {
+     "key": "pacing",
+     "owns": "src/research/**, src/story/**, src/social/**, src/ui/hud7/**, src/ui/kit/** except {juice,sound,transitions}.ts, src/ui/build/** except juice.ts, src/rooms/** except render/**",
+     "brief": "Read V9.md section 1. Write an autoplay bot (?test=autoplay&speed=8) that plays the first 2 hours. Use it to tune the PATH, CI points, recipe times and lesson triggers until every row of the unlock pacing table is hit within \u00b120%. Enforce the build menu caps (6/12/20) and the hidden-plus-one-teaser rule. Polish the UI: the beast card, the rogue alert about 60 s ahead, Teo's notes cards, the room checklist tooltip and the Colony Index panel.",
+     "accept": "The autoplay log shows each table milestone time within \u00b120%. Screenshots (browser flock) at 0:05, 0:15, 0:24, 0:30, 1:00 and 2:00. An eval shows the build menu entry counts at or under the caps at 0:30/1:00/2:00. tsc and check-spawns are clean."
+    },
+    {
+     "key": "space-polish",
+     "owns": "src/space/**, space.html",
+     "brief": "Read V9.md sections 3 and 4. Polish MERIDIAN: a progression curve to holding 5 nodes, resource balance, juice and fonts (shared kit), win and lose screens, save and continue, and settings. Finish shrinking src/space/compat.ts to the minimum.",
+     "accept": "space.html screenshots (browser flock): title, continue, the mid-game base, a battle, and the win and lose screens. A save \u2192 reload eval restores the state. check-split passes and tsc is clean."
+    }
+   ]
+  },
+  {
+   "name": "R6: Integration QA + ship (depends on R5)",
+   "tasks": [
+    {
+     "key": "release-oddworld",
+     "owns": "everything outside src/space/** and space.html, including package.json, scripts/inline.mjs, vite.config.ts, vite.artifact.config.ts, vite.space.config.ts, electron/** (both apps' packaging)",
+     "brief": "Run a full ODDWORLD QA pass from the title through 2 h (autoplay plus manual spot checks): fix the bugs, and check every V9 rule (no spawns, no instant builds, no premade buildings, fonts, recorded audio only). Packaging: extend inline.mjs to take [out] [dir] and add an artifact config per entry, so you produce dist-artifact/oddworld.html and meridian.html as single files. Build both Windows zips: npm run desktop:win \u2192 release/ODDWORLD-<v>-win-x64.zip, and npm run space:win \u2192 release/MERIDIAN-<v>-win-x64.zip. Receive packaging fix requests from qa-space.",
+     "accept": "Both single-file HTMLs boot from a static server, with screenshots (browser flock). Both zips exist and the unpacked .exe resources show the correct appId/productName. tsc, check-split and check-spawns are clean. The QA bug list is attached and all fixed."
+    },
+    {
+     "key": "qa-space",
+     "owns": "src/space/**, space.html",
+     "brief": "Run a full MERIDIAN QA pass (title \u2192 crew pick \u2192 base \u2192 star map \u2192 trade/raid \u2192 battles \u2192 win/lose, plus save/continue) and fix the bugs. Hand any packaging issues to release-oddworld as requests.",
+     "accept": "Screenshot sequence (browser flock) of the full flow. The bug list is attached and all fixed. check-split passes and tsc is clean for src/space."
+    }
+   ]
+  }
+ ],
+ "openQuestions": [
+  "Working title for the space game: 'MERIDIAN' is a placeholder (appId com.oddworld.meridian, save key meridian.save1). Confirm or rename before R6 packaging.",
+  "Is salvaging the visible crash wreck (12 iron plate, 8 copper wire, 1 burner engine, dismantled piece by piece) acceptable under 'nothing pops out of existence', or should the start be ore-only?",
+  "Unit 07 becomes a walking robot under direct control (WASD/right-click plus a follow camera), replacing the stationary pod with arms and drones. Is that the intended 'you are a robot'?",
+  "Teo's death is unpreventable and fires after the first beast hauls, with a hard cap at 0:40. Is a guaranteed scripted death fine, or should the player's actions change how it happens?",
+  "Beast lifespan of 60 min (with -30% work after 45) keeps breeding meaningful. Is aging and death of workers wanted?",
+  "Existing src/troops (RTS) and the robot army: V9 hides TROOPS until the Guard job (about 1:50) and moves robot fabrication past 2 h. Keep troops as beast squads, or cut them?",
+  "Fonts: the recommended faces (Jersey 25/15, Pixeloid Sans) are OFL, not CC0. Is OFL acceptable, or must the body font be the CC0 Pixel Operator?",
+  "Old ODDWORLD saves (v8, which carry ship flags) will not be migrated to the v9 format. OK?",
+  "V9.md came out at about 4.5k words, over the ~2.5k target, because the mandated tables and the exact-ownership round plan are dense. Trim it further if a shorter doc is preferred."
+ ]
+}
