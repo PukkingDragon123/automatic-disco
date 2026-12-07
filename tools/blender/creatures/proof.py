@@ -61,13 +61,14 @@ def _qm(q):
                      [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
 
 
-def pose_lbs(P, J, Wt, K, local):
+def pose_lbs(P, J, Wt, K, local, scale=None):
     """skin the mesh with local bone rotations {bone name: (x, y, z, w)} (identity rest rotations, joints at rest)"""
     n = len(K.names)
     Rw = [np.eye(3)] * n
     pw = [None] * n
     for b in range(n):
         Rl = _qm(local[K.names[b]]) if K.names[b] in local else np.eye(3)
+        Rl = Rl * (scale or {}).get(K.names[b], 1.0)
         pa = K.parent[b]
         if pa < 0:
             Rw[b], pw[b] = Rl, K.pos[b]
@@ -91,7 +92,7 @@ def render(name, out, views, size):
     sp = importlib.import_module('species.' + name)
     rec, img, (P, N, UV, tris, J, Wt, names, K) = make.build(name)
     if POSE == 'fold' and rec.get('wingFold'):
-        P = pose_lbs(P, J, Wt, K, rec['wingFold'])
+        P = pose_lbs(P, J, Wt, K, rec['wingFold'], rec.get('wingFoldScale'))
     rgb = colourise(img, name, getattr(sp, 'ZONE_COLORS', {}), sp)
     # optional parts: draw only the options named (--opts id,id; default none of them)
     opts, vopt = make.LAST_OPT

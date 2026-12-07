@@ -184,8 +184,9 @@ def parts(B, F, K):
             up = nrm(n * 0.35 + np.array([0, 1.0, 0]))
             R = 0.07 + sz * 0.11
             seed = bi * 13 + k + 40
-            cv, cf, cvt = _cushion(c, up, R, 0.015 + sz * 0.02, seed)
-            soil.append((cv, cf, cvt))
+            if kind in ('tree', 'young'):
+                cv, cf, cvt = _cushion(c, up, R, 0.02 + sz * 0.03, seed)
+                soil.append((cv, cf, cvt))
             # roots: out from the cushion over the band ahead and the band behind, then down their slopes
             nr = {'tree': 6, 'young': 4, 'sapling': 2, 'fern': 0}[kind]
             for j in range(nr):
@@ -325,10 +326,10 @@ def paint(T, C):
     fr = T.vt - kind
     so = misc & (kind == WL.GILL)
     zone[so] = Z['skin']
-    tone[so] = CT.quant((vnoise(R / 0.012, 81)[so] - 0.5) * 1.6 - (1 - fr[so]) * 1.0, T.dither[so])
-    mtop = so & (fr > 0.45) & (fbm(R / 0.03, 2, 83) > 0.38)
+    tone[so] = CT.quant((vnoise(R / 0.012, 81)[so] - 0.5) * 1.6 - (1 - fr[so]) * 1.2 - 0.8, T.dither[so])
+    mtop = so & (fr > 0.35) & (fbm(R / 0.03, 2, 83) > 0.45)
     zone[mtop] = Z['accent']
-    tone[mtop] = CT.quant(fr[mtop] * 1.6 - 0.4 + (vnoise(R / 0.008, 84)[mtop] - 0.5), T.dither[mtop])
+    tone[mtop] = CT.quant(fr[mtop] * 1.2 - 1.6 + (vnoise(R / 0.008, 84)[mtop] - 0.5), T.dither[mtop])
     ring_ = so & (np.abs(fr - 0.3) < 0.05)
     glow[ring_] = np.maximum(glow[ring_], 3)
     rt = misc & (kind == WL.QUILL)

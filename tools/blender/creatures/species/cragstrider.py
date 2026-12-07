@@ -167,7 +167,8 @@ def paint(T, C):
     # the spiracles: a row of ringed vents down each flank under the bands, each a dark mouth in a raised ring of
     # horn, the ring lit amber at night
     sHS, sFS = CV.station(C, RINGS['HS0']), CV.station(C, RINGS['FS1'])
-    pts = CT.row_points(T, trunk, sHS - 0.02, sFS + 0.02, 0.5, 9, 0.5)
+    sHS1, sFS0 = CV.station(C, RINGS['HS1']), CV.station(C, RINGS['FS0'])
+    pts = CT.row_points(T, trunk & (T.reg != RID['tail']), sHS1 - 0.01, sFS0 + 0.01, 0.4, 7, 0.4)
     Rx = CT._abs_x(R)
     d = np.full(T.n, np.inf)
     for p in CT.snap(T, trunk, pts):
@@ -178,7 +179,7 @@ def paint(T, C):
     zone[mouth] = Z['dark']
     tone[mouth] = 0
     zone[rim] = Z['horn']
-    tone[rim] = CT.quant(1.4 - np.abs(d[rim] - 0.06) / 0.015 * 1.5 + (np.sin(d[rim] * 500) > 0.3) * 0.6, T.dither[rim])
+    tone[rim] = CT.quant(0.3 - np.abs(d[rim] - 0.06) / 0.015 * 1.2 - (np.sin(d[rim] * 500) > 0.3) * 0.8, T.dither[rim])
     glow[rim & (d < 0.055)] = 5
     glow[rim & (d >= 0.055)] = np.maximum(glow[rim & (d >= 0.055)], 3)
     tone[halo] -= 1

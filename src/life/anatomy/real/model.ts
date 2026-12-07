@@ -121,7 +121,7 @@ export function realRig(d: Design, rec: CreatureRec, P: Pose): Rig {
     neck: [bi('neck0'), bi('neck1')].filter((x) => x >= 0), tail: [0, 1, 2, 3].map((i) => bi(`tail${i}`)).filter((x) => x >= 0),
     spine: [0, bi('chest')], wings: [], antennae: [], mandibles: [], stalks: [],
     // a bat's hand-wings: shoulder, elbow and wrist per side with the local rotations that fold them (anim.ts)
-    ...(rec.wingFold ? { wingArms: ([-1, 1] as const).map((s) => { const nm = WING_BONES.filter((n) => bi(n + s) >= 0); return { side: s, bones: nm.map((n) => bi(n + s)), fold: nm.map((n) => rec.wingFold![n + s] ?? [0, 0, 0, 1]) }; }).filter((a) => a.bones.length >= 3) } : {}),
+    ...(rec.wingFold ? { wingArms: ([-1, 1] as const).map((s) => { const nm = WING_BONES.filter((n) => bi(n + s) >= 0); return { side: s, bones: nm.map((n) => bi(n + s)), fold: nm.map((n) => rec.wingFold![n + s] ?? [0, 0, 0, 1]), scale: nm.map((n) => rec.wingFoldScale?.[n + s] ?? 1) }; }).filter((a) => a.bones.length >= 3) } : {}),
     lids: lids.map((l) => ({ bone: l.bone, axis: l.axis, amp: l.amp })), ears: [bi('ear-1'), bi('ear1')].filter((x) => x >= 0), ribs: bi('ribs'),
     eyes: [-1, 1].map((s) => ({ bone: bi(`eye${s}`), pupil: bi(`pupil${s}`) })).filter((e) => e.bone >= 0),
     rideH: hipsY, length: rec.length * P.k, height: (rec.height + P.lift) * P.k, width: rec.width * P.k, stride,

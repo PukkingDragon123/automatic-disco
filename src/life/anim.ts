@@ -277,7 +277,7 @@ export class Animator {
     // rest pose is the spread wing. On the ground and at the roost each joint turns to its folded rotation, the arm
     // laid along the flank; in flight the shoulder beats the wing through its stroke and the elbow and wrist draw the
     // hand in on the upstroke, so the membrane slackens and fills again
-    const arms = (rig as { wingArms?: { side: number; bones: number[]; fold: number[][] }[] }).wingArms;
+    const arms = (rig as { wingArms?: { side: number; bones: number[]; fold: number[][]; scale?: number[] }[] }).wingArms;
     if (arms) {
       this.wingOpen += ((inp.state === 'fly' && !this.deathT ? 1 : 0) - this.wingOpen) * Math.min(1, dt * 5);
       const o = this.wingOpen, beat = Math.sin(this.t * 8.5), up = Math.max(0, Math.cos(this.t * 8.5 - 0.4));
@@ -288,6 +288,8 @@ export class Animator {
         else if (j < 3) _q2.setFromEuler(_e.set(0, a.side * (j === 1 ? 0.3 : 0.55) * up * o, -a.side * (j === 2 ? 0.25 : 0) * up * o));
         else _q2.setFromEuler(_e.set(0, a.side * 0.12 * (j - 3) * up * o, 0));
         B[b].quaternion.copy(_q2).multiply(_q);
+        // folded, the finger spars draw in (their phalanges close on the hand): spread they are full length
+        if (a.scale && a.scale[j] !== 1) B[b].scale.setScalar(a.scale[j] + (1 - a.scale[j]) * o);
       });
     }
     // blinks: now and then (sometimes twice), shut by a blow, stunned flutters, half-shut in death

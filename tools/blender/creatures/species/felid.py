@@ -110,7 +110,7 @@ def _mane(F):
             if (r + k) % 2 == 0:
                 cells.append((r, k, 0.6 + 0.6 * lift[v] / 0.11))
     P2 = P + N * lift[:, None]
-    lv, lf_, lw, lvt, lfl = PT.quills(P2, N, T, W, cells, length=0.11, width=0.04, lie=0.72, thick=0.25, curve=0.35, erect=0.6)
+    lv, lf_, lw, lvt, lfl = PT.quills(P2, N, T, W, cells, length=0.09, width=0.065, lie=0.86, thick=0.18, curve=0.4, erect=0.6)
     n0 = len(V_)
     V_ = np.concatenate([V_, lv])
     Fc = list(Fc) + [tuple(x + n0 for x in f) for f in lf_]

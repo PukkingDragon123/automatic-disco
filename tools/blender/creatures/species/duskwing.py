@@ -169,8 +169,8 @@ def membrane():
     # plagiopatagium: the flank (shoulder to hip) to the arm and the fifth finger
     body = lambda sg: {'chest': max(0.0, 1 - sg / 3 * 1.3), 'hips': min(1.0, sg / 3 * 1.3)} if sg / 3 * 1.3 < 1 else {'hips': 1.0}  # noqa: E731
     arm = [SH, EL, WR, DIG[5][1], DIG[5][2]]
-    # (it hangs off the flank: the body holds most of it, so folding the arm drapes it rather than wringing it)
-    out.append(_panel(ROOT, body, arm, _blend(['wing1', 'wingb1', 'wingd51', 'wingd51']), 16, 7, 0.05, stiff=1.8) + (0,))
+    # (the arm holds most of it, so folding the arm along the flank gathers the sheet in with it)
+    out.append(_panel(ROOT, body, arm, _blend(['wing1', 'wingb1', 'wingd51', 'wingd51']), 16, 7, 0.05, stiff=0.45) + (0,))
     # chiropatagium: between the fingers (the second rides the third's bone)
     for pid, (a, b, ba, bb) in enumerate(((5, 4, 'wingd51', 'wingd41'), (4, 3, 'wingd41', 'wingd31'), (3, 2, 'wingd31', 'wingd31'))):
         out.append(_panel(DIG[a], lambda sg, x=ba: {x: 1.0}, DIG[b], lambda sg, x=bb: {x: 1.0}, 11, 5 if pid < 2 else 3, 0.045 if pid < 2 else 0.0) + (pid + 1,))
@@ -343,4 +343,6 @@ def manifest(B, F, K, P):
         for d in (3, 4, 5):
             Rd = _arc((DIG[d][2] - DIG[d][0]) * m, FOLD_DIG[d] * m)
             fold['wingd%d%d' % (d, s)] = q(R1.T @ Rd)
-    return dict(wingFold=fold)
+    # the finger spars drawn in to about the forearm's length (one bone per spar: the phalanges' closing on the hand)
+    S = {3: 0.5, 4: 0.68, 5: 0.66}
+    return dict(wingFold=fold, wingFoldScale={'wingd%d%d' % (d, s): S[d] for d in (3, 4, 5) for s in (-1, 1)})

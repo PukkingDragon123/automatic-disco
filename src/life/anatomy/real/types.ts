@@ -55,6 +55,8 @@ export interface CreatureRec {
   /** a bat's hand-wings (bones wing, wingb, wingc per side): the rest pose is the spread wing; `fold` the local
    *  rotations (x, y, z, w) of shoulder, elbow and wrist that fold it along the flank */
   wingFold?: Record<string, [number, number, number, number]>;
+  /** the folded wing's finger spars drawn in to this fraction of their length (the phalanges closing on the hand) */
+  wingFoldScale?: Record<string, number>;
   /** a titan's grove seats (titans/index.ts GroveSeat, bone by name) */
   grove?: { bone: string; pos: V3; up: V3; size: number; kind: 'tree' | 'young' | 'sapling' | 'fern' }[];
   /** a titan modelled at a workable size: its species' design is this many times larger than the model */
