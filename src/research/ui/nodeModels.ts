@@ -4,6 +4,7 @@
 //   arm_* drone_* pod_* tool_*   the Upgrader parts (src/research/ui/models.ts), re-dressed in steel and enamel
 //   dock_*          the dock slot's own object (a lens over a flask, a blueprint roll, a helmet, a bottle, the ship)
 //   st_* ship_* ... the pod's structures and the ship's rooms as compact props
+//   room_*          a room as the ROOM tool draws it (plank shell, door gap, roof): no premade buildings in V9
 import * as THREE from 'three';
 import { toon } from '../../ui/kit/model3d';
 import { tex, blueprintTex, rollEndTex, helmetTex, hullTex, dialTex } from '../../ui/kit/tex3d';
@@ -75,7 +76,26 @@ function dressed(id: string): THREE.Group {
 }
 
 // ------------------------------------------------------------------ the bespoke props
+/** a room as the ROOM tool raises it (V9: rooms are drawn, not placed): a floor, plank walls with a door gap in front,
+ *  and a pitched plank roof with its gables; `roof` false leaves it open to look in */
+function roomShell(roof = true): THREE.Group {
+  const g = new THREE.Group(), h = roof ? 0.5 : 0.34, y = 0.05 + h / 2;
+  box(g, [1.04, 0.05, 0.84], [0, 0.025, 0], 'stone');
+  box(g, [1, h, 0.06], [0, y, -0.37], 'wood');
+  for (const x of [-0.47, 0.47]) box(g, [0.06, h, 0.8], [x, y, 0], 'wood');
+  for (const x of [-0.31, 0.31]) box(g, [0.32, h, 0.06], [x, y, 0.37], 'wood');
+  if (!roof) return g;
+  box(g, [0.3, 0.12, 0.06], [0, 0.05 + h - 0.06, 0.37], 'wood');
+  for (const s of [-1, 1]) box(g, [1.12, 0.04, 0.54], [0, 0.69, s * 0.225], 'wood', [s * 0.5, 0, 0]);
+  const tri = new THREE.Shape([new THREE.Vector2(-0.45, 0), new THREE.Vector2(0.45, 0), new THREE.Vector2(0, 0.26)]);
+  for (const x of [-0.5, 0.47]) { const o = new THREE.Mesh(new THREE.ExtrudeGeometry(tri, { depth: 0.03, bevelEnabled: false }), mat('wood')); o.rotation.y = Math.PI / 2; o.position.set(x, 0.55, 0); g.add(o); }
+  return g;
+}
 const B: Record<string, () => THREE.Group> = {
+  // the Barn: a roofed room with a window in its side and a lamp over the door
+  room_barn: () => { const g = roomShell(); box(g, [0.03, 0.16, 0.28], [0.5, 0.34, 0], 'glass'); box(g, [0.16, 0.06, 0.08], [0, 0.6, 0.42], 'lamp'); return g; },
+  // the Breeding Pen: an open room, a nest with eggs and a trough
+  room_nest: () => { const g = roomShell(false); tor(g, 0.15, 0.06, [-0.14, 0.1, -0.06], 'wood'); for (let k = 0; k < 3; k++) sph(g, 0.055, [-0.14 + Math.cos(k * 2.1) * 0.05, 0.12, -0.06 + Math.sin(k * 2.1) * 0.05], 'enamel'); box(g, [0.36, 0.12, 0.14], [0.2, 0.11, -0.24], 'steel'); return g; },
   pod: () => { const g = new THREE.Group(); cyl(g, 0.42, 0.5, 0.5, [0, 0.35, 0], 'white', [0, 0, 0], 12); sph(g, 0.42, [0, 0.6, 0], 'white', 0.5); cyl(g, 0.15, 0.15, 0.05, [0, 1.0, 0], 'lens'); box(g, [0.3, 0.08, 0.04], [0, 0.42, 0.46], 'orange'); for (let k = 0; k < 3; k++) { const a = (k / 3) * Math.PI * 2; box(g, [0.06, 0.42, 0.06], [Math.cos(a) * 0.5, 0.12, Math.sin(a) * 0.5], 'steel', [Math.sin(a) * 0.4, 0, -Math.cos(a) * 0.4]); } return g; },
   dock_research: () => { const g = new THREE.Group(); const prof = [[0, 0], [0.3, 0], [0.32, 0.05], [0.12, 0.45], [0.08, 0.5], [0.08, 0.72], [0.11, 0.74], [0, 0.74]].map(([x, y]) => new THREE.Vector2(x, y)); const f = new THREE.Mesh(new THREE.LatheGeometry(prof, 18), M.glass()); g.add(f); const liq = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.02], [0.28, 0.02], [0.29, 0.06], [0.18, 0.3], [0, 0.3]].map(([x, y]) => new THREE.Vector2(x, y)), 18), M.fluid()); g.add(liq); cyl(g, 0.1, 0.1, 0.06, [0, 0.77, 0], 'rubber'); tor(g, 0.22, 0.04, [0.34, 0.62, 0.2], 'brass', [0.4, 0.6, 0]); cyl(g, 0.2, 0.2, 0.02, [0.34, 0.62, 0.2], 'lens', [Math.PI / 2 + 0.4, 0.6, 0]); box(g, [0.06, 0.4, 0.06], [0.52, 0.32, 0.32], 'wood', [0.4, 0.6, -0.5]); return g; },
   dock_build: () => { const g = new THREE.Group(); cyl(g, 0.16, 0.16, 1.0, [0, 0.16, 0], 'blueprint', [0, 0, Math.PI / 2], 16); cyl(g, 0.161, 0.161, 0.02, [0.5, 0.16, 0], 'rollEnd', [0, 0, Math.PI / 2], 16); box(g, [0.7, 0.012, 0.5], [0.05, 0.006, 0.32], 'blueprint'); box(g, [0.08, 0.5, 0.08], [-0.25, 0.42, -0.1], 'wood', [0.3, 0, 0.6]); box(g, [0.36, 0.14, 0.14], [-0.4, 0.66, -0.18], 'steel', [0.3, 0, 0.6]); return g; },

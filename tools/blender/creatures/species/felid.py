@@ -35,7 +35,7 @@ def build():
     S = B.S
     tailtip, tailroot = V(0, 0.32, -1.98), V(0, 0.9, -0.86)
     rump, loin, chest = V(0, 0.93, -0.7), V(0, 0.97, -0.2), V(0, 1.0, 0.35)
-    nb, poll, nose = V(0, 1.05, 0.62), V(0, 1.12, 0.84), V(0, 1.0, 1.17)
+    nb, poll, nose = V(0, 1.05, 0.62), V(0, 1.12, 0.84), V(0, 1.0, 1.15)
     tail = [tailroot, V(0, 0.72, -1.08), V(0, 0.48, -1.42), V(0, 0.34, -1.72), tailtip]
     B.axis = [tailtip, tail[3], tail[2], tail[1], tailroot, rump, loin, chest, nb, poll, lerp(poll, nose, 0.5), nose]
     S.chain([V(0, 1.07, -0.7), V(0, 1.08, -0.2), V(0, 1.15, 0.38)], [0.1, 0.11, 0.13], k=0.09)          # spine
@@ -47,10 +47,10 @@ def build():
     S.chain([V(0, 1.0, 0.5), V(0, 1.06, 0.68), V(0, 1.11, 0.82)], [0.24, 0.2, 0.16], k=0.07)              # neck
     S.chain(tail, [0.07, 0.05, 0.04, 0.034, 0.028], k=0.03)
     skull(B, poll, nose,
-          cranium=dict(w=0.105, h=0.1, l=0.11, at=0.26, u=0.03),
-          muzzle=dict(w0=0.1, h0=0.092, w1=0.082, h1=0.07, at0=0.5, u0=-0.008, u1=-0.02),
+          cranium=dict(w=0.118, h=0.1, l=0.11, at=0.28, u=0.03),
+          muzzle=dict(w0=0.106, h0=0.094, w1=0.088, h1=0.072, at0=0.56, u0=-0.008, u1=-0.02),
           jaw=dict(drop=0.085, w=0.08, r0=0.03, r1=0.024, angle_at=0.24, chin_at=0.92, chin_drop=0.65),
-          eye=dict(at=0.42, up=0.052, out=0.074, r=0.02, fwd=0.7, pupil='v', canthus=30, upper=32, lower=28, open=1.0, seat=0.35),
+          eye=dict(at=0.47, up=0.05, out=0.078, r=0.02, fwd=0.7, pupil='v', canthus=30, upper=32, lower=28, open=1.0, seat=0.35),
           ear=dict(at=0.16, up=0.09, out=0.072),
           nose_pad=dict(at=0.975, u=-0.004, w=0.032, h=0.022, l=0.012),
           brow=0.7, cheek=1.0, k=0.025)
@@ -107,7 +107,8 @@ def _mane(F):
             kk = k if k <= M // 2 else k - M
             th = abs(kk) / (M / 2)
             lift[v] = thick(r, kk, th) * 0.85
-            if (r + k) % 2 == 0:
+            # locks grow only from the mane itself (never from the bare forehead the ruff leaves open)
+            if (r + k) % 2 == 0 and sel(r, kk, th) and lift[v] > 0.012:
                 cells.append((r, k, 0.6 + 0.6 * lift[v] / 0.11))
     P2 = P + N * lift[:, None]
     lv, lf_, lw, lvt, lfl = PT.quills(P2, N, T, W, cells, length=0.09, width=0.065, lie=0.86, thick=0.18, curve=0.4, erect=0.6)
@@ -153,7 +154,7 @@ def parts(B, F, K):
     hd = B.marks['head']
     root = B.marks['ear']['root']
     od = nrm(np.array([0.55, 0.85, -0.12]))
-    V_, Fc, vt = PT.ear_leaf(root, od, np.array([0.3, 0.2, 1.0]), 0.085, 0.075, 0.008, cup=0.6, curl=0.1, tip=0.85, n=6, m=10)
+    V_, Fc, vt = PT.ear_leaf(root, od, np.array([0.3, 0.2, 1.0]), 0.08, 0.078, 0.017, cup=0.75, curl=0.18, tip=0.9, n=8, m=14)
     ear = PT.Part('earl', V_, Fc, 'ear1', 'ear', 'head')
     ear.vtag = vt
     out += [ear, ear.mirrored('earr')]

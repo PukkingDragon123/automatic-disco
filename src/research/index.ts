@@ -15,7 +15,7 @@
 //   n2_machine  a Cortex Chip beast on a machine job (assembler)
 // The Colony Index: +5 the first room of each type, +3 per working beast, +5 per new lineage, +1 per 100 machine items.
 import type { Game } from '../game/game';
-import { Path, herdOf, featureOfKind, CI_POINTS, type HerdBeast } from './path';
+import { Path, herdOf, featureOfKind, CI_POINTS, SKILL_FEATURE, type HerdBeast } from './path';
 import { Upgrades } from './upgrades';
 import { Director } from '../story/director';
 import { registerProgressionBuildings } from './buildings';
@@ -69,8 +69,9 @@ export function installProgression(game: Game) {
   };
   G.path = path; G.unlocks = path; G.research = research; G.upgrades = upgrades; G.director = director; G.quests = quests; G.notes = notes;
   G.mastery = undefined; G.mission = undefined;
-  // game/skills.ts: every id the PATH names follows the PATH
-  Skills.gate = (id: string) => (path.covers(id) ? path.has(id) : null);
+  // game/skills.ts: every id the PATH names follows the PATH, and so do the old skills it replaced (SKILL_FEATURE:
+  // 'works' no longer says "Needs Field Works" where a placement skips the PATH's own check)
+  Skills.gate = (id: string) => { const f = Object.prototype.hasOwnProperty.call(SKILL_FEATURE, id) ? SKILL_FEATURE[id] : null; return f ? path.has(f) : path.covers(id) ? path.has(id) : null; };
   path.quests = quests;
   const people = installSocial(game, quests);
   G.social = people.social; G.subs = people.subs;

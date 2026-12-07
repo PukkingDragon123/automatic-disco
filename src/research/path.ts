@@ -151,7 +151,7 @@ export const NODES: PathNode[] = [
   // 0:28 the second species
   T(7, 'sampler_sequencer', 'Sampler + Sequencer', 'lab', ['sampler', 'sequencer', 'dock:lab'], { pic: 'b:sequencer', words: 'Snip a little tissue. Read what makes it work.' }, 'tool_sampler', 'flask'),
   T(7, 'splice_rig', 'Splice Rig', 'lab', ['splice_rig', 'splice:2'], { pic: 'b:splice_rig', words: 'Two slots. Give a calf its mother\'s back, father\'s gut.' }, 'dock_lab', 'dna', 1),
-  T(7, 'breeding_pen', 'Breeding Pen', 'rooms', ['room:breeding_pen', 'nest'], { pic: 'b:nest', words: 'A nest, a full trough, two beds. They do the rest.' }, 'b:breeder', 'sapling', 2),
+  T(7, 'breeding_pen', 'Breeding Pen', 'rooms', ['room:breeding_pen', 'nest'], { pic: 'b:nest', words: 'A nest, a full trough, two beds. They do the rest.' }, 'room_nest', 'sapling', 2),
   // 0:35 CI 1
   T(8, 'constructor', 'Constructor', 'works', ['constructor'], { pic: 'b:constructor', words: 'Plates, rods, screws, wire. A press that never tires.' }, 'b:constructor', 'factory'),
   T(8, 'brick_kiln', 'Brick + Kiln', 'rooms', ['kiln', 'room:brick', 'item:brick'], { pic: 'b:kiln', words: 'Clay in the kiln. Brick walls keep the cold out.' }, 'b:kiln', 'furnace', 1),
@@ -162,8 +162,8 @@ export const NODES: PathNode[] = [
   T(9, 'composter', 'Composter', 'beasts', ['composter', 'item:fertilizer'], { pic: 'b:composter', words: 'Dung and stalks rot into fertilizer. Nothing wasted.' }, 'b:spreader', 'sprout', 2),
   // 0:55 the first Dungbull
   T(10, 'feed_mixer', 'Feed Mixer', 'beasts', ['feed_mixer', 'item:fodder'], { pic: 'b:feed_mixer', words: 'Grass and grain mixed right. A herd eats a lot.' }, 'b:feedvat', 'sapling'),
-  T(10, 'barn', 'Barn', 'rooms', ['room:barn', 'lamp'], { pic: 'b:floodlight', words: 'A pen with a window, a lamp and a bed each.' }, 'b:bunkhouse', 'shield', 1),
-  T(10, 'field_zone', 'Field', 'beasts', ['field', 'item:grass'], { pic: 'b:cropplot', words: 'Fertilize a field and the grass comes back thicker.' }, 'b:planter', 'sprout', 2),
+  T(10, 'barn', 'Barn', 'rooms', ['room:barn', 'lamp'], { pic: 'b:floodlight', words: 'A pen with a window, a lamp and a bed each.' }, 'room_barn', 'shield', 1),
+  T(10, 'field_zone', 'Field', 'beasts', ['field', 'item:grass'], { pic: 'i:grass', words: 'Fertilize a field and the grass comes back thicker.' }, 'b:planter', 'sprout', 2),
   // 1:05 CI 3
   T(11, 'research_desk', 'Research Desk', 'lab', ['research_desk', 'room:research_room', 'sys:rp'], { pic: 'b:research_desk', words: 'Samples and notes on a desk. Read them, learn more.' }, 'station', 'lens'),
   T(11, 'refinery', 'Refinery', 'works', ['refinery', 'pole', 'item:plastic', 'item:rubber'], { pic: 'b:refinery', words: 'Oil and water into plastic and rubber.' }, 'b:refinery', 'drop', 1),
@@ -223,6 +223,13 @@ export const KIND_ALIAS: Record<string, string> = {
   floodlight: 'lamp', implantfab: 'implant_fab', sampler_bench: 'sampler',
   // the ROOM tool's opening cards (logistics/catalog.ts): their grants; wall ports come with the ROOM tool
   door: 'opening:door', window: 'opening:window', wall_port: 'room',
+};
+/** the v8 skill tree's ids that older code still asks run.skills about (a building def's `skill`, the factory's
+ *  placement check, the Build button, a worker's job), answered by the PATH feature that took their place
+ *  (research/index.ts Skills.gate): Field Works was the catalogue itself, so it opens with the BUILD dock; hauling is
+ *  an N1 job (the Neural Tab opens BEASTS), running a machine an N2 one (V9 2.5) */
+export const SKILL_FEATURE: Record<string, string> = {
+  works: 'dock:build', steam: 'foundry', chem: 'refinery', robotics: 'robotfab', haul: 'dock:beasts', operate: 'item:cortex_chip',
 };
 /** the build menu's entries (V9 1: at most 6 to 0:30): kinds that share an entry show as one card with variants.
  *  The table's own groupings ("Pen (Trough, Straw Bed)", "Sampler + Sequencer") and room fittings are one entry each;
