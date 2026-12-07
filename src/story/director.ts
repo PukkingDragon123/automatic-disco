@@ -41,7 +41,8 @@ export class Director {
     // a rival raid wave is a big event too: 5 quiet minutes after it
     g.on('faction-wave', () => this.calm());
   }
-  private now() { return gtime(this.g); }
+  /** the colony's play clock (the PATH's: it runs on across saves; the world clock restarts with each session) */
+  private now(): number { const P = anyG(this.g)?.path; return typeof P?.played === 'function' ? P.played() : gtime(this.g); }
   /** run fn after s seconds of game time */
   later(s: number, fn: () => void) { this.timers.push({ at: this.now() + s, fn }); }
   private get st() { return (this.stage ??= new Stage(this.g)); }

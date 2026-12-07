@@ -12,7 +12,7 @@
 // Game events: 'teo-cough', 'teo-o2' { o2 }, 'teo-storm', 'teo-dead' { grave }, 'rogue-meter-reveal', 'hunger-crisis'.
 import * as THREE from 'three';
 import type { Game } from '../game/game';
-import { anyG, gtime, have, pay } from '../research/util';
+import { anyG, have, pay } from '../research/util';
 import { herdOf, NODE, type Path } from '../research/path';
 import type { Director } from './director';
 import type { Quests } from './quests';
@@ -26,6 +26,8 @@ export interface TeoState { cough: number; nextCough: number; o2: number; o2On: 
 
 export function installTeo(g: Game, o: { path: Path; director: Director; quests: Quests; notes: Notes }) {
   const G = anyG(g), { path, director, quests, notes } = o;
+  /** the play clock since the landing (the PATH's: saved with the colony; the world clock restarts each session) */
+  const clock = () => path.played();
   const S: TeoState = { cough: 0, nextCough: COUGH_AT, o2: 41, o2On: false, storm: -1, capped: false, dead: false, grave: null, crisis: false };
   const say = (text: string) => { const gd = G.guide; if (!gd || gd.dead) return; G.subs?.say?.('guide', text); try { gd.actor.gesture('think'); } catch { /* actor */ } };
   // the O2 gauge: a small machined label over his head (pixel font), falling
@@ -37,7 +39,7 @@ export function installTeo(g: Game, o: { path: Path; director: Director; quests:
 
   const startStorm = () => {
     if (S.storm >= 0 || S.dead) return;
-    S.storm = gtime(g);
+    S.storm = clock();
     G.climate?.force?.(null, 'storm');
     director.calm(STORM_TO_SCENE + 360);
     say('That sky. Get the beasts under a roof.');
@@ -80,7 +82,7 @@ export function installTeo(g: Game, o: { path: Path; director: Director; quests:
 
   const tick = (dt: number) => {
     if (dt <= 0) return;
-    const t = gtime(g);
+    const t = clock();
     if (S.dead) {
       // a saved run: he stays gone; his grave counts as a Memorial room's content when a room stands round it
       if (G.guide && !G.guide.dead) { G.guide.dead = true; try { G.guide.model.rig.root.visible = false; } catch { /* model */ } }
