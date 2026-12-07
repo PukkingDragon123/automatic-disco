@@ -78,7 +78,10 @@ export function roofStrip(b: Build, c: KitCtx, p: Piece, g: RoofGeo, style: Roof
   const L = (g.rf.span / 2 + g.eave) / g.cos;
   const gab = p.gable ?? [];
   // the along-ridge range of this strip (u: metres from the strip's centre toward the far end)
-  const u0 = -0.5 - (gab.includes(0) ? g.gableOh : 0), u1 = 0.5 + (gab.includes(1) ? g.gableOh : 0);
+  // a wing's open end runs on into the main roof until its ridge dives under the main slope (the valley)
+  const into = wingInto(c, g);
+  const u0 = -0.5 - (gab.includes(0) ? g.gableOh : 0) - (k === 0 && g.rf.open[0] ? into : 0);
+  const u1 = 0.5 + (gab.includes(1) ? g.gableOh : 0) + (last && g.rf.open[1] ? into : 0);
   const R0 = new R(p.i, 31);
   const sides: (0 | 1)[] = [0, 1];
   const frames = sides.map((sd) => slopeMatrix(g, sd, k, y));
@@ -168,6 +171,20 @@ function corrugated(b: Build, key: string, F: { M: THREE.Matrix4; xs: number }, 
 }
 
 /** a flat concrete slab roof (one strip), with a parapet coping round the edge */
+/** how far a wing's roof runs on into the main rect: half its span (where its ridge meets the main slope), inside the main */
+function wingInto(c: KitCtx, g: RoofGeo) {
+  if (!g.rf.open[0] && !g.rf.open[1]) return 0;
+  const m = c.plan.outline.rects[0];
+  return Math.max(0, Math.min(g.rf.span / 2 + 0.1, (g.rf.axis === 'x' ? m.w : m.d) - 0.1));
+}
+/** does a wing join the main rect along this side of strip [s0, s1] (side 0: the low-coordinate long edge)? */
+function wingOnSide(c: KitCtx, g: RoofGeo, side: 0 | 1, s0: number, s1: number) {
+  if (g.rf.rect !== 0) return false;
+  const r = g.r, ax = g.rf.axis;
+  return c.plan.outline.rects.slice(1).some((w) => ax === 'x'
+    ? (side === 0 ? w.z + w.d === r.z : w.z === r.z + r.d) && w.x < s1 && w.x + w.w > s0
+    : (side === 0 ? w.x + w.w === r.x : w.x === r.x + r.w) && w.z < s1 && w.z + w.d > s0);
+}
 function slabStrip(b: Build, c: KitCtx, p: Piece, g: RoofGeo, K: RoofKeys) {
   const r = g.r, k = p.strip!, y = c.y + WALL_H, R0 = new R(p.i, 7);
   const ax = g.rf.axis;
@@ -176,17 +193,21 @@ function slabStrip(b: Build, c: KitCtx, p: Piece, g: RoofGeo, K: RoofKeys) {
   // the strip in world: along-ridge [s0, s1], across [c0, c1] (to the walls' outer faces)
   const s0 = (ax === 'x' ? r.x : r.z) + k, s1 = s0 + 1;
   const c0 = (ax === 'x' ? r.z : r.x) - 0.15, c1 = (ax === 'x' ? r.z + r.d : r.x + r.w) + 0.15;
-  const ext0 = (p.gable ?? []).includes(0) ? 0.15 : 0, ext1 = (p.gable ?? []).includes(1) ? 0.15 : 0;
+  // closed ends overhang the wall; a wing's open end stops where the main slab's edge already covers it
+  const last = k === g.rf.len - 1;
+  const ext0 = (p.gable ?? []).includes(0) ? 0.15 : k === 0 && g.rf.open[0] ? -0.15 : 0;
+  const ext1 = (p.gable ?? []).includes(1) ? 0.15 : last && g.rf.open[1] ? -0.15 : 0;
   const B = (key: string, sa: number, sb: number, ca: number, cb: number, y0: number, y1: number, tint = 1) =>
     ax === 'x' ? box(key, sa, sb, y0, y1, ca, cb, 'x', tint) : box(key, ca, cb, y0, y1, sa, sb, 'z', tint);
   b.begin(p.i, 0.25);
   B(K.deck, s0 - ext0, s1 + ext1, c0, c1, y, y + 0.22, R0.range(0.92, 1.04));
   b.begin(p.i, 0.2);
   // parapet coping on both long edges, and the closed ends
-  B(K.trim, s0 - ext0, s1 + ext1, c0, c0 + 0.2, y + 0.22, y + 0.42, 0.95);
-  B(K.trim, s0 - ext0, s1 + ext1, c1 - 0.2, c1, y + 0.22, y + 0.42, 0.95);
-  if (ext0) B(K.trim, s0 - ext0, s0 - ext0 + 0.2, c0, c1, y + 0.22, y + 0.42, 0.95);
-  if (ext1) B(K.trim, s1 + ext1 - 0.2, s1 + ext1, c0, c1, y + 0.22, y + 0.42, 0.95);
+  // (not across a wing's junction: the two slabs run on as one roof there)
+  if (!wingOnSide(c, g, 0, s0, s1)) B(K.trim, s0 - ext0, s1 + ext1, c0, c0 + 0.2, y + 0.22, y + 0.42, 0.95);
+  if (!wingOnSide(c, g, 1, s0, s1)) B(K.trim, s0 - ext0, s1 + ext1, c1 - 0.2, c1, y + 0.22, y + 0.42, 0.95);
+  if (ext0 > 0) B(K.trim, s0 - ext0, s0 - ext0 + 0.2, c0, c1, y + 0.22, y + 0.42, 0.95);
+  if (ext1 > 0) B(K.trim, s1 + ext1 - 0.2, s1 + ext1, c0, c1, y + 0.22, y + 0.42, 0.95);
   // a scupper spout through the parapet on the first strip
   if (k === 0) B('purlin', s0 + 0.4, s0 + 0.6, c1 - 0.05, c1 + 0.25, y + 0.24, y + 0.3);
 }
