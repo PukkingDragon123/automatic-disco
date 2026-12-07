@@ -45,7 +45,7 @@ import { daylight } from '../game/daylight';
 import { gbuf } from '../gfx/gbuf';
 import { rampFor, rampNamed } from './pixelKit';
 import { registerLiveFlora } from './floraObject';
-import { floraFamily, glbPlantGeo, onFloraFamily, speciesRamps } from './floraGlb';
+import { floraFamily, glbPlantGeo, onFloraFamily } from './floraGlb';
 import { FloraNight, GLOW_K, glowHue, nightLink, type NightPlant } from './floraNight';
 
 /** spare instance slots for plants sown during play */
