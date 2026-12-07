@@ -5641,7 +5641,7 @@
  "space/cargo_parts": {
   "name": "space/cargo_parts",
   "file": "models/v9/space/cargo_parts.glb",
-  "bytes": 32948,
+  "bytes": 32956,
   "tris": 816,
   "atlas": 128,
   "density": 32,
@@ -5704,7 +5704,7 @@
  "space/debris": {
   "name": "space/debris",
   "file": "models/v9/space/debris.glb",
-  "bytes": 32300,
+  "bytes": 32304,
   "tris": 696,
   "atlas": 128,
   "density": 12,
@@ -6458,7 +6458,7 @@
  "space/pirate_base": {
   "name": "space/pirate_base",
   "file": "models/v9/space/pirate_base.glb",
-  "bytes": 181756,
+  "bytes": 181760,
   "tris": 3421,
   "atlas": 512,
   "density": 3,
@@ -6977,7 +6977,7 @@
  "space/ship_hauler": {
   "name": "space/ship_hauler",
   "file": "models/v9/space/ship_hauler.glb",
-  "bytes": 251964,
+  "bytes": 251744,
   "tris": 5325,
   "atlas": 512,
   "density": 8,
@@ -7295,7 +7295,7 @@
  "space/ship_tanker": {
   "name": "space/ship_tanker",
   "file": "models/v9/space/ship_tanker.glb",
-  "bytes": 140144,
+  "bytes": 140108,
   "tris": 3322,
   "atlas": 512,
   "density": 8,
@@ -7411,7 +7411,7 @@
  "space/station": {
   "name": "space/station",
   "file": "models/v9/space/station.glb",
-  "bytes": 85692,
+  "bytes": 85712,
   "tris": 1882,
   "atlas": 256,
   "density": 3,

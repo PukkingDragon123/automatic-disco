@@ -15,6 +15,7 @@ import { BaseScreen } from './rock/screen';
 import { Backdrop, TitleScreen, PickScreen } from './ui/title';
 import type { CrewId } from './crew/roster';
 import { readSave, writeSave, SAVE_V } from './save';
+import { installFleet } from './fleet/system';
 
 export interface StartOpts { seed?: number; auto?: boolean; ff?: number }
 
@@ -22,7 +23,7 @@ export class SpaceFlow {
   private bd: Backdrop | null = null;
   private created = Date.now();
   screen: BaseScreen | null = null;
-  constructor(readonly engine: Engine, readonly input: Input) { portraitRenderer(engine.renderer); }
+  constructor(readonly engine: Engine, readonly input: Input) { portraitRenderer(engine.renderer); installFleet(engine, input); }
   /** the base in the save, or null */
   saved(): BaseSave | null { const s = readSave(); const b = s?.flags.base as BaseSave | undefined; return b && typeof b === 'object' ? b : null; }
   hasSave() { return !!this.saved(); }
@@ -41,7 +42,7 @@ export class SpaceFlow {
     const base = new Base(o.seed ?? Math.floor(Math.random() * 1e9), crew);
     this.created = Date.now();
     if (o.ff) { const bot = new Bot(base); for (let t = 0; t < o.ff && !base.lost; t += 0.5) { bot.update(0.5); base.run(0.5); base.events.length = 0; } }
-    this.save(base.save());
+    this.save(base.save(), true);
     this.play(base, o.auto);
   }
   continue() {
@@ -56,5 +57,6 @@ export class SpaceFlow {
     this.screen = scr;
     this.dropBackdrop();
   }
-  save(b: BaseSave) { writeSave({ v: SAVE_V, seed: b.seed, created: this.created, saved: Date.now(), flags: { base: b } }); }
+  /** the base rides in flags.base; other systems' flags (flags.sector: the fleet) are kept unless the mission is new */
+  save(b: BaseSave, fresh = false) { writeSave({ v: SAVE_V, seed: b.seed, created: this.created, saved: Date.now(), flags: { ...(fresh ? {} : readSave()?.flags ?? {}), base: b } }); }
 }

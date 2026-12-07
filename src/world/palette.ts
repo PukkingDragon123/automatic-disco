@@ -126,16 +126,16 @@ export function planetPalette(seed: number, key?: string): Palette {
 export interface Turf { floor: RampName; tuft: RampName; heath: RampName; dry: RampName; dens?: number; tone?: number[] }
 const TURF: Record<string, Turf> = {
   amber: { floor: 'olive', tuft: 'moss', heath: 'sage', dry: 'straw' },
-  violet: { floor: 'sage', tuft: 'teal', heath: 'violet', dry: 'straw' },
-  cyan: { floor: 'sage', tuft: 'sage', heath: 'teal', dry: 'straw' },
+  violet: { floor: 'moss', tuft: 'sage', heath: 'violet', dry: 'straw' },
+  cyan: { floor: 'olive', tuft: 'sage', heath: 'teal', dry: 'straw' },
   crimson: { floor: 'hide', tuft: 'clay', heath: 'olive', dry: 'ochre' },
   gold: { floor: 'olive', tuft: 'straw', heath: 'moss', dry: 'ochre' },
 };
 export function turfFor(pal: Palette, biome?: string): Turf {
   const t = { ...(TURF[pal.key] ?? TURF.amber) };
-  if (biome === 'savanna' || biome === 'desert') { t.heath = t.tuft; t.tuft = t.dry; t.floor = t.floor === 'olive' ? 'soil' : 'olive'; t.dens = 0.55; t.tone = [2, 2, 2, 3]; }
-  else if (biome === 'jungle') { t.heath = t.tuft === 'moss' ? 'teal' : 'moss'; t.dens = 0.8; t.tone = [1, 2, 1, 1]; }
-  else if (biome === 'marsh') { t.floor = 'sage'; t.tuft = 'olive'; t.tone = [1, 2, 1, 2]; }
-  else if (biome === 'tundra' || biome === 'highland') { t.floor = 'sage'; t.tuft = 'straw'; t.heath = 'sage'; }
+  if (biome === 'savanna' || biome === 'desert') { t.heath = t.tuft; t.tuft = t.dry; t.floor = t.floor === 'olive' ? 'soil' : 'olive'; t.dens = 0.55; t.tone = [2, 2, 2, 1]; }
+  else if (biome === 'jungle') { t.heath = t.floor === 'moss' ? 'olive' : 'moss'; t.dens = 0.8; t.tone = [1, 1, 0, 1]; }
+  else if (biome === 'marsh') { t.floor = 'olive'; t.tuft = 'sage'; t.tone = [1, 1, 1, 2]; }
+  else if (biome === 'tundra' || biome === 'highland') { t.floor = 'olive'; t.tuft = 'straw'; t.heath = 'sage'; }
   return t;
 }

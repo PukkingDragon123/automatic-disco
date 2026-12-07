@@ -169,12 +169,12 @@ function tidy(pc: PixelCanvas) {
 // ================================================================================================ grass
 /** one blade as pixel art: a 1 px stroke from its root, its lower half edged in the darkest step on the shadow side,
  *  the body stepping up the ramp, a lit tip pixel (or a sun-cured one) */
-function blade1(pc: PixelCanvas, x: number, y: number, len: number, lean: number, R: number[], k0: number, tip: number) {
+function blade1(pc: PixelCanvas, x: number, y: number, len: number, lean: number, R: number[], k0: number, tip: number, top = R.length - 2) {
   const n = R.length - 1;
   for (let i = 0; i < len; i++) {
     const t = len > 1 ? i / (len - 1) : 1, off = Math.round(lean * t * t * len * 0.45);
     const X = x + off, Y = y - i;
-    pc.set(X, Y, i === len - 1 ? tip : R[clampI(Math.round(k0 + t * (n - 1 - k0)), 0, n)]);
+    pc.set(X, Y, i === len - 1 ? tip : R[clampI(Math.round(k0 + t * (top - k0)), 0, n)]);
     if (t < 0.5) pc.set(X + 1, Y, R[clampI(k0 - 1, 0, n)]);
   }
 }
@@ -191,7 +191,7 @@ function grassTop(pc: PixelCanvas, pal: Palette, tf: Turf, seed: number, lush: n
   // the floor: two neighbouring tones only (mid and the step under it), so it reads as one calm ground
   // (the dry floor is earth at the planet soil's own value, a step either side, never lighter than the soil ramp's mid)
   const SO = rampNamed('soil', 6), si = Math.max(1, Math.min(3, SO.reduce((b, c, i) => (Math.abs(lum(c) - lum(pal.soil)) < Math.abs(lum(SO[b]) - lum(pal.soil)) ? i : b), 0)));
-  const P = plates(pc, r, 11, F, dry ? [si, si, si, si + 1] : tf.tone ?? [2, 2, 2, 1]);
+  const P = plates(pc, r, 11, F, dry ? [si, si, si, si - 1] : tf.tone ?? [1, 1, 1, 2, 1]);
   const hash = (c: number) => { let h = Math.imul(c ^ Math.imul(seed, 0x9e3779b1), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
   // each plate's centre (a circular mean, since plates wrap round the tile)
   let nc = 0; for (let i = 0; i < T * T; i++) nc = Math.max(nc, P.map[i] + 1);
@@ -214,7 +214,7 @@ function grassTop(pc: PixelCanvas, pal: Palette, tf: Turf, seed: number, lush: n
   const drift = new Uint8Array(T * T);
   for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
     const i = y * T + x, c = P.map[i], h = hash(c);
-    if (plateIn[c]) { drift[i] = 1; pc.set(x, y, He[h < 0.4 ? 1 : 2]); }
+    if (plateIn[c]) { drift[i] = 1; pc.set(x, y, He[h < 0.6 ? 1 : 2]); }
     else if (h < (dry ? 0.26 : 0.1) - lush * 0.08) pc.set(x, y, S[dry ? 3 : (c & 1) + 1]);
   }
   // a little grain on the floor: short strokes one step up, few and soft
@@ -235,7 +235,7 @@ function grassTop(pc: PixelCanvas, pal: Palette, tf: Turf, seed: number, lush: n
     for (let b = 0; b < t.n; b++) {
       const fan = (b - (t.n - 1) / 2) * 1.1, len = Math.max(3, Math.round(reach - Math.abs(fan) * 0.7 + r.range(-0.5, 0.5)));
       const sun = fan < 0, cured = r.chance(dry ? 0.4 : 0.03 + (1 - lush) * 0.08);
-      blade1(pc, t.x + Math.round(fan), t.y, len, fan * 0.45, t.R, sun ? 3 : 2, cured ? D[4] : t.R[sun ? (r.chance(0.25) ? 5 : 4) : 4]);
+      blade1(pc, t.x + Math.round(fan), t.y, len, fan * 0.45, t.R, sun ? 2 : 1, cured ? D[3] : t.R[sun ? 4 : 3], sun ? 3 : 2);
     }
   }
   // flowers: a few colonies inside the drifts, one bloom colour each, a lit petal pixel over a shaded one
@@ -274,7 +274,7 @@ function grassSide(pc: PixelCanvas, grass: number, soil: number, seed: number) {
  *  and a glint, pale root threads, a twig or two. stones 0..1 sets how stony it is (soilB is the stony variant) */
 function soilTop(pc: PixelCanvas, soil: number, seed: number, stones = 1) {
   const r = new Rand(seed), S = RF(soil), St = rampNamed('stone'), Tw = rampNamed('fur');
-  plates(pc, r, 12, S, [2, 3, 3], { bevel: true });
+  plates(pc, r, 12, S, [1, 2, 2], { bevel: true });
   for (let i = 0; i < 2 * AREA; i++) crackLine(pc, r.int(0, T - 1), r.int(0, T - 1), r.int(4, 10), S[1], S[4], r);
   // clods: lumps of the soil itself, lit facet, a soft rim (never a black outline: from 30 m that is speckle)
   for (let i = 0; i < 4 * AREA; i++) stone(pc, r.int(0, T - 1), r.int(0, T - 1), r.range(4, 7), r.range(3, 5), S, r, S[1], 1);

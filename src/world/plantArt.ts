@@ -104,11 +104,12 @@ export function makeFlora(pal: Palette, biome: BiomeKey, seed: number): PlantSpe
   let fi = 0, ai = 0;
   const pickLeaf = (a: Arch) => {
     const k = fi++;
-    // trees and shrubs carry the dominant hue; herbs spread over dominant, secondary and third; the alien kinds
-    // (coral, fiddle, eyeflower) lean to the secondary
-    const alien = a === 'coral' || a === 'fiddle' || a === 'eyeflower' || a === 'lure' || a === 'sail';
-    const big = a === 'broadleaf' || a === 'umbrella' || a === 'palm' || a === 'weeper' || a === 'shrub';
-    const pool = alien ? [sc.sec, sc.sec, sc.third] : big ? [sc.dom, sc.dom, sc.sec, sc.dom] : [sc.dom, sc.sec, sc.dom, sc.third];
+    // the dominant hue carries the land: trees, and the kinds that carpet the ground (ferns, tufts, rosettes, reeds),
+    // never take the secondary, or a whole floor turns one loud colour; the secondary is kept for the small alien
+    // kinds and the odd feature tree (the weeper), so it reads as an accent among the greens
+    const alien = a === 'coral' || a === 'fiddle' || a === 'eyeflower' || a === 'lure' || a === 'sail' || a === 'bloom';
+    const carpet = a === 'fern' || a === 'tuft' || a === 'rosette' || a === 'reed' || a === 'spike' || a === 'fungus';
+    const pool = alien ? [sc.sec, sc.sec, sc.third] : a === 'weeper' ? [sc.sec, sc.dom] : carpet ? [sc.dom, sc.third, sc.dom] : [sc.dom, sc.dom, sc.third, sc.dom];
     return pool[k % pool.length];
   };
   const nextF = () => RAMPS[sc.dom][3];
@@ -123,7 +124,7 @@ export function makeFlora(pal: Palette, biome: BiomeKey, seed: number): PlantSpe
     out.push({
       id: i, name: binomial(r), arch: a, hmin: s.h[0], hmax: s.h[1],
       leaf: a === 'lily' ? RAMPS[sc.sec][3] : foliage, accent: a === 'fungus' ? r.pick([RAMPS.bone[4], RAMPS[sc.acc[0]][4], accent]) : a === 'crystalbloom' ? pal.crystal : accent, trunk: RAMPS[r.pick(sc.bark)][3],
-      glowRamp: sc.glow, accent2: RAMPS[sc.acc2][4],
+      glowRamp: sc.glow === 'amethyst' && i % 2 === 0 ? 'glowTeal' : sc.glow, accent2: RAMPS[sc.acc2][4],
       fert: s.fert, wetMin: s.wet[0], wetMax: s.wet[1], shore: !!s.shore, water: !!s.water,
       weight: s.weight, cluster: s.cluster, food: s.food, regrow: s.tree ? 240 : 60, glow, tree: !!s.tree, anim: ANIM[a] ?? 0, sprites: [],
     });

@@ -174,9 +174,12 @@ function litter(r: Rand, pal: Palette, twig: boolean): PixelCanvas {
     tidy(pc); toPalette(pc);
     return pc;
   }
-  const browns = [rampNamed('rust'), rampNamed('ochre'), rampNamed('clay'), rampNamed('coral'), rampNamed('straw')];
+  // fallen leaves in the earth browns a step under their mid tones (a forest floor is dark: the bright greens and
+  // flowers stand on it), the odd one still green from the turf
+  const dk = (R: number[]) => R.map((_, i) => R[Math.max(0, i - 1)]);
+  const browns = [rampNamed('fur'), rampNamed('clay'), rampNamed('hide'), rampNamed('soil'), rampNamed('olive')].map(dk);
   for (let k = r.int(5, 8); k > 0; k--) {
-    const fresh = r.chance(0.25), F = fresh ? rampFor(r.pick(pal.foliage)) : r.pick(browns);
+    const fresh = r.chance(0.08), F = fresh ? dk(rampNamed(turfFor(pal).tuft)) : r.pick(browns);
     leafStroke(pc, r.range(3, W - 3), r.range(3, H - 3), r.range(0, Math.PI * 2), r.range(2.6, 4), r.range(1, 1.5), F, r, { notch: r.chance(0.3) });
   }
   tidy(pc); toPalette(pc);

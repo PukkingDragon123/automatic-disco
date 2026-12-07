@@ -295,16 +295,16 @@ export class Flora {
         const bk = R.b[i], lush = Math.min(1.4, f * bi.flora), patch = (nz.n2(x * 0.09, z * 0.09) + 1) * 0.5, damp = R.damp[i];
         let nG = 0, nTall = 0, nDry = 0, nClover = 0, nFl = 0, nFern = 0, nMush = 0, nLit = 0, nSedge = 0, nPeb = 0;
         if (bk === B.GRASS || bk === B.CLAY) {
-          nG = Math.floor(1 + lush * (2.2 + patch * 2.6) + hash01(x, z, 3) * 1.4);
+          nG = Math.floor(0.3 + lush * (0.6 + patch * patch * 3.4) + hash01(x, z, 3) * 1.1);
           if (patch > 0.62 && r.chance(0.7)) nTall = r.int(1, 2);
           if (nz.n2(x * 0.16 + 30, z * 0.16) > 0.42) nClover = r.int(1, 2);
           nFl = nz.n2(x * 0.11 + 50, z * 0.11 - 20) > 0.38 ? r.int(1, 3) : r.chance(0.04) ? 1 : 0;
           if (fo > 0.25 && r.chance(fo * 0.5)) nFern = 1;
         } else if (bk === B.DRY) {
-          nDry = Math.floor(1 + lush * 2.5 + hash01(x, z, 3) * 1.5); nG = r.chance(0.4) ? 1 : 0;
+          nDry = Math.floor(0.3 + lush * (0.5 + patch * patch * 2.6) + hash01(x, z, 3) * 1.1); nG = r.chance(0.25) ? 1 : 0;
           nFl = nz.n2(x * 0.11 + 50, z * 0.11 - 20) > 0.5 ? 1 : 0;
         } else if (bk === B.LITTER) {
-          nLit = r.int(1, 2); nG = r.chance(0.5) ? 1 : 0; nFern = r.chance(0.45) ? 1 : 0; nMush = r.chance(0.06) ? 1 : 0;
+          nLit = r.chance(0.7) ? 1 : 0; nG = r.chance(0.35) ? 1 : 0; nFern = r.chance(0.3) ? 1 : 0; nMush = r.chance(0.06) ? 1 : 0;
           if (r.chance(0.12)) nLit++;
           if (r.chance(0.1)) putD(pick('twig'), x + r.next(), z + r.next());
         } else if (bk === B.SAND || bk === B.GRAVEL || bk === B.MUD) {
@@ -343,7 +343,7 @@ export class Flora {
         if (p.shore && !water && !nearW[i]) continue;
         const cl = (nz.n2(x * 0.07 + p.id * 13.1, z * 0.07 - p.id * 7.3) + 1) * 0.5;
         const clusterK = Math.pow(cl, 1 + p.cluster * 3) * (1 + p.cluster * 2.5);
-        let mul = p.tree ? (bi.key === 'desert' || bi.key === 'savanna' ? 0.35 + fo * 2 : 0.1 + fo * 2.5) : under.has(p.arch) ? 0.75 + fo * 0.9 : edge.has(p.arch) ? 1 + 1.6 * fo * (1 - fo) - fo * fo * 0.55 : 1.15 - fo * 0.7;
+        let mul = p.tree ? (bi.key === 'desert' || bi.key === 'savanna' ? 0.35 + fo * 2 : 0.1 + fo * 2.5) : under.has(p.arch) ? 0.45 + fo * 0.6 : edge.has(p.arch) ? 1 + 1.6 * fo * (1 - fo) - fo * fo * 0.55 : 1.15 - fo * 0.7;
         if (p.tree) mul *= 1 - rk; else if (p.hmax > 1.2) mul *= 1 - rk * 0.75;
         mul *= habitat(p, i, x, z);
         // glades: open ground between the stands (only grass tufts and low herbs there), so clumps and clearings read

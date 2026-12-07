@@ -423,6 +423,24 @@ export class Sector {
     this.say(`${name} (${d.name}) bought at ${n.name}.`);
     return null;
   }
+  /** a hull laid down on the rock's slip: the base pays the rock materials (the caller), the hold the parts */
+  canLayDown(cls: ClassId): string | null {
+    const f = this.fleet, d = CLASSES[cls];
+    if (!d.build) return 'NOT BUILT AT HOME';
+    if ((f.at !== 0 || f.to >= 0) && f.ships.length) return 'THE FLEET MUST BE AT THE ROCK';
+    if (f.building) return 'THE SLIP IS BUSY';
+    if (f.ships.length >= MAX_FLEET) return `THE FLEET IS FULL (${MAX_FLEET})`;
+    if (f.hold.parts < d.build.parts) return `NEEDS ${d.build.parts} PARTS IN THE HOLD`;
+    return null;
+  }
+  layDown(cls: ClassId): string | null {
+    const why = this.canLayDown(cls); if (why) return why;
+    const b = CLASSES[cls].build!;
+    this.fleet.hold.parts -= b.parts;
+    this.fleet.building = { cls, t: b.time, total: b.time };
+    this.say(`A ${CLASSES[cls].name} keel is laid on the rock's slip.`);
+    return null;
+  }
   repairCost(atHome: boolean) { const dmg = this.fleet.ships.reduce((t, s) => t + (CLASSES[s.cls].hull - s.hull), 0); return atHome ? { parts: Math.ceil(dmg / 120), cr: 0, dmg } : { parts: 0, cr: Math.ceil(dmg * 0.9), dmg }; }
   repair(atHome: boolean): string | null {
     const f = this.fleet, c = this.repairCost(atHome);

@@ -708,9 +708,11 @@ export type GroundForm = 'grass' | 'tall' | 'dry' | 'sedge' | 'clover' | 'flower
 function tussock3d(g: Geo, r: Rand, tex: FloraTex, pal: Palette, kind: 'grass' | 'tall' | 'dry' | 'sedge', size: number, biome?: string) {
   // the turf's own ramps (palette.turfFor): tussock and floor greens, the cured straw, so the blades sit on the ground
   const rp = (c: number) => rampFor(c, 7), tf = turfFor(pal, biome), Tu = rampNamed(tf.tuft), Fl = rampNamed(tf.floor), Dr = rampNamed(tf.dry);
-  const ramps = kind === 'dry' ? [Dr, Dr, Tu, Fl] : kind === 'sedge' ? [Fl, Tu, Fl, Dr] : [Tu, Tu, Fl, Dr];
-  const dry = Dr;
-  const cols = 8, rect = tex.blades(ramps, dry, cols, { dryP: kind === 'dry' ? 0.7 : kind === 'sedge' ? 0.25 : 0.22, var: kind === 'tall' ? 1 : 0 });
+  // a step darker than the turf's own ramps: lit in the open they still sit just over the ground, under the plants
+  const dk = (R: number[]) => R.map((_, i) => R[Math.max(0, i - 1)]);
+  const ramps = (kind === 'dry' ? [Dr, Dr, Tu, Fl] : kind === 'sedge' ? [Fl, Tu, Fl, Dr] : [Tu, Tu, Fl, Tu]).map(dk);
+  const dry = dk(Dr);
+  const cols = 8, rect = tex.blades(ramps, dry, cols, { dryP: kind === 'dry' ? 0.6 : kind === 'sedge' ? 0.2 : 0.1, var: kind === 'tall' ? 1 : 0 });
   const n = kind === 'tall' ? r.int(13, 18) : kind === 'sedge' ? r.int(10, 14) : r.int(9 + size * 3, 12 + size * 4);
   const Hh = kind === 'tall' ? r.range(0.6, 0.85) : kind === 'sedge' ? r.range(0.5, 0.7) : 0.28 + size * 0.1 + r.range(0, 0.06);
   const spread = kind === 'sedge' ? 0.07 : 0.1 + size * 0.03;

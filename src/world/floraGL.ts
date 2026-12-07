@@ -311,7 +311,7 @@ if (isK(vKind, 11.0)) totalEmissiveRadiance += diffuseColor.rgb * 0.25;
 if (isK(vKind, 12.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.3 + 1.1 * night) * (0.85 + 0.3 * sin(uTime * 2.1 + vBase.z * 3.0));
 // bioluminescent tissue (Blender plants: weeper strand tips, fiddlehead hearts, gills, lantern bulbs, polyps, eyes):
 // pale by day, glowing at night with a slow breath
-if (isK(vKind, 14.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.05 + 1.7 * night * night) * (0.85 + 0.15 * sin(uTime * 1.3 + vBase.x * 1.7 + vBase.z)) * (1.0 - vWither);`)
+if (isK(vKind, 14.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.05 + 3.2 * night * night) * (0.85 + 0.15 * sin(uTime * 1.3 + vBase.x * 1.7 + vBase.z)) * (1.0 - vWither);`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
 gl_FragColor.rgb = applyFow(gl_FragColor.rgb, vBase);
 float outl = (vKind < 0.5 || (vKind > 3.5 && vKind < 4.5)) ? 1.0 : 0.0;

@@ -22,6 +22,10 @@ export interface BaseApi {
   give(m: Mat, n: number): void;
   crew(): { id: CrewId; alive: boolean; health: number }[];
   drones(): { id: number; kind: DroneKind }[];
+  /** run the base sim for dt seconds while another screen (the starmap, a battle) is on top: one clock for both */
+  tick?(dt: number): void;
+  /** why the mission is lost (crew dead, air gone), or null */
+  lost?(): string | null;
 }
 /** a ship in the fleet (R4: built at a shipyard the base unlocks) */
 export interface FleetShip { id: string; name: string; hull: number; crew: CrewId[] }

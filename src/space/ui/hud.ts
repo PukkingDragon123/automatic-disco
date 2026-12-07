@@ -25,6 +25,7 @@ import { taskLabel } from '../rock/agents';
 import { TILE } from '../rock/grid';
 import type { BaseView, Overlay } from '../rock/view';
 import { installMeridianCSS, resIcon, buildIcon, glbIcon, px, trendArrow, ledBar, pips } from './theme';
+import { hooks } from '../hooks';
 
 export type Tool = { k: 'select' } | { k: 'dig' } | { k: 'cancel' } | { k: 'build'; id: BuildId; rot: number } | { k: 'room'; type: RoomType };
 export type Sel = { kind: 'b' | 'c' | 'd' | 't'; id: number | string };
@@ -157,6 +158,8 @@ export class Hud {
     const og = el('div', 'mr-grp', p.body); el('span', 'mr-st', og, 'LAYER');
     const ovs: [Overlay, string, string, string][] = [['o2', 'O2', 'O', 'Oxygen: the tunnel floor tinted by its air (red none, amber thin, green good, teal rich).'], ['power', 'PWR', 'P', 'Power: every machine labelled with what it makes or draws (kW).'], ['water', 'H2O', 'H', 'Water: melters, tanks, electrolyzers and racks with their flows.']];
     for (const [o, l, key, d] of ovs) { const k = pkey(l, () => this.host.setOverlay(this.host.view.overlay === o ? 'none' : o), { w: 64, h: 30, lamp: 'teal', sound: 'toggle' }); og.append(k); this.ovKeys[o] = k; bindTip(k, () => ({ title: `${l} LAYER`, desc: d, hint: [[key, 'toggle']] })); }
+    // the fleet's star map (src/space/starmap, through hooks.starmap)
+    if (hooks.starmap?.open) { const fg = el('div', 'mr-grp', p.body); el('span', 'mr-st', fg, 'FLEET'); const k = pkey('MAP', () => hooks.starmap?.open?.(), { w: 64, h: 30, lamp: 'amber', sound: 'confirm' }); fg.append(k); bindTip(k, () => ({ title: 'STAR MAP', desc: 'The sector: your ships, the stations and lanes, merchants and pirates. Trade, raid, claim fields: hold five nodes.', hint: [['M', 'open']] })); }
   }
   private updTop() {
     const b = this.host.base, sol = Math.floor(b.t / DAY) + 1, f = (b.t % DAY) / DAY, hh = Math.floor(f * 24), mm = Math.floor((f * 24 - hh) * 60);

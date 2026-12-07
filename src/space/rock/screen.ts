@@ -85,6 +85,9 @@ export class BaseScreen implements Screen, HudHost {
       give: (m: 'ore' | 'ice' | 'carbon', n: number) => { b.res[m] = Math.min(b.caps()[m], b.res[m] + n); },
       crew: () => b.crew.map((q) => ({ id: q.id, alive: q.alive, health: q.health })),
       drones: () => b.drones.map((q) => ({ id: q.id, kind: q.kind })),
+      // the fleet's screens sit on top of this one (engine.push): they keep the rock's clock running through here
+      tick: (dt: number) => { if (b.lost) return; this.bot?.update(dt); b.update(dt); this.events(); this.saveT += dt; if (this.saveT > 20) { this.saveT = 0; this.o.save?.(b.save()); } },
+      lost: () => b.lost ?? null,
     };
   }
 
@@ -132,7 +135,7 @@ export class BaseScreen implements Screen, HudHost {
   private bindInput() {
     const cv = this.engine.canvas;
     const down = (e: PointerEvent) => {
-      if (this.base.lost || !this.view.ready) return;
+      if (this.base.lost || !this.view.ready || this.engine.screen !== this) return;
       this.cam.followFn(null);
       const i = this.tileAt(e.clientX, e.clientY); if (i < 0) return;
       const x = i % N, y = (i / N) | 0, t = this.tool;
@@ -180,7 +183,7 @@ export class BaseScreen implements Screen, HudHost {
     this.off.push(this.input.onKey((e) => this.key(e)));
   }
   private key(e: KeyboardEvent) {
-    if (this.base.lost) return;
+    if (this.base.lost || this.engine.screen !== this) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (k === ' ') { this.speed = this.speed ? 0 : 1; uiSfx('switch', 0.4); e.preventDefault(); }
     else if (k === '[') this.setSpeed(this.speed - 1);
@@ -192,6 +195,7 @@ export class BaseScreen implements Screen, HudHost {
     else if (k === 'p') this.setOverlay(this.view.overlay === 'power' ? 'none' : 'power');
     else if (k === 'h') this.setOverlay(this.view.overlay === 'water' ? 'none' : 'water');
     else if (k === 'f' && this.view.selected) this.select(this.view.selected, true);
+    else if (k === 'm' && hooks.starmap?.open) hooks.starmap.open();
     else if (k === 'Escape') { if (this.tool.k !== 'select') this.setTool({ k: 'select' }); else this.select(null); }
     else if (/^[0-9]$/.test(k)) { const id = this.hud?.hotkey(k); if (id) this.setTool({ k: 'build', id, rot: 0 }); }
   }
@@ -349,8 +353,8 @@ export class BaseScreen implements Screen, HudHost {
     post.render(this.view.scene, this.cam.cam, undefined, t);
   }
   resize(w: number, h: number) { this.cam.cam.aspect = w / h; this.cam.cam.updateProjectionMatrix(); }
-  suspend() { ambience(false); }
-  resume() { ambience(true); }
+  suspend() { ambience(false); hideTip(); this.hud?.root.style.setProperty('display', 'none'); this.hud?.tags.style.setProperty('display', 'none'); }
+  resume() { ambience(true); this.hud?.root.style.removeProperty('display'); this.hud?.tags.style.removeProperty('display'); }
   dispose() {
     for (const f of this.off) f();
     this.hud?.dispose(); this.over?.dispose(); hideTip();
