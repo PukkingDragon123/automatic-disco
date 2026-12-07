@@ -41,6 +41,7 @@ import { RoomSupply } from './supply';
 import { RUN_KINDS } from '../logistics/catalog';
 import { ITEMS } from '../factory/items';
 import type { RockPiece } from '../world/region';
+import { kickDust } from '../juice/dust';
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const clamp01 = (v: number) => clamp(v, 0, 1);
@@ -312,7 +313,7 @@ export function install(g: Game) {
       });
       // a room coming down is dust along every wall (no camera shake: V9 4 keeps it for the heavy machines, blasts,
       // titans and the storm)
-      for (const seg of r.shell.plan.segs) if (seg.i % 2 === 0) g.fx.burst(seg.mx, r.y + 1, seg.mz, 4, 0xb89a6c, { speed: 1.6, up: 1.4, size: 3, life: 0.7, grav: 6 });
+      for (const seg of r.shell.plan.segs) if (seg.i % 2 === 0) kickDust(g, seg.mx, r.y + 0.3, seg.mz, 4, { rx: 0.3, speed: 1.2, up: 0.7, size: 3.2, life: 1 });
       save();
       return refund;
     },

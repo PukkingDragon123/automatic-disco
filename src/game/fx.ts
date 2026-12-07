@@ -17,14 +17,28 @@ void main() {
 const PFRAG = /* glsl */`
 varying vec4 vCol;
 void main() { if (vCol.a <= 0.003) discard; gl_FragColor = vec4(vCol.rgb * vCol.a, vCol.a); }`;
+// a puff: a soft round sprite, feathered to nothing at its rim, lit a touch on its upper left (dust, glows)
+const DFRAG = /* glsl */`
+varying vec4 vCol;
+void main() {
+  vec2 q = gl_PointCoord * 2.0 - 1.0;
+  float r = dot(q, q);
+  if (r > 1.0 || vCol.a <= 0.003) discard;
+  float a = vCol.a * (1.0 - smoothstep(0.12, 1.0, r));
+  float lit = 1.0 + 0.16 * clamp(-(q.x * 0.6 + q.y * 0.8), -1.0, 1.0);
+  gl_FragColor = vec4(vCol.rgb * lit * a, a);
+}`;
 
 class Pool {
   readonly n: number; i = 0;
   readonly pos: Float32Array; readonly vel: Float32Array; readonly col: Float32Array; readonly base: Float32Array; readonly size: Float32Array;
   readonly life: Float32Array; readonly max: Float32Array; readonly grav: Float32Array; readonly home: Float32Array; readonly drag: Float32Array;
   readonly points: THREE.Points; private g: THREE.BufferGeometry;
-  constructor(n: number, additive: boolean, readonly U: { uScale: { value: number } }) {
+  /** puffs: soft round sprites that swell as they age (size0: the size at birth) and fade in, then out */
+  private size0: Float32Array | null = null;
+  constructor(n: number, additive: boolean, readonly U: { uScale: { value: number } }, readonly puff = false, readonly swell = 1.3) {
     this.n = n;
+    if (puff) this.size0 = new Float32Array(n);
     this.pos = new Float32Array(n * 3); this.vel = new Float32Array(n * 3); this.col = new Float32Array(n * 4); this.base = new Float32Array(n * 4);
     this.size = new Float32Array(n); this.life = new Float32Array(n); this.max = new Float32Array(n); this.grav = new Float32Array(n); this.home = new Float32Array(n * 4); this.drag = new Float32Array(n);
     const g = (this.g = new THREE.BufferGeometry());
@@ -33,7 +47,7 @@ class Pool {
     g.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5);
     const m = new THREE.ShaderMaterial({
-      vertexShader: PVERT, fragmentShader: PFRAG, uniforms: U, transparent: true, depthWrite: false, depthTest: true,
+      vertexShader: PVERT, fragmentShader: puff ? DFRAG : PFRAG, uniforms: U, transparent: true, depthWrite: false, depthTest: true,
       blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
       blendSrc: THREE.OneFactor, blendDst: additive ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor,
       blendSrcAlpha: additive ? THREE.ZeroFactor : THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
@@ -46,6 +60,7 @@ class Pool {
     this.pos.set([x, y, z], i * 3); this.vel.set([vx, vy, vz], i * 3);
     this.base.set([c.r, c.g, c.b, a], i * 4); this.col.set([c.r, c.g, c.b, a], i * 4);
     this.size[i] = size; this.life[i] = life; this.max[i] = life; this.grav[i] = grav; this.drag[i] = drag;
+    if (this.size0) { this.size0[i] = size; this.col[i * 4 + 3] = this.swell > 0.5 ? 0 : a; }
     if (home) this.home.set(home, i * 4); else this.home[i * 4 + 3] = 0;
   }
   /** write particle i directly (streams re-place every particle each frame), then flush(n) */
@@ -81,7 +96,12 @@ class Pool {
       v[k] *= dr; v[k + 1] *= dr; v[k + 2] *= dr;
       p[k] += v[k] * dt; p[k + 1] += v[k + 1] * dt; p[k + 2] += v[k + 2] * dt;
       const t = this.life[i] / this.max[i];
-      this.col[i * 4 + 3] = this.base[i * 4 + 3] * (hs > 0 ? 1 : Math.min(1, t * 2.5));
+      if (this.size0) {
+        // a puff swells (dust to 2.3x) and thins: in over the first 12% of its life, out over the rest
+        const age = 1 - t;
+        this.size[i] = this.size0[i] * (1 + this.swell * Math.sqrt(age));
+        this.col[i * 4 + 3] = this.base[i * 4 + 3] * (this.swell > 0.5 ? Math.min(1, age / 0.12) : 1) * Math.pow(t, this.swell > 0.5 ? 1.3 : 0.5);
+      } else this.col[i * 4 + 3] = this.base[i * 4 + 3] * (hs > 0 ? 1 : Math.min(1, t * 2.5));
     }
     (this.g.attributes.position as THREE.BufferAttribute).needsUpdate = true;
     (this.g.attributes.aCol as THREE.BufferAttribute).needsUpdate = true;
@@ -111,6 +131,8 @@ export class Fx {
   /** particle size multiplier: the close-up player camera shrinks the pixel squares so they keep a sane size */
   sizeK = 1;
   readonly glow: Pool; readonly matter: Pool;
+  /** soft round puffs: dust (dust()) and soft glows (glowPuff()) */
+  readonly puffs: Pool; readonly glowPuffs: Pool;
   private sMatter: Pool; private sGlow: Pool;
   private arcs: Arc[] = [];
   private arcGeo = new THREE.BufferGeometry();
@@ -123,7 +145,8 @@ export class Fx {
   constructor(fxScene: THREE.Scene, scene: THREE.Scene) {
     this.glow = new Pool(4096, true, this.U); this.matter = new Pool(2048, false, this.U);
     this.sMatter = new Pool(1400, false, this.U); this.sGlow = new Pool(700, true, this.U);
-    fxScene.add(this.glow.points, this.matter.points, this.sMatter.points, this.sGlow.points);
+    this.puffs = new Pool(1200, false, this.U, true); this.glowPuffs = new Pool(400, true, this.U, true, 0.15);
+    fxScene.add(this.glow.points, this.matter.points, this.sMatter.points, this.sGlow.points, this.puffs.points, this.glowPuffs.points);
     this.arcGeo.setAttribute('position', new THREE.BufferAttribute(this.arcPos, 3).setUsage(THREE.DynamicDrawUsage));
     this.arcGeo.setAttribute('color', new THREE.BufferAttribute(this.arcCol, 3).setUsage(THREE.DynamicDrawUsage));
     this.arcLines = new THREE.LineSegments(this.arcGeo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -153,6 +176,28 @@ export class Fx {
       const a = Math.random() * Math.PI * 2, s = (o.speed ?? 2) * (0.4 + Math.random() * 0.8), sp = o.spread ?? 1;
       pool.emit(x + (Math.random() - 0.5) * sp * 0.3, y + Math.random() * 0.2, z + (Math.random() - 0.5) * sp * 0.3, Math.cos(a) * s * sp, (o.up ?? 2) * (0.5 + Math.random()), Math.sin(a) * s * sp, _c, 1, (o.size ?? 3) * (0.7 + Math.random() * 0.6), (o.life ?? 0.8) * (0.6 + Math.random() * 0.8), o.grav ?? 6, 1.5);
     }
+  }
+  /**
+   * dust kicked up: soft round puffs (not pixel squares) that roll out from a ring round (x, z) - rx by rz metres, a
+   * footprint's half sides - swell, slow and thin away. col is the dust's colour (src/juice/dust.ts groundDust takes it
+   * from the ground under it); each puff varies it a little. size is in the particles' units (about 3 = a fist).
+   */
+  dust(x: number, y: number, z: number, n: number, col: number, o: { rx?: number; rz?: number; speed?: number; up?: number; size?: number; life?: number; grav?: number; alpha?: number } = {}) {
+    const rx = o.rx ?? 0.15, rz = o.rz ?? rx, sp = o.speed ?? 1.2;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.6, ca = Math.cos(a), sa = Math.sin(a), s = sp * (0.45 + Math.random() * 0.7);
+      _c2.set(col).multiplyScalar(0.9 + Math.random() * 0.2);
+      this.puffs.emit(x + ca * rx * (0.85 + Math.random() * 0.2), y + Math.random() * 0.12, z + sa * rz * (0.85 + Math.random() * 0.2),
+        ca * s, (o.up ?? 0.45) * (0.4 + Math.random() * 0.8), sa * s, _c2, (o.alpha ?? 0.75) * (0.75 + Math.random() * 0.25),
+        (o.size ?? 2.6) * (0.7 + Math.random() * 0.6), (o.life ?? 0.9) * (0.7 + Math.random() * 0.6), o.grav ?? -0.15, 2.4);
+    }
+  }
+  /** let every dust puff and soft glow go at once (QA frames) */
+  clearPuffs() { this.puffs.life.fill(0); this.glowPuffs.life.fill(0); }
+  /** a soft glow (a round, feathered light) at a point: eyes lighting up, a weld's flash */
+  glowPuff(x: number, y: number, z: number, col: number, size: number, life = 0.08, k = 1) {
+    _c2.set(col).multiplyScalar(1.6 * k);
+    this.glowPuffs.emit(x, y, z, 0, 0, 0, _c2, 1, size, life, 0, 0);
   }
   /** a cone of particles along a direction (blood from a wound, sparks off steel, grit off a drill bit) */
   spray(x: number, y: number, z: number, dx: number, dy: number, dz: number, n: number, col: number, o: { speed?: number; cone?: number; size?: number; life?: number; grav?: number; glow?: boolean; drag?: number; jitter?: number } = {}) {
@@ -204,7 +249,7 @@ export class Fx {
       else if (nm < this.sMatter.n) this.sMatter.put(nm++, _v.x, _v.y, _v.z, _c, 1, p.size * (1 - p.t * 0.4));
     }
     this.sMatter.flush(nm); this.sGlow.flush(ng);
-    this.glow.update(dt); this.matter.update(dt);
+    this.glow.update(dt); this.matter.update(dt); this.puffs.update(dt); this.glowPuffs.update(dt);
     // arcs: jagged polylines re-rolled every frame
     let n = 0;
     for (let i = this.arcs.length - 1; i >= 0; i--) {

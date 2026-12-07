@@ -27,6 +27,7 @@ import { MK } from './bpworld';
 import { toast } from '../kit';
 import { play, placeDust } from './juice';
 import { sfx } from '../../audio/audio';
+import { kickDust, groundDust, dustRamp } from '../../juice/dust';
 
 export type Readout = ReturnType<typeof readout> & { site: string | null };
 export interface OpeningGhost { kind: OpeningKind; room: Room; seg: Seg; why: string | null; has: boolean }
@@ -174,8 +175,8 @@ export class RoomTool {
     // the stake-out: the batter boards fall in (the view), a dust ring scaled by the room and a thunk (no shake: V9 4
     // keeps it for the heavy machines)
     const bb = boundsOf(o), [sx, sy, on] = this.b.g.screenOf(bb.cx, room.y, bb.cz);
-    for (const s of room.shell.plan.segs) if (s.i % 2 === 0) this.b.g.fx.burst(s.mx, room.y + 0.1, s.mz, 2, 0xc8a878, { speed: 1.2, up: 0.6, size: 3, life: 0.6, grav: 3 });
-    if (on) placeDust(sx, sy, Math.min(1.8, 0.9 + (bb.w * bb.d) / 40), { ground: 'dirt', scale: Math.min(1.6, 0.8 + (bb.w + bb.d) / 16) });
+    for (const s of room.shell.plan.segs) if (s.i % 2 === 0) kickDust(this.b.g, s.mx, room.y + 0.06, s.mz, 2, { rx: 0.2, speed: 0.8, up: 0.35, size: 2.6, life: 0.8 });
+    if (on) placeDust(sx, sy, Math.min(1.8, 0.9 + (bb.w * bb.d) / 40), { ground: dustRamp(groundDust(this.b.g, bb.cx, bb.cz)), scale: Math.min(1.6, 0.8 + (bb.w + bb.d) / 16) });
     play('drop', 0.95 + Math.random() * 0.1, 0.5);
     toast(`<b>${SHELL_MATS[mat].name} room</b> staked out (${rd.size}): the pod's drones bring ${rd.costText}${seg ? '' : '. It needs a door before it is a room'}`, 'good', 2600);
     R.save();

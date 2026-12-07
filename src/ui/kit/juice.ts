@@ -223,7 +223,7 @@ const K7_FONT: Record<number, string> = { 16: "18px 'OW Text'", 32: "27px 'OW Su
 function glyphW(ch: string, size: number) { const k = ch + size; let w = gw.get(k); if (w === undefined) { const f = K7_FONT[size] ?? `${size}px 'OW Text'`; mcv ??= document.createElement('canvas').getContext('2d'); mcv!.font = f; w = Math.round(mcv!.measureText(ch).width); if (document.fonts?.check?.(f)) gw.set(k, w); } return w; }
 
 // ------------------------------------------------------------------ the pixel particle layers
-interface Part { x: number; y: number; vx: number; vy: number; g: number; life: number; age: number; size: number; ramp: Ramp; kind: 'dust' | 'chip' | 'spark' | 'ring'; floor: number; drag: number; grow: number; bounced?: boolean; /** ring: height / width, and only its near half */ asp?: number; near?: boolean }
+interface Part { x: number; y: number; vx: number; vy: number; g: number; life: number; age: number; size: number; ramp: Ramp; kind: 'dust' | 'chip' | 'spark' | 'ring'; floor: number; drag: number; grow: number; bounced?: boolean; /** ring: height / width, and only its near half */ asp?: number; near?: boolean; /** a chip outlined in its own darkest step, not ink */ soft?: boolean }
 interface Layer { cv: HTMLCanvasElement; c: CanvasRenderingContext2D; parts: Part[]; on: boolean }
 const layers: Record<'world' | 'ui', Layer | null> = { world: null, ui: null };
 const SC = 2; // one art pixel = 2 screen pixels
@@ -272,6 +272,7 @@ function runLayer(L: Layer) {
         const s = Math.max(1, Math.round(p.size * (p.kind === 'spark' ? 1 - k : 1)));
         if (p.kind === 'spark' && bayer(Math.round(p.x), Math.round(p.y)) < k * 0.8) continue;
         const X = Math.round(p.x / SC), Y = Math.round(p.y / SC);
+        if (p.soft) { c.fillStyle = hexs(r[0]); c.fillRect(X, Y, s, s); c.fillStyle = hexs(r[Math.min(n - 1, 2)]); c.fillRect(X, Y, 1, 1); continue; }
         c.fillStyle = '#08090c'; c.fillRect(X - 1, Y - 1, s + 2, s + 2);
         c.fillStyle = hexs(r[Math.max(0, n - 2)]); c.fillRect(X, Y, s, s);
         c.fillStyle = hexs(r[n - 1]); c.fillRect(X, Y, 1, 1);
@@ -282,6 +283,8 @@ function runLayer(L: Layer) {
     return true;
   });
 }
+/** drop every pixel particle on both layers at once (QA frames) */
+export function clearJuiceFx() { for (const L of [layers.world, layers.ui]) if (L) { L.parts = []; L.c.clearRect(0, 0, L.cv.width, L.cv.height); } }
 const hexCache = new Map<number, string>();
 const hexs = (c: number) => { let s = hexCache.get(c); if (!s) { s = '#' + c.toString(16).padStart(6, '0'); hexCache.set(c, s); } return s; };
 
@@ -327,9 +330,9 @@ export function placeDust(x: number, y: number, weight = 0.5, o: { ground?: keyo
   for (let i = 0; i < nc; i++) {
     const e = ft ? Math.PI * (0.15 + Math.random() * 0.7) : 0, ox = ft ? Math.cos(e) * fx : 0, oy = ft ? Math.sin(e) * fy : 0;
     const a = ft ? e + (Math.random() - 0.5) * 0.6 - 0.9 : -Math.PI / 2 + (Math.random() - 0.5) * 2.4, v = (110 + w * 200) * (0.5 + Math.random() * 0.7) * ps;
-    L.parts.push({ x: x + ox, y: y + oy - 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * (ft ? 0.6 : 1), g: 900, life: 0.7 + Math.random() * 0.4, age: 0, size: Math.random() < 0.3 + w * 0.3 ? 2 : 1, ramp: P.stone, kind: 'chip', floor: y + oy + (Math.random() - 0.3) * 10 * ps, drag: 0.6, grow: 0 });
+    L.parts.push({ x: x + ox, y: y + oy - 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * (ft ? 0.6 : 1), g: 900, life: 0.7 + Math.random() * 0.4, age: 0, size: Math.random() < 0.3 + w * 0.3 ? 2 : 1, ramp: ft ? ramp : P.stone, kind: 'chip', floor: y + oy + (Math.random() - 0.3) * 10 * ps, drag: 0.6, grow: 0, ...(ft ? { soft: true } : {}) });
   }
-  L.parts.push({ x, y, vx: 0, vy: 0, g: 0, life: 0.35 + w * 0.2, age: 0, size: (ft ? fx / SC : 0) + 4 * sc, ramp: P.paper, kind: 'ring', floor: 1e9, drag: 0, grow: (60 + w * 90) * sc / SC, ...(ft ? { asp: fy / fx, near: true } : {}) });
+  L.parts.push({ x, y, vx: 0, vy: 0, g: 0, life: 0.35 + w * 0.2, age: 0, size: (ft ? fx / SC : 0) + 4 * sc, ramp: ft ? ramp : P.paper, kind: 'ring', floor: 1e9, drag: 0, grow: (60 + w * 90) * sc / SC, ...(ft ? { asp: fy / fx, near: true } : {}) });
   runLayer(L);
   // no shake here: V9 keeps it for heavy machines, blasts, titan stomps and the storm (src/juice/shake.ts)
 }

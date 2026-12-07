@@ -1,6 +1,6 @@
 // PLACEMENT JUICE (V9.md 4 "Placement"): anything set down drops the last 0.3 m, lands squashed to 0.85 tall and 1.12
 // wide, springs past its size to 1.05 and settles at 1.0, all in 0.25 s; at touch-down a ring of dust rolls out sized
-// by its weight, a recorded thunk plays (+-5% pitch, lower for heavier things, steel feet clank) and a scuff stays on
+// by its weight (soft puffs in the ground's own colour, juice/dust.ts), a recorded thunk plays (+-5% pitch, lower for heavier things, steel feet clank) and a scuff stays on
 // the ground. Machines of 2 t or more also shake the view (src/juice/shake.ts); nothing lighter does.
 // The curve, by ms since it was let go:
 //     0  hangs 0.30 m up, stretched (1.08 tall, 0.96 wide)       80  landed, squashed 0.85 / 1.12 (the dust, the thunk)
@@ -21,6 +21,7 @@ import { onFrame, juiceNow, placeDust } from '../ui/kit/juice';
 import { sfx } from '../audio/audio';
 import { groundMark } from '../game/details';
 import { shakeMachine } from './shake';
+import { groundDust, dustRamp } from './dust';
 import './sounds';
 
 export const DROP_M = 0.3, LAND_MS = 70, SETTLE_MS = 250;
@@ -56,7 +57,7 @@ export const dustW = (t: number) => Math.max(0.08, Math.min(1, Math.log10(1 + t 
 export interface LandOpts { massT: number; fw?: number; fd?: number; metal?: boolean; ground?: 'dirt' | 'snow' | 'stone' | 'sand' | 'metal'; quiet?: boolean; mark?: boolean }
 /** the touch-down: the dust ring (scaled by weight, spread to the footprint), the thunk, a scuff that stays, the shake */
 export function landFx(g: Game, x: number, y: number, z: number, o: LandOpts) {
-  const w = dustW(o.massT), fw = o.fw ?? 1, fd = o.fd ?? 1;
+  const w = dustW(o.massT), fw = o.fw ?? 1, fd = o.fd ?? 1, col = groundDust(g, x, z);
   // the dust rolls out from under the footprint's edge as seen from here (its four corners on screen)
   let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, ok = true;
   for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
@@ -65,9 +66,10 @@ export function landFx(g: Game, x: number, y: number, z: number, o: LandOpts) {
   }
   if (ok) {
     const rx = Math.max(6, (x1 - x0) / 2), ry = Math.max(3, (y1 - y0) / 2);
-    placeDust((x0 + x1) / 2, (y0 + y1) / 2, w, { ground: o.ground ?? 'dirt', sound: false, scale: Math.max(0.7, Math.min(1.8, 0.6 + rx / 120)), foot: [rx * 0.92, ry * 0.92] });
+    placeDust((x0 + x1) / 2, (y0 + y1) / 2, w, { ground: o.ground === 'metal' ? 'metal' : dustRamp(col), sound: false, scale: Math.max(0.7, Math.min(1.8, 0.6 + rx / 120)), foot: [rx * 0.92, ry * 0.92] });
   }
-  g.fx.burst(x, y + 0.12, z, Math.round(5 + w * 9), 0xb39a76, { speed: 1.3 + w * 0.9, up: 0.7, size: 2.6 + w * 1.4, life: 0.75, grav: 2, spread: Math.max(fw, fd) * 0.5 });
+  // and soft puffs in the world, round the whole footprint (the far side's show over the top of a low machine)
+  g.fx.dust(x, y + 0.08, z, Math.round(8 + w * 12), col, { rx: fw / 2, rz: fd / 2, speed: 0.9 + w * 1.1, up: 0.35 + w * 0.3, size: 2.4 + w * 1.6, life: 0.8 + w * 0.5 });
   const v = g.audible(x, z);
   if (!o.quiet && v > 0.02) sfx(o.metal ? 'thunk-metal' : 'thunk', Math.max(0.6, Math.min(2, 0.7 + o.massT * 0.12)), Math.min(1, 0.45 + w * 0.6) * v);
   if (o.mark !== false && o.massT >= 0.3) for (let i = 0; i < 2; i++) groundMark('scuff', x + (Math.random() - 0.5) * fw * 0.6, z + (Math.random() - 0.5) * fd * 0.6, Math.max(fw, fd) * (0.75 + Math.random() * 0.2));

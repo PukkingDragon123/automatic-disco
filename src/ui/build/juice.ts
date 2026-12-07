@@ -40,6 +40,6 @@ export function play(name: string, rate = 1, vol = 0.6) {
 /** the build weight (0.25 a fence post .. 3 a smelter) on the kit's 0..1 scale */
 export const w01 = (w: number) => clamp01((w - 0.2) / 2.4);
 /** the dust ring at a screen point (the kit plays the thud with it) */
-export function placeDust(x: number, y: number, weight: number, o: { ground?: 'dirt' | 'sand' | 'stone' | 'snow' | 'ash' | 'moss' | 'metal' | 'clay'; sound?: boolean; scale?: number } = {}) {
+export function placeDust(x: number, y: number, weight: number, o: { ground?: 'dirt' | 'sand' | 'stone' | 'snow' | 'ash' | 'moss' | 'metal' | 'clay' | readonly number[]; sound?: boolean; scale?: number } = {}) {
   kitDust(x, y, w01(weight), { ground: o.ground ?? 'dirt', sound: o.sound, scale: o.scale });
 }

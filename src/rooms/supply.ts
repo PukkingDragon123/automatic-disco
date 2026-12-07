@@ -27,6 +27,7 @@ import { ripeFields, cutField } from './field';
 import { pileGeo } from '../world/resources3d/piles';
 import { meshesOf } from '../world/resources3d/mats';
 import { ITEMS } from '../factory/items';
+import { kickDust } from '../juice/dust';
 
 /** what one carrier lifts in one flight, by item (a winch load) */
 const CAP_DEFAULT = 8;
@@ -268,7 +269,7 @@ export class RoomSupply {
         l.obj?.removeFromParent();
         fl.crop[l.id] = (fl.crop[l.id] ?? 0) + l.n;
         this.litter = this.litter.filter((q) => q !== l);
-        this.g.fx.burst(l.x, l.y + 0.3, l.z, 5, 0xb89a6c, { speed: 1, up: 1.4, size: 2.4, life: 0.4, grav: 6 } as never);
+        kickDust(this.g, l.x, l.y + 0.05, l.z, 5, { rx: 0.2, speed: 0.7, up: 0.5, size: 2.2, life: 0.6 });
         if (!fl.cargo) { try { const c = meshesOf(pileGeo(l.id, Math.min(12, l.n), 4)); c.scale.setScalar(0.8); this.g.world.scene.add(c); fl.cargo = c; d.loadObj = c; } catch { /* no pile model */ } }
         this.next(fl);
       }
