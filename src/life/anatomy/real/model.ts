@@ -205,8 +205,15 @@ export function realModel(d: Design): RealModel | null {
     const w = restWorld[b];
     sockets[k as SocketName] = { bone: b, at: [w[0] + (A[o] * dx + A[o + 3] * dy + A[o + 6] * dz) * P.k, w[1] + (A[o + 1] * dx + A[o + 4] * dy + A[o + 7] * dz) * P.k, w[2] + (A[o + 2] * dx + A[o + 5] * dy + A[o + 8] * dz) * P.k] };
   }
+  // until the .glb arrives: one degenerate triangle carrying every attribute a skinned mesh reads (its bounds and
+  // culling skin the vertices), so an instance made early renders nothing and fails nothing
   const empty = new THREE.BufferGeometry();
   empty.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+  empty.setAttribute('normal', new THREE.BufferAttribute(new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0]), 3));
+  empty.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(6), 2));
+  empty.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(new Uint16Array(12), 4));
+  empty.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0]), 4));
+  empty.setIndex([0, 1, 2]);
   const placeholder = creatureTexture(new Uint8Array(4).fill(255), 1, 1);
   const m: RealModel = {
     rig, geo: empty, tex: placeholder, inverses, restWorld,
@@ -220,6 +227,9 @@ export function realModel(d: Design): RealModel | null {
     for (const inst of m.live ?? []) {
       inst.mesh.geometry = m.geo;
       inst.mesh.updateMorphTargets();
+      // the bounds were the placeholder's: let the renderer skin the real ones
+      (inst.mesh as unknown as { boundingSphere: THREE.Sphere | null; boundingBox: THREE.Box3 | null }).boundingSphere = null;
+      (inst.mesh as unknown as { boundingSphere: THREE.Sphere | null; boundingBox: THREE.Box3 | null }).boundingBox = null;
       const mat = inst.mesh.material as THREE.MeshLambertMaterial; mat.map = m.tex; mat.needsUpdate = true;
     }
     m.live = undefined;
