@@ -2004,6 +2004,37 @@
   "screens": {},
   "notes": "planter box; plant = where the game plants a local species"
  },
+ "prop_pot": {
+  "name": "prop_pot",
+  "file": "models/v9/prop_pot.glb",
+  "bytes": 26196,
+  "tris": 792,
+  "atlas": 128,
+  "density": 32,
+  "min": [
+   -0.3319,
+   -0.0117,
+   -0.3465
+  ],
+  "max": [
+   0.4802,
+   0.632,
+   0.4468
+  ],
+  "nodes": {
+   "plant": {
+    "at": [
+     0.0,
+     0.542,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "plant pot; plant = where the game plants a local species"
+ },
  "prop_shelf": {
   "name": "prop_shelf",
   "file": "models/v9/prop_shelf.glb",

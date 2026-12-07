@@ -1,7 +1,7 @@
 // ?test=models: the art-bio models (src/models/props9.ts, tools/blender/models/{bio_,pen_,prop_}*.py) furnishing
 // real rooms in the game (story off), each room finished on the spot and its cutaway pinned open.
-//   &scene=lab     (default) a Gene Lab: concrete floor, Sequencer, Splice Rig, Sampler, a shelf, a lamp, a planter box,
-//                  a vial crate and fodder sacks; all of it forced to work (the carousel turns, the carriage travels)
+//   &scene=lab     (default) a Gene Lab: concrete floor, Sequencer, Splice Rig, Sampler, a shelf, a lamp, a planter box
+//                  and a plant pot (local species), a vial crate and fodder sacks; all of it forced to work (the carousel turns, the carriage travels)
 //   &scene=barn    a Barn: a plank room with a window, a trough, two straw-bed stalls, a lamp, a shelf, a Shearing Post,
 //                  fodder sacks and the lead pole; a Dungbull and a Longstride live in it (the ranch's own beasts)
 //   &scene=clinic  a Clinic mid-install: the Implant Table, a lamp, a shelf, a sampler; a Fourhand booked for a neural
@@ -33,7 +33,7 @@ const SCENES: Record<string, { w: number; d: number; mat: 'plank' | 'brick'; flo
   lab: {
     w: 9, d: 7, mat: 'brick', floor: 'concrete',
     pieces: [{ k: 'sequencer', x: 1, z: 1 }, { k: 'splice_rig', x: 4, z: 1 }, { k: 'sampler', x: 7, z: 1 }, { k: 'shelf', x: 1, z: 4, r: 0 },
-      { k: 'lamp', x: 7, z: 4 }, { k: 'planterbox', x: 7, z: 5 }],
+      { k: 'lamp', x: 7, z: 4 }, { k: 'planterbox', x: 7, z: 5 }, { k: 'plant_pot', x: 8, z: 5 }],
     loose: [{ k: 'vial_crate', x: 4.0, z: 4.7, ry: 0.3 }, { k: 'fodder_sack', x: 5.2, z: 5.3, ry: -0.6 }, { k: 'crate', x: 3.6, z: 5.9, ry: 0.1 }],
   },
   barn: {
@@ -45,7 +45,7 @@ const SCENES: Record<string, { w: number; d: number; mat: 'plank' | 'brick'; flo
   },
   clinic: {
     w: 8, d: 7, mat: 'plank', floor: 'concrete',
-    pieces: [{ k: 'implant_table', x: 2, z: 2 }, { k: 'lamp', x: 6, z: 1 }, { k: 'shelf', x: 1, z: 5 }, { k: 'sampler', x: 6, z: 5 }],
+    pieces: [{ k: 'implant_table', x: 2, z: 2 }, { k: 'lamp', x: 6, z: 1 }, { k: 'plant_pot', x: 7, z: 1 }, { k: 'shelf', x: 1, z: 5 }, { k: 'sampler', x: 6, z: 5 }],
     loose: [{ k: 'vial_crate', x: 4.6, z: 5.6, ry: -0.4 }],
   },
 };

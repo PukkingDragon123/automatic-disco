@@ -14,6 +14,7 @@ import { mergeStatic } from '../gfx/mergeStatic';
 import { fieldHooks } from '../rooms/field';
 import { registerContent } from '../rooms/classify';
 import { buildPlantObject, floraSpeciesFor } from '../world/floraObject';
+import { registerPosters } from '../art/posters';
 
 export type BuildCat = 'extraction' | 'storage' | 'logistics' | 'processing' | 'power' | 'bio' | 'research' | 'defence' | 'habitat' | 'decor';
 export interface CatDef { k: BuildCat; name: string; short: string; key: string }
@@ -278,29 +279,45 @@ const toolDef = (x: Partial<FDef>): Partial<FDef> => ({ input: 'none', output: '
 // art-bio: the stand-in shapes (ghosts, scaffolds, until the .glb arrives) of the lamp and the shelf
 const LAMP_SHAPE = (m: MG) => {
   m.bbox([-0.18, 0.06, -0.18], [0.34, 0.12, 0.34], L.CONCRETE, { b: 0.02 });
-  m.bbox([-0.18, 1.2, -0.18], [0.12, 2.2, 0.12], L.WOOD, { b: 0.01 });
-  m.bbox([0.12, 2.16, -0.18], [0.66, 0.1, 0.08], L.WOOD, { b: 0.01 });
-  m.cyl([0.4, 1.78, -0.18], 0.09, 0.24, L.STEEL, { n: 8 });
+  m.box([-0.18, 0.24, -0.18], [0.16, 0.24, 0.16], L.GUN);
+  m.bbox([-0.18, 1.22, -0.18], [0.12, 2.2, 0.12], L.WOOD, { b: 0.01 });
+  m.cyl([-0.18, 2.35, -0.18], 0.09, 0.05, L.WOOD, { n: 4, r1: 0.04, rot: Math.PI / 4 });
+  m.bbox([0.12, 2.16, -0.18], [0.72, 0.1, 0.08], L.WOOD, { b: 0.01 });
+  m.rod([-0.12, 1.66, -0.2], [0.3, 2.11, -0.2], 0.02, L.GUN);
+  m.rod([0.4, 2.1, -0.18], [0.4, 1.9, -0.18], 0.006, L.INK);
+  m.cyl([0.4, 1.62, -0.18], 0.1, 0.07, L.STEEL, { n: 8 });
+  m.cyl([0.4, 1.76, -0.18], 0.075, 0.16, L.GLASS, { n: 8, glow: 1 });
+  m.cyl([0.4, 1.86, -0.18], 0.09, 0.05, L.STEEL, { n: 8, r1: 0.03 });
+};
+const POT_SHAPE = (m: MG) => {
+  m.cyl([0, 0.18, 0], 0.3, 0.04, L.WOOD, { n: 10 });
+  m.cyl([0, 0.42, 0], 0.17, 0.42, L.RUST, { n: 12, r1: 0.25 });
 };
 const SHELF_SHAPE = (m: MG) => {
   for (const x of [-0.9, 0.9]) for (const z of [-0.38, 0.18]) m.box([x, 0.95, z], [0.05, 1.9, 0.05], L.GUN);
   for (const y of [0.17, 0.83, 1.49]) m.bbox([0, y, -0.1], [1.86, 0.03, 0.6], L.WOOD, { b: 0.008 });
+  for (const [x, r] of [[-0.6, 0.2], [-0.2, 0.19]] as const) m.cyl([x, 0.45, -0.1], r, 0.52, L.CREAM, { n: 9, r1: r * 0.6 });
+  m.bbox([0.42, 0.37, -0.1], [0.62, 0.36, 0.46], L.WOOD, { b: 0.01 });
+  for (let i = 0; i < 4; i++) m.cyl([-0.78 + i * 0.15, 0.95, -0.05], 0.06, 0.18, L.GLASS, { n: 8 });
+  for (let i = 0; i < 5; i++) m.cyl([0.3 + i * 0.1, 0.96, -0.02], 0.04, 0.22, L.TEAL, { n: 6, r1: 0.02 });
+  for (let i = 0; i < 8; i++) m.box([-0.28 + i * 0.06, 1.63, -0.1], [0.05, 0.24 + (i % 3) * 0.03, 0.2], i % 2 ? L.RED : L.OLIVE);
 };
-/** the planter box's plant: a local small species (no trees) grown on the soil, about a metre tall */
-const planterHooks = {
+/** a planter's plant: a local small species (no trees) grown on its soil (y above the floor, about h metres tall) */
+const plantHooks = (y: number, h: number) => ({
   placed: (b: { id: number; x: number; y: number; z: number; r: number; dead: boolean }, f: { render: { group: THREE.Object3D } }) => {
     try {
       const small = floraSpeciesFor().filter((s) => !s.tree);
       if (!small.length || b.dead) return;
       const o = buildPlantObject(small[b.id % small.length], b.id * 7 + 3, 'light', { shadows: true });
-      const h = (o.userData.plant as { height?: number } | undefined)?.height ?? 1;
-      o.scale.setScalar(Math.min(1.4, 0.95 / Math.max(0.05, h)));
-      o.position.set(b.x, b.y + 0.48, b.z); o.rotation.y = b.id * 1.9;
+      const ph = (o.userData.plant as { height?: number } | undefined)?.height ?? 1;
+      o.scale.setScalar(Math.min(1.4, h / Math.max(0.05, ph)));
+      o.position.set(b.x, b.y + y, b.z); o.rotation.y = b.id * 1.9;
       f.render.group.add(o); (b as unknown as { __plant?: THREE.Object3D }).__plant = o;
     } catch (e) { console.warn('planter plant', e); }
   },
   removed: (b: unknown) => { const o = (b as { __plant?: THREE.Object3D }).__plant; o?.removeFromParent(); },
-};
+});
+const planterHooks = plantHooks(0.48, 0.95);
 
 let done = false;
 /** add the colony buildings (once, before the catalogue is shown) */
@@ -325,6 +342,7 @@ export function registerColonyBuildings() {
   // sows local species; decor for the room score
   B('planterbox', 'Planter Box', 'decor', 1, 1, 0.9, { carbon: 3, soil: 4 }, 0, 'A box of the region\'s own hardy plants.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 2, hooks: { model: MODELS.planterbox, ...planterHooks } });
   registerContent('planterbox', ['decor']);
+  B('plant_pot', 'Plant Pot', 'decor', 1, 1, 1.0, { soil: 2, clay: 1 }, 0, 'A terracotta pot on a stand with one of the region\'s plants in it. Decor for a room.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 1, hooks: { model: POT_SHAPE, ...plantHooks(0.55, 0.7) } });
   // art-bio: the room lamp and the shelf (src/models/props9.ts; drawn by their .glb, factory/glbMachines.ts): a Barn, a
   // Clinic and a Research Room need a lamp (rooms/classify.ts tags 'lamp'), a store or lab takes shelves ('shelf')
   B('lamp', 'Lamp', 'habitat', 1, 1, 2.4, { plank: 2, iron_rod: 1 }, 0, 'A hurricane lantern on a bracket post. It lights the room it stands in: a Barn, a Clinic and a Research Room need one.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 2, hooks: { model: LAMP_SHAPE } });
@@ -334,4 +352,6 @@ export function registerColonyBuildings() {
   if (FDEFS.barracks) FDEFS.barracks.hidden = true;
   B('signpost', 'Signpost', 'decor', 1, 1, 2.0, { ore: 1, carbon: 1 }, 0, 'A stencilled direction board.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 1 });
   B('bench', 'Bench', 'decor', 2, 1, 0.9, { carbon: 4 }, 0, 'Somewhere for the crew to sit at shift change.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 2 });
+  // the colony posters (src/art/posters.ts): one Poster Board per title, paper and ink
+  registerPosters();
 }

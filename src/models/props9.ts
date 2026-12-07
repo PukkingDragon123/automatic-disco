@@ -15,7 +15,7 @@
 // in front, +z); straw_bed bed (on the straw: the beast lies lengthwise along z, head toward +z), head; cage_trap
 // bait, in, and the node 'door' (the raised drop door: lower it by ~1.1 m to shut the trap); shearing_post work
 // (the beast's spot on the stand, along x), head (its neck in the bail, +x end), out (the wool sack); planterbox plant
-// (on the soil: catalog plants a local species there); lead_pole grip (the hand, the origin; the pole runs along +z)
+// (on the soil: catalog plants a local species there), plant_pot plant (likewise); lead_pole grip (the hand, the origin; the pole runs along +z)
 // and noose (the neck loop); fodder_sack grab (the neck of the sack).
 import type * as THREE from 'three';
 import { glbInfo, loadGlb, placeGlb, preloadGlb, type GlbPlace } from './glb';
@@ -38,6 +38,7 @@ export const PROPS9: Record<string, string> = {
   lamp: 'prop_lamp',
   shelf: 'prop_shelf',
   planterbox: 'prop_planter',
+  plant_pot: 'prop_pot',
   crate: 'prop_crate',
   // loose props
   lead_pole: 'pen_lead_pole',
@@ -47,7 +48,7 @@ export const PROPS9: Record<string, string> = {
 
 /** the building kinds among them (drawn by the factory renderer: src/factory/glbMachines.ts GLB_MACHINES) */
 export const PROP_BUILDINGS = ['sampler', 'sequencer', 'splice_rig', 'implant_table', 'nest', 'research_desk', 'trough', 'straw_bed', 'cage_trap',
-  'shearing_post', 'lamp', 'shelf', 'planterbox', 'crate'] as const;
+  'shearing_post', 'lamp', 'shelf', 'planterbox', 'plant_pot', 'crate'] as const;
 
 export const propGlb = (id: string): string | null => PROPS9[id] ?? (Object.values(PROPS9).includes(id) ? id : null);
 
