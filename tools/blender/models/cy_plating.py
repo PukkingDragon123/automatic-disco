@@ -16,19 +16,60 @@ import _cyber as K
 MODELS = ['cy_plating']
 
 
-def lame(p, m, x0, x1, z0, z1, y, t=0.012, zone='cy_paint', roll=True, seed=1, rivets=True, rib=False):
-    """one lame: a chamfered plate x0..x1 (x0 its upper edge) lying y off the hide, a rolled lower edge, rivets along
-    the top, a pressed rib on the outer ones, rust bleeding from the rivets"""
+def bplate(p, outline, t, y=0.0, bev=0.006, zone='cy_paint', side='cy_frame', at=(0, 0, 0), rings=2, step=0.06):
+    """a thick plate on the skin plane from a convex (x, z) outline: a side wall up to y + t - bev, a chamfer inset bev
+    to the top at y + t (the texture wears it to bare steel), the top in concentric rings so it bends onto the hide"""
+    o = K.densify(outline, step)
+    n = len(o)
+    cx = sum(q[0] for q in o) / n
+    cz = sum(q[1] for q in o) / n
+
+    def ins(d, f=1.0):
+        out = []
+        for x, z in o:
+            dx, dz = x - cx, z - cz
+            L = math.hypot(dx, dz) or 1
+            k = max(0.0, (L - d) / L) * f
+            out.append((cx + dx * k, cz + dz * k))
+        return out
+    V3 = [(at[0] + x, at[1] + y, at[2] + z) for x, z in o]
+    V3 += [(at[0] + x, at[1] + y + t - bev, at[2] + z) for x, z in o]
+    for r in range(rings):
+        V3 += [(at[0] + x, at[1] + y + t, at[2] + z) for x, z in ins(bev, 1 - r / rings)]
+    c = len(V3)
+    V3.append((at[0] + cx, at[1] + y + t, at[2] + cz))
+    F, Z = [], []
+    for i in range(n):
+        j = (i + 1) % n
+        F.append((i, j, n + j, n + i))
+        Z.append(side)
+        F.append((n + i, n + j, 2 * n + j, 2 * n + i))
+        Z.append(zone)
+        for r in range(rings - 1):
+            a0, b0 = (2 + r) * n, (3 + r) * n
+            F.append((a0 + i, a0 + j, b0 + j, b0 + i))
+            Z.append(zone)
+        last = (1 + rings) * n
+        F.append((last + i, last + j, c))
+        Z.append(zone)
+    return p.mesh(V3, F, zone, zones=Z)
+
+
+def lame(p, m, x0, x1, z0, z1, y, t=0.02, zone='cy_paint', roll=True, seed=1, rivets=True, rib=False):
+    """one lame: a thick plate x0..x1 (x0 its upper edge) with chamfered edges lying y off the hide, a rolled lower
+    edge, hex bolts along the top, a pressed rib on the outer ones, rust bleeding from the bolts"""
     w, d = x1 - x0, z1 - z0
     cx, cz = (x0 + x1) / 2, (z0 + z1) / 2
-    o = K.rrect(w, d, 0.16, 1)
-    K.plate(p, o, t, y=y, at=(cx, 0, cz), zone=zone, side='cy_frame', rings=1, step=0.1)
+    bplate(p, K.rrect(w, d, 0.16, 2), t, y=y, at=(cx, 0, cz), zone=zone, side='cy_frame', bev=0.007)
     if roll:
-        p.tube([(x1 - 0.004, y + t * 0.6, z0 + 0.03), (x1 - 0.004, y + t * 0.6, z1 - 0.03)], 0.009, 'cy_frame', sides=5)
+        p.tube([(x1 - 0.006, y + t * 0.55, z0 + 0.03), (x1 - 0.006, y + t * 0.55, z1 - 0.03)], 0.013, 'cy_frame', sides=6)
     if rib:
-        p.box((0.026, 0.008, d * 0.8), (cx + w * 0.08, y + t + 0.004, cz), zone=zone, open=('ny',))
+        p.box((0.03, 0.01, d * 0.78), (cx + w * 0.08, y + t + 0.005, cz), zone=zone, bevel=0.003)
     if rivets:
-        m.rivet_line((x0 + 0.022, y + t + 0.001, z0 + 0.04), (x0 + 0.022, y + t + 0.001, z1 - 0.04), step=0.075, **K.BOLT)
+        n = max(2, int(round((d - 0.08) / 0.11)))
+        for i in range(n + 1):
+            p.bolt((x0 + 0.026, y + t, z0 + 0.04 + (d - 0.08) * i / n), (0, 1, 0), 0.03, 'cy_steel')
+        m.rivet_line((x1 - 0.03, y + t + 0.001, z0 + 0.05), (x1 - 0.03, y + t + 0.001, z1 - 0.05), step=0.05, **K.BOLT)
         K.streaks(m, [(x0 + 0.03, y + t, z0 + d * f) for f in (0.2, 0.55, 0.8)], down=(1, 0, 0), length=w * 0.7, seed=seed)
 
 
@@ -60,35 +101,40 @@ def build():
     p = m.part('w_shoulder', pivot=(X, 0, 0))
     hanger(p, m, X - 0.22, -0.2, 0.2, 0.03, seed=1)
     for i, (a, b) in enumerate(((-0.16, 0.02), (-0.04, 0.13), (0.07, 0.24))):
-        lame(p, m, X + a, X + b, -0.24 + i * 0.02, 0.24 - i * 0.02, 0.05 - i * 0.012, seed=i, rib=i == 0)
-    m.decal('stencil', (X - 0.07, 0.066, -0.1), normal=(0, 1, 0), up=(-1, 0, 0), size=(0.2, 0.13), text='G7', fg=0xe3e1d7, worn=0.45, zones=['cy_paint'])
+        lame(p, m, X + a, X + b, -0.24 + i * 0.02, 0.24 - i * 0.02, 0.07 - i * 0.022, seed=i, rib=i == 0)
+    m.decal('stencil', (X - 0.07, 0.09, -0.1), normal=(0, 1, 0), up=(-1, 0, 0), size=(0.2, 0.13), text='G7', fg=0xe3e1d7, worn=0.45, zones=['cy_paint'])
     # flank
     X = 2.2
     p = m.part('w_flank', pivot=(X, 0, 0))
     hanger(p, m, X - 0.24, -0.28, 0.28, 0.03, seed=4, bolts=4)
     for i, (a, b) in enumerate(((-0.18, 0.0), (-0.05, 0.13), (0.08, 0.26))):
-        lame(p, m, X + a, X + b, -0.3 + i * 0.03, 0.3 - i * 0.03, 0.05 - i * 0.012, seed=i + 3, rib=i == 0)
-    m.decal('stencil', (X - 0.09, 0.066, -0.12), normal=(0, 1, 0), up=(-1, 0, 0), size=(0.2, 0.13), text='07', fg=0x1e232c, worn=0.35, zones=['cy_paint'])
-    m.decal('hazard', (X + 0.205, 0.04, 0.0), normal=(0, 1, 0), up=(-1, 0, 0), size=(0.05, 0.4), zones=['cy_paint'])
+        lame(p, m, X + a, X + b, -0.3 + i * 0.03, 0.3 - i * 0.03, 0.07 - i * 0.022, seed=i + 3, rib=i == 0)
+    m.decal('stencil', (X - 0.09, 0.09, -0.12), normal=(0, 1, 0), up=(-1, 0, 0), size=(0.2, 0.13), text='07', fg=0x1e232c, worn=0.35, zones=['cy_paint'])
+    m.decal('hazard', (X + 0.205, 0.046, 0.0), normal=(0, 1, 0), up=(-1, 0, 0), size=(0.05, 0.4), zones=['cy_paint'])
     # haunch
     X = 3.4
     p = m.part('w_haunch', pivot=(X, 0, 0))
     hanger(p, m, X - 0.2, -0.18, 0.18, 0.03, seed=7)
     for i, (a, b) in enumerate(((-0.14, 0.04), (-0.01, 0.17))):
-        lame(p, m, X + a, X + b, -0.21 + i * 0.02, 0.21 - i * 0.02, 0.046 - i * 0.012, seed=i + 6, rib=i == 0)
-    # the spine guard: scales overlapping front over back, a keel, bolts through puckered holes into the spine
+        lame(p, m, X + a, X + b, -0.21 + i * 0.02, 0.21 - i * 0.02, 0.066 - i * 0.022, seed=i + 6, rib=i == 0)
+    # the spine guard: thick scales overlapping front over back, each with its own keel, hinged to the next by a link,
+    # bolted through puckered holes into the spine; the bolt lines' scars run under them
     X = 0.0
     p = m.body
     for i in range(5):
         z = 0.36 - i * 0.18
-        y = 0.03 + (4 - i) * 0.004
-        K.plate(p, K.rrect(0.2, 0.22, 0.3, 1), 0.012, y=y, at=(X, 0, z), zone='cy_paint', side='cy_frame', rings=1, step=0.1)
-        p.box((0.018, 0.03, 0.17), (X, y + 0.027, z), zone='cy_frame', open=('ny',))
-        p.bolt((X - 0.06, y + 0.012, z + 0.05), (0, 1, 0), 0.022, 'cy_steel')
-        p.bolt((X + 0.06, y + 0.012, z + 0.05), (0, 1, 0), 0.022, 'cy_steel')
-    p.box((0.05, 0.026, 0.9), (X, 0.013, 0.0), zone='cy_frame', open=('ny',))
-    K.scar_line(p, [(X - 0.05, 0.0, -0.5), (X - 0.045, 0.0, 0.0), (X - 0.05, 0.0, 0.5)], w=0.03, seed=3)
-    K.scar_line(p, [(X + 0.05, 0.0, -0.5), (X + 0.052, 0.0, 0.0), (X + 0.05, 0.0, 0.5)], w=0.03, seed=5)
+        y = 0.018 + (4 - i) * 0.006
+        bplate(p, K.rrect(0.2, 0.22, 0.3, 2), 0.02, y=y, at=(X, 0, z), zone='cy_paint', side='cy_frame', bev=0.007, step=0.05)
+        p.box((0.02, 0.026, 0.16), (X, y + 0.033, z - 0.005), zone='cy_frame', bevel=0.004)
+        for sg in (-1, 1):
+            p.bolt((X + sg * 0.062, y + 0.02, z + 0.05), (0, 1, 0), 0.03, 'cy_steel', washer=True)
+            p.bolt((X + sg * 0.07, y + 0.02, z - 0.06), (0, 1, 0), 0.024, 'cy_steel')
+        if i < 4:
+            p.box((0.05, 0.012, 0.07), (X, y + 0.004, z - 0.1), zone='cy_frame', bevel=0.003)
+        K.streaks(m, [(X + 0.062, y + 0.02, z + 0.05), (X - 0.062, y + 0.02, z + 0.05)], down=(0, 0, -1), length=0.1, seed=11 + i)
+    zs = [-0.5 + 0.05 * k for k in range(21)]
+    K.scar_line(p, [(X - 0.05 + 0.004 * math.sin(z * 9), 0.0, z) for z in zs], w=0.03, seed=3)
+    K.scar_line(p, [(X + 0.05 + 0.004 * math.sin(z * 7 + 1), 0.0, z) for z in zs], w=0.03, seed=5)
     for i in range(4):
         z = -0.39 + i * 0.26
         for sg in (-1, 1):

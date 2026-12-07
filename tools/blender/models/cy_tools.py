@@ -92,24 +92,27 @@ def welder(p, m, x0):
 
 
 def gripper(p, m, x0):
+    """a heavy three-finger grab, sized like a great ape's hand: a slab palm on the wrist bearing, two fingers and an
+    opposed thumb of boxed phalanges curled in (knuckles out: a walking arm knuckles on them), pin joints, a hose to
+    the palm cylinder"""
     wrist(p, x0)
-    p.cyl(0.06, 0.09, (x0, 0.1, 0.0), zone='cy_paint', sides=10)
-    p.box((0.13, 0.04, 0.1), (x0, 0.16, 0.0), zone='cy_frame', bevel=0.008)
-    # two fingers and an opposed thumb, each three phalanges curled in: knuckles out
+    p.cyl(0.078, 0.09, (x0, 0.1, 0.0), zone='cy_paint', sides=12)
+    p.box((0.18, 0.055, 0.14), (x0, 0.165, 0.0), zone='cy_frame', bevel=0.01)
+    p.cyl(0.03, 0.12, (x0 + 0.07, 0.11, -0.04), (0, 0, 0), 'cy_steel', sides=8)
     def finger(x, sg):
-        a0 = (x, 0.18, sg * 0.035)
-        a1 = (x, 0.27, sg * 0.05)
-        a2 = (x, 0.33, sg * 0.02)
-        a3 = (x, 0.34, -sg * 0.025)
-        for (a, b, r, z) in ((a0, a1, 0.022, 'cy_paint'), (a1, a2, 0.019, 'cy_frame'), (a2, a3, 0.016, 'cy_steel')):
+        a0 = (x, 0.185, sg * 0.05)
+        a1 = (x, 0.28, sg * 0.068)
+        a2 = (x, 0.34, sg * 0.03)
+        a3 = (x, 0.35, -sg * 0.03)
+        for (a, b, r, z) in ((a0, a1, 0.03, 'cy_paint'), (a1, a2, 0.026, 'cy_frame'), (a2, a3, 0.022, 'cy_steel')):
             p.square_tube(a, b, s=r * 1.6, zone=z, up=(1, 0, 0))
         for q in (a1, a2):
-            p.cyl(0.02, 0.048, q, (0, 0, PI / 2), 'cy_steel', sides=6)
-    finger(x0 - 0.035, 1)
-    finger(x0 + 0.035, 1)
+            p.cyl(0.026, 0.062, q, (0, 0, PI / 2), 'cy_steel', sides=6)
+    finger(x0 - 0.05, 1)
+    finger(x0 + 0.05, 1)
     finger(x0, -1)
-    p.led((x0 + 0.06, 0.12, 0.04), 0.012, 'green', (0.7, 0, 0.7))
-    m.decal('stencil', (x0 + 0.0, 0.1, 0.0601), normal=(0, 0, 1), up=(0, 1, 0), size=(0.2, 0.09), text='GR3', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
+    p.led((x0 + 0.08, 0.12, 0.05), 0.012, 'green', (0.7, 0, 0.7))
+    m.decal('stencil', (x0 + 0.0, 0.1, 0.0781), normal=(0, 0, 1), up=(0, 1, 0), size=(0.2, 0.09), text='GR3', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
 
 
 def build(name, head):

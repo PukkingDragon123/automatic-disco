@@ -770,7 +770,7 @@
  "cy_cargo": {
   "name": "cy_cargo",
   "file": "models/v9/cy_cargo.glb",
-  "bytes": 66188,
+  "bytes": 66152,
   "tris": 1862,
   "atlas": 256,
   "density": 40,
@@ -819,7 +819,7 @@
  "cy_collar": {
   "name": "cy_collar",
   "file": "models/v9/cy_collar.glb",
-  "bytes": 63048,
+  "bytes": 62980,
   "tris": 1624,
   "atlas": 256,
   "density": 64,
@@ -877,7 +877,7 @@
  "cy_digclaw": {
   "name": "cy_digclaw",
   "file": "models/v9/cy_digclaw.glb",
-  "bytes": 24380,
+  "bytes": 24336,
   "tris": 510,
   "atlas": 128,
   "density": 56,
@@ -917,7 +917,7 @@
  "cy_drill": {
   "name": "cy_drill",
   "file": "models/v9/cy_drill.glb",
-  "bytes": 70920,
+  "bytes": 70840,
   "tris": 1672,
   "atlas": 128,
   "density": 56,
@@ -1020,8 +1020,8 @@
  "cy_gripper": {
   "name": "cy_gripper",
   "file": "models/v9/cy_gripper.glb",
-  "bytes": 78196,
-  "tris": 1874,
+  "bytes": 79816,
+  "tris": 1924,
   "atlas": 128,
   "density": 56,
   "min": [
@@ -1030,7 +1030,7 @@
    -0.2118
   ],
   "max": [
-   3.8688,
+   3.8977,
    0.5092,
    0.2118
   ],
@@ -1123,7 +1123,7 @@
  "cy_hopper": {
   "name": "cy_hopper",
   "file": "models/v9/cy_hopper.glb",
-  "bytes": 61008,
+  "bytes": 60892,
   "tris": 1723,
   "atlas": 256,
   "density": 40,
@@ -1172,7 +1172,7 @@
  "cy_hydfore": {
   "name": "cy_hydfore",
   "file": "models/v9/cy_hydfore.glb",
-  "bytes": 37160,
+  "bytes": 37048,
   "tris": 768,
   "atlas": 128,
   "density": 56,
@@ -1239,7 +1239,7 @@
  "cy_hydhind": {
   "name": "cy_hydhind",
   "file": "models/v9/cy_hydhind.glb",
-  "bytes": 37864,
+  "bytes": 37784,
   "tris": 782,
   "atlas": 128,
   "density": 56,
@@ -1306,18 +1306,18 @@
  "cy_plating": {
   "name": "cy_plating",
   "file": "models/v9/cy_plating.glb",
-  "bytes": 64340,
-  "tris": 1691,
-  "atlas": 128,
+  "bytes": 139736,
+  "tris": 4321,
+  "atlas": 256,
   "density": 48,
   "min": [
    -0.1657,
    -0.001,
-   -0.5001
+   -0.5003
   ],
   "max": [
-   3.5733,
-   0.088,
+   3.5753,
+   0.1014,
    0.5002
   ],
   "nodes": {
@@ -1355,7 +1355,7 @@
  "cy_power": {
   "name": "cy_power",
   "file": "models/v9/cy_power.glb",
-  "bytes": 37488,
+  "bytes": 37468,
   "tris": 988,
   "atlas": 128,
   "density": 64,
@@ -1404,7 +1404,7 @@
  "cy_saw": {
   "name": "cy_saw",
   "file": "models/v9/cy_saw.glb",
-  "bytes": 70088,
+  "bytes": 69996,
   "tris": 1688,
   "atlas": 128,
   "density": 56,
@@ -1507,7 +1507,7 @@
  "cy_sensor": {
   "name": "cy_sensor",
   "file": "models/v9/cy_sensor.glb",
-  "bytes": 30636,
+  "bytes": 30600,
   "tris": 732,
   "atlas": 128,
   "density": 80,
@@ -1547,7 +1547,7 @@
  "cy_spine": {
   "name": "cy_spine",
   "file": "models/v9/cy_spine.glb",
-  "bytes": 44004,
+  "bytes": 44032,
   "tris": 1078,
   "atlas": 128,
   "density": 64,
@@ -1623,7 +1623,7 @@
  "cy_stump": {
   "name": "cy_stump",
   "file": "models/v9/cy_stump.glb",
-  "bytes": 32088,
+  "bytes": 32100,
   "tris": 800,
   "atlas": 256,
   "density": 56,
@@ -1654,7 +1654,7 @@
  "cy_visor": {
   "name": "cy_visor",
   "file": "models/v9/cy_visor.glb",
-  "bytes": 49132,
+  "bytes": 49100,
   "tris": 1236,
   "atlas": 128,
   "density": 96,
@@ -1712,7 +1712,7 @@
  "cy_welder": {
   "name": "cy_welder",
   "file": "models/v9/cy_welder.glb",
-  "bytes": 73320,
+  "bytes": 73248,
   "tris": 1762,
   "atlas": 128,
   "density": 56,

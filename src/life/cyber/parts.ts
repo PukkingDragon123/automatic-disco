@@ -29,7 +29,10 @@ import { creatureTexture } from '../anatomy/real/paint';
 export type V3 = [number, number, number];
 type Wt = { j: number[]; w: number[] };
 type Pt = { p: V3; w: Wt };
-type Map3 = (q: V3, n: V3) => { p: V3; n: V3; s: Wt };
+/** a node's map: each model vertex (and normal) to the creature; a wrap's also gives the vertex's base point on the
+ *  tube, the tube's normal there and its place across the part (model metres), which `hug` lays on the real hide */
+type MapR = { p: V3; n: V3; s: Wt; b?: V3; bn?: V3; m?: [number, number]; ra?: number; y?: number };
+type Map3 = ((q: V3, n: V3) => MapR) & { hug?: { reach: number; rho: number; pct?: number; smooth?: boolean } };
 
 // the Blender kit's constants (_cyber.py, cy_head.py, cy_legs.py, cy_back.py)
 const GIRTH_R = 0.5, STRETCH_L = 0.5, EYE_X = 0.16, FOOT_Y = 0.12, RACK_X = 0.3, RACK_Z = 0.34, TOOL_REACH = 0.37;
@@ -261,7 +264,8 @@ export class Tube {
   }
   /** the hide at (s, a): the point, its outward normal, the surface's across (+a) and along (+s) directions, the skin */
   at(s: number, a: number): Surf {
-    const hs = this.ds * 0.5, ha = Math.PI / this.na, p = this.pos(s, a);
+    // the normal over a cell either way (a shingled hide's steps between single cells do not tip it)
+    const hs = this.ds, ha = TAU / this.na, p = this.pos(s, a);
     const ts = sub(this.pos(s + hs, a), this.pos(s - hs, a)), ta = sub(this.pos(s, a + ha), this.pos(s, a - ha));
     const F = this.frame(s);
     let n = nrm(crs(ts, ta), nrm(perp(sub(p, F.o), F.T)));
@@ -292,16 +296,151 @@ export class Tube {
   meanR(s: number) { let r = 0; for (let k = 0; k < this.na; k++) r += this.r(s, (k / this.na) * TAU); return r / this.na; }
 }
 
+// ------------------------------------------------------------------------------------------------ the real hide
+/** the creature's own surface (its shown triangles, in a grid of cells): what the tubes only approximate (their cells
+ *  hold the outermost vertex, so a dome's crown, a shell's scutes or the dip between two humps is smoothed over). A
+ *  wrap's base points, a mount's footprint and a cable's run are measured against it, so nothing sinks into the hide
+ *  or floats over it */
+class Hide {
+  private readonly G = new Map<number, number[]>(); private readonly stamp: Uint32Array; private gen = 0;
+  /** the last hit's surface normal (facing back along the ray) */
+  hn: V3 = [0, 1, 0];
+  constructor(private readonly P: Float32Array, private readonly I: ArrayLike<number>, skip: (v: number) => boolean, readonly c: number) {
+    const nt = I.length / 3;
+    this.stamp = new Uint32Array(nt);
+    for (let t = 0; t < nt; t++) {
+      const a = I[t * 3], b = I[t * 3 + 1], e = I[t * 3 + 2];
+      if (skip(a) || skip(b) || skip(e)) continue;
+      const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+      for (const v of [a, b, e]) for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], P[v * 3 + k]); hi[k] = Math.max(hi[k], P[v * 3 + k]); }
+      for (let i = Math.floor(lo[0] / c); i <= Math.floor(hi[0] / c); i++) for (let j = Math.floor(lo[1] / c); j <= Math.floor(hi[1] / c); j++) for (let k = Math.floor(lo[2] / c); k <= Math.floor(hi[2] / c); k++) {
+        const key = this.key(i, j, k), l = this.G.get(key);
+        if (l) l.push(t); else this.G.set(key, [t]);
+      }
+    }
+  }
+  private key(i: number, j: number, k: number) { return ((i + 1024) * 2048 + (j + 1024)) * 2048 + (k + 1024); }
+  /** the nearest hit along o + d t (d a unit vector), 0 < t <= tmax; Infinity when none */
+  ray(o: V3, d: V3, tmax: number): number {
+    const P = this.P, I = this.I, c = this.c;
+    if (++this.gen >= 0xffffffff) { this.stamp.fill(0); this.gen = 1; }
+    let best = Infinity, last = NaN;
+    for (let s = 0; s <= tmax + c; s += c * 0.5) {
+      const key = this.key(Math.floor((o[0] + d[0] * s) / c), Math.floor((o[1] + d[1] * s) / c), Math.floor((o[2] + d[2] * s) / c));
+      if (key !== last) {
+        last = key;
+        for (const t of this.G.get(key) ?? []) {
+          if (this.stamp[t] === this.gen) continue;
+          this.stamp[t] = this.gen;
+          const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, e = I[t * 3 + 2] * 3;
+          const e1x = P[b] - P[a], e1y = P[b + 1] - P[a + 1], e1z = P[b + 2] - P[a + 2], e2x = P[e] - P[a], e2y = P[e + 1] - P[a + 1], e2z = P[e + 2] - P[a + 2];
+          const hx = d[1] * e2z - d[2] * e2y, hy = d[2] * e2x - d[0] * e2z, hz = d[0] * e2y - d[1] * e2x, det = e1x * hx + e1y * hy + e1z * hz;
+          if (Math.abs(det) < 1e-14) continue;
+          const f = 1 / det, sx = o[0] - P[a], sy = o[1] - P[a + 1], sz = o[2] - P[a + 2], u = f * (sx * hx + sy * hy + sz * hz);
+          if (u < 0 || u > 1) continue;
+          const qx = sy * e1z - sz * e1y, qy = sz * e1x - sx * e1z, qz = sx * e1y - sy * e1x, v = f * (d[0] * qx + d[1] * qy + d[2] * qz);
+          if (v < 0 || u + v > 1) continue;
+          const tt = f * (e2x * qx + e2y * qy + e2z * qz);
+          if (tt > 1e-6 && tt <= tmax && tt < best) {
+            best = tt;
+            const nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x, sg = nx * d[0] + ny * d[1] + nz * d[2] > 0 ? -1 : 1;
+            this.hn = nrm([nx * sg, ny * sg, nz * sg]);
+          }
+        }
+      }
+      if (best < s - c) break;
+    }
+    return best;
+  }
+  /** the hide's height over p along n (the real surface is at p + n h): the first surface met coming in from p + n
+   *  reach; NaN when none lies within reach either way */
+  rise(p: V3, n: V3, reach: number): number {
+    const t = this.ray(mad(p, n, reach), scl(n, -1), 2 * reach);
+    return Number.isFinite(t) ? reach - t : NaN;
+  }
+}
+/** least squares: the coefficients c minimising |A c - y| (null when singular) */
+function lsq(A: number[][], y: number[]): number[] | null {
+  const n = A[0]?.length ?? 0, M = Array.from({ length: n }, () => new Array(n + 1).fill(0));
+  A.forEach((r, k) => { for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) M[i][j] += r[i] * r[j]; M[i][n] += r[i] * y[k]; } });
+  for (let i = 0; i < n; i++) M[i][i] += 1e-9;
+  for (let i = 0; i < n; i++) {
+    let p = i; for (let r = i + 1; r < n; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r;
+    if (Math.abs(M[p][i]) < 1e-12) return null;
+    [M[i], M[p]] = [M[p], M[i]];
+    for (let r = 0; r < n; r++) if (r !== i) { const f = M[r][i] / M[i][i]; for (let c = i; c <= n; c++) M[r][c] -= f * M[i][c]; }
+  }
+  return M.map((r, i) => r[n] / r[i]);
+}
+/** the hide of the fit in progress (fitParts sets it; the node maps read it) */
+let HIDE: Hide | null = null;
+
+/** a wrapped node's base points laid on the real hide: each point's height of the hide over the tube (along the
+ *  tube's normal there), lifted to the upper envelope of its neighbours within rho (model metres across the part), so
+ *  a rigid plate rides over the crowns of a shell's scutes, bridging their seams, and never dips under them */
+function hug(R: MapR[], reach: number, rho: number, pct = 1, smooth = false) {
+  const H = HIDE; if (!H) return;
+  const key = new Map<string, number>(), U: { b: V3; n: V3; m: [number, number]; d: number; ra: number; skin: boolean }[] = [], of = new Int32Array(R.length).fill(-1);
+  R.forEach((r, v) => {
+    if (!r.b || !r.bn || !r.m) return;
+    // with `smooth`, what lies on the skin itself (scars, staples: model y under 14 mm) hugs it point by point
+    const skin = smooth && (r.y ?? 1) < 0.014, kk = `${Math.round(r.m[0] * 2000)},${Math.round(r.m[1] * 2000)},${skin ? 1 : 0}`;
+    let u = key.get(kk);
+    if (u === undefined) { u = U.length; key.set(kk, u); U.push({ b: r.b, n: r.bn, m: r.m, d: H.rise(r.b, r.bn, reach), ra: r.ra ?? 0, skin }); }
+    of[v] = u;
+  });
+  if (!U.length) return;
+  const cell = Math.max(rho, 1e-4), G = new Map<string, number[]>(), ck = (x: number, z: number) => `${Math.floor(x / cell)},${Math.floor(z / cell)}`;
+  U.forEach((u, i) => { const k = ck(u.m[0], u.m[1]), l = G.get(k); if (l) l.push(i); else G.set(k, [i]); });
+  const near = (i: number, f: (j: number) => void) => {
+    const m = U[i].m, cx = Math.floor(m[0] / cell), cz = Math.floor(m[1] / cell);
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of G.get(`${cx + a},${cz + b}`) ?? []) if ((U[j].m[0] - m[0]) ** 2 + (U[j].m[1] - m[1]) ** 2 <= rho * rho) f(j);
+  };
+  // the envelope: the highest within rho (or, with pct < 1, that quantile: a long ridge rides the crowns but lets a
+  // lone spike of the hide poke through rather than lift it into the air)
+  const M = U.map((_, i) => {
+    const a: number[] = []; near(i, (j) => { if (Number.isFinite(U[j].d)) a.push(U[j].d); });
+    if (!a.length) return -Infinity;
+    if (pct >= 1) return Math.max(...a);
+    a.sort((x, y) => x - y); return a[Math.min(a.length - 1, Math.floor(a.length * pct))];
+  });
+  let D = U.map((_, i) => { let s = 0, n = 0; near(i, (j) => { if (Number.isFinite(M[j])) { s += M[j]; n++; } }); return n ? clamp(s / n, -reach, reach) : 0; });
+  // `smooth`: a long rigid ridge rests on the highest crowns along a smooth arc (a quadratic along the part, a slope
+  // across), bridging the seams between a shell's scutes rather than climbing every step
+  if (smooth) {
+    // fitted to the hide's own height off the axis (the tube's cells step with the scutes too)
+    const rows: number[][] = [], ys: number[] = [];
+    U.forEach((u) => { if (Number.isFinite(u.d)) { rows.push([1, u.m[1], u.m[1] * u.m[1], Math.abs(u.m[0])]); ys.push(u.ra + u.d); } });
+    const c = rows.length > 8 ? lsq(rows, ys) : null;
+    if (c) {
+      const fit = (u: { m: [number, number] }) => c[0] + c[1] * u.m[1] + c[2] * u.m[1] * u.m[1] + c[3] * Math.abs(u.m[0]);
+      const res = rows.map((r, i) => ys[i] - (c[0] + c[1] * r[1] + c[2] * r[2] + c[3] * r[3])).sort((a, b) => a - b);
+      const lift = Math.max(0, res[Math.min(res.length - 1, Math.floor(res.length * 0.97))]);
+      D = U.map((u, i) => (u.skin ? D[i] : clamp(fit(u) + lift - u.ra, -reach * 1.5, reach * 1.5)));
+    }
+  }
+  R.forEach((r, v) => { if (of[v] >= 0) r.p = mad(r.p, U[of[v]].n, D[of[v]]); });
+}
+
 // ------------------------------------------------------------------------------------------------ node maps
 /** WRAP (or GIRTH) on a tube: the model's origin (or the node's pivot `pv`) at (s0, a0); x across (an angle times
  *  GIRTH_R round a girth), z along, y out of the hide; `kx` scales x apart from the rest; `mir` mirrors x */
-function wrap(t: Tube, s0: number, a0: number, k: number, o: { kx?: number; kz?: number; mir?: boolean; girth?: boolean; lift?: number; pv?: V3 } = {}): Map3 {
+function wrap(t: Tube, s0: number, a0: number, k: number, o: { kx?: number; kz?: number; mir?: boolean; girth?: boolean; lift?: number; pv?: V3; hug?: boolean; radial?: boolean; rho?: number; pct?: number; smooth?: boolean } = {}): Map3 {
   const mir = o.mir ? -1 : 1, kx = o.kx ?? k, kz = o.kz ?? k, lift = o.lift ?? 0, pv = o.pv ?? [0, 0, 0];
-  return (q, n) => {
+  const f: Map3 = (q, n) => {
     const x = (q[0] - pv[0]) * mir, s = s0 + (q[2] - pv[2]) * kz;
     const a = o.girth ? a0 + x / GIRTH_R : t.across(s, a0, x * kx), F = t.at(s, a);
-    return { p: mad(F.p, F.n, q[1] * k + lift), n: add(add(scl(F.ex, n[0] * mir), scl(F.n, n[1])), scl(F.ez, n[2])), s: F.w };
+    // laid on the real hide out from the tube's axis (the cells' normal tilts where a shell's scutes step)
+    const Fr = t.frame(s), r = nrm(perp(sub(F.p, Fr.o), Fr.T), F.n);
+    // `radial`: the part stands straight out from the axis (a ridge along the top line stays upright over a stepped
+    // shell, its scales never tipped by the steps)
+    const up = o.radial ? r : F.n, ez = o.radial ? nrm(perp(F.ez, up), Fr.T) : F.ez, ex = o.radial ? crs(up, ez) : F.ex;
+    return { p: mad(F.p, up, q[1] * k + lift), n: add(add(scl(ex, n[0] * mir), scl(up, n[1])), scl(ez, n[2])), s: F.w, b: F.p, bn: r, m: [x * kx, (q[2] - pv[2]) * kz], ra: len(perp(sub(F.p, Fr.o), Fr.T)), y: q[1] };
   };
+  // laid on the real hide (its height over the tube, up to 12% of the part's scale either way), over the crowns
+  // within `rho` (4% of the part's scale: a long rigid ridge bridges more)
+  if (o.hug !== false) f.hug = { reach: 0.12 * k, rho: (o.rho ?? 0.04) * k, pct: o.pct, smooth: o.smooth };
+  return f;
 }
 interface Frame { o: V3; x: V3; y: V3; z: V3 }
 /** RIGID: local (q - pv) * k in a frame (x, y, z right-handed), one skin for all */
@@ -314,13 +453,26 @@ function rigid(F: Frame, k: number, pv: V3, w: Wt, mir = false): Map3 {
 }
 /** MOUNT: the node's pivot (x, z) taken to the hide like a WRAP point, rigid in the surface frame there (y the height
  *  over the hide, from the model) */
-function mount(t: Tube, s0: number, a0: number, k: number, pv: V3, o: { kx?: number; mir?: boolean; girth?: boolean; lift?: number } = {}) {
+function mount(t: Tube, s0: number, a0: number, k: number, pv: V3, o: { kx?: number; mir?: boolean; girth?: boolean; lift?: number; seat?: NodeGeo } = {}) {
   const m = o.mir ? -1 : 1, s = s0 + pv[2] * k, a = o.girth ? a0 + (pv[0] * m) / GIRTH_R : t.across(s, a0, pv[0] * m * (o.kx ?? k));
-  return mountAt(t.at(s, a), k, pv, o.mir, o.lift);
+  return mountAt(t.at(s, a), k, pv, o.mir, o.lift, o.seat);
 }
-function mountAt(F: Surf, k: number, pv: V3, mir = false, lift = 0) {
-  const fr: Frame = { o: mad(F.p, F.n, lift), x: F.ex, y: F.n, z: F.ez }, P: V3 = [pv[0], 0, pv[2]];
-  const f = rigid(fr, k, P, F.w, mir);
+/** a mount in the surface frame F; with `seat` (the node's model) it is seated on the real hide: moved along the
+ *  normal until the model's ground (y 0) meets the hide where it rises highest under the part (a box over a shell's crown no longer floats over the
+ *  tube's smoothed cells, nor sinks into a hump) */
+function mountAt(F: Surf, k: number, pv: V3, mir = false, lift = 0, seat?: NodeGeo) {
+  const P: V3 = [pv[0], 0, pv[2]];
+  let fr: Frame = { o: mad(F.p, F.n, lift), x: F.ex, y: F.n, z: F.ez }, f = rigid(fr, k, P, F.w, mir);
+  if (seat && HIDE) {
+    const n = seat.P.length / 3, st = Math.max(1, Math.floor(n / 600)), reach = 0.45 * k;
+    let lo = Infinity;
+    for (let v = 0; v < n; v += st) {
+      const p = f([seat.P[v * 3], seat.P[v * 3 + 1], seat.P[v * 3 + 2]], [0, 1, 0]).p, h = HIDE.rise(p, F.n, reach);
+      // the gap under this point of the part, past the height the model gives it over the hide (its y)
+      if (Number.isFinite(h)) lo = Math.min(lo, -h - seat.P[v * 3 + 1] * k);
+    }
+    if (Number.isFinite(lo)) { fr = { ...fr, o: mad(fr.o, F.n, clamp(-0.003 * k - lo, -0.2 * k, 0.3 * k)) }; f = rigid(fr, k, P, F.w, mir); }
+  }
   return { f, at: F, pt: (q: V3): Pt => ({ p: f(q, [0, 1, 0]).p, w: F.w }) };
 }
 /** STRETCH: the node's y from A (0) to B (STRETCH_L), x along `side`; `along` keeps it rigid at that scale (a ram's
@@ -343,14 +495,20 @@ function stretch(A: V3, B: V3, side: V3, k: number, pv: V3, sa: Wt, sb: Wt, o: {
 class Out {
   P: number[] = []; N: number[] = []; UV: number[] = []; pg: number[] = []; J: number[] = []; W: number[] = []; I: number[] = [];
   pages: PartSrc[] = [];
+  /** each node call's vertex range (dev QA: CY_STATS.qa) */
+  spans: { name: string; v0: number; v1: number }[] = [];
   node(src: PartSrc | null, node: string, f: Map3, mir = false) {
     const g = src?.nodes.get(node);
     if (!g) return;
     let pg = this.pages.indexOf(src!);
     if (pg < 0) { this.pages.push(src!); pg = this.pages.length - 1; }
     const o = this.P.length / 3, n = g.P.length / 3;
+    this.spans.push({ name: src!.name + ':' + node, v0: o, v1: o + n });
+    const R: MapR[] = [];
+    for (let v = 0; v < n; v++) R.push(f([g.P[v * 3], g.P[v * 3 + 1], g.P[v * 3 + 2]], [g.N[v * 3], g.N[v * 3 + 1], g.N[v * 3 + 2]]));
+    if (f.hug) hug(R, f.hug.reach, f.hug.rho, f.hug.pct, f.hug.smooth);
     for (let v = 0; v < n; v++) {
-      const r = f([g.P[v * 3], g.P[v * 3 + 1], g.P[v * 3 + 2]], [g.N[v * 3], g.N[v * 3 + 1], g.N[v * 3 + 2]]), nn = nrm(r.n);
+      const r = R[v], nn = nrm(r.n);
       this.P.push(r.p[0], r.p[1], r.p[2]); this.N.push(nn[0], nn[1], nn[2]); this.UV.push(g.UV[v * 2], g.UV[v * 2 + 1]); this.pg.push(pg);
       this.J.push(r.s.j[0], r.s.j[1], r.s.j[2], r.s.j[3]); this.W.push(r.s.w[0], r.s.w[1], r.s.w[2], r.s.w[3]);
     }
@@ -375,15 +533,21 @@ function page(out: Out, d: Design): { data: Uint8Array; w: number; h: number; of
   const role = workerProfile(d).role, [rn, step] = LIVERY[role].paint, OCH = RAMPS.ochre as readonly number[], RR = RAMPS[rn as keyof typeof RAMPS] as readonly number[];
   const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
   const och = OCH.map(rgb), liv = OCH.map((_, i) => rgb(RR[clamp(Math.round((i * (RR.length - 1)) / (OCH.length - 1)) + step - 4, 0, RR.length - 1)]));
+  // the enamel is told from the bare steel where it is chipped by its warmth, and recoloured by its value along the
+  // ochre ramp (grime and shading carried over, so the coat stays one even paint, never a patchwork)
+  const lum = (c: number[]) => 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2], LO = och.map(lum);
   ims.forEach((im, i) => {
     const [ox, oy] = off[i];
     for (let yy = 0; yy < im.h; yy++) for (let xx = 0; xx < im.w; xx++) {
       const a = (yy * im.w + xx) * 4, b = ((oy + yy) * PW + ox + xx) * 4, A = im.data[a + 3];
       let r = im.data[a], g = im.data[a + 1], bl = im.data[a + 2], al = 255;
       if (A >= 248 && A <= 254) {
-        let best = -1, bd = 900;
-        for (let k = 0; k < och.length; k++) { const e = (och[k][0] - r) ** 2 + (och[k][1] - g) ** 2 + (och[k][2] - bl) ** 2; if (e < bd) { bd = e; best = k; } }
-        if (best >= 0) [r, g, bl] = liv[best];
+        if (r - bl > 14) {
+          const L = lum([r, g, bl]);
+          let k = 0; while (k < LO.length - 2 && L > LO[k + 1]) k++;
+          const u = clamp((L - LO[k]) / (LO[k + 1] - LO[k] || 1), 0, 1);
+          r = liv[k][0] + (liv[k + 1][0] - liv[k][0]) * u; g = liv[k][1] + (liv[k + 1][1] - liv[k][1]) * u; bl = liv[k][2] + (liv[k + 1][2] - liv[k][2]) * u;
+        }
       } else if (A >= 190 && A <= 210) al = 200;
       data[b] = r; data[b + 1] = g; data[b + 2] = bl; data[b + 3] = al;
     }
@@ -400,8 +564,35 @@ export interface FitIn {
 /** the machinery (geo and its page; null when only a limb was hidden), the creature's vertices it hides (a cut limb) */
 export interface FitOut { geo: THREE.BufferGeometry | null; tex: THREE.DataTexture | null; hide: Uint8Array | null; tris: number }
 
-/** the last fit's numbers (dev: the trunk breadth the parts scale by, the seam staples laid) */
-export const CY_STATS = { W: 0, staples: 0 };
+/** the last fit's numbers (dev: the trunk breadth the parts scale by, the seam staples laid; with `qa` set, per node
+ *  the signed height of its vertices over the real hide: lo the deepest (negative: buried), hi the highest, p10/p50
+ *  percentiles, metres) */
+export const CY_STATS: { W: number; staples: number; qa: boolean; nodes: Record<string, { n: number; lo: number; p10: number; p50: number; hi: number }> } = { W: 0, staples: 0, qa: false, nodes: {} };
+/** dev QA: each node's vertices against the hide (the nearest hide vertex's tangent plane, signed along its normal) */
+function hideQA(out: Out, P: Float32Array, N: Float32Array, hide: Uint8Array, REG: Uint8Array) {
+  const cell = 0.04, grid = new Map<string, number[]>(), key = (x: number, y: number, z: number) => `${Math.floor(x / cell)},${Math.floor(y / cell)},${Math.floor(z / cell)}`;
+  for (let v = 0; v < P.length / 3; v++) {
+    if (hide[v] || REG[v] === 13) continue;
+    const k = key(P[v * 3], P[v * 3 + 1], P[v * 3 + 2]); const l = grid.get(k); if (l) l.push(v); else grid.set(k, [v]);
+  }
+  const res: typeof CY_STATS.nodes = {};
+  const acc = new Map<string, number[]>();
+  for (const sp of out.spans) {
+    const a = acc.get(sp.name) ?? []; acc.set(sp.name, a);
+    for (let v = sp.v0; v < sp.v1; v++) {
+      const x = out.P[v * 3], y = out.P[v * 3 + 1], z = out.P[v * 3 + 2];
+      let best = Infinity, bv = -1;
+      const cx = Math.floor(x / cell), cy = Math.floor(y / cell), cz = Math.floor(z / cell);
+      for (let r = 1; r <= 4 && bv < 0; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) for (let l = -r; l <= r; l++) for (const h of grid.get(`${cx + i},${cy + j},${cz + l}`) ?? []) {
+        const d = (P[h * 3] - x) ** 2 + (P[h * 3 + 1] - y) ** 2 + (P[h * 3 + 2] - z) ** 2; if (d < best) { best = d; bv = h; }
+      }
+      if (bv < 0) continue;
+      a.push((x - P[bv * 3]) * N[bv * 3] + (y - P[bv * 3 + 1]) * N[bv * 3 + 1] + (z - P[bv * 3 + 2]) * N[bv * 3 + 2]);
+    }
+  }
+  for (const [k, a] of acc) { if (!a.length) continue; a.sort((p, q) => p - q); res[k] = { n: a.length, lo: a[0], p10: a[Math.floor(a.length * 0.1)], p50: a[a.length >> 1], hi: a[a.length - 1] }; }
+  CY_STATS.nodes = res;
+}
 const REG = { tail: 1, rump: 2, torso: 3, neck: 4, head: 5, back: 12 };
 /** the template's limb regions (fore, mid, hind): a cut takes only these */
 const LIMB = new Set([7, 8, 9]);
@@ -411,6 +602,9 @@ interface Cut { leg: Leg; t: Tube; s: number; C: V3; T: V3; X: V3; U: V3; r: num
 
 /** build every fitted part (and a splice's seam staples) onto a creature; null when there is nothing to fit */
 export function fitParts(f: FitIn): FitOut | null {
+  try { return fit0(f); } finally { HIDE = null; }
+}
+function fit0(f: FitIn): FitOut | null {
   const fit = (f.d.fit ?? []).filter(isCyFit), has = (id: string) => fit.includes(id);
   const seams = !!f.SCAR && !!f.d.splice;
   if (!fit.length && !seams) return null;
@@ -443,6 +637,8 @@ export function fitParts(f: FitIn): FitOut | null {
   const spine = S('cy_spine');
   // the machinery (a splice with nothing fitted only has its seams stapled)
   if (fit.length) {
+    // the real hide the parts are laid on (the spare rump left out)
+    HIDE = new Hide(P, f.IDX, (v) => f.REG[v] === 13, clamp(0.06 * kT, 0.02, 0.25));
     const limbV: number[] = []; for (let v = 0; v < nv; v++) if (LIMB.has(f.REG[v])) limbV.push(v);
     const trunk = new Tube(axis, () => [0, 1, 0], trunkV, P, SI, SW, { ns: 30, na: 36, ext0: 0.05 * (zmax - zmin), ext1: 0.05 * (zmax - zmin), fallbackW: boneW(hips), bulge: { verts: limbV, max: 1.4, cosA: -0.3 } });
     const avgZ = (k: 'fore' | 'hind') => { const ls = rig.legs.filter((l) => l.kind === k && (k === 'hind' || l.pair === 0)); return ls.length ? ls.reduce((s, l) => s + rest[l.bones[0]][2], 0) / ls.length : NaN; };
@@ -523,7 +719,8 @@ export function fitParts(f: FitIn): FitOut | null {
       const a = L.J[i - 1], b = L.J[i], c = L.J[Math.min(L.J.length - 1, i + 1)], d = nrm(sub(c, b));
       return nrm(perp(sub(b, lerp(a, c, 0.5)), d), nrm(perp(fb, d)));
     };
-    const ports: { at: Pt; neck: boolean }[] = [];
+    /** each cable's port; a limb's runs up the limb's outer side to its root first */
+    const ports: { at: Pt; neck: boolean; limb?: { t: Tube; s: number; a: number } }[] = [];
 
     // ------------------------------------------------ the spine socket (every fitted beast): over the withers
     let sockF: Pt | null = null, sockB: Pt | null = null, sSock = sAtT(0.95);
@@ -544,7 +741,7 @@ export function fitParts(f: FitIn): FitOut | null {
       }
       out.node(spine, 'body', wrap(trunk, sSock, 0, kT));
       if (spine) {
-        const m = mount(trunk, sSock, 0, kT, spine.at.m_box);
+        const m = mount(trunk, sSock, 0, kT, spine.at.m_box, { seat: spine.nodes.get('m_box') });
         out.node(spine, 'm_box', m.f);
         sockF = m.pt(spine.at.socket_front); sockB = m.pt(spine.at.socket_back);
       }
@@ -553,9 +750,18 @@ export function fitParts(f: FitIn): FitOut | null {
     // ------------------------------------------------ armour plating: the spine guard and three plates a side
     const pl = S('cy_plating');
     if (has('cy_plating') && pl) {
+      // the spine guard (five scales, 0.94 model metres) on the top line behind the socket's box; on a shell (the back
+      // region) it keeps to the shell's crown, shortened along the body if the crown is short, never hanging off its rim
+      const GL = 0.94;
+      let sA = trunk.sLo + 0.2 * kT, sB = sSock - 0.28 * kT;
+      const bs: number[] = [];
+      for (const v of trunkV) if (f.REG[v] === REG.back) { const q = trunk.proj(pv(v)); if (Math.cos(q.a) > 0.8) bs.push(q.s); }
+      if (bs.length > 24) { bs.sort((x, y) => x - y); sA = Math.max(sA, bs[Math.floor(bs.length * 0.04)] + 0.1 * kT); sB = Math.min(sB, bs[Math.floor(bs.length * 0.96)] - 0.1 * kT); }
+      const kzG = clamp((sB - sA) / GL, 0.45 * kT, kT);
       let sR = sAtT(0.42);
       if (Math.abs(sR - sSock) < 0.72 * kT) sR = sSock - 0.72 * kT;
-      out.node(pl, 'body', wrap(trunk, Math.max(sR, trunk.sLo + 0.5 * kT), 0, kT));
+      sR = sB - sA > GL * kzG ? clamp(sR, sA + (GL / 2) * kzG, sB - (GL / 2) * kzG) : (sA + sB) / 2;
+      out.node(pl, 'body', wrap(trunk, sR, 0, kT, { kz: kzG, radial: true, smooth: true }));
       // the three plates hang like shingles, edge to edge from the shoulder back to the haunch (their half lengths in
       // model metres: 0.24, 0.3, 0.21); on a short trunk they are shortened along the body so no lames interpenetrate
       const sSh = sAtT(0.8), sHa = sAtT(0.08), gap = 0.012, kz = clamp((sSh - sHa) / (0.24 + 0.6 + 0.21 + 2 * gap), 0.45 * kT, kT);
@@ -598,7 +804,7 @@ export function fitParts(f: FitIn): FitOut | null {
       if (bk) sP = Math.min(sP, sMid - 0.85 * kT);
       sP = Math.max(sP, trunk.sLo + 0.18 * kT);
       out.node(pw, 'body', wrap(trunk, sP, 0, kT));
-      const m = mount(trunk, sP, 0, kT, pw.at.m_pack);
+      const m = mount(trunk, sP, 0, kT, pw.at.m_pack, { seat: pw.nodes.get('m_pack') });
       out.node(pw, 'm_pack', m.f);
       ports.push({ at: m.pt(pw.at.port), neck: false });
     }
@@ -610,7 +816,7 @@ export function fitParts(f: FitIn): FitOut | null {
       const s = neck.len * 0.45;
       out.node(co, 'g_band', wrap(neck, s, 0, kN, { girth: true }));
       out.node(co, 'body', wrap(neck, s, 0, kN));
-      const m = mount(neck, s, 0, kN, co.at.m_module);
+      const m = mount(neck, s, 0, kN, co.at.m_module, { seat: co.nodes.get('m_module') });
       out.node(co, 'm_module', m.f);
       ports.push({ at: m.pt(co.at.port), neck: true });
       lead = m.pt(co.at.lead);
@@ -624,13 +830,13 @@ export function fitParts(f: FitIn): FitOut | null {
         const qL = head.proj(eL), qR = head.proj(eR), kx = (head.arc(sEye, 0, qL.a) + head.arc(sEye, 0, qR.a)) / 2 / EYE_X;
         out.node(vis, 'body', wrap(head, sEye, 0, kH, { kx: Math.abs(kx) }));
         for (const [nm, q] of [['m_lensL', qL], ['m_lensR', qR]] as [string, { s: number; a: number }][]) out.node(vis, nm, mountAt(head.at(q.s, q.a), kH, vis.at[nm]).f);
-        out.node(vis, 'm_range', mount(head, sEye, 0, kH, vis.at.m_range, { kx: Math.abs(kx) }).f);
+        out.node(vis, 'm_range', mount(head, sEye, 0, kH, vis.at.m_range, { kx: Math.abs(kx), seat: vis.nodes.get('m_range') }).f);
         const pt = wrap(head, sEye, 0, kH, { kx: Math.abs(kx) })(vis.at.port, [0, 1, 0]);
         ports.push({ at: { p: pt.p, w: pt.s }, neck: true });
       } else if (sen) {
         const s = sEye - (sEye - sBack) * 0.35;
         out.node(sen, 'body', wrap(head, s, 0, kH));
-        const m = mount(head, s, 0, kH, sen.at.m_head);
+        const m = mount(head, s, 0, kH, sen.at.m_head, { seat: sen.nodes.get('m_head') });
         out.node(sen, 'm_head', m.f);
         ports.push({ at: m.pt(sen.at.port), neck: true });
       }
@@ -647,7 +853,7 @@ export function fitParts(f: FitIn): FitOut | null {
         for (const nd of src.nodes.keys()) {
           if (nd.startsWith('mg_')) out.node(src, nd, mount(t, s, 0, k, src.at[nd], { girth: true }).f);
           else if (nd.startsWith('m_')) {
-            const m = mount(t, s, 0, k, src.at[nd]);
+            const m = mount(t, s, 0, k, src.at[nd], { seat: src.nodes.get(nd) });
             out.node(src, nd, m.f);
             if (src.at.port) portAt = m.pt(src.at.port);
           }
@@ -685,8 +891,8 @@ export function fitParts(f: FitIn): FitOut | null {
         out.node(hs, 'housing', stretch(c.bottom, pin, side, k, hs.at.housing, boneW(B[2]), boneW(B[2])));
         out.node(hs, 'claws', rigid({ o: ground, x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }, kf, hs.at.claws, boneW(B[3])));
       }
-      const pq = c.t.at(sCut - 0.08 * k, L.side * Math.PI / 2);
-      ports.push({ at: { p: mad(pq.p, pq.n, 0.03 * k), w: pq.w }, neck: false });
+      const a = L.side * Math.PI / 2, pq = c.t.at(sCut - 0.08 * k, a);
+      ports.push({ at: { p: mad(pq.p, pq.n, 0.03 * k), w: pq.w }, neck: false, limb: { t: c.t, s: sCut - 0.12 * k, a } });
     }
 
     // ------------------------------------------------ the tool arm: on a splice's extra arms in place of the forearms, else a boom on the shoulder
@@ -699,19 +905,21 @@ export function fitParts(f: FitIn): FitOut | null {
         const B = L.B, J = L.J, sCut = L.cum[1] + (L.cum[2] - L.cum[1]) * 0.22, c = cutLeg(L, sCut), k = c.k;
         fitStump(c);
         const ground: V3 = [J[3][0], 0, J[3][2]], reach = len(sub(ground, J[2])), y = nrm(sub(ground, J[2])), kt = clamp(reach / TOOL_REACH, k * 0.7, k * 1.8);
-        const x = nrm(perp(c.X, y)), wrist = J[2];
-        out.node(ts, 'fore', stretch(c.bottom, wrist, c.X, k, ts.at.fore, boneW(B[1]), boneW(B[1])));
-        out.node(ts, 'hub', rigid({ o: wrist, x, y, z: crs(x, y) }, k * 0.9, ts.at.hub, boneW(B[2])));
+        // a working forearm built like a primate's for the animal's bulk (its girth from the trunk, not the spliced
+        // limb's slender bone): a heavy boxed member, a fat wrist bearing, a ram either side (extensor and flexor)
+        const kA = Math.max(k, 0.6 * kT), x = nrm(perp(c.X, y)), wrist = J[2];
+        out.node(ts, 'fore', stretch(c.bottom, wrist, c.X, kA * 1.9, ts.at.fore, boneW(B[1]), boneW(B[1])));
+        out.node(ts, 'hub', rigid({ o: wrist, x, y, z: crs(x, y) }, kA * 1.35, ts.at.hub, boneW(B[2])));
         const cv = convex(L, 2, [0, 0, -1]);
-        ram(ts, mad(lerp(c.bottom, wrist, 0.3), cv, 0.07 * k), mad(wrist, y, 0.12 * kt), c.X, k, boneW(B[1]), boneW(B[2]));
+        for (const sg of [1, -1]) ram(ts, mad(lerp(c.bottom, wrist, 0.22), cv, sg * 0.1 * kA), mad(mad(wrist, y, 0.1 * kt), cv, sg * 0.05 * kA), c.X, kA * 1.7, boneW(B[1]), boneW(B[2]));
         out.node(ts, 'tool', rigid({ o: wrist, x, y, z: crs(x, y) }, kt, ts.at.tool, boneW(B[2])));
-        const pq = c.t.at(sCut - 0.08 * k, L.side * Math.PI / 2);
-        ports.push({ at: { p: mad(pq.p, pq.n, 0.03 * k), w: pq.w }, neck: false });
+        const a = L.side * Math.PI / 2, pq = c.t.at(sCut - 0.08 * k, a);
+        ports.push({ at: { p: mad(pq.p, pq.n, 0.03 * k), w: pq.w }, neck: false, limb: { t: c.t, s: sCut - 0.12 * k, a } });
       } else {
         // the boom on the right shoulder (like an excavator's): up and forward to the elbow, the tool held out ahead
         const s = sAtT(0.98), a = trunk.across(s, 0, -0.3 * half(s, -1));
         out.node(ts, 'body', wrap(trunk, s, a, kT));
-        const m = mount(trunk, s, a, kT, ts.at.m_turret), w = m.at.w;
+        const m = mount(trunk, s, a, kT, ts.at.m_turret, { seat: ts.nodes.get('m_turret') }), w = m.at.w;
         out.node(ts, 'm_turret', m.f);
         const base = m.pt(ts.at.shoulder).p, elbow = add(base, scl([-0.16, 0.42, 0.5], kT)), wrist = add(elbow, scl([-0.06, -0.36, 0.62], kT));
         const d1 = nrm(sub(elbow, base)), d2 = nrm(sub(wrist, elbow)), ax = nrm(crs(d1, d2), [1, 0, 0]);
@@ -728,44 +936,144 @@ export function fitParts(f: FitIn): FitOut | null {
     // ------------------------------------------------ the cables: each port to the spine socket over the hide, clipped down
     if (spine && sockB && sockF) {
       const kc = clamp(kT * 0.85, 0.25, 2.5), rc = 0.022 * kc, step = 0.07 * Math.max(0.6, kc), clipEvery = 0.32 * Math.max(0.7, kc);
-      const cable = (pts: { p: V3; w: Wt; n: V3; surf: boolean }[]) => {
-        let run = 0;
+      const off = rc + 0.003 * kc, reach = 0.14 * kT;
+      type CP = { p: V3; w: Wt; n: V3; surf: boolean };
+      /** a point `off` over the real hide, coming in along n from p (null when there is no hide within reach) */
+      const onHide = (p: V3, n: V3, r = reach): V3 | null => { const h = HIDE ? HIDE.rise(p, n, r) : 0; return Number.isFinite(h) ? mad(p, n, h + off) : null; };
+      /** a run between two surface points that cuts into the hide or stands off it is split, its middle laid down */
+      const drape = (A: CP, B: CP, depth: number, acc: CP[]) => {
+        const L = len(sub(B.p, A.p));
+        if (depth > 0 && L > rc * 1.5) {
+          const n = nrm(perp(add(A.n, B.n), nrm(sub(B.p, A.p))), nrm(add(A.n, B.n))), mid = lerp(A.p, B.p, 0.5), base = mad(mid, n, -off);
+          const q = onHide(base, n, Math.max(reach, L * 0.75)), dh = q ? dot(sub(q, mid), n) : 0;
+          // a buried middle is always lifted out; a floating one is laid down only where neither half then cuts the
+          // hide (between a spiny back's scales the run bridges from tip to tip)
+          const cuts = (P0: V3, P1: V3) => { const l = len(sub(P1, P0)); return !!HIDE && l > 1e-4 && HIDE.ray(P0, nrm(sub(P1, P0)), l * 0.97) < l * 0.97; };
+          if (q && (dh > rc * 0.25 || (dh < -rc * 0.25 && !cuts(A.p, q) && !cuts(q, B.p)))) {
+            const M: CP = { p: q, w: mixW([[A.w, 0.5], [B.w, 0.5]]), n, surf: true };
+            drape(A, M, depth - 1, acc); drape(M, B, depth - 1, acc);
+            return;
+          }
+        }
+        acc.push(B);
+      };
+      /** the run laid: clipped down at intervals where it lies on the hide, a little slack between the clips (sagging
+       *  downhill on a flank, snaking a little on the top line), the free ends from the port and into the socket */
+      const cable = (raw: CP[]) => {
+        const pts: CP[] = [raw[0]];
+        for (let i = 0; i + 1 < raw.length; i++) {
+          if (raw[i].surf && raw[i + 1].surf) drape(raw[i], raw[i + 1], 5, pts);
+          else pts.push(raw[i + 1]);
+        }
+        const cum = [0];
+        for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + len(sub(pts[i].p, pts[i - 1].p)));
+        const tot = cum[cum.length - 1], clips: number[] = [];
+        let next = clipEvery * 0.6;
+        for (let i = 1; i + 1 < pts.length; i++) {
+          if (cum[i] < next || tot - cum[i] < clipEvery * 0.4 || !pts[i].surf || !pts[i - 1].surf || !pts[i + 1].surf) continue;
+          clips.push(i); next = cum[i] + clipEvery;
+        }
+        // the slack: each run between clips (or a clip and a run's surface end) bows a little, then is laid back on the hide
+        const fixed = [pts.findIndex((p) => p.surf), ...clips, pts.length - 1 - [...pts].reverse().findIndex((p) => p.surf)].filter((v, i, a) => v >= 0 && (i === 0 || v > a[i - 1]));
+        for (let c = 0; c + 1 < fixed.length; c++) {
+          const i0 = fixed[c], i1 = fixed[c + 1], run = cum[i1] - cum[i0];
+          if (run < rc * 4) continue;
+          const amp = clamp(run * 0.05, rc * 0.5, rc * 1.6) * (c % 2 ? -1 : 1);
+          for (let i = i0 + 1; i < i1; i++) {
+            const P0 = pts[i]; if (!P0.surf) continue;
+            const T = nrm(sub(pts[i + 1].p, pts[i - 1].p)), side = nrm(crs(P0.n, T)), down = perp(perp([0, -1, 0], P0.n), T);
+            // downhill where the hide slopes away under the run, else to one side
+            const dir = len(down) > 0.35 ? nrm(down) : scl(side, Math.sign(amp));
+            const u = (cum[i] - cum[i0]) / run, q = mad(P0.p, dir, Math.abs(amp) * Math.sin(Math.PI * u));
+            P0.p = onHide(mad(q, P0.n, -off), P0.n) ?? q;
+          }
+        }
         for (let i = 0; i + 1 < pts.length; i++) {
           const A = pts[i], Bp = pts[i + 1], d = nrm(sub(Bp.p, A.p)), L = len(sub(Bp.p, A.p));
           if (L < 1e-4) continue;
           out.node(spine, 'cable', stretch(mad(A.p, d, -rc * 0.6), mad(Bp.p, d, rc * 0.6), A.n, kc, spine.at.cable, A.w, Bp.w, { ends: 0 }));
-          run += L;
-          if (A.surf && Bp.surf && run > clipEvery && i > 0 && i + 2 < pts.length) {
-            run = 0;
-            const x = nrm(crs(A.n, d)), o = mad(A.p, A.n, -(rc + 0.004 * kc));
-            out.node(spine, 'clip', rigid({ o, x, y: A.n, z: crs(x, A.n) }, kc, spine.at.clip, A.w));
-          }
+        }
+        for (const i of clips) {
+          const A = pts[i], d = nrm(sub(pts[i + 1].p, pts[i - 1].p)), x = nrm(crs(A.n, d)), o = mad(A.p, A.n, -off);
+          out.node(spine, 'clip', rigid({ o, x, y: A.n, z: crs(x, A.n) }, kc, spine.at.clip, A.w));
         }
       };
-      const lay = (t: Tube, q0: { s: number; a: number }, q1: { s: number; a: number }, pts: { p: V3; w: Wt; n: V3; surf: boolean }[]) => {
+      const lay = (t: Tube, q0: { s: number; a: number }, q1: { s: number; a: number }, pts: CP[]) => {
         const L = len(sub(t.pos(q0.s, q0.a), t.pos(q1.s, q1.a))) * 1.25, n = Math.max(2, Math.ceil(L / step)), da = wrapA(q1.a - q0.a);
+        const run: { F: Surf; r: V3; hn: V3 }[] = [], H: number[] = [];
         for (let i = 0; i <= n; i++) {
-          const F = t.at(q0.s + ((q1.s - q0.s) * i) / n, q0.a + (da * i) / n);
-          pts.push({ p: mad(F.p, F.n, rc + 0.004 * kc), w: F.w, n: F.n, surf: true });
+          const s = q0.s + ((q1.s - q0.s) * i) / n, F = t.at(s, q0.a + (da * i) / n), Fr = t.frame(s);
+          // measured out from the axis (the tube's own normal tilts wildly where a shell's rim steps the cells' radii)
+          const r = nrm(perp(sub(F.p, Fr.o), Fr.T), F.n), h = HIDE ? HIDE.rise(F.p, r, reach) : 0;
+          run.push({ F, r, hn: HIDE && Number.isFinite(h) ? HIDE.hn : F.n }); H.push(h);
         }
+        // on the real hide, over the crowns of its neighbours (a run bridges a seam between two scutes, never dips in)
+        const win = (A: number[], i: number) => [A[i - 1], A[i], A[i + 1]].filter((x) => x !== undefined && Number.isFinite(x));
+        const M = H.map((_, i) => { const w = win(H, i); return w.length ? Math.max(...w) : 0; });
+        run.forEach((R, i) => {
+          const w = win(M, i), n = nrm(add(R.hn, R.r));
+          pts.push({ p: mad(mad(R.F.p, R.r, w.reduce((x, y) => x + y, 0) / w.length), n, off), w: R.F.w, n, surf: true });
+        });
       };
-      const route = (from: Pt, to: Pt, viaNeck: boolean) => {
-        const pts: { p: V3; w: Wt; n: V3; surf: boolean }[] = [{ p: from.p, w: from.w, n: [0, 1, 0], surf: false }];
-        let q0 = trunk.proj(from.p);
-        if (viaNeck && neck) {
-          const qn = neck.proj(from.p);
-          lay(neck, { s: Math.min(qn.s, neck.len), a: qn.a * 0.3 }, { s: 0, a: 0 }, pts);
-          q0 = trunk.proj(pts[pts.length - 1].p);
+      /** a run in the plane of A, B and `up`: the hide under the chord, seen square to it from the `up` side (a climb
+       *  from the neck's root up a shell's front wall onto the withers, where the trunk's tube folds) */
+      const profile = (A: V3, B: V3, up: V3, pts: CP[], w0: Wt, w1: Wt) => {
+        const L = len(sub(B, A)), d = nrm(sub(B, A)), m = nrm(perp(up, d), up), n = Math.max(2, Math.ceil(L / (step * 0.5))), R = Math.max(0.3 * kT, 0.6 * L);
+        const H: number[] = [], N: V3[] = [];
+        for (let i = 1; i < n; i++) {
+          const h = HIDE ? HIDE.rise(lerp(A, B, i / n), m, R) : NaN;
+          H.push(h); N.push(Number.isFinite(h) && HIDE ? HIDE.hn : m);
         }
-        lay(trunk, q0, trunk.proj(to.p), pts);
+        H.forEach((_, i) => {
+          const w = [H[i - 1], H[i], H[i + 1]].filter((x) => x !== undefined && Number.isFinite(x)) as number[];
+          if (!w.length) return;
+          const nn = nrm(add(N[i], m)), u = (i + 1) / n;
+          pts.push({ p: mad(mad(lerp(A, B, u), m, Math.max(...w)), nn, off), w: mixW([[w0, 1 - u], [w1, u]]), n: nn, surf: true });
+        });
+      };
+      /** how much of a run cuts through the hide (its spans' lengths inside it, roughly) */
+      const cutLen = (pts: CP[]) => {
+        let c = 0;
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const A = pts[i].p, B = pts[i + 1].p, l = len(sub(B, A));
+          if (HIDE && l > 1e-4 && HIDE.ray(A, nrm(sub(B, A)), l) < l) c += l;
+        }
+        return c;
+      };
+      const route = (from: Pt, to: Pt, viaNeck: boolean, limb?: { t: Tube; s: number; a: number }) => {
+        if (limb) {
+          // up the limb's outer side to its root then over the trunk, unless the limb is pressed against the body
+          // there (the run would cut through it): then straight from the port over the trunk
+          const a: CP[] = [{ p: from.p, w: from.w, n: [0, 1, 0], surf: false }];
+          lay(limb.t, { s: limb.s, a: limb.a }, { s: 0, a: limb.a * 0.7 }, a);
+          const e = a[a.length - 1];
+          lay(trunk, trunk.proj(e.p), trunk.proj(to.p), a);
+          const b: CP[] = [{ p: from.p, w: from.w, n: [0, 1, 0], surf: false }];
+          lay(trunk, trunk.proj(from.p), trunk.proj(to.p), b);
+          const pts = cutLen(a) <= cutLen(b) ? a : b;
+          pts.push({ p: to.p, w: to.w, n: pts[pts.length - 1].n, surf: false });
+          pts[0].n = pts[1].n;
+          cable(pts);
+          return;
+        }
+        const pts: CP[] = [{ p: from.p, w: from.w, n: [0, 1, 0], surf: false }];
+        if (viaNeck && neck) {
+          // down the neck's top line to the socket's station (a socket over the withers can stand forward of where
+          // the neck's root meets the trunk: the run never passes it and doubles back)
+          const qn = neck.proj(from.p), s0 = Math.min(qn.s, neck.len);
+          lay(neck, { s: s0, a: qn.a * 0.3 }, { s: clamp(neck.proj(to.p).s, 0, s0), a: 0 }, pts);
+          // then from the neck's root up over the withers to the socket
+          const e = pts[pts.length - 1];
+          profile(e.p, to.p, [0, 1, 0], pts, e.w, to.w);
+        } else lay(trunk, trunk.proj(from.p), trunk.proj(to.p), pts);
         pts.push({ p: to.p, w: to.w, n: pts[pts.length - 1].n, surf: false });
         if (pts.length > 1) pts[0].n = pts[1].n;
         cable(pts);
       };
-      for (const p of ports) route(p.at, p.neck ? sockF : sockB, p.neck);
+      for (const p of ports) route(p.at, p.neck ? sockF : sockB, p.neck, p.limb);
       // the collar's electrode lead up into the skull
       if (lead && skull && neck) {
-        const pts: { p: V3; w: Wt; n: V3; surf: boolean }[] = [{ p: lead.p, w: lead.w, n: [0, 1, 0], surf: false }];
+        const pts: CP[] = [{ p: lead.p, w: lead.w, n: [0, 1, 0], surf: false }];
         const q = neck.proj(lead.p);
         lay(neck, { s: q.s + 0.06 * kN, a: 0 }, { s: neck.len + 0.02, a: 0 }, pts);
         pts.push({ p: skull.p, w: skull.w, n: pts[pts.length - 1].n, surf: false });
@@ -805,6 +1113,7 @@ export function fitParts(f: FitIn): FitOut | null {
   }
 
   if (!out.I.length) return hid ? { geo: null, tex: null, hide, tris: 0 } : null;
+  if (CY_STATS.qa) { hideQA(out, P, f.N, hide, f.REG); (CY_STATS as unknown as { spans: unknown }).spans = out.spans; }
   // ------------------------------------------------ the geometry and its page
   const pg = page(out, f.d), nOut = out.P.length / 3, UV = new Float32Array(nOut * 2);
   for (let v = 0; v < nOut; v++) {

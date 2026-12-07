@@ -32,8 +32,9 @@ STRETCH_L = 0.5
 
 _R = tex.ramp
 for _k, _z in {
-    # the livery: ochre enamel over primer, chipped to steel at every edge, oily grime (alpha 254 marks it)
-    'cy_paint': tex.Z(ramp=_R('ochre'), base=3.2, wear=0.75, bare=_R('steel'), grime=1.0, noise=0.7, edge=1.1, alpha=254),
+    # the livery: ochre enamel over primer, an even coat chipped to steel along the edges, oily grime in the recesses
+    # (alpha 254 marks it)
+    'cy_paint': tex.Z(ramp=_R('ochre'), base=3.2, wear=0.5, bare=_R('steel'), grime=0.6, noise=0.3, edge=1.2, alpha=254),
     'cy_frame': tex.Z(ramp=_R('steel'), base=2.0, pat='brushed', wear=0.3, grime=0.75, noise=0.45, edge=1.25),
     'cy_steel': tex.Z(ramp=_R('steel'), base=3.6, pat='brushed', wear=0.15, grime=0.55, noise=0.3, edge=1.4),
     'cy_chrome': tex.Z(ramp=_R('quartz'), base=3.8, pat='brushed', wear=0.0, grime=0.35, noise=0.15, edge=1.6),

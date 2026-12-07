@@ -33,13 +33,15 @@ export const ROLE_SKILL: Record<Role, Skill> = { hauler: 'haul', miner: 'dig', f
 
 /** the livery a worker's machinery is painted in, by role (a ramp and step of the master palette, an accent) */
 export const LIVERY: Record<Role, { paint: [string, number]; accent: [string, number]; frame: [string, number] }> = {
+  // working enamels as real plant is painted: safety ochre, red-oxide primer, olive drab, brass-yellow, primer grey,
+  // gunmetal; never bright or patterned
   hauler: { paint: ['ochre', 4], accent: ['ink', 1], frame: ['slate', 2] },
-  miner: { paint: ['rust', 4], accent: ['ochre', 5], frame: ['basalt', 2] },
-  farmer: { paint: ['olive', 4], accent: ['straw', 5], frame: ['slate', 2] },
+  miner: { paint: ['rust', 3], accent: ['ochre', 5], frame: ['basalt', 2] },
+  farmer: { paint: ['sage', 4], accent: ['straw', 5], frame: ['slate', 2] },
   builder: { paint: ['brass', 4], accent: ['ink', 1], frame: ['slate', 2] },
-  operator: { paint: ['sky', 3], accent: ['snow', 5], frame: ['slate', 2] },
-  guard: { paint: ['slate', 3], accent: ['ruby', 3], frame: ['basalt', 1] },
-  scout: { paint: ['snow', 4], accent: ['teal', 4], frame: ['slate', 2] },
+  operator: { paint: ['stone', 4], accent: ['snow', 5], frame: ['slate', 2] },
+  guard: { paint: ['olive', 3], accent: ['ruby', 3], frame: ['basalt', 1] },
+  scout: { paint: ['steel', 4], accent: ['teal', 4], frame: ['slate', 2] },
 };
 
 export interface CyberPart {
