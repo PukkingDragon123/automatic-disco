@@ -287,10 +287,10 @@ export class Tube {
 // ------------------------------------------------------------------------------------------------ node maps
 /** WRAP (or GIRTH) on a tube: the model's origin (or the node's pivot `pv`) at (s0, a0); x across (an angle times
  *  GIRTH_R round a girth), z along, y out of the hide; `kx` scales x apart from the rest; `mir` mirrors x */
-function wrap(t: Tube, s0: number, a0: number, k: number, o: { kx?: number; mir?: boolean; girth?: boolean; lift?: number; pv?: V3 } = {}): Map3 {
-  const mir = o.mir ? -1 : 1, kx = o.kx ?? k, lift = o.lift ?? 0, pv = o.pv ?? [0, 0, 0];
+function wrap(t: Tube, s0: number, a0: number, k: number, o: { kx?: number; kz?: number; mir?: boolean; girth?: boolean; lift?: number; pv?: V3 } = {}): Map3 {
+  const mir = o.mir ? -1 : 1, kx = o.kx ?? k, kz = o.kz ?? k, lift = o.lift ?? 0, pv = o.pv ?? [0, 0, 0];
   return (q, n) => {
-    const x = (q[0] - pv[0]) * mir, s = s0 + (q[2] - pv[2]) * k;
+    const x = (q[0] - pv[0]) * mir, s = s0 + (q[2] - pv[2]) * kz;
     const a = o.girth ? a0 + x / GIRTH_R : t.across(s, a0, x * kx), F = t.at(s, a);
     return { p: mad(F.p, F.n, q[1] * k + lift), n: add(add(scl(F.ex, n[0] * mir), scl(F.n, n[1])), scl(F.ez, n[2])), s: F.w };
   };
@@ -535,9 +535,13 @@ export function fitParts(f: FitIn): FitOut | null {
       let sR = sAtT(0.42);
       if (Math.abs(sR - sSock) < 0.72 * kT) sR = sSock - 0.72 * kT;
       out.node(pl, 'body', wrap(trunk, Math.max(sR, trunk.sLo + 0.5 * kT), 0, kT));
-      for (const [nm, t, fr] of [['w_shoulder', 0.88, 0.4], ['w_flank', 0.5, 0.46], ['w_haunch', 0.08, 0.4]] as [string, number, number][]) for (const sg of [1, -1]) {
-        const s = sAtT(t), a = trunk.across(s, 0, sg * fr * half(s, sg));
-        out.node(pl, nm, wrap(trunk, s, a, kT, { mir: sg < 0, pv: pl.at[nm], lift: 0.004 * kT }), sg < 0);
+      // the three plates hang like shingles, edge to edge from the shoulder back to the haunch (their half lengths in
+      // model metres: 0.24, 0.3, 0.21); on a short trunk they are shortened along the body so no lames interpenetrate
+      const sSh = sAtT(0.8), sHa = sAtT(0.08), gap = 0.012, kz = clamp((sSh - sHa) / (0.24 + 0.6 + 0.21 + 2 * gap), 0.45 * kT, kT);
+      const sFl = clamp(sAtT(0.5), sHa + (0.21 + 0.3 + gap) * kz, sSh - (0.24 + 0.3 + gap) * kz);
+      for (const [nm, s, fr] of [['w_shoulder', sSh, 0.37], ['w_flank', sFl, 0.46], ['w_haunch', sHa, 0.4]] as [string, number, number][]) for (const sg of [1, -1]) {
+        const a = trunk.across(s, 0, sg * fr * half(s, sg));
+        out.node(pl, nm, wrap(trunk, s, a, kT, { kz, mir: sg < 0, pv: pl.at[nm], lift: 0.004 * kT }), sg < 0);
       }
     }
 
