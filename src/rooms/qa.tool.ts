@@ -121,7 +121,9 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
     },
     pick(mat = 'plank') {
       const k = document.querySelector(`.bp-rmats [data-mat="${mat}"]`) as HTMLButtonElement | null;
-      if (k) k.click(); else b.room.pick(mat as never);
+      const n0 = R.set.list.length;
+      if (k) k.click();
+      if (R.set.list.length === n0) b.room.pick(mat as never);
       room = R.set.list[R.set.list.length - 1] ?? null;
       b.open(null, 'select');
       return room ? { id: room.id, mat: room.mat, openings: room.openings, missing: room.shell.missing(), stage: room.shell.stageName() } : 'no room';
