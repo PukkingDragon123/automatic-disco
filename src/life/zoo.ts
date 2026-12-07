@@ -2,7 +2,9 @@
 // straight to the screen (no post pipeline), so sculpt and paint can be judged in one capture.
 //   ?c=lion:4,bear:3,elk:2   kind:seed[:gene+gene] cells     &cols=3   &face=1 frames the heads   &yaw=0.9 &pitch=0.25 &dist=3
 //   &flare=1 the display morph   &glow=1.5 the markings' glow   &night=1 dim lights
-//   kind:seed:cy_cargo+cy_collar fits robotic parts (life/cyber)   &mode=idle|move &spd=1.2   &t=2.4 seconds of animation before the capture   &lid=1 shuts the eyelids   &far=1 the far LOD
+//   kind:seed:cy_cargo+cy_collar fits robotic parts (life/cyber)   &mode=idle|move|fly &spd=1.2   &t=2.4 seconds of animation before the capture   &lid=1 shuts the eyelids   &far=1 the far LOD
+//   &fit=1 frames each whole body from its posed, skinned bounds once the model has landed (&dist scales the margin)
+//   &posture=roost|sleep|alert|threat the animator's carriage (a bat hangs at its roost)   &group=1 also takes bestiary and archetype ids
 import * as THREE from 'three';
 import { wildDesign, type Kind } from './design';
 import { BEASTS, beastDesign } from './bestiary';
@@ -19,7 +21,9 @@ const cells = (P.get('c') ?? 'lion:4,bear:3,elk:2,frog:5,monitor:3,boar:2').spli
 const nCells = P.get('angles') === '1' ? 5 : cells.length;
 const cols = Number(P.get('cols') ?? Math.min(3, nCells)), rows = Math.ceil(nCells / cols);
 const yaw0 = Number(P.get('yaw') ?? 0.9), pitch = Number(P.get('pitch') ?? 0.25), dk = Number(P.get('dist') ?? 3), face = P.get('face') === '1';
-const mode = (P.get('mode') ?? 'idle') as 'idle' | 'move', T = Number(P.get('t') ?? 2.4);
+const mode = (P.get('mode') ?? 'idle') as 'idle' | 'move' | 'fly', T = Number(P.get('t') ?? 2.4), fit = P.get('fit') === '1';
+/** a cell's design: a bestiary species id, an archetype id (a bred beast), else a procedural kind */
+const designFor = (kind: string, seed: number) => ARCHETYPE[kind] ? designOf(archetypeGenome(ARCHETYPE[kind], seed), { fit: ARCHETYPE[kind].implants.filter((id) => id.startsWith('cy_')) }) : BEASTS[kind] ? beastDesign(kind, seed) : wildDesign(kind as Kind, planetPalette(seed, 'amber'), seed * 100);
 const cv = document.getElementById('c') as HTMLCanvasElement;
 const R = new THREE.WebGLRenderer({ canvas: cv, antialias: false });
 R.setSize(innerWidth, innerHeight); R.shadowMap.enabled = true; R.setScissorTest(true);
@@ -32,7 +36,7 @@ const shots = (P.get('lineup') === '1' || P.get('group') === '1' || P.get('fish'
   const seed = Number(seedS ?? 3);
   // a bestiary species id (stiltwool, mossback...) builds that species, an archetype id (dungbull, fourhand...) that
   // bred beast; anything else a procedural kind
-  const d = ARCHETYPE[kind] ? designOf(archetypeGenome(ARCHETYPE[kind], seed), { fit: ARCHETYPE[kind].implants.filter((id) => id.startsWith('cy_')) }) : BEASTS[kind] ? beastDesign(kind, seed) : wildDesign(kind as Kind, planetPalette(seed, 'amber'), seed * 100);
+  const d = designFor(kind, seed);
   // cy_* entries are robotic parts (cyborg workers), everything else a gene
   if (genes) for (const g of genes.split('+')) { if (g.startsWith('cy_')) (d.fit ??= []).push(g); else if (!d.genes.includes(g)) d.genes.push(g); }
   const t0 = performance.now(), m = buildSpeciesModel(d), ms = performance.now() - t0;
@@ -51,7 +55,8 @@ const shots = (P.get('lineup') === '1' || P.get('group') === '1' || P.get('fish'
   if (P.get('far') === '1' && m.far) { mesh.geometry = m.far.geo; (mesh.material as THREE.MeshLambertMaterial).map = m.far.tex; mesh.onBeforeRender = () => void 0; }
   const an = new Animator(m.rig, bones, mesh);
   if (P.get('curl') === '1') an.curl(1);
-  for (let t = 0; t < T; t += 1 / 30) an.update(1 / 30, { speed: mode === 'move' ? Number(P.get('spd') ?? 1.2) : 0, turn: 0, state: mode, act: 0, lookYaw: 0, lookPitch: 0, ground: () => 0, air: 0 });
+  if (P.has('posture')) an.posture = P.get('posture') as Animator['posture'];
+  for (let t = 0; t < T; t += 1 / 30) an.update(1 / 30, { speed: mode === 'move' ? Number(P.get('spd') ?? 1.2) : 0, turn: 0, state: mode, act: 0, lookYaw: 0, lookPitch: 0, ground: () => 0, air: mode === 'fly' ? 0.9 : 0 });
   // &lid=0..1 forces the eyelids (checks that a blink closes the eye)
   if (P.has('lid')) for (const l of m.rig.lids) bones[l.bone].quaternion.setFromAxisAngle(new THREE.Vector3(...l.axis), Number(P.get('lid')) * 1.62);
   mesh.updateMatrixWorld(true);
@@ -62,7 +67,16 @@ const shots = (P.get('lineup') === '1' || P.get('group') === '1' || P.get('fish'
   cam.position.set(tgt.x + Math.sin(yaw) * Math.cos(pit) * D, tgt.y + Math.sin(pit) * D, tgt.z + Math.cos(yaw) * Math.cos(pit) * D);
   cam.lookAt(tgt);
   console.log(spec, d.name, 'tris', (m.geo.index?.count ?? 0) / 3, 'build ms', ms.toFixed(0));
-  return { scene, cam };
+  // &fit=1: once the model is in, frame the posed body's own bounds (antlers, tails, wings and all)
+  const reframe = () => {
+    if (!fit || face) return;
+    mesh.computeBoundingBox(); const bb = mesh.boundingBox!.clone().applyMatrix4(mesh.matrixWorld);
+    const c = bb.getCenter(new THREE.Vector3()), r = bb.getSize(new THREE.Vector3()).length() * 0.5;
+    const Df = (r / Math.sin(THREE.MathUtils.degToRad(cam.fov) * 0.5)) * (P.has('dist') ? dk : 1) * 0.92;
+    cam.position.set(c.x + Math.sin(yaw) * Math.cos(pit) * Df, c.y + Math.sin(pit) * Df, c.z + Math.cos(yaw) * Math.cos(pit) * Df);
+    cam.lookAt(c);
+  };
+  return { scene, cam, reframe };
 });
 // &fish=1: every sea-life kind side-on in a grid on blue water
 if (P.get('fish') === '1') {
@@ -88,7 +102,7 @@ if (P.get('group') === '1') {
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshLambertMaterial({ color: 0x4a6a40 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
   cells.forEach((spec, i) => {
     const [kind, seedS] = spec.split(':');
-    const d = wildDesign(kind as Kind, planetPalette(Number(seedS ?? 3), 'amber'), Number(seedS ?? 3) * 100);
+    const d = designFor(kind, Number(seedS ?? 3));
     const m = buildSpeciesModel(d), { mesh, bones } = makeInstance(m), an = new Animator(m.rig, bones, mesh);
     const a = i * 2.4, rr = 3 + i * 0.75; mesh.position.set(Math.cos(a) * rr, 0, Math.sin(a) * rr); mesh.rotation.y = i * 1.3;
     scene.add(mesh); mesh.updateMatrixWorld(true);
@@ -141,6 +155,7 @@ const W = innerWidth / cols, H = innerHeight / rows;
 // the realistic species' models arrive asynchronously (instances are upgraded in place): draw once they are in
 const draw = () => {
   shots.forEach((s, i) => {
+    s.reframe();
     const x = (i % cols) * W, y = innerHeight - (Math.floor(i / cols) + 1) * H;
     s.cam.aspect = W / H; s.cam.updateProjectionMatrix();
     R.setViewport(x, y, W, H); R.setScissor(x, y, W, H); R.render(s.scene, s.cam);

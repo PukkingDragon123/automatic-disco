@@ -14,12 +14,16 @@ import { colourise, creatureTexture, zoneTable } from './paint';
 import { composeSplice, spliceSpecies, splicePlan, type Composite } from './compose';
 import { fitCyber } from './cyber';
 import { farGeometry } from './lod';
+import { WILD, wildBase, optionsOf } from './wild';
 
-/** the species whose realistic model a design uses (its own, or a splice's torso donor), or null */
+/** the species whose realistic model a design uses (its own, a splice's torso donor, a wild design's base), or null */
 export function realSpecies(d: Design): string | null {
   if (d.splice) { const s = spliceSpecies(d); return s && CREATURES[s] ? s : null; }
-  return d.beast && CREATURES[d.beast] ? d.beast : null;
+  if (!d.beast) return wildBase(d);
+  return CREATURES[d.beast] ? d.beast : null;
 }
+/** the proportions a species was modelled at: its bestiary entry, or a wild base's (wild.ts) */
+const refOf = (sp: string) => BEASTS[sp] ?? WILD[sp];
 
 // ------------------------------------------------------------------------------------------------ proportions
 /** per bone: a linear map (column-major 3x3) about the bone's joint, and the joint's new rest position */
@@ -27,16 +31,16 @@ export interface Pose { A: Float32Array; at: Float32Array; k: number; lift: numb
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 function refDesign(id: string): Design {
-  const B = BEASTS[id];
-  return { plan: B.plan, lineage: B.lineage, genes: B.genes, size: B.sliders.size, len: B.sliders.len, beast: id } as unknown as Design;
+  const B = refOf(id);
+  return { plan: B.plan, lineage: B.lineage, genes: B.genes, size: B.sliders.size, len: B.sliders.len, beast: BEASTS[id] ? id : undefined } as unknown as Design;
 }
-/** the design's proportions against its species' own (bestiary) proportions */
+/** the design's proportions against its species' own (bestiary or wild base) proportions */
 export function poseOf(d: Design, rec: CreatureRec, sp: string): Pose {
-  const B = BEASTS[sp], s = B.sliders;
+  const s = refOf(sp).sliders;
   const fL = clamp(1 + (d.legLen - s.legLen) * 1.0, 0.7, 1.45), gL = clamp(1 + (d.legThick - s.legThick) * 0.9, 0.7, 1.5);
   const fN = clamp(1 + (d.neck - s.neck) * 1.2, 0.6, 1.6), fH = clamp(1 + (d.head - s.head) * 0.7, 0.75, 1.35);
   const fG = clamp(1 + (d.girth - s.girth) * 0.7, 0.75, 1.35), fT = clamp(1 + (d.tail - s.tail) * 1.5, 0.4, 2);
-  const k = bodyLength(d) / bodyLength(refDesign(sp));
+  const k = (bodyLength(d) / bodyLength(refDesign(sp))) * (rec.scale ?? 1);
   const bones = rec.bones, n = bones.length;
   const name = bones.map((b) => b.name);
   const kid = (i: number): number => {
@@ -82,6 +86,8 @@ export function poseOf(d: Design, rec: CreatureRec, sp: string): Pose {
   return { A, at, k, lift };
 }
 
+/** a bat's wing-arm bones in the Animator's order: shoulder, elbow, wrist, then the finger spars (types.ts wingFold) */
+const WING_BONES = ['wing', 'wingb', 'wingc', 'wingd3', 'wingd4', 'wingd5'];
 const pt = (P: Pose, i: number): V3 => [P.at[i * 3] * P.k, (P.at[i * 3 + 1] + P.lift) * P.k, P.at[i * 3 + 2] * P.k];
 
 // ------------------------------------------------------------------------------------------------ rig
@@ -114,6 +120,8 @@ export function realRig(d: Design, rec: CreatureRec, P: Pose): Rig {
     root: 0, head: bi('head'), jaw: bi('jaw'), tongue: -1, throat: -1,
     neck: [bi('neck0'), bi('neck1')].filter((x) => x >= 0), tail: [0, 1, 2, 3].map((i) => bi(`tail${i}`)).filter((x) => x >= 0),
     spine: [0, bi('chest')], wings: [], antennae: [], mandibles: [], stalks: [],
+    // a bat's hand-wings: shoulder, elbow and wrist per side with the local rotations that fold them (anim.ts)
+    ...(rec.wingFold ? { wingArms: ([-1, 1] as const).map((s) => { const nm = WING_BONES.filter((n) => bi(n + s) >= 0); return { side: s, bones: nm.map((n) => bi(n + s)), fold: nm.map((n) => rec.wingFold![n + s] ?? [0, 0, 0, 1]) }; }).filter((a) => a.bones.length >= 3) } : {}),
     lids: lids.map((l) => ({ bone: l.bone, axis: l.axis, amp: l.amp })), ears: [bi('ear-1'), bi('ear1')].filter((x) => x >= 0), ribs: bi('ribs'),
     eyes: [-1, 1].map((s) => ({ bone: bi(`eye${s}`), pupil: bi(`pupil${s}`) })).filter((e) => e.bone >= 0),
     rideH: hipsY, length: rec.length * P.k, height: (rec.height + P.lift) * P.k, width: rec.width * P.k, stride,
@@ -168,7 +176,28 @@ export function geometryOf(src: { UV: Float32Array; J: Uint16Array; W: Float32Ar
   return g;
 }
 
-function bake(d: Design, sp: string, rec: CreatureRec, P: Pose, src: CreatureSrc): Baked {
+/** a species' optional parts for one design (wild.ts): the index without the parts it does not carry, and the rest
+ *  positions with the ones it does grown by its seeded factors (each about its anchor, mirrored for the -X twin) */
+export function withOptions<S extends Pick<CreatureSrc, 'P' | 'OPT' | 'idx'>>(d: Design, rec: CreatureRec, src: S): S {
+  if (!src.OPT || !rec.opts?.length) return src;
+  const { on, k } = optionsOf(d, rec), O = src.OPT;
+  const keep: number[] = [];
+  for (let t = 0; t < src.idx.length; t += 3) { const o = O[src.idx[t]]; if (!o || on[o - 1]) keep.push(src.idx[t], src.idx[t + 1], src.idx[t + 2]); }
+  let P = src.P;
+  if (k.some((x, i) => on[i] && Math.abs(x - 1) > 1e-3)) {
+    P = src.P.slice();
+    for (let v = 0; v < O.length; v++) {
+      const o = O[v]; if (!o || !on[o - 1] || k[o - 1] === 1) continue;
+      const a = rec.opts[o - 1].at, kk = k[o - 1], ax = a[0] !== 0 && Math.sign(P[v * 3]) !== Math.sign(a[0]) ? -a[0] : a[0];
+      P[v * 3] = ax + (P[v * 3] - ax) * kk; P[v * 3 + 1] = a[1] + (P[v * 3 + 1] - a[1]) * kk; P[v * 3 + 2] = a[2] + (P[v * 3 + 2] - a[2]) * kk;
+    }
+  }
+  const idx = (src.idx instanceof Uint16Array ? new Uint16Array(keep) : new Uint32Array(keep)) as S['idx'];
+  return { ...src, P, idx };
+}
+
+function bake(d: Design, sp: string, rec: CreatureRec, P: Pose, src0: CreatureSrc): Baked {
+  const src = withOptions(d, rec, src0);
   const geo = geometryOf(src, bakeGeometry(src, rec, P));
   const data = new Uint8Array(src.img.data.length);
   colourise(d, rec, src.img.data, data, zoneTable(d, rec));
@@ -181,7 +210,7 @@ export interface RealModel {
   depthMat: THREE.MeshDepthMaterial; restWorld: V3[];
   real: { species: string; pose: Pose; rec: CreatureRec; sockets: Partial<Record<SocketName, { bone: number; at: V3 }>> };
   /** instances waiting for the model to arrive (swapped in place) */
-  live?: Set<{ mesh: THREE.SkinnedMesh }>;
+  live?: Set<{ mesh: THREE.SkinnedMesh; grow?: () => void }>;
   /** the far level of detail (lod.ts: the same vertices through a coarser index), once the model has arrived */
   far?: { geo: THREE.BufferGeometry; tex: THREE.DataTexture; depthMat: THREE.MeshDepthMaterial };
 }
@@ -220,7 +249,14 @@ export function realModel(d: Design): RealModel | null {
     depthMat: new THREE.MeshDepthMaterial({ map: placeholder, alphaTest: 0.5, depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }),
     real: { species: sp, pose: P, rec, sockets },
   };
+  // a titan's grove seats (titans/index.ts growGrove), on its bones as re-posed for this design
+  const grove = rec.grove?.map((g) => {
+    const b = names.indexOf(g.bone), q = rec.bones[Math.max(0, b)].pos, o = Math.max(0, b) * 9, A = P.A;
+    const dx = g.pos[0] - q[0], dy = g.pos[1] - q[1], dz = g.pos[2] - q[2];
+    return { bone: Math.max(0, b), off: [(A[o] * dx + A[o + 3] * dy + A[o + 6] * dz) * P.k, (A[o + 1] * dx + A[o + 4] * dy + A[o + 7] * dz) * P.k, (A[o + 2] * dx + A[o + 5] * dy + A[o + 8] * dz) * P.k] as V3, up: g.up, size: g.size * P.k, kind: g.kind };
+  });
   const finish = (b: Baked & { TV: Uint16Array }) => {
+    if (grove) b.geo.userData.grove = grove;
     m.geo = b.geo; m.tex = b.tex;
     m.far = { geo: farGeometry(b.geo, b.TV), tex: b.tex, depthMat: m.depthMat };
     m.depthMat.map = b.tex; m.depthMat.needsUpdate = true;
@@ -231,6 +267,8 @@ export function realModel(d: Design): RealModel | null {
       (inst.mesh as unknown as { boundingSphere: THREE.Sphere | null; boundingBox: THREE.Box3 | null }).boundingSphere = null;
       (inst.mesh as unknown as { boundingSphere: THREE.Sphere | null; boundingBox: THREE.Box3 | null }).boundingBox = null;
       const mat = inst.mesh.material as THREE.MeshLambertMaterial; mat.map = m.tex; mat.needsUpdate = true;
+      // a titan's grove takes root once its body has arrived
+      inst.grow?.();
     }
     m.live = undefined;
   };

@@ -51,10 +51,12 @@ export function splicePlan(d: Design): SplicePlan | null {
   if (!s || !host) return null;
   const H = CREATURES[host];
   const pick = (x?: string) => (built(x) ? x : host);
+  // a bat's forelimbs are wing-arms on their own bones (types.ts wingFold): a walking host keeps its own forelegs
+  const walker = (x?: string) => (built(x) && !CREATURES[x].wingFold ? x : host);
   const donor: Record<number, string> = {
     [REGION.tail]: pick(s.tail), [REGION.rump]: pick(s.rump), [REGION.torso]: pick(s.torso), [REGION.neck]: pick(s.head),
     [REGION.head]: pick(s.head), [REGION.eye]: pick(s.head), [REGION.mouth]: pick(s.head), [REGION.jaw]: pick(s.jaw ?? s.head),
-    [REGION.fore]: pick(s.fore), [REGION.hind]: pick(s.hind), [REGION.mid]: host, [BACK]: pick(s.back), 0: host,
+    [REGION.fore]: walker(s.fore), [REGION.hind]: pick(s.hind), [REGION.mid]: host, [BACK]: pick(s.back), 0: host,
   };
   // the extra pair: only a six-limbed donor has a middle pair to give (its own mid limbs, socket for socket)
   const arms = built(s.arms) && sixOf(CREATURES[s.arms]) ? s.arms : null;

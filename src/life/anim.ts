@@ -53,6 +53,8 @@ export class Animator {
   private breathPh = Math.random() * 6;
   // defence: curled into a ball (0..1), and rolling as a ball along the direction of travel
   private curlK = 0; private curlT = 0; private rollA = 0;
+  /** a bat's hand-wings: 0 folded .. 1 spread (rig.wingArms) */
+  private wingOpen = 0;
   /** the body's carriage, set by the AI: relaxed, alert (head and ears up), sleep (curled, eyes shut, slow breath),
    *  threat (head low, back arched, jaw open, ears pinned), roost (hung upside down, wings folded) */
   posture: 'relaxed' | 'alert' | 'sleep' | 'threat' | 'roost' = 'relaxed';
@@ -178,7 +180,8 @@ export class Animator {
     const gal = this.run * Math.sin(ph * 2 + 0.6) * 0.07;
     _e.set(lunge * 0.12 + (inp.state === 'eat' ? 0.18 : 0) + hopPitch - hit * 0.16 + gal, -swing * 0.5, this.lean + roll + shake + hit * 0.1 * this.hitSide, 'YXZ');
     root.quaternion.setFromEuler(_e);
-    if (pz === 'roost') { root.quaternion.multiply(_q.setFromEuler(_e.set(0, 0, Math.PI))); root.position.y += rig.rideH * 2.2; }
+    // at the roost: a bat on hand-wings (rig.wingArms) hangs head-down from its feet, anything else rolls over
+    if (pz === 'roost') { if ((rig as { wingArms?: unknown }).wingArms) root.quaternion.setFromEuler(_e.set(Math.PI / 2, 0, 0)); else root.quaternion.multiply(_q.setFromEuler(_e.set(0, 0, Math.PI))); root.position.y += rig.rideH * 2.2; }
     // rolling: the ball turns about its side axis by the distance travelled over its radius
     if (this.rolling && cu > 0.7) { this.rollA += (spd * dt) / Math.max(0.1, rig.width * 0.9); root.quaternion.multiply(_q.setFromEuler(_e.set(this.rollA, 0, 0))); }
     if (inp.state === 'stunned') root.quaternion.multiply(_q.setFromEuler(_e.set(Math.sin(this.t * 13) * 0.08, 0, Math.sin(this.t * 9) * 0.12)));
@@ -270,6 +273,23 @@ export class Animator {
       const fold = rig.plan !== 'hexapod' && rig.plan !== 'octopod';
       B[w].quaternion.setFromEuler(_e.set(0, flying ? s * 0.9 : fold ? s * 1.15 : 0, -s * (flying ? f : fold ? 0.42 : 0.06)));
     });
+    // hand-wings on jointed arms (the creature standard's bats: rig.wingArms, shoulder, elbow, wrist per side): the
+    // rest pose is the spread wing. On the ground and at the roost each joint turns to its folded rotation, the arm
+    // laid along the flank; in flight the shoulder beats the wing through its stroke and the elbow and wrist draw the
+    // hand in on the upstroke, so the membrane slackens and fills again
+    const arms = (rig as { wingArms?: { side: number; bones: number[]; fold: number[][] }[] }).wingArms;
+    if (arms) {
+      this.wingOpen += ((inp.state === 'fly' && !this.deathT ? 1 : 0) - this.wingOpen) * Math.min(1, dt * 5);
+      const o = this.wingOpen, beat = Math.sin(this.t * 8.5), up = Math.max(0, Math.cos(this.t * 8.5 - 0.4));
+      // bones: shoulder, elbow, wrist, then the hand's finger spars (folded together onto the forearm)
+      for (const a of arms) a.bones.forEach((b, j) => {
+        _q.set(a.fold[j][0], a.fold[j][1], a.fold[j][2], a.fold[j][3]).slerp(_q4.identity(), o);
+        if (j === 0) _q2.setFromEuler(_e.set(0, a.side * 0.2 * up * o, a.side * (0.12 + beat * 0.72) * o));
+        else if (j < 3) _q2.setFromEuler(_e.set(0, a.side * (j === 1 ? 0.3 : 0.55) * up * o, -a.side * (j === 2 ? 0.25 : 0) * up * o));
+        else _q2.setFromEuler(_e.set(0, a.side * 0.12 * (j - 3) * up * o, 0));
+        B[b].quaternion.copy(_q2).multiply(_q);
+      });
+    }
     // blinks: now and then (sometimes twice), shut by a blow, stunned flutters, half-shut in death
     if (rig.lids.length) {
       if (this.blinkT < 0) { this.blinkIn -= dt * (inp.state === 'stunned' ? 6 : 1); if (this.blinkIn <= 0) { this.blinkT = 0; this.blinks = Math.random() < 0.2 ? 2 : 1; } }
@@ -333,7 +353,9 @@ export class Animator {
     }
     // legs
     this.obj.updateMatrixWorld(true);
-    for (const lg of rig.legs) this.leg(lg, inp, stride);
+    // a bat hung at its roost grips with its feet: the legs keep their rest pose (pointing up at the ceiling)
+    if (this.posture === 'roost' && (rig as { wingArms?: unknown[] }).wingArms) { for (const lg of rig.legs) lg.bones.forEach((b, j) => (j ? B[b].quaternion.identity() : B[b].quaternion.setFromEuler(_e.set(Math.PI / 2, 0, 0)))); }
+    else for (const lg of rig.legs) this.leg(lg, inp, stride);
   }
 
   private serpent(_dt: number, spd: number, inp: AnimIn) {

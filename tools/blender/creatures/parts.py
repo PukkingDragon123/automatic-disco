@@ -27,6 +27,10 @@ class Part:
         self.info = info or {}
         self.vtag = None              # optional per vertex sub-tag (0..1 floats the painter reads)
         self.flare = None             # optional per vertex display-morph delta (n,3)
+        # an optional part (a wild base species' gene-driven antlers, horns, tusks, mane, sail, frill, club): drawn only
+        # for designs carrying one of `genes` (and none of `none`); `of` > 1 splits the designs that carry them into
+        # seeded variants (this part is variant `v`); `scale` the range each design's copy is grown by about `at`
+        self.opt = None               # dict(genes=[...], none=[...], v=0, of=1, scale=(lo, hi), at=point) or None
 
     def mirrored(self, name=None):
         """the -X twin (faces flipped so they stay outward)"""
@@ -37,6 +41,7 @@ class Part:
         p = Part(name or self.name.replace('l', 'r', 1), V, F, bone, self.tag, self.region, W, self.uvmode, self.dens, self.smooth, dict(self.info, mirror=True))
         p.vtag = self.vtag
         p.flare = None if self.flare is None else self.flare * np.array([-1, 1, 1])
+        p.opt = None if self.opt is None else dict(self.opt, at=np.asarray(self.opt.get('at', self.V.mean(axis=0))) * np.array([-1, 1, 1]), twin=True)
         return p
 
 
@@ -45,7 +50,7 @@ def _mirror_bone(b):
         return None
     if b.endswith('-1'):
         return b[:-2] + '1'
-    if b.endswith('1') and not b.endswith('-1') and (b.startswith(('lid', 'eye', 'pupil', 'ear', 'leg', 'foot'))):
+    if b.endswith('1') and not b.endswith('-1') and (b.startswith(('lid', 'eye', 'pupil', 'ear', 'leg', 'foot', 'wing', 'thumb', 'arm', 'hand'))):
         return b[:-1] + '-1'
     return b
 

@@ -432,11 +432,17 @@ def build(name, look=False):
     import importlib
     t0 = time.time()
     sp = importlib.import_module('species.' + name)
+    # the atlas's size: a titan's hide wants more texels than a deer's
+    global TEX
+    TEX = getattr(sp, 'TEX', 512)
     B = sp.build()
     F = FIT.Fit(B)
     P = F.run().copy()
     T = F.T
     K = rigging.build_skeleton(B, F)
+    # extra bones a species rigs its parts to (a bat's finger spars)
+    if hasattr(sp, 'bones'):
+        sp.bones(B, F, K)
     Wb = rigging.body_weights(B, F, K)
     # the coat: fleece and shag displace the hide outward
     Nb = vertex_normals(P, T.faces)
@@ -601,10 +607,19 @@ def build(name, look=False):
     outFL = np.zeros((len(outP), 3), dtype=np.float32)
     for kk, j in key2i.items():
         outFL[j] = fl_v[kk[0]]
+    # optional parts: per vertex the option's number (1..) in the manifest's opts, 0 always drawn
+    opts, vopt = option_table(plist, mesh, K)
+    outOpt = np.zeros(len(outP), dtype=np.uint8)
+    for kk, j in key2i.items():
+        outOpt[j] = vopt[kk[0]]
     extra = {'_FLARE': (outFL, 5126, 'VEC3'),
              '_TV': (np.array([t if t >= 0 else 65535 for t in outTV], dtype=np.uint16), 5123, 'SCALAR'),
              '_REG': (np.array([REGION_IDS.get(r, 0) for r in outReg], dtype=np.uint8), 5121, 'SCALAR'),
              '_DISP': (np.where(tv >= 0, disp[np.maximum(tv, 0)], 0).astype(np.float32), 5126, 'SCALAR')}
+    if opts:
+        extra['_OPT'] = (outOpt, 5121, 'SCALAR')
+    global LAST_OPT
+    LAST_OPT = (opts, outOpt)
     # the spare rump (region 'spare', never drawn by itself): the hindquarters and tail again with the hind legs folded
     # flush into their sockets, rigid on the hips (the tail keeps its bones); a splice composer grafts copies of it
     # beside the beast's own rump (extra rumps)
@@ -640,6 +655,11 @@ def build(name, look=False):
     size = write_glb(os.path.join(OUT, name + '.glb'), outP, outN, outUV, J, Wt, np.array(tris).reshape(-1), extra, png, (names, K.parent, K.pos))
     rec = manifest_record(name, B, F, K, P, sp, size, len(tris))
     rec['sockets'] = sockets(B, F, K, P)
+    if opts:
+        rec['opts'] = opts
+    # extra manifest fields a species declares (a bat's folded-wing pose, a titan's grove seats)
+    if hasattr(sp, 'manifest'):
+        rec.update(sp.manifest(B, F, K, P))
     if look:
         np.save(os.path.join(HERE, '..', 'out', 'cr_%s_img.npy' % name), img)
     print('  %s: %.1f KB in %.1fs' % (name, size / 1024, time.time() - t0))
@@ -692,6 +712,38 @@ def _spare_rump(F, T, P, Nb, tris, tri_face, key2i, mesh, nbody):
                 v = inv[c]
                 out_map[c] = pos.get(v, P[v])
     return out_t, out_map
+
+
+LAST_OPT = ([], None)
+
+
+def option_table(plist, mesh, K):
+    """the optional parts' table for the manifest (one entry per option id: a part and its mirror twin share it) and
+    per mesh vertex its option number (1.., 0 = always drawn). A part's opt: dict(id, genes, none, v, of, scale, at)"""
+    opts, key_of, part_opt = [], {}, []
+    for p in plist:
+        o = getattr(p, 'opt', None)
+        if not o:
+            part_opt.append(0)
+            continue
+        key = o['id']
+        if key not in key_of:
+            at = np.asarray(o.get('at', p.V.mean(axis=0)), dtype=np.float64)
+            if o.get('twin'):
+                at = at * np.array([-1, 1, 1])
+            ent = dict(id=key, genes=list(o.get('genes', ())), at=[round(float(x), 4) for x in at])
+            if o.get('none'):
+                ent['none'] = list(o['none'])
+            if int(o.get('of', 1)) > 1:
+                ent['v'], ent['of'] = int(o.get('v', 0)), int(o['of'])
+            if o.get('scale'):
+                ent['scale'] = [round(float(x), 3) for x in o['scale']]
+            opts.append(ent)
+            key_of[key] = len(opts)
+        part_opt.append(key_of[key])
+    assert len(opts) < 255
+    vopt = np.array([part_opt[pi] if pi >= 0 else 0 for pi in mesh.vpart], dtype=np.uint8)
+    return opts, vopt
 
 
 def _part_offset(mesh, pi):

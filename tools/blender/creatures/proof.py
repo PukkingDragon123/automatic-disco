@@ -18,6 +18,8 @@ import numpy as np  # noqa: E402
 
 import make  # noqa: E402
 NIGHT = False
+POSE = None
+OPTS = set()
 import paint as PAINT  # noqa: E402
 from tex import RAMPS  # noqa: E402
 
@@ -35,8 +37,8 @@ def bestiary_colors(name):
     return out
 
 
-def colourise(img, name, zones):
-    cols = bestiary_colors(name)
+def colourise(img, name, zones, sp=None):
+    cols = bestiary_colors(name) or dict(getattr(sp, 'PROOF', {}))
     Z = PAINT.ZONES
     table = {}
     for zn, zid in Z.items():
@@ -52,13 +54,55 @@ def colourise(img, name, zones):
     return rgb
 
 
+def _qm(q):
+    x, y, z, w = q
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def pose_lbs(P, J, Wt, K, local):
+    """skin the mesh with local bone rotations {bone name: (x, y, z, w)} (identity rest rotations, joints at rest)"""
+    n = len(K.names)
+    Rw = [np.eye(3)] * n
+    pw = [None] * n
+    for b in range(n):
+        Rl = _qm(local[K.names[b]]) if K.names[b] in local else np.eye(3)
+        pa = K.parent[b]
+        if pa < 0:
+            Rw[b], pw[b] = Rl, K.pos[b]
+        else:
+            Rw[b] = Rw[pa] @ Rl
+            pw[b] = pw[pa] + Rw[pa] @ (K.pos[b] - K.pos[pa])
+    out = np.zeros_like(P)
+    for c in range(4):
+        b = J[:, c].astype(int)
+        w = Wt[:, c][:, None]
+        R = np.stack([Rw[i] for i in b])
+        q = P - np.stack([K.pos[i] for i in b])
+        out += w * (np.stack([pw[i] for i in b]) + np.einsum('nij,nj->ni', R, q))
+    return out
+
+
 def render(name, out, views, size):
     import bpy
     import look
     import importlib
     sp = importlib.import_module('species.' + name)
     rec, img, (P, N, UV, tris, J, Wt, names, K) = make.build(name)
-    rgb = colourise(img, name, getattr(sp, 'ZONE_COLORS', {}))
+    if POSE == 'fold' and rec.get('wingFold'):
+        P = pose_lbs(P, J, Wt, K, rec['wingFold'])
+    rgb = colourise(img, name, getattr(sp, 'ZONE_COLORS', {}), sp)
+    # optional parts: draw only the options named (--opts id,id; default none of them)
+    opts, vopt = make.LAST_OPT
+    if vopt is not None and len(opts):
+        keep = {i + 1 for i, o in enumerate(opts) if o['id'] in OPTS}
+        ok = np.array([True] + [i in keep for i in range(1, 256)])
+        tv = np.array(tris).reshape(-1, 3)
+        n0 = len(vopt)
+        vo = np.zeros(len(P), dtype=np.int64)
+        vo[:n0] = vopt
+        tris = [tuple(t) for t in tv[ok[vo[tv]].all(axis=1)]]
     from PIL import Image
     tpath = out + '.tex.png'
     Image.fromarray(rgb).save(tpath)
@@ -120,7 +164,7 @@ def render(name, out, views, size):
                 o.data.energy *= 0.08
     hd = K.pos[K.names.index('head')]
     ey = K.pos[K.names.index('eye1')]
-    ft = K.pos[K.names.index('foot01')]
+    ft = K.pos[K.names.index('foot01' if 'foot01' in K.names else 'foot11')]
     look.render_views(sc, co, lo, hi, views, size, out, focus=dict(close=hd, face=hd, eye=ey, eyef=ey, foot=ft))
     os.remove(tpath)
     os.remove(rpath)
@@ -133,4 +177,6 @@ if __name__ == '__main__':
     views = a[a.index('--views') + 1].split(',') if '--views' in a else ['3q', 'side', 'face']
     size = int(a[a.index('--size') + 1]) if '--size' in a else 420
     NIGHT = '--night' in a
+    POSE = a[a.index('--pose') + 1] if '--pose' in a else None
+    OPTS = set(a[a.index('--opts') + 1].split(',')) if '--opts' in a else set()
     render(name, out, views, size)

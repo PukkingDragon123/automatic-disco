@@ -196,7 +196,9 @@ def base_paint(T, C, fleece_cell=0.016, staple=0.045, hair=0.006, hair_len=5.0, 
     # hair strokes never finer than two texels across: a pixel artist's strokes, not per-texel noise
     hs = max(hair, C.get('texel', 0.0) * 2.0)
     st = strokes(T, B, hs, length=max(hair_len, 4.0))
-    tone[hairm] = quant((st[hairm] - 0.5) * 2.0, T.dither[hairm])
+    # coherent strands: a lighter lock or a dark parting where the stroke field is strong, the coat's own step between
+    # (a narrow dither only roughens their edges: never a field of checkered texels)
+    tone[hairm] = quant((st[hairm] - 0.5) * 3.0, T.dither[hairm], 0.3)
     # countershading on short coats: the belly zone below the flank line
     belly = hairm & (T.th > 0.72 + (fbm(T.R * 18, 2, 4) - 0.5) * 0.12) & (T.lf < 0)
     zone[belly] = Z['belly']
@@ -290,7 +292,7 @@ def anat_shade(T, C, zone, tone, counter=1.0, legs=0.8, tail=0.6, ao=1.4, ears=0
     off = np.zeros(T.n)
     trunk = T.lf < 0
     # countershading: a smooth ramp from the dorsal line to the ventral midline (limbs: the outside darker)
-    off += np.where(trunk, (T.th - 0.45) * 1.7, (T.th - 0.5) * 0.8) * counter
+    off += np.where(trunk, (T.th - 0.45) * 1.7, (T.th - 0.5) * 0.8 * np.clip(T.lf / 0.4, 0, 1)) * counter
     # extremities
     off -= np.where(T.lf >= 0, np.clip((T.lf - 0.5) / 0.45, 0, 1), 0) * legs
     tl = T.reg == 1
@@ -305,7 +307,10 @@ def anat_shade(T, C, zone, tone, counter=1.0, legs=0.8, tail=0.6, ao=1.4, ears=0
         if len(idx):
             occ[idx] = PAINT.ao(B.S, T.R[idx], T.N[idx], sc)
         off -= np.clip(occ - 0.12, 0, 1) * ao * 2.2
-    tone[m] = tone[m] + quant(off[m], T.dither[m], 0.9)
+    # palette bands, as a pixel artist shades: whole steps with a narrow dithered seam, the seams broken along the
+    # hair's lie (or the hide's grain) so they read as form, not as contour lines or a checkered field
+    st = strokes(T, B, max(0.004, C.get('texel', 0.004) * 2.5), length=5.0, seed=21)
+    tone[m] = tone[m] + quant(off[m] + (st[m] - 0.5) * 0.9, T.dither[m], 0.3)
     ear = tg == C['TAGS'].index('ear')
     if ears and ear.any():
         # ear tips and rims darker (the vt sub-tag runs root .. tip on ears built by parts.ear_leaf)

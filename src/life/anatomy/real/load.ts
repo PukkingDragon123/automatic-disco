@@ -6,6 +6,8 @@ export interface CreatureSrc {
   name: string;
   P: Float32Array; N: Float32Array; UV: Float32Array; J: Uint16Array; W: Float32Array;
   TV: Uint16Array; REG: Uint8Array; DISP: Float32Array; FLARE: Float32Array | null;
+  /** per vertex its optional part's number (types.ts CreatureRec.opts, 1..; 0 always drawn), when the species has any */
+  OPT: Uint8Array | null;
   idx: Uint16Array | Uint32Array;
   /** the spare rump's triangles (region 13: drawn only as a splice's extra rumps) */
   spare: Uint32Array;
@@ -64,6 +66,7 @@ export function parseCreature(name: string, buf: ArrayBuffer): Promise<CreatureS
     J: acc(at.JOINTS_0) as Uint16Array, W: acc(at.WEIGHTS_0) as Float32Array,
     TV: acc(at._TV) as Uint16Array, REG: acc(at._REG) as Uint8Array, DISP: acc(at._DISP) as Float32Array,
     FLARE: at._FLARE !== undefined ? (acc(at._FLARE) as Float32Array) : null,
+    OPT: at._OPT !== undefined ? (acc(at._OPT) as Uint8Array) : null,
     idx: (all instanceof Uint16Array ? new Uint16Array(main) : new Uint32Array(main)) as Uint16Array | Uint32Array, img,
   }));
 }

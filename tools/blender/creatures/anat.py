@@ -33,9 +33,11 @@ def mx(p):
 class Limb:
     """one limb on the +X side (mirrored for -X). joints: J0 (shoulder or hip joint) .. J1 (elbow, stifle) .. J2
     (carpus, hock) .. J3 (fetlock, or the ankle / wrist for feet that stand flat) .. foot (the sole's contact point);
-    `emerge`: where the free limb leaves the body (0..1 from J0 to J1), `radii` per joint, `foot` the foot kind."""
+    `emerge`: where the free limb leaves the body (0..1 from J0 to J1), `radii` per joint, `foot` the foot kind.
+    `role`: 'leg' (walked on: the Animator's IK), 'arm' (a biped's forelimb: bones arm, armb, armc, hand) or 'wing'
+    (a bat's hand-wing arm: wing, wingb, wingc, thumb; folded and beaten by the Animator's wing code)."""
 
-    def __init__(self, name, J, radii, foot, emerge=0.75, three=True, foot_y=None, pole=None, tarsus=None, end=None):
+    def __init__(self, name, J, radii, foot, emerge=0.75, three=True, foot_y=None, pole=None, tarsus=None, end=None, role='leg'):
         self.name = name
         self.J = [np.asarray(j, dtype=np.float64) for j in J]
         self.radii = list(radii)
@@ -46,6 +48,7 @@ class Limb:
         self.pole = pole
         self.tarsus = tarsus
         self.end = end  # the end ring's centre (where the foot part meets the limb); default: the last joint
+        self.role = role
 
 
 class Beast:

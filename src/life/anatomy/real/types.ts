@@ -48,6 +48,17 @@ export interface CreatureRec {
   /** colours of the zones the design does not set: zone name -> [ramp, step] */
   zones: Record<string, [string, number]>;
   sockets?: Record<string, { bone: string; pos: V3 }>;
+  /** optional parts (a wild base species' gene-driven antlers, horns, tusks, mane, sail, frill, club; vertex attribute
+   *  _OPT = index + 1): drawn for designs carrying any of `genes` and none of `none`; `of` > 1 splits those designs
+   *  into seeded variants (this is variant `v`); each design grows its copy by a seeded factor in `scale` about `at` */
+  opts?: { id: string; genes: string[]; none?: string[]; v?: number; of?: number; scale?: [number, number]; at: V3 }[];
+  /** a bat's hand-wings (bones wing, wingb, wingc per side): the rest pose is the spread wing; `fold` the local
+   *  rotations (x, y, z, w) of shoulder, elbow and wrist that fold it along the flank */
+  wingFold?: Record<string, [number, number, number, number]>;
+  /** a titan's grove seats (titans/index.ts GroveSeat, bone by name) */
+  grove?: { bone: string; pos: V3; up: V3; size: number; kind: 'tree' | 'young' | 'sapling' | 'fern' }[];
+  /** a titan modelled at a workable size: its species' design is this many times larger than the model */
+  scale?: number;
 }
 
 /** the painted zones (paint.py ZONES) */

@@ -62,6 +62,18 @@ def rest_frame(d, pole):
     return [round(float(x), 5) for x in quat_of(Rm.T)]
 
 
+def limb_bones(lb, pair, s):
+    """a limb's four bone names: a leg's leg<pair><side>, ..b, ..c, foot<pair><side>; a biped's arm (arm, armb, armc,
+    hand) or a bat's wing arm (wing, wingb, wingc, thumb), per side"""
+    role = getattr(lb, 'role', 'leg')
+    if role == 'wing':
+        return ['wing%d' % s, 'wingb%d' % s, 'wingc%d' % s, 'thumb%d' % s]
+    if role == 'arm':
+        return ['arm%d' % s, 'armb%d' % s, 'armc%d' % s, 'hand%d' % s]
+    n = 'leg%d%d' % (pair, s)
+    return [n, n + 'b', n + 'c', 'foot%d%d' % (pair, s)]
+
+
 def build_skeleton(B, F):
     """bones from the anatomy's joints and the fitted tube"""
     K = Skeleton()
@@ -101,12 +113,14 @@ def build_skeleton(B, F):
         par = 'hips' if key == 'h' else 'chest'
         for s in (-1, 1):
             J = [j * np.array([s, 1, 1]) for j in lb.J]
-            n = 'leg%d%d' % (pair, s)
-            names = [n, n + 'b', n + 'c', 'foot%d%d' % (pair, s)]
+            names = limb_bones(lb, pair, s)
             K.add(names[0], par, J[0])
             K.add(names[1], names[0], J[1])
             K.add(names[2], names[1], J[2])
             K.add(names[3], names[2], J[3])
+            K.meta.setdefault('limbs', {})[(key, s)] = [K.i(x) for x in names]
+            if getattr(lb, 'role', 'leg') != 'leg':
+                continue
             kind = 'hind' if key == 'h' else 'fore'
             pole = np.array([0, 0, 1.0]) if kind == 'hind' else np.array([0, 0, -1.0])
             if lb.pole is not None:
@@ -222,7 +236,6 @@ def body_weights(B, F, K):
                 W[v] = {b: x * (1 - w) for b, x in W[v].items()}
                 W[v][ribs] = W[v].get(ribs, 0) + w
     # limbs: the socket skin and the limb tube
-    legs = {(lg['pair'], lg['side']): lg for lg in K.meta['legs']}
     for key in ('f', 'm', 'h'):
         for side, s in (('l', 1), ('r', -1)):
             lb_name = key + side
@@ -233,9 +246,7 @@ def body_weights(B, F, K):
                         W[v] = dict(W[T.loops[lb_name][i]]) if W[T.loops[lb_name][i]] else {bi('chest'): 1.0}
                 W[T.index[('limbcap', lb_name)]] = dict(W[T.loops[lb_name][0]])
                 continue
-            pair = PAIR[key] if 'm' in B.limbs else (0 if key == 'f' else 1)
-            lg = legs[(pair, s)]
-            bones = lg['bones']
+            bones = K.meta['limbs'][(key, s)]
             path, cum, fr = F.info['limb_path'][key]
             # joint fractions along the path (path = [E, J1, J2, J3(, end)])
             tot = cum[-1]
