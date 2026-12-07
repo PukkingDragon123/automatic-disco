@@ -107,11 +107,11 @@ export class Bot {
     const S = this.c.salvage; if (!S) return;
     const idle = (this.c.arms as Any[]).filter((a) => a.kind === 'manipulator' && !a.job && !a.controlled && a.hp > 0);
     if (!idle.length) return;
-    // the wreck first: the arms strip it while pieces are left in reach
-    if ((S.wreck?.left?.().length ?? 0) > 0 && S.queue.length) return;
     this.scan();
     const used: Spot[] = [];
     for (const a of idle) {
+      // the wreck first: an arm with a queued piece in its reach takes that (the queue hands it out)
+      if ((S.queue as Any[]).some((q) => !q.taken && !q.held && a.inReach(q.x, q.z))) continue;
       for (const item of this.wants()) {
         const l = (this.spots.get(item) ?? []).filter((s) => a.inReach(s.x, s.z) && !used.some((u) => Math.hypot(u.x - s.x, u.z - s.z) < 1.2));
         if (!l.length) continue;
