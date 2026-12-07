@@ -295,9 +295,10 @@ def fx_grain(axis, lines=22.0, knots=0.012, weather=0.0):
         c.v -= np.where(kn & kd, 1.4, 0)
         out = {}
         if weather:
-            wz = np.clip((0.6 - c.Q[:, 1]) / 0.6, 0, 1) * weather + np.clip(tex.vnoise(c.P, 1.3, c.seed + 9) - 0.62, 0, 1) * 2.0
-            out['alt2'] = H(c.px, c.py, 4, c.seed) < wz * 0.55
-            out['alt2v'] = c.v - 0.2
+            # silvered only along the foot where the splash reaches, broken up along the grain
+            wz = np.clip((0.4 - c.Q[:, 1]) / 0.4, 0, 1) * weather * (0.6 + tex.vnoise(np.stack([a * 0.5, acr * 4.0, a * 0.0], 1), 2.0, c.seed + 9))
+            out['alt2'] = H(c.px, c.py, 4, c.seed) < (wz - 0.15) * 1.8
+            out['alt2v'] = c.v - 0.9
         return out
     return f
 
@@ -359,10 +360,12 @@ def fx_corr(src=(3.0,), rust=0.25, p=0.16):
         cell = H(fl(c.Q[:, 0] * 16), fl(c.Q[:, 1] * 16 + c.Q[:, 2] * 16), 3, c.seed)
         c.v += (cell - 0.5) * 0.55
         st = streaks(c, src, p=p, lmin=0.12, lmax=0.7)
-        patch = (tex.vnoise(c.P, 2.2, c.seed + 4) > 0.72 - rust * 0.3) & (H(c.px, c.py, 7, c.seed) < 0.75)
-        low = (c.Q[:, 1] < 0.35) & (H(c.px, c.py, 8, c.seed) < (0.35 - c.Q[:, 1]) * 2.2 * rust * 2)
-        r = st | ((patch | low) & (H(c.px, c.py, 9, c.seed) < rust * 2.6))
-        return {'alt2': r, 'alt2v': c.v - 1.6 + np.where(st, -0.4, 0.3)}
+        nz = tex.vnoise(c.P, 2.2, c.seed + 4)
+        patch = (nz > 0.84 - rust * 0.1) & (H(c.px, c.py, 7, c.seed) < (nz - 0.8 + rust * 0.1) * 4)
+        low = (c.Q[:, 1] < 0.25) & (H(c.px, c.py, 8, c.seed) < (0.25 - c.Q[:, 1]) * 2.0 * rust * 2)
+        r = st | patch | low
+        # dark brown where it runs, a little redder where it has eaten in
+        return {'alt2': r, 'alt2v': c.v - 3.1 + np.where(patch & ~st, 0.5, 0.0)}
     return f
 
 
@@ -428,16 +431,16 @@ def fx_plate(seams_h=(1.0, 2.0), seam_s=(0.0,), bolts=(), tint=True):
         for sy in seams_h:
             d = np.abs(Hh - sy) * TX
             bead |= vert & (d < 1.0)
-            heat |= vert & (d >= 1.0) & (d < 2.6) & (H(c.px, c.py, 1, c.seed) < 0.55)
+            heat |= vert & (d >= 1.0) & (d < 2.0)
             along = np.where(vert & (d < 1.0), fl(S * TX), along)
         sm = S - np.floor(S)
         for sx in seam_s:
             d = np.minimum(np.abs(sm - sx), 1 - np.abs(sm - sx)) * TX
             b = vert & (d < 1.0)
             bead |= b
-            heat |= vert & (d >= 1.0) & (d < 2.6) & (H(c.px, c.py, 2, c.seed) < 0.55)
+            heat |= vert & (d >= 1.0) & (d < 2.0)
             along = np.where(b, fl(Hh * TX), along)
-        c.v += np.where(bead, np.where(along % 2 == 0, 1.1, -0.5), 0)
+        c.v += np.where(bead, np.where(along % 2 == 0, 0.9, -0.2), 0)
         bolt = np.zeros(c.n, bool)
         sh = np.zeros(c.n, bool)
         src = []
@@ -449,11 +452,14 @@ def fx_plate(seams_h=(1.0, 2.0), seam_s=(0.0,), bolts=(), tint=True):
             sh |= vert & (dy < -0.5) & (dy > -1.6) & (np.abs(dx) < 0.9)
             src.append(by - 0.02)
         c.v += np.where(bolt, 1.4, 0) - np.where(sh, 0.9, 0)
-        st = streaks(c, src, p=0.2, lmin=0.1, lmax=0.45) if src else np.zeros(c.n, bool)
-        out = {'alt2': st, 'alt2v': c.v - 1.0}
+        st = streaks(c, src, p=0.12, lmin=0.08, lmax=0.35) if src else np.zeros(c.n, bool)
+        # the weld's scorch: a darker texel either side of the bead (heat tint, in brass, only in short runs)
+        c.v -= np.where(heat & ~bead, 0.7, 0)
+        out = {'alt2': st, 'alt2v': c.v - 1.9}
         if tint:
-            out['alt3'] = heat & ~bead
-            out['alt3v'] = c.v * 0 + 3.2 + (H(c.px, c.py, 4, c.seed) - 0.5)
+            run = heat & ~bead & (tex.vnoise(c.P, 5.0, c.seed + 13) > 0.68)
+            out['alt3'] = run
+            out['alt3v'] = c.v * 0 + 1.6
         return out
     return f
 
@@ -513,10 +519,10 @@ _z('sh_corr', ramp=R('steel'), base=4.55, noise=0.3, wear=0.0, grime=0.45, edge=
 _z('sh_rcorr', ramp=R('steel'), base=4.4, noise=0.3, wear=0.0, grime=0.0, edge=0.5, crease=0.6, light=1.2, fx=fx_roof_corr(), ramp2=R('rust'))
 _z('sh_rdeck', ramp=R('slate'), base=3.1, noise=0.3, wear=0.25, bare=R('steel'), grime=0.0, edge=0.9, crease=0.8, fx=fx_roof_corr(rust=0.15), ramp2=R('rust'))
 _z('sh_primer', ramp=R('coral'), base=2.3, noise=0.35, wear=0.3, bare=R('steel'), grime=0.4, edge=1.0, crease=1.0, fx=fx_plain(0.4))
-_z('sh_steelplate', ramp=R('slate'), base=3.15, noise=0.3, wear=0.3, bare=R('steel'), grime=0.5, edge=1.0, crease=1.0,
-   fx=fx_plate(seams_h=(1.56,), seam_s=(0.0,), bolts=((0.555, 0.25, 0.125), (1.515, 0.25, 0.125), (2.455, 0.25, 0.125))), ramp2=R('rust'), ramp3=R('brass'))
+_z('sh_steelplate', ramp=R('slate'), base=3.15, noise=0.3, wear=0.05, bare=R('steel'), grime=0.5, edge=1.0, crease=1.0,
+   fx=fx_plate(seams_h=(1.56,), seam_s=(0.0,), bolts=((0.555, 0.25, 0.125), (1.515, 0.25, 0.125), (2.455, 0.25, 0.125)), tint=False), ramp2=R('rust'), ramp3=R('brass'))
 _z('sh_beam', ramp=R('olive'), base=2.4, noise=0.3, wear=0.35, bare=R('steel'), grime=0.5, edge=1.1, crease=1.0, fx=fx_plain(0.3))
-_z('sh_galv', ramp=R('quartz'), base=2.6, noise=0.3, wear=0.0, grime=0.4, edge=1.0, crease=0.8, fx=fx_plain(0.4))
+_z('sh_galv', ramp=R('quartz'), base=1.9, noise=0.3, wear=0.0, grime=0.4, edge=1.0, crease=0.8, fx=fx_plain(0.4))
 _z('sh_rebar', ramp=R('rust'), base=2.1, noise=0.6, wear=0.0, grime=0.0, edge=0.4, crease=0.4, fx=fx_plain(0.8))
 _z('sh_slate', ramp=R('slate'), base=2.5, noise=0.3, wear=0.0, grime=0.0, edge=0.9, crease=0.6, fx=fx_slate(), ramp2=R('moss', lo=1, hi=5))
 

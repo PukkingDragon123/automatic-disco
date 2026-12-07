@@ -121,7 +121,7 @@ def plates(m, name, op=None, patch=False):
         # a welded angle frame round the hole: its leg returns into the reveal
         ys = y0 if op == 'window' else 0.12
         for x, s in ((a0, -1), (a1, 1)):
-            slab(p, min(x, x + s * 0.06), max(x, x + s * 0.06), ys, y1 + 0.06, ZP - 0.008, ZP, 'sh_beam')
+            slab(p, min(x, x + s * 0.06), max(x, x + s * 0.06), ys, y1, ZP - 0.008, ZP, 'sh_beam')
             slab(p, min(x, x - s * 0.006), max(x, x - s * 0.006), ys, y1, ZP - 0.008, 0.06, 'sh_beam')
         slab(p, a0 - 0.06, a1 + 0.06, y1, y1 + 0.06, ZP - 0.008, ZP, 'sh_beam')
         slab(p, a0, a1, y1 - 0.006, y1, ZP - 0.008, 0.06, 'sh_beam')

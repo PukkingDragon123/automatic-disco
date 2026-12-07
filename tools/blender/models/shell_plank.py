@@ -130,15 +130,15 @@ def casings(m, mod, op):
     trim_h(p, a0 + 0.02, a1 - 0.02, y1 - 0.02, y1, -0.036, D)
     p = mod.member()
     if op == 'door':
-        trim_v(p, 0.0, a0, BOARD0 - 0.02, y1 + 0.12, -0.06, -0.036)
-        trim_v(p, a1, 1.0, BOARD0 - 0.02, y1 + 0.12, -0.06, -0.036)
+        trim_v(p, 0.0, a0, BOARD0 - 0.02, y1, -0.06, -0.036)
+        trim_v(p, a1, 1.0, BOARD0 - 0.02, y1, -0.06, -0.036)
         trim_h(p, -0.01, 1.01, y1, y1 + 0.14, -0.06, -0.036)
         trim_h(p, -0.02, 1.02, y1 + 0.14, y1 + 0.165, -0.085, -0.036)
         # the threshold: a hardwood sill across the opening
         slab(p, a0, a1, SILL[1] - 0.01, SILL[1] + 0.02, -0.07, D, 'sh_ledge')
     else:
-        trim_v(p, a0 - 0.08, a0, y0 - 0.05, y1 + 0.08, -0.06, -0.036)
-        trim_v(p, a1, a1 + 0.08, y0 - 0.05, y1 + 0.08, -0.06, -0.036)
+        trim_v(p, a0 - 0.08, a0, y0 - (0.05 if op == 'window' else 0.0), y1, -0.06, -0.036)
+        trim_v(p, a1, a1 + 0.08, y0 - (0.05 if op == 'window' else 0.0), y1, -0.06, -0.036)
         trim_h(p, a0 - 0.1, a1 + 0.1, y1, y1 + 0.1, -0.06, -0.036)
         trim_h(p, a0 - 0.12, a1 + 0.12, y1 + 0.1, y1 + 0.125, -0.085, -0.036)
         if op == 'window':

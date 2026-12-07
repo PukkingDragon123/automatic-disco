@@ -770,7 +770,7 @@
  "door_port": {
   "name": "door_port",
   "file": "models/v9/door_port.glb",
-  "bytes": 13396,
+  "bytes": 13292,
   "tris": 196,
   "atlas": 128,
   "density": 32,
@@ -801,7 +801,7 @@
  "door_steel": {
   "name": "door_steel",
   "file": "models/v9/door_steel.glb",
-  "bytes": 23788,
+  "bytes": 23792,
   "tris": 398,
   "atlas": 128,
   "density": 32,
@@ -841,7 +841,7 @@
  "door_wood": {
   "name": "door_wood",
   "file": "models/v9/door_wood.glb",
-  "bytes": 35852,
+  "bytes": 35684,
   "tris": 625,
   "atlas": 256,
   "density": 32,
@@ -2880,7 +2880,7 @@
  "shell_concrete": {
   "name": "shell_concrete",
   "file": "models/v9/shell_concrete.glb",
-  "bytes": 172344,
+  "bytes": 172360,
   "tris": 3360,
   "atlas": 512,
   "density": 32,
@@ -3356,8 +3356,8 @@
  "shell_plank": {
   "name": "shell_plank",
   "file": "models/v9/shell_plank.glb",
-  "bytes": 223160,
-  "tris": 1930,
+  "bytes": 220972,
+  "tris": 1916,
   "atlas": 512,
   "density": 32,
   "min": [
@@ -4557,7 +4557,7 @@
  "shell_sheet": {
   "name": "shell_sheet",
   "file": "models/v9/shell_sheet.glb",
-  "bytes": 221720,
+  "bytes": 218956,
   "tris": 5366,
   "atlas": 512,
   "density": 32,
@@ -4993,8 +4993,8 @@
  "shell_steel": {
   "name": "shell_steel",
   "file": "models/v9/shell_steel.glb",
-  "bytes": 167520,
-  "tris": 2353,
+  "bytes": 162756,
+  "tris": 2341,
   "atlas": 512,
   "density": 32,
   "min": [
