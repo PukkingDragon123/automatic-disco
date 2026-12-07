@@ -341,7 +341,7 @@ def bands(P, N, T, rings, kmax, thick, lift=0.0, rim=0.0, flare_up=0.0):
         for ri, r in enumerate(rows):
             t = ri / max(1, len(rows) - 1)
             for j, k in enumerate(ks):
-                v = T.index[('ring', r, k % M)]
+                v = _ring_v(T, r, k)
                 edge = abs(k) / kmax
                 off = thick * (1 + lift * t) * (1 - 0.35 * edge ** 3)
                 p = P[v] + N[v] * off
@@ -359,7 +359,7 @@ def bands(P, N, T, rings, kmax, thick, lift=0.0, rim=0.0, flare_up=0.0):
         # the band's rear lip: drops back to the hide (behind the band = lower ring index)
         lip0 = len(V)
         for j, k in enumerate(ks):
-            v = T.index[('ring', r0, k % M)]
+            v = _ring_v(T, r0, k)
             V.append(P[v] + N[v] * thick * 0.25)
             vt.append(1.0)
             fl.append(np.zeros(3))
@@ -369,7 +369,7 @@ def bands(P, N, T, rings, kmax, thick, lift=0.0, rim=0.0, flare_up=0.0):
         # the band's front edge tucks under the band ahead
         lip1 = len(V)
         for j, k in enumerate(ks):
-            v = T.index[('ring', r1, k % M)]
+            v = _ring_v(T, r1, k)
             V.append(P[v] + N[v] * thick * 0.2)
             vt.append(1.0)
             fl.append(np.zeros(3))
@@ -377,6 +377,17 @@ def bands(P, N, T, rings, kmax, thick, lift=0.0, rim=0.0, flare_up=0.0):
         for j in range(nk - 1):
             F.append((top + j, top + j + 1, lip1 + j + 1, lip1 + j))
     return np.array(V), F, np.array(vt), np.array(fl)
+
+
+def _ring_v(T, r, k):
+    """the template vertex at (ring, step), or over a hole (an eye, a socket) the nearest one toward the midline"""
+    from topo import M
+    for kk in sorted(range(-abs(k), abs(k) + 1), key=lambda q: abs(q - k)):
+        for role in ('ring', 'lip'):
+            v = T.index.get((role, r, kk % M))
+            if v is not None:
+                return v
+    raise KeyError(('ring', r, k))
 
 
 def orient_out(S, V, F):
