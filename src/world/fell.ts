@@ -147,20 +147,33 @@ function analyse(pg: PlantGeo, S: number, yaw: number): Shape | null {
     crownR = Math.max(0.6, (rr / Math.max(1, m)) * S * 1.15);
     crown.set((c * cx - s * cz) * S, cy * S, (s * cx + c * cz) * S);
   }
-  // bark: the trunk, band by band
+  // bark: the trunk, band by band, from where the bark's triangles cross each band's middle (a coarse model's rings
+  // can lie a metre apart, so its vertices alone leave bands empty)
   const band = 0.3, bu = band / S, nb0 = Math.ceil(pg.H / bu) + 1;
-  const buckets: number[][] = Array.from({ length: nb0 }, () => []);
-  for (let i = 0; i < n; i++) { if (Math.round(K[i * ks + 3]) !== KIND.BARK) continue; const b = Math.floor(P[i * 3 + 1] / bu); if (b >= 0 && b < nb0) buckets[b].push(i); }
+  const I = pg.geo.index?.array as ArrayLike<number> | undefined, nT = I ? Math.floor(I.length / 3) : Math.floor(n / 3), bark: number[] = [];
+  for (let t = 0; t < nT; t++) {
+    const a = I ? I[t * 3] : t * 3, b = I ? I[t * 3 + 1] : t * 3 + 1, c2 = I ? I[t * 3 + 2] : t * 3 + 2;
+    if (Math.round(K[a * ks + 3]) === KIND.BARK && Math.round(K[b * ks + 3]) === KIND.BARK && Math.round(K[c2 * ks + 3]) === KIND.BARK) bark.push(a, b, c2);
+  }
+  const xs: number[] = [], zs: number[] = [];
   const ax: number[] = [], az: number[] = [], ar: number[] = [];
   let px = 0, pz = 0, pr = -1;
   for (let b = 0; b < nb0; b++) {
-    const L = buckets[b]; if (!L.length) break;
+    const yc = (b + 0.5) * bu;
+    xs.length = 0; zs.length = 0;
+    for (let k = 0; k < bark.length; k += 3) for (let e = 0; e < 3; e++) {
+      const i = bark[k + e], j = bark[k + ((e + 1) % 3)], yi = P[i * 3 + 1], yj = P[j * 3 + 1];
+      if (yi === yj || (yi - yc) * (yj - yc) > 0) continue;
+      const f = (yc - yi) / (yj - yi);
+      xs.push(P[i * 3] + (P[j * 3] - P[i * 3]) * f); zs.push(P[i * 3 + 2] + (P[j * 3 + 2] - P[i * 3 + 2]) * f);
+    }
+    if (!xs.length) break;
     let sx = 0, sz = 0, m = 0;
     const lim = pr < 0 ? 1e9 : Math.max(pr * 2.2, pr + 0.12 / S);
-    for (const i of L) { const x = P[i * 3], z = P[i * 3 + 2]; if (Math.hypot(x - px, z - pz) > lim) continue; sx += x; sz += z; m++; }
+    for (let k = 0; k < xs.length; k++) { if (Math.hypot(xs[k] - px, zs[k] - pz) > lim) continue; sx += xs[k]; sz += zs[k]; m++; }
     if (m < 3) break;
     const mx = sx / m, mz = sz / m; let rs = 0, rm = 0;
-    for (const i of L) { const x = P[i * 3], z = P[i * 3 + 2], d = Math.hypot(x - mx, z - mz); if (d > lim) continue; rs += d; rm++; }
+    for (let k = 0; k < xs.length; k++) { const d = Math.hypot(xs[k] - mx, zs[k] - mz); if (d > lim) continue; rs += d; rm++; }
     const r = rs / Math.max(1, rm);
     if (pr > 0 && r > pr * 1.8) break; // a fork or the crown's limbs spreading: the trunk ends here
     px = mx; pz = mz; pr = r;
@@ -296,6 +309,8 @@ export class Felling {
         for (const y of ys) out += !reach(b.x + dx * y, b.z + dz * y) ? 1 : !reach(b.x + dx * (y + 0.5), b.z + dz * (y + 0.5)) ? 0.4 : 0;
         s += (8 * out) / ys.length;
       }
+      // against the tree's own lean (its weight behind the hinge that way): it takes a hard shove to go over
+      s += this.backLean(t, dx, dz) * 4;
       F.near(b.x + dx * H * 0.55, b.z + dz * H * 0.55, H * 0.6, (j) => {
         if (j === t.i || F.bio[j] <= 0.2 || !F.species[F.sp[j]]?.tree) return;
         const rx = F.x[j] - b.x, rz = F.z[j] - b.z, along = rx * dx + rz * dz, off = Math.abs(rx * dz - rz * dx);
@@ -313,6 +328,17 @@ export class Felling {
 
   // ------------------------------------------------------------------ cutting
   /** start cutting plant i as a claw at `from` would: the tree is ours, aimed away from `from` */
+  /** how far (rad) tree t standing upright must turn toward (dx, dz) about its hinge before its weight is over the
+   *  hinge (0 if it already leans that way): the trunk as a tapered pole, the crown 0.45 of its weight (colliders) */
+  private backLean(t: Felled, dx: number, dz: number) {
+    const sh = t.sh, a = t.axisAt(sh.cutY + 0.02, new THREE.Vector3()), b = t.axisAt(sh.stemTop, new THREE.Vector3());
+    const ra = t.radiusAt(a.y), rb = Math.max(0.05, t.radiusAt(Math.min(sh.stemTop, sh.boleTop)) * 0.8);
+    const f = (ra * ra + 2 * ra * rb + 3 * rb * rb) / (4 * (ra * ra + ra * rb + rb * rb)), k = 0.45;
+    const cx = (a.x + (b.x - a.x) * f + k * sh.crown.x) / (1 + k), cy = (a.y + (b.y - a.y) * f + k * sh.crown.y) / (1 + k), cz = (a.z + (b.z - a.z) * f + k * sh.crown.z) / (1 + k);
+    const h0 = t.axisAt(sh.cutY, new THREE.Vector3()), r0 = t.radiusAt(sh.cutY) * 0.8;
+    const L = (cx - h0.x - dx * r0) * dx + (cz - h0.z - dz * r0) * dz, h = cy - h0.y;
+    return Math.max(0, -Math.atan2(L, Math.max(0.3, h)));
+  }
   cut(i: number, from: { x: number; z: number }, strokes?: number, reach?: (x: number, z: number) => boolean): Felled | null {
     const t = this.take(i); if (!t) return null;
     if (t.phase === 'cut' && t.cuts === 0 && t.acc === 0) {
@@ -404,8 +430,12 @@ export class Felling {
     t.butt!.visible = true;
     t.clip.w = 1;
     t.hinge = P.hinge(null, t.body, t.hingeP, t.axis);
-    // the shove that starts it: at the top, toward the fall
+    // the shove that starts it: at the top, toward the fall. A tree whose weight is still behind the hinge (it leans
+    // back from the fall) gets the shove a wedge would give: enough to carry its weight up over the hinge line
     const top = t.body.toWorld({ x: t.sh.crown.x, y: t.sh.crown.y, z: t.sh.crown.z }, new THREE.Vector3());
+    const com = t.body.com(new THREE.Vector3()).sub(t.hingeP), L = com.x * t.dir.x + com.z * t.dir.z, R = Math.hypot(L, com.y);
+    const back = Math.max(0, -Math.atan2(L, Math.max(0.3, com.y))), topH = Math.max(1, top.y - t.hingeP.y);
+    if (back > 0) push = Math.max(push, 1.5 * back * R * Math.sqrt(1.3 * 9.81 * R) / topH + 0.1);
     P.impulse(t.body, { x: t.dir.x * t.body.mass() * push, y: 0, z: t.dir.z * t.body.mass() * push }, top);
     P.onContact(t.body, (c) => this.onHit(t, c));
     this.g.emit('tree-falling', { x: t.base.x, z: t.base.z, species: t.sp.name, dir: { x: t.dir.x, z: t.dir.z } });

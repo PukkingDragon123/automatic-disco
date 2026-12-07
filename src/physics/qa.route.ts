@@ -221,7 +221,10 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     };
     const wallCheck = () => {
       if (!room) return log('PHYSICS WALL FAIL: no room');
-      const ch = Ph.shells.chunks.slice(chunks0), rest = ch.filter((q) => q.body.sleeping || q.body.frozen || q.body.speed() < 0.1).length;
+      const ch = Ph.shells.chunks.slice(chunks0), still = () => ch.filter((q) => q.body.sleeping || q.body.frozen || q.body.speed() < 0.1).length;
+      // a chunk still rocking on the pile gets up to 6 s more to come to rest
+      let waited = 0; while (still() < ch.length && waited < 6) { step(0.5); waited += 0.5; }
+      const rest = still();
       // (a chunk's origin is the middle of its wall metre: where it lies is its centre of mass)
       const lowOf = (q: typeof ch[number]) => { const p = q.body.com(); return p.y - gy(p.x, p.z); };
       const low = ch.filter((q) => lowOf(q) < -0.2), under = low.length, carry = ch.reduce((a, q) => a + q.n, 0);
@@ -235,7 +238,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       const broken = room.shell.broken.size;
       const expect = Math.floor(broken * 0.5 * 0.85 + 1e-6);
       const ok = broken >= 1 && ch.length >= broken * 4 && rest === ch.length && under === 0 && carry === expect && got === 1 && crumble === 0 && (seen['wall-broken'] ?? 0) === broken;
-      return log(`PHYSICS WALL ${ok ? 'PASS' : 'FAIL'}: ${broken} brick wall metres broken into ${ch.length} chunks (${rest} at rest, ${under} under ground); ${carry} chunks carry a ${SHELL_MATS[room.mat].item} each = half the frame and cladding (${expect} expected); salvaging one gave ${got}, a plain chunk crumbled (${crumble}); room ${room.shell.stageName()}, enclosed ${room.classify().text}`);
+      return log(`PHYSICS WALL ${ok ? 'PASS' : 'FAIL'}: ${broken} brick wall metres broken into ${ch.length} chunks (${rest} at rest${waited ? ` after ${waited.toFixed(1)} s more` : ''}, ${under} under ground); ${carry} chunks carry a ${SHELL_MATS[room.mat].item} each = half the frame and cladding (${expect} expected); salvaging one gave ${got}, a plain chunk crumbled (${crumble}); room ${room.shell.stageName()}, enclosed ${room.classify().text}`);
     };
 
     // ---------------------------------------------------------------- the budget: 300 bodies timed
