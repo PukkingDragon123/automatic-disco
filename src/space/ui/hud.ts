@@ -156,7 +156,7 @@ export class Hud {
     ['||', '1x', '2x', '3x'].forEach((l, i) => { const k = pkey(l, () => this.host.setSpeed(i), { w: 48, h: 30, lamp: i === 0 ? 'red' : 'green', sound: 'switch' }); sg.append(k); this.speedKeys.push(k); bindTip(k, () => ({ title: i === 0 ? 'PAUSE' : `SPEED ${l}`, hint: [[i === 0 ? 'SPACE' : String(i), i === 0 ? 'pause / resume' : 'set speed']] })); });
     const og = el('div', 'mr-grp', p.body); el('span', 'mr-st', og, 'LAYER');
     const ovs: [Overlay, string, string, string][] = [['o2', 'O2', 'O', 'Oxygen: the tunnel floor tinted by its air (red none, amber thin, green good, teal rich).'], ['power', 'PWR', 'P', 'Power: every machine labelled with what it makes or draws (kW).'], ['water', 'H2O', 'H', 'Water: melters, tanks, electrolyzers and racks with their flows.']];
-    for (const [o, l, key, d] of ovs) { const k = pkey(l, () => this.host.setOverlay(this.host.view.overlay === o ? 'none' : o), { w: 52, h: 30, lamp: 'teal', sound: 'toggle' }); og.append(k); this.ovKeys[o] = k; bindTip(k, () => ({ title: `${l} LAYER`, desc: d, hint: [[key, 'toggle']] })); }
+    for (const [o, l, key, d] of ovs) { const k = pkey(l, () => this.host.setOverlay(this.host.view.overlay === o ? 'none' : o), { w: 64, h: 30, lamp: 'teal', sound: 'toggle' }); og.append(k); this.ovKeys[o] = k; bindTip(k, () => ({ title: `${l} LAYER`, desc: d, hint: [[key, 'toggle']] })); }
   }
   private updTop() {
     const b = this.host.base, sol = Math.floor(b.t / DAY) + 1, f = (b.t % DAY) / DAY, hh = Math.floor(f * 24), mm = Math.floor((f * 24 - hh) * 60);
@@ -292,7 +292,7 @@ export class Hud {
     const tools = el('div', 'cat', row); el('span', 'mr-st', tools, 'TOOLS');
     const tl = el('div', 'sl', tools);
     const tk = (id: string, label: string, hot: string, t: Tool, d: string) => {
-      const k = pkey(label, () => this.host.setTool(this.host.tool.k === t.k ? { k: 'select' } : t), { w: 66, h: 40, lamp: 'amber', sound: 'click', tone: id === 'cancel' ? 'red' : 'cream', hazard: id === 'cancel' });
+      const k = pkey(label, () => this.host.setTool(this.host.tool.k === t.k ? { k: 'select' } : t), { w: id === 'cancel' ? 84 : 66, h: 40, lamp: 'amber', sound: 'click', tone: id === 'cancel' ? 'red' : 'cream', hazard: id === 'cancel' });
       tl.append(k); this.toolKeys[id] = k; bindTip(k, () => ({ title: label, desc: d, hint: [[hot, 'tool'], ['DRAG', 'an area'], ['RMB', 'back']] }));
     };
     tk('dig', 'DIG', 'G', { k: 'dig' }, 'Mark rock, ore, ice or carbon to dig: drag over it. The crew (and miner drones) dig reachable marks; each tile leaves a heap to haul. Right-drag clears marks.');

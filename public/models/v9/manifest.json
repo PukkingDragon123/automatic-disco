@@ -5620,7 +5620,7 @@
  "space/door": {
   "name": "space/door",
   "file": "models/v9/space/door.glb",
-  "bytes": 42712,
+  "bytes": 42716,
   "tris": 831,
   "atlas": 256,
   "density": 28,
@@ -5846,7 +5846,7 @@
  "space/floor_deck": {
   "name": "space/floor_deck",
   "file": "models/v9/space/floor_deck.glb",
-  "bytes": 21040,
+  "bytes": 21044,
   "tris": 436,
   "atlas": 128,
   "density": 24,
@@ -5888,7 +5888,7 @@
  "space/floor_dug_b": {
   "name": "space/floor_dug_b",
   "file": "models/v9/space/floor_dug_b.glb",
-  "bytes": 17504,
+  "bytes": 17480,
   "tris": 324,
   "atlas": 64,
   "density": 20,

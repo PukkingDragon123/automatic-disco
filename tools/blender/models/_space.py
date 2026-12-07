@@ -34,7 +34,7 @@ ZS = {
     'frost': tex.Z(ramp=tex.ramp('snow'), base=3.7, pat='plain', noise=0.45, wear=0.0, grime=0.0, edge=0.8, crease=0.8),
     'carbon': tex.Z(ramp=tex.ramp('basalt'), base=1.8, pat='wood', noise=0.4, wear=0.0, grime=0.2, edge=1.5, crease=1.2),
     'coal_shine': tex.Z(ramp=tex.ramp('ink', 'basalt'), base=3.2, pat='brushed', noise=0.3, wear=0.0, grime=0.0, edge=2.0, crease=1.0),
-    'dugfloor': tex.Z(ramp=tex.ramp('stone'), base=2.9, pat='clumps', noise=0.8, wear=0.0, grime=0.12, edge=0.6, crease=1.0, dens=0.75),
+    'dugfloor': tex.Z(ramp=tex.ramp('stone'), base=3.1, pat='clumps', noise=0.3, wear=0.0, grime=0.12, edge=0.6, crease=1.0, dens=0.75),
     'solar_cell': tex.Z(ramp=tex.ramp('sapphire'), base=2.2, pat='tiles', noise=0.15, wear=0.0, grime=0.1, edge=1.6, crease=1.0),
     'leaf': tex.Z(ramp=tex.ramp('malachite'), base=3.6, pat='fabric', noise=0.6, wear=0.0, grime=0.0, edge=0.9, crease=1.1, light=1.2),
     'leaf_dark': tex.Z(ramp=tex.ramp('moss'), base=3.0, pat='fabric', noise=0.6, wear=0.0, grime=0.0, edge=0.8, crease=1.0, light=1.2),
