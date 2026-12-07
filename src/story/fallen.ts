@@ -19,6 +19,7 @@ import { flashlight } from '../ui/cineCast';
 import { placeGlb } from '../models/glb';
 import { roomsOf } from '../rooms/system';
 import { boundsOf } from '../rooms/grid';
+import { WALL_H } from '../rooms/render/common';
 
 const V3 = THREE.Vector3;
 type V = THREE.Vector3;
@@ -107,8 +108,14 @@ export const FALLEN: EventDef = {
   },
   async cine(c: Cinema, x: EvCtx) {
     const { st, g } = x, G = anyG(g), P = st.pod();
-    const pen = x.data.pen as ReturnType<typeof penSpot>, PEN = st.at(pen.x, pen.z), roofY = PEN.y + 2.6;
+    const pen = x.data.pen as ReturnType<typeof penSpot>, PEN = st.at(pen.x, pen.z);
+    // the pen's own roof (rooms/render): eaves at the wall height, a 30 degree pitch over the short span
+    const roofY = PEN.y + WALL_H, ridgeY = roofY + (Math.min(pen.w, pen.d) / 2) * Math.tan(Math.PI / 6);
     const a = Math.atan2(pen.x - P.x, pen.z - P.z);
+    // where he climbs: the pen's wall on the pod side (the rect's edge along the bearing), a step outside it
+    const ux = -Math.sin(a), uz = -Math.cos(a);
+    const reach = Math.min(pen.w / 2 / Math.max(1e-3, Math.abs(ux)), pen.d / 2 / Math.max(1e-3, Math.abs(uz)));
+    const edge = { x: pen.x + ux * (reach + 0.35), z: pen.z + uz * (reach + 0.35) };
     const scene = G.world.scene as THREE.Scene;
     G.climate?.force?.(null, 'storm');
     // the camp's Teo stands down while his stand-in plays the scene
@@ -118,8 +125,8 @@ export const FALLEN: EventDef = {
     const T = teoActor(st, scene, from.x, from.z);
     const wasPaused = G.paused; G.paused = false; c.onEnd(() => { G.paused = wasPaused; });
     if (T.root) { try { const f = flashlight(); T.root.add(f.g); f.g.position.set(0.25, 1.15, 0.25); f.light.intensity = 8; f.light.distance = 16; ensureGBuffer(f.g); st.props.push(f.g); x.data.lamp = f.light; } catch { /* prop */ } }
-    // the roof sheet that will come down: a Pathfinder hull panel (Blender) lashed over the pen
-    const sheet = placeGlb(scene, 'wreck_panel', { x: pen.x, y: roofY, z: pen.z, rx: -Math.PI / 2 + 0.08, ry: a, s: Math.max(0.5, Math.min(1.1, pen.w / 5)) });
+    // the roof sheet that will come down: a Pathfinder hull panel (Blender) lashed over the pen's ridge
+    const sheet = placeGlb(scene, 'wreck_panel', { x: pen.x, y: ridgeY + 0.12, z: pen.z, rx: -Math.PI / 2 + 0.08, ry: a, s: Math.max(0.5, Math.min(1.1, pen.w / 5)) });
     st.props.push(sheet);
     c.task((dt) => { T.tick(dt); });
     const rain = c.loop('night', 0.9);
@@ -132,7 +139,7 @@ export const FALLEN: EventDef = {
     await c.say('WIND 90. YOUR OXYGEN READS 31 PERCENT.', { who: 'UNIT 07', style: 'plain' });
     await c.say(`It always reads low. Hold the light on me.`, { who: 'TEO', style: 'plain', pitch: 0.8 });
     // 2. he climbs to the roof edge
-    T.go(pen.x - Math.sin(a) * (pen.d / 2), pen.z - Math.cos(a) * (pen.d / 2), roofY - 0.2);
+    T.go(edge.x, edge.z, roofY - 0.2);
     c.cam.track(() => ({ pos: new V3(T.x - Math.sin(a) * 5 + Math.cos(a) * 2, T.y + 2.2, T.z - Math.cos(a) * 5 - Math.sin(a) * 2), look: new V3(T.x, T.y + 1.2, T.z) }), 3);
     await c.wait(1.2);
     c.flash('#dfe8ff', 0.3, 0.7); c.sfx('boom', 0.6, 0.7);
@@ -144,16 +151,18 @@ export const FALLEN: EventDef = {
     c.cam.cut(spot(st, PEN, a + Math.PI - 0.5, 13, 2.4), PEN.clone().setY(PEN.y + 2.5), 46);
     await c.wait(0.8);
     c.flash('#ffffff', 0.9, 1); c.sfx('boom', 1.4, 0.5); c.sfx('impact', 1, 0.6); c.cam.shake(0.9, 1.4);
-    G.fx?.burst?.(pen.x, roofY + 0.5, pen.z, 70, 0xfff0c0, { glow: true, speed: 6, up: 2, size: 3, life: 1.2, grav: 6 });
-    T.die(new V3(pen.x, roofY + 6, pen.z)); x.data.dead = true;
+    G.fx?.burst?.(pen.x, ridgeY + 0.5, pen.z, 70, 0xfff0c0, { glow: true, speed: 6, up: 2, size: 3, life: 1.2, grav: 6 });
+    T.die(new V3(pen.x, ridgeY + 6, pen.z)); x.data.dead = true;
     if (x.data.lamp) (x.data.lamp as THREE.Light).intensity = 0;
-    const y0 = sheet.position.y;
-    T.set(T.x, PEN.y, T.z);
-    await c.tween(0.5, (u) => { sheet.position.y = y0 - (y0 - PEN.y - 0.3) * u * u; sheet.rotation.z = u * 0.5; }, 'in');
+    // he comes off the eaves onto the ground outside the wall; the sheet slides off the ridge onto him
+    const fx = edge.x + ux * 0.6, fz = edge.z + uz * 0.6;
+    T.set(fx, st.ground(fx, fz), fz);
+    const x0 = sheet.position.x, y0 = sheet.position.y, z0 = sheet.position.z, gx = edge.x + ux * 0.25, gz = edge.z + uz * 0.25, gy = st.ground(gx, gz) + 0.25;
+    await c.tween(0.6, (u) => { sheet.position.set(x0 + (gx - x0) * u, y0 + (gy - y0) * u * u, z0 + (gz - z0) * u); sheet.rotation.z = u * 0.5; }, 'in');
     c.sfx('impact', 0.8, 0.8); c.cam.shake(0.5, 0.8);
     rain.set(0.4);
     await c.wait(1.4);
-    st.keep({ pos: spot(st, PEN, a + Math.PI - 0.55, 9, 2), look: PEN.clone().setY(PEN.y + 0.6), fov: 46 });
+    st.keep({ pos: spot(st, PEN, a + Math.PI - 0.55, 9, 2), look: st.at(fx, fz, 0.5), fov: 46 });
     await c.say('TEO. RESPOND.', { who: 'UNIT 07', style: 'plain' });
     // 4. the forced carry: the carrier drone lifts him and brings him to the pod (always arrives; holding speeds it)
     const drone = new THREE.Group(); scene.add(drone); st.props.push(drone);
@@ -161,7 +170,7 @@ export const FALLEN: EventDef = {
     const hatch = spot(st, P, a, 3.2, 0), start = new V3(T.x, PEN.y, T.z);
     drone.position.set(start.x, start.y + 6, start.z);
     await c.tween(1.6, (u) => { drone.position.y = start.y + 6 - 4.2 * u; }, 'out');
-    sheet.visible = false; T.carried = true;
+    T.carried = true;
     const prompt = carryPrompt(); c.onEnd(() => prompt.dispose());
     let k = 0;
     c.cam.track(() => ({ pos: new V3(drone.position.x - Math.sin(a) * 6 + Math.cos(a) * 3, drone.position.y + 1.6, drone.position.z - Math.cos(a) * 6 - Math.sin(a) * 3), look: drone.position.clone().setY(drone.position.y - 1) }), 2.5);
