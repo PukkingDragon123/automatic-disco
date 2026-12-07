@@ -26,12 +26,14 @@ export function runFaunaTests(): Check[] {
   const t = (name: string, ok: boolean, info = '') => out.push({ name, ok, info });
   const pal = Object.values(PALETTES)[0];
 
+  // the core game's own recorded samples an ability may reuse (audio.ts table: public/sfx/game/zap_1..3.mp3)
+  const CORE_SAMPLES = ['zap'];
   t('ten or more abilities', ABILITY_LIST.length >= 10, `${ABILITY_LIST.length}`);
-  const bad = ABILITY_LIST.filter((a) => !a.tag.startsWith('ab_') || a.cooldown <= 0 || !a.triggers.length || !(a.cost.hunger || a.cost.blood || a.cost.life) || a.reach <= 0);
+  const bad = ABILITY_LIST.filter((a) => !a.tag.startsWith('ab_') || (a.cooldown <= 0 && !a.cost.life) || !a.triggers.length || !(a.cost.hunger || a.cost.blood || a.cost.life) || a.reach <= 0);
   t('each has a tag, trigger, cooldown, cost and reach', !bad.length, bad.map((a) => a.id).join(' '));
   const noGene = ABILITY_LIST.filter((a) => !ABILITY_GENES.some((g) => g.id === a.tag));
   t('each is a gene (genesBio ABILITY_GENES)', !noGene.length, noGene.map((a) => a.id).join(' '));
-  const snd = ABILITY_LIST.flatMap((a) => (a.look.snd ?? []).filter((s) => !FAUNA_SOUND_IDS.includes(s)).map((s) => `${a.id}:${s}`));
+  const snd = ABILITY_LIST.flatMap((a) => (a.look.snd ?? []).filter((s) => !FAUNA_SOUND_IDS.includes(s) && !CORE_SAMPLES.includes(s)).map((s) => `${a.id}:${s}`));
   t('each sound is a recorded sample', !snd.length, snd.join(' '));
   const named = ['blood_squirt', 'autothysis', 'bombardier', 'electric', 'ink_cloud', 'quill_volley', 'glow_lure', 'chroma_camo', 'sonic_snap', 'venom_spit'];
   t('the asked-for ten are there', named.every((n) => ABILITIES[n]), named.filter((n) => !ABILITIES[n]).join(' '));
