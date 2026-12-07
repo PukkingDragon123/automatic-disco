@@ -38,6 +38,8 @@ export interface FaunaHost {
   /** camera shake (explosions only, V9 art bible) */
   shake?(a: number, t: number): void;
   emit?(ev: string, d?: unknown): void;
+  /** fog of war: is (x, z) in the player's sight now (ambient fauna hides outside it, as creatures do) */
+  seen?(x: number, z: number): boolean;
 }
 const swapped = new WeakMap<object, GoreApi>();
 /** the combat/gore task: replace the gore the abilities use for this game */
@@ -50,5 +52,6 @@ export function hostOf(g: Game): FaunaHost {
     audible: (x, z) => g.audible(x, z),
     shake: (a, t) => g.cam.shake(a, t),
     emit: (ev, d) => g.emit(ev, d),
+    seen: (x, z) => g.vision.revealAll || g.vision.visibleAt(x, z),
   };
 }

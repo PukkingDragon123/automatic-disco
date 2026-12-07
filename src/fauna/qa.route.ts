@@ -52,6 +52,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   const g = new Game(engine, input, { seed, biome, story: false });
   engine.setScreen(g);
   g.cam.edgePan = false;
+  // the stages sit in unexplored land: see past the fog of war (&fog=1 keeps it, to check the fauna hides in it)
+  if (!P.has('fog')) { g.vision.revealAll = true; g.vision.update(0, true); }
   const F = faunaOf(g)!;
   const A = F.abilities, C = F.courtship;
   const scene = P.get('scene') ?? 'abilities';
@@ -86,6 +88,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   const Q = {
     g, A, C, tests, bays, pairs,
     log: () => ({ abilities: A.log.slice(-40), courtship: C.log.slice(-20) }),
+    /** fog of war on (the fauna out of sight hides) or off */
+    fog: (on: boolean) => { g.vision.revealAll = !on; g.vision.update(0, true); return on; },
     /** fire bay i and pause the sim after n frames (the effect mid-flight) */
     fire: (i: number, n = frames) => {
       const b = bays[i]; if (!b) return 'no bay';

@@ -276,10 +276,11 @@ export class Avian {
   // ---------------------------------------------------------------------------------------------------- the step
   update(dt: number) {
     for (const f of this.flocks) this.stepFlock(f, dt);
+    const see = this.host.seen ?? (() => true);
     for (const f of this.flocks) for (const b of f.birds) {
       if (!b.m) { b.m = makeBirdMesh(b.sp.id); if (b.m) { this.group.add(b.m.root); } }
       if (dt > 0) this.stepBird(b, dt);
-      if (b.m) this.draw(b);
+      if (b.m) { const v = see(b.x, b.z); b.m.root.visible = v; if (v) this.draw(b); }
     }
   }
   private stepFlock(f: Flock, dt: number) {

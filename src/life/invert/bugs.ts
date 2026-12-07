@@ -211,15 +211,16 @@ export class Invert {
   // ---------------------------------------------------------------------------------------------------- the step
   update(dt: number) {
     this.time += dt;
+    const see = this.host.seen ?? (() => true);
     for (const s of this.swarms) {
       if (!s.sm) this.build(s);
       if (dt > 0) this.stepSwarm(s, dt);
-      if (s.sm) this.drawSwarm(s);
+      if (s.sm) { const v = see(s.cx, s.cz); s.sm.mesh.visible = v; if (s.halo) s.halo.visible = v; if (v) this.drawSwarm(s); }
     }
     for (const g of this.giants) {
       if (!g.m) { g.m = makeGiantMesh(g.sp.id); if (g.m) { this.group.add(g.m.root); this.armsOf(g); } }
       if (dt > 0) this.stepGiant(g, dt);
-      if (g.m) this.drawGiant(g, dt);
+      if (g.m) { const v = see(g.x, g.z); g.m.root.visible = v; if (v) this.drawGiant(g, dt); }
     }
   }
   private build(s: Swarm) {
