@@ -9,7 +9,8 @@ import { GN_DECL, gbuf, F_EMIT } from '../../gfx/gbuf';
 const V = `attribute vec3 aCol; attribute float aSize; attribute float aA; uniform float uScale; varying vec3 vCol; varying float vA;
 void main(){ vCol = aCol; vA = aA; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(aSize * uScale / max(1.0, -mv.z), 1.0, 72.0); gl_Position = projectionMatrix * mv; }`;
 const F_ALPHA = `varying vec3 vCol; varying float vA;
-void main(){ vec2 d = abs(gl_PointCoord - 0.5); if (max(d.x, d.y) > 0.5) discard; float a = floor(vA * 5.0 + 0.5) / 5.0; if (a <= 0.0) discard; gl_FragColor = vec4(vCol, a * 0.8); gNormal = vec4(0.0); }`;
+void main(){ vec2 q = (floor(gl_PointCoord * 8.0) + 0.5) / 8.0 - 0.5; float r = length(q) * 2.0; if (r > 1.0) discard;
+  float a = floor(vA * (1.0 - r * r * 0.7) * 4.0 + 0.5) / 4.0; if (a <= 0.0) discard; gl_FragColor = vec4(vCol * (1.08 - r * 0.25), a * 0.62); gNormal = vec4(0.0); }`;
 const F_ADD = `varying vec3 vCol; varying float vA;
 void main(){ vec2 d = abs(gl_PointCoord - 0.5); float r = max(d.x, d.y); if (r > 0.5) discard; float a = floor(vA * 4.0 + 0.5) / 4.0 * (r < 0.25 ? 1.0 : 0.45); gl_FragColor = vec4(vCol * a * 2.0, 0.0); gNormal = vec4(0.0); }`;
 

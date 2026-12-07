@@ -34,8 +34,10 @@ export function newMarket(id: string, faction: Faction, rnd: () => number, cargo
   const m: Market = { id, faction, goods, acc: 0 };
   for (const g of GOOD_IDS) {
     const base = priceOf(m, g);
-    // a made-up past so the arrows mean something from the first visit
-    for (let i = 0; i < 8; i++) m.goods[g].hist.push(+(base * (0.85 + rnd() * 0.3)).toFixed(1));
+    // a made-up past so the arrows mean something from the first visit: a drift of up to +-22% that ends at today's price
+    // (eight draws per good, as before, so the rest of the sector rolls out the same)
+    const d = (rnd() - 0.5) * 0.44;
+    for (let i = 0; i < 8; i++) m.goods[g].hist.push(+(base * (1 - d * (8 - i) / 8 + (i ? (rnd() - 0.5) * 0.06 : 0))).toFixed(1));
     m.goods[g].price = base;
   }
   return m;

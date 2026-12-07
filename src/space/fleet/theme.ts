@@ -164,7 +164,7 @@ export function installFleetCSS() {
 .fl-card.cmp .pic { width: 52px; height: 52px; }
 .fl-card .pic .bd { position: absolute; right: 2px; bottom: 2px; }
 .fl-card .r { display: grid; gap: 2px; min-width: 0; }
-.fl-card .nm { display: flex; align-items: baseline; gap: 6px; }
+.fl-card .nm { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .fl-card .nm .k7-t16 { color: #f2c862; }
 .fl-card .nm .mr-st { color: #8e9190; }
 .fl-card .bar { display: grid; grid-template-columns: 28px auto 1fr; align-items: center; gap: 5px; }
@@ -175,7 +175,7 @@ export function installFleetCSS() {
 .fl-card .arm { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 1px; }
 .fl-card .arm .w { display: inline-flex; align-items: center; gap: 3px; cursor: help; }
 .fl-card .arm .w .mr-st { color: #c8c4ae; }
-.fl-card .st { color: #b8b49e; margin-top: 1px; }
+.fl-card .st { color: #b8b49e; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fl-card .st.ok { color: #7ee08a; } .fl-card .st.warn { color: #f2c862; } .fl-card .st.bad { color: #ff7a5a; } .fl-card .st.dim { color: #6c6862; }
 /* star map: sector status (top left) */
 .fl-sec { left: 14px; top: 12px; width: 300px; }

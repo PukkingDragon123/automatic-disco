@@ -130,7 +130,13 @@ export class StarmapScreen implements Screen {
     this.refresh(true);
   }
   setSpeed(n: number) { this.speed = Math.max(0, Math.min(3, n)); this.spdKeys.forEach((k, i) => k.setOn(i === this.speed)); }
-  select(n: number) { if (n === this.sel) return; this.sel = n; this.nodeKey = ''; uiSfx('select', 0.35); this.refresh(); }
+  select(n: number) {
+    if (n === this.sel) return; this.sel = n; this.nodeKey = ''; uiSfx('select', 0.35); this.refresh();
+    // a node picked under a side panel slides into the open middle of the screen
+    const nd = this.s.nodes[n], v = new THREE.Vector3(nd.x * MS, 0, nd.z * MS).project(this.cam.cam), sx = (v.x + 1) / 2 * innerWidth;
+    if (sx > innerWidth - 380) this.cam.lookAt(nd.x * MS - 12, this.cam.target.z);
+    else if (sx < 330) this.cam.lookAt(nd.x * MS + 12, this.cam.target.z);
+  }
 
   /** the panels from the sector's state (cheap: each part rebuilds only when its key changes) */
   private refresh(force = false) {
@@ -189,12 +195,12 @@ export class StarmapScreen implements Screen {
       P.section('TRAFFIC', `${merch.length} DOCKED`);
       for (const m of merch) {
         const row = elx('div', 'tr fl-well', B); row.append(px(shipIcon(m.cls, 30), 1, 'ic'));
-        const t = elx('div', '', row); const nm = elx('div', '', t); nm.style.cssText = 'display:flex;gap:5px;align-items:center;min-width:0'; nm.append(badgeEl(m.faction, 1)); elx('span', 'k7-t16', nm, m.name);
+        const t = elx('div', '', row); const nm = elx('div', '', t); nm.style.cssText = 'display:flex;gap:5px;align-items:center;min-width:0'; nm.append(badgeEl(m.faction, 1)); elx('span', 'k7-t16', nm, m.name.replace(CLASSES[m.cls].name.toUpperCase() + ' ', ''));
         elx('div', 'mr-st fl-d', t, `${CLASSES[m.cls].name} · ${CAPTAINS[m.captain]?.name ?? ''}`);
         bindTip(row, () => ({ title: m.name, sub: `${CLASSES[m.cls].name} · ${FACTIONS[m.faction].name}`, desc: CLASSES[m.cls].desc, rows: (Object.entries(m.cargo) as [GoodId, number][]).filter(([, v]) => v > 0).map(([g, v]) => [GOODS[g].name, v, GOODS[g].unit]) }));
         const ks = elx('div', 'ks', row);
-        const hail = pkey('HAIL', () => this.trade({ k: 'merchant', id: m.id }), { w: 50, h: 26, lamp: 'green', sound: 'select' }); hail.setDisabled(!here || !!s.contact); ks.append(hail);
-        const raid = pkey('RAID', () => { const why = s.raid(m.id); if (why) { uiSfx('error', 0.4); return; } this.contactShown = null; }, { w: 50, h: 26, lamp: 'red', tone: 'red', sound: 'switch' });
+        const hail = pkey('HAIL', () => this.trade({ k: 'merchant', id: m.id }), { w: 64, h: 26, lamp: 'green', sound: 'select' }); hail.setDisabled(!here || !!s.contact); ks.append(hail);
+        const raid = pkey('RAID', () => { const why = s.raid(m.id); if (why) { uiSfx('error', 0.4); return; } this.contactShown = null; }, { w: 64, h: 26, lamp: 'red', tone: 'red', sound: 'switch' });
         raid.setDisabled(!here || !!s.contact); bindTip(raid, () => ({ title: 'RAID', desc: `Jump ${m.name}: it runs for the edge. Its cargo spills when it breaks. ${FACTIONS[m.faction].name} will not forget it.` })); ks.append(raid);
       }
     }
@@ -282,7 +288,7 @@ export class StarmapScreen implements Screen {
     p.body.append(faceEl(portrait(capId), fac, 3));
     const who = elx('div', 'fl-who', p.body);
     elx('span', 'k7-t16 nm', who, cap?.name ?? 'UNKNOWN');
-    elx('span', 'mr-st', who, `${cap?.title ?? ''} · ${FACTIONS[fac].name}`);
+    elx('span', 'mr-st', who, [cap?.title ?? '', FACTIONS[fac].name].filter((v, i, a) => v && a.findIndex((w) => w.toUpperCase() === v.toUpperCase()) === i).join(' · '));
     elx('span', 'k7-t16 say fl-well', who, `"${merchant ? cap?.raid : c.k === 'garrison' ? 'This rock is ours. Turn round or be scrap.' : cap?.line}"`);
     const vs = elx('div', 'fl-vs', p.body);
     const side = (list: typeof mine) => { const e = elx('div', 'side', vs); for (const q of list) { const cc = shipCard(q.cls, q.name, { compact: true }); const d = CLASSES[q.cls]; cc.set({ hull: q.hull ?? d.hull, maxHull: d.hull, shield: q.shield ?? d.shield, maxShield: d.shield, missiles: q.missiles ?? d.magazine, magazine: d.magazine, status: d.role }); e.append(cc.el); } return e; };

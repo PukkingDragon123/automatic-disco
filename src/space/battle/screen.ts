@@ -233,6 +233,7 @@ export class BattleScreen implements Screen {
       else if (e.key === 'h' || e.key === 'H') this.order([...this.view.sel], { k: 'idle' }, true);
       else if (e.key === 'r' || e.key === 'R') this.order([...this.view.sel], { k: 'retreat' }, true);
       else if (e.key === 'v' || e.key === 'V') this.salvoKey?.click();
+      else if (e.key === 'z' || e.key === 'Z') this.frameAll();
       else if (e.key === 'f' || e.key === 'F') { const s = [...this.view.sel][0]; this.follow = this.follow === s ? -1 : s ?? -1; this.cam.followFn(this.follow >= 0 ? () => this.view.shipAt(this.follow, new THREE.Vector3()) : null); }
       else if (e.key === ' ') { e.preventDefault(); this.setSpeed(this.speed ? 0 : 1); }
       else if (e.key === '[') this.setSpeed(this.speed - 1);
@@ -249,7 +250,7 @@ export class BattleScreen implements Screen {
     if (!this.view.ready) return;
     const b = this.b;
     // QA: fight a stretch blind before showing it (events still drive the pictures, silently)
-    if (this.ff > 0) { const n = Math.min(this.ff, 6); this.ff -= n; for (let t = 0; t < n; t += 1 / 30) { b.update(1 / 30); for (const e of b.events) this.view.onEvent(e); b.events.length = 0; this.view.sync(1 / 30, this.cam.target); } this.cam.update(dt, this.input); this.hud(dt); return; }
+    if (this.ff > 0) { const n = Math.min(this.ff, 6); this.ff -= n; for (let t = 0; t < n; t += 1 / 30) { b.update(1 / 30); for (const e of b.events) this.view.onEvent(e); b.events.length = 0; this.view.sync(1 / 30, this.cam.target); } if (this.ff <= 0) this.frameAll(); this.cam.update(dt, this.input); this.hud(dt); return; }
     const k = SPEEDS[this.speed];
     if (k > 0) {
       b.update(dt * k);
@@ -261,6 +262,16 @@ export class BattleScreen implements Screen {
     this.cam.update(dt, this.input);
     this.hud(dt);
     if (b.over && !this.end) { this.endT += dt; if (this.endT > 0.6) this.showEnd(); }
+  }
+  /** swing the camera over every ship still in the fight (Z, and once a QA fast-forward ends) */
+  frameAll() {
+    const live = this.b.ships.filter((q) => q.alive && !q.escaped); if (!live.length) return;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const q of live) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
+    // the side panels eat ~45% of the width: fit the spread into the open middle
+    const span = Math.max((x1 - x0) / (this.cam.cam.aspect * 0.55), (z1 - z0) / 0.7, 120);
+    this.cam.distGoal = Math.min(this.cam.maxDist, Math.max(200, span / (2 * Math.tan(THREE.MathUtils.degToRad(this.cam.cam.fov / 2)))));
+    this.cam.lookAt((x0 + x1) / 2, (z0 + z1) / 2 + 20);
   }
   private sound(e: BEvent) {
     const T = this.cam.target, d = (x: number, z: number) => Math.hypot(x - T.x, z - T.z) * 0.35 + this.cam.dist * 0.25;
@@ -318,7 +329,7 @@ export class BattleScreen implements Screen {
     }
     // hint
     const sel = [...this.view.sel];
-    this.hint.textContent = this.mode === 'move' ? 'CLICK WHERE TO GO' : this.mode === 'attack' ? 'CLICK AN ENEMY' : sel.length ? `${sel.length} SELECTED · RMB MOVE / ATTACK` : 'DRAG OR CLICK TO SELECT · TAB ALL';
+    this.hint.textContent = this.mode === 'move' ? 'CLICK WHERE TO GO' : this.mode === 'attack' ? 'CLICK AN ENEMY' : sel.length ? `${sel.length} SELECTED · RMB ORDERS · Z VIEW` : 'DRAG TO SELECT · TAB ALL · Z VIEW';
     // world tags
     for (const s of b.ships) {
       let t = this.tagEls.get(s.i);
