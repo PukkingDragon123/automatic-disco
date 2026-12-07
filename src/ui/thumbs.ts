@@ -14,8 +14,14 @@ scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x3a3020, 2.2));
 const sun = new THREE.DirectionalLight(0xffffff, 2.6); sun.position.set(-2, 4, 3); scene.add(sun);
 const cam = new THREE.PerspectiveCamera(28, 1, 0.05, 100);
 
+/** species whose thumbnail was drawn while their realistic model was still on its way (life/anatomy/real: a splice
+ *  waits for every donor's .glb): drawn again once it has arrived */
+const early = new Set<number>();
+const waiting = (sp: Species) => !!(sp.model as unknown as { live?: Set<unknown> }).live;
 export function thumb(sp: Species): string {
-  const hit = cache.get(sp.id); if (hit) return hit;
+  const hit = cache.get(sp.id);
+  if (hit && !(early.has(sp.id) && !waiting(sp))) return hit;
+  early.delete(sp.id);
   if (!R) return '';
   rt ??= new THREE.WebGLRenderTarget(SZ, SZ, { type: THREE.UnsignedByteType });
   const { mesh, bones } = makeInstance(sp.model);
@@ -52,5 +58,13 @@ export function thumb(sp: Species): string {
   g.putImageData(img, 0, 0);
   const url = cv.toDataURL();
   cache.set(sp.id, url);
+  if (waiting(sp)) early.add(sp.id);
   return url;
+}
+/** an img showing sp's thumbnail, redrawn once its realistic model arrives (a minute at most) */
+export function thumbInto(img: HTMLImageElement, sp: Species) {
+  img.src = thumb(sp);
+  if (!waiting(sp)) return;
+  let n = 0;
+  const id = setInterval(() => { if (!img.isConnected && n > 3) { clearInterval(id); return; } if (!waiting(sp)) { clearInterval(id); img.src = thumb(sp); } else if (++n > 150) clearInterval(id); }, 400);
 }

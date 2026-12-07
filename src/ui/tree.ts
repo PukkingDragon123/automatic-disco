@@ -9,7 +9,7 @@ import type { Screen } from '../app/engine';
 import type { Post } from '../gfx/post';
 import type { Registry, Species } from '../game/species';
 import { el, panel, ui, Btn, Tip } from './kit';
-import { thumb } from './thumbs';
+import { thumb, thumbInto } from './thumbs';
 import { sfx } from '../audio/audio';
 import { GENE, CAT_NAMES, LINEAGE_NAMES } from '../life/genes';
 import { CAT_COL } from '../game/dnaHarvest';
@@ -156,7 +156,7 @@ export class TreeScreen implements Screen {
       const dead = s.extinct || (s.alive <= 0 && s.total > 0);
       const n = el('div', `tr-node own-${s.owner}${dead ? ' dead' : ''}`, this.view);
       n.style.left = `${p.x * NX}px`; n.style.top = `${p.y * NY}px`;
-      const img = el('img', 'tr-img', n) as HTMLImageElement; img.src = thumb(s); img.draggable = false;
+      const img = el('img', 'tr-img', n) as HTMLImageElement; thumbInto(img, s); img.draggable = false;
       el('div', 'tr-name', n, s.name);
       el('div', 'tiny tr-pop', n, dead ? '✝ EXTINCT' : `◉ ${s.alive} · ${s.design.plan.toUpperCase()}`);
       n.addEventListener('pointerup', (e) => { if (this.drag && this.drag.moved) return; e.stopPropagation(); this.select(s); sfx('click'); });
@@ -169,7 +169,7 @@ export class TreeScreen implements Screen {
     for (const [id, n] of this.nodes) n.classList.toggle('sel', id === s.id);
     const I = this.info; I.innerHTML = ''; I.style.display = 'flex';
     const d = s.design, st = s.pheno.stats;
-    const img = el('img', 'tr-big', I) as HTMLImageElement; img.src = thumb(s);
+    const img = el('img', 'tr-big', I) as HTMLImageElement; thumbInto(img, s);
     el('div', 'hdr tr-iname', I, s.name);
     el('div', 'small tr-latin', I, `<i>${d.latin}</i>`);
     el('div', 'tiny', I, `${LINEAGE_NAMES[d.lineage].toUpperCase()} · ${d.plan.toUpperCase()} · <span style="color:${OWN[s.owner]}">${s.owner === 'veyr' ? 'YOURS' : s.owner.toUpperCase()}</span>`);
