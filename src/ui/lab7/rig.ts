@@ -36,20 +36,20 @@ import { onFrame } from '../kit/juice';
 import { beastCard, cardCSS, portrait, ico, chip, t16, house, JOB_ICON } from './cards';
 
 const CSS = `
-.rg-scr { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(300px, 340px) minmax(0, 1fr) minmax(300px, 340px); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 10px 14px 12px; background: radial-gradient(ellipse at 50% 35%, rgba(26,38,40,.94), rgba(6,8,9,.97)); }
+.rg-scr { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(290px, 312px) minmax(0, 1fr) minmax(290px, 312px); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 10px 14px 12px; background: radial-gradient(ellipse at 50% 35%, rgba(26,38,40,.94), rgba(6,8,9,.97)); }
 .rg-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
 .rg-top .sp { margin-left: auto; }
 .rg-colm { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 6px 4px 4px; }
-.rg-step { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.rg-step { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin: -2px 0 4px; }
 .rg-step .nm { flex: 1; text-align: center; }
 .rg-rows { display: flex; flex-direction: column; gap: 4px; }
-.rg-hd, .rg-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) minmax(0, 1fr) 44px minmax(0, 1.5fr); gap: 6px; align-items: center; }
+.rg-hd, .rg-row { display: grid; grid-template-columns: 100px minmax(0, 1fr) minmax(0, 1fr) 42px minmax(0, 1.2fr); gap: 5px; align-items: center; }
 .rg-hd span { text-align: center; }
 .rg-row { min-height: 38px; }
 .rg-plate { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px; background: linear-gradient(#2a2c26, #16170f); box-shadow: inset 0 0 0 1px #4a4a3a, 0 0 0 2px #08090c, inset 0 -3px 0 rgba(0,0,0,.4); cursor: help; }
 .rg-plate .k7-t16 { color: var(--k7-amber); font-size: 16px; }
 .rg-row.vial .rg-plate { background: linear-gradient(#24504a, #10261f); box-shadow: inset 0 0 0 1px #5ac8b0, 0 0 0 2px #08090c, 0 0 8px rgba(90,200,176,.35); }
-.rg-al { position: relative; display: flex; flex-direction: column; justify-content: center; min-width: 0; height: 32px; padding: 0 6px 0 16px; background: rgba(0,0,0,.32); box-shadow: inset 0 0 0 1px #2e3028; cursor: help; }
+.rg-al { position: relative; display: flex; flex-direction: column; justify-content: center; min-width: 0; height: 32px; padding: 0 4px 0 15px; background: rgba(0,0,0,.32); box-shadow: inset 0 0 0 1px #2e3028; cursor: help; }
 .rg-al::before { content: ''; position: absolute; left: 4px; top: 4px; bottom: 4px; width: 7px; background: var(--sw, #888); box-shadow: 0 0 0 1px #08090c, inset 0 1px 0 rgba(255,255,255,.35); }
 .rg-al .k7-t16 { font-size: 16px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; }
 .rg-al .h { font: 11px 'OW Num', monospace; color: #9a9480; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -62,9 +62,10 @@ const CSS = `
 .rg-bar::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: rgba(255,255,240,.35); }
 .rg-bar span { font: 11px 'OW Num', monospace; color: #08090c; white-space: nowrap; position: relative; z-index: 1; }
 .rg-kid { display: flex; align-items: flex-start; gap: 10px; }
-.rg-kv { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rg-kv { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.rg-kv .k7-t16 { white-space: normal; line-height: 17px; }
 .rg-jobs { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
-.rg-job { display: grid; grid-template-columns: 22px 104px minmax(0, 1fr) 42px; gap: 6px; align-items: center; cursor: help; }
+.rg-job { display: grid; grid-template-columns: 22px 100px minmax(0, 1fr) 40px; gap: 6px; align-items: center; cursor: help; }
 .rg-jb { height: 12px; background: #0a0b09; box-shadow: inset 0 0 0 1px #2e3028, 0 0 0 1px #08090c; position: relative; }
 .rg-jb i { position: absolute; left: 1px; top: 1px; bottom: 1px; background: linear-gradient(#ffe7a8, #c89030); }
 .rg-jb i.top { background: linear-gradient(#c8ffb0, #5a9a40); }
@@ -76,10 +77,11 @@ const CSS = `
 .rg-lamps i.on { background: #5ac8b0; box-shadow: 0 0 6px #5ac8b0, inset 1px 1px 0 rgba(255,255,255,.6); }
 .rg-it { display: flex; align-items: center; gap: 6px; padding: 3px 4px; background: rgba(0,0,0,.28); box-shadow: inset 0 0 0 1px #2e3028; }
 .rg-it .t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.rg-it > :not(.t) { flex: none; }
 .rg-it .t .k7-t16 { font-size: 16px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; }
 .rg-list { display: flex; flex-direction: column; gap: 4px; }
 .rg-gch { display: flex; flex-wrap: wrap; gap: 3px; }
-.rg-sel { font: 16px 'OW Text', monospace; background: #14160f; color: var(--k7-cream); border: 2px solid #08090c; box-shadow: inset 0 0 0 1px #3a3a30; max-width: 110px; }
+.rg-sel { font: 16px 'OW Text', monospace; background: #14160f; color: var(--k7-cream); border: 2px solid #08090c; box-shadow: inset 0 0 0 1px #3a3a30; width: 92px; }
 .rg-foot { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; justify-content: center; }
 .rg-say { min-width: 260px; }
 `;
@@ -112,7 +114,7 @@ const key = (label: string, fn: () => void, o: { w?: number; h?: number; icon?: 
   if (o.tip) bindTip(k, o.tip);
   return k;
 };
-const vialIcon = (px = 30) => ico('i:gene_vial', px);
+const vialIcon = (px = 30) => ico('flask', px);
 const vialSame = (a: Vial, b: Vial) => a.slot === b.slot && a.sp === b.sp && (a.v ?? '') === (b.v ?? '') && (a.n ?? 0) === (b.n ?? 0) && (a.ab ?? '') === (b.ab ?? '');
 /** a vial's tooltip: what it carries, where it goes, the odds */
 function vialTip(R: Ranch, v: Vial, loaded: boolean): TipContent {
@@ -164,7 +166,7 @@ export class SpliceRig {
     const ad = this.adults();
     this.mother = o.mother ?? ad[0]?.id ?? null;
     this.father = o.father ?? ad.find((b) => b.id !== this.mother)?.id ?? null;
-    document.body.append(el);
+    document.body.append(el); document.body.classList.add('menu7');
     addEventListener('keydown', this.onKey, true);
     this.paint(true);
     this.off = onFrame((dt) => { if (!el.isConnected) return false; this.t += dt; if (this.t > 0.6) { this.t = 0; this.paint(false); } return true; }) as unknown as () => void;
@@ -202,9 +204,10 @@ export class SpliceRig {
     for (const [p, b, which] of [[this.pA, A, 'm'], [this.pB, B, 'f']] as [Panel, Beast | null, 'm' | 'f'][]) {
       p.body.replaceChildren();
       const st = document.createElement('div'); st.className = 'rg-step';
-      st.append(key('<', () => this.stepParent(which, -1), { w: 34, tip: () => ({ title: 'PREVIOUS', desc: 'The previous tame adult.' }) }), t16(b ? b.name.toUpperCase() : 'NO BEAST', 'nm'), key('>', () => this.stepParent(which, 1), { w: 34, tip: () => ({ title: 'NEXT', desc: 'The next tame adult.' }) }));
+      const ad = this.adults(), at = b ? ad.findIndex((x) => x.id === b.id) : -1;
+      st.append(key('<', () => this.stepParent(which, -1), { w: 34, h: 24, tip: () => ({ title: 'PREVIOUS', desc: 'The previous tame adult.' }) }), t16(b ? `${which === 'm' ? 'MOTHER' : 'FATHER'} ${at + 1} / ${ad.length}` : 'NO BEAST', 'nm bz-sub'), key('>', () => this.stepParent(which, 1), { w: 34, h: 24, tip: () => ({ title: 'NEXT', desc: 'The next tame adult.' }) }));
       p.body.append(st);
-      if (b) p.body.append(beastCard(R, b, { pic: 84, w: 280, house: false }));
+      if (b) p.body.append(beastCard(R, b, { pic: 72, w: 268, house: false }));
       else p.body.append(t16('Two tame adults are needed. Catch beasts with a Cage Trap and tame them in a pen.', 'bz-empty'));
     }
     const opts = R.spliceOpts(this.vials), f = A && B ? forecast(A.genome, B.genome, opts) : null;
@@ -267,7 +270,7 @@ export class SpliceRig {
     el.style.setProperty('--sw', swatch(a.sp));
     el.append(t16(alleleLabel(s, a)));
     const hl = alleleLabel(s, h);
-    const sub = document.createElement('span'); sub.className = 'h'; sub.textContent = hl !== alleleLabel(s, a) ? `hides ${hl}` : a.sp1 ? 'spliced' : `${Math.round(a.dom * 100)}% dominant`;
+    const sub = document.createElement('span'); sub.className = 'h'; sub.textContent = hl !== alleleLabel(s, a) ? `hides ${hl}` : a.sp1 ? 'spliced' : `${Math.round(a.dom * 100)}% dom`;
     el.append(sub);
     const ab = abilityOfTag(abilityTag(s, a));
     if (ab) { const d = document.createElement('i'); d.className = 'ab'; el.append(d); }
@@ -284,18 +287,19 @@ export class SpliceRig {
     const kid = document.createElement('div'); kid.className = 'rg-kid';
     const g = likely(f.slots, A.genome.seed ^ B.genome.seed), arch = archetypeOf(g);
     const well = document.createElement('div'); well.className = 'bz-well';
-    try { well.append(portrait(designOf(g), 'likely|' + JSON.stringify(f.slots.map((x) => x.out[0]?.key)), 100)); } catch { /* no sculpt */ }
+    try { well.append(portrait(designOf(g), 'likely|' + JSON.stringify(f.slots.map((x) => x.out[0]?.key)), 92)); } catch { /* no sculpt */ }
     const stamp = document.createElement('span'); stamp.className = 'bz-stamp'; stamp.textContent = arch ? arch.name.toUpperCase() : 'CROSSBRED'; well.append(stamp);
     house(well, { tone: 'dark', well: true, pad: 6 });
     bindTip(well, () => ({ title: 'MOST LIKELY OFFSPRING', sub: arch ? `ARCHETYPE · ${arch.name.toUpperCase()}` : 'A NEW COMBINATION', desc: arch ? `${arch.name}: ${JOB[arch.job].does}. Rogue: ${arch.rogue}. Overjoyed: ${arch.joy}.` : 'Each slot\'s most likely allele, sculpted. New combinations become lineages in the family tree.' }));
     const kv = document.createElement('div'); kv.className = 'rg-kv';
     const odds = spliceOdds(opts);
-    kv.append(t16(arch ? arch.name.toUpperCase() : 'CROSSBRED', ''), t16(this.vials.length ? `SPLICE ${Math.round(odds * 100)}% PER VIAL` : 'NO VIALS: A PLAIN CROSSOVER', 'bz-sub'));
-    const sm = meter('SPLICE', this.vials.length ? odds : 0, { w: 150, segs: 10, col: 'teal', value: this.vials.length ? `${Math.round(odds * 100)}%` : '-' });
+    kv.append(t16(arch ? arch.name.toUpperCase() : 'CROSSBRED', ''), t16(this.vials.length ? `${this.vials.length} VIAL${this.vials.length > 1 ? 'S' : ''} · ${Math.round(odds * 100)}% EACH` : 'NO VIALS: A PLAIN CROSSOVER', 'bz-sub'));
+    const sm = meter('SPLICE', this.vials.length ? odds : 0, { w: 140, segs: 8, col: 'teal', value: this.vials.length ? `${Math.round(odds * 100)}%` : '-' });
     bindTip(sm.el, () => ({ title: 'SPLICE ODDS', desc: 'Each loaded vial lands at this chance; a failure uses the vial and inheritance runs normally.', rows: [['Base', '70%'], ['Gene Lab', opts.geneLab ? '+10%' : 'none (build one)'], ['Lab nodes', `+${(opts.labNodes ?? 0) * 10}%`]] }));
     kv.append(sm.el);
     const why = canBreed(A, B, R.now);
-    kv.append(t16(why ? `NOT NOW: ${why.toUpperCase()}` : `GESTATION ${fmt(AGE.gestation * 0.8)} · GROWN ${fmt(AGE.grow)}`, why ? '' : 'bz-sub'));
+    if (why) kv.append(t16(`NOT NOW: ${why.toUpperCase()}`));
+    else kv.append(t16(`GESTATION ${fmt(AGE.gestation * 0.8)}`, 'bz-sub'), t16(`GROWN IN ${fmt(AGE.grow)}`, 'bz-sub'));
     kid.append(well, kv); F.append(kid);
     const jobs = document.createElement('div'); jobs.className = 'rg-jobs';
     jobs.append(t16('PREDICTED JOB', 'bz-sub'));
@@ -313,9 +317,9 @@ export class SpliceRig {
   private paintBank() {
     const R = this.R, P = this.bank.body; P.replaceChildren();
     const tabs = document.createElement('div'); tabs.className = 'rg-tabs';
-    const tab = (id: Tab, label: string, icon: string, n: number, tip: string) => { const k = key(`${label} ${n}`, () => { this.tab = id; this.paint(true); }, { icon, lamp: 'green', h: 28, tip: () => ({ title: label, desc: tip }) }); k.setOn(this.tab === id); tabs.append(k); };
-    tab('vials', 'VIALS', 'i:gene_vial', R.bank.vials.length, 'The sequenced gene vials: click one to load it into the rig.');
-    tab('samples', 'SAMPLES', 'i:tissue_sample', R.bank.samples.length, 'Tissue samples: queue a slot (or a bird\'s or bug\'s gene) at the Sequencer.');
+    const tab = (id: Tab, label: string, icon: string, n: number, tip: string) => { const k = key(label, () => { this.tab = id; this.paint(true); }, { icon, w: 90, h: 28, tip: () => ({ title: `${label} · ${n}`, desc: tip }) }); k.setOn(this.tab === id); tabs.append(k); };
+    tab('vials', 'VIALS', 'flask', R.bank.vials.length, 'The sequenced gene vials: click one to load it into the rig.');
+    tab('samples', 'TISSUE', 'helix', R.bank.samples.length, 'Tissue samples: queue a slot (or a bird\'s or bug\'s gene) at the Sequencer.');
     tab('field', 'FIELD', 'swarm', R.fauna.targets().length, 'Birds, swarms and giant bugs near the pod: their genes splice too.');
     P.append(tabs);
     if (this.tab === 'vials') {
@@ -344,7 +348,7 @@ export class SpliceRig {
       if (!R.bank.samples.length) sl.append(t16('No tissue samples: SAMPLE a beast at the Sampler, harvest a carcass, or bring in a bird or a bug (FIELD).', 'bz-empty'));
       R.bank.samples.forEach((s, i) => {
         const it = document.createElement('div'); it.className = 'rg-it';
-        it.append(ico(s.fauna ? (s.fauna.kind === 'bird' ? 'i:egg' : 'swarm') : 'i:tissue_sample', 24));
+        it.append(ico(s.fauna ? (s.fauna.kind === 'bird' ? 'i:egg' : 'swarm') : 'helix', 24));
         const tt = document.createElement('div'); tt.className = 't'; tt.append(t16(sampleLabel(s)), t16(s.fauna ? `${s.fauna.kind.toUpperCase()} · ${s.fauna.genes.length} GENES` : s.from ? 'LIVE SAMPLE' : 'CARCASS', 'bz-sub')); it.append(tt);
         const sel = document.createElement('select'); sel.className = 'rg-sel';
         if (s.fauna) { for (const sl2 of SLOTS) for (const gn of genesFor(s, sl2)) { const o = document.createElement('option'); o.value = `${sl2}|${gn}`; o.textContent = FAUNA_GENES[gn].name; sel.append(o); } }
@@ -406,7 +410,7 @@ export class SpliceRig {
   close() {
     if (!this.el.isConnected) return;
     removeEventListener('keydown', this.onKey, true);
-    this.off?.(); SpliceRig.current = null;
+    this.off?.(); SpliceRig.current = null; document.body.classList.remove('menu7');
     uiSfx('swishOut', 0.5);
     const done = () => this.el.remove();
     if (this.o.close) void this.o.close(done); else done();

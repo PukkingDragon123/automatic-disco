@@ -98,7 +98,7 @@ export class BeastsScreen {
     this.logP = panel({ title: 'HERD LOG', tone: 'gun', serial: 'LAST 12' });
     right.append(this.work.el, this.logP.el);
     el.append(left, right);
-    document.body.append(el);
+    document.body.append(el); document.body.classList.add('menu7');
     addEventListener('keydown', this.onKey, true);
     this.paint();
     this.off = onFrame((dt) => { if (!el.isConnected) return false; this.t += dt; if (this.t > 0.5) { this.t = 0; this.paint(); } return true; }) as unknown as () => void;
@@ -215,14 +215,15 @@ export class BeastsScreen {
     if (!this.el.isConnected) return;
     removeEventListener('keydown', this.onKey, true);
     this.off?.();
-    BeastsScreen.current = null;
+    BeastsScreen.current = null; document.body.classList.remove('menu7');
     uiSfx('swishOut', 0.5);
     const done = () => this.el.remove();
     if (this.onClose) void this.onClose(done); else done();
     this.g.emit('screen-close', { id: 'beasts' });
   }
 }
-const fmtT = (s: number) => { s = Math.floor(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return `${h}:${String(m).padStart(2, '0')}`; };
+/** a log time: m:ss in the first hour, then h:mm */
+const fmtT = (s: number) => { s = Math.max(0, Math.floor(s)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60); return h ? `${h}h${String(m).padStart(2, '0')}` : `${m}:${String(s % 60).padStart(2, '0')}`; };
 const logIcon = (t: string) => (/caught|trap/i.test(t) ? 'lock' : /died|rogue|escaped/i.test(t) ? 'danger' : /born|litter|pairing|conceiv/i.test(t) ? 'helix' : /sample|vial|specimen/i.test(t) ? 'flask' : /implant|install|table/i.test(t) ? 'wrench' : /drone/i.test(t) ? 'drone' : 'beast');
 
 /** the dock's BEASTS slot opens the screen (locked until the PATH grants dock:beasts); the card over a selected beast */
@@ -251,7 +252,7 @@ export function installBeastsUI(game: Game) {
     const sig = JSON.stringify([b.id, b.jobs, b.implants, Math.round(b.needs.food), Math.round(b.needs.rest), Math.round(b.needs.comfort), b.needs.load, Math.round(b.stress.v), b.stress.phase, b.tamed, Math.floor(b.tameT), Math.floor(b.age / 10), sel.act]);
     if (sig === last && card?.isConnected) return true;
     cardCSS();
-    const n = beastCard(R, b, { pic: 80, w: 330 });
+    const n = beastCard(R, b, { pic: 72, w: 330 });
     n.classList.add('bz-sel');
     last = sig; card?.remove(); card = n; document.body.append(n);
     return true;

@@ -858,9 +858,11 @@ export class Ranch {
       c.x += (t.x - c.x) * Math.min(1, dt * 6); c.z += (t.z - c.z) * Math.min(1, dt * 6); c.mind = 'sleep';
       t.phase += dt; t.work = 1;
       // the welding arm's sparks and the zap of the neural seat
-      if (this.r.chance(dt * 9)) {
+      if (this.r.chance(dt * 14)) {
         const hx = t.x + this.r.range(-0.4, 0.4), hz = t.z + this.r.range(-0.3, 0.3), hy = t.y + 1.05 + c.size * 0.25;
-        this.g.fx.spray(hx, hy, hz, this.r.range(-1, 1), 1.2, this.r.range(-1, 1), 6, 0xffc860, { glow: true, speed: 3.5, size: 1.6, life: 0.45, grav: 9, cone: 0.9 });
+        this.g.fx.spray(hx, hy, hz, this.r.range(-1, 1), 1.2, this.r.range(-1, 1), 10, 0xffc860, { glow: true, speed: 4, size: 2.6, life: 0.55, grav: 9, cone: 0.9 });
+        // the arc's white-hot core where the arm touches
+        if (this.r.chance(0.4)) this.g.fx.burst(hx, hy, hz, 4, 0xfff4d8, { glow: true, speed: 0.6, up: 0.2, size: 4, life: 0.18, grav: 0 });
       }
       if (this.r.chance(dt * 0.8)) sfx('zap', 0.6, 0.5);
       if (op.t >= op.dur) {

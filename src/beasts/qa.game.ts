@@ -20,7 +20,7 @@ import type { Room } from '../rooms/rooms';
 import { ranchOf, type Rt } from './ranch';
 import { ARCHETYPE } from './archetypes';
 import { wildGenome, SLOTS, type Genome } from './genome';
-import { conceive, deliver, scores, tier, type Beast } from './beast';
+import { conceive, deliver, scores, tier, body, type Beast } from './beast';
 import { allowedJobs } from './jobs';
 import { Rand } from '../core/rand';
 import { FODDER, trapDoor, trapShut } from './furniture';
@@ -96,7 +96,7 @@ function room(g: Game, x: number, z: number, w: number, d: number, floor: string
 }
 function ranchScene(g: Game) {
   const R = ranchOf(g)!, f = g.factory, sys = roomsOf(g)!;
-  const [ax, az] = findYard(g, 30, 12, [[0, 0, 9, 5]]);
+  const [ax, az] = findYard(g, 32, 12, [[0, 0, 9, 5]]);
   const yard = (x0: number, z0: number, x1: number, z1: number) => { const F = g.world.flora, cut: number[] = []; F.near((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 1, (i) => { if (F.x[i] >= x0 && F.x[i] <= x1 && F.z[i] >= z0 && F.z[i] <= z1) cut.push(i); }); for (const i of cut) F.remove(i); };
   yard(ax - 3, az - 3, ax + 33, az + 19);
   const put = (kind: string, x: number, z: number, r = 0) => { const b = f.place(kind as never, Math.round(x), Math.round(z), r, true); if (!b) console.warn('BQ place refused', kind, x, z, f.why(kind as never, Math.round(x), Math.round(z), r, true)); else { b.rise = 1; } return b; };
@@ -118,15 +118,17 @@ function ranchScene(g: Game) {
   // 9 x 5 pens: the straw beds are 2 x 3 stalls (art-bio's model, the beasts are cow-sized)
   const pen = roomAt(9, 5, ax, az), P0 = pen ? boundsOf(pen.outline) : null;
   const bpen = roomAt(9, 5, P0 ? P0.x1 + 1 : ax + 10, P0 ? P0.z0 : az), B0 = bpen ? boundsOf(bpen.outline) : null;
-  const lab = roomAt(9, 6, B0 ? B0.x1 + 1 : ax + 20, B0 ? B0.z0 : az, 'concrete'), L0 = lab ? boundsOf(lab.outline) : null;
+  const lab = roomAt(11, 6, B0 ? B0.x1 + 1 : ax + 20, B0 ? B0.z0 : az, 'concrete'), L0 = lab ? boundsOf(lab.outline) : null;
   const o = (q: { x0: number; z0: number } | null, dx: number, dz: number, fx: number, fz: number): [number, number] => (q ? [q.x0 + dx, q.z0 + dz] : [fx + dx, fz + dz]);
   const pp = (dx: number, dz: number) => o(P0, dx, dz, ax, az), bp = (dx: number, dz: number) => o(B0, dx, dz, ax + 10, az), lp = (dx: number, dz: number) => o(L0, dx, dz, ax + 20, az);
   const troughs = [put('trough', ...pp(1, 1)), put('trough', ...bp(1, 1))];
   // trough 2 x 1 at (1,1); straw beds 2 x 3: (1,2) under the trough, (4,1) and (6,1) along the back; the nest 2 x 2
   put('straw_bed', ...pp(1, 2)); put('straw_bed', ...pp(4, 1)); put('straw_bed', ...pp(6, 1));
   put('nest', ...bp(4, 1)); put('straw_bed', ...bp(1, 2)); put('straw_bed', ...bp(6, 1));
-  const table = put('implant_table', ...lp(1, 1)), rig = put('splice_rig', ...lp(5, 1)), samp = put('sampler', ...lp(1, 4)), seq = put('sequencer', ...lp(2, 4));
-  const smelter = put('smelter', ...lp(5, 3)), cons = put('constructor', ...lp(7, 1));
+  // the lab (11 x 6): Implant Table 3 x 2, Splice Rig 2 x 2, Constructor 2 x 2 along the back; Sampler 2 x 2,
+  // Sequencer 3 x 3 and Smelter 2 x 2 in front
+  const table = put('implant_table', ...lp(1, 1)), rig = put('splice_rig', ...lp(5, 1)), samp = put('sampler', ...lp(1, 3)), seq = put('sequencer', ...lp(3, 3));
+  const smelter = put('smelter', ...lp(7, 3)), cons = put('constructor', ...lp(8, 1));
   const [tx, tz] = pp(2, 8);
   const trap = put('cage_trap', tx, tz);
   // the Shearing Post in the yard beside the Pen (the Puffram's fleece is clipped there)
@@ -134,6 +136,8 @@ function ranchScene(g: Game) {
   for (const t of troughs) t?.inBuf.set(FODDER() as ItemId, 24);
   sys.set.tick();
   const homes = { pen: pen?.id ?? null, bpen: bpen?.id ?? null, lab: lab?.id ?? null };
+  // the cutaway on the three rooms (roofs at 15%, the near walls down): the beasts inside are seen
+  for (const r of [pen, bpen, lab]) if (r) sys.cutaway(r.id, true);
   const add = (gen: Genome, home: Room | null, o: { implants?: string[]; stress?: number } = {}) => {
     const [x, z] = home ? R.spotIn(home) : [ax + 5, az + 10];
     const rt = R.addBeast(gen, x, z, { home: home?.id ?? null, implants: o.implants, stress: o.stress });
@@ -161,7 +165,13 @@ function ranchScene(g: Game) {
       return !!rg;
     },
     /** the selected beast's card (the rogue meter at `v`) */
-    card: (v = 72, who: 'bul' | 'four' | 'dung' = 'bul') => { const rt = { bul, four, dung }[who]; if (!rt) return false; rt.b.stress.v = v; sel(rt); look(rt.c!.x, rt.c!.z, 20, 215); return true; },
+    /** a beast's card (the rogue meter at v): 'calm' picks one of no temper, its ticks at 50 / 80 / 100 (a Docile
+     *  head shifts them up 15, a Volatile one down 15) */
+    card: (v = 72, who: 'bul' | 'four' | 'dung' | 'puff' | 'stride' | 'calm' = 'calm') => {
+      const all = [bul, four, puff, stride, dung].filter(Boolean) as Rt[];
+      const rt = who === 'calm' ? all.find((q) => !body(q.b).temper) ?? all[0] : { bul, four, dung, puff, stride }[who];
+      if (!rt?.c) return false; rt.b.stress.v = v; sel(rt); look(rt.c.x, rt.c.z, 14, 215); return rt.b.name;
+    },
     /** the Dungbull's episode in the work room: the room fouled, its machines at -50% */
     foul: () => { if (!dung) return false; dung.b.stress.v = 100; dung.b.stress.phase = 'rogue'; dung.b.stress.until = R.now + 60; R.rogue.start(dung, 60); look(L0 ? (L0.x0 + L0.x1) / 2 : ax + 20, L0 ? (L0.z0 + L0.z1) / 2 : az + 3, 15, 205); return R.rogue.isFouled(lab?.id ?? -1); },
     /** the Fourhand booked onto the Implant Table (a neural tab from the stores) and walked there */

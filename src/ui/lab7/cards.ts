@@ -14,6 +14,7 @@ import { installKitStyle } from '../kit/style';
 import { mxRes } from '../kit/machine';
 import { hudIcon } from '../hud7/icons3d';
 import { itemIcon, ITEMS, type ItemId } from '../../factory/items';
+import { hasItemArt } from '../icons';
 import type { Beast } from '../../beasts/beast';
 import { body, tier, expect, capacity, workMul, stage } from '../../beasts/beast';
 import { thresholds, STRESS } from '../../beasts/stress';
@@ -31,7 +32,10 @@ import { partName, fmt } from '../../beasts/ranch';
 /** a job's icon: the studio's 3D icons for the working jobs, the product's own item sprite for the producers */
 export const JOB_ICON: Record<JobId, string> = { hauler: 'crate', miner: 'drill', assembler: 'gear', fertilizer: 'i:dung', wool: 'i:wool', silk: 'i:silk', oil: 'i:oil', crusher: 'i:iron_pellet', guard: 'shield', scout: 'lens' };
 /** an icon element: 'i:<item>' an item sprite (pixel art, whole-pixel scale), else a 3D studio icon (ui/hud7/icons3d) */
+const ITEM_STANDIN: Record<string, string> = { gene_vial: 'flask', tissue_sample: 'helix', egg: 'beast', fodder: 'wheat', dung: 'sprout', wool: 'fibre', silk: 'fibre', oil: 'flask', iron_pellet: 'ore' };
 export function ico(name: string, px = 18, cls = ''): HTMLElement {
+  // an item without its own pixel drawing would come out as the catalogue's crate: its studio icon stands in
+  if (name.startsWith('i:') && !hasItemArt(name.slice(2)) && ITEM_STANDIN[name.slice(2)]) name = ITEM_STANDIN[name.slice(2)];
   if (name.startsWith('i:')) {
     const id = name.slice(2) as ItemId;
     const im = new Image(); im.className = 'bz-ico ' + cls; im.width = im.height = px; im.alt = ''; im.draggable = false;
@@ -88,7 +92,7 @@ export function cardCSS() {
 .bz-card { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 5px 10px; align-items: start; padding: 12px 14px 12px; min-width: 0; color: var(--k7-cream); }
 .bz-card.flat { background: linear-gradient(#2a2c26, #1c1d1a); box-shadow: inset 0 0 0 2px #4a4a3e, 0 0 0 2px #08090c; }
 .bz-card.sel::after { content: ''; position: absolute; inset: 3px; border: 2px solid #ffc560; box-shadow: 0 0 8px rgba(255,197,96,.45); pointer-events: none; }
-.bz-sel { position: fixed; left: 12px; bottom: 128px; z-index: 30; width: 360px; pointer-events: auto; }
+.bz-sel { position: fixed; right: 12px; top: 284px; z-index: 30; width: 330px; pointer-events: auto; }
 .bz-well { position: relative; padding: 5px; }
 .bz-pic { display: block; image-rendering: pixelated; background: radial-gradient(#3e4a3a, #12160f 75%); }
 .bz-pic.wait { background: radial-gradient(#3e4a3a, #12160f 75%), repeating-linear-gradient(90deg, rgba(255,255,255,.04) 0 2px, transparent 2px 4px); animation: bz-scan 1s steps(4) infinite; }
@@ -227,7 +231,7 @@ export function beastCard(R: Ranch, b: Beast, o: { pic?: number; acts?: boolean;
   for (const [a, z, col] of [[0, gx, '#4a8a9a'], [gx, ex, '#5a8a3a'], [ex, 100, '#8a5a3a']] as [number, number, string][]) { const i = document.createElement('i'); i.style.left = a + '%'; i.style.width = (z - a) + '%'; i.style.background = col; life.append(i); }
   const mk = document.createElement('b'); mk.style.left = `calc(${Math.min(100, (b.age / L) * 100)}% - 1px)`; life.append(mk);
   bindTip(life, () => ({ title: 'LIFE', sub: `${STAGE_TXT[st]} · ${fmt(b.age)} OF ${fmt(b.lifespan)}`, desc: 'Juvenile until 6:00 (it eats 1.5x and does not work), adult, then elder past three quarters of its life (-30% work). Beasts live about three hours; death comes from fights, hunger, injuries or going rogue.', rows: [['Age', fmt(b.age)], ['Grown at', fmt(AGE.grow)], ['Elder at', fmt(b.lifespan * AGE.elderAt)], ['Lifespan', fmt(b.lifespan)]] }));
-  hd.append(t16(`${STAGE_TXT[st]} · ${fmt(b.age)} OF ${fmt(b.lifespan)} · ${b.tamed ? 'TAME' : `TAMING ${Math.floor(b.tameT)}/120 S`}`, 'bz-sub'), life);
+  hd.append(t16(`${STAGE_TXT[st]} · ${fmt(b.age)} · ${b.tamed ? 'TAME' : `TAMING ${Math.floor(b.tameT)}/120`}`, 'bz-sub'), life);
   // chips: job, tier, implants, temper, litter, act
   const chips = document.createElement('div'); chips.className = 'bz-chips';
   const j = b.jobs[0];

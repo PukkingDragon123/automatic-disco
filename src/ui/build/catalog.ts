@@ -88,7 +88,7 @@ function cardSpec(w: number, h: number, tone: Tone, lamp: 'green' | 'amber' | 'r
 /** the ROOM tool's three openings are ONE menu entry (research/path.ts MENU_ENTRY) and so ONE card, with a three-way
  *  DOOR / WINDOW / PORT choice on it (the room panel keeps its own DOOR / WINDOW / PORT keys) */
 const OPENINGS = ['door', 'window', 'wall_port'] as FKind[];
-const VAR_LABEL: Record<string, [string, number]> = { door: ['DOOR', 40], window: ['WINDOW', 58], wall_port: ['PORT', 40] };
+const VAR_LABEL: Record<string, [string, number]> = { door: ['DOOR', 40], window: ['WINDOW', 50], wall_port: ['PORT', 40] };
 /** a list with the openings folded into the first of them that is in it */
 export function oneCardEach(ks: FKind[]): FKind[] {
   let seen = false;
@@ -98,9 +98,10 @@ let varCss = false;
 function installVarCSS() {
   if (varCss) return; varCss = true;
   const st = document.createElement('style'); st.id = 'bk-var-css';
-  st.textContent = `.bk-var { position: absolute; left: 6px; right: 6px; top: 80px; z-index: 3; display: flex; justify-content: center; gap: 2px; }
+  st.textContent = `.bk-var { position: absolute; left: 6px; right: 6px; top: 80px; z-index: 3; display: flex; justify-content: center; gap: 1px; }
 .bk-card.vars .bk-built { display: none; }
-.bk-var .kkey { cursor: pointer; }`;
+.bk-var .kkey { cursor: pointer; }
+.bk-var .kkey-t.k7-t16 { font: 11px 'OW Num', monospace; letter-spacing: 0; }`;
   document.head.append(st);
 }
 
