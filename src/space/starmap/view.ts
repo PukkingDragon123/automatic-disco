@@ -111,7 +111,7 @@ export class StarmapView {
       const put = (name: string, x: number, y: number, z: number, k: number, ry = 0, rx = 0) => { const g = cloneGlb(name); if (!g) return null; g.position.set(x, y, z); g.scale.setScalar(k); g.rotation.set(rx, ry, 0); root.add(g); return g; };
       const rockAt = (k: number, r: number, y: number) => { const a = rnd() * Math.PI * 2, rr = r * Math.sqrt(rnd()); const o = put('space/asteroid', Math.cos(a) * rr, y + (rnd() - 0.5) * 1.5, Math.sin(a) * rr, k * (0.5 + rnd()), rnd() * 6, rnd() * 3); if (o) rocks.push({ o, w: new THREE.Vector3((rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3, (rnd() - 0.5) * 0.3) }); };
       if (n.kind === 'home') { const a = put('space/asteroid', 0, -3, 0, 0.62, 0.4, 0.2); if (a) rocks.push({ o: a, w: new THREE.Vector3(0, 0.02, 0) }); for (let i = 0; i < 4; i++) rockAt(0.09, 5, -0.6); put('space/pod', 0.6, 3.2, 0.4, 0.42, 0.8); }
-      else if (n.kind === 'station') { const g = put('space/station', 0, -1.2, 0, 0.1, rnd() * 6); const r = g?.getObjectByName('ring'); if (r) spin.push(r); }
+      else if (n.kind === 'station') { const g = put('space/station', 0, -1.2, 0, 0.13, rnd() * 6); const r = g?.getObjectByName('ring'); if (r) spin.push(r); }
       else if (n.kind === 'field') { const k = n.yield.ice && !n.yield.ore ? 0.16 : 0.2; for (let i = 0; i < 9; i++) rockAt(k, 4.2, -1); }
       else if (n.kind === 'derelict') {
         const w = put('space/ship_hauler', -0.5, -0.4, 0.5, 0.13, 2.2, 0.5);

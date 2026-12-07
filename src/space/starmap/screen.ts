@@ -72,9 +72,9 @@ export class StarmapScreen implements Screen {
     const s = sys.sector!;
     this.view = new StarmapView(s);
     this.cam = new RtsCam(engine.w / engine.h);
-    this.cam.minDist = 34; this.cam.maxDist = 130;
-    this.cam.bounds = { x0: 5, z0: 8, x1: 122, z1: 62 };
-    this.cam.dist = this.cam.distGoal = 104; this.cam.yaw = this.cam.yawGoal = 0;
+    this.cam.minDist = 34; this.cam.maxDist = 150;
+    this.cam.bounds = { x0: -10, z0: 0, x1: 140, z1: 72 };
+    this.cam.dist = this.cam.distGoal = 116; this.cam.yaw = this.cam.yawGoal = 0;
     this.cam.cam.far = 3000; this.cam.cam.updateProjectionMatrix();
     const fn = s.nodes[s.fleet.at];
     this.cam.lookAt(Math.max(52, Math.min(78, fn.x * MS + 6)), 36, true);
@@ -189,12 +189,12 @@ export class StarmapScreen implements Screen {
       P.section('TRAFFIC', `${merch.length} DOCKED`);
       for (const m of merch) {
         const row = elx('div', 'tr fl-well', B); row.append(px(shipIcon(m.cls, 30), 1, 'ic'));
-        const t = elx('div', '', row); const nm = elx('div', '', t); nm.style.cssText = 'display:flex;gap:5px;align-items:center'; nm.append(badgeEl(m.faction, 1)); elx('span', 'k7-t16', nm, m.name);
-        elx('div', 'mr-st fl-d', t, `${CAPTAINS[m.captain]?.name ?? ''} · ${FACTIONS[m.faction].short}`);
+        const t = elx('div', '', row); const nm = elx('div', '', t); nm.style.cssText = 'display:flex;gap:5px;align-items:center;min-width:0'; nm.append(badgeEl(m.faction, 1)); elx('span', 'k7-t16', nm, m.name);
+        elx('div', 'mr-st fl-d', t, `${CLASSES[m.cls].name} · ${CAPTAINS[m.captain]?.name ?? ''}`);
         bindTip(row, () => ({ title: m.name, sub: `${CLASSES[m.cls].name} · ${FACTIONS[m.faction].name}`, desc: CLASSES[m.cls].desc, rows: (Object.entries(m.cargo) as [GoodId, number][]).filter(([, v]) => v > 0).map(([g, v]) => [GOODS[g].name, v, GOODS[g].unit]) }));
         const ks = elx('div', 'ks', row);
-        const hail = pkey('HAIL', () => this.trade({ k: 'merchant', id: m.id }), { w: 56, h: 28, lamp: 'green', sound: 'select' }); hail.setDisabled(!here || !!s.contact); ks.append(hail);
-        const raid = pkey('RAID', () => { const why = s.raid(m.id); if (why) { uiSfx('error', 0.4); return; } this.contactShown = null; }, { w: 56, h: 28, lamp: 'red', tone: 'red', sound: 'switch' });
+        const hail = pkey('HAIL', () => this.trade({ k: 'merchant', id: m.id }), { w: 50, h: 26, lamp: 'green', sound: 'select' }); hail.setDisabled(!here || !!s.contact); ks.append(hail);
+        const raid = pkey('RAID', () => { const why = s.raid(m.id); if (why) { uiSfx('error', 0.4); return; } this.contactShown = null; }, { w: 50, h: 26, lamp: 'red', tone: 'red', sound: 'switch' });
         raid.setDisabled(!here || !!s.contact); bindTip(raid, () => ({ title: 'RAID', desc: `Jump ${m.name}: it runs for the edge. Its cargo spills when it breaks. ${FACTIONS[m.faction].name} will not forget it.` })); ks.append(raid);
       }
     }

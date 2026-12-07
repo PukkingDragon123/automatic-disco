@@ -168,6 +168,8 @@ export function installFleetCSS() {
 .fl-card .nm .k7-t16 { color: #f2c862; }
 .fl-card .nm .mr-st { color: #8e9190; }
 .fl-card .bar { display: grid; grid-template-columns: 28px auto 1fr; align-items: center; gap: 5px; }
+.fl-card .bar canvas { width: 84px; height: 7px; display: block; }
+.fl-card.cmp .bar canvas { width: 62px; }
 .fl-card .bar .mr-st { color: #9aa294; }
 .fl-card .bar .v { color: #e8e2c8; }
 .fl-card .arm { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 1px; }
@@ -197,8 +199,8 @@ export function installFleetCSS() {
 .fl-top .clk { display: grid; gap: 2px; min-width: 112px; }
 .fl-top .clk .k7-t16 { color: #f2c862; }
 /* node panel (right) */
-.fl-node { right: 14px; top: 12px; width: 330px; }
-.fl-node .kp-body { display: grid; gap: 6px; }
+.fl-node { right: 14px; top: 12px; width: 340px; }
+.fl-node .kp-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .fl-node .hd { display: grid; grid-template-columns: 64px 1fr; gap: 8px; align-items: center; }
 .fl-node .hd .pic { width: 64px; height: 64px; display: grid; place-items: center; }
 .fl-node .hd .k7-t16.nm { color: #f2c862; }
@@ -213,12 +215,14 @@ export function installFleetCSS() {
 .fl-node .route .mr-st { color: #8e9190; }
 .fl-node .keys { display: flex; flex-wrap: wrap; gap: 6px; }
 .fl-node .gar { display: grid; gap: 3px; }
-.fl-node .gar .s { display: grid; grid-template-columns: 30px 1fr auto; gap: 6px; align-items: center; padding: 1px 4px; }
+.fl-node .gar .s { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 1px 4px; }
 .fl-node .gar .s canvas.ic { width: 30px; height: 30px; }
 .fl-node .gar .s .k7-t16 { color: #e8e2c8; }
-.fl-node .tr { display: grid; grid-template-columns: 30px 1fr auto; gap: 6px; align-items: center; padding: 2px 4px; }
+.fl-node .tr { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 2px 4px; }
 .fl-node .tr canvas.ic { width: 30px; height: 30px; }
 .fl-node .tr .k7-t16 { color: #e8e2c8; }
+.fl-node .tr > div, .fl-node .gar .s > div { min-width: 0; }
+.fl-node .tr .k7-t16, .fl-node .tr .mr-st, .fl-node .gar .s .k7-t16 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .fl-node .tr .ks { display: flex; gap: 4px; }
 .fl-node .siege { color: #ff7a5a; animation: fl-blink 1s steps(2) infinite; }
 @keyframes fl-blink { 50% { opacity: .35; } }
@@ -228,7 +232,7 @@ export function installFleetCSS() {
 .fl-fleet .slip { display: grid; grid-template-columns: 1fr auto; gap: 6px; align-items: center; padding: 3px 6px; }
 .fl-fleet .slip canvas { width: 120px; height: 7px; }
 /* log (bottom left) */
-.fl-log { left: 14px; bottom: 10px; width: 430px; }
+.fl-log { left: 14px; bottom: 10px; width: 360px; }
 .fl-log .kp-body { display: grid; gap: 1px; }
 .fl-log .l { color: #b8b49e; white-space: normal; line-height: 16px; }
 .fl-log .l:last-child { color: #fff4d0; }

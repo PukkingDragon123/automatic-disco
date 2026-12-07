@@ -198,8 +198,10 @@ export class BattleView {
     const rocks = (n: number, spread: number, y0: number, big: number) => {
       for (let i = 0; i < n; i++) {
         const a = rnd() * Math.PI * 2, rr = spread * (0.75 + rnd() * 0.6);
-        const x = Math.cos(a) * rr * 1.25, z = Math.sin(a) * rr * 0.85;
-        put('space/asteroid', x, y0 - rnd() * 90, z, big * (0.4 + rnd() * 1.4), rnd() * 6, rnd() * 3);
+        let x = Math.cos(a) * rr * 1.25, z = Math.sin(a) * rr * 0.85, y = y0 - rnd() * 90;
+        // the camera sits south of the plane, looking north: rocks on the near side would block the fight, so they go wide and deep
+        if (z > -60) { x = Math.sign(x || 1) * (ARENA.w + 180 + Math.abs(x) * 0.4); y -= 120; }
+        put('space/asteroid', x, y, z, big * (0.4 + rnd() * 1.1), rnd() * 6, rnd() * 3);
       }
     };
     if (this.where === 'field' || this.where === 'home') rocks(22, 520, -60, 6);

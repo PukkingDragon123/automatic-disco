@@ -78,7 +78,7 @@ export class BattleScreen implements Screen {
     this.cam.bounds = { x0: -ARENA.w, z0: -ARENA.h, x1: ARENA.w, z1: ARENA.h };
     this.cam.dist = this.cam.distGoal = 330; this.cam.yaw = this.cam.yawGoal = 0;
     this.cam.cam.far = 5000; this.cam.cam.updateProjectionMatrix();
-    this.cam.lookAt(-60, 0, true);
+    this.cam.lookAt(-30, 0, true);
     this.root = elx('div', 'fl-hud', document.body);
     this.tags = elx('div', 'fl-tags', document.body);
     this.box = elx('div', 'fl-drag', document.body); this.box.style.display = 'none';
@@ -249,7 +249,7 @@ export class BattleScreen implements Screen {
     if (!this.view.ready) return;
     const b = this.b;
     // QA: fight a stretch blind before showing it (events still drive the pictures, silently)
-    if (this.ff > 0) { const n = Math.min(this.ff, 6); this.ff -= n; for (let t = 0; t < n; t += 1 / 30) { b.update(1 / 30); for (const e of b.events) this.view.onEvent(e); b.events.length = 0; this.view.sync(1 / 30, this.cam.target); } return; }
+    if (this.ff > 0) { const n = Math.min(this.ff, 6); this.ff -= n; for (let t = 0; t < n; t += 1 / 30) { b.update(1 / 30); for (const e of b.events) this.view.onEvent(e); b.events.length = 0; this.view.sync(1 / 30, this.cam.target); } this.cam.update(dt, this.input); this.hud(dt); return; }
     const k = SPEEDS[this.speed];
     if (k > 0) {
       b.update(dt * k);

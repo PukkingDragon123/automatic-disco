@@ -66,7 +66,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     hull: 380, shield: 140, regen: 7, armor: 0.1, thrust: 26, speed: 46, turn: 1.25,
     guns: [{ node: 'turret', w: 'autocannon' }], launchers: ['msl_0'], magazine: 6,
     loose: ['x_wing_l', 'x_wing_r', 'x_mast'], engines: ['eng_0', 'eng_1', 'eng_2'],
-    cargo: 40, fuel: 4, warp: 11, price: 900, build: { cost: { ore: 140, carbon: 50 }, parts: 6, time: 150 },
+    cargo: 50, fuel: 4, warp: 11, price: 900, build: { cost: { ore: 140, carbon: 50 }, parts: 6, time: 150 },
     desc: 'A light UNAA escort: a twin autocannon, a four-round missile pod and a good shield for its size. Quick to turn.',
   },
   frigate: {
@@ -74,7 +74,7 @@ export const CLASSES: Record<ClassId, ClassDef> = {
     hull: 820, shield: 260, regen: 11, armor: 0.2, thrust: 15, speed: 34, turn: 0.75,
     guns: [{ node: 'turret', w: 'autocannon' }, { node: 'turret_b', w: 'autocannon' }], launchers: ['msl_0', 'msl_1'], magazine: 12,
     loose: ['x_rad_l', 'x_rad_r', 'x_mast'], engines: ['eng_0', 'eng_1', 'eng_2'],
-    cargo: 70, fuel: 7, warp: 9, price: 2300, build: { cost: { ore: 320, carbon: 120, ice: 40 }, parts: 14, time: 300 },
+    cargo: 90, fuel: 7, warp: 9, price: 2300, build: { cost: { ore: 320, carbon: 120, ice: 40 }, parts: 14, time: 300 },
     desc: 'A gunship with an armoured prow, two twin turrets and two missile pods. Slow to turn; hard to kill.',
   },
   hauler: {
@@ -140,7 +140,7 @@ export const GOODS: Record<GoodId, GoodDef> = {
   ore: { name: 'ORE', unit: 't', price: 6, model: 'space/pile_ore', bulk: 1, mat: 'ore', desc: 'Metal ore off the rock. Kessler pays best; load it at home from the base stores.' },
   ice: { name: 'ICE', unit: 't', price: 5, model: 'space/pile_ice', bulk: 1, mat: 'ice', desc: 'Water ice. Halcyon buys it for their tankers; at home the base melts it, or refines it into fuel.' },
   carbon: { name: 'CARBON', unit: 't', price: 9, model: 'space/pile_carbon', bulk: 1, mat: 'carbon', desc: 'Carbon from the black seams: seals, cells and composites. Wanted everywhere.' },
-  fuel: { name: 'FUEL', unit: 'cell', price: 4, model: 'space/cargo_fuel', bulk: 0.5, desc: 'Hydrogen fuel cells. Every jump burns them; a fleet without fuel sits still.' },
+  fuel: { name: 'FUEL', unit: 'cell', price: 4, model: 'space/cargo_fuel', bulk: 0.25, desc: 'Hydrogen fuel cells. Every jump burns them; a fleet without fuel sits still.' },
   missiles: { name: 'MISSILES', unit: 'rd', price: 26, model: 'space/missile', bulk: 0.5, desc: 'Seeker missiles for the launch pods. Loaded into the ships before a fight.' },
   parts: { name: 'PARTS', unit: 'crate', price: 32, model: 'space/cargo_parts', bulk: 1, desc: 'Machine parts: repairs, claim beacons on the fields you take, and new hulls laid down at home.' },
   salvage: { name: 'SALVAGE', unit: 't', price: 14, model: 'space/cargo_salvage', bulk: 1, desc: 'Torn plate and wreckage hauled out of a battle. The Guild buys it by the tonne.' },
