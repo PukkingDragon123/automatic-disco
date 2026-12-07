@@ -1,0 +1,225 @@
+// The stage renderer: every room as a few merged meshes (one per material slot) holding all of its members, each
+// member shown only once the builders have laid its share of the delivered units. A member that appears slides up
+// into place (0.25 s, ease-out-back) after a 0-40 ms stagger, so a wall metre goes up board by board. Hidden members
+// are collapsed to a point (no draw, no shadow). The site stockpile (delivered, not yet laid) sits beside the room.
+//
+//   const view = new RoomsView(scene, rooms)      one per game (rooms/system.ts) or test scene
+//   view.update()                                 every frame: new / removed / replanned rooms, member reveals
+//   view.roomGroup(id)                            a room's THREE.Group (cutaways, selection flags)
+//   view.onPiece = (room, piece, sub) => ...      a member appeared (the juice hook: a tok per delivered unit)
+import * as THREE from 'three';
+import { matMaterial } from '../../gfx/mat';
+import { pileGeo } from '../../world/resources3d/piles';
+import { meshesOf } from '../../world/resources3d/mats';
+import { hash01 } from '../../core/rand';
+import { boundsOf } from '../grid';
+import { Build, shellKit, roofGeo, registerShellKit, type KitCtx, type KitMat, type Sub } from './kit';
+import { plankKit } from './plank';
+import { brickKit, sheetKit, concreteKit, steelKit } from './kits';
+import type { Room, RoomSet } from '../rooms';
+import type { OpeningKind } from '../shell';
+
+registerShellKit('plank', plankKit);
+registerShellKit('brick', brickKit);
+registerShellKit('sheet_iron', sheetKit);
+registerShellKit('concrete', concreteKit);
+registerShellKit('steel', steelKit);
+
+const MATS = new Map<string, THREE.Material>();
+function kitMaterial(key: string, m: KitMat): THREE.Material {
+  let x = MATS.get(key);
+  if (x) return x;
+  if (m.material) x = m.material;
+  else {
+    x = matMaterial(m.tex ?? 'concrete', { uv: 'uv', hd: m.hd ?? 2, color: m.color, transparent: m.transparent, opacity: m.opacity, flag: m.flag, depthWrite: m.transparent ? false : undefined });
+    (x as THREE.MeshLambertMaterial).vertexColors = true;
+  }
+  MATS.set(key, x);
+  return x;
+}
+
+const SLIDE_S = 0.25, STAGGER_S = 0.04;
+const easeOutBack = (t: number) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2); };
+
+interface SubState { sub: Sub; n: number; vis: boolean; t0: number; settled: boolean }
+
+class RoomView {
+  group = new THREE.Group();
+  private meshes = new Map<string, THREE.Mesh>();
+  private base = new Map<string, Float32Array>();
+  private subs: SubState[] = [];
+  private byPiece = new Map<number, SubState[]>();
+  private lastP: number[] = [];
+  private dirty = new Map<string, [number, number]>();
+  private pile: THREE.Group | null = null;
+  private pileKey = '';
+  rev = -1;
+  constructor(public room: Room) { this.group.name = 'room' + room.id; }
+
+  build(animate: boolean) {
+    this.clear();
+    const room = this.room, plan = room.shell.plan, kit = shellKit(room.mat);
+    if (!kit) return;
+    const b = new Build(kit.mats);
+    const opOn = new Map<number, OpeningKind>();
+    for (const o of plan.openings) { const s = plan.segs.find((q) => q.key === o.seg); if (s) opOn.set(s.i, o.kind); }
+    const c: KitCtx = { plan, y: room.y, mat: room.mat, openingOn: (i) => opOn.get(i) ?? null };
+    try {
+      kit.site(b, c);
+      for (const p of plan.pieces) {
+        const s = p.seg !== undefined ? plan.segs[p.seg] : null;
+        if (p.kind === 'footing') kit.footing(b, c, p, s!);
+        else if (p.kind === 'frame') kit.frame(b, c, p, s!);
+        else if (p.kind === 'clad') kit.clad(b, c, p, s!);
+        else if (p.kind === 'roof') kit.roof(b, c, p, roofGeo(plan.roofs[p.rect!], plan.outline.rects[p.rect!], room.mat === 'concrete' ? 0 : 30));
+        else if (p.kind === 'floor') kit.floor(b, c, p, plan.outline.rects[p.rect!]);
+        else kit.opening(b, c, p, s!, p.kind);
+      }
+    } catch (e) { console.error('rooms: kit', room.mat, e); }
+    b.close();
+    for (const [key, buf] of b.bufs) {
+      if (!buf.count) continue;
+      const geo = buf.build();
+      const pos = geo.attributes.position as THREE.BufferAttribute;
+      pos.setUsage(THREE.DynamicDrawUsage);
+      this.base.set(key, (pos.array as Float32Array).slice());
+      geo.computeBoundingSphere(); geo.computeBoundingBox();
+      const def = kit.mats[key] ?? {};
+      const mesh = new THREE.Mesh(geo, kitMaterial(key, def));
+      mesh.castShadow = def.shadow !== false; mesh.receiveShadow = true; mesh.name = key;
+      this.meshes.set(key, mesh); this.group.add(mesh);
+    }
+    // every member starts hidden; the first update shows what is already laid (animated only if asked)
+    for (const sub of b.subs) {
+      const n = b.subs.filter((q) => q.piece === sub.piece).length;
+      const st: SubState = { sub, n, vis: true, t0: 0, settled: true };
+      this.subs.push(st);
+      let l = this.byPiece.get(sub.piece);
+      if (!l) this.byPiece.set(sub.piece, (l = []));
+      l.push(st);
+      this.collapse(st);
+      st.vis = false;
+    }
+    this.lastP = plan.pieces.map(() => -1);
+    this.siteVis = -1;
+    this.flush();
+    this.rev = room.rev;
+    this.first = !animate;
+  }
+  private first = false;
+  private siteVis = -1;
+
+  private touch(key: string, a: number, b: number) {
+    const d = this.dirty.get(key);
+    if (!d) this.dirty.set(key, [a, b]); else { d[0] = Math.min(d[0], a); d[1] = Math.max(d[1], b); }
+  }
+  private collapse(st: SubState) {
+    for (const r of st.sub.ranges) {
+      const m = this.meshes.get(r.key); if (!m) continue;
+      const arr = (m.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array, base = this.base.get(r.key)!;
+      const x = base[r.a * 3], y = base[r.a * 3 + 1], z = base[r.a * 3 + 2];
+      for (let v = r.a; v < r.b; v++) { arr[v * 3] = x; arr[v * 3 + 1] = y; arr[v * 3 + 2] = z; }
+      this.touch(r.key, r.a, r.b);
+    }
+  }
+  private place(st: SubState, dy: number) {
+    for (const r of st.sub.ranges) {
+      const m = this.meshes.get(r.key); if (!m) continue;
+      const arr = (m.geometry.attributes.position as THREE.BufferAttribute).array as Float32Array, base = this.base.get(r.key)!;
+      for (let v = r.a * 3; v < r.b * 3; v += 3) { arr[v] = base[v]; arr[v + 1] = base[v + 1] + dy; arr[v + 2] = base[v + 2]; }
+      this.touch(r.key, r.a, r.b);
+    }
+  }
+  private flush() {
+    for (const [key, [a, b]] of this.dirty) {
+      const m = this.meshes.get(key); if (!m) continue;
+      const attr = m.geometry.attributes.position as THREE.BufferAttribute;
+      attr.clearUpdateRanges(); attr.addUpdateRange(a * 3, (b - a) * 3); attr.needsUpdate = true;
+    }
+    this.dirty.clear();
+  }
+
+  /** reveal / hide members for the shell's progress; returns the members that appeared this frame */
+  update(now: number, onAppear?: (st: Sub) => void) {
+    const sh = this.room.shell, plan = sh.plan;
+    const animate = !this.first;
+    // the site markers: up until the cladding starts
+    const site = sh.stageIndex() < 3 ? 1 : 0;
+    if (site !== this.siteVis) { this.siteVis = site; for (const st of this.byPiece.get(-1) ?? []) { if (site) this.place(st, 0); else this.collapse(st); st.vis = !!site; } }
+    for (let i = 0; i < plan.pieces.length; i++) {
+      const pr = sh.progress(i);
+      if (pr === this.lastP[i]) continue;
+      this.lastP[i] = pr;
+      for (const st of this.byPiece.get(i) ?? []) {
+        const want = pr >= 1 - 1e-6 || pr >= (st.sub.k + 0.5) / st.n;
+        if (want === st.vis) continue;
+        st.vis = want;
+        if (!want) { this.collapse(st); st.settled = true; continue; }
+        if (!animate || st.sub.slide <= 0) { this.place(st, 0); st.settled = true; }
+        else { st.t0 = now + hash01(st.sub.seed) * STAGGER_S; st.settled = false; }
+        onAppear?.(st.sub);
+      }
+    }
+    // members sliding up
+    for (const st of this.subs) {
+      if (st.settled || !st.vis) continue;
+      const e = (now - st.t0) / SLIDE_S;
+      if (e < 0) continue;
+      if (e >= 1) { this.place(st, 0); st.settled = true; continue; }
+      this.place(st, -st.sub.slide * (1 - easeOutBack(e)));
+    }
+    this.first = false;
+    this.flush();
+    this.syncPile();
+  }
+  /** is anything still sliding */
+  get busy() { return this.subs.some((s) => s.vis && !s.settled); }
+
+  /** the delivered, unlaid items: a pile per item a metre outside the first wall */
+  private syncPile() {
+    const stock = this.room.shell.stock(), key = JSON.stringify(stock);
+    if (key === this.pileKey) return;
+    this.pileKey = key;
+    if (this.pile) { this.group.remove(this.pile); this.pile = null; }
+    const ids = Object.keys(stock);
+    if (!ids.length) return;
+    const b = boundsOf(this.room.outline), g = new THREE.Group();
+    ids.forEach((id, j) => {
+      try {
+        const m = meshesOf(pileGeo(id, Math.min(40, stock[id]), 3 + j));
+        m.position.set(b.x0 + 0.7 + j * 1.3, this.room.y, b.z0 - 1.1);
+        m.rotation.y = 0.15 + j * 0.4;
+        g.add(m);
+      } catch (e) { void e; }
+    });
+    this.pile = g; this.group.add(g);
+  }
+
+  clear() {
+    for (const m of this.meshes.values()) { m.geometry.dispose(); this.group.remove(m); }
+    this.meshes.clear(); this.base.clear(); this.subs = []; this.byPiece.clear(); this.dirty.clear();
+  }
+  dispose() { this.clear(); if (this.pile) this.group.remove(this.pile); this.group.removeFromParent(); }
+}
+
+export class RoomsView {
+  readonly group = new THREE.Group();
+  private views = new Map<number, RoomView>();
+  /** a member appeared (room, sub-piece): sound and dust hooks */
+  onPiece: ((room: Room, sub: Sub) => void) | null = null;
+  /** animate members that are already laid when a room first shows (false: loaded saves pop in settled) */
+  animateExisting = false;
+  constructor(parent: THREE.Object3D, public rooms: RoomSet) { this.group.name = 'rooms'; parent.add(this.group); }
+  update(now = performance.now() / 1000) {
+    for (const [id, v] of this.views) if (!this.rooms.byId(id)) { v.dispose(); this.views.delete(id); }
+    for (const r of this.rooms.list) {
+      let v = this.views.get(r.id);
+      if (!v) { v = new RoomView(r); this.views.set(r.id, v); this.group.add(v.group); v.build(this.animateExisting); }
+      else if (v.rev !== r.rev || v.room !== r) { v.room = r; v.build(false); }
+      v.update(now, this.onPiece ? (s) => this.onPiece!(r, s) : undefined);
+    }
+  }
+  roomGroup(id: number): THREE.Group | null { return this.views.get(id)?.group ?? null; }
+  get busy() { for (const v of this.views.values()) if (v.busy) return true; return false; }
+  dispose() { for (const v of this.views.values()) v.dispose(); this.views.clear(); this.group.removeFromParent(); }
+}
