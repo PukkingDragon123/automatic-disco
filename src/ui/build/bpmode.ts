@@ -293,8 +293,10 @@ export class BuildMode {
     this.catalog.update(dt);
     this.updateDrops(dt);
     this.rooms.update(this.on && this.phase === 'on');
-    // an outline being drawn (or waiting for its walls) gets the map: the catalogue sinks to its title band
-    this.catalog.root.classList.toggle('sink', this.on && !!(this.b.room.live || this.b.room.pending));
+    // an outline being drawn (or waiting for its walls) gets the map: the catalogue sinks to its title band; so it does
+    // while a door, window or port in hand is aimed at the walls (the pointer back on its band brings it up)
+    const fit = !!this.b.room.tool && this.b.room.tool !== 'room' && this.b.g.input.overCanvas;
+    this.catalog.root.classList.toggle('sink', this.on && !!(this.b.room.live || this.b.room.pending || fit));
     if (this.phase === 'off') { if (this.ov.width) this.clearOv(); return; }
     this.draw();
     this.renderCost();

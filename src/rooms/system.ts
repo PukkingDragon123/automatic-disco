@@ -292,6 +292,17 @@ export function install(g: Game) {
   SYS.set(g, sys);
   (g as unknown as { rooms: RoomsSystem }).rooms = sys;
   installJuice(g, sys);
+  // the floor: the ground cover inside a room (grass, clover, flowers: the plants were pulled up at the stake-out) is
+  // trodden flat and held down, as the packed-soil floor it stands on (rooms near the camera; flora's growth field)
+  const tread = () => {
+    const field = g.world.flora?.field, t = g.cam.target;
+    if (!field) return;
+    for (const r of set.list) {
+      const b = boundsOf(r.outline);
+      if (Math.abs(b.cx - t.x) > 80 || Math.abs(b.cz - t.z) > 80) continue;
+      for (const rc of r.outline.rects) for (let z = rc.z; z < rc.z + rc.d; z++) for (let x = rc.x; x < rc.x + rc.w; x++) field.push(x + 0.5, z + 0.5, 0.8, 1);
+    }
+  };
   let saveT = 30, errs = 0, contT = 0;
   g.update$.push((dt) => {
     try {
@@ -299,6 +310,7 @@ export function install(g: Game) {
       if ((contT -= dt) <= 0) { contT = 0.5; syncContents(); }
       supply.update(dt);
       autoCut();
+      tread();
       view.update();
       saveT -= dt;
       if (saveT <= 0) { saveT = 30; if (set.list.length) save(); }

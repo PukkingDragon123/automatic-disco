@@ -153,42 +153,59 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       g.cam.distGoal = dist; g.cam.dist = dist;
       return { door: door?.key, yaw: g.cam.yawGoal };
     },
-    ghost() {
+    async ghost() {
       quiet();
-      if (!b.active) b.open(null, 'select');
+      if (!b.active) { b.open(null, 'select'); await frames(3); }
       const r = room!, bb = boundsOf(r.outline);
-      frame(bb.cx + 1.5, bb.cz, 0.3);
       b.choose('smelter');
-      const x = bb.x1 + 3.5, z = bb.z0 - 1.5;
-      ptr('pointermove', x, z);
-      b.hoverAt(...scr(x, z), true);
-      return { why: b.why, ghosts: b.ghosts.map((q) => [q.kind, q.ok, q.why]) };
+      g.cam.distGoal = 18;
+      // beside the room across the screen (the visible band between the view switch and the catalogue is short)
+      frame(bb.cx, bb.cz, 0.32);
+      const [rx, ry] = scr(bb.cx, bb.cz);
+      const tries = [[bb.x1 + 2.5, bb.cz], [bb.x0 - 2.5, bb.cz], [bb.cx, bb.z1 + 2.5], [bb.cx, bb.z0 - 2.5]]
+        .map(([x, z]) => { const [sx, sy] = scr(x, z); return { x, z, k: Math.abs(sx - rx) - Math.abs(sy - ry) }; }).sort((a, c) => c.k - a.k);
+      let out: unknown = null;
+      for (const t of tries) {
+        frame((bb.cx + t.x) / 2, (bb.cz + t.z) / 2, 0.32);
+        ptr('pointermove', t.x, t.z);
+        b.hoverAt(...scr(t.x, t.z), true);
+        out = { at: [t.x, t.z], why: b.why, ghosts: b.ghosts.map((q) => [q.kind, q.ok, q.why]) };
+        if (b.why === 'Needs a room') break;
+      }
+      return out;
     },
-    pen() {
+    async pen() {
       quiet();
       const r = room!, bb = boundsOf(r.outline);
       // a trough set in the middle (as its site finishes), then nothing in hand and the pointer on the floor
       const t = f.place('trough', Math.floor(bb.cx) - 1, Math.floor(bb.cz) - 1, 0, true);
-      if (!b.active) b.open(null, 'select');
+      if (!b.active) { b.open(null, 'select'); await frames(3); }
       b.open(null, 'select');
-      frame(bb.cx, bb.cz, 0.3);
+      g.cam.distGoal = 18;
+      frame(bb.cx, bb.cz, 0.32);
       R.cutaway(r.id, true);
       const x = bb.x0 + 0.6, z = bb.z1 - 0.6;
       ptr('pointermove', x, z, r.y);
       b.hoverAt(...scr(x, z, r.y), true);
       return { trough: !!t, contents: r.contents.length, text: r.classify().text };
     },
+    /** why the checklist tooltip does or does not show (roomui.tooltip's conditions) */
+    tipState() {
+      const tip = document.querySelector('.kp-tip'), gp = b.ground, bp = (b as unknown as { bp?: { phase?: string } }).bp;
+      return { phase: bp?.phase, kind: b.kind, tool: b.tool, moving: !!b.moving, over: g.input.overCanvas, m: [g.input.mx, g.input.my], ground: gp ? [+gp.x.toFixed(2), +gp.z.toFixed(2)] : null, at: gp ? R.set.at(gp.x, gp.z)?.id ?? null : null, renderHover: (f.render.hover as { kind?: string } | null)?.kind ?? null, sel: b.room.sel?.id ?? null, hover: b.room.hover?.id ?? null, tipOn: tip?.classList.contains('on') ?? null, tipText: tip?.textContent?.slice(0, 120) ?? null };
+    },
     cut(on = true) { quiet(); R.cutaway(room!.id, on); return R.cutK(room!.id); },
     /** the DOOR tool over the wall metre across from the door: the door's ghost on it */
-    doorGhost() {
+    async doorGhost() {
       quiet();
       const r = room!, door = r.openings.find((q) => q.kind === 'door');
       const segs = r.shell.plan.segs, d = segs.find((q) => q.key === door?.seg);
       const s = segs.filter((q) => !q.corner0 && !q.corner1 && (!d || q.nx * d.nx + q.nz * d.nz < 0.5)).sort((a, c) => Math.abs(a.along - a.sideLen / 2) - Math.abs(c.along - c.sideLen / 2))[0] ?? segs[1];
-      if (!b.active) b.open(null, 'select');
+      if (!b.active) { b.open(null, 'select'); await frames(3); }
       const bb = boundsOf(r.outline);
-      frame(bb.cx, bb.cz, 0.3);
       b.choose('door');
+      g.cam.distGoal = 13;
+      frame(bb.cx, bb.cz, 0.42);
       const x = s.mx + s.nx * 0.3, z = s.mz + s.nz * 0.3;
       ptr('pointermove', x, z, r.y);
       b.hoverAt(...scr(x, z, r.y), true);
@@ -209,7 +226,7 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       return { laid, refund: back, piles, gone: !R.set.byId(test.id) };
     },
     /** nothing completes without delivered units; a belt run places 0 tiles at once */
-    evalDelivery() {
+    async evalDelivery() {
       const out: Record<string, unknown> = {};
       // a room nobody delivers to: a builder works it for 1000 s, nothing is laid
       const bb = boundsOf(spot!);
@@ -223,10 +240,23 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
         out.roomThreeDelivered = { laidWorkS: +test.shell.laid.toFixed(2), cap: +test.shell.cap().toFixed(2), planWork: +test.shell.plan.work.toFixed(1), stage: test.shell.stageName(), done: test.shell.done };
         R.set.remove(test.id);
       }
-      // a belt run dragged with the BUILD tool: ghost tiles (sites), no belts
-      if (!b.active) b.open(null, 'select');
+      // a belt run dragged with the BUILD tool: ghost tiles (sites), no belts. A clear strip of 6 m near the room, on screen
+      if (!b.active) { b.open(null, 'select'); await frames(3); }
       const belts0 = f.buildings.filter((q) => q.kind === 'belt1').length, sites0 = f.sites.list.length;
       b.choose('belt1');
+      const runWhy: Record<string, number> = {};
+      let strip: [number, number] | null = null;
+      for (let rr = 4; rr < 32 && !strip; rr += 2) for (let k = 0; k < 20 && !strip; k++) {
+        const x = Math.round(bb.cx + Math.cos((k / 20) * Math.PI * 2) * rr) - 3, z = Math.round(bb.cz + Math.sin((k / 20) * Math.PI * 2) * rr);
+        let ok = true;
+        for (let i = 0; i < 6 && ok; i++) {
+          const w = f.why('belt1', x + i, z, 0) ?? (R.set.at(x + i + 0.5, z + 0.5) ? 'a room' : null);
+          if (w) { runWhy[w] = (runWhy[w] ?? 0) + 1; ok = false; }
+        }
+        if (ok) strip = [x, z];
+      }
+      out.runWhy = runWhy; out.kind = b.kind;
+      if (strip) { run.a = strip; run.b = [strip[0] + 5, strip[1]]; frame(strip[0] + 3, strip[1] + 0.5, 0.35); }
       const [ax, az] = run.a, [cx, cz] = run.b;
       ptr('pointermove', ax + 0.5, az + 0.5); b.hoverAt(...scr(ax + 0.5, az + 0.5), true);
       ptr('pointerdown', ax + 0.5, az + 0.5);
