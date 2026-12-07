@@ -19,6 +19,7 @@ import { frame8, deltaArrow, setArrow, installFrame8CSS, vhz, type Frame8 } from
 import { Globe8 } from './globe8';
 import { makePlanet, type Planet } from '../../world/planet';
 import { empireHost } from '../../empire/host';
+import { CiPanel } from './ciPanel';
 
 type G = Game & Record<string, any>;
 // a rate in a vitals tile: one decimal below 10, whole numbers above (the tiles are 196 px: value, unit and delta must fit)
@@ -55,6 +56,8 @@ export class Corner {
   private st: Status; private alerts: HTMLDivElement; private alertKey = '';
   private trends: Record<string, Trend> = { power: new Trend(), oxygen: new Trend(), food: new Trend(), hull: new Trend(), morale: new Trend(), rogue: new Trend() };
   private acc = 0; private t = 0; private lampsK = ''; private redrawN = 0;
+  /** the Colony Index panel under the housing (shown once the index opens) */
+  private ci: CiPanel;
   constructor(readonly g: G) {
     installKitStyle(); installFrame8CSS(); injectCornerCSS();
     const el = this.el = document.createElement('div'); el.className = 'h7-corner c8';
@@ -102,7 +105,8 @@ export class Corner {
     this.st = kStatus('Waking up...', 'info'); this.st.el.classList.add('c8-st');
     box.append(top, grid, this.st.el);
     this.alerts = document.createElement('div'); this.alerts.className = 'c8-alerts';
-    el.append(box, this.alerts);
+    this.ci = new CiPanel(g);
+    el.append(box, this.ci.el, this.alerts);
     box.addEventListener('pointerdown', (e) => e.stopPropagation());
     const name = String(g.regionName ?? 'SETTLEMENT').toUpperCase();
     // the housing once the layout has settled (it measures its wells from the DOM)
@@ -140,7 +144,7 @@ export class Corner {
     else { const n = Number(k.slice(1)); if (c) c.setSpeed(n); else { this.g.speed = n; this.g.paused = false; } }
     this.acc = 0;
   }
-  dispose() { this.globe?.dispose(); this.globe = null; this.fr?.dispose(); }
+  dispose() { this.globe?.dispose(); this.globe = null; this.fr?.dispose(); this.ci.dispose(); }
   // ------------------------------------------------------------------ tooltips with the real numbers
   private tip(k: VitalK): TipContent {
     const v = this.g.colony?.vitals; if (!v) return { title: TILE[k][0], desc: 'No settlement vitals yet.' };
@@ -174,6 +178,7 @@ export class Corner {
     if (o.icon && o.icon !== t.icKey) { t.icKey = o.icon; const [n, s] = o.icon.split('#'); paintHudIcon(t.ic, n, 26, s ?? ''); }
   }
   update(dt: number) {
+    this.ci.update(dt);
     this.t += dt; this.acc -= dt;
     if (this.acc > 0) return; this.acc = 0.2;
     const g = this.g, c = g.colony;

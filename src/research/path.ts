@@ -81,6 +81,9 @@ export const CI_TIERS = [10, 25, 45, 70, 100];
 /** game seconds a row whose trigger was met early (banked) waits after the row above it opens: the table's rows come
  *  one at a time (V9 1: one new idea at a time), their reveals and cards never pile up */
 export const ROW_GAP = 120;
+/** no row opens before this share of its table time (counted from the landing): a quick hand meets a trigger early and
+ *  the row waits, its node card already showing as the teaser, so a lesson has time to land before the next one */
+export const ROW_EARLY = 0.85;
 const rowKey = (i: number) => { const g = ROWS[i].gate; return 'step' in g ? 'step:' + g.step : 'ci:' + g.ci; };
 /** the one visible change each CI tier makes (the CI rows' world column; tier 4's table cell is empty, so the survey
  *  beacon on the ridge marks it) */
@@ -139,8 +142,8 @@ export const NODES: PathNode[] = [
   T(2, 'smelter', 'Smelter', 'works', ['smelter'], { pic: 'b:smelter', words: 'A real furnace. Ingots without burning your arms off.' }, 'b:smelter', 'furnace', 1),
   T(2, 'belt', 'Belt', 'works', ['belt'], { pic: 'b:belt1', words: 'Lay a belt and stop carrying everything yourself.' }, 'b:belt1', 'belt', 2),
   // 0:12 the first machine plate
-  T(3, 'cage_trap', 'Cage Trap', 'beasts', ['cage_trap'], { pic: 'b:cage_trap', words: 'Bait it with fodder. Wait. Do not chase them.' }, 'b:pen', 'socket'),
-  T(3, 'pen', 'Pen', 'rooms', ['room:pen', 'trough', 'straw_bed'], { pic: 'b:trough', words: 'A trough and straw. A beast that eats will stay.' }, 'b:trough', 'sapling', 1),
+  T(3, 'cage_trap', 'Cage Trap', 'beasts', ['cage_trap', 'hand:fodder'], { pic: 'b:cage_trap', words: 'Press leaves into fodder. Bait it. Wait. Do not chase them.' }, 'b:pen', 'socket'),
+  T(3, 'pen', 'Pen', 'rooms', ['room:pen', 'trough', 'straw_bed', 'hand:fibre'], { pic: 'b:trough', words: 'A trough and straw. A beast that eats will stay.' }, 'b:trough', 'sapling', 1),
   // 0:16 the first capture
   T(4, 'neural_tab', 'Neural Tab', 'lab', ['item:neural_tab', 'hand:neural_tab', 'dock:beasts'], { pic: 'i:neural_tab', words: 'Wire and plate on the brain stem. One job, no more.' }, 'tool_sampler', 'vial'),
   T(4, 'implant_table', 'Implant Table', 'lab', ['implant_table'], { pic: 'b:implant_table', words: 'Strap it down gently. It wakes up a worker.' }, 'station', 'cross', 1),
@@ -432,14 +435,16 @@ export class Path {
     for (const f of n.grants) if (f.startsWith('dock:')) G?.emit?.('dock-unlock', { slot: f.slice(5), node: n });
     return '';
   }
-  /** the table's order: a row opens after the row above it, and one whose trigger was met before that row opened waits
-   *  `gap` more. Once play is past the table's own time for a row (counted from the landing), its met trigger opens it
+  /** the table's order: a row opens after the row above it, never before ROW_EARLY of its table time, and one whose
+   *  trigger was met before that row opened waits `gap` more. Once play is past the table's own time for a row (counted from the landing), its met trigger opens it
    *  anyway: a lesson left undone never stalls the rows below it */
   inTurn(i: number) {
     if (i <= 0) return true;
     const now = this.played(), t0 = this.rowAt.get(0);
     if (t0 !== undefined && now - t0 >= ROWS[i].min * 60) return true;
     if (!this.rows.has(i - 1)) return false;
+    // (a QA that shortens the gap to hurry the table skips the floor too)
+    if (!ALL && this.gap >= ROW_GAP && t0 !== undefined && now - t0 < ROWS[i].min * 60 * ROW_EARLY) return false;
     const prev = this.rowAt.get(i - 1), met = this.metAt.get(rowKey(i));
     return prev === undefined || met === undefined || met > prev || now - prev >= this.gap;
   }

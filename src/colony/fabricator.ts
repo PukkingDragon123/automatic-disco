@@ -41,6 +41,9 @@ export const HAND_RECIPES: HandRecipe[] = [
   H('copper_wire', 'bench', 'Copper Wire', { copper_ingot: 1 }, { copper_wire: 2 }, 'copper_wire'),
   H('screw', 'bench', 'Screws', { iron_rod: 1 }, { screw: 4 }, 'screw'),
   H('planks', 'bench', 'Timber Planks', { wood: 1 }, { plank: 4 }, 4),
+  // the first catch's bait and bedding before the Feed Mixer (0:55): a felled crown's leaves, pressed or twisted by hand
+  H('fodder', 'bench', 'Leaf Fodder', { leaves: 4 }, { fodder: 1 }, 'fodder_leaves'),
+  H('fibre', 'bench', 'Leaf Fibre', { leaves: 2 }, { fibre: 1 }, 2),
   // V9 2.5 N1: made by hand at the Field Bench in 10 s
   H('neural_tab', 'bench', 'Neural Tab', { copper_wire: 2, iron_plate: 1 }, { neural_tab: 1 }, 0, 10),
 ].filter((r) => [...Object.keys(r.in), ...Object.keys(r.out)].every((k) => !!ITEMS[k]));

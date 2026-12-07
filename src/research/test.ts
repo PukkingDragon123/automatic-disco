@@ -8,7 +8,7 @@ import { openTree } from './ui/tree';
 
 export function testProgression(engine: Engine, P: URLSearchParams) {
   const host: Record<string, unknown> = { world: { time: 0 }, emit: () => undefined, run: { flags: {} }, engine };
-  const path = new Path(null);
+  const path = new Path(null); path.gap = 0;
   const row = Math.min(ROWS.length - 1, Number(P.get('row') ?? 6));
   for (let i = 0; i <= row; i++) { const g = ROWS[i].gate; if ('step' in g) path.step(g.step, 99); else while (path.tier < g.ci) path.addCI(5, 'test'); }
   path.tick();

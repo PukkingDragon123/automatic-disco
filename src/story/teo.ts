@@ -124,12 +124,18 @@ export function installTeo(g: Game, o: { path: Path; director: Director; quests:
   };
 }
 
-/** a room standing round the grave holds it as content 'teo_grave' (rooms/classify: the Memorial's key) */
+/** a room standing round the grave holds it as content 'teo_grave' (rooms/classify: the Memorial's key); the board with
+ *  his portrait (research/world.ts, CI 1) is the Memorial's poster when it stands in the same room */
 function graveInRoom(g: Game, at: { x: number; z: number }) {
   const R = roomsOf(g); if (!R) return;
-  for (const r of R.set.list) {
-    const inRoom = r.contains(at.x, at.z), has = r.contents.some((c) => c.defId === 'teo_grave');
-    if (inRoom && !has) r.contents.push({ defId: 'teo_grave', x: at.x, z: at.z } as never);
-    if (!inRoom && has) r.contents = r.contents.filter((c) => c.defId !== 'teo_grave');
-  }
+  const board = g.world.scene.getObjectByName('path:memorial-poster');
+  const put = (defId: string, x: number, z: number, on: boolean) => {
+    for (const r of R.set.list) {
+      const inRoom = on && r.contains(x, z), has = r.contents.some((c) => c.defId === defId);
+      if (inRoom && !has) r.contents.push({ defId, x, z } as never);
+      if (!inRoom && has) r.contents = r.contents.filter((c) => c.defId !== defId);
+    }
+  };
+  put('teo_grave', at.x, at.z, true);
+  put('poster_teo_board', board?.position.x ?? 0, board?.position.z ?? 0, !!board);
 }
