@@ -13,6 +13,7 @@ import { designOf } from '../beasts/pheno';
 import { preloadCreatures } from './anatomy/real/load';
 import { buildSpeciesModel, makeInstance } from './creatureMesh';
 import { Animator } from './anim';
+import { isCyFit } from './cyber/parts';
 import { buildFish, FISH_KINDS } from './fish';
 import { planetPalette } from '../world/palette';
 
@@ -23,7 +24,7 @@ const cols = Number(P.get('cols') ?? Math.min(3, nCells)), rows = Math.ceil(nCel
 const yaw0 = Number(P.get('yaw') ?? 0.9), pitch = Number(P.get('pitch') ?? 0.25), dk = Number(P.get('dist') ?? 3), face = P.get('face') === '1';
 const mode = (P.get('mode') ?? 'idle') as 'idle' | 'move' | 'fly', T = Number(P.get('t') ?? 2.4), fit = P.get('fit') === '1';
 /** a cell's design: a bestiary species id, an archetype id (a bred beast), else a procedural kind */
-const designFor = (kind: string, seed: number) => ARCHETYPE[kind] ? designOf(archetypeGenome(ARCHETYPE[kind], seed), { fit: ARCHETYPE[kind].implants.filter((id) => id.startsWith('cy_')) }) : BEASTS[kind] ? beastDesign(kind, seed) : wildDesign(kind as Kind, planetPalette(seed, 'amber'), seed * 100);
+const designFor = (kind: string, seed: number) => ARCHETYPE[kind] ? designOf(archetypeGenome(ARCHETYPE[kind], seed), { fit: ARCHETYPE[kind].implants.filter(isCyFit) }) : BEASTS[kind] ? beastDesign(kind, seed) : wildDesign(kind as Kind, planetPalette(seed, 'amber'), seed * 100);
 const cv = document.getElementById('c') as HTMLCanvasElement;
 const R = new THREE.WebGLRenderer({ canvas: cv, antialias: false });
 R.setSize(innerWidth, innerHeight); R.shadowMap.enabled = true; R.setScissorTest(true);

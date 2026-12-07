@@ -257,14 +257,17 @@ export function composeSplice(d: Design, plan: SplicePlan): Composite | null {
     }
   });
   // ------------------------------------------------ the seams: each donor's hide pulled onto its neighbour's
-  const scar = seams(oP, oTV, oSrc, idx, slots.indexOf(plan.host), plan, slots);
+  const scar = seams(oP, oN, oTV, oSrc, idx, slots.indexOf(plan.host), plan, slots);
+  // the grafted rumps' own seams (where each meets the body): scar, swelling and staples (cyber/parts.ts) like the rest
+  const spareScar = new Map<number, number>();
   // ------------------------------------------------ extra rumps beside the host's own, on a widened pelvis
   if (plan.rumps > 0) {
     const sp = plan.rumpFrom, si = slots.indexOf(sp), s = S[sp], hips = plan.rec.bones.findIndex((b) => b.name === 'hips');
     const hp = plan.rec.bones[hips].pos, W = plan.rec.width;
-    const sides = plan.rumps === 1 ? [1] : [-1, 1];
+    const sides = plan.rumps === 1 ? [1] : [-1, 1], graftRanges: number[] = [];
     const tailSet = new Set(plan.rec.bones.map((b, i) => (/^tail/.test(b.name) ? i : -1)).filter((i) => i >= 0));
     for (const sg of sides) {
+      graftRanges.push(idx.length);
       const th = sg * 0.38, cs = Math.cos(th), sn = Math.sin(th), dx = sg * W * 0.36;
       // turned out from the hips (the rear swings wide), set beside the host's own
       const xf = (p: V3, n: V3) => {
@@ -289,6 +292,8 @@ export function composeSplice(d: Design, plan: SplicePlan): Composite | null {
         idx.push(o);
       }
     }
+    graftRanges.push(idx.length);
+    for (let g = 0; g + 1 < graftRanges.length; g++) graftSeam(oP, oN, idx.slice(graftRanges[g], graftRanges[g + 1]), spareScar, bulgeOf(plan));
     // the shared pelvis: the host's own rump swells out toward the grafts
     const sw = 1 + 0.12 * plan.rumps;
     for (let v = 0; v < oReg.length; v++) if (oReg[v] === REGION.rump || oReg[v] === REGION.tail) oP[v * 3] = hp[0] + (oP[v * 3] - hp[0]) * sw;
@@ -308,6 +313,7 @@ export function composeSplice(d: Design, plan: SplicePlan): Composite | null {
   });
   const SCAR = new Float32Array(oP.length / 3);
   SCAR.set(scar.subarray(0, Math.min(scar.length, SCAR.length)));
+  for (const [v, x] of spareScar) SCAR[v] = Math.max(SCAR[v], x);
   return {
     P: new Float32Array(oP), N: new Float32Array(oN), UV: new Float32Array(oUV), J: new Uint16Array(oJ), W: new Float32Array(oW),
     FLARE: new Float32Array(oF), SCAR, REG: new Uint8Array(oReg), TV: new Uint16Array(oTV), idx: new Uint32Array(idx), tex: creatureTexture(data, aw, h0),
@@ -316,7 +322,7 @@ export function composeSplice(d: Design, plan: SplicePlan): Composite | null {
 
 /** where two sources share a template vertex, the lower-ranked one (further from the trunk) takes the other's
  *  position and the difference falls off over its next few rings; the seam itself carries the graft scar */
-function seams(P: number[], TV: number[], src: number[], idx: number[], hostSlot: number, plan: SplicePlan, slots: string[]): Float32Array {
+function seams(P: number[], N: number[], TV: number[], src: number[], idx: number[], hostSlot: number, plan: SplicePlan, slots: string[]): Float32Array {
   const n = P.length / 3;
   // rank: the host first, then the torso's donor, then the rest in the order they were taken
   const rank = (si: number) => (si === hostSlot ? 0 : slots[si] === plan.donor[REGION.torso] ? 1 : 2 + si);
@@ -359,5 +365,58 @@ function seams(P: number[], TV: number[], src: number[], idx: number[], hostSlot
     const f = Math.pow(1 - hops[v] / (H + 1), 2);
     P[v * 3] += delta[v * 3] * f; P[v * 3 + 1] += delta[v * 3 + 1] * f; P[v * 3 + 2] += delta[v * 3 + 2] * f;
   }
+  // the tissue either side of a graft swells: a raised scar ridge and a band of muscle bulging out over the next rings
+  const ring = new Int16Array(n).fill(-1), q2: number[] = [];
+  for (let v = 0; v < n; v++) if (scar[v] >= 1) { ring[v] = 0; q2.push(v); }
+  for (let q = 0; q < q2.length; q++) {
+    const v = q2[q]; if (ring[v] >= SWELL.length - 1) continue;
+    const nb = new Set<number>(adj.get(v) ?? []);
+    for (const u of [...nb]) if (TV[u] !== NONE) for (const w of byTV.get(TV[u]) ?? []) if (src[w] === src[u]) nb.add(w);
+    for (const u of nb) if (ring[u] < 0) { ring[u] = ring[v] + 1; q2.push(u); }
+  }
+  // (along the mean normal of every copy of the template vertex, so the two sides of the seam move as one)
+  const A = bulgeOf(plan), move: [number, number, number, number][] = [];
+  for (let v = 0; v < n; v++) if (ring[v] >= 0) {
+    let x = 0, y = 0, z = 0;
+    for (const w of TV[v] !== NONE ? byTV.get(TV[v]) ?? [v] : [v]) { x += N[w * 3]; y += N[w * 3 + 1]; z += N[w * 3 + 2]; }
+    const l = Math.hypot(x, y, z) || 1, k = (SWELL[ring[v]] * A) / l;
+    move.push([v, x * k, y * k, z * k]);
+  }
+  for (const [v, x, y, z] of move) { P[v * 3] += x; P[v * 3 + 1] += y; P[v * 3 + 2] += z; }
   return scar;
+}
+
+/** the swelling about a graft seam, ring by ring from the seam (times bulgeOf) */
+const SWELL = [0.35, 1.0, 0.85, 0.4];
+/** how far a graft's tissue swells (model metres): slight, by the composite's size */
+const bulgeOf = (plan: SplicePlan) => 0.007 * plan.rec.width;
+
+/** a grafted rump's seam: its open edge where it meets the body (edges of its triangles used once, by position) is
+ *  scarred (1, the next ring 0.35) and the tissue swells behind it like any graft */
+function graftSeam(P: number[], N: number[], tri: number[], scar: Map<number, number>, A: number) {
+  const key = (v: number) => `${Math.round(P[v * 3] * 2000)},${Math.round(P[v * 3 + 1] * 2000)},${Math.round(P[v * 3 + 2] * 2000)}`;
+  const edges = new Map<string, number>(), at = new Map<string, number[]>(), adj = new Map<number, Set<number>>();
+  for (let t = 0; t < tri.length; t += 3) for (let e = 0; e < 3; e++) {
+    const a = tri[t + e], b = tri[t + ((e + 1) % 3)], ka = key(a), kb = key(b), k = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+    edges.set(k, (edges.get(k) ?? 0) + 1);
+    for (const [v, kv] of [[a, ka], [b, kb]] as [number, string][]) { const l = at.get(kv); if (!l) at.set(kv, [v]); else if (!l.includes(v)) l.push(v); }
+    let s = adj.get(a); if (!s) adj.set(a, (s = new Set())); s.add(b);
+    let r = adj.get(b); if (!r) adj.set(b, (r = new Set())); r.add(a);
+  }
+  const ring = new Map<number, number>(), q: number[] = [];
+  for (const [k, c] of edges) if (c === 1) for (const kv of k.split('|')) for (const v of at.get(kv) ?? []) if (!ring.has(v)) { ring.set(v, 0); q.push(v); }
+  for (let i = 0; i < q.length; i++) {
+    const v = q[i], r = ring.get(v)!; if (r >= SWELL.length - 1) continue;
+    for (const u of adj.get(v) ?? []) if (!ring.has(u)) { ring.set(u, r + 1); q.push(u); }
+  }
+  const move: [number, number, number, number][] = [];
+  for (const [v, r] of ring) {
+    if (r <= 1) scar.set(v, Math.max(scar.get(v) ?? 0, r === 0 ? 1 : 0.35));
+    // (the mean normal of the vertices on this spot: a uv split moves as one)
+    let x = 0, y = 0, z = 0;
+    for (const w of at.get(key(v)) ?? [v]) { x += N[w * 3]; y += N[w * 3 + 1]; z += N[w * 3 + 2]; }
+    const l = Math.hypot(x, y, z) || 1, k = (SWELL[r] * A) / l;
+    move.push([v, x * k, y * k, z * k]);
+  }
+  for (const [v, x, y, z] of move) { P[v * 3] += x; P[v * 3 + 1] += y; P[v * 3 + 2] += z; }
 }

@@ -18,8 +18,8 @@ export const LOAD = { job: 5, limb: 4, sensor: 3, armour: 2, inhibitor: 4 };
 export const isImplantId = (id: string) => id in NEURAL || id === INHIBITOR || !!CYBER[id];
 
 export const tierOf = (imp: readonly Implant[]) => imp.reduce((t, i) => Math.max(t, NEURAL[i.id]?.tier ?? 0), 0);
-/** the cyber parts fitted (for the sculptor and workerProfile) */
-export const fitOf = (imp: readonly Implant[]) => imp.filter((i) => CYBER[i.id]).map((i) => i.id);
+/** the cyber parts and the neural implant fitted (for the sculptor, which draws both; workerProfile reads the parts) */
+export const fitOf = (imp: readonly Implant[]) => imp.filter((i) => CYBER[i.id] || NEURAL[i.id]).map((i) => i.id);
 /** the load an implant puts on the mind */
 export function implantLoad(id: string): number {
   if (id === INHIBITOR) return LOAD.inhibitor;

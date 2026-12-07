@@ -13,6 +13,7 @@ import { loadCreature, creatureReady, type CreatureSrc } from './load';
 import { colourise, creatureTexture, zoneTable } from './paint';
 import { composeSplice, spliceSpecies, splicePlan, type Composite } from './compose';
 import { fitCyber } from './cyber';
+import { cyModels, cyLoad, cyReady } from '../../cyber/parts';
 import { farGeometry } from './lod';
 import { WILD, wildBase, optionsOf } from './wild';
 
@@ -272,7 +273,10 @@ export function realModel(d: Design): RealModel | null {
     }
     m.live = undefined;
   };
+  // a cyborg worker's machinery (and a splice's seam staples) are Blender models too: the body waits for them
+  const cy = cyModels(d);
   const make = (): (Baked & { TV: Uint16Array }) | null => {
+    if (!cyReady(cy)) return null;
     // a cyborg worker's fitted machinery rides the same skeleton, appended to the model (cyber.ts)
     if (plan) { const c: Composite | null = composeSplice(d, plan); return c ? { ...fitCyber(d, rig, restWorld, sockets, { geo: geometryOf(c, bakeGeometry(c, rec, P)), tex: c.tex }, c.REG), TV: c.TV } : null; }
     const src = creatureReady(sp);
@@ -283,7 +287,7 @@ export function realModel(d: Design): RealModel | null {
   else {
     m.live = new Set();
     const need = plan ? plan.sources : [sp];
-    void Promise.all(need.map(loadCreature)).then(() => { const b = make(); if (b) finish(b); });
+    void Promise.all([...need.map(loadCreature), cyLoad(cy)]).then(() => { const b = make(); if (b) finish(b); });
   }
   return m;
 }
