@@ -1,73 +1,135 @@
 // THE SPLICE RIG (the dock's LAB slot, V9 2.3): pair two beasts and load gene vials, with the live odds. It replaces
 // the free-form creature editor (ui/forge.ts) and the baby editor: nothing is drawn by hand, every offspring is a
 // crossover of its parents' genomes, and a vial only replaces one parent's passed-on allele at 70% (a Gene Lab +10%,
-// lab nodes +10% each).
-//   PARENT CARDS   left the mother (the vials' target), right the father; arrows step through the tame adults
-//   SLOT GRID      the eleven slots: what each parent shows (and carries hidden), and the vial loaded into it
-//   VIALS          the bank's sequenced vials: click one to load it into its slot (the rig has 2 slots, 3-4 on the PATH);
-//                  SAMPLES lists the tissue samples and queues a slot of one at the Sequencer (40 s, a reagent)
-//   FORECAST       each slot's outcomes with their odds, the splice's chance, and the predicted job's odds; the most
-//                  likely offspring sculpted between the parents
-//   PAIR           books the pairing: the two go to the Breeding Pen and conceive there (2 fodder in the trough)
+// lab nodes +10% each). Kit housings throughout, pixel fonts, icons, a tooltip on every part:
+//   MOTHER / FATHER  beast cards (ui/lab7/cards.ts) under stepping keys: the mother is the vials' target
+//   SLOT GRID        the eleven slots, each a row: the slot's plate, each parent's allele as a tile (its species'
+//                    swatch, what it shows, what it hides, its ability gene), the rig's vial socket (a kit slot: the
+//                    vial in it, or how many the bank holds for that slot) and the offspring's odds as a segmented bar
+//   FORECAST         the most likely offspring sculpted in a well (its archetype named), the splice chance per vial,
+//                    gestation and growth, and the predicted job as icon rows with their odds
+//   GENE BANK        three tabs: VIALS (the sequenced vials as kit slots: click one to load it into its slot, the rig
+//                    holds 2, then 3, 4 and 6 on the PATH), SAMPLES (tissue samples: pick a slot, or a gene of a bird's
+//                    or a bug's, and queue it at the Sequencer, 40 s and a reagent), FIELD (the birds, swarms and giant
+//                    bugs seen near the pod: the drone's NET or JAR brings one in, giants come to a Cage Trap)
+//   PAIR             books the pairing: the two go to the Breeding Pen and conceive there (2 fodder in the trough)
 // FITTING BENCH opens ui/lab7/fit.ts on the mother (implants are installed on one beast at the Implant Table).
 import type { Game } from '../../game/game';
 import type { Ranch, Sample } from '../../beasts/ranch';
 import { ranchOf, fmt } from '../../beasts/ranch';
 import type { Beast } from '../../beasts/beast';
 import { canBreed, stage } from '../../beasts/beast';
-import { SLOTS, SLOT_NAME, shown, hidden, type Slot, type Vial, type Genome, type Allele } from '../../beasts/genome';
+import { SLOTS, SLOT_NAME, shown, hidden, abilityTag, type Slot, type Vial, type Genome, type Allele } from '../../beasts/genome';
 import { alleleLabel, designOf } from '../../beasts/pheno';
 import { forecast } from '../../beasts/forecast';
 import { spliceOdds } from '../../beasts/genome';
 import { JOB } from '../../beasts/jobs';
-import { speciesName } from '../../beasts/species';
-import { panel, meter, type Panel } from '../kit/panel';
+import { speciesName, SPECIES_GENES } from '../../beasts/species';
+import { archetypeOf } from '../../beasts/archetypes';
+import { AGE } from '../../beasts/age';
+import { FAUNA_GENES } from '../../life/invert/splice';
+import { abilityOfTag } from '../../life/abilities/defs';
+import { genesFor, geneLabel, TRAP_MAX_LEN, type FieldTarget } from '../../beasts/specimens';
+import { panel, pkey, slot as kslot, meter, bindTip, type Panel, type PKey, type TipContent } from '../kit/panel';
 import { uiSfx } from '../kit/sound';
 import { onFrame } from '../kit/juice';
-import { beastCard, cardCSS, portrait } from './cards';
+import { beastCard, cardCSS, portrait, ico, chip, t16, house, JOB_ICON } from './cards';
 
 const CSS = `
-.rg-scr { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(290px, 340px) minmax(0, 1fr) minmax(290px, 340px); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 12px 14px; background: radial-gradient(ellipse at 50% 35%, rgba(26,38,40,.93), rgba(6,8,9,.97)); }
-.rg-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
+.rg-scr { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(300px, 340px) minmax(0, 1fr) minmax(300px, 340px); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 10px 14px 12px; background: radial-gradient(ellipse at 50% 35%, rgba(26,38,40,.94), rgba(6,8,9,.97)); }
+.rg-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 12px; }
 .rg-top .sp { margin-left: auto; }
-.rg-par { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
-.rg-step { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
-.rg-mid { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
-.rg-slots { border-collapse: separate; border-spacing: 2px 3px; width: 100%; }
-.rg-slots td { padding: 1px 6px; background: rgba(0,0,0,.25); vertical-align: middle; }
-.rg-slots td.od { width: 42%; min-width: 150px; }
-.rg-slots td .k7-t16 { display: block; line-height: 17px; }
-.rg-slots td.sl { color: var(--k7-amber) !important; }
-.rg-slots tr.vial td { background: rgba(60,140,130,.22); }
-.rg-hid { color: #8a8470 !important; font-size: 13px !important; }
-.rg-odds { display: flex; flex-direction: column; gap: 3px; }
-.rg-row { display: grid; grid-template-columns: 1fr; gap: 4px; margin-top: 8px; }
-.rg-bars { display: flex; height: 18px; border: 2px solid #08090c; background: #101210; }
-.rg-bar { position: relative; overflow: hidden; border-right: 2px solid #08090c; display: flex; align-items: center; padding-left: 4px; }
+.rg-colm { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 6px 4px 4px; }
+.rg-step { display: flex; gap: 6px; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.rg-step .nm { flex: 1; text-align: center; }
+.rg-rows { display: flex; flex-direction: column; gap: 4px; }
+.rg-hd, .rg-row { display: grid; grid-template-columns: 104px minmax(0, 1fr) minmax(0, 1fr) 44px minmax(0, 1.5fr); gap: 6px; align-items: center; }
+.rg-hd span { text-align: center; }
+.rg-row { min-height: 38px; }
+.rg-plate { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px; background: linear-gradient(#2a2c26, #16170f); box-shadow: inset 0 0 0 1px #4a4a3a, 0 0 0 2px #08090c, inset 0 -3px 0 rgba(0,0,0,.4); cursor: help; }
+.rg-plate .k7-t16 { color: var(--k7-amber); font-size: 16px; }
+.rg-row.vial .rg-plate { background: linear-gradient(#24504a, #10261f); box-shadow: inset 0 0 0 1px #5ac8b0, 0 0 0 2px #08090c, 0 0 8px rgba(90,200,176,.35); }
+.rg-al { position: relative; display: flex; flex-direction: column; justify-content: center; min-width: 0; height: 32px; padding: 0 6px 0 16px; background: rgba(0,0,0,.32); box-shadow: inset 0 0 0 1px #2e3028; cursor: help; }
+.rg-al::before { content: ''; position: absolute; left: 4px; top: 4px; bottom: 4px; width: 7px; background: var(--sw, #888); box-shadow: 0 0 0 1px #08090c, inset 0 1px 0 rgba(255,255,255,.35); }
+.rg-al .k7-t16 { font-size: 16px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; }
+.rg-al .h { font: 11px 'OW Num', monospace; color: #9a9480; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rg-al .ab { position: absolute; right: 3px; top: 3px; width: 8px; height: 8px; background: #c8a0e0; box-shadow: 0 0 0 1px #08090c, 0 0 5px #c8a0e0; }
+.rg-vs { display: flex; justify-content: center; }
+.rg-vs .kslot { cursor: pointer; }
+.rg-bars { position: relative; display: flex; height: 22px; border: 2px solid #08090c; background: #0a0b09; box-shadow: 0 1px 0 rgba(150,160,150,.15); cursor: help; }
+.rg-bar { position: relative; overflow: hidden; border-right: 2px solid #08090c; display: flex; align-items: center; padding-left: 4px; background-image: repeating-linear-gradient(90deg, rgba(0,0,0,0) 0 6px, rgba(0,0,0,.18) 6px 8px); }
 .rg-bar:last-child { border-right: 0; }
-.rg-bar span { font: 11px 'OW Num', monospace; color: #08090c; white-space: nowrap; }
-.rg-kid { display: flex; align-items: center; gap: 10px; }
-.rg-bank { grid-row: 2; grid-column: 3; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
-.rg-list { display: flex; flex-direction: column; gap: 3px; overflow-y: auto; max-height: 150px; }
-.rg-it { display: flex; align-items: center; gap: 6px; justify-content: space-between; padding: 2px 6px; background: rgba(0,0,0,.25); }
+.rg-bar::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: rgba(255,255,240,.35); }
+.rg-bar span { font: 11px 'OW Num', monospace; color: #08090c; white-space: nowrap; position: relative; z-index: 1; }
+.rg-kid { display: flex; align-items: flex-start; gap: 10px; }
+.rg-kv { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.rg-jobs { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.rg-job { display: grid; grid-template-columns: 22px 104px minmax(0, 1fr) 42px; gap: 6px; align-items: center; cursor: help; }
+.rg-jb { height: 12px; background: #0a0b09; box-shadow: inset 0 0 0 1px #2e3028, 0 0 0 1px #08090c; position: relative; }
+.rg-jb i { position: absolute; left: 1px; top: 1px; bottom: 1px; background: linear-gradient(#ffe7a8, #c89030); }
+.rg-jb i.top { background: linear-gradient(#c8ffb0, #5a9a40); }
+.rg-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+.rg-vgrid { display: grid; grid-template-columns: repeat(5, 46px); gap: 8px 8px; justify-content: start; padding: 4px; }
+.rg-vgrid .kslot { cursor: pointer; }
+.rg-lamps { display: flex; gap: 4px; align-items: center; margin: 2px 0 8px; }
+.rg-lamps i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #08090c; background: #2a2c24; }
+.rg-lamps i.on { background: #5ac8b0; box-shadow: 0 0 6px #5ac8b0, inset 1px 1px 0 rgba(255,255,255,.6); }
+.rg-it { display: flex; align-items: center; gap: 6px; padding: 3px 4px; background: rgba(0,0,0,.28); box-shadow: inset 0 0 0 1px #2e3028; }
+.rg-it .t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.rg-it .t .k7-t16 { font-size: 16px; line-height: 16px; overflow: hidden; text-overflow: ellipsis; }
+.rg-list { display: flex; flex-direction: column; gap: 4px; }
+.rg-gch { display: flex; flex-wrap: wrap; gap: 3px; }
+.rg-sel { font: 16px 'OW Text', monospace; background: #14160f; color: var(--k7-cream); border: 2px solid #08090c; box-shadow: inset 0 0 0 1px #3a3a30; max-width: 110px; }
 .rg-foot { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; justify-content: center; }
-.rg-sel { font: 18px 'OW Text', monospace; background: #1a1c18; color: var(--k7-cream); border: 2px solid #08090c; }
+.rg-say { min-width: 260px; }
 `;
 /** an allele label short enough for an odds bar ("Mossback", "2 butts") */
 const short = (l: string) => (l.length > 11 ? l.split(/[ (]/)[0] : l);
-const BAR = ['#9fe08a', '#ffc560', '#a8c4db', '#e36a4c', '#c8a0e0', '#f2ead2'];
+/** each species' swatch (the allele tiles, the odds bars): earthy, told apart at a glance */
+const SWATCH: Record<string, string> = {
+  mossback: '#6a9a4a', stiltwool: '#e0d2a8', lancehorn: '#c06a3a', scaleback: '#7a8a9a', gallowneck: '#b89a6a', shellhunter: '#9a5a5a', fanfin: '#4ab0c0',
+  gillnewt: '#8ac0a0', woolpuff: '#f2ece0', spiracle: '#5a9a8a', ribbon: '#d890b0', reedneck: '#a8b060', knuckler: '#8a6a4a', duskwing: '#8a6ab0', gapejaw: '#a89a4a',
+};
+const swatch = (sp: string) => SWATCH[sp] ?? '#9a9a8a';
+const SLOT_TIP: Record<Slot, string> = {
+  head: 'Skull, eyes and ears: horns (mine, guard), keen eyes and big ears (scout). The head carries the temper: Docile shifts the rogue ticks up 15, Volatile down 15.',
+  jaw: 'The bite: a crushing jaw (crusher, guard), fangs (guard, scout). A hunter\'s jaw eats meat.',
+  torso: 'Trunk and gut: the body\'s size and girth; a big gut makes fertilizer.',
+  forelimbs: 'Front legs or arms: hands assemble, claws dig, long legs haul.',
+  hindlimbs: 'Hind legs: long legs haul fast, a runner\'s scout.',
+  back: 'A broad back carries more (hauler); a shell or plates guard.',
+  rump: 'The hindquarters: girth, the tail\'s root.',
+  tail: 'Balance and display.',
+  cover: 'Hide, wool or scales: a woolly cover grows wool, plates armour.',
+  organ: 'A product gland: silk, oil, a gizzard (crushes ore) or a fleece.',
+  extra: 'A spare rump (each butt a Dungbull\'s dung) or a second pair of arms (an assembler\'s).',
+};
+const SLOT_ABBR: Record<Slot, string> = { head: 'HD', jaw: 'JW', torso: 'TR', forelimbs: 'FL', hindlimbs: 'HL', back: 'BK', rump: 'RP', tail: 'TL', cover: 'CV', organ: 'OR', extra: 'EX' };
 let css = false;
 function installCSS() { cardCSS(); if (css) return; css = true; const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); }
-const t16 = (text: string, cls = '') => { const e = document.createElement('span'); e.className = 'k7-t16 ' + cls; e.textContent = text; return e; };
-const btn = (label: string, fn: () => void, cls = '') => { const e = document.createElement('button'); e.className = 'bz-btn ' + cls; e.textContent = label; e.onclick = (ev) => { ev.stopPropagation(); fn(); }; return e; };
+const key = (label: string, fn: () => void, o: { w?: number; h?: number; icon?: string; lamp?: 'amber' | 'green' | false; tone?: 'cream' | 'brass' | 'steel'; tip?: () => TipContent | null } = {}): PKey => {
+  const k = pkey(label, fn, { w: o.w, h: o.h ?? 28, tone: (o.tone ?? 'cream') as never, lamp: o.lamp ?? false, icon: o.icon ? ico(o.icon, 18) as HTMLCanvasElement : undefined, sound: 'click' });
+  if (o.tip) bindTip(k, o.tip);
+  return k;
+};
+const vialIcon = (px = 30) => ico('i:gene_vial', px);
+const vialSame = (a: Vial, b: Vial) => a.slot === b.slot && a.sp === b.sp && (a.v ?? '') === (b.v ?? '') && (a.n ?? 0) === (b.n ?? 0) && (a.ab ?? '') === (b.ab ?? '');
+/** a vial's tooltip: what it carries, where it goes, the odds */
+function vialTip(R: Ranch, v: Vial, loaded: boolean): TipContent {
+  const ab = abilityOfTag(v.ab ?? abilityTag(v.slot, { sp: v.sp, dom: 1 } as Allele));
+  const odds = spliceOdds(R.spliceOpts([v]));
+  return { title: `${SLOT_NAME[v.slot]} VIAL`, sub: vialLabel(v).toUpperCase(), desc: `Loaded into the rig it replaces the mother's passed-on ${SLOT_NAME[v.slot].toLowerCase()} allele as dominant at ${Math.round(odds * 100)}%; a failure uses the vial and inheritance runs normally.`, rows: [['Donor', speciesName(v.sp)], ['Slot', SLOT_NAME[v.slot]], ...(ab ? [['Ability gene', ab.name] as [string, string]] : []), ['Splice odds', `${Math.round(odds * 100)}%`]], status: loaded ? ['Loaded: click to take it out', 'ok'] : ['Click to load it', 'info'] };
+}
 
 export interface RigOpts { close?: (after: () => void) => Promise<void> | void; mother?: number; father?: number }
+type Tab = 'vials' | 'samples' | 'field';
 export class SpliceRig {
   static current: SpliceRig | null = null;
   readonly el: HTMLDivElement;
   mother: number | null = null; father: number | null = null;
   vials: Vial[] = [];
-  private pA: Panel; private pB: Panel; private grid: Panel; private fc: Panel; private bank: Panel; private seq: Panel;
+  tab: Tab = 'vials';
+  private pA: Panel; private pB: Panel; private grid: Panel; private fc: Panel; private bank: Panel;
   private foot: HTMLDivElement; private say: HTMLSpanElement;
   private off: () => void; private t = 0; private sig = '';
   constructor(readonly g: Game, readonly R: Ranch, private o: RigOpts = {}) {
@@ -75,26 +137,28 @@ export class SpliceRig {
     SpliceRig.current = this;
     const el = this.el = document.createElement('div'); el.className = 'rg-scr';
     const top = document.createElement('div'); top.className = 'rg-top';
-    top.append(t16('SPLICE RIG', 'k7-t32'), t16(`${String((g as unknown as { regionName?: string }).regionName ?? 'SETTLEMENT').toUpperCase()} > LAB > SPLICE RIG`, 'bz-sub'));
+    top.append(ico('helix', 34), t16('SPLICE RIG', 'k7-t32'), t16(`${String((g as unknown as { regionName?: string }).regionName ?? 'SETTLEMENT').toUpperCase()} > LAB > SPLICE RIG`, 'bz-sub'));
     top.append(Object.assign(document.createElement('span'), { className: 'sp' }));
-    top.append(btn('FITTING BENCH', () => this.bench()), btn('BEASTS', () => { void import('./beasts').then(({ openBeasts }) => { this.close(); openBeasts(g); }); }), btn('CLOSE  ESC', () => this.close()));
+    top.append(
+      key('FITTING BENCH', () => this.bench(), { icon: 'wrench', tip: () => ({ title: 'FITTING BENCH', desc: 'Fit cyber parts on the mother; INSTALL books them at the Implant Table (30 s on the table, 60 s of rest).' }) }),
+      key('BEASTS', () => { void import('./beasts').then(({ openBeasts }) => { this.close(); openBeasts(g); }); }, { icon: 'beast', tip: () => ({ title: 'BEASTS', desc: 'The herd: cards, the work grid and the log.' }) }),
+      key('CLOSE  ESC', () => this.close()),
+    );
     el.append(top);
-    this.pA = panel({ title: 'MOTHER', tone: 'olive', serial: 'TARGET' });
-    this.pB = panel({ title: 'FATHER', tone: 'olive' });
-    const left = document.createElement('div'); left.className = 'rg-par';
-    const mid = document.createElement('div'); mid.className = 'rg-mid';
-    this.grid = panel({ title: 'SLOT GRID', tone: 'gun', serial: '11 SLOTS · ODDS PER SLOT' });
-    this.fc = panel({ title: 'FORECAST', tone: 'gun', serial: 'LITTER' });
+    this.pA = panel({ title: 'MOTHER', tone: 'olive', serial: 'VIAL TARGET' });
+    this.pB = panel({ title: 'FATHER', tone: 'olive', serial: 'DONOR' });
+    const left = document.createElement('div'); left.className = 'rg-colm';
+    const mid = document.createElement('div'); mid.className = 'rg-colm';
+    this.grid = panel({ title: 'SLOT GRID', tone: 'gun', serial: '11 SLOTS · 2 ALLELES · ODDS PER SLOT', knobs: 2 });
+    this.fc = panel({ title: 'FORECAST', tone: 'gun', serial: 'THE LITTER' });
     left.append(this.pA.el, this.fc.el);
     mid.append(this.grid.el);
-    const right = document.createElement('div'); right.className = 'rg-bank';
-    right.append(this.pB.el);
-    this.bank = panel({ title: 'VIALS', tone: 'steel' });
-    this.seq = panel({ title: 'SAMPLES', tone: 'steel', serial: 'SEQUENCER' });
-    right.append(this.bank.el, this.seq.el);
+    const right = document.createElement('div'); right.className = 'rg-colm';
+    this.bank = panel({ title: 'GENE BANK', tone: 'steel', serial: 'SEQUENCER' });
+    right.append(this.pB.el, this.bank.el);
     el.append(left, mid, right);
     this.foot = document.createElement('div'); this.foot.className = 'rg-foot';
-    this.say = t16('', 'bz-sub');
+    this.say = t16('', 'bz-sub rg-say');
     el.append(this.foot);
     // the parents: the asked-for pair, else the first two that may breed
     const ad = this.adults();
@@ -122,7 +186,7 @@ export class SpliceRig {
   /** load or unload a vial (one per slot, the rig's slot count) */
   load(v: Vial) {
     const i = this.vials.findIndex((x) => x.slot === v.slot);
-    if (i >= 0 && this.vials[i].sp === v.sp) { this.vials.splice(i, 1); uiSfx('click', 0.4); this.paint(true); return; }
+    if (i >= 0 && vialSame(this.vials[i], v)) { this.vials.splice(i, 1); uiSfx('click', 0.4); this.paint(true); return; }
     if (i >= 0) this.vials.splice(i, 1);
     if (this.vials.length >= this.R.rigSlots()) { uiSfx('error', 0.5); this.note(`The rig holds ${this.R.rigSlots()} vials (more slots on the PATH)`); return; }
     this.vials.push(v); uiSfx('confirm', 0.5); this.paint(true);
@@ -130,93 +194,203 @@ export class SpliceRig {
   private note(s: string) { this.say.textContent = s; }
   paint(force: boolean) {
     const R = this.R, A = this.beast(this.mother), B = this.beast(this.father);
-    const sig = JSON.stringify([this.mother, this.father, this.vials, R.bank.vials.length, R.bank.samples.length, R.bank.queue.map((q) => Math.floor(q.t / 5)), A?.stress.v ? Math.round(A.stress.v) : 0, B?.stress.v ? Math.round(B.stress.v) : 0, A?.cooldownUntil, B?.cooldownUntil]);
+    const fieldSig = this.tab === 'field' ? R.fauna.targets().map((t) => `${t.species}${t.n}${Math.round(t.dist / 10)}`).join() + R.fauna.tasks.map((t) => t.phase).join() : '';
+    const sig = JSON.stringify([this.tab, this.mother, this.father, this.vials, R.bank.vials.length, R.bank.samples.length, R.bank.queue.map((q) => Math.floor(q.t / 4)), A?.stress.v ? Math.round(A.stress.v) : 0, B?.stress.v ? Math.round(B.stress.v) : 0, A?.cooldownUntil, B?.cooldownUntil, A && Math.round(A.needs.food / 5), B && Math.round(B.needs.food / 5), R.rig, fieldSig]);
     if (!force && sig === this.sig) return;
     this.sig = sig;
-    // parents
+    // the parents
     for (const [p, b, which] of [[this.pA, A, 'm'], [this.pB, B, 'f']] as [Panel, Beast | null, 'm' | 'f'][]) {
       p.body.replaceChildren();
       const st = document.createElement('div'); st.className = 'rg-step';
-      st.append(btn('<', () => this.stepParent(which, -1)), t16(b ? b.name.toUpperCase() : 'NO BEAST'), btn('>', () => this.stepParent(which, 1)));
+      st.append(key('<', () => this.stepParent(which, -1), { w: 34, tip: () => ({ title: 'PREVIOUS', desc: 'The previous tame adult.' }) }), t16(b ? b.name.toUpperCase() : 'NO BEAST', 'nm'), key('>', () => this.stepParent(which, 1), { w: 34, tip: () => ({ title: 'NEXT', desc: 'The next tame adult.' }) }));
       p.body.append(st);
-      if (b) p.body.append(beastCard(R, b, { pic: 112 }));
+      if (b) p.body.append(beastCard(R, b, { pic: 84, w: 280, house: false }));
       else p.body.append(t16('Two tame adults are needed. Catch beasts with a Cage Trap and tame them in a pen.', 'bz-empty'));
     }
-    // the odds (the forecast of the litter)
     const opts = R.spliceOpts(this.vials), f = A && B ? forecast(A.genome, B.genome, opts) : null;
-    const oddsOf = (sl: Slot) => f?.slots.find((x) => x.slot === sl) ?? null;
-    const bars = (parts: { p: number; label: string; tip: string }[], c0 = 0) => {
-      const w = document.createElement('div'); w.className = 'rg-bars';
-      parts.forEach((e, i) => {
-        const b = document.createElement('div'); b.className = 'rg-bar'; b.style.flex = String(Math.max(0.02, e.p)); b.style.background = BAR[(i + c0) % BAR.length]; b.title = e.tip;
-        const sp = document.createElement('span'); sp.textContent = e.p >= 0.18 ? e.label : ''; b.append(sp); w.append(b);
-      });
-      return w;
-    };
-    // slot grid: what each parent shows (and hides), the vial loaded, the offspring's odds
-    const G = this.grid.body; G.replaceChildren();
-    const tb = document.createElement('table'); tb.className = 'rg-slots';
-    const hr = document.createElement('tr'); for (const h of ['SLOT', 'MOTHER', 'FATHER', 'VIAL', 'OFFSPRING']) { const td = document.createElement('td'); td.append(t16(h, 'bz-sub')); hr.append(td); } tb.append(hr);
-    for (const s of SLOTS) {
-      const tr = document.createElement('tr'), v = this.vials.find((x) => x.slot === s);
-      if (v) tr.className = 'vial';
-      const c0 = document.createElement('td'); c0.append(t16(SLOT_NAME[s], 'sl'));
-      const cell = (g: Genome | undefined) => { const td = document.createElement('td'); if (g) { const a = shown(g.slots[s]), h = hidden(g.slots[s]); td.append(t16(alleleLabel(s, a))); if (alleleLabel(s, h) !== alleleLabel(s, a)) td.append(t16(`hides ${alleleLabel(s, h)}`, 'rg-hid')); } return td; };
-      const cv = document.createElement('td');
-      if (v) cv.append(btn(`${vialLabel(v)}  X`, () => this.load(v), 'on'));
-      else { const have = R.bank.vials.filter((x) => x.slot === s); if (have.length) cv.append(btn(`LOAD (${have.length})`, () => this.load(have[0]))); else cv.append(t16('-', 'bz-sub')); }
-      const od = document.createElement('td'); od.className = 'od';
-      const so = oddsOf(s);
-      if (so) od.append(bars(so.out.map((e) => ({ p: e.p, label: `${short(alleleLabel(s, e.allele))} ${Math.round(e.p * 100)}%`, tip: `${alleleLabel(s, e.allele)} ${Math.round(e.p * 100)}%` }))));
-      tr.append(c0, cell(A?.genome), cell(B?.genome), cv, od); tb.append(tr);
-    }
-    G.append(tb);
-    if (f && !f.exact) G.append(t16('(sampled odds: too many combinations to count exactly)', 'bz-sub'));
-    // forecast: the most likely offspring, the splice odds, the litter's job
-    const F = this.fc.body; F.replaceChildren();
-    if (A && B && f) {
-      const kid = document.createElement('div'); kid.className = 'rg-kid';
-      try {
-        const g = likely(f.slots, A.genome.seed ^ B.genome.seed);
-        kid.append(portrait(designOf(g), 'likely|' + JSON.stringify(f.slots.map((x) => x.out[0]?.key)), 96));
-      } catch { /* no sculpt */ }
-      const kv = document.createElement('div'); kv.style.display = 'flex'; kv.style.flexDirection = 'column'; kv.style.gap = '4px';
-      kv.append(t16('MOST LIKELY OFFSPRING'), t16(this.vials.length ? `Splice ${Math.round(spliceOdds(opts) * 100)}% per vial${opts.geneLab ? ' (Gene Lab +10%)' : ''}` : 'No vials: a plain crossover', 'bz-sub'));
-      const why = canBreed(A, B, R.now); kv.append(t16(why ? `NOT NOW: ${why.toUpperCase()}` : `Gestation ${fmt(180 * 0.8)} in a Breeding Pen, grown in 6:00`, why ? '' : 'bz-sub'));
-      kid.append(kv); F.append(kid);
-      const row = document.createElement('div'); row.className = 'rg-row'; row.append(t16('PREDICTED JOB', 'sl'));
-      row.append(bars(f.jobs.slice(0, 5).map((j) => ({ p: j.p, label: `${j.job ? JOB[j.job].name : 'NONE'} ${Math.round(j.p * 100)}%`, tip: `${j.job ? JOB[j.job].name : 'no job'} ${Math.round(j.p * 100)}%` })), 2));
-      F.append(row);
-    } else F.append(t16('Pick a mother and a father.', 'bz-sub'));
-    // vial bank
-    const V = this.bank.body; V.replaceChildren();
-    V.append(t16(`RIG: ${this.vials.length} / ${R.rigSlots()} VIALS LOADED`, 'bz-sub'));
-    const vl = document.createElement('div'); vl.className = 'rg-list';
-    if (!R.bank.vials.length) vl.append(t16('No vials yet: sequence a sample below.', 'bz-sub'));
-    R.bank.vials.forEach((v) => { const it = document.createElement('div'); it.className = 'rg-it'; it.append(t16(`${SLOT_NAME[v.slot]} · ${vialLabel(v)}`)); const on = this.vials.some((x) => x.slot === v.slot && x.sp === v.sp && x.v === v.v); it.append(btn(on ? 'LOADED' : 'LOAD', () => this.load(v), on ? 'on' : '')); vl.append(it); });
-    V.append(vl);
-    // samples and the sequencer's queue
-    const S = this.seq.body; S.replaceChildren();
-    const sl = document.createElement('div'); sl.className = 'rg-list';
-    if (!R.bank.samples.length) sl.append(t16('No tissue samples: SAMPLE a beast at the Sampler, or harvest a carcass.', 'bz-sub'));
-    R.bank.samples.forEach((s, i) => {
-      const it = document.createElement('div'); it.className = 'rg-it';
-      it.append(t16(sampleLabel(s)));
-      const sel = document.createElement('select'); sel.className = 'rg-sel';
-      for (const sl2 of SLOTS) { if (!R.vialOf(s, sl2)) continue; const o = document.createElement('option'); o.value = sl2; o.textContent = SLOT_NAME[sl2]; sel.append(o); }
-      it.append(sel, btn('SEQUENCE', () => { const why = R.sequence(i, sel.value as Slot); if (why) { uiSfx('error', 0.5); this.note(why); } else { uiSfx('confirm', 0.5); this.note(`Queued: ${SLOT_NAME[sel.value as Slot]} of ${sampleLabel(s)} (40 s)`); } this.paint(true); }));
-      sl.append(it);
-    });
-    S.append(sl);
-    if (R.bank.queue.length) { S.append(t16('SEQUENCER QUEUE', 'bz-sub')); for (const q of R.bank.queue) S.append(meter(`${SLOT_NAME[q.slot]}`, Math.min(1, q.t / 40), { w: 220, segs: 10, col: 'teal', value: `${Math.round(q.t)}/40 S` }).el); }
+    this.paintGrid(A, B, f);
+    this.paintForecast(A, B, f, opts);
+    this.paintBank();
     // foot
     this.foot.replaceChildren();
     const why = A && B ? canBreed(A, B, R.now) : 'Pick two beasts';
-    const pair = btn(this.R.rig && this.R.rig.mother === this.mother && this.R.rig.father === this.father ? 'PAIRING BOOKED' : 'PAIR IN THE BREEDING PEN', () => this.pair(), 'y');
-    if (why) pair.disabled = true;
-    const sa = btn('SAMPLE MOTHER', () => { if (A) this.note(R.sample(A.id) ?? `${A.name} walks to the Sampler`); });
-    const sb = btn('SAMPLE FATHER', () => { if (B) this.note(R.sample(B.id) ?? `${B.name} walks to the Sampler`); });
+    const booked = !!R.rig && R.rig.mother === this.mother && R.rig.father === this.father;
+    const pair = key(booked ? 'PAIRING BOOKED' : 'PAIR IN THE BREEDING PEN', () => this.pair(), { tone: 'brass', lamp: 'green', icon: 'heart', h: 34, tip: () => ({ title: 'PAIR IN THE BREEDING PEN', desc: 'The two walk to the Breeding Pen; with 2 fodder in its trough they conceive there, the loaded vials taken from the stores at the mating.', status: why ? [why, 'warn'] : booked ? ['Booked', 'ok'] : ['Ready', 'ok'] }) });
+    pair.setOn(booked); if (why) pair.setDisabled(true);
+    const sa = key('SAMPLE MOTHER', () => { if (A) this.note(R.sample(A.id) ?? `${A.name} walks to the Sampler`); }, { icon: 'flask', tip: () => ({ title: 'SAMPLE THE MOTHER', desc: '10 s at the Sampler and +10 stress: one tissue sample showing her alleles.' }) });
+    const sb = key('SAMPLE FATHER', () => { if (B) this.note(R.sample(B.id) ?? `${B.name} walks to the Sampler`); }, { icon: 'flask', tip: () => ({ title: 'SAMPLE THE FATHER', desc: '10 s at the Sampler and +10 stress: one tissue sample showing his alleles.' }) });
     this.foot.append(sa, pair, sb, this.say);
+  }
+  // ------------------------------------------------------------------------------------------ the slot grid
+  private paintGrid(A: Beast | null, B: Beast | null, f: ReturnType<typeof forecast> | null) {
+    const R = this.R, G = this.grid.body; G.replaceChildren();
+    const rows = document.createElement('div'); rows.className = 'rg-rows';
+    const hd = document.createElement('div'); hd.className = 'rg-hd';
+    for (const h of ['SLOT', 'MOTHER', 'FATHER', 'VIAL', 'OFFSPRING ODDS']) hd.append(t16(h, 'bz-sub'));
+    rows.append(hd);
+    for (const s of SLOTS) {
+      const v = this.vials.find((x) => x.slot === s);
+      const row = document.createElement('div'); row.className = 'rg-row' + (v ? ' vial' : '');
+      const plate = document.createElement('div'); plate.className = 'rg-plate'; plate.append(t16(SLOT_NAME[s]));
+      bindTip(plate, () => ({ title: SLOT_NAME[s], sub: 'GENOME SLOT · 2 ALLELES', desc: SLOT_TIP[s], rows: [['Mother shows', A ? alleleLabel(s, shown(A.genome.slots[s])) : '-'], ['Father shows', B ? alleleLabel(s, shown(B.genome.slots[s])) : '-']] }));
+      row.append(plate, this.allele(A, s), this.allele(B, s));
+      // the vial socket
+      const vs = document.createElement('div'); vs.className = 'rg-vs';
+      const have = R.bank.vials.filter((x) => x.slot === s);
+      const sk = kslot(40, { tone: v ? 'brass' : 'gun', n: SLOT_ABBR[s], onClick: () => { if (v) this.load(v); else if (have.length) this.load(have[0]); else { uiSfx('error', 0.4); this.note(`No ${SLOT_NAME[s].toLowerCase()} vial in the bank: sequence a sample (GENE BANK, SAMPLES)`); } } });
+      sk.set({ icon: v || have.length ? vialIcon(26) as HTMLImageElement : null, count: v ? '' : have.length ? have.length : '', state: v ? 3 : have.length ? 1 : 0 });
+      bindTip(sk.el, () => (v ? vialTip(R, v, true) : have.length ? { ...vialTip(R, have[0], false), sub: `${have.length} IN THE BANK · ${vialLabel(have[0]).toUpperCase()}` } : { title: `${SLOT_NAME[s]} VIAL`, desc: 'Empty. Sequence a tissue sample\'s slot at the Sequencer to make one.', status: ['No vial for this slot', 'info'] }));
+      vs.append(sk.el); row.append(vs);
+      // the odds
+      const so = f?.slots.find((x) => x.slot === s) ?? null;
+      const od = document.createElement('div');
+      if (so) {
+        const bars = document.createElement('div'); bars.className = 'rg-bars';
+        so.out.forEach((e) => {
+          const b = document.createElement('div'); b.className = 'rg-bar'; b.style.flex = String(Math.max(0.03, e.p)); b.style.backgroundColor = e.allele.v === 'rump' || e.allele.v === 'arms' ? '#e0b060' : swatch(e.allele.sp);
+          const sp = document.createElement('span'); sp.textContent = e.p >= 0.22 ? `${short(alleleLabel(s, e.allele))} ${Math.round(e.p * 100)}%` : e.p >= 0.1 ? `${Math.round(e.p * 100)}%` : ''; b.append(sp); bars.append(b);
+        });
+        bindTip(bars, () => ({ title: `${SLOT_NAME[s]}: THE LITTER'S ODDS`, desc: so.spliceP ? `A vial is loaded: it lands at ${Math.round(so.spliceP * 100)}%, else the mother passes one of her own.` : 'One allele from each parent, at random; the dominant one shows. 4% mutation per slot.', rows: so.out.map((e) => [alleleLabel(s, e.allele), `${Math.round(e.p * 100)}%`] as [string, string]) }));
+        od.append(bars);
+      }
+      row.append(od);
+      rows.append(row);
+    }
+    G.append(rows);
+    if (f && !f.exact) G.append(t16('(sampled odds: too many combinations to count exactly)', 'bz-sub'));
+  }
+  /** a parent's allele tile: the shown allele on its species' swatch, what it hides, its ability gene */
+  private allele(b: Beast | null, s: Slot): HTMLDivElement {
+    const el = document.createElement('div'); el.className = 'rg-al';
+    if (!b) { el.append(t16('-', 'bz-sub')); return el; }
+    const a = shown(b.genome.slots[s]), h = hidden(b.genome.slots[s]);
+    el.style.setProperty('--sw', swatch(a.sp));
+    el.append(t16(alleleLabel(s, a)));
+    const hl = alleleLabel(s, h);
+    const sub = document.createElement('span'); sub.className = 'h'; sub.textContent = hl !== alleleLabel(s, a) ? `hides ${hl}` : a.sp1 ? 'spliced' : `${Math.round(a.dom * 100)}% dominant`;
+    el.append(sub);
+    const ab = abilityOfTag(abilityTag(s, a));
+    if (ab) { const d = document.createElement('i'); d.className = 'ab'; el.append(d); }
+    bindTip(el, () => {
+      const tags = SPECIES_GENES[a.sp]?.tags?.[s] ?? [];
+      return { title: alleleLabel(s, a).toUpperCase(), sub: `${b.name.toUpperCase()} · ${SLOT_NAME[s]}`, desc: `Shows: ${alleleLabel(s, a)} (${speciesName(a.sp)}).${hl !== alleleLabel(s, a) ? ` Carries ${hl} hidden (a Carrier Test on the PATH reads it).` : ''}`, rows: [['Dominance', `${Math.round(a.dom * 100)}%`], ['Body tags', tags.join(', ') || 'none'], ...(ab ? [['Ability gene', ab.name] as [string, string]] : []), ...(a.sp1 ? [['Spliced', 'yes'] as [string, string]] : [])] };
+    });
+    return el;
+  }
+  // ------------------------------------------------------------------------------------------ the forecast
+  private paintForecast(A: Beast | null, B: Beast | null, f: ReturnType<typeof forecast> | null, opts: ReturnType<Ranch['spliceOpts']>) {
+    const R = this.R, F = this.fc.body; F.replaceChildren();
+    if (!(A && B && f)) { F.append(t16('Pick a mother and a father.', 'bz-sub')); return; }
+    const kid = document.createElement('div'); kid.className = 'rg-kid';
+    const g = likely(f.slots, A.genome.seed ^ B.genome.seed), arch = archetypeOf(g);
+    const well = document.createElement('div'); well.className = 'bz-well';
+    try { well.append(portrait(designOf(g), 'likely|' + JSON.stringify(f.slots.map((x) => x.out[0]?.key)), 100)); } catch { /* no sculpt */ }
+    const stamp = document.createElement('span'); stamp.className = 'bz-stamp'; stamp.textContent = arch ? arch.name.toUpperCase() : 'CROSSBRED'; well.append(stamp);
+    house(well, { tone: 'dark', well: true, pad: 6 });
+    bindTip(well, () => ({ title: 'MOST LIKELY OFFSPRING', sub: arch ? `ARCHETYPE · ${arch.name.toUpperCase()}` : 'A NEW COMBINATION', desc: arch ? `${arch.name}: ${JOB[arch.job].does}. Rogue: ${arch.rogue}. Overjoyed: ${arch.joy}.` : 'Each slot\'s most likely allele, sculpted. New combinations become lineages in the family tree.' }));
+    const kv = document.createElement('div'); kv.className = 'rg-kv';
+    const odds = spliceOdds(opts);
+    kv.append(t16(arch ? arch.name.toUpperCase() : 'CROSSBRED', ''), t16(this.vials.length ? `SPLICE ${Math.round(odds * 100)}% PER VIAL` : 'NO VIALS: A PLAIN CROSSOVER', 'bz-sub'));
+    const sm = meter('SPLICE', this.vials.length ? odds : 0, { w: 150, segs: 10, col: 'teal', value: this.vials.length ? `${Math.round(odds * 100)}%` : '-' });
+    bindTip(sm.el, () => ({ title: 'SPLICE ODDS', desc: 'Each loaded vial lands at this chance; a failure uses the vial and inheritance runs normally.', rows: [['Base', '70%'], ['Gene Lab', opts.geneLab ? '+10%' : 'none (build one)'], ['Lab nodes', `+${(opts.labNodes ?? 0) * 10}%`]] }));
+    kv.append(sm.el);
+    const why = canBreed(A, B, R.now);
+    kv.append(t16(why ? `NOT NOW: ${why.toUpperCase()}` : `GESTATION ${fmt(AGE.gestation * 0.8)} · GROWN ${fmt(AGE.grow)}`, why ? '' : 'bz-sub'));
+    kid.append(well, kv); F.append(kid);
+    const jobs = document.createElement('div'); jobs.className = 'rg-jobs';
+    jobs.append(t16('PREDICTED JOB', 'bz-sub'));
+    f.jobs.slice(0, 4).forEach((j, i) => {
+      const r = document.createElement('div'); r.className = 'rg-job';
+      r.append(j.job ? ico(JOB_ICON[j.job], 20) : ico('lock', 20), t16(j.job ? JOB[j.job].name : 'NO JOB'));
+      const bar = document.createElement('div'); bar.className = 'rg-jb'; const fill = document.createElement('i'); if (i === 0) fill.className = 'top'; fill.style.width = `calc(${Math.round(j.p * 100)}% - 2px)`; bar.append(fill);
+      r.append(bar, t16(`${Math.round(j.p * 100)}%`));
+      bindTip(r, () => ({ title: j.job ? JOB[j.job].name : 'NO JOB', sub: `${Math.round(j.p * 100)}% OF THE LITTER`, desc: j.job ? `${JOB[j.job].does}. Needs N${JOB[j.job].tier}.` : 'No job its body allows: a pet, or breed it on.' }));
+      jobs.append(r);
+    });
+    F.append(jobs);
+  }
+  // ------------------------------------------------------------------------------------------ the gene bank
+  private paintBank() {
+    const R = this.R, P = this.bank.body; P.replaceChildren();
+    const tabs = document.createElement('div'); tabs.className = 'rg-tabs';
+    const tab = (id: Tab, label: string, icon: string, n: number, tip: string) => { const k = key(`${label} ${n}`, () => { this.tab = id; this.paint(true); }, { icon, lamp: 'green', h: 28, tip: () => ({ title: label, desc: tip }) }); k.setOn(this.tab === id); tabs.append(k); };
+    tab('vials', 'VIALS', 'i:gene_vial', R.bank.vials.length, 'The sequenced gene vials: click one to load it into the rig.');
+    tab('samples', 'SAMPLES', 'i:tissue_sample', R.bank.samples.length, 'Tissue samples: queue a slot (or a bird\'s or bug\'s gene) at the Sequencer.');
+    tab('field', 'FIELD', 'swarm', R.fauna.targets().length, 'Birds, swarms and giant bugs near the pod: their genes splice too.');
+    P.append(tabs);
+    if (this.tab === 'vials') {
+      const n = R.rigSlots(), lamps = document.createElement('div'); lamps.className = 'rg-lamps';
+      lamps.append(t16('RIG', 'bz-sub')); for (let i = 0; i < n; i++) { const l = document.createElement('i'); if (i < this.vials.length) l.className = 'on'; lamps.append(l); }
+      lamps.append(t16(`${this.vials.length} / ${n} LOADED`, 'bz-sub'));
+      bindTip(lamps, () => ({ title: 'RIG SLOTS', desc: 'The rig holds 2 vials, 3 and 4 on the PATH, 6 after two hours.', rows: [['Loaded', this.vials.length], ['Slots', n]] }));
+      P.append(lamps);
+      if (!R.bank.vials.length) { P.append(t16('No vials yet: sequence a sample (SAMPLES).', 'bz-sub')); return; }
+      // identical vials stack in one socket
+      const stacks: { v: Vial; n: number }[] = [];
+      for (const v of R.bank.vials) { const s = stacks.find((x) => vialSame(x.v, v)); if (s) s.n++; else stacks.push({ v, n: 1 }); }
+      const grid = document.createElement('div'); grid.className = 'rg-vgrid';
+      for (const { v, n: cnt } of stacks) {
+        const on = this.vials.some((x) => vialSame(x, v));
+        const sk = kslot(46, { tone: on ? 'brass' : 'steel', n: SLOT_ABBR[v.slot], onClick: () => this.load(v) });
+        sk.set({ icon: vialIcon(30) as HTMLImageElement, count: cnt > 1 ? cnt : '', state: on ? 3 : 1 });
+        bindTip(sk.el, () => vialTip(R, v, on));
+        grid.append(sk.el);
+      }
+      P.append(grid);
+      return;
+    }
+    if (this.tab === 'samples') {
+      const sl = document.createElement('div'); sl.className = 'rg-list';
+      if (!R.bank.samples.length) sl.append(t16('No tissue samples: SAMPLE a beast at the Sampler, harvest a carcass, or bring in a bird or a bug (FIELD).', 'bz-empty'));
+      R.bank.samples.forEach((s, i) => {
+        const it = document.createElement('div'); it.className = 'rg-it';
+        it.append(ico(s.fauna ? (s.fauna.kind === 'bird' ? 'i:egg' : 'swarm') : 'i:tissue_sample', 24));
+        const tt = document.createElement('div'); tt.className = 't'; tt.append(t16(sampleLabel(s)), t16(s.fauna ? `${s.fauna.kind.toUpperCase()} · ${s.fauna.genes.length} GENES` : s.from ? 'LIVE SAMPLE' : 'CARCASS', 'bz-sub')); it.append(tt);
+        const sel = document.createElement('select'); sel.className = 'rg-sel';
+        if (s.fauna) { for (const sl2 of SLOTS) for (const gn of genesFor(s, sl2)) { const o = document.createElement('option'); o.value = `${sl2}|${gn}`; o.textContent = FAUNA_GENES[gn].name; sel.append(o); } }
+        else for (const sl2 of SLOTS) { if (!R.vialOf(s, sl2)) continue; const o = document.createElement('option'); o.value = sl2; o.textContent = SLOT_NAME[sl2]; sel.append(o); }
+        sel.addEventListener('pointerdown', (e) => e.stopPropagation());
+        it.append(sel, key('SEQ', () => {
+          const [slv, gene] = sel.value.split('|') as [Slot, string | undefined];
+          const why = R.sequence(i, slv, gene);
+          if (why) { uiSfx('error', 0.5); this.note(why); } else { uiSfx('confirm', 0.5); this.note(`Queued: ${gene ? geneLabel(gene) : SLOT_NAME[slv]} of ${sampleLabel(s)} (40 s)`); }
+          this.paint(true);
+        }, { w: 48, tip: () => ({ title: 'SEQUENCE', desc: 'The Sequencer reads the chosen slot (or gene) of this sample into a gene vial: 40 s and a reagent.' }) }));
+        bindTip(tt, () => ({ title: sampleLabel(s).toUpperCase(), sub: s.fauna ? `A ${s.fauna.kind.toUpperCase()}'S TISSUE` : s.from ? 'FROM A LIVING BEAST' : 'FROM A CARCASS', desc: s.fauna ? 'Its genes are sequenced onto the bestiary donor that grows the part the same way; an ability gene rides on the allele.' : 'A slot read from it makes a vial of the allele it shows.', rows: s.fauna ? s.fauna.genes.map((gn) => [FAUNA_GENES[gn]?.name ?? gn, `${SLOT_NAME[FAUNA_GENES[gn]?.vial.slot ?? 'head']}${FAUNA_GENES[gn]?.vial.ab ? ` + ${abilityOfTag(FAUNA_GENES[gn].vial.ab)?.name ?? ''}` : ''}`] as [string, string]) : [] }));
+        sl.append(it);
+      });
+      P.append(sl);
+      if (R.bank.queue.length) {
+        P.append(t16('SEQUENCER QUEUE', 'bz-sub'));
+        for (const q of R.bank.queue) { const m = meter(q.gene ? (FAUNA_GENES[q.gene]?.name ?? q.gene).toUpperCase() : SLOT_NAME[q.slot], Math.min(1, q.t / 40), { w: 150, segs: 10, col: 'teal', value: `${Math.round(q.t)}/40 S` }); P.append(m.el); }
+      }
+      return;
+    }
+    // the field: birds, swarms and giant bugs seen near the pod
+    const fl = document.createElement('div'); fl.className = 'rg-list';
+    const tg = R.fauna.targets();
+    if (!tg.length) fl.append(t16('No birds or bugs seen near the pod. Survey further, or wait for dusk (the glimmerflies rise).', 'bz-empty'));
+    for (const t of tg.slice(0, 8)) {
+      const it = document.createElement('div'); it.className = 'rg-it';
+      it.append(ico(t.kind === 'bird' ? 'i:egg' : t.kind === 'swarm' ? 'swarm' : 'beast', 24));
+      const tt = document.createElement('div'); tt.className = 't';
+      tt.append(t16(t.name.toUpperCase()), t16(`${t.kind === 'bird' ? `FLOCK OF ${t.n}` : t.kind === 'swarm' ? `SWARM OF ${t.n}` : `GIANT · ${t.len.toFixed(1)} M`} · ${Math.round(t.dist)} M`, 'bz-sub'));
+      const gch = document.createElement('div'); gch.className = 'rg-gch';
+      for (const gn of t.genes) { const fg = FAUNA_GENES[gn]; if (!fg) continue; gch.append(chip(fg.name.toUpperCase(), { cls: fg.vial.ab ? 'n' : '', tip: () => ({ title: fg.name.toUpperCase(), sub: `${SLOT_NAME[fg.vial.slot]} GENE`, desc: `Sequenced onto a ${speciesName(fg.vial.sp)}'s ${SLOT_NAME[fg.vial.slot].toLowerCase()}.`, rows: fg.vial.ab ? [['Ability gene', abilityOfTag(fg.vial.ab)?.name ?? fg.vial.ab]] : [] }) })); }
+      tt.append(gch); it.append(tt);
+      const busy = R.fauna.tasks.find((x) => x.species === t.species);
+      if (t.kind === 'giant') {
+        const c = chip(t.trap ? 'CAGE TRAP' : 'TOO BIG', { cls: t.trap ? 'ok' : 'warn', icon: t.trap ? 'lock' : 'danger', tip: () => fieldTip(t) });
+        it.append(c);
+      } else {
+        const k = key(busy ? busy.phase.toUpperCase() : t.kind === 'bird' ? 'NET' : 'JAR', () => { const why = R.fauna.net(t); if (why) { uiSfx('error', 0.5); this.note(why); } else { this.note(`A drone goes out for the ${t.name}`); } this.paint(true); }, { w: 56, icon: 'drone', lamp: 'green', tip: () => fieldTip(t) });
+        if (busy) { k.setOn(true); k.setDisabled(true); }
+        it.append(k);
+      }
+      bindTip(tt, () => fieldTip(t));
+      fl.append(it);
+    }
+    P.append(fl);
   }
   private pair() {
     if (this.mother === null || this.father === null) return;
@@ -239,9 +413,18 @@ export class SpliceRig {
     this.g.emit('screen-close', { id: 'lab' });
   }
 }
-/** "Lancehorn", "fleece coat", "extra arms" with the donor */
-export function vialLabel(v: Vial): string { return v.slot === 'organ' || v.slot === 'extra' ? `${alleleLabel(v.slot, { sp: v.sp, dom: 1, v: v.v, n: v.n } as Allele)} (${speciesName(v.sp)})` : speciesName(v.sp); }
-const sampleLabel = (s: Sample) => (s.from ? `${s.name} (${speciesName(s.sp)})` : `${speciesName(s.sp)} carcass`);
+function fieldTip(t: FieldTarget): TipContent {
+  const genes = t.genes.map((g) => [FAUNA_GENES[g]?.name ?? g, geneLabel(g).includes('+') ? geneLabel(g).split(' + ')[1] : SLOT_NAME[FAUNA_GENES[g]?.vial.slot ?? 'head']] as [string, string]);
+  if (t.kind === 'giant') return { title: t.name.toUpperCase(), sub: `GIANT · ${t.len.toFixed(1)} M LONG`, desc: t.trap ? `Bait a Cage Trap within 14 m of it: it walks in for the fodder and the door shuts (the trap holds a body up to ${TRAP_MAX_LEN} m).` : `Too long for the Cage Trap (up to ${TRAP_MAX_LEN} m): the Sedative Dart on the PATH takes the large ones.`, rows: genes, status: t.trap ? ['Cage Trap size', 'ok'] : ['Too big for the trap', 'warn'] };
+  return { title: t.name.toUpperCase(), sub: `${t.kind === 'bird' ? 'BIRD' : 'SWARM BUG'} · ${Math.round(t.dist)} M FROM THE POD`, desc: `A drone flies out with its ${t.kind === 'bird' ? 'net' : 'net and a specimen jar'}, takes one ${t.kind === 'bird' ? 'bird of the flock' : 'bug of the swarm'} and flies it home: the lab draws 3 tissue samples from it.`, rows: genes };
+}
+/** "Lancehorn", "fleece coat", "extra arms" with the donor; a fauna vial names its ability */
+export function vialLabel(v: Vial): string {
+  const base = v.slot === 'organ' || v.slot === 'extra' ? `${alleleLabel(v.slot, { sp: v.sp, dom: 1, v: v.v, n: v.n } as Allele)} (${speciesName(v.sp)})` : speciesName(v.sp);
+  const ab = v.ab ? abilityOfTag(v.ab) : null;
+  return ab ? `${base} + ${ab.name}` : base;
+}
+const sampleLabel = (s: Sample) => (s.fauna ? `${s.name} specimen` : s.from ? `${s.name} (${speciesName(s.sp)})` : `${speciesName(s.sp)} carcass`);
 /** a genome of each slot's most likely outcome (the forecast's sculpt) */
 function likely(slots: ReturnType<typeof forecast>['slots'], seed: number): Genome {
   const g = { seed: seed >>> 0, slots: {} as Genome['slots'] };

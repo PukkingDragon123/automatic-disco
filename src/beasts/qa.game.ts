@@ -20,7 +20,8 @@ import type { Room } from '../rooms/rooms';
 import { ranchOf, type Rt } from './ranch';
 import { ARCHETYPE } from './archetypes';
 import { wildGenome, SLOTS, type Genome } from './genome';
-import { conceive, deliver, type Beast } from './beast';
+import { conceive, deliver, scores, tier, type Beast } from './beast';
+import { allowedJobs } from './jobs';
 import { Rand } from '../core/rand';
 import { FODDER } from './furniture';
 import type { ItemId } from '../factory/items';
@@ -38,7 +39,9 @@ export async function runGame(engine: Engine, input: Input, P: URLSearchParams) 
   const Q = {
     g,
     look: (x: number, z: number, d = 22, yawDeg?: number) => { g.cam.lookAt(x, z, true); g.cam.dist = g.cam.distGoal = d; if (yawDeg !== undefined) g.cam.yaw = g.cam.yawGoal = (yawDeg * Math.PI) / 180; return [x, z]; },
-    arch: [] as { id: string; x: number; z: number }[],
+    arch: [] as { id: string; x: number; z: number; sp?: unknown }[],
+    /** each archetype's realistic model: arrived (its .glb baked, a splice composed) or still a placeholder */
+    models: () => Q.arch.map((a) => { let st = 'none'; try { const m = (a.sp as { model?: { live?: Set<unknown>; geo?: { index?: { count: number } } } } | undefined)?.model; st = !m ? 'none' : m.live ? 'WAITING' : `ok ${m.geo?.index?.count ?? 0}`; } catch (e) { st = 'error ' + String(e); } return `${a.id}:${st}`; }).join(' '),
     /** screenshot hygiene: no subtitles or talk card, no float slips */
     clean: () => {
       if (!document.getElementById('bq-css')) { const st = document.createElement('style'); st.id = 'bq-css'; st.textContent = '.sub7{display:none!important}'; document.head.append(st); }
@@ -71,7 +74,7 @@ export async function runGame(engine: Engine, input: Input, P: URLSearchParams) 
       const c = g.world.spawn(sp, 'veyr', x, z, false);
       if (!c) return;
       c.yaw = -0.9; c.order = { kind: 'hold', x: c.x, z: c.z }; (c as unknown as { __job?: number }).__job = 1;
-      Q.arch.push({ id: a.id, x: c.x, z: c.z });
+      Q.arch.push({ id: a.id, x: c.x, z: c.z, sp });
     });
     const cx = ax + 10.3, cz = az + 4.75;
     console.log(`BQ arch: ${Q.arch.length}/10 at ${ax},${az}: ${Q.arch.map((a) => a.id).join(',')}`);
@@ -171,7 +174,11 @@ function ranchScene(g: Game) {
       for (const id of ['burrowsnout', 'loomback', 'tankfrog', 'gravelmaw', 'snapjack']) arch(id, pen);
       const { openBeasts } = await import('../ui/lab7/beasts');
       const s = openBeasts(g);
-      if (prio && s) (s as unknown as { prioMode: boolean }).prioMode = true;
+      if (prio && s) {
+        (s as unknown as { prioMode: boolean }).prioMode = true;
+        // each tame beast's allowed jobs ranked 1, 2, 3 in the order its body scores them
+        for (const b of R.all()) { if (!b.tamed) continue; const sc = scores(b); allowedJobs(sc, tier(b)).sort((x, y) => sc[y] - sc[x]).slice(0, 3).forEach((j, i) => R.setPrio(b, j, i + 1)); }
+      }
       s?.paint();
       return !!s;
     },
