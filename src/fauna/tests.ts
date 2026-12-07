@@ -7,6 +7,7 @@ import { DISPLAYS, displayFor, displayTime } from '../life/courtship/defs';
 import { PEN_ODDS } from '../life/courtship/runtime';
 import { wildGenome, breed, makeVial, vialAllele, abilityTag, SLOTS, type Slot } from '../beasts/genome';
 import { bodyOf } from '../beasts/pheno';
+import { SPECIES_IDS } from '../beasts/species';
 import { BEASTS } from '../life/bestiary';
 import { wildDesign } from '../life/design';
 import { PALETTES } from '../world/palette';
@@ -52,7 +53,7 @@ export function runFaunaTests(): Check[] {
   // inheritance: a carrier x non-carrier cross, the slot's allele passes the gene on in about half the young
   {
     const [sp, list] = Object.entries(CARRIERS).find(([, l]) => l.length)!, slot = list[0].slot as Slot;
-    const plain = Object.keys(BEASTS).find((b) => !CARRIERS[b]?.length && b !== sp) ?? 'woolpuff';
+    const plain = SPECIES_IDS.find((b) => !CARRIERS[b]?.length && b !== sp) ?? 'woolpuff';
     const A = wildGenome(sp, 1), B = wildGenome(plain, 2), r = new Rand(5);
     let got = 0; const N = 60;
     for (let i = 0; i < N; i++) {

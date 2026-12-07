@@ -45,7 +45,8 @@ const STAGE: Record<string, { user: string; foe: string | null; n?: number }> = 
 export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   const seed = Number(P.get('seed') ?? 11), biome = (P.get('biome') ?? 'meadow') as import('../world/region').BiomeKey;
   TITAN_BUILD.mode = 'sync';
-  const tests = P.get('tests') === '0' ? null : runFaunaTests();
+  // (a crash in the checks is a failed check, not a dead stage)
+  const tests = P.get('tests') === '0' ? null : (() => { try { return runFaunaTests(); } catch (e) { return [{ name: 'the checks ran', ok: false, info: String(e) }]; } })();
   const { Game } = await import('../game/game');
   try { localStorage.removeItem(`oddworld.colony.${seed}`); } catch { /* storage off */ }
   const g = new Game(engine, input, { seed, biome, story: false });

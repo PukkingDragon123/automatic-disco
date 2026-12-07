@@ -68,6 +68,13 @@ export const DISPLAYS: Record<string, Display> = {
     moves: [{ k: 'song', snd: 'court-hoot', n: 2, gap: 0.9, k2: 1.3 }, { k: 'drum', n: 6 }, { k: 'approach' }, { k: 'dance', style: 'strut', dur: 2.6 }] }),
   duskwing: D({ name: 'Hover Song', choosy: 0.35, bio: 'Bats sing complex courtship songs; hammer-headed bats gather to honk at the females.',
     moves: [{ k: 'approach' }, { k: 'flare', dur: 1.4 }, { k: 'song', snd: 'court-song', n: 1, gap: 2, k2: 1.6 }, { k: 'dance', style: 'circle', dur: 2.5 }] }),
+  // the titans (V9: rare colossi)
+  grovebacker: D({ name: 'Shell Ram', choosy: 0.45, bio: 'Giant tortoises: the male bobs his head at the female, rams her shell, and bellows through the mounting.',
+    moves: [{ k: 'approach' }, { k: 'bow', n: 3 }, { k: 'drum', n: 4 }, { k: 'song', snd: 'court-bellow', n: 2, gap: 1.6, k2: 0.5 }] }),
+  mirewalker: D({ name: 'Neck Twining', choosy: 0.4, bio: 'Giraffes necking and trumpeter swans: necks swayed and wound together, a trumpeted call through the nasal arch.',
+    moves: [{ k: 'approach' }, { k: 'dance', style: 'sway', dur: 4 }, { k: 'song', snd: 'court-bellow', n: 2, gap: 1.4, k2: 0.6 }, { k: 'bow', n: 1 }] }),
+  cragstrider: D({ name: 'Vent Rumble', choosy: 0.5, bio: 'Elephants in musth: the bull stamps and rumbles; here the plated bands shiver and the spiracle vents flare.',
+    moves: [{ k: 'approach' }, { k: 'drum', n: 6 }, { k: 'rattle', dur: 2 }, { k: 'flare', dur: 2 }] }),
 };
 /** register another family's displays */
 export function addDisplay(sp: string, d: Display) { DISPLAYS[sp] = d; }
