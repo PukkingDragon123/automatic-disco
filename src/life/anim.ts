@@ -286,7 +286,7 @@ export class Animator {
         _q.set(a.fold[j][0], a.fold[j][1], a.fold[j][2], a.fold[j][3]).slerp(_q4.identity(), o);
         if (j === 0) _q2.setFromEuler(_e.set(0, a.side * 0.2 * up * o, a.side * (0.12 + beat * 0.72) * o));
         else if (j < 3) _q2.setFromEuler(_e.set(0, a.side * (j === 1 ? 0.3 : 0.55) * up * o, -a.side * (j === 2 ? 0.25 : 0) * up * o));
-        else _q2.setFromEuler(_e.set(0, a.side * 0.12 * (j - 3) * up * o, 0));
+        else _q2.setFromEuler(_e.set(0, j < 6 ? a.side * 0.12 * (j - 3) * up * o : 0, 0));
         B[b].quaternion.copy(_q2).multiply(_q);
         // folded, the finger spars draw in (their phalanges close on the hand): spread they are full length
         if (a.scale && a.scale[j] !== 1) B[b].scale.setScalar(a.scale[j] + (1 - a.scale[j]) * o);

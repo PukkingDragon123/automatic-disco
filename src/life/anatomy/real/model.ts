@@ -86,8 +86,8 @@ export function poseOf(d: Design, rec: CreatureRec, sp: string): Pose {
   return { A, at, k, lift };
 }
 
-/** a bat's wing-arm bones in the Animator's order: shoulder, elbow, wrist, then the finger spars (types.ts wingFold) */
-const WING_BONES = ['wing', 'wingb', 'wingc', 'wingd3', 'wingd4', 'wingd5'];
+/** a bat's wing-arm bones in the Animator's order: shoulder, elbow, wrist, the finger spars, then the flank and leading-edge sheets' bones (types.ts wingFold) */
+const WING_BONES = ['wing', 'wingb', 'wingc', 'wingd3', 'wingd4', 'wingd5', 'wingm', 'wingp'];
 const pt = (P: Pose, i: number): V3 => [P.at[i * 3] * P.k, (P.at[i * 3 + 1] + P.lift) * P.k, P.at[i * 3 + 2] * P.k];
 
 // ------------------------------------------------------------------------------------------------ rig

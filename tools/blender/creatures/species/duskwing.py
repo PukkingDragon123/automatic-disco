@@ -33,10 +33,12 @@ DIG = {
 }
 ROOT = [V(0.04, 0.13, 0.066), V(0.05, 0.126, 0.0), V(0.048, 0.117, -0.06), V(0.042, 0.108, -0.105)]
 # the folded pose: where the elbow and wrist go, and the direction each finger spar takes (lying back along the forearm)
-# (a bat at rest folds its arm into a Z: the elbow high over the back, the forearm down to the wrist and thumb on the
-# ground beside the head, the fingers bundled back along the flank)
-FOLD_EL, FOLD_WR = SH + nrm(V(0.3, 0.6, -0.74)) * 0.146, V(0.074, 0.008, 0.118)
-FOLD_DIG = {3: nrm(V(0.05, 0.27, -0.96)), 4: nrm(V(0.07, 0.235, -0.97)), 5: nrm(V(0.09, 0.2, -0.975))}
+# (a bat at rest folds its arm into a Z close against the body: the humerus back along the flank to the elbow just
+# above the hip, the forearm down and forward to the wrist and thumb on the ground beside the head, the finger spars
+# bundled back up along the forearm's underside, the sheets gathered in between and against the flank)
+FOLD_EL = SH + nrm(V(0.25, 0.12, -0.96)) * 0.146
+FOLD_WR = FOLD_EL + nrm(V(0.083, 0.064, 0.108) - FOLD_EL) * 0.233
+FOLD_DIG = {3: nrm(V(0.01, 0.5, -0.865)), 4: nrm(V(0.012, 0.42, -0.91)), 5: nrm(V(0.014, 0.34, -0.94))}
 
 
 def build():
@@ -66,7 +68,7 @@ def build():
     B.marks['neckbase'] = nb
     B.marks['waist'] = V(0, 0.115, -0.04)
     B.marks['pivots'] = []
-    wing = Limb('wing', [SH, EL, WR, TH, TH + V(0, -0.004, 0.008)], [0.017, 0.0095, 0.0068, 0.0045, 0.004], 'paw', emerge=0.3, end=TH, role='wing')
+    wing = Limb('wing', [SH, EL, WR, TH, TH + V(0, -0.004, 0.008)], [0.014, 0.0062, 0.0046, 0.0036, 0.0032], 'paw', emerge=0.3, end=TH, role='wing')
     hind = Limb('hind', [V(0.03, 0.104, -0.08), V(0.058, 0.074, -0.104), V(0.056, 0.026, -0.09), V(0.056, 0.009, -0.078), V(0.056, 0.0, -0.064)],
                 [0.0095, 0.0055, 0.004, 0.0034, 0.003], 'paw', emerge=0.6, end=V(0.056, 0.009, -0.076))
     B.limb('f', wing)
@@ -74,17 +76,23 @@ def build():
     for s in (1, -1):
         g = 'limb:f' + ('l' if s > 0 else 'r')
         # the biceps over the humerus and the forearm's thin muscle by the elbow
-        S.ell_ab(V(0.075 * s, 0.135, 0.04), V(0.15 * s, 0.137, -0.003), 0.012, 0.011, up=(0, 1, 0), k=0.008, group=g)
-        S.sphere(V(0.39 * s, 0.143, 0.058), 0.008, k=0.004, group=g)          # the wrist knuckle
+        S.ell_ab(V(0.07 * s, 0.135, 0.044), V(0.14 * s, 0.137, 0.003), 0.0095, 0.0085, up=(0, 1, 0), k=0.006, group=g)
+        S.sphere(V(0.39 * s, 0.143, 0.058), 0.0055, k=0.003, group=g)         # the wrist knuckle
     B.params.update(sock_w=0.9)
     return B
 
 
+MEM_PIVOT = V(0.047, 0.12, -0.02)
+
+
 def bones(B, F, K):
-    """a bone per finger spar, pivoting at the wrist"""
+    """a bone per finger spar, pivoting at the wrist; and the flank sheet's own bone at the middle of its root line
+    (folded, it draws the sheet's inner half in against the flank, as the elastic fibres in a real membrane do)"""
     for s in (-1, 1):
         for d in (3, 4, 5):
             K.add('wingd%d%d' % (d, s), 'wingc%d' % s, WR * np.array([s, 1, 1]))
+        K.add('wingm%d' % s, 'chest', MEM_PIVOT * np.array([s, 1, 1]))
+        K.add('wingp%d' % s, 'wing%d' % s, EL * np.array([s, 1, 1]))     # the leading-edge sheet, bunching at the elbow
 
 
 def coat(B, F, P, N):
@@ -113,7 +121,7 @@ def _polyline(pts, n):
     return np.array(out), np.array(seg)
 
 
-def _panel(c0, w0, c1, w1, nt, nu, scallop, sag=0.004, stiff=1.0):
+def _panel(c0, w0, c1, w1, nt, nu, scallop, sag=0.004, stiff=1.0, inner=None):
     """a membrane panel between two spars c0 and c1 (polylines from a shared or nearby root): nt columns along them,
     nu rows across; w0(seg), w1(seg) give each spar's weights by its segment parameter. The free edge (the last column)
     is drawn in toward the roots (a scalloped trailing edge) and the sheet sags a little between the spars."""
@@ -133,6 +141,8 @@ def _panel(c0, w0, c1, w1, nt, nu, scallop, sag=0.004, stiff=1.0):
             ua = 1 - (3 * uu * uu - 2 * uu * uu * uu)
             wa, wb = w0(sa[i]), w1(sb[i])
             w = {}
+            if inner and j > 0:
+                wa = {inner: 1.0}        # off the root line the body's share rides the sheet's own bone
             for b, x in wa.items():
                 w[b] = w.get(b, 0) + x * ua
             for b, x in wb.items():
@@ -169,14 +179,24 @@ def membrane():
     # plagiopatagium: the flank (shoulder to hip) to the arm and the fifth finger
     body = lambda sg: {'chest': max(0.0, 1 - sg / 3 * 1.3), 'hips': min(1.0, sg / 3 * 1.3)} if sg / 3 * 1.3 < 1 else {'hips': 1.0}  # noqa: E731
     arm = [SH, EL, WR, DIG[5][1], DIG[5][2]]
-    # (the arm holds most of it, so folding the arm along the flank gathers the sheet in with it)
-    out.append(_panel(ROOT, body, arm, _blend(['wing1', 'wingb1', 'wingd51', 'wingd51']), 16, 7, 0.05, stiff=0.45) + (0,))
+    # (the root line rides the body; the rest of the sheet's inner half rides its own bone, which the fold shrinks
+    # toward the flank, the outer half the arm)
+    out.append(_panel(ROOT, body, arm, _blend(['wing1', 'wingb1', 'wingd51', 'wingd51']), 16, 7, 0.05, inner='wingm1') + (0,))
     # chiropatagium: between the fingers (the second rides the third's bone)
     for pid, (a, b, ba, bb) in enumerate(((5, 4, 'wingd51', 'wingd41'), (4, 3, 'wingd41', 'wingd31'), (3, 2, 'wingd31', 'wingd31'))):
         out.append(_panel(DIG[a], lambda sg, x=ba: {x: 1.0}, DIG[b], lambda sg, x=bb: {x: 1.0}, 11, 5 if pid < 2 else 3, 0.045 if pid < 2 else 0.0) + (pid + 1,))
     # propatagium: the leading edge from the shoulder straight to the wrist, over the arm's angle at the elbow
+    # (its free edge rides its own bone at the elbow, which the fold shrinks so the sheet bunches into the elbow's crook)
     lead = [SH + V(0, 0.002, 0.012), lerp(SH, WR, 0.5) + V(0, 0.004, 0.02), WR + V(0, 0.002, 0.008)]
-    out.append(_panel(lead, _blend(['wing1', 'wingb1']), [SH, EL, WR], _blend(['wing1', 'wingb1']), 10, 3, 0.0, sag=0.0) + (4,))
+
+    def lw(sg):
+        a = float(np.clip(sg / 0.35, 0, 1)) * float(np.clip((2 - sg) / 0.35, 0, 1))
+        w = {'wingp1': a}
+        end = 'wing1' if sg < 1 else 'wingb1'
+        if a < 1:
+            w[end] = 1 - a
+        return w
+    out.append(_panel(lead, lw, [SH, EL, WR], _blend(['wing1', 'wingb1']), 10, 3, 0.0, sag=0.0) + (4,))
     return out
 
 
@@ -304,6 +324,10 @@ def paint(T, C):
     CT.glow_line(T, C, zone, tone, glow, mem & (thin > 0.5), edge - tx * 1.5, width=tx * 1.0, core=4)
     lr = leaf & (T.vt < 0.5)
     glow[lr] = np.maximum(glow[lr], 2)
+    # the arm: furred over the humerus, the forearm and wrist bare leathery skin like the membrane it carries
+    arm = body & ~head & (R[:, 0] > 0.11)
+    zone[arm] = Z['skin']
+    tone[arm] = CT.quant(-0.6 + (vnoise(R * 600, 12)[arm] - 0.5) * 0.6 + np.clip((0.15 - R[arm, 0]) / 0.04, 0, 1) * 0.5, T.dither[arm])
     CT.feet_paint(T, C, zone, tone, skin_zone=Z['skin'])
     claw = T.tag == TAGS.index('claw')
     zone[claw] = Z['keratin']
@@ -328,21 +352,34 @@ def _arc(a, b):
     return np.eye(3) + vx + vx @ vx * (1 / (1 + c))
 
 
+def _turn(a, b, m):
+    """the rotation taking a bone along `a` with its sheet in the horizontal plane (spread) to one along `b` with its
+    sheet in the flank's plane, the dorsal face out (folded); m mirrors it to the right side"""
+    def frame(d, n):
+        d = nrm(d)
+        n = nrm(n - d * float(n @ d))
+        return np.stack([d, n, np.cross(d, n)], axis=1)
+    return frame(b * m, np.array([-1.0, 0, 0]) * m) @ frame(a * m, np.array([0, 1.0, 0])).T
+
+
 def manifest(B, F, K, P):
     import rigging
     fold = {}
     for s in (-1, 1):
         m = np.array([s, 1, 1])
-        R0 = _arc((EL - SH) * m, (FOLD_EL - SH) * m)
-        R1 = _arc((WR - EL) * m, (FOLD_WR - FOLD_EL) * m)
+        R0 = _turn(EL - SH, FOLD_EL - SH, m)
+        R1 = _turn(WR - EL, FOLD_WR - FOLD_EL, m)
         # the hand follows the forearm; each spar then swings to lie back along it
         q = lambda Rm: [round(float(x), 5) for x in rigging.quat_of(Rm)]  # noqa: E731
         fold['wing%d' % s] = q(R0)
         fold['wingb%d' % s] = q(R0.T @ R1)
         fold['wingc%d' % s] = [0.0, 0.0, 0.0, 1.0]
         for d in (3, 4, 5):
-            Rd = _arc((DIG[d][2] - DIG[d][0]) * m, FOLD_DIG[d] * m)
+            Rd = _turn(DIG[d][2] - DIG[d][0], FOLD_DIG[d], m)
             fold['wingd%d%d' % (d, s)] = q(R1.T @ Rd)
-    # the finger spars drawn in to about the forearm's length (one bone per spar: the phalanges' closing on the hand)
-    S = {3: 0.5, 4: 0.68, 5: 0.66}
-    return dict(wingFold=fold, wingFoldScale={'wingd%d%d' % (d, s): S[d] for d in (3, 4, 5) for s in (-1, 1)})
+        fold['wingm%d' % s] = [0.0, 0.0, 0.0, 1.0]
+        fold['wingp%d' % s] = [0.0, 0.0, 0.0, 1.0]
+    # the finger spars drawn in to about the forearm's length (one bone per spar: the phalanges' closing on the hand),
+    # the flank sheet's inner half gathered in
+    S = {'wingd3': 0.55, 'wingd4': 0.6, 'wingd5': 0.6, 'wingm': 0.15, 'wingp': 0.25}
+    return dict(wingFold=fold, wingFoldScale={b + str(s): k for b, k in S.items() for s in (-1, 1)})
