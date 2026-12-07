@@ -1,0 +1,38 @@
+/* The game's faces (V9.md section 4). All OFL; the originals and their licences are in public/fonts/<face>/, the
+   web fonts are derived by tools/posters/fonts.py (subset, a few symbols added on the face's own pixel grid, renamed
+   'OW ...' as Pixeloid's licence asks). Each is a pixel font: crisp only at whole multiples of its native size, with
+   smoothing off.
+     'OW Head'       Jersey 25 (Sarah Cadigan-Fried)   41 / 82 px     headings
+     'OW Sub'        Jersey 15 (Sarah Cadigan-Fried)   27 / 54 px     subheads
+     'OW Text'       Pixeloid Sans + Bold (GGBotNet)   18 / 27 / 36   body (native 9)
+     'OW Num'        Departure Mono (Helena Zhang)     11 / 22 / 33   numbers
+   ODDWORLD gets these through src/style.css; MERIDIAN can import this file alone (import '../art/fonts.css'). */
+@font-face { font-family: 'OW Head'; src: url('/fonts/jersey25/ow-head.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'OW Sub'; src: url('/fonts/jersey15/ow-sub.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'OW Text'; src: url('/fonts/pixeloid/ow-text.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'OW Text'; font-weight: bold; src: url('/fonts/pixeloid/ow-text-bold.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'OW Text Bold'; src: url('/fonts/pixeloid/ow-text-bold.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'OW Num'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
+
+/* The older screens name their faces by role. Each role takes the face that is crisp at the sizes those screens use:
+   the small text runs at 11 / 22 / 33 / 44 px (Departure Mono's grid), the titles at 24-32 (Jersey 15) and the big
+   titles at 40+ (Jersey 25). */
+@font-face { font-family: 'Body'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'VT'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Pixelify'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Silk'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Tiny5'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Canned'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'SilkB'; src: url('/fonts/pixeloid/ow-text-bold.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Title'; src: url('/fonts/jersey15/ow-sub.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Jersey'; src: url('/fonts/jersey15/ow-sub.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Jacquard'; src: url('/fonts/jersey15/ow-sub.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'TitleL'; src: url('/fonts/jersey25/ow-head.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'TitleXL'; src: url('/fonts/jersey25/ow-head.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Superwide'; src: url('/fonts/jersey25/ow-head.woff2') format('woff2'); font-display: block; }
+
+:root { --ow-head: 'OW Head', monospace; --ow-sub: 'OW Sub', monospace; --ow-text: 'OW Text', monospace; --ow-num: 'OW Num', monospace; }
+
+/* Compatibility: MERIDIAN (src/space/ui/theme.ts, src/space/sim/ui.ts) still names the retired Alagard face. The name
+   points at OW Text until those files move to the OW faces; then this line goes. */
+@font-face { font-family: 'Alagard'; src: url('/fonts/pixeloid/ow-text.woff2') format('woff2'); font-display: block; }

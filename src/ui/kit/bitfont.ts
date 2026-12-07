@@ -1,6 +1,7 @@
-// UI KIT · BITMAP TEXT. Alagard (Hewett Tsoi), the game's one font (V7.md), rasterised once at its native 16 px grid
-// and thresholded to hard 1-bit glyphs, then drawn whole-pixel with an 8-way ink outline (and an optional drop shadow
-// or stepped extrusion), scaled by whole numbers only (16 / 32 / 48 px). Ported from Limbophobia's src/gfx/bitfont.ts.
+// UI KIT · BITMAP TEXT. OW Text (Pixeloid Sans by GGBotNet, OFL; V9.md section 4), a 9 px pixel face rasterised once at
+// 18 px (each font pixel a 2 x 2 block) and thresholded to hard 1-bit glyphs, then drawn whole-pixel with an 8-way ink
+// outline one font pixel wide (and an optional drop shadow or stepped extrusion), scaled by whole numbers only
+// (18 / 36 / 54 px). Ported from Limbophobia's src/gfx/bitfont.ts.
 //   await bitReady()                                    the face is loaded
 //   bitText(ctx, 'HELLO', x, y, { color, outline, shadow, scale, align, maxW, extrude })
 //   bitPx(px, 'HELLO', x, y, color, o)                  the same into a kit Px buffer (art pixels)
@@ -16,14 +17,16 @@ export interface BitOpts {
   shadow?: string | null;
   /** a stepped extrusion down-right this many font pixels deep, in this colour */
   extrude?: [number, string];
-  /** whole-number scale: 1 = 16 px, 2 = 32 px, 3 = 48 px */
+  /** whole-number scale: 1 = 18 px, 2 = 36 px, 3 = 54 px */
   scale?: number;
   align?: 'left' | 'center' | 'right';
   /** wrap at this width (font pixels) */
   maxW?: number;
   lh?: number;
 }
-const FACE = { family: "'Alagard'", size: 16, asc: 13, desc: 4 };
+const FACE = { family: "'OW Text'", size: 18, asc: 16, desc: 4 };
+/** one font pixel in raster pixels (the 9 px face drawn at 18): outlines, shadows and extrusions step by it */
+const FP = 2;
 interface Glyph { adv: number; w: number; h: number; a: Uint8Array }
 const glyphs = new Map<string, Glyph>();
 let ready = false, readyP: Promise<void> | null = null;
@@ -74,9 +77,10 @@ function draw(plot: Plot, str: string, x: number, y: number, o: BitOpts): number
   const s = String(str), W = bitMeasure(s) * sc;
   const x0 = Math.round(o.align === 'center' ? x - W / 2 : o.align === 'right' ? x - W : x), y0 = Math.round(y);
   const passes: [string, [number, number][]][] = [];
-  if (o.extrude) { const [n, col] = o.extrude; const offs: [number, number][] = []; for (let k = 1; k <= n; k++) offs.push([k, k]); passes.push([o.outline ?? hex(INK), offs.flatMap(([a, b]) => OUT8.map(([dx, dy]) => [a + dx, b + dy] as [number, number]))]); passes.push([col, offs]); }
-  if (o.outline !== null) passes.push([o.outline ?? hex(INK), OUT8]);
-  if (o.shadow) passes.push([o.shadow, [[1, 1]]]);
+  const O8 = OUT8.map(([dx, dy]) => [dx * FP, dy * FP] as [number, number]);
+  if (o.extrude) { const [n, col] = o.extrude; const offs: [number, number][] = []; for (let k = 1; k <= n * FP; k++) offs.push([k, k]); passes.push([o.outline ?? hex(INK), offs.flatMap(([a, b]) => O8.map(([dx, dy]) => [a + dx, b + dy] as [number, number]))]); passes.push([col, offs]); }
+  if (o.outline !== null) passes.push([o.outline ?? hex(INK), O8]);
+  if (o.shadow) passes.push([o.shadow, [[FP, FP]]]);
   passes.push([o.color || '#f2ead2', [[0, 0]]]);
   for (const [col, offs] of passes) {
     let px = x0;
@@ -98,7 +102,7 @@ export function bitText(ctx: CanvasRenderingContext2D, str: string, x: number, y
   const cv = bitCanvas(s, { color: o.color, outline: o.outline, shadow: o.shadow, extrude: o.extrude });
   const x0 = Math.round(o.align === 'center' ? x - W / 2 : o.align === 'right' ? x - W : x), y0 = Math.round(y);
   const sm = ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(cv, x0 - 2 * sc, y0 - 2 * sc, cv.width * sc, cv.height * sc);
+  ctx.drawImage(cv, x0 - 2 * FP * sc, y0 - 2 * FP * sc, cv.width * sc, cv.height * sc);
   ctx.imageSmoothingEnabled = sm;
   return W;
 }
@@ -112,16 +116,16 @@ export function bitPx(p: Px, str: string, x: number, y: number, o: BitOpts = {})
   return draw((px, py, s, col) => { let c = cache2.get(col); if (c === undefined) { c = parseInt(col.slice(1), 16); cache2.set(col, c); } for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) p.set(px + i, py + j, c); }, str, x, y, o);
 }
 const cache = new Map<string, HTMLCanvasElement>();
-/** a cached canvas of the text at scale 1 (2 px margin for the outline, more for an extrusion) */
+/** a cached canvas of the text at scale 1 (a two font pixel margin for the outline, more for an extrusion) */
 export function bitCanvas(str: string, o: BitOpts = {}): HTMLCanvasElement {
   const key = JSON.stringify([str, o.color, o.outline, o.shadow, o.maxW, o.lh, o.extrude, o.align]);
   const hit = cache.get(key); if (hit) return hit;
-  const lines = o.maxW ? wrap(str, o.maxW) : String(str).split('\n'), lh = o.lh ?? FACE.asc + FACE.desc - 2, ex = o.extrude?.[0] ?? 0;
-  const w = Math.max(1, ...lines.map((l) => bitMeasure(l))) + 4 + ex, h = lh * (lines.length - 1) + FACE.asc + FACE.desc + 4 + ex;
+  const lines = o.maxW ? wrap(str, o.maxW) : String(str).split('\n'), lh = o.lh ?? FACE.asc + FACE.desc - 2, ex = (o.extrude?.[0] ?? 0) * FP, m = 2 * FP;
+  const w = Math.max(1, ...lines.map((l) => bitMeasure(l))) + 2 * m + ex, h = lh * (lines.length - 1) + FACE.asc + FACE.desc + 2 * m + ex;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const ctx = cv.getContext('2d')!;
-  const ax = o.align === 'center' ? (w - ex) / 2 : o.align === 'right' ? w - 2 - ex : 2;
-  lines.forEach((ln, i) => bitTextRaw(ctx, ln, ax, 2 + i * lh, { ...o, scale: 1, maxW: 0 }));
+  const ax = o.align === 'center' ? (w - ex) / 2 : o.align === 'right' ? w - m - ex : m;
+  lines.forEach((ln, i) => bitTextRaw(ctx, ln, ax, m + i * lh, { ...o, scale: 1, maxW: 0 }));
   if (ready) { if (cache.size > 800) { let n = 0; for (const k of cache.keys()) { cache.delete(k); if (++n >= 400) break; } } cache.set(key, cv); }
   return cv;
 }

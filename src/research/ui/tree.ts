@@ -617,7 +617,7 @@ export class SkillTree {
   }
 
   // ================================================================ the readout (what is under the pointer)
-  private textW(t: string) { const c = this.mctx ??= document.createElement('canvas').getContext('2d')!; c.font = "16px 'Alagard'"; return c.measureText(t).width; }
+  private textW(t: string) { const c = this.mctx ??= document.createElement('canvas').getContext('2d')!; c.font = "18px 'OW Text'"; return c.measureText(t).width; }
   /** join parts with ' · ' while they fit the line (never clipped) */
   private fitParts(parts: string[], room: number) {
     let out = '';

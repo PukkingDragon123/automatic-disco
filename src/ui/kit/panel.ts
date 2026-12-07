@@ -369,7 +369,7 @@ export function installPanelCSS() {
   s.textContent = `
 :where(.kp-f) { position: relative; isolation: isolate; }
 .kp-cv { position: absolute; z-index: -1; pointer-events: none; image-rendering: pixelated; }
-.kp { box-sizing: border-box; color: #e8e2c8; font-family: 'Alagard', monospace; }
+.kp { box-sizing: border-box; color: #e8e2c8; font-family: 'OW Text', monospace; }
 .kp.kp-flat { background: #22272c; outline: 2px solid #08090c; }
 .kp-body { position: relative; min-width: 0; min-height: 0; }
 .kslot { position: relative; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; isolation: isolate; flex: none; }

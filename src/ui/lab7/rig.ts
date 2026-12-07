@@ -45,13 +45,13 @@ const CSS = `
 .rg-bars { display: flex; height: 18px; border: 2px solid #08090c; background: #101210; }
 .rg-bar { position: relative; overflow: hidden; border-right: 2px solid #08090c; display: flex; align-items: center; padding-left: 4px; }
 .rg-bar:last-child { border-right: 0; }
-.rg-bar span { font: 12px 'Alagard', monospace; color: #08090c; white-space: nowrap; }
+.rg-bar span { font: 11px 'OW Num', monospace; color: #08090c; white-space: nowrap; }
 .rg-kid { display: flex; align-items: center; gap: 10px; }
 .rg-bank { grid-row: 2; grid-column: 3; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
 .rg-list { display: flex; flex-direction: column; gap: 3px; overflow-y: auto; max-height: 150px; }
 .rg-it { display: flex; align-items: center; gap: 6px; justify-content: space-between; padding: 2px 6px; background: rgba(0,0,0,.25); }
 .rg-foot { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; justify-content: center; }
-.rg-sel { font: 16px 'Alagard', monospace; background: #1a1c18; color: var(--k7-cream); border: 2px solid #08090c; }
+.rg-sel { font: 18px 'OW Text', monospace; background: #1a1c18; color: var(--k7-cream); border: 2px solid #08090c; }
 `;
 /** an allele label short enough for an odds bar ("Mossback", "2 butts") */
 const short = (l: string) => (l.length > 11 ? l.split(/[ (]/)[0] : l);

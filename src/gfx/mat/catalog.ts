@@ -36,7 +36,7 @@ export function testMats(engine: Engine, P: URLSearchParams) {
   Object.assign(ui.style, { position: 'fixed', inset: '0', zIndex: '20', pointerEvents: 'none', font: '10px monospace', color: '#c8ccc4' });
   document.body.appendChild(ui);
   const head = document.createElement('div');
-  Object.assign(head.style, { position: 'absolute', left: '16px', top: '8px', font: '16px Alagard, monospace', color: '#d8ac5b', textShadow: '1px 1px 0 #07060c,-1px -1px 0 #07060c,1px -1px 0 #07060c,-1px 1px 0 #07060c' });
+  Object.assign(head.style, { position: 'absolute', left: '16px', top: '8px', font: "18px 'OW Text', monospace", color: '#d8ac5b', textShadow: '1px 1px 0 #07060c,-1px -1px 0 #07060c,1px -1px 0 #07060c,-1px 1px 0 #07060c' });
   ui.appendChild(head);
 
   const show = (page: number) => {

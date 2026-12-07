@@ -1,13 +1,13 @@
-// The title's CSS (MENU v8). Alagard at 16 / 32 px through the kit's ink-outlined text classes; every box is a kit
+// The title's CSS (MENU v8). OW Text (small) and OW Sub (large) through the kit's ink-outlined text classes; every box is a kit
 // housing; motion is eased with a small overshoot; the intro and the panels slide, never pop.
 export const TITLE_CSS = /* css */`
-.tt { position: fixed; inset: 0; z-index: 3; pointer-events: none; color: #e8e2c8; font-family: 'Alagard', monospace; }
+.tt { position: fixed; inset: 0; z-index: 3; pointer-events: none; color: #e8e2c8; font-family: 'OW Text', monospace; }
 .tt > * { pointer-events: auto; }
 .tt .tt-scrim, .tt .tt-grain { pointer-events: none; }
-/* Alagard snapped to whole multiples of its 16 px grid on the device (title.zoom sets the sizes; 1.5x UI: the small
-   text draws at 32 device px, the large at 48), the ink outline in whole device px */
-.tt .k7-t16 { font-size: var(--f16, 16px); line-height: var(--l16, 18px); text-shadow: var(--ts16); }
-.tt .k7-t32 { font-size: var(--f32, 32px); line-height: var(--l32, 34px); text-shadow: var(--ts32); }
+/* the pixel faces snapped to whole multiples of their grids on the device (title.zoom sets the sizes from uiFont: OW Text
+   on its 9 px grid, OW Sub on its 27 px one), the ink outline one font pixel in whole device px */
+.tt .k7-t16 { font-size: var(--f16, 18px); line-height: var(--l16, 20px); text-shadow: var(--ts16); }
+.tt .k7-t32 { font-size: var(--f32, 27px); line-height: var(--l32, 33px); text-shadow: var(--ts32); }
 .tt .k7-t16.kp-p, .tt .kp-st .kp-st-t { line-height: var(--l16, 18px); }
 /* key hints: little machined keycaps (dark anodised, a lit top edge) like the panels' keys */
 .tt .kp-kh b.k7-t16 { color: #efe6cc; text-shadow: var(--ts16); padding: 0 calc(6px * var(--fk, 1)); background: linear-gradient(180deg, #6a737c 0%, #434b53 18%, #343b42 70%, #2a3036 100%);
@@ -97,7 +97,7 @@ export const TITLE_CSS = /* css */`
 .tt-crow { display: flex; justify-content: flex-end; gap: 14px; margin-top: 12px; }
 /* a well for pictures and fields: a sunk recess */
 .tt-well { background: #05070a; box-shadow: inset 0 0 0 2px #07080b, inset 0 2px 0 3px #161a1e, 0 1px 0 rgba(255,255,255,.08); }
-.tt-input { font-family: 'Alagard', monospace; font-size: var(--f32, 32px); line-height: var(--l32, 34px); height: calc(var(--l32, 34px) + 6px); padding: 0 12px; color: #ffe8a8; background: #05070a; border: 0; outline: 0; letter-spacing: 3px; text-transform: uppercase; box-shadow: inset 0 0 0 2px #07080b, inset 0 3px 0 3px #14181c, 0 1px 0 rgba(255,255,255,.1); text-shadow: 0 0 8px rgba(255,200,90,.45); caret-color: #ffc860; -webkit-font-smoothing: none; }
+.tt-input { font-family: 'OW Sub', monospace; font-size: var(--f32, 27px); line-height: var(--l32, 33px); height: calc(var(--l32, 33px) + 6px); padding: 0 12px; color: #ffe8a8; background: #05070a; border: 0; outline: 0; letter-spacing: 3px; text-transform: uppercase; box-shadow: inset 0 0 0 2px #07080b, inset 0 3px 0 3px #14181c, 0 1px 0 rgba(255,255,255,.1); text-shadow: 0 0 8px rgba(255,200,90,.45); caret-color: #ffc860; -webkit-font-smoothing: none; }
 .tt-input::placeholder { color: #5a5444; }
 .tt-input:focus { box-shadow: inset 0 0 0 2px #07080b, inset 0 3px 0 3px #14181c, 0 0 0 2px #c89a40, 0 0 14px rgba(255,180,70,.35); }
 `;

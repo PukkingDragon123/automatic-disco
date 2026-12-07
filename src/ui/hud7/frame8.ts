@@ -106,7 +106,7 @@ export function installFrame8CSS() {
 :root { --k8-label: #e0b052; --k8-val: #f4eed8; --k8-cap: #a8ae9c; --k8-good: #9cf08a; --k8-warn: #ffc860; --k8-bad: #ff8a6a; --k8-gap: 8px; }
 .f8 { box-sizing: border-box; }
 .f8 > *:not(.kp-cv) { position: relative; z-index: 1; }
-.k8-label, .k8-val, .k8-cap, .k8-unit { font-family: 'Alagard', monospace; font-size: 16px; line-height: 18px; white-space: nowrap; -webkit-font-smoothing: none; }
+.k8-label, .k8-val, .k8-cap, .k8-unit { font-family: 'OW Text', monospace; font-size: 18px; line-height: 20px; white-space: nowrap; -webkit-font-smoothing: none; }
 .k8-label { color: var(--k8-label); letter-spacing: .04em; text-transform: uppercase; }
 .k8-val { color: var(--k8-val); }
 .k8-cap { color: var(--k8-cap); }

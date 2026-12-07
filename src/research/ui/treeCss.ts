@@ -1,6 +1,6 @@
 // SCREENS v8 · the skill tree's stylesheet (Alagard 16 / 32 with the kit's ink outline; 8 px grid; colours from the kit).
 export const TREE_CSS = `
-.rt8 { position: fixed; left: 0; top: 0; z-index: 720; overflow: hidden; user-select: none; color: #ece4c8; font-family: 'Alagard', monospace;
+.rt8 { position: fixed; left: 0; top: 0; z-index: 720; overflow: hidden; user-select: none; color: #ece4c8; font-family: 'OW Text', monospace;
   background-color: #15181b; background-repeat: repeat; image-rendering: pixelated; opacity: 0; transition: opacity .22s ease-out; }
 .rt8.on { opacity: 1; }
 .rt8 canvas { display: block; }

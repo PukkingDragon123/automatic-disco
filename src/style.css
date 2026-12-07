@@ -1,18 +1,6 @@
-@font-face { font-family: 'Alagard'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
-/* v7: Alagard for all text (lead's pick per the user; see V7.md). Old note: v6 fonts (user-chosen): Departure Mono for all text (crisp at 11/22/33/44 px), Spleen for titles (12x24 at 24/48 px, 16x32 at 32/64 px, 32x64 at 64 px). The old family names are kept as aliases so every screen switches over. */
-@font-face { font-family: 'Body'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
-@font-face { font-family: 'Title'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
-@font-face { font-family: 'TitleL'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
-@font-face { font-family: 'TitleXL'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
-@font-face { font-family: 'Pixelify'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
-@font-face { font-family: 'Silk'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
-@font-face { font-family: 'Tiny5'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
-@font-face { font-family: 'VT'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
-@font-face { font-family: 'Jersey'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
-@font-face { font-family: 'SilkB'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
-@font-face { font-family: 'Jacquard'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
-@font-face { font-family: 'Superwide'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
-@font-face { font-family: 'Canned'; src: url('/fonts/alagard.ttf') format('truetype'); font-display: block; }
+@import './art/fonts.css';
+/* v9 faces (V9.md section 4): OW Head (Jersey 25), OW Sub (Jersey 15), OW Text (Pixeloid Sans), OW Num (Departure Mono),
+   and the older role names (Body, VT, Title, Jersey, ...) mapped onto them; see src/art/fonts.css. */
 
 /* The golem's control machinery: olive-drab housings, Bakelite keys, brass, and green P1 phosphor CRTs.
    All art is pixel art at an integer scale --s; sizes are written in art pixels as calc(Npx * var(--s)). */

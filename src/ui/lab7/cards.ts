@@ -60,13 +60,13 @@ export function cardCSS() {
 .bz-rbar { position: relative; height: 16px; background: #101210; border: 2px solid #08090c; box-shadow: inset 0 0 0 1px #3a3a30; }
 .bz-rfill { position: absolute; left: 0; top: 0; bottom: 0; background: repeating-linear-gradient(90deg, var(--c) 0 6px, color-mix(in srgb, var(--c) 70%, #000) 6px 8px); }
 .bz-tick { position: absolute; top: -5px; bottom: -5px; width: 2px; background: #f2ead2; box-shadow: 0 0 0 1px #08090c; }
-.bz-tick b { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font: 12px 'Alagard', monospace; color: var(--k7-cream); text-shadow: 1px 1px 0 #08090c; }
+.bz-tick b { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); font: 11px 'OW Num', monospace; color: var(--k7-cream); text-shadow: 1px 1px 0 #08090c; }
 .bz-tick.end b { left: auto; right: 0; transform: none; }
 .bz-rlab { display: flex; justify-content: space-between; gap: 8px; margin: 6px 0 15px; }
 .bz-pulse { animation: bz-pulse .6s steps(3) infinite; }
 @keyframes bz-pulse { 50% { filter: brightness(1.6); } }
 .bz-acts { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
-.bz-btn { font: 16px 'Alagard', monospace; color: var(--k7-cream); text-shadow: 1px 1px 0 #08090c; background: linear-gradient(#5a5a4a, #3a3a2e); border: 2px solid #08090c; box-shadow: inset 0 1px 0 #8a8a6a, inset 0 -2px 0 #22221a; padding: 2px 10px; cursor: pointer; }
+.bz-btn { font: 18px 'OW Text', monospace; color: var(--k7-cream); text-shadow: 1px 1px 0 #08090c; background: linear-gradient(#5a5a4a, #3a3a2e); border: 2px solid #08090c; box-shadow: inset 0 1px 0 #8a8a6a, inset 0 -2px 0 #22221a; padding: 2px 10px; cursor: pointer; }
 .bz-btn:hover { filter: brightness(1.2); } .bz-btn:active { transform: translateY(1px); } .bz-btn[disabled] { opacity: .45; cursor: default; }
 .bz-btn.y { background: linear-gradient(#c8a030, #8a6a18); color: #1a1408; text-shadow: none; box-shadow: inset 0 1px 0 #f0d070, inset 0 -2px 0 #5a4410; }
 .bz-btn.on { background: linear-gradient(#5a8a3a, #3a5a22); box-shadow: inset 0 1px 0 #9ad070, inset 0 -2px 0 #22381a; }

@@ -44,7 +44,7 @@ function sheetSet(engine: Engine, root: HTMLElement, px: number, k: number, P: U
     const ids = all.filter((i) => itemDef(i).group === g.k && order.indexOf(i) >= skip);
     if (!ids.length) continue;
     const head = document.createElement('div');
-    Object.assign(head.style, { width: `${px * k + pad}px`, height: `${px * k + pad}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', font: '16px Alagard, Title, monospace', color: '#d8ac5b', textShadow: '1px 1px 0 #07060c, -1px -1px 0 #07060c, 1px -1px 0 #07060c, -1px 1px 0 #07060c', textTransform: 'uppercase' });
+    Object.assign(head.style, { width: `${px * k + pad}px`, height: `${px * k + pad}px`, display: 'flex', alignItems: 'center', justifyContent: 'center', font: "18px 'OW Text', monospace", color: '#d8ac5b', textShadow: '1px 1px 0 #07060c, -1px -1px 0 #07060c, 1px -1px 0 #07060c, -1px 1px 0 #07060c', textTransform: 'uppercase' });
     head.textContent = g.name;
     root.appendChild(head);
     for (const id of ids) {

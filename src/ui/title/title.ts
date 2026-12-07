@@ -132,7 +132,7 @@ export class TitleScreen implements Screen {
     const auto = Math.max(1, Math.min(2, Math.floor(Math.min(innerWidth / 1280, innerHeight / 720) * 4) / 4));
     const z = settings.uiScale ? Math.max(1, settings.uiScale / 2) : auto;
     this.root.style.zoom = String(z);
-    // Alagard is crisp only at whole multiples of its 16 px grid on the device: the text sizes snap (uiFont), with
+    // the pixel faces are crisp only at whole multiples of their grid on the device: the text sizes snap (uiFont), with
     // the ink outline in whole device px; --fk widens the columns that hold text when it draws bigger
     const F = uiFont(z), st = this.root.style;
     const ink = (p: number) => { const o: string[] = []; for (const y of [-p, 0, p]) for (const x of [-p, 0, p]) if (x || y) o.push(`${x}px ${y}px 0 var(--k7-ink)`); return o.join(', ') + `, ${p}px ${p * 2}px 0 var(--k7-ink)`; };

@@ -71,7 +71,7 @@ let css = false;
 function installCss() {
   if (css) return; css = true;
   const s = document.createElement('style'); s.textContent = `
-.tp { position: relative; box-sizing: border-box; isolation: isolate; color: #e8e2c8; font-family: 'Alagard', monospace; }
+.tp { position: relative; box-sizing: border-box; isolation: isolate; color: #e8e2c8; font-family: 'OW Text', monospace; }
 .tp-cv { position: absolute; z-index: -1; pointer-events: none; filter: drop-shadow(0 8px 12px rgba(0,0,0,.55)); }
 .tp-body { position: relative; min-width: 0; min-height: 0; }
 .tp-title.k7-t16 { position: absolute; top: 0; color: #2a1c08; text-shadow: 0 1px 0 rgba(255,236,190,.45); letter-spacing: 1px; pointer-events: none; }

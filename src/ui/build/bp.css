@@ -1,4 +1,4 @@
-/* BUILD MODE (bpmode.ts, catalog.ts, detail.ts, bpicons.ts, sheet.ts). Pixel art at 2 CSS px per art px, Alagard at 16 / 32
+/* BUILD MODE (bpmode.ts, catalog.ts, detail.ts, bpicons.ts, sheet.ts). Pixel art at 2 CSS px per art px, OW Text 18 / OW Sub 27 (src/art/fonts.css)
    px with an 8-way ink outline, no boxes, tiles or rounded corners: floating objects over soft pixel shadows. */
 .bp-ov { position: fixed; inset: 0; z-index: 2; pointer-events: none; image-rendering: pixelated; }
 body.bp-on .hb { display: none !important; }
@@ -12,10 +12,10 @@ body.bp-on .h7-tool, body.bp-on .hud.cx > .cx-wheel { translate: 120% 0; opacity
 body.bp-on .h7-map, body.bp-on .h7-mini, body.bp-on .hud.cx > .cx-map, body.bp-on .qt7, body.bp-on .hud-obj, body.bp-on .hud.cx > .cx-sel, body.bp-on .cx-alerts { translate: 0 -40px; opacity: 0; pointer-events: none !important; transition: opacity .2s, translate .3s; }
 body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: none !important; transition: opacity .2s, translate .3s; }
 
-/* ---------------------------------------------------------------- Alagard with ink (local copies of the kit's look) */
-.bp-t16 { font-family: 'Alagard', monospace; font-size: 16px; line-height: 18px; color: #f2ead2; white-space: nowrap; -webkit-font-smoothing: none;
+/* ---------------------------------------------------------------- the pixel faces with ink (local copies of the kit's look) */
+.bp-t16 { font-family: 'OW Text', monospace; font-size: 18px; line-height: 20px; color: #f2ead2; white-space: nowrap; -webkit-font-smoothing: none;
   text-shadow: -1px -1px 0 #08090c, 0 -1px 0 #08090c, 1px -1px 0 #08090c, -1px 0 0 #08090c, 1px 0 0 #08090c, -1px 1px 0 #08090c, 0 1px 0 #08090c, 1px 1px 0 #08090c, 1px 2px 0 #08090c; }
-.bp-t32 { font-family: 'Alagard', monospace; font-size: 32px; line-height: 34px; color: #f2ead2; white-space: nowrap; -webkit-font-smoothing: none;
+.bp-t32 { font-family: 'OW Sub', monospace; font-size: 27px; line-height: 33px; color: #f2ead2; white-space: nowrap; -webkit-font-smoothing: none;
   text-shadow: -2px -2px 0 #08090c, 0 -2px 0 #08090c, 2px -2px 0 #08090c, -2px 0 0 #08090c, 2px 0 0 #08090c, -2px 2px 0 #08090c, 0 2px 0 #08090c, 2px 2px 0 #08090c, 2px 4px 0 #08090c; }
 
 /* ---------------------------------------------------------------- the floating icon button */
@@ -29,7 +29,7 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
   background: radial-gradient(closest-side, rgba(4, 8, 20, .55), rgba(4, 8, 20, .25) 60%, rgba(4, 8, 20, 0)); animation: bfi-sh 3.4s ease-in-out var(--ph, 0s) infinite alternate; }
 @keyframes bfi-bob { from { transform: translateY(1px); } to { transform: translateY(-4px); } }
 @keyframes bfi-sh { from { opacity: .95; transform: scaleX(1); } to { opacity: .65; transform: scaleX(.84); } }
-.bfi-t { position: relative; z-index: 2; margin-top: 2px; pointer-events: none; font-family: 'Alagard', monospace; font-size: 16px; line-height: 18px; color: #efe4c4; white-space: nowrap;
+.bfi-t { position: relative; z-index: 2; margin-top: 2px; pointer-events: none; font-family: 'OW Text', monospace; font-size: 18px; line-height: 20px; color: #efe4c4; white-space: nowrap;
   text-shadow: -1px -1px 0 #08090c, 0 -1px 0 #08090c, 1px -1px 0 #08090c, -1px 0 0 #08090c, 1px 0 0 #08090c, -1px 1px 0 #08090c, 0 1px 0 #08090c, 1px 1px 0 #08090c, 1px 2px 0 #3a2a14, 2px 3px 0 #08090c; }
 .bfi.hot .bfi-ic { transform: translateY(-8px); filter: brightness(1.2) drop-shadow(0 0 6px color-mix(in srgb, var(--glow) 60%, transparent)); }
 .bfi.hot .bfi-sh { opacity: .4; }
@@ -47,7 +47,7 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 /* the miniature in the hand while it is dragged out of the tray */
 
 /* ---------------------------------------------------------------- bills (floating item icons, have / need) */
-.bp-chip { display: inline-flex; align-items: center; gap: 2px; font-family: 'Alagard', monospace; font-size: 16px; line-height: 18px; white-space: nowrap; }
+.bp-chip { display: inline-flex; align-items: center; gap: 2px; font-family: 'OW Text', monospace; font-size: 18px; line-height: 20px; white-space: nowrap; }
 .bp-chip img { width: 32px; height: 32px; image-rendering: pixelated; filter: drop-shadow(1px 2px 0 rgba(3, 8, 22, .6)); }
 .bp-chip b, .bp-chip i { font-weight: normal; font-style: normal;
   text-shadow: -1px -1px 0 #08090c, 0 -1px 0 #08090c, 1px -1px 0 #08090c, -1px 0 0 #08090c, 1px 0 0 #08090c, -1px 1px 0 #08090c, 0 1px 0 #08090c, 1px 1px 0 #08090c; }
@@ -59,7 +59,7 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bp-cost { position: fixed; z-index: 30; pointer-events: none; display: flex; flex-direction: column; align-items: center; gap: 4px; opacity: 0; transform: translateY(6px); transition: opacity .12s, transform .2s cubic-bezier(.2,.9,.3,1.4); }
 .bp-cost.on { opacity: 1; transform: none; }
 .bp-chips { display: flex; gap: 8px; align-items: center; }
-.bp-why { display: flex; align-items: center; gap: 4px; font-family: 'Alagard', monospace; font-size: 16px; line-height: 18px; color: #ffb39a; white-space: nowrap;
+.bp-why { display: flex; align-items: center; gap: 4px; font-family: 'OW Text', monospace; font-size: 18px; line-height: 20px; color: #ffb39a; white-space: nowrap;
   text-shadow: -1px -1px 0 #08090c, 0 -1px 0 #08090c, 1px -1px 0 #08090c, -1px 0 0 #08090c, 1px 0 0 #08090c, -1px 1px 0 #08090c, 0 1px 0 #08090c, 1px 1px 0 #08090c; }
 .bp-why img { width: 24px; height: 24px; image-rendering: pixelated; }
 
@@ -103,16 +103,16 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bs-it img, .bs-buf img { width: 32px; height: 32px; image-rendering: pixelated; filter: drop-shadow(1px 2px 0 rgba(3, 8, 22, .55)); }
 .bs-it b, .bs-buf b { position: absolute; right: -6px; bottom: -6px; font-weight: normal; }
 .bs-arrow { width: 24px; height: 14px; margin: 0 6px 0 10px; image-rendering: pixelated; background-size: 24px 14px; }
-.bs-time { margin-left: 10px; flex: 1; color: #c9d8e6; font-family: 'Alagard', monospace; font-size: 16px; line-height: 18px; white-space: normal;
+.bs-time { margin-left: 10px; flex: 1; color: #c9d8e6; font-family: 'OW Text', monospace; font-size: 18px; line-height: 20px; white-space: normal;
   text-shadow: -1px -1px 0 #08090c, 0 -1px 0 #08090c, 1px -1px 0 #08090c, -1px 0 0 #08090c, 1px 0 0 #08090c, -1px 1px 0 #08090c, 0 1px 0 #08090c, 1px 1px 0 #08090c; }
 .bs-rec.on .bs-time { color: #fff4cf; }
 /* what is in and out */
 .bs-bufs { position: absolute; left: 22px; top: 776px; width: 556px; display: flex; gap: 6px 18px; flex-wrap: wrap; align-items: center; }
-.bs-buf { position: relative; display: inline-flex; align-items: center; gap: 4px; font-family: 'Alagard', monospace; font-size: 16px; color: #c9d8e6;
+.bs-buf { position: relative; display: inline-flex; align-items: center; gap: 4px; font-family: 'OW Text', monospace; font-size: 18px; color: #c9d8e6;
   text-shadow: -1px -1px 0 #08090c, 0 -1px 0 #08090c, 1px -1px 0 #08090c, -1px 0 0 #08090c, 1px 0 0 #08090c, -1px 1px 0 #08090c, 0 1px 0 #08090c, 1px 1px 0 #08090c; }
 .bs-buf i { font-style: normal; color: #eecc8e; }
 .bs-buf b { position: static !important; font-weight: normal; }
-.bs-empty { font-family: 'Alagard', monospace; font-size: 16px; color: #a8c4db; text-shadow: 1px 1px 0 #08090c; }
+.bs-empty { font-family: 'OW Text', monospace; font-size: 18px; color: #a8c4db; text-shadow: 1px 1px 0 #08090c; }
 .bs-buf.in b { color: #a8c4db; } .bs-buf.out b { color: #c7e6ce; } .bs-buf.seam b { color: #eecc8e; }
 /* the crew: slots marked with corner brackets, portraits outlined in ink */
 .bs-crew { position: absolute; left: 22px; top: 834px; width: 556px; height: 96px; display: flex; gap: 14px; align-items: stretch; }
@@ -147,11 +147,11 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bs .bfi.on .bfi-ic { filter: brightness(1.15) drop-shadow(0 0 7px rgba(255, 200, 100, .7)); }
 
 /* ---------------------------------------------------------------- text panels (V7 update: more text, more context) */
-/* a card of the library's blueprint stock with a printed double border and a hard drop shadow; Alagard 16 with ink */
+/* a card of the library's blueprint stock with a printed double border and a hard drop shadow; OW Text 18 with ink */
 .bp-card { box-sizing: border-box; padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 3px; text-align: left; white-space: normal;
   background: #1e4d8c var(--bp-paper) repeat; background-size: 256px 256px; image-rendering: pixelated;
   box-shadow: inset 0 0 0 2px #0d1f3a, inset 0 0 0 4px #a8c4db, inset 0 0 0 6px rgba(13, 31, 58, .6), 6px 8px 0 rgba(3, 8, 22, .55);
-  font-family: 'Alagard', monospace; font-size: 16px; line-height: 19px; color: #e3ecf5;
+  font-family: 'OW Text', monospace; font-size: 18px; line-height: 21px; color: #e3ecf5;
   text-shadow: -1px -1px 0 #08090c, 0 -1px 0 #08090c, 1px -1px 0 #08090c, -1px 0 0 #08090c, 1px 0 0 #08090c, -1px 1px 0 #08090c, 0 1px 0 #08090c, 1px 1px 0 #08090c; }
 .bp-card .bc-name { font-size: 32px; line-height: 34px; color: #fff4cf; margin-bottom: 2px;
   text-shadow: -2px -2px 0 #08090c, 0 -2px 0 #08090c, 2px -2px 0 #08090c, -2px 0 0 #08090c, 2px 0 0 #08090c, -2px 2px 0 #08090c, 0 2px 0 #08090c, 2px 2px 0 #08090c, 2px 4px 0 #08090c; }
@@ -177,23 +177,23 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bp-acts .bfi-t { font-size: 16px; }
 
 /* the sheet's words */
-.bs-desc { position: absolute; left: 30px; top: 60px; width: 520px; font-family: 'Alagard', monospace; font-size: 16px; line-height: 19px; color: #c9d8e6; white-space: normal; max-height: 40px; overflow: hidden;
+.bs-desc { position: absolute; left: 30px; top: 60px; width: 520px; font-family: 'OW Text', monospace; font-size: 18px; line-height: 21px; color: #c9d8e6; white-space: normal; max-height: 40px; overflow: hidden;
   text-shadow: -1px -1px 0 #08090c, 0 -1px 0 #08090c, 1px -1px 0 #08090c, -1px 0 0 #08090c, 1px 0 0 #08090c, -1px 1px 0 #08090c, 0 1px 0 #08090c, 1px 1px 0 #08090c; }
-.bs-h { position: absolute; left: 22px; font-family: 'Alagard', monospace; font-size: 16px; line-height: 18px; color: #eecc8e; white-space: nowrap; letter-spacing: .02em;
+.bs-h { position: absolute; left: 22px; font-family: 'OW Text', monospace; font-size: 18px; line-height: 20px; color: #eecc8e; white-space: nowrap; letter-spacing: .02em;
   text-shadow: -1px -1px 0 #08090c, 0 -1px 0 #08090c, 1px -1px 0 #08090c, -1px 0 0 #08090c, 1px 0 0 #08090c, -1px 1px 0 #08090c, 0 1px 0 #08090c, 1px 1px 0 #08090c; }
 .bs-h.h-draw { top: 104px; } .bs-h.h-rec { top: 410px; } .bs-h.h-gauge { top: 562px; } .bs-h.h-buf { top: 756px; } .bs-h.h-crew { top: 820px; }
-.bs-status { position: absolute; left: 22px; top: 698px; width: 556px; font-family: 'Alagard', monospace; font-size: 16px; line-height: 18px; color: #c9d8e6; white-space: normal;
+.bs-status { position: absolute; left: 22px; top: 698px; width: 556px; font-family: 'OW Text', monospace; font-size: 18px; line-height: 20px; color: #c9d8e6; white-space: normal;
   text-shadow: -1px -1px 0 #08090c, 0 -1px 0 #08090c, 1px -1px 0 #08090c, -1px 0 0 #08090c, 1px 0 0 #08090c, -1px 1px 0 #08090c, 0 1px 0 #08090c, 1px 1px 0 #08090c; }
 .bs-status b { font-weight: normal; color: #fff4cf; }
 .bs-status span { color: #a8c4db; }
-.bs-sl { position: absolute; left: 8px; top: 0; font-family: 'Alagard', monospace; font-size: 16px; color: #a8c4db; white-space: nowrap; text-shadow: 1px 1px 0 #08090c, -1px 0 0 #08090c, 0 -1px 0 #08090c; }
+.bs-sl { position: absolute; left: 8px; top: 0; font-family: 'OW Text', monospace; font-size: 18px; color: #a8c4db; white-space: nowrap; text-shadow: 1px 1px 0 #08090c, -1px 0 0 #08090c, 0 -1px 0 #08090c; }
 .bs-pool .bs-sl { left: auto; right: 0; }
 .bs-man { display: inline-flex; flex-direction: column; align-items: center; }
 /* the portrait stands clear of its slot's label; the name plate overlaps its feet */
 .bs-man .bs-face { width: 60px; height: 60px; margin: 0 -4px -14px; }
 .bs-pool .bs-man .bs-face { width: 56px; height: 56px; }
 .bs-man .bs-cap, .bs-man .bs-role { position: relative; z-index: 1; }
-.bs-cap, .bs-role, .bs-none { font-family: 'Alagard', monospace; font-size: 16px; line-height: 16px; white-space: nowrap; text-shadow: -1px -1px 0 #08090c, 1px -1px 0 #08090c, -1px 1px 0 #08090c, 1px 1px 0 #08090c; }
+.bs-cap, .bs-role, .bs-none { font-family: 'OW Text', monospace; font-size: 18px; line-height: 18px; white-space: nowrap; text-shadow: -1px -1px 0 #08090c, 1px -1px 0 #08090c, -1px 1px 0 #08090c, 1px 1px 0 #08090c; }
 .bs-cap { color: #f2ead2; } .bs-role { color: #9fe08a; } .bs-none { color: #a8c4db; }
 .bs .bfi .bfi-t { display: block; }
 

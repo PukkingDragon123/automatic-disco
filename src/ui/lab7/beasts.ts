@@ -26,7 +26,7 @@ const CSS = `
 .bz-grid th span { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); }
 .bz-grid td { text-align: center; }
 .bz-grid td.nm { text-align: left; padding-right: 10px; }
-.bz-cb { width: 26px; height: 26px; padding: 0; font: 16px 'Alagard', monospace; color: #1a1408; background: #1a1c18; border: 2px solid #08090c; box-shadow: inset 0 0 0 1px #4a4a3e; cursor: pointer; }
+.bz-cb { width: 26px; height: 26px; padding: 0; font: 18px 'OW Text', monospace; color: #1a1408; background: #1a1c18; border: 2px solid #08090c; box-shadow: inset 0 0 0 1px #4a4a3e; cursor: pointer; }
 .bz-cb.on { background: #9fe08a; box-shadow: inset 0 0 0 1px #d8ffc0, inset 0 -3px 0 #4a8a3a; }
 .bz-cb.on::after { content: 'X'; }
 .bz-cb.p { color: #1a1408; background: #ffc560; box-shadow: inset 0 0 0 1px #ffe7a8, inset 0 -3px 0 #a87a20; }

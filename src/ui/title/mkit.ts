@@ -82,12 +82,12 @@ function keySheet(w: number, h: number, face: Face, lamp: Lamp | null, hazard: b
   return flatShot(key, w, h, KPAD, build, { frames: 5, setFrame });
 }
 
-// ------------------------------------------------------------------ measuring Alagard
+// ------------------------------------------------------------------ measuring the text face (OW Text)
 let mctx: CanvasRenderingContext2D | null = null;
 function textW(t: string, px: number): number {
   mctx ??= document.createElement('canvas').getContext('2d');
   if (!mctx) return t.length * px * 0.62;
-  mctx.font = `${px}px Alagard`; return mctx.measureText(t).width;
+  mctx.font = px >= 27 ? `${Math.round(px * 27 / 32)}px 'OW Sub'` : `${Math.round(px * 18 / 16)}px 'OW Text'`; return mctx.measureText(t).width;
 }
 
 // ------------------------------------------------------------------ mkey

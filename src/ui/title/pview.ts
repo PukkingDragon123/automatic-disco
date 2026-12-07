@@ -20,15 +20,17 @@ export function setUiZoom(z: number) {
 export const DPR = () => Math.max(1, Math.min(4, (devicePixelRatio || 1) * uiZoom));
 /** call fn whenever the title's drawing resolution changes; returns the unsubscribe */
 export function onUiZoom(fn: () => void): () => void { zoomFns.add(fn); return () => zoomFns.delete(fn); }
-/** Alagard is a pixel face on a 16 px grid: it is crisp only at whole multiples of 16 device px. The title's text
- *  sizes, in css px under its zoom, snapped to those: 16 px text takes the nearest multiple (1.5x UI: 32 device px,
- *  21.33 css), 32 px text the one at or under (1.5x: 48 device px, 32 css); `k` is how much bigger the small text
- *  draws than its 16 css px (layouts that hold text widen by it) */
+/** The text faces are pixel fonts, crisp only at whole multiples of their grid on the device: OW Text (Pixeloid Sans,
+ *  9 px) for the small text, OW Sub (Jersey 15, 27 px) for the large. The title's text sizes, in css px under its
+ *  zoom, snapped to those: small text takes the multiple of 9 nearest 18 css px (1.5x UI: 27 device px, 18 css), large
+ *  the multiple of 27 nearest 27 css px (1.5x: 54 device px, 36 css). The ink outline is one font pixel of the small
+ *  face and two of the large, in whole device px. `k` is how much wider the small text runs than the 16 px face the
+ *  layouts were drawn for (layouts that hold text widen by it) */
 export function uiFont(z = uiZoom) {
   const s = Math.max(1, (devicePixelRatio || 1) * Math.max(1, z));
-  const m16 = Math.max(1, Math.round(s)), m32 = Math.max(1, Math.floor(2 * s + 1e-6));
-  const f16 = (16 * m16) / s, f32 = (16 * m32) / s;
-  return { f16, l16: (16 * m16 + 2 * m16) / s, p16: m16 / s, f32, l32: (16 * m32 + m32) / s, p32: m32 / s, k: f16 / 16 };
+  const m16 = Math.max(2, Math.round(2 * s)), m32 = Math.max(1, Math.round(s));
+  const f16 = (9 * m16) / s, f32 = (27 * m32) / s;
+  return { f16, l16: (10 * m16) / s, p16: m16 / s, f32, l32: (33 * m32) / s, p32: (2 * m32) / s, k: f16 / 14 };
 }
 
 export class PlanetView {

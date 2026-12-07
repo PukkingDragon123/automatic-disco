@@ -7,7 +7,7 @@
 //   new Spring(value, { k, d })  .target / .step(dt) / .v              a damped spring
 //   squash(el, k?)  pop(el, k?)  shake(el, amp?, ms?)  wobble(el)       DOM element reactions
 //   screenShake(amp, ms)                                                shake the whole view (#view + #ui)
-//   new Counter(el, { size, pad, sound })  .set(n) / .value             a rolling number in Alagard
+//   new Counter(el, { size, pad, sound })  .set(n) / .value             a rolling number in the kit's text faces
 //   burst(x, y, { n, ramp, speed, life, size, gravity, layer })         a pixel particle burst at a screen point
 //   placeDust(x, y, weight, { ground, layer })                          dust puff + pebbles + thud, scaled by weight
 //   placeDustWorld(pos, camera, weight, o)                              the same at a 3D point
@@ -179,8 +179,9 @@ export class Counter {
 
 let mcv: CanvasRenderingContext2D | null = null;
 const gw = new Map<string, number>();
-/** the advance of one Alagard glyph at a size (px) */
-function glyphW(ch: string, size: number) { const k = ch + size; let w = gw.get(k); if (w === undefined) { mcv ??= document.createElement('canvas').getContext('2d'); mcv!.font = `${size}px Alagard`; w = Math.round(mcv!.measureText(ch).width); if (document.fonts?.check?.(`${size}px Alagard`)) gw.set(k, w); } return w; }
+/** the advance of one glyph of a k7-t<size> class (16: OW Text 18 px, 32: OW Sub 27, 48: OW Head 41; kit/style.ts) */
+const K7_FONT: Record<number, string> = { 16: "18px 'OW Text'", 32: "27px 'OW Sub'", 48: "41px 'OW Head'" };
+function glyphW(ch: string, size: number) { const k = ch + size; let w = gw.get(k); if (w === undefined) { const f = K7_FONT[size] ?? `${size}px 'OW Text'`; mcv ??= document.createElement('canvas').getContext('2d'); mcv!.font = f; w = Math.round(mcv!.measureText(ch).width); if (document.fonts?.check?.(f)) gw.set(k, w); } return w; }
 
 // ------------------------------------------------------------------ the pixel particle layers
 interface Part { x: number; y: number; vx: number; vy: number; g: number; life: number; age: number; size: number; ramp: Ramp; kind: 'dust' | 'chip' | 'spark' | 'ring'; floor: number; drag: number; grow: number; bounced?: boolean }
@@ -309,7 +310,7 @@ export function bounce3(obj: THREE.Object3D, weight = 0.5, o: { camera?: THREE.C
   }, ease.linear).then(() => { obj.position.y = y0; obj.scale.copy(s0); });
 }
 
-/** a number or short word rising and fading at a screen point (Alagard, outlined) */
+/** a number or short word rising and fading at a screen point (the kit's text faces, outlined) */
 export function floatUp(x: number, y: number, text: string, o: { color?: string; size?: 16 | 32 } = {}) {
   const e = document.createElement('div');
   e.className = `k7-float k7-t${o.size ?? 32}`;

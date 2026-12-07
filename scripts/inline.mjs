@@ -73,7 +73,7 @@ const gz = zlib.gzipSync(raw, { level: 9 });
 // ---- the bootstrap: unpack, make blob URLs, install the resolver, run the module
 const boot = `(async()=>{
 const B64="${gz.toString('base64')}";
-const bar=document.createElement('div');bar.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font:16px Alagard,monospace;color:#d8ccb0;letter-spacing:2px;z-index:1;text-shadow:0 2px 0 #000';bar.textContent='LOADING';document.body.append(bar);
+const bar=document.createElement('div');bar.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);font:18px \"OW Text\",monospace;color:#d8ccb0;letter-spacing:2px;z-index:1;text-shadow:0 2px 0 #000';bar.textContent='LOADING';document.body.append(bar);
 try{
 const bin=typeof Uint8Array.fromBase64==='function'?Uint8Array.fromBase64(B64):(()=>{const s=atob(B64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u;})();
 const ab=await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();

@@ -393,7 +393,7 @@ function injectMapCSS() {
 .m8-rail { display: flex; flex-direction: column; gap: 6px; }
 .m8-rail .kkey-ic { width: 24px; height: 24px; }
 .m8-rail .kkey .kkey-t.k7-t16 { font-size: 16px; }
-.m8-badge { position: absolute; right: -6px; top: -6px; z-index: 3; display: none; min-width: 16px; height: 16px; padding: 0 3px; font: 16px/16px 'Alagard', monospace; font-style: normal; color: #fff4d8; text-align: center; background: #c8301e; box-shadow: 0 0 0 1px #08090c, 1px 2px 0 #08090c; }
+.m8-badge { position: absolute; right: -6px; top: -6px; z-index: 3; display: none; min-width: 16px; height: 16px; padding: 0 3px; font: 11px/16px 'OW Num', monospace; font-style: normal; color: #fff4d8; text-align: center; background: #c8301e; box-shadow: 0 0 0 1px #08090c, 1px 2px 0 #08090c; }
 .m8-badge.on { display: block; animation: k7-pulse 1.1s ease-in-out infinite; }
 .m8-cap { margin-top: 8px; text-align: left; }
 .h7-map { position: fixed; inset: 0; z-index: 9300; display: none; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 50%, rgba(6,7,9,.6), rgba(6,7,9,.92)); }

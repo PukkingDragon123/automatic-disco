@@ -153,7 +153,7 @@ export function codexPanel(ctx: PanelCtx): TitlePanel {
     body.textContent = '';
     const sc = div('tt-scroll', body); sc.style.flex = '1';
     sc.append(section(`ODDWORLD ${VERSION}`, desktop ? 'DESKTOP BUILD' : 'BROWSER BUILD'));
-    sc.append(kv('Font', 'Alagard by Hewett Tsoi').el, kv('Code', 'three.js, Vite, Electron (MIT)').el, kv('Noise', 'webgl-noise: Ashima Arts, Stefan Gustavson (MIT)').el);
+    sc.append(kv('Fonts', 'Jersey 15 / 25 (Sarah Cadigan-Fried), Pixeloid Sans (GGBotNet), Departure Mono (Helena Zhang); SIL OFL').el, kv('Code', 'three.js, Vite, Electron (MIT)').el, kv('Noise', 'webgl-noise: Ashima Arts, Stefan Gustavson (MIT)').el);
     const clean = (s: string) => s.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/[`*_]/g, '').replace(/<([^>]+)>/g, '$1').trim();
     let rows: HTMLElement | null = null;
     for (const raw of String(CREDITS).split('\n')) {

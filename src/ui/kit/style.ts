@@ -1,4 +1,5 @@
-// UI KIT · CSS. Alagard text at its crisp sizes (16 / 32 / 48 px) with an 8-way ink outline and a stepped extrusion,
+// UI KIT · CSS. Pixel text at its crisp sizes with an 8-way ink outline (one font pixel) and a stepped extrusion: k7-t16 is
+// OW Text (Pixeloid Sans) at 18 px, k7-t32 OW Sub (Jersey 15) at 27, k7-t48 OW Head (Jersey 25) at 41 (V9.md section 4);
 // the floating icon, the rolling counter, the floating numbers, badges. Injected once by installKitStyle().
 let done = false;
 const ink = (px: number, c = 'var(--k7-ink)') => {
@@ -20,14 +21,14 @@ export function installKitStyle() {
   st.id = 'k7-kit-style';
   st.textContent = `
 :root { --k7-ink: #08090c; --k7-cream: #f2ead2; --k7-warm: #ffe7a8; --k7-dim: #b9ad8f; --k7-red: #e36a4c; --k7-amber: #ffc560; --k7-green: #9fe08a; --k7-blue: #a8c4db; }
-.k7-t16, .k7-t32, .k7-t48 { font-family: 'Alagard', monospace; font-weight: normal; color: var(--k7-cream); white-space: nowrap; -webkit-font-smoothing: none; font-smooth: never; text-rendering: optimizeSpeed; letter-spacing: 0; }
-.k7-t16 { font-size: 16px; line-height: 18px; text-shadow: ${ink(1)}, ${extrude(1, 1, 'var(--k7-ink)')}; }
-.k7-t32 { font-size: 32px; line-height: 34px; text-shadow: ${ink(2)}, ${extrude(2, 1, 'var(--k7-ink)')}; }
-.k7-t48 { font-size: 48px; line-height: 50px; text-shadow: ${ink(3)}, ${extrude(3, 1, 'var(--k7-ink)')}; }
+.k7-t16, .k7-t32, .k7-t48 { font-family: 'OW Text', monospace; font-weight: normal; color: var(--k7-cream); white-space: nowrap; -webkit-font-smoothing: none; font-smooth: never; text-rendering: optimizeSpeed; letter-spacing: 0; }
+.k7-t16 { font-size: 18px; line-height: 18px; text-shadow: ${ink(2)}, ${extrude(2, 1, 'var(--k7-ink)')}; }
+.k7-t32 { font-family: 'OW Sub', monospace; font-size: 27px; line-height: 33px; text-shadow: ${ink(2)}, ${extrude(2, 1, 'var(--k7-ink)')}; }
+.k7-t48 { font-family: 'OW Head', monospace; font-size: 41px; line-height: 49px; text-shadow: ${ink(3)}, ${extrude(3, 1, 'var(--k7-ink)')}; }
 /* the floating name: a stepped brown extrusion under the ink, tipped back a little (the world text's letters) */
 .k7-name { display: block; transform: perspective(240px) rotateX(14deg); transform-origin: 50% 0; transition: transform .22s cubic-bezier(.2,.9,.3,1.4), color .15s; }
 .k7-name.k7-t32 { text-shadow: ${ink(2)}, 2px 4px 0 #3a2a14, 4px 6px 0 var(--k7-ink), 0 10px 10px rgba(0,0,0,.55); }
-.k7-name.k7-t16 { text-shadow: ${ink(1)}, 1px 2px 0 #3a2a14, 2px 3px 0 var(--k7-ink), 0 6px 6px rgba(0,0,0,.5); }
+.k7-name.k7-t16 { text-shadow: ${ink(2)}, 2px 4px 0 #3a2a14, 2px 5px 0 var(--k7-ink), 0 6px 6px rgba(0,0,0,.5); }
 
 /* the floating icon: the 3D model over its shadow, its name floating under it; no box, tile or key */
 .k7-fi { position: relative; display: inline-flex; flex-direction: column; align-items: center; gap: 0; margin: 0; padding: 0; border: 0; background: none; outline: none;
@@ -70,8 +71,8 @@ export function installKitStyle() {
 .k7-count .k7-strip { display: flex; flex-direction: column; will-change: transform; }
 .k7-count .k7-strip i { display: block; font-style: normal; color: inherit; }
 .k7-t16.k7-count .k7-strip i { height: 20px; line-height: 18px; }
-.k7-t32.k7-count .k7-strip i { height: 38px; line-height: 34px; }
-.k7-t48.k7-count .k7-strip i { height: 54px; line-height: 50px; }
+.k7-t32.k7-count .k7-strip i { height: 38px; line-height: 35px; }
+.k7-t48.k7-count .k7-strip i { height: 54px; line-height: 51px; }
 
 .k7-float { position: fixed; z-index: 9100; pointer-events: none; transform: translate(-50%, 0); }
 .k7-tip { position: fixed; z-index: 9200; pointer-events: none; transform: translate(-50%, -100%); opacity: 0; transition: opacity .12s; }
