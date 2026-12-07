@@ -223,11 +223,11 @@ export class Dock {
   }
   /** the game's own screens for the slots nobody registered yet */
   private hook(id: DockId, ctx: DockCtx): boolean {
-    const g = this.g as unknown as { colony?: { shipLink(): void } | null; opts?: { hooks?: Record<string, ((g: Game) => void) | undefined> } } | null;
+    const g = this.g as unknown as { colony?: { shipLink?(): void } | null; opts?: { hooks?: Record<string, ((g: Game) => void) | undefined> } } | null;
     if (!g) return false;
     const h = g.opts?.hooks ?? {};
     const run = (f: () => void) => { void transition(ctx.kind === 'none' ? 'iris' : ctx.kind, f, { x: ctx.x, y: ctx.y }); return true; };
-    if (id === 'ship' && g.colony) return run(() => g.colony!.shipLink());
+    if (id === 'ship' && g.colony?.shipLink) return run(() => g.colony!.shipLink!());
     if (id === 'lab' && h.openLab) return run(() => h.openLab!(this.g!));
     if (id === 'research' && h.openSkills) return run(() => h.openSkills!(this.g!));
     return false;

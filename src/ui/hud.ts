@@ -131,10 +131,10 @@ export class Hud {
     const tx = el('div', 'cx-idtx', id);
     el('div', 't1 cx-sten', tx, 'UNAA · CP-07');
     const t2 = el('div', 't2', tx, esc(this.c.regionName.toUpperCase())); void t2;
-    const link = el('button', 'cx-btn blue cx-link', id); link.appendChild(iconImg('v-link', 30)); el('span', '', link, 'SHIP AI LINK');
-    link.onclick = (e) => { e.stopPropagation(); sfx('click'); this.colony?.shipLink(); };
+    const link = el('button', 'cx-btn blue cx-link', id); link.appendChild(iconImg('t-weld', 30)); el('span', '', link, 'FABRICATOR');
+    link.onclick = (e) => { e.stopPropagation(); sfx('click'); this.colony?.fabPanel.toggle(); };
     if (HW3D) this.hw.bindId(tx, 'UNAA · CP-07', this.c.regionName.toUpperCase(), link);
-    this.hoverTip(link, () => '<b>SHIP AI LINK</b><br>Talk to the ship\'s AI and return to the research ship. The settlement waits, paused, until you come back.');
+    this.hoverTip(link, () => '<b>POD FABRICATOR</b> (C)<br>Make by hand in the pod: ingots, plate, wire, planks, the Neural Tab. Three times a machine\'s time.');
     rc.style.cursor = 'pointer'; rc.onclick = () => { const c = this.colony; if (c) { c.select({ kind: 'pod' }); this.g?.cam.lookAt(c.pod.x, c.pod.z); } };
     const vit = el('div', 'cx-vitals', top);
     for (const v of VITALS) {
@@ -455,7 +455,8 @@ export class Hud {
     const A = this.selActs; A.innerHTML = '';
     const say = (why: string) => { if (why) this.flash(why, true); };
     if (s.kind === 'pod') {
-      this.btn(A, 'SHIP AI LINK', () => c.shipLink(), 'Return to the ship through the AI link (the settlement pauses).', 'blue');
+      this.btn(A, 'FABRICATOR', () => c.fabPanel.toggle(), 'Make by hand in the pod (C): three times a machine\'s time.', 'blue');
+      this.btn(A, 'SALVAGE WRECK', () => say(c.salvageAll()), 'Strip every piece of the wreck: the claw takes what it reaches, the carrier drone the rest.');
       this.btn(A, 'CENTRE VIEW', () => this.g?.cam.lookAt(c.pod.x, c.pod.z));
     } else if (s.kind === 'arm') {
       const a = s.ref;

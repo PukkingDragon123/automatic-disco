@@ -1,22 +1,30 @@
-// THE COLONY: the landed pod as the player. It owns the pod and what is bolted to it (arms on the hardpoints, drones
-// on the pad, structures around it), the two teammates, the vitals and their failure, the tool wheel's slots, the
-// alerts, time control and the control modes:
+// THE COLONY: the landed pod as the player (V9: Unit 07 is the pod's AI; it acts through its arms and drones). It owns
+// the pod and what is bolted to it (arms on the hardpoints, drones on the pad, structures around it), the salvage of
+// the wreck and the hand-mining (salvage.ts), the pod fabricator's hand recipes (fabricator.ts), the vitals and their
+// failure, the tool wheel's slots, the alerts, time control and the control modes:
 //   rts     the free RTS camera over the colony; click to select, right-click to order
 //   arm     an arm under direct control: its tip follows the pointer inside its reach, the left button works its tool
 //   drone   a drone steered directly: WASD relative to the camera, the pointer aims, the left button works its tool
 //   cannon  the gunner's seat (colony/cannon.ts): the barrel view, the pointer aims, the left button fires
 //   place   a structure or attachment being placed
 // Orders and control work while the game is paused. game.colony is this object; the API is listed in V6.md.
+// V9 (nothing from nothing): the pod lands with an empty hold and no crew. Its stock is what the claw strips off the
+// wreck (12 iron plate, 8 copper wire, 1 burner engine), breaks off seams and rocks, and the fabricator makes of it.
 import * as THREE from 'three';
 import type { Game } from '../game/game';
-import { buildPod, POD_R, type PodModel } from './podModel';
+import { buildPod, POD_R, HP_ANG, type PodModel } from './podModel';
 import { Arm, ARM_DEF, type ArmKind } from './arms';
 import { Drone, type DroneKind } from './drones';
 import { Structure, FIELD_R, type StructKind } from './structures';
-import { Teammate, DEFAULT_CREW, loadCrewApi, crewModule, type Job } from './teammates';
+import type { Teammate, Job } from './teammates';
 import { Vitals, type VitalId, type Level } from './vitals';
 import { ToolSlots, TOOLS, type ToolId } from './tools';
-import { CATALOG, STARTING_CARGO, type CatId } from './catalog';
+import { CATALOG, type CatId } from './catalog';
+import { Salvage } from './salvage';
+import { Fabricator } from './fabricator';
+import { FabPanel } from './fabPanel';
+import { crashDebris, wreckIn, type Skid } from '../models/debris';
+import { crashSkidOf } from '../game/podCore';
 import { CannonView } from './cannon';
 import { FailScreen, type FailReason } from './failScreen';
 import { GOLEM_REF, type Creature } from '../game/creature';
@@ -103,6 +111,11 @@ export class Colony {
   readonly slots: ToolSlots;
   readonly stock: Stock;
   readonly cannon: CannonView;
+  /** the wreck's salvage and the claw's hand-mining (salvage.ts) */
+  readonly salvage: Salvage;
+  /** the pod fabricator: the hand recipes at 3x machine time (fabricator.ts) and its panel */
+  readonly fab: Fabricator;
+  readonly fabPanel: FabPanel;
   sel: Sel | null = null;
   ctl: Ctl = { k: 'rts' };
   readonly alerts: Alert[] = [];
@@ -113,8 +126,8 @@ export class Colony {
   ready = false;
   /** the colony keeps time: sols since landing */
   sol = 1; private solT = 0;
-  /** the ship link is open (the hub is up; the colony waits, paused) */
-  linkOpen = false;
+  /** V9: there is no ship to link to; always false (kept for the HUD's pause bar) */
+  readonly linkOpen = false;
   private alertSeq = 0;
   private thrown: Thrown[] = []; private lifted: Lifted[] = [];
   private fitting: { id: CatId; t: number; total: number; ref: Arm | Drone | null }[] = [];
@@ -134,22 +147,25 @@ export class Colony {
     const core = g.veyr.core!, L = { x: core.x, z: core.z };
     // the core building keeps its role (hit shape, vision, HQ) but the drop pod model is replaced by the colony pod
     const old = core.mesh.userData.podGroup as THREE.Object3D | undefined; if (old) old.visible = false;
-    this.pod = new PodBase(this, L.x, L.z, o.yaw ?? Math.PI / 4);
+    // the pod turns its first hardpoint toward the wreck strewn back along its skid (the claw reaches the near pieces)
+    const rs = o.restore as { yaw?: number; wreck?: { skid?: Skid } } | undefined, sk = crashSkidOf(g) ?? rs?.wreck?.skid ?? null;
+    const yaw = o.yaw ?? (typeof rs?.yaw === 'number' ? rs.yaw : sk ? Math.atan2(-sk.dirX, -sk.dirZ) - HP_ANG[0] : Math.PI / 4);
+    this.pod = new PodBase(this, L.x, L.z, yaw);
     this.vitals = new Vitals(this);
     this.slots = new ToolSlots(this);
     this.stock = new Stock(g);
     this.cannon = new CannonView(this);
     this.fail$ = new FailScreen(this);
+    this.salvage = new Salvage(this);
+    this.fab = new Fabricator(this);
+    this.fabPanel = new FabPanel(this);
     this.podTarget = new PodTarget(this);
     GOLEM_REF.g = this.podTarget as never;
-    // the starting arm: a manipulator on hardpoint 01
+    // what came down with the pod: the manipulator on hardpoint 01 (its claw) and the carrier drone in its cradle on
+    // the pad (its winch fetches what the claw cannot reach). No crew, an empty hold (V9 2.1, 2.6).
     this.addArm('manipulator', 0);
-    // the crew step out of the hatch
-    const d = this.pod.door;
-    DEFAULT_CREW.forEach((spec, i) => this.teammates.push(new Teammate(this, spec, d.x + (i ? 0.9 : -0.9), d.z + 0.4)));
-    if (o.restore) this.restore(o.restore); else for (const [id, n] of Object.entries(STARTING_CARGO)) this.stock.put(id, n);
-    // a death the crew agent / story stages (crew.kill(id)) lands on the colony's teammate too
-    loadCrewApi().then(() => crewModule()?.on?.('death', (d) => { const x = d as { id?: string; cause?: string }; const t = x?.id ? this.teammate(x.id) : null; if (t && t.alive) t.kill(x.cause ?? 'killed'); }));
+    if (o.restore) this.restore(o.restore);
+    else this.addDrone('carrier');
     // keep held keys for drone steering (the Input class tracks them too, but colony keys must not leak into the camera)
     addEventListener('keyup', this.onKeyUp);
     (window as unknown as { __colony?: Colony }).__colony = this;
@@ -287,14 +303,14 @@ export class Colony {
   setCtl(c: Ctl) {
     const prev = this.ctl;
     if (prev.k === 'arm') { prev.arm.controlled = false; prev.arm.working = false; prev.arm.target = null; }
-    if (prev.k === 'drone') { prev.drone.steering = false; prev.drone.working = false; prev.drone.order = prev.drone.docked ? null : { k: 'move', x: prev.drone.x, z: prev.drone.z }; this.g.cam.followFn(null); }
+    if (prev.k === 'drone') { const d = prev.drone; d.steering = false; d.working = false; if (d.winch) { d.winch.by = null; d.winch = null; } d.order = d.cargo ? { k: 'return' } : d.docked ? null : { k: 'move', x: d.x, z: d.z }; this.g.cam.followFn(null); }
     if (prev.k === 'cannon') { this.cannon.exit(); prev.arm.controlled = false; prev.arm.target = null; }
     if (prev.k === 'place' && this.ghost) { this.ghost.removeFromParent(); this.ghost = null; this.ghostId = null; }
     this.ctl = c;
     this.slots.active = 'slot' in c ? c.slot : -1;
-    if (c.k === 'arm') { c.arm.controlled = true; this.sel = { kind: 'arm', ref: c.arm }; }
-    if (c.k === 'drone') { c.drone.steering = true; c.drone.order = null; this.sel = { kind: 'drone', ref: c.drone }; this.g.cam.followFn(() => _v2.set(c.drone.x, 0, c.drone.z)); this.g.cam.distGoal = Math.min(this.g.cam.distGoal, 16); }
-    if (c.k === 'cannon') { c.arm.controlled = true; this.sel = { kind: 'arm', ref: c.arm }; this.cannon.enter(c.arm); }
+    if (c.k === 'arm') { this.salvage.cancel(c.arm); c.arm.controlled = true; this.sel = { kind: 'arm', ref: c.arm }; }
+    if (c.k === 'drone') { if (c.drone.order?.k === 'salvage') this.salvage.cancel(c.drone); c.drone.steering = true; c.drone.order = null; this.sel = { kind: 'drone', ref: c.drone }; this.g.cam.followFn(() => _v2.set(c.drone.x, 0, c.drone.z)); this.g.cam.distGoal = Math.min(this.g.cam.distGoal, 16); }
+    if (c.k === 'cannon') { this.salvage.cancel(c.arm); c.arm.controlled = true; this.sel = { kind: 'arm', ref: c.arm }; this.cannon.enter(c.arm); }
     document.body.classList.toggle('c-target', c.k === 'arm' || c.k === 'drone' || c.k === 'place');
     this.g.emit('colony-control', { k: c.k });
   }
@@ -333,7 +349,7 @@ export class Colony {
     }
     return 'Unknown unit';
   }
-  defaultTool(a: Arm): ToolId { return a.kind === 'manipulator' ? 'scanner' : a.kind === 'grabber' ? 'grab' : a.kind === 'drill' ? 'drill' : a.kind === 'welder' ? 'weld' : a.kind === 'gravity' ? 'lift' : 'cannon'; }
+  defaultTool(a: Arm): ToolId { return a.kind === 'manipulator' ? 'claw' : a.kind === 'grabber' ? 'grab' : a.kind === 'drill' ? 'drill' : a.kind === 'welder' ? 'weld' : a.kind === 'gravity' ? 'lift' : 'cannon'; }
   /** the wheel: use slot i (take control of its unit with its tool) */
   useSlot(i: number): string {
     const s = this.slots.slots[i];
@@ -393,10 +409,30 @@ export class Colony {
     this.g.emit('colony-select', s);
   }
   private selFlag(s: Sel | null) { if (!s) return null; return s.kind === 'pod' ? this.pod.flag : s.kind === 'drone' || s.kind === 'crew' || s.kind === 'struct' ? s.ref.flag : null; }
-  /** right-click: order the selected drone or teammate */
+  /** right-click: a wreck piece is stripped (the selected carrier, else an arm that reaches it, else the carrier); with
+   *  the pod or nothing selected, a seam, rock or tree in an arm's reach is worked by its claw; else the selected
+   *  drone or teammate is ordered */
   private order(mx: number, my: number, queue: boolean) {
-    const s = this.sel; if (!s) return false;
+    const s = this.sel;
+    const piece = this.pieceAt(mx, my);
+    if (piece) {
+      const by = s?.kind === 'drone' && s.ref.kind === 'carrier' ? s.ref : null;
+      const why = this.salvage.order(piece, by);
+      if (why) { this.alert(why, 'warn', undefined, 'salvage-why'); sfx('deny'); }
+      else { this.ping(new THREE.Vector3(piece.x, piece.y, piece.z), 0xf0c050); sfx('click', 1.3, 0.5); }
+      return true;
+    }
     const gp = this.g.groundAt(mx, my); if (!gp) return false;
+    if (!s || s.kind === 'pod') {
+      const src = this.salvage.sourceAt(gp.x, gp.z);
+      const arms = this.arms.filter((a) => a.kind === 'manipulator' && a.hp > 0 && !a.controlled && this.fitOf(a) >= 1 && a.inReach(gp.x, gp.z));
+      if (!arms.length) return false;
+      if (typeof src === 'string') { if (src.startsWith('TOO HARD') || src.startsWith('NOTHING LOOSE')) { this.alert(src, 'warn', undefined, 'claw-why'); sfx('deny'); return true; } return false; }
+      const arm = arms.find((a) => !a.job) ?? arms[0];
+      const why = this.salvage.mineAt(arm, gp.x, gp.z);
+      if (why) { this.alert(why, 'warn', undefined, 'claw-why'); sfx('deny'); } else { this.ping(gp, 0xf0c050); sfx('click', 1.2, 0.5); }
+      return true;
+    }
     if (s.kind === 'drone') {
       const d = s.ref; if (this.fitOf(d) < 1) return true;
       if (this.signalAt(gp.x, gp.z) <= 0.05) { this.alert('Out of signal range', 'warn', undefined, 'sig'); sfx('deny'); return true; }
@@ -418,6 +454,15 @@ export class Colony {
     }
     return false;
   }
+  /** the wreck piece under the pointer */
+  pieceAt(mx: number, my: number) { const w = this.salvage.wreck; return w ? w.pick(new THREE.Vector2((mx / innerWidth) * 2 - 1, -(my / innerHeight) * 2 + 1), this.g.cam.cam) : null; }
+  /** SALVAGE WRECK: queue every piece left (the arms take what they reach, the carrier the rest). '' or why not */
+  salvageAll(): string {
+    const w = this.salvage.wreck; if (!w || !w.left().length) return 'Nothing left on the wreck';
+    const n = this.salvage.all();
+    this.alert(`SALVAGE: ${n} PIECES QUEUED`, 'info', undefined, 'salvage-all'); sfx('click', 1.2, 0.5);
+    return '';
+  }
   private ping(p: THREE.Vector3, col: number) { this.g.fx.burst(p.x, p.y + 0.1, p.z, 8, col, { glow: true, up: 0.8, speed: 1.2, size: 2, life: 0.5 }); }
   /** keys: true when used */
   key(e: KeyboardEvent): boolean {
@@ -426,6 +471,8 @@ export class Colony {
     if (!this.ready) { return false; }
     if (k === ' ') { this.g.paused = !this.g.paused; sfx('click', this.g.paused ? 0.7 : 1.2, 0.6); this.g.emit('time', { paused: this.g.paused, speed: this.g.speed }); return true; }
     if ((k === '1' || k === '2' || k === '3') && !e.ctrlKey && !e.altKey) { this.setSpeed(Number(k)); return true; }
+    if (k === 'Escape' && this.fabPanel.open) { this.fabPanel.close(); return true; }
+    if (k === 'c' && this.ctl.k === 'rts' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) { this.fabPanel.toggle(); return true; }
     if (k === 'Escape') { if (this.ctl.k !== 'rts') { this.release(); return true; } if (this.sel) { this.select(null); return true; } return false; }
     if (k === 'h' || k === 'Home') { this.g.cam.lookAt(this.pod.x, this.pod.z); return true; }
     if (this.ctl.k === 'drone') { this.keysDown.add(k); if ('wasdrf'.includes(k) || k === 'Shift') return true; }
@@ -592,8 +639,18 @@ export class Colony {
   }
   private hookOrDrop(d: Drone) {
     const g = this.g;
+    if (d.cargo) { this.salvage.drop(d); return; }
     if (d.carrying) { const c = d.carrying; d.carrying = null; c.air = 0; c.mind = 'idle'; sfx('hit', 1, 0.5); return; }
-    const p = d.tip(_v); let best: Creature | null = null, bd = 2.4;
+    // a wreck piece under the hook: the winch goes down and cuts it free while the drone holds over it
+    const p = d.tip(_v), piece = this.salvage.wreck?.at(p.x, p.z, 0.7);
+    if (piece) {
+      if (piece.by && piece.by !== d) { floatText(g, p.x, p.y, p.z, 'ANOTHER UNIT IS ON IT', 'warn' as never, { life: 1.2 }); return; }
+      if (d.winch === piece) { piece.by = null; d.winch = null; d.working = false; return; }
+      d.winch = piece; piece.by = d; sfx('hit', 1.6, 0.4);
+      floatText(g, piece.x, piece.y + 1, piece.z, `WINCH DOWN: ${piece.name.toUpperCase()} · HOLD STEADY`, 'info' as never, { life: 1.6 });
+      return;
+    }
+    let best: Creature | null = null, bd = 2.4;
     g.world.near(p.x, p.z, bd, (c) => { const dd = Math.hypot(c.x - p.x, c.z - p.z); if (dd < bd && c.mass < 45) { bd = dd; best = c; } });
     if (!best) { floatText(g, p.x, p.y, p.z, 'NOTHING TO HOOK', 'warn' as never, { life: 1.2 }); return; }
     d.carrying = best; sfx('hit', 1.4, 0.5);
@@ -627,6 +684,7 @@ export class Colony {
   private armWork(a: Arm, t: ToolId, dt: number) {
     const g = this.g, p = a.tip(_v), pw = this.vitals.powerOk;
     if (!pw) { a.working = false; return; }
+    if (t === 'claw') { this.salvage.claw(a, dt, true); return; }
     const lvl = ToolSlots.mult(a.level);
     if (t === 'drill') {
       const R = g.region, gy = g.world.surfaceY(p.x, p.z);
@@ -716,7 +774,7 @@ export class Colony {
     if (this.sel?.kind === 'struct' && this.sel.ref === s) this.select(null);
   }
 
-  // ------------------------------------------------------------------ failure, the ship link, saves
+  // ------------------------------------------------------------------ failure, saves
   /** the colony is lost: collapse (power, oxygen, food, workers), the pod destroyed, or the mission recalled */
   fail(reason: FailReason, detail?: string) {
     if (this.failed) return;
@@ -726,42 +784,20 @@ export class Colony {
     this.g.emit('colony-fail', { reason, detail });
     this.fail$.show(reason, detail);
   }
-  /** open the ship hub through the AI link (the colony pauses while you are up there) */
-  shipLink() {
-    if (this.failed || this.linkOpen) return;
-    this.release();
-    this.save();
-    const wasPaused = this.g.paused; this.g.paused = true; this.linkOpen = true;
-    sfx('open', 0.8, 0.7);
-    this.linkBack = () => { this.linkOpen = false; this.linkBack = null; this.g.paused = wasPaused; this.g.emit('ship-link', { open: false }); };
-    this.g.emit('ship-link', { open: true });
-    const hooks = this.g.opts.hooks as { openShip?: (g: Game, back: () => void) => void } | undefined;
-    if (hooks?.openShip) { hooks.openShip(this.g, () => this.linkBack?.()); return; }
-    // the ship agent's hub (src/ship/hub/index.ts: openShipHub(fromPlanet)); it is pushed over this screen and pops
-    // back to it (game.resume calls resumed())
-    const w = window as unknown as { openShipHub?: (fromPlanet: boolean) => void };
-    if (typeof w.openShipHub === 'function') { w.openShipHub(true); return; }
-    const mods = Object.values(SHIP_MODS);
-    if (!mods.length) { this.alert('SHIP AI LINK: the ship does not answer (no hub on this build)', 'warn'); this.linkBack?.(); return; }
-    mods[0]().then((m) => {
-      const f = (m as { openShipHub?: (fromPlanet: boolean) => void }).openShipHub;
-      if (typeof f === 'function') f(true);
-      else { this.alert('SHIP AI LINK: the ship does not answer', 'warn'); this.linkBack?.(); }
-    }).catch((e) => { console.error('ship link', e); this.alert('SHIP AI LINK: the ship does not answer', 'warn'); this.linkBack?.(); });
-  }
-  private linkBack: (() => void) | null = null;
-  /** the game screen is back on top (the ship hub popped): close the link */
-  resumed() { if (this.linkOpen) this.linkBack?.(); }
+  /** the game screen is back on top (a screen pushed over it popped) */
+  resumed() { /* V9: nothing to close (there is no ship link) */ }
   get saveKey() { return `oddworld.colony.${this.g.opts.seed}`; }
   snapshot() {
     const f = this.g.factory as unknown as { inventory?: Record<string, number> };
     return {
-      v: 1, t: this.g.world.time, sol: this.sol, day: this.g.world.day, vitals: this.vitals.toJSON(), podHp: this.pod.hp, braced: this.pod.braced, boom: !!this.boom, yaw: this.pod.yaw,
+      v: 2, t: this.g.world.time, sol: this.sol, day: this.g.world.day, vitals: this.vitals.toJSON(), podHp: this.pod.hp, braced: this.pod.braced, boom: !!this.boom, yaw: this.pod.yaw,
       arms: this.arms.map((a) => ({ kind: a.kind, hp: a.hp, i: a.hpt.i })),
       drones: this.drones.map((d) => ({ kind: d.kind, hp: d.hp, battery: d.battery })),
       structures: this.structures.map((s) => ({ kind: s.kind, x: s.x, z: s.z, hp: s.hp, progress: s.progress, mode: s.mode })),
-      crew: this.teammates.map((t) => ({ id: t.id, hp: t.hp, alive: t.alive, x: t.x, z: t.z, suit: t.suit, hunger: t.hunger, fatigue: t.fatigue, morale: t.morale })),
       slots: this.slots.toJSON(), losses: this.losses,
+      // the wreck: where it lies and what is already stripped (a resumed region rebuilds it without those pieces)
+      wreck: (() => { const w = this.salvage.wreck; return w ? { skid: w.skid, taken: w.takenIds() } : null; })(),
+      fab: this.fab.toJSON(),
       inv: f.inventory ? Object.fromEntries(Object.entries(f.inventory).filter(([, n]) => n > 0)) : {},
     };
   }
@@ -769,7 +805,7 @@ export class Colony {
   savedAt: { sol: number; t: number } | null = null;
   loadSave(): ReturnType<Colony['snapshot']> | null { try { const s = localStorage.getItem(this.saveKey); return s ? JSON.parse(s) : null; } catch { return null; } }
   private restore(d: unknown) {
-    const s = d as ReturnType<Colony['snapshot']>; if (!s || s.v !== 1) return;
+    const s = d as Partial<ReturnType<Colony['snapshot']>> & { v?: number; crew?: unknown } as ReturnType<Colony['snapshot']>; if (!s || (s.v !== 1 && s.v !== 2)) return;
     this.vitals.load(s.vitals); this.pod.hp = s.podHp; this.sol = s.sol ?? 1; this.losses = s.losses ?? 0;
     if (s.braced) { this.pod.braced = true; this.pod.maxHp = 2400 * 1.6; this.addBrace(); }
     if (s.boom) this.addBoom();
@@ -777,8 +813,14 @@ export class Colony {
     for (const a of s.arms) { const arm = this.addArm(a.kind, a.i); if (arm) arm.hp = a.hp; }
     for (const d0 of s.drones) { const d = this.addDrone(d0.kind); d.hp = d0.hp; d.battery = d0.battery; }
     for (const st of s.structures) { const x = this.addStructure(st.kind, st.x, st.z, st.progress >= 1); x.hp = st.hp; x.progress = st.progress; x.mode = st.mode; }
-    for (const c of s.crew) { const t = this.teammate(c.id); if (!t) continue; Object.assign(t, { hp: c.hp, x: c.x, z: c.z, suit: c.suit, hunger: c.hunger, fatigue: c.fatigue, morale: c.morale }); if (!c.alive) { t.alive = false; t.state = 'dead'; t.root.visible = false; } }
     this.slots.load(s.slots);
+    // the wreck (a resumed region skips the crash site: lay the debris again without the stripped pieces)
+    if (s.wreck?.skid) {
+      const w = wreckIn(this.g.world.scene), taken = new Set(s.wreck.taken ?? []);
+      if (w) { for (const p of w.pieces) if (taken.has(p.id)) w.remove(p); }
+      else { const R = this.g.region, k = s.wreck.skid, gy = (x: number, z: number) => R.groundSmooth(clamp(x, 0.5, R.N - 0.5), clamp(z, 0.5, R.N - 0.5)); try { crashDebris(this.g.world.scene, k.x, k.z, k.dirX, k.dirZ, gy, k.seed, { taken: [...taken] }); } catch (e) { console.warn('wreck restore', e); } }
+    }
+    if (s.fab) this.fab.load(s.fab);
     const f = this.g.factory as unknown as { inventory?: Record<string, number> };
     if (f.inventory) { for (const k of Object.keys(f.inventory)) f.inventory[k] = 0; for (const [k, n] of Object.entries(s.inv ?? {})) if (ITEMS[k]) f.inventory[k] = n; }
     if (typeof s.day === 'number') this.g.world.day = s.day;
@@ -796,7 +838,7 @@ export class Colony {
       { p: this.pod.toWorld(P(0, 2.4, 2.7)), text: `HULL ${pct(p.hp / p.maxHp)}`, warn: p.hp < p.maxHp * 0.45 },
       { p: this.pod.toWorld(P(2.0, 3.15, 1.9)), text: `ARMS ${this.arms.length}/6` },
       { p: this.pod.toWorld(P(3.05, 1.95, 0.2)), text: `O2 ${Math.round(v.o2)}%`, warn: v.o2 < 35 },
-      { p: this.pod.toWorld(P(0, 7.1, 0)), text: this.linkOpen ? 'LINK OPEN' : 'SHIP LINK' }] }; }
+      { p: this.pod.toWorld(this.pod.model.door.clone()), text: this.fab.cur ? `FAB ${pct(this.fab.progress)}` : 'FABRICATOR', warn: !!this.fab.stuck }] }; }
     if (s.kind === 'arm') { const a = s.ref, tip = a.tip(), piv = a.pivot(); return { pos: piv.clone().lerp(tip, 0.45), r: 3.6, anchors: [
       { p: tip, text: a.kind === 'cannon' ? `RANGE ${Math.round(a.reach)}M` : `REACH ${a.reach.toFixed(1)}M` },
       { p: piv, text: `LV ${a.level}` },
@@ -804,7 +846,7 @@ export class Colony {
     if (s.kind === 'drone') { const d = s.ref; return { pos: P(d.x, d.y, d.z), r: 1.5, anchors: [
       { p: P(d.x, d.y + 0.15, d.z), text: `BATT ${pct(d.battery / d.def.battery)}`, warn: d.battery < 30 },
       { p: P(d.x, d.y + 0.5, d.z), text: d.signal() >= 1 ? 'SIGNAL OK' : 'SIGNAL WEAK', warn: d.signal() < 1 },
-      { p: d.tip(), text: d.kind === 'scout' ? 'SCANNER' : d.kind === 'carrier' ? (d.carrying ? 'HOOKED' : 'WINCH') : 'TORCH' }] }; }
+      { p: d.tip(), text: d.kind === 'scout' ? 'SCANNER' : d.kind === 'carrier' ? (d.carrying || d.cargo ? 'HOOKED' : 'WINCH') : 'TORCH' }] }; }
     if (s.kind === 'crew') { const t = s.ref, back = P(t.x - Math.sin(t.yaw) * 0.3, t.y + 1.3, t.z - Math.cos(t.yaw) * 0.3); return { pos: P(t.x, t.y + 1.05, t.z), r: 1.35, anchors: [
       { p: back, text: `SUIT ${Math.round(t.suit)}`, warn: t.suit < 30 },
       { p: P(t.x, t.y + 1.15, t.z), text: `HP ${Math.round(t.hp)}`, warn: t.hp < 50 },
@@ -836,7 +878,7 @@ export class Colony {
     return f;
   }
 
-  /** QA and screenshots: finish every fitting now; 'full' also bolts on one of everything and stocks the stores */
+  /** QA and screenshots: finish every fitting now; 'full' also bolts on one of everything (V9: it stocks nothing) */
   qa(what: 'finish' | 'full' | 'upgrader' = 'finish') {
     if (what === 'full') {
       for (const k of ['grabber', 'drill', 'welder', 'cannon', 'gravity'] as ArmKind[]) if (!this.arms.some((a) => a.kind === k)) this.addArm(k);
@@ -844,7 +886,6 @@ export class Colony {
       const p = this.pod, a = p.yaw;
       const spots: [StructKind, number, number][] = [['gravpole', a + 1.2, 13], ['relay', a + 2.4, 18], ['lamp', a + 0.5, 9], ['lamp', a - 0.6, 9.5], ['sensor', a - 1.6, 12]];
       for (const [k, an, r] of spots) { const x = p.x + Math.sin(an) * r, z = p.z + Math.cos(an) * r; if (!this.placeWhy(x, z)) this.addStructure(k, x, z, true); }
-      for (const [id, n] of Object.entries(STARTING_CARGO)) this.stock.put(id, n * 2);
     }
     if (what === 'upgrader') this.slots.setUpgrader({ ready: () => true, name: 'UPGRADER' });
     for (const f of this.fitting.splice(0)) this.finishFit(f);
@@ -868,7 +909,7 @@ export class Colony {
     const c = this.ctl;
     if (c.k === 'arm') {
       const a = c.arm;
-      if (gp) { const p = a.clampReach(_v.set(gp.x, 0, gp.z)); p.y = g.world.surfaceY(p.x, p.z) + (c.tool === 'drill' ? 0.2 : c.tool === 'lift' ? 3.2 : 0.7); a.target = (a.target ?? new THREE.Vector3()).copy(p); }
+      if (gp) { const p = a.clampReach(_v.set(gp.x, 0, gp.z)); p.y = g.world.surfaceY(p.x, p.z) + (c.tool === 'drill' ? 0.2 : c.tool === 'lift' ? 3.2 : c.tool === 'claw' ? (a.working ? 0.3 : 0.75) : 0.7); a.target = (a.target ?? new THREE.Vector3()).copy(p); }
       if (a.working && simDt > 0) this.armWork(a, c.tool, simDt);
       if (a.hp <= 0) this.release(`${a.name} is down`);
     }
@@ -890,6 +931,8 @@ export class Colony {
     for (const d of this.drones) d.update(dt, simDt);
     for (const s of this.structures) s.update(dt, simDt);
     for (const t of this.teammates) t.update(dt, simDt);
+    this.salvage.update(dt, simDt);
+    this.fab.update(simDt); this.fabPanel.update(dt);
     // held things follow the grabber's tip
     for (const a of this.arms) if (a.holding) { const cr = a.holding, p = a.tip(_v); if (cr.dead && cr.digest <= 0) { a.holding = null; continue; } cr.x = p.x; cr.z = p.z; cr.y = g.world.surfaceY(cr.x, cr.z); cr.air = Math.max(0.1, p.y - cr.y - cr.size * 0.5); cr.stunT = Math.max(cr.stunT, 0.3); cr.mind = 'held'; }
     for (const l of this.lifted) if (l.by instanceof Arm && !(l.by.working && this.ctl.k === 'arm' && this.ctl.arm === l.by)) this.dropLifted(l.by);
@@ -947,11 +990,9 @@ export class Colony {
   }
   dispose() {
     removeEventListener('keyup', this.onKeyUp);
-    this.fail$.dispose(); this.cannon.dispose();
+    this.fail$.dispose(); this.cannon.dispose(); this.salvage.dispose(); this.fab.dispose(); this.fabPanel.dispose();
     if (GOLEM_REF.g === (this.podTarget as never)) GOLEM_REF.g = null;
     if ((window as unknown as { __colony?: Colony }).__colony === this) (window as unknown as { __colony?: Colony }).__colony = undefined;
   }
 }
-/** the ship agent's hub module (src/ship/hub/*.ts exporting openShipHub), if it exists in this build */
-const SHIP_MODS = import.meta.glob('../ship/hub/index.ts') as Record<string, () => Promise<unknown>>;
 export { ARM_DEF };

@@ -13,6 +13,7 @@ import { Pix } from '../ui/machine';
 import { RAMPS } from '../art/palette';
 import { gbuf } from '../gfx/gbuf';
 import { vfx2d } from './vfx2d';
+import { crashDebris, wreckIn } from '../models/debris';
 
 /** the landed pod as a model (for the core building): tipped `tilt` toward its yaw, sunk a little, hatch open */
 export function makeCorePod(yaw = 0, tilt = 0.24): { group: THREE.Group; pod: Pod; bin: Bin } {
@@ -333,6 +334,10 @@ export function puffsFor(g: Game): Puffs {
 }
 
 interface Blaze { x: number; z: number; y: number; life: number; t: number; k: number }
+const SKIDS = new WeakMap<Game, { x: number; z: number; dirX: number; dirZ: number }>();
+/** where the pod came down and the direction it skidded (startCrashSite records it; the colony turns its first
+ *  hardpoint toward the wreck strewn back along it) */
+export const crashSkidOf = (g: Game) => SKIDS.get(g) ?? null;
 /**
  * The crash site round the pod at (x, z) (region metres), skidding in direction (dirX, dirZ): char, scorch, small
  * contained fires that burn out, steam off the hull, the draped chute; the plants under the pod held aside for good.
@@ -340,6 +345,7 @@ interface Blaze { x: number; z: number; y: number; life: number; t: number; k: n
 export function startCrashSite(g: Game, x: number, z: number, dirX: number, dirZ: number, o: { chute?: boolean } = {}) {
   const bin = new Bin(), R = g.region, F = g.world.flora;
   const dl = Math.hypot(dirX, dirZ) || 1; dirX /= dl; dirZ /= dl;
+  SKIDS.set(g, { x, z, dirX, dirZ });
   const sx = -dirZ, sz = dirX;
   const gy = (px: number, pz: number) => R.groundSmooth(Math.min(R.N - 0.5, Math.max(0.5, px)), Math.min(R.N - 0.5, Math.max(0.5, pz)));
   // the burn: the terrain's own scorch (ash with embers, fading back over a few days): a patch round the pod and a
@@ -352,8 +358,14 @@ export function startCrashSite(g: Game, x: number, z: number, dirX: number, dirZ
     terr.scorch(x - sx * 2.6 - dirX * 1.5, z - sz * 2.6 - dirZ * 1.5, 1.0, 0.75);
   } else charDecal(bin, g, x, z, dirX, dirZ);
   const chute = o.chute !== false ? drapedChute(bin, g, x, z, dirX, dirZ) : null;
-  // MODELS v8: the wreckage strewn along the skid (src/models/debris.ts)
-  void import('../models/debris').then(({ crashDebris }) => crashDebris(g.world.scene, x, z, dirX, dirZ, gy, R.seed)).catch((e) => console.warn('crash debris', e));
+  // MODELS v8 + V9: the wreckage strewn along the skid, its salvage pieces the only starting stock (src/models/debris.ts)
+  try {
+    crashDebris(g.world.scene, x, z, dirX, dirZ, gy, R.seed); const w = wreckIn(g.world.scene);
+    // each piece came down on the growth and crushed what was under it (so the wreck lies in the open, salvageable)
+    for (const p of w?.pieces ?? []) { const dead: number[] = []; F.near(p.x, p.z, p.r + 0.7, (i) => dead.push(i)); for (const i of dead) F.remove(i); }
+  } catch (e) { console.warn('crash debris', e); }
+  // the furrow the pod and its wreckage ploughed: the growth along it is knocked flat
+  for (let k = 1.5; k <= 13.5; k += 1.5) F.impulse(x - dirX * k, z - dirZ * k, 2.4, 2.4);
   // a few scorched plants along the skid and round the pod (darkened, not removed)
   F.near(x, z, 4.5, (i) => F.setTint(i, 0x2a2018, 0.55 + hash(i, 1) * 0.3));
   for (let k = 2; k <= 8; k += 3) F.near(x - dirX * k, z - dirZ * k, 1.8, (i) => F.setTint(i, 0x2a2018, 0.45));

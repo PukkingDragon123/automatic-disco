@@ -62,7 +62,8 @@ export class SelPanel {
     };
     this.rows.replaceChildren(para(ty, { dim: true }));
     if (s.kind === 'pod') {
-      key('SHIP LINK', () => c.shipLink(), 'Board the MERIDIAN through the AI link (the settlement waits, paused).', 'blue');
+      key('FABRICATOR', () => { c.fabPanel.toggle(); }, 'Make by hand in the pod (C): ingots, plate, wire, planks, the Neural Tab, at three times a machine\'s time.', 'blue');
+      key('SALVAGE WRECK', () => c.salvageAll(), 'Strip every piece of the wreck: the claw takes what it reaches, the carrier drone the rest.', 'yellow');
       key('CENTRE VIEW', () => this.g.cam?.lookAt(c.pod.x, c.pod.z), 'Swing the camera back onto the pod.');
     } else if (s.kind === 'arm') {
       const a = s.ref;

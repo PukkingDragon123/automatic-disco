@@ -59,7 +59,8 @@ export class Vitals {
   get integrity() { const p = this.c.pod; return p.hp / p.maxHp; }
   get health() {
     const t = this.c.teammates.filter((x) => x.alive), w = this.c.workers();
-    const n = t.length + w.length; if (!n) return 0;
+    // nobody out there (V9: Unit 07 lands alone): nothing to be unwell
+    const n = t.length + w.length; if (!n) return 1;
     return (t.reduce((s, x) => s + x.hp / 100, 0) + w.reduce((s, x) => s + x.hp / Math.max(1, x.maxHp), 0)) / n;
   }
   /** what a crew member's morale settles toward */
@@ -109,7 +110,9 @@ export class Vitals {
     const prev = { ...this.levels };
     this.levels.power = blackout ? 'crit' : lv(this.battery / this.batteryCap, 0.3, 0.12);
     this.levels.oxygen = lv(this.o2 / 100, 0.35, 0.15);
-    this.levels.food = lv(this.food / 40, 0.3, 0.1);
+    // food only runs low for someone who eats (V9: the pod lands with no crew; beasts and Teo bring their own needs)
+    const eaters = alive.length > 0 || c.workers().length > 0 || [...this.flows.values()].some((f) => (f.food ?? 0) < 0);
+    this.levels.food = eaters ? lv(this.food / 40, 0.3, 0.1) : 'ok';
     this.levels.integrity = lv(this.integrity, 0.45, 0.2);
     this.levels.health = lv(this.health, 0.5, 0.25);
     this.levels.morale = lv(this.morale / 100, 0.35, 0.15);

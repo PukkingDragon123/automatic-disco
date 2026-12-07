@@ -10,6 +10,7 @@ import { armSheet, machSheet, hazardTex, COL } from './tex';
 import type { Hardpoint } from './podModel';
 import type { Colony } from './colony';
 import type { Creature } from '../game/creature';
+import type { ArmJob } from './salvage';
 import { sfx } from '../audio/audio';
 import { vfx2d } from '../game/vfx2d';
 import { floatText } from '../ui/floatText';
@@ -67,6 +68,10 @@ export class Arm {
   heat = 0;
   /** slot level bonus (tools.ts sets it from the wheel slot running this arm) */
   level = 1;
+  /** work it does on its own (salvage.ts): strip a wreck piece, or work a spot with the claw */
+  job: ArmJob | null = null;
+  /** claw seconds toward the next ore, stone or log (salvage.ts HAND_MINE_S) */
+  clawAcc = 0;
   private yaw = 0; private a1 = 1.2; private a2 = -2.3; private aw = 0;
   private sy = 0.42; private sz = 0.3;
   private t = Math.random() * 10; private sfxT = 0; private grip = 0;

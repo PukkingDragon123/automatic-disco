@@ -8,6 +8,7 @@ import { Kit, std, glow, TAU } from './kit';
 import { armSheet, machSheet, COL } from './tex';
 import type { Colony } from './colony';
 import type { Creature } from '../game/creature';
+import type { WreckPiece } from '../models/debris';
 import { clamp, damp, dampA } from '../core/rand';
 import { lowpixModel, nodes } from './models';
 
@@ -18,7 +19,7 @@ export const DRONE_DEF: Record<DroneKind, DroneDef> = {
   carrier: { name: 'Carrier Drone', short: 'CARRIER', speed: 5, battery: 100, drain: 0.8, hp: 120, alt: 3.6, paint: '#c79a2a', size: 1.25 },
   repair: { name: 'Repair Drone', short: 'REPAIR', speed: 6.5, battery: 100, drain: 0.65, hp: 90, alt: 2.8, paint: '#5d7a8a', size: 1.0 },
 };
-export type DroneOrder = { k: 'move'; x: number; z: number } | { k: 'patrol'; pts: [number, number][]; i: number } | { k: 'return' } | { k: 'work'; x: number; z: number };
+export type DroneOrder = { k: 'move'; x: number; z: number } | { k: 'patrol'; pts: [number, number][]; i: number } | { k: 'return' } | { k: 'work'; x: number; z: number } | { k: 'salvage'; piece: WreckPiece };
 const _v = new THREE.Vector3();
 
 export class Drone {
@@ -31,6 +32,8 @@ export class Drone {
   order: DroneOrder | null = null;
   docked = true; steering = false; working = false;
   carrying: Creature | null = null;
+  /** a wreck piece on the winch hook (salvage.ts), and the one being cut free while steered by hand */
+  cargo: WreckPiece | null = null; winch: WreckPiece | null = null;
   /** steering input (set by the colony each frame while steered): -1..1 */
   input = { x: 0, z: 0, up: 0, boost: false };
   aimYaw = 0;
@@ -134,19 +137,30 @@ export class Drone {
       let tx = 0, tz = 0, arrive = 0.6;
       const o = this.order;
       if (o.k === 'move' || o.k === 'work') { tx = o.x; tz = o.z; }
+      else if (o.k === 'salvage') { tx = o.piece.x; tz = o.piece.z; arrive = 0.45; }
       else if (o.k === 'patrol') { [tx, tz] = o.pts[o.i]; arrive = 1.5; }
+      // home: a piece on the hook goes to the foot of the hatch ramp first (it swings in there), then the pad
+      else if (this.cargo) { const p = c.pod.door; tx = p.x; tz = p.z; arrive = 0.7; }
       else { const p = c.padPos(this.pad); tx = p.x; tz = p.z; arrive = 0.25; }
       const dx = tx - this.x, dz = tz - this.z, d = Math.hypot(dx, dz);
-      if (d < arrive) {
+      if (o.k === 'salvage' && (o.piece.taken || o.piece.held || (o.piece.by && o.piece.by !== this))) { this.order = { k: 'return' }; this.working = false; }
+      else if (d < arrive) {
         if (o.k === 'patrol') o.i = (o.i + 1) % o.pts.length;
+        else if (o.k === 'return' && this.cargo) c.salvage.unload(this);
         else if (o.k === 'return') { this.order = null; this.docked = true; if (this.carrying) c.deliver(this); }
         else if (o.k === 'move') this.order = null;
+        else if (o.k === 'salvage') {
+          // hover low over the piece, the winch down: cut it free, then fly it home
+          this.working = true;
+          if (simDt > 0 && c.salvage.winch(this, o.piece, simDt)) { this.working = false; this.order = { k: 'return' }; }
+        }
       } else {
         this.docked = false;
         const k = Math.min(1, d / 3);
         ax = (dx / d) * sp * k; az = (dz / d) * sp * k;
       }
-      if (o.k === 'return') wantAlt = d < 2 ? 0.5 : this.alt;
+      if (o.k === 'return') wantAlt = this.cargo ? (d < 2.5 ? 2.0 : this.alt) : d < 2 ? 0.5 : this.alt;
+      if (o.k === 'salvage' && d < 2.5) wantAlt = 2.2;
     } else if (this.docked) {
       const p = c.padPos(this.pad); this.x = damp(this.x, p.x, 4, dt); this.z = damp(this.z, p.z, 4, dt); wantAlt = 0;
     }
@@ -175,7 +189,7 @@ export class Drone {
     for (let i = 0; i < this.fans.length; i++) this.fans[i].rotation[this.fanAxis] += dt * spin * (i & 1 ? 1 : -1);
     for (let i = 0; i < this.lamps.length; i++) this.lamps[i].visible = ((this.t + i * 0.2) % 1.2) < 0.6;
     if (this.kind === 'carrier') {
-      const line = this.body.getObjectByName('line') as THREE.Mesh | undefined, drop = this.carrying ? 1.4 : this.working ? 1.2 : 0.2;
+      const line = this.body.getObjectByName('line') as THREE.Mesh | undefined, drop = this.carrying || this.cargo ? 1.4 : this.working ? 1.25 : 0.2;
       this.hook.position.y = damp(this.hook.position.y, -0.5 * this.def.size - drop, 3, dt);
       if (line) { line.position.y = this.hook.position.y; line.scale.y = Math.max(0.01, -this.hook.position.y - 0.5 * this.def.size); }
     }
@@ -184,6 +198,12 @@ export class Drone {
       const cr = this.carrying, hp = this.hook.getWorldPosition(_v);
       if (cr.dead && cr.digest <= 0) this.carrying = null;
       else { cr.x = hp.x; cr.z = hp.z; cr.y = g.world.surfaceY(clamp(cr.x, 0, N - 0.01), clamp(cr.z, 0, N - 0.01)); cr.air = Math.max(0.2, hp.y - cr.y - cr.size * 0.6); cr.stunT = Math.max(cr.stunT, 0.3); cr.mind = 'held'; }
+    }
+    // a wreck piece swings under the hook
+    if (this.cargo) {
+      const p = this.cargo, hp = this.hook.getWorldPosition(_v);
+      p.obj.position.set(hp.x, hp.y - 0.22, hp.z); p.x = hp.x; p.z = hp.z;
+      p.obj.rotation.set(Math.sin(this.t * 1.7) * 0.08 + this.bank.y * 0.5, p.obj.rotation.y + dt * 0.3, Math.sin(this.t * 1.3) * 0.08 - this.bank.x * 0.5);
     }
     if (simDt > 0 && this.hp < this.maxHp * 0.3 && Math.random() < simDt * 4) g.fx.burst(this.x, this.y, this.z, 2, 0x3a3a3a, { speed: 0.5, up: 1.2, size: 2, life: 0.8 });
   }

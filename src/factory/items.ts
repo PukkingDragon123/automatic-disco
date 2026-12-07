@@ -32,7 +32,9 @@ export type BaseItemId =
   | 'rock_granite' | 'rock_basalt' | 'rock_limestone' | 'rock_sandstone' | 'rock_slate' | 'rock_obsidian'
   | 'malachite' | 'amethyst' | 'ruby' | 'salt' | 'saltpetre'
   | 'brine' | 'sap'
-  | 'plank' | 'charcoal' | 'brick' | 'feed' | 'crushed_ore';
+  | 'plank' | 'charcoal' | 'brick' | 'feed' | 'crushed_ore'
+  // V9: salvage and the first cyberware (src/game/V9.md 2.1, 2.5)
+  | 'burner_engine' | 'neural_tab';
 /** item ids: the base set plus anything registered later (registerItem: the biotech producers add their own) */
 export type ItemId = BaseItemId | (string & {});
 export type ItemCat = 'raw' | 'bio' | 'refined' | 'part' | 'assembly' | 'advanced' | 'research' | 'internal';
@@ -193,6 +195,10 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   brick: I('brick', 'Fired Brick', 'refined', RA.clay[4], 'Clay fired hard. Furnaces, chimneys, walls.', { stack: 40, mass: 3, value: 2, tags: ['solid'] }),
   feed: I('feed', 'Feedstock', 'refined', RA.straw[2], 'Pressed pellets of biomass and meal. Keeps; workers and herds eat it.', { food: 2, stack: 40, mass: 1, value: 3, tags: ['grain', 'food', 'solid'], perish: { days: 12, into: 'compost', safe: ['st_freezer', 'silo'] } }),
   crushed_ore: I('crushed_ore', 'Crushed Ferrite', 'refined', RA.iron[3], 'Ferrite ore crushed and washed. Smelts at half again the yield.', { group: 'mineral', tags: ['bulk', 'ore', 'grain'], stack: 40, mass: 3, value: 3 }),
+
+  // ---------------------------------------------------------------- V9: the wreck's engine and the first implant
+  burner_engine: I('burner_engine', 'Burner Engine', 'assembly', RA.rust[3], 'The pod\'s auxiliary burner: a one-cylinder engine with its flywheel, fuel pump and exhaust stub. Salvaged from the wreck, it drives the first Burner Drill.', { size: [2, 1], stack: 1, mass: 38, value: 140 }),
+  neural_tab: I('neural_tab', 'Neural Tab', 'advanced', RA.glowTeal[2], 'A copper-wound tab that grips a beast\'s brain stem: one simple job. Made by hand from wire and plate; installed at the Implant Table.', { stack: 10, mass: 0.2, value: 60 }),
 };
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const ITEM_INDEX: Record<ItemId, number> = Object.fromEntries(ITEM_IDS.map((k, i) => [k, i])) as Record<ItemId, number>;
@@ -534,6 +540,26 @@ const ICON: Partial<Record<ItemId, Painter>> = {
     poly(p, [[2, 7], [6, 9], [6, 12], [2, 10]], P[1]); p.set(3, 9, P[3]); p.set(4, 10, P[2]);
     p.set(10, 9, RA.brass[5]); p.set(13, 8, RA.brass[5]); p.set(11, 12, RA.stampRed[3]); p.set(13, 11, RA.glowAmber[3]);
     selout(p, R[1]);
+  },
+  burner_engine: (p) => {
+    // a one-cylinder burner on its skid: finned barrel, the flywheel on the left, the exhaust stub up top
+    const R = RA.rust, S2 = RA.steel, B = RA.basalt;
+    poly(p, [[2, 12], [9, 9], [15, 11], [8, 14]], B[2]);
+    poly(p, [[5, 10], [10, 8], [13, 9], [8, 11]], R[4]); poly(p, [[5, 10], [8, 11], [8, 13], [5, 12]], R[2]); poly(p, [[8, 11], [13, 9], [13, 11], [8, 13]], R[1]);
+    p.rect(8, 3, 4, 6, S2[3]); p.vl(8, 3, 8, S2[5]); p.vl(11, 3, 8, S2[1]);
+    for (let k = 0; k < 3; k++) p.hl(7, 12, 4 + k * 2, S2[k % 2 ? 2 : 4]);
+    poly(p, [[1, 6], [3, 4], [5, 5], [6, 8], [5, 11], [3, 12], [1, 10]], S2[4]); poly(p, [[2, 7], [3, 6], [4, 7], [4, 9], [3, 10], [2, 9]], S2[2]); p.set(3, 8, S2[6]);
+    p.vl(13, 1, 4, B[3]); p.set(13, 1, B[1]); p.set(12, 2, RA.stone[3]);
+    selout(p, R[0]);
+  },
+  neural_tab: (p) => {
+    // a copper-wound tab: a teal resin wafer, the coil round it, four contact pins
+    const T = RA.glowTeal, C = RA.copper, S2 = RA.steel;
+    poly(p, [[2, 8], [8, 4], [14, 8], [8, 12]], T[2]); poly(p, [[2, 8], [8, 12], [8, 13], [2, 9]], T[1]); poly(p, [[8, 12], [14, 8], [14, 9], [8, 13]], RA.ink[1]);
+    for (let k = 0; k < 3; k++) { p.line(4 + k, 8 - (k >> 1), 8, 6 - k, C[5 - k]); p.line(8, 6 - k, 12 - k, 8 - (k >> 1), C[4 - k]); }
+    poly(p, [[6, 8], [8, 7], [10, 8], [8, 9]], T[3]); p.set(8, 8, T[4]);
+    for (const [x, y] of [[4, 11], [6, 12], [10, 12], [12, 11]] as const) { p.vl(x, y, y + 2, S2[5]); p.set(x, y + 2, S2[2]); }
+    selout(p, T[0]);
   },
   heavy_frame: (p) => {
     const R = RA.slate;

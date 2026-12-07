@@ -38,7 +38,9 @@ export const CATALOG: Record<CatId, CatEntry> = {
   limb_mast: E({ id: 'limb_mast', kind: 'limb', name: 'Pod Sensor Boom', icon: 't-sensor', time: 40, kw: 2, desc: 'A telescoping sensor boom on the cupola: the pod sees twice as far.', cost: { iron_rod: 10, circuit: 6, glass: 4 } }),
 };
 export const CAT_ORDER: CatId[] = ['arm_manipulator', 'arm_grabber', 'arm_drill', 'arm_welder', 'arm_gravity', 'arm_cannon', 'drone_scout', 'drone_carrier', 'drone_repair', 'st_lamp', 'st_relay', 'st_sensor', 'st_gravpole', 'limb_brace', 'limb_mast'];
-/** the pod's cargo at touchdown: enough for one or two choices, never everything */
-export const STARTING_CARGO: Record<string, number> = { iron_plate: 40, iron_rod: 24, gear: 16, motor: 6, circuit: 10, servo: 4, copper_wire: 40, glass: 8, steel_beam: 4, crystal: 4, fruit: 30, water: 20 };
+/** V9 (nothing from nothing): the pod lands with an empty hold. The only starting stock is the wreck's salvage
+ *  (src/models/debris.ts WRECK_YIELD: 12 iron plate, 8 copper wire, 1 burner engine), dismantled by the arms and the
+ *  carrier drone piece by piece */
+export const STARTING_CARGO: Readonly<Record<string, number>> = Object.freeze({});
 /** for other menus (the logistics build menu): every entry, in order */
 export function colonyCatalog(): CatEntry[] { return CAT_ORDER.map((k) => CATALOG[k]); }

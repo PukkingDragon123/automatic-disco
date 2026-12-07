@@ -1,8 +1,7 @@
-// The two teammates who came down with the pod. They walk the colony in EVA suits doing jobs (inspect, repair,
-// sample, build, defend), have needs (suit oxygen, hunger, fatigue, health, morale) that send them back to the pod,
-// and take orders (select one, right-click: walk there / work that). The story agent stages scenes with them
-// (`script`) and kills them in a scripted event (`kill`); while staged their AI stands down.
-// Their models come from the crew agent's `buildModel(id)` when it exists (src/ship/crew), else a UNAA EVA suit.
+// The crew walkers (EVA suits doing jobs: inspect, repair, sample, build, defend; needs that send them back to the pod;
+// orders; staged scenes and a scripted `kill`). V9: nobody comes down with the pod. Unit 07 lands alone and the colony
+// spawns no teammates (V9.md 2.2: the only human is Teo, src/social); the class stays for the readers that type
+// against it (selection, troops, the model gallery) and for a story that wants a staged walker.
 import * as THREE from 'three';
 import { Kit, std, glow, TAU, meanTint } from './kit';
 import { matMaterial, type MatOpts } from '../gfx/mat';
@@ -22,26 +21,8 @@ export type CrewState = 'idle' | 'walk' | 'work' | 'inside' | 'dead' | 'scripted
 export type ScriptStep = { walkTo: [number, number]; run?: boolean } | { face: [number, number] } | { anim: 'kneel' | 'wave' | 'point' | 'idle' | 'fall' } | { say: string; t?: number } | { wait: number };
 
 export interface CrewSpec { id: string; name: string; role: 'engineer' | 'biologist'; accent: string }
-/** the crew agent's TEAMMATES (src/ship/crew/roster.ts): Sgt. Ivalu Kristiansen (security; she does the field
- *  engineering on the ground) and Tupaq Mamani (xenobiologist) */
-export const DEFAULT_CREW: CrewSpec[] = [
-  { id: 'kristiansen', name: 'Ivalu Kristiansen', role: 'engineer', accent: COL.orange },
-  { id: 'mamani', name: 'Tupaq Mamani', role: 'biologist', accent: '#2b7a6a' },
-];
-/** the crew agent's model builder (src/ship/crew/*.ts exporting buildModel), found at build time if it exists */
-const CREW_MODS = import.meta.glob('../ship/crew/index.ts') as Record<string, () => Promise<unknown>>;
-/** the crew agent's model: root, update(dt, { speed }), die(how), dispose() (src/ship/crew/index.ts default export) */
-export interface CrewModelLike { root: THREE.Object3D; update(dt: number, inp?: Record<string, unknown>): void; die?(how?: string, from?: THREE.Vector3, k?: number): void; dispose?(): void; rig?: { ragWorld?: unknown } }
-interface CrewApi { buildModel(id: string, o?: { scale?: number }): CrewModelLike; on?(ev: string, f: (d: unknown) => void): void; member?(id: string): { name?: string; short?: string } }
-let crewApi: CrewApi | null = null, crewTried: Promise<void> | null = null;
-/** find the crew agent's module (lazily: no import cycle, nothing loaded if it is not there) */
-export function loadCrewApi() {
-  crewTried ??= Promise.all(Object.values(CREW_MODS).map((f) => f().catch(() => ({})))).then((ms) => {
-    for (const m of ms as { default?: CrewApi; crew?: CrewApi }[]) { const c = m.default ?? m.crew; if (c && typeof c.buildModel === 'function') { crewApi = c; break; } }
-  });
-  return crewTried;
-}
-export const crewModule = () => crewApi;
+/** a model that can stand in for the suit: root, update(dt, { speed }), die(how), dispose() */
+export interface CrewModelLike { root: THREE.Object3D; update(dt: number, inp?: Record<string, unknown>): void; die?(how?: string, from?: THREE.Vector3, k?: number): void; dispose?(): void; rig?: { ragWorld?: unknown; say?(t: number): void } }
 
 interface Rig { hips: THREE.Group; torso: THREE.Group; head: THREE.Group; legL: THREE.Group; legR: THREE.Group; kneeL: THREE.Group; kneeR: THREE.Group; armL: THREE.Group; armR: THREE.Group; elbowL: THREE.Group; elbowR: THREE.Group; rifle: THREE.Object3D }
 const _v = new THREE.Vector3();
@@ -55,7 +36,7 @@ export class Teammate {
   job: Job | null = null; queue: Job[] = [];
   /** the story has them (no AI) */
   staged = false;
-  private rig: Rig | null = null; private ext = false; private suitModel!: THREE.Object3D; crewModel: CrewModelLike | null = null; private gone = false;
+  private rig: Rig | null = null; private suitModel!: THREE.Object3D; crewModel: CrewModelLike | null = null; private gone = false;
   private walkPh = 0; private speed = 0; private workT = 0; private anim: 'kneel' | 'wave' | 'point' | 'idle' | 'fall' | null = null;
   private shotT = 0; private sayT = 0; private thinkT = Math.random();
   readonly flag = { value: 1 };
@@ -65,17 +46,6 @@ export class Teammate {
     this.x = x; this.z = z;
     this.suitModel = this.buildSuit(spec.accent);
     this.root.add(this.suitModel);
-    // the crew agent's model replaces the stand-in suit when its module is there
-    loadCrewApi().then(() => {
-      if (!crewApi || this.gone) return;
-      try { const m0 = crewApi.member?.(spec.id); if (m0?.name) this.name = m0.name; if (m0?.short) this.shortName = m0.short; } catch { /* roster optional */ }
-      try {
-        const m = crewApi.buildModel(spec.id, { scale: 1 }); if (!m?.root) return;
-        if (m.rig) m.rig.ragWorld = { ground: (x: number, z: number) => colony.g.region.heightAt(x, z) };
-        this.ext = true; this.suitModel.removeFromParent(); this.rig = null; this.root.add(m.root); this.crewModel = m;
-        m.root.traverse((o) => { const mm = o as THREE.Mesh; if (mm.isMesh) mm.castShadow = true; });
-      } catch (e) { console.warn('crew.buildModel', e); }
-    });
     colony.g.world.scene.add(this.root);
     this.root.userData.sel = { kind: 'crew', ref: this };
   }

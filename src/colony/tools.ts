@@ -5,7 +5,7 @@
 import type { ArmKind } from './arms';
 import type { Colony } from './colony';
 
-export type ToolId = 'scanner' | 'grab' | 'drill' | 'weld' | 'cannon' | 'seeder' | 'sampler' | 'lift' | 'carry';
+export type ToolId = 'claw' | 'scanner' | 'grab' | 'drill' | 'weld' | 'cannon' | 'seeder' | 'sampler' | 'lift' | 'carry';
 export interface ToolDef {
   id: ToolId; name: string; icon: string; desc: string;
   /** which units can run it: arm kinds, drone kinds, structure kinds */
@@ -19,6 +19,9 @@ export interface ToolDef {
 }
 const T = (d: ToolDef) => d;
 export const TOOLS: Record<ToolId, ToolDef> = {
+  // V9: the pod's hands. Hold on a wreck piece to strip it (3 s), on a seam to break off ore, on rock for stone, on a
+  // tree or a log for wood: one every 2 s (src/colony/salvage.ts)
+  claw: T({ id: 'claw', name: 'Claw', icon: 't-claw', desc: 'Hold on a wreck piece to strip it, on a seam or rock to break off ore and stone, on a tree for wood.', arms: ['manipulator'], drones: [], structs: [], hold: true, kw: 4, cd: 0 }),
   scanner: T({ id: 'scanner', name: 'Scanner', icon: 't-scanner', desc: 'Sweeps a creature, plant or seam at the tool tip: research data, buried ore.', arms: ['manipulator'], drones: ['scout'], structs: ['sensor'], hold: false, kw: 3, cd: 1.2 }),
   sampler: T({ id: 'sampler', name: 'Sampler', icon: 't-sampler', desc: 'Takes a core, a cutting or a tissue sample: specimens for the lab.', arms: ['manipulator'], drones: ['scout'], structs: [], hold: false, kw: 2, cd: 2.5 }),
   seeder: T({ id: 'seeder', name: 'Seed Planter', icon: 't-seeder', desc: 'Drills a seed pod into the ground where the tip points.', arms: ['manipulator'], drones: ['carrier'], structs: [], hold: false, kw: 2, cd: 2 }),
@@ -29,7 +32,7 @@ export const TOOLS: Record<ToolId, ToolDef> = {
   lift: T({ id: 'lift', name: 'Lift Field', icon: 't-lift', desc: 'Hold to float everything inside the field; let go to drop it.', arms: ['gravity'], drones: [], structs: ['gravpole'], hold: true, kw: 20, cd: 0 }),
   carry: T({ id: 'carry', name: 'Winch Hook', icon: 't-carry', desc: 'Hook what is under the drone and fly it home to the pod.', arms: [], drones: ['carrier'], structs: [], hold: false, kw: 4, cd: 0.5 }),
 };
-export const TOOL_ORDER: ToolId[] = ['scanner', 'sampler', 'seeder', 'grab', 'drill', 'weld', 'lift', 'cannon', 'carry'];
+export const TOOL_ORDER: ToolId[] = ['claw', 'scanner', 'sampler', 'seeder', 'grab', 'drill', 'weld', 'lift', 'cannon', 'carry'];
 
 export interface Slot { tool: ToolId | null; unit: string | null; level: number; cd: number }
 export interface Upgrader { ready(): boolean; name?: string; cost?(slot: number, level: number): Record<string, number> }
@@ -42,7 +45,7 @@ export class ToolSlots {
   private upgrader: Upgrader | null = null;
   constructor(readonly colony: Colony) {
     for (let i = 0; i < 8; i++) this.slots.push({ tool: null, unit: null, level: i < 4 ? 1 : 0, cd: 0 });
-    this.slots[0].tool = 'scanner'; this.slots[1].tool = 'sampler'; this.slots[2].tool = 'seeder';
+    this.slots[0].tool = 'claw'; this.slots[1].tool = 'scanner'; this.slots[2].tool = 'sampler'; this.slots[3].tool = 'carry';
   }
   /** the progression agent's Upgrader machine (or null when it is gone) */
   setUpgrader(u: Upgrader | null) { this.upgrader = u; }
