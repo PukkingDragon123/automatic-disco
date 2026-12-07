@@ -271,10 +271,10 @@ export class Felling {
     return t;
   }
   /** fall direction: away from `from`, turned up to 60 degrees toward the side with the fewest standing trees in the way;
-   *  for a cutter that can only work within reach (an arm on the pod), up to 105 degrees round, so that the trunk lies
-   *  where it can buck it */
+   *  for a cutter that can only work within reach (an arm on the pod), up to 140 degrees round (along or across the
+   *  arm's ring, never onto the pod), so that the trunk lies where it can buck it */
   private aim(t: Felled, from: { x: number; z: number }, reach?: (x: number, z: number) => boolean) {
-    const b = t.base, a0 = Math.atan2(b.z - from.z, b.x - from.x), F = this.F, H = t.sh.H, K = reach ? 5 : 3;
+    const b = t.base, a0 = Math.atan2(b.z - from.z, b.x - from.x), F = this.F, H = t.sh.H, K = reach ? 7 : 3;
     // the bucking cuts along the lying bole
     const cuts: number[] = [];
     for (let y = t.sh.cutY + LOG_LEN; y < t.sh.boleTop + 0.01; y += LOG_LEN) cuts.push(y);

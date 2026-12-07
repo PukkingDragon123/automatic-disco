@@ -88,6 +88,8 @@ export class PBody {
     readonly born: number, public budget: boolean, public expire: 'remove' | 'freeze', public settle: boolean, public data: unknown, public onRemove?: (b: PBody) => void) {}
   /** the current pose (last step) */
   get pos() { return this.p1; }
+  /** the centre of mass in the world (the origin of a body built off-centre, such as a wall chunk, is not on it) */
+  com(out = new THREE.Vector3()) { if (this.removed) return out.copy(this.p1); const c = this.rb.worldCom(); return out.set(c.x, c.y, c.z); }
   get quat() { return this.q1; }
   get sleeping() { return this.rb.isSleeping(); }
   get dynamic() { return this.rb.isDynamic(); }
@@ -162,6 +164,8 @@ export class PhysicsWorld {
   readonly stats = { ms: 0, avg: 0, peak: 0, steps: 0, live: 0, awake: 0, bodies: 0, evicted: 0 };
   private terrainCol: RAPIER.Collider | null = null;
   private hSnap: Float32Array;
+  /** the heightfield's corner heights (x-major), for the under-the-ground guard */
+  private hCorner: Float32Array = new Float32Array(0);
   private hCheckT = 0;
   private listeners = { body: new Map<PBody, ContactFn[]>(), kind: new Map<string, ContactFn[]>(), all: [] as ContactFn[] };
   private explodeFns: ExplodeFn[] = [];
@@ -196,7 +200,7 @@ export class PhysicsWorld {
     const d = R.ColliderDesc.heightfield(N, N, H, { x: N, y: 1, z: N }).setTranslation(N / 2, 0, N / 2)
       .setFriction(0.85).setRestitution(0.05).setCollisionGroups(groups(G.TERRAIN)).setSolverGroups(groups(G.TERRAIN));
     this.terrainCol = this.world.createCollider(d);
-    this.hSnap.set(h);
+    this.hSnap.set(h); this.hCorner = H;
     this.qDirty = true;
   }
   /** the ground was dug or raised: rebuild the heightfield and wake what rests on the changed area */
@@ -207,6 +211,27 @@ export class PhysicsWorld {
     if (x1 < 0) return;
     this.buildTerrain();
     for (const b of this.bodies.values()) { const p = b.p1; if (b.dynamic && p.x > x0 - 2 && p.x < x1 + 3 && p.z > z0 - 2 && p.z < z1 + 3) b.rb.wakeUp(); }
+  }
+
+  /** the heightfield's surface at (x, z) (bilinear over its corners) */
+  groundAt(x: number, z: number) {
+    const N = this.ground.N, V = N + 1, H = this.hCorner;
+    const fx = Math.max(0, Math.min(N - 1e-4, x)), fz = Math.max(0, Math.min(N - 1e-4, z)), X = Math.floor(fx), Z = Math.floor(fz), u = fx - X, v = fz - Z;
+    const a = H[X * V + Z], b = H[(X + 1) * V + Z], c = H[X * V + Z + 1], d = H[(X + 1) * V + Z + 1];
+    return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+  }
+  /** a body whose middle has got well under the ground (tunnelled through the heightfield in a pile-up) is put back on
+   *  top, still: nothing is ever lost under the terrain */
+  private unbury() {
+    for (const b of this.bodies.values()) {
+      if (b.frozen || b.fixed || !b.rb.isDynamic()) continue;
+      // its centre of mass, not its origin (a chunk's origin is the middle of the wall it came from)
+      const c = b.rb.worldCom(), gy = this.groundAt(c.x, c.z);
+      if (c.y > gy - 0.25) continue;
+      const lift = gy + 0.35 - c.y, p = b.p1;
+      b.rb.setTranslation({ x: p.x, y: p.y + lift, z: p.z }, true); b.rb.setLinvel({ x: 0, y: 0, z: 0 }, true); b.rb.setAngvel({ x: 0, y: 0, z: 0 }, true);
+      b.p1.y += lift; b.p0.copy(b.p1);
+    }
   }
 
   // ------------------------------------------------------------------ bodies
@@ -460,7 +485,7 @@ export class PhysicsWorld {
   update(simDt: number) {
     if (simDt > 0) {
       this.hCheckT -= simDt;
-      if (this.hCheckT <= 0) { this.hCheckT = 1; this.checkTerrain(); }
+      if (this.hCheckT <= 0) { this.hCheckT = 1; this.checkTerrain(); this.unbury(); }
       this.acc += Math.min(simDt, STEP * this.maxSteps);
       const t0 = performance.now();
       let n = 0;

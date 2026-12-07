@@ -42,6 +42,7 @@ const LOOK: Record<ShellMatId, { out: string; cut: string; t: number; rho: numbe
   steel: { out: 'q_steel_grey', cut: 'q_steel_dark', t: 0.12, rho: 2000, chip: 'metal', dust: 'steel' },
 };
 const SAVE_KEY = (seed: number) => `oddworld.shells.${seed}`;
+const _c = new THREE.Vector3();
 
 export interface ChunkRec { body: PBody; room: number; seg: number; mat: ShellMatId; item: string; n: number; size: number }
 
@@ -164,7 +165,7 @@ export class Shells {
         kind: 'chunk', pos: P0 ? { x: P0[0], y: P0[1], z: P0[2] } : origin, rot: P0 ? { x: P0[3], y: P0[4], z: P0[5], w: P0[6] } : { x: q.x, y: q.y, z: q.z, w: q.w },
         vel, spin: P0 ? undefined : { x: (Math.random() - 0.5) * 6, y: (Math.random() - 0.5) * 4, z: (Math.random() - 0.5) * 6 },
         shapes: [{ shape: { t: 'hull', pts: p.hull } }], density: L.rho, friction: 0.8, restitution: 0.12, damping: [0.08, 0.35],
-        obj: mesh, group: G.DEBRIS, events: true, expire: 'freeze',
+        obj: mesh, group: G.DEBRIS, events: true, expire: 'freeze', ccd: !P0,
       });
       const rec: ChunkRec = { body: b, room: r.id, seg, mat: r.mat, item, n: carry.has(i) ? 1 : 0, size: Math.cbrt(p.vol) };
       b.data = rec;
@@ -186,7 +187,7 @@ export class Shells {
   // ------------------------------------------------------------------ salvage
   provider(x: number, z: number): ExtClaw | null {
     let best: ChunkRec | null = null, bd = Infinity;
-    for (const ch of this.chunks) { const p = ch.body.pos, d = Math.hypot(p.x - x, p.z - z); if (d < 0.45 + ch.size * 0.6 && d < bd) { bd = d; best = ch; } }
+    for (const ch of this.chunks) { const p = ch.body.com(_c), d = Math.hypot(p.x - x, p.z - z); if (d < 0.45 + ch.size * 0.6 && d < bd) { bd = d; best = ch; } }
     if (!best) return null;
     const ch = best;
     return {
@@ -198,9 +199,15 @@ export class Shells {
   private pick(ch: ChunkRec): { n: number; obj?: THREE.Object3D } {
     if (ch.body.removed) return { n: 0 };
     const i = this.chunks.indexOf(ch); if (i >= 0) this.chunks.splice(i, 1);
-    const p = ch.body.pos.clone(), obj = ch.body.obj;
+    const p = ch.body.com(), obj = ch.body.obj;
     this.dirty = true;
     if (ch.n > 0 && ITEMS[ch.item]) {
+      // the piece flies to the crate about its own middle: its geometry re-centred there
+      if (obj && (obj as THREE.Mesh).isMesh) {
+        const m = obj as THREE.Mesh, local = m.worldToLocal(p.clone());
+        m.geometry.translate(-local.x, -local.y, -local.z);
+        m.position.copy(p); m.updateMatrixWorld();
+      }
       ch.body.obj = null; this.P.remove(ch.body);
       this.g.emit('chunk-salvaged', { item: ch.item, n: ch.n });
       return { n: ch.n, obj: obj ?? undefined };
@@ -229,9 +236,10 @@ export class Shells {
       if (!this.standing(r, sg.i)) continue;
       const k = `${r.id}:${sg.i}`; live.add(k);
       if (this.walls.has(k)) continue;
-      const f = this.frame(r, sg.i), L = LOOK[r.mat] ?? LOOK.plank, h = WALL_H - 0.16, up = new THREE.Vector3(0, 1, 0);
+      // the wall body and its footing down into the ground (no slot under it for debris to wedge into)
+      const f = this.frame(r, sg.i), L = LOOK[r.mat] ?? LOOK.plank, y0 = r.y - 0.4, y1 = r.y + WALL_H - 0.1, up = new THREE.Vector3(0, 1, 0);
       const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f.along, up, new THREE.Vector3().crossVectors(f.along, up)));
-      this.walls.set(k, this.P.addBody({ kind: 'wall', type: 'fixed', pos: { x: f.c.x, y: r.y + 0.06 + h / 2, z: f.c.z }, rot: { x: q.x, y: q.y, z: q.z, w: q.w }, shapes: [{ shape: { t: 'box', hx: f.len / 2, hy: h / 2, hz: L.t / 2 } }], group: G.STATIC, events: true, data: { room: r.id, seg: sg.i } }));
+      this.walls.set(k, this.P.addBody({ kind: 'wall', type: 'fixed', pos: { x: f.c.x, y: (y0 + y1) / 2, z: f.c.z }, rot: { x: q.x, y: q.y, z: q.z, w: q.w }, shapes: [{ shape: { t: 'box', hx: f.len / 2, hy: (y1 - y0) / 2, hz: L.t / 2 } }], group: G.STATIC, events: true, data: { room: r.id, seg: sg.i } }));
     }
     for (const [k, b] of this.walls) if (!live.has(k)) { this.P.remove(b); this.walls.delete(k); }
   }
