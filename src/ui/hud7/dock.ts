@@ -36,11 +36,11 @@ function mBeast(): THREE.Group | Promise<THREE.Group> {
       g.add(mesh); return g;
     };
     // a streamed model holds a placeholder until its body lands (the model's live list empties then) and the dock's
-    // still is shot once, so the icon waits for it (framed on a placeholder it would be blank); if it never lands, the
-    // jar stands in
+    // still is shot once, so the icon waits for it (framed on a placeholder it would be blank; a slow machine takes
+    // a minute or more to parse the bodies at boot); if it never lands, the jar stands in
     const arrived = () => !(m as unknown as { live?: unknown }).live;
     if (arrived()) return fit();
-    return new Promise((res) => { const t0 = performance.now(), f = () => { if (arrived()) res(fit()); else if (performance.now() - t0 > 30000) res(DOCK8.lab()); else setTimeout(f, 200); }; f(); });
+    return new Promise((res) => { const t0 = performance.now(), f = () => { if (arrived()) res(fit()); else if (performance.now() - t0 > 240000) res(DOCK8.lab()); else setTimeout(f, 250); }; f(); });
   } catch (e) { console.warn('dock beast icon', e); return DOCK8.lab(); }
 }
 const MODEL: Record<DockId, () => THREE.Group | Promise<THREE.Group>> = { build: DOCK8.build, beasts: mBeast, lab: DOCK8.lab, path: mCompass, troops: DOCK8.troops };
