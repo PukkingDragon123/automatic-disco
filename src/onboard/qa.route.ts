@@ -3,9 +3,11 @@
 //   O.beat('landing' | 'shed' | 'machines' | 'trap' | 'install' | 'storm' | 'collapse' | 'grave' | 'genelab')
 //   O.check(row)   { row, ok, missing, extra, menu }: the open features against the V9 table row (Path.expect)
 //   O.menu()       the build menu's entries now (V9: at most 6 before 0:30)
-//   O.until(what, maxMs)   a Promise that settles when 'table' | 'hauls' | 'cine' | 'strike' | 'carry' | 'lines' | 'dead'
-//                  | 'row7' holds (a trigger met early waits its row's turn: the QA's gap is 20 s, the game's 120)
-//   O.cineSpeed(k) the scene's clock runs k x (software GL draws ~1.5 fps; the scene itself is unchanged)
+//   O.until(what, maxMs, freeze?)   a Promise that settles when 'table' | 'hauls' | 'cine' | 'strike' | 'carry' | 'lines'
+//                  | 'grave' | 'dead' | 'row7' holds (a trigger met early waits its row's turn: the QA's gap is 20 s, the
+//                  game's 120); the scene's beats (body[data-fallen]) can freeze the scene's clock on the frame they land
+//   O.cineSpeed(k) the scene's clock runs k x (software GL draws ~1.5 fps; the scene itself is unchanged); after a
+//                  freeze, O.cineSpeed(k) runs it on
 //   O.look(x, z, dist?, yawDeg?)  O.clean()  O.state()
 // The beats are real where the colony's own systems can play them: the pen is a room with a trough and a straw bed,
 // the catch is a Stiltwool put in it (the ranch's QA hook), the Neural Tab goes in at the Implant Table through the
@@ -172,22 +174,33 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       return { waiting: path().waiting(7), open: path().rows.has(7), second: b2 ? `${b2.name} the ${b2.lineageName}` : null };
     },
   };
+  /** the fallen scene's beat (story/fallen.ts marks body[data-fallen]) reached or passed */
+  const BEATS = ['storm', 'strike', 'carry', 'lines', 'grave'];
+  const beatAt = (b: string) => { const i = BEATS.indexOf(document.body.dataset.fallen ?? ''); return i >= 0 && i >= BEATS.indexOf(b); };
+  /** the scene's clock: k x, or held still from the frame a beat lands (until(what, ms, true)) */
+  let cineK = 1, freezeOn = '';
+  const cine = () => {
+    const c = G.director?.st?.cine;
+    if (c && !c.__qaK) { const u0 = c.update.bind(c); c.update = (dt: number) => { if (freezeOn && holds[freezeOn]?.()) { log(`scene held on ${freezeOn}`); freezeOn = ''; cineK = 0; } u0(dt * cineK); }; c.__qaK = true; }
+    return c;
+  };
   /** what until() waits for */
   const holds: Record<string, () => boolean> = {
     hauls: () => path().done('hauls'),
     table: () => ranchOf(g)?.rtOf(catchId)?.op?.phase === 'table',
     cine: () => document.body.classList.contains('cine-on'),
-    strike: () => document.body.innerText.includes('TEO. RESPOND'),
-    carry: () => !!document.querySelector('.teo-carry'),
-    lines: () => document.body.innerText.includes('always going to be fine'),
+    strike: () => beatAt('strike'),
+    carry: () => beatAt('carry'),
+    lines: () => beatAt('lines'),
+    grave: () => beatAt('grave'),
     dead: () => !!G.teo?.state?.dead,
     row7: () => path().rows.has(7),
   };
   const O = {
     g, path, check, menu, look, clean, step,
     beat: (id: string) => { try { const r = beats[id]?.(); log(`beat ${id}: ${JSON.stringify(r)}`); return r; } catch (e) { console.error('beat', id, e); return { error: String(e) }; } },
-    until: (what: string, max = 120000) => new Promise((res) => { const t0 = performance.now(), f = () => { const ok = holds[what]?.() ?? false; if (ok || performance.now() - t0 > max) res({ what, ok, ms: Math.round(performance.now() - t0), t: Math.round(G.world?.time ?? 0) }); else setTimeout(f, 250); }; f(); }),
-    cineSpeed: (k: number) => { const st = G.director?.st, c = st?.cine; if (!c || c.__qaK) return !!c; const u0 = c.update.bind(c); c.update = (dt: number) => u0(dt * k); c.__qaK = k; return true; },
+    until: (what: string, max = 120000, freeze = false) => new Promise((res) => { if (freeze) { cine(); freezeOn = what; } const t0 = performance.now(), f = () => { const ok = holds[what]?.() ?? false; if (ok || performance.now() - t0 > max) res({ what, ok, ms: Math.round(performance.now() - t0), t: Math.round(G.world?.time ?? 0) }); else setTimeout(f, 250); }; f(); }),
+    cineSpeed: (k: number) => { cineK = k; return !!cine(); },
     state: () => ({ t: Math.round(G.world?.time ?? 0), rows: [...path().rows], steps: path().steps, ci: path().ci, tier: path().tier, quests: G.quests?.active?.().map((a: { q: { id: string } }) => a.q.id), teo: G.teo?.state, herd: (ranchOf(g)?.all() ?? []).map((b) => `${b.name}:${b.lineageName}:${b.jobs.join('+')}:${b.implants.map((i) => i.id).join('+')}:food${Math.round(b.needs.food)}:stress${Math.round(b.stress.v)}`), dock: [...document.querySelectorAll('[data-dock]')].map((e) => { const el = e as HTMLElement, bay = (el.closest('[data-bay]') as HTMLElement | null) ?? el; return `${el.dataset.dock}:${el.dataset.u7 ?? ''}:${bay.style.display === 'none' ? 'hidden' : 'shown'}`; }) }),
   };
   (window as unknown as { __onboard: unknown }).__onboard = O;

@@ -63,7 +63,7 @@ export function installTeo(g: Game, o: { path: Path; director: Director; quests:
     let lost = 0;
     for (const id of ['fodder', 'grass', 'hay', 'feed']) { const n = have(g, id); const k = Math.ceil(n * 0.7); if (k > 0 && pay(g, { [id]: k })) lost += k; }
     for (const b of herdOf(g)) if (b.needs) b.needs.food = Math.min(b.needs.food, 22);
-    G.colony?.alert?.(`STORM DAMAGE: ${lost} FODDER SPOILED · HERD HUNGRY`, 'warn');
+    G.colony?.alert?.(lost ? `STORM DAMAGE: ${lost} FODDER SPOILED · HERD HUNGRY` : 'STORM DAMAGE: THE FORAGE IS SPOILED · HERD HUNGRY', 'warn');
     G.emit?.('hunger-crisis', { lost });
   };
   const offs: (() => void)[] = [];

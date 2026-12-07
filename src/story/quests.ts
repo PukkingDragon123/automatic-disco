@@ -94,6 +94,8 @@ export class Quests {
     this.set('implant', herd.some((b) => (b.implants?.length ?? 0) > 0) ? 1 : 0);
     for (const l of this.live.values()) for (const st of QUEST[l.id].steps) if (st.k.startsWith('job:')) { const j = st.k.slice(4); this.set(st.k, herd.filter((b) => b.jobs?.includes(j)).length); }
     if (this.events.has('teo-dead') && herd.length) this.set('feed', herd.every((b) => (b.needs?.food ?? 100) >= 50) ? 1 : 0);
+    // Teo is gone: a word or a gift still owed to him cannot be given, and his lessons must not stall on it
+    if (this.events.has('teo-dead')) { this.set('talk:guide', 99); this.set('gift:guide', 99); }
     // offers that wait on a condition
     for (const q of QUESTS) {
       if (!q.after || this.fin.has(q.id) || this.live.has(q.id)) continue;

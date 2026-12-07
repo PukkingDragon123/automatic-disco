@@ -40,6 +40,8 @@ export class Notes {
     return cv;
   }
   private next() {
+    // a card waits out a playing scene (it would sit hidden under the film and time out unseen)
+    if (this.q.length && document.body.classList.contains('cine-on')) { this.busy = true; this.timer = window.setTimeout(() => this.next(), 300); return; }
     const c = this.q.shift(); if (!c) { this.busy = false; return; }
     this.busy = true;
     const el = document.createElement('div'); el.className = 'tn9' + (c.big ? ' big' : '');

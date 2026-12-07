@@ -5,7 +5,7 @@ charging platform of grating with rails and a ladder joins them; a monorail hois
 sliding along x). Before them the teeming ladle hangs in trunnions on a stand ('part0', tilting about x), worked by
 the geared hand wheel at its side (the beast's work station, 'work'); it pours into ingot moulds on the casting bed
 that leads to the chute ('out'). The blower on the right (scroll housing, motor, belt) spins its pulley ('part1',
-about z). Ore and coal come in at the back hoppers ('in0', 'in1'). 'lamp' is the status lens.
+about x). Ore and coal come in at the back hoppers ('in0', 'in1'). 'lamp' is the status lens.
 """
 import math
 
@@ -14,7 +14,7 @@ from _factory import (pad, chute, intake, status_lamp, weld, weld_ring, gauge, h
                       gusset, stencil, deco, plate, work_station, AX, AZ)
 
 MODELS = ['foundry']
-m = Model('foundry', density=32, max_atlas=512, notes='foundry; part0 = ladle (rock x), part1 = blower pulley (spin z), part2 = hoist trolley (slide x)')
+m = Model('foundry', density=32, max_atlas=512, notes='foundry; part0 = ladle (rock x), part1 = blower pulley (spin x), part2 = hoist trolley (slide x)')
 b = m.body
 pad(b, 3, 3)
 Y0 = 0.18

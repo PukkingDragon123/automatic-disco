@@ -7,6 +7,7 @@
 // plays the camp's own Teo stands down and his stand-in plays it.
 //   FALLEN (EventDef, noChoice)    placeGrave(g, at) -> the grave (Blender pieces: a hull panel, struts, stones)
 //   killTeammates(g, ids)          the death itself (Teo stops; 'teammates-dead')
+//   body[data-fallen]              the scene's beat while it plays: storm, strike, carry, lines, grave (tests, the HUD)
 import * as THREE from 'three';
 import { ensureGBuffer } from '../gfx/gbuf';
 import type { Cinema } from '../game/cinema';
@@ -46,6 +47,8 @@ export function placeGrave(g: unknown, at: { x: number; z: number }): THREE.Grou
   placeGlb(root, 'wreck_strut', { x: -0.15, y: 0.02, z: 0.05, rz: 0.08, s: 0.3 });
   placeGlb(root, 'wreck_strut', { x: 0.15, y: 0.6, z: 0.05, rz: Math.PI / 2, s: 0.18 });
   for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; placeGlb(root, k % 2 ? 'wreck_shield_b' : 'wreck_shield', { x: Math.sin(a) * 0.9, y: 0, z: 0.45 + Math.cos(a) * 0.55, ry: a, s: 0.12 }); }
+  // his lamp lies at the foot of the grave, still on, turned up at the marker: the grave reads at night
+  try { const f = flashlight(); f.g.position.set(0.05, 0.08, 0.95); f.g.rotation.set(0, Math.PI / 2, 0.5); f.light.intensity = 5; f.light.distance = 5; f.light.angle = 0.6; root.add(f.g); } catch { /* prop */ }
   G.world.scene.add(root); ensureGBuffer(root);
   return root;
 }
@@ -150,6 +153,8 @@ export const FALLEN: EventDef = {
     const reach = Math.min(pen.w / 2 / Math.max(1e-3, Math.abs(ux)), pen.d / 2 / Math.max(1e-3, Math.abs(uz)));
     const edge = { x: pen.x + ux * (reach + 0.35), z: pen.z + uz * (reach + 0.35) };
     const scene = G.world.scene as THREE.Scene;
+    const beat = (b: string) => { document.body.dataset.fallen = b; };
+    beat('storm'); c.onEnd(() => { delete document.body.dataset.fallen; });
     G.climate?.force?.(null, 'storm');
     // the camp's Teo stands down while his stand-in plays the scene
     const live = G.guide?.model?.rig?.root as THREE.Object3D | undefined;
@@ -157,7 +162,7 @@ export const FALLEN: EventDef = {
     if (live) { live.visible = false; c.onEnd(() => { live.visible = !x.data.dead; }); }
     const T = teoActor(st, scene, from.x, from.z);
     const wasPaused = G.paused; G.paused = false; c.onEnd(() => { G.paused = wasPaused; });
-    if (T.root) { try { const f = flashlight(); T.root.add(f.g); f.g.position.set(0.25, 1.15, 0.25); f.light.intensity = 8; f.light.distance = 16; ensureGBuffer(f.g); st.props.push(f.g); x.data.lamp = f.light; } catch { /* prop */ } }
+    if (T.root) { try { const f = flashlight(); T.root.add(f.g); f.g.position.set(0.25, 1.15, 0.25); f.light.intensity = 8; f.light.distance = 16; ensureGBuffer(f.g); st.props.push(f.g); x.data.lamp = f.light; x.data.lampG = f.g; } catch { /* prop */ } }
     // the roof sheet that will come down: a Pathfinder hull panel (Blender) lashed over the pen's ridge
     const sheet = placeGlb(scene, 'wreck_panel', { x: pen.x, y: ridgeY + 0.12, z: pen.z, rx: -Math.PI / 2 + 0.08, ry: a, s: Math.max(0.5, Math.min(1.1, pen.w / 5)) });
     st.props.push(sheet);
@@ -198,9 +203,17 @@ export const FALLEN: EventDef = {
     const x0 = sheet.position.x, y0 = sheet.position.y, z0 = sheet.position.z, gx = edge.x + ux * 0.25, gz = edge.z + uz * 0.25, gy = st.ground(gx, gz) + 0.25;
     await c.tween(0.6, (u) => { sheet.position.set(x0 + (gx - x0) * u, y0 + (gy - y0) * u * u, z0 + (gz - z0) * u); sheet.rotation.z = u * 0.5; }, 'in');
     c.sfx('impact', 0.8, 0.8); c.cam.shake(0.5, 0.8);
+    // the grass where he lies goes flat (the sheet came down on it); it stands again when the scene ends
+    const F = G.world?.flora, flat: number[] = [];
+    const flatten = (px: number, pz: number, r: number) => { try { F?.near?.(px, pz, r, (i: number) => { if (!flat.includes(i)) { flat.push(i); F.setGrow(i, 0.1); } }); } catch { /* no flora */ } };
+    c.onEnd(() => { for (const i of flat) { try { F.setGrow(i, 1); } catch { /* flora gone */ } } });
+    flatten(fx, fz, 2.6);
+    beat('strike');
     rain.set(0.4);
     await c.wait(1.4);
-    const L4 = st.at(fx, fz, 0.5);
+    // close on him: the sheet across him, the rain on it
+    const L4 = st.at(fx, fz, 0.4);
+    c.cam.move({ pos: view(L4, a + Math.PI - 0.55, 4.6, 1.6), look: L4, fov: 40, dur: 1.6, ease: 'inOut' });
     st.keep({ pos: view(L4, a + Math.PI - 0.55, 7, 2), look: L4, fov: 46 });
     await c.say('TEO. RESPOND.', { who: 'UNIT 07', style: 'plain' });
     // 4. the forced carry: the carrier drone lifts him and brings him to the pod (always arrives; holding speeds it)
@@ -208,6 +221,9 @@ export const FALLEN: EventDef = {
     void import('../colony/models').then(async (mm) => { const d = await mm.lowpixModel?.('drone_carrier', { height: 0.9, origin: 'ground' }); if (d) drone.add(d); }).catch(() => { /* drone stays empty */ });
     const hatch = spot(st, P, a, 3.2, 0), start = new V3(T.x, PEN.y, T.z);
     drone.position.set(start.x, start.y + 6, start.z);
+    // the drone's lamp: his own light, clipped under the frame and turned down on him
+    const lampG = x.data.lampG as THREE.Group | undefined, lamp = x.data.lamp as THREE.SpotLight | undefined;
+    if (lampG && lamp) { drone.add(lampG); lampG.position.set(0, -0.1, 0); lampG.rotation.set(0, 0, -Math.PI / 2); lamp.intensity = 10; lamp.distance = 10; lamp.angle = 0.7; }
     await c.tween(1.6, (u) => { drone.position.y = start.y + 6 - 4.2 * u; }, 'out');
     T.carried = true;
     const prompt = carryPrompt(); c.onEnd(() => prompt.dispose());
@@ -216,7 +232,8 @@ export const FALLEN: EventDef = {
     c.cam.track(() => ({ pos: new V3(drone.position.x + vox, drone.position.y + voy, drone.position.z + voz), look: drone.position.clone().setY(drone.position.y - 1) }), 2.5);
     c.task((dt) => {
       if (k >= 1) return true;
-      k = Math.min(1, k + dt * (prompt.held ? 0.16 : 0.07)); prompt.set(k);
+      const k0 = k; k = Math.min(1, k + dt * (prompt.held ? 0.16 : 0.07)); prompt.set(k);
+      if (k0 < 0.5 && k >= 0.5) beat('carry');
       const px = start.x + (hatch.x - start.x) * k, pz = start.z + (hatch.z - start.z) * k, gy = st.ground(px, pz);
       drone.position.set(px, gy + 1.8 + Math.sin(k * Math.PI) * 1.2, pz);
       T.set(px, drone.position.y - 1.45, pz);
@@ -229,9 +246,7 @@ export const FALLEN: EventDef = {
     await c.tween(1.2, (u) => { drone.position.y += 2.5 * u * 0.05; });
     // 5. at the pod: his last three lines
     // the grass where he lies goes flat under the drone's downwash (it stands again when the scene ends)
-    const F = G.world?.flora, flat: number[] = [];
-    try { F?.near?.(hatch.x, hatch.z, 2.8, (i: number) => { flat.push(i); F.setGrow(i, 0.1); }); } catch { /* no flora */ }
-    c.onEnd(() => { for (const i of flat) { try { F.setGrow(i, 1); } catch { /* flora gone */ } } });
+    flatten(hatch.x, hatch.z, 2.8);
     const L5 = hatch.clone().setY(hatch.y + 0.3);
     c.cam.cut(view(L5, a + 1.3, 3, 1.5), L5, 34);
     c.cam.move({ pos: view(L5, a + 1.15, 2.3, 1.25), look: hatch.clone().setY(hatch.y + 0.25), fov: 30, dur: 12, ease: 'inOut' });
@@ -239,7 +254,9 @@ export const FALLEN: EventDef = {
     await c.wait(1.2);
     await c.say(`Seven... the filter. It cracked when we came down. Six years ago.`, { who: 'TEO', style: 'plain', pitch: 0.74, hold: 1 });
     await c.say(`Keep them fed. They'll work for you if you keep them fed.`, { who: 'TEO', style: 'plain', pitch: 0.72, hold: 1.2 });
-    await c.say(`You were always going to be fine.`, { who: 'TEO', style: 'plain', pitch: 0.7, hold: 1.6 });
+    const last = c.say(`You were always going to be fine.`, { who: 'TEO', style: 'plain', pitch: 0.7, hold: 1.6 });
+    await c.wait(1); beat('lines');
+    await last;
     await c.wait(1.2);
     // 6. blackout; rain; the grave
     await c.fade(1, 0.6);
@@ -255,6 +272,7 @@ export const FALLEN: EventDef = {
     c.cam.move({ pos: view(L6, a + 2.6, 4, 1.1), look: GV.clone().setY(GV.y + 0.5), dur: 8, ease: 'inOut' });
     await c.wait(2.5);
     st.keep();
+    beat('grave');
     await c.card('TEO BARRERA', 'SURVEY LEAD · UNAA PATHFINDER', 'HE TAUGHT US', 4.2, 'IN MEMORIAM');
     rain.set(0.2);
     await c.wait(0.6);

@@ -44,7 +44,7 @@ export const GLB_MOTION: Record<string, GlbMotion[]> = {
   constructor_press: [{ mode: 'press', axis: 'y', speed: 0.9, amp: 0.16 }, { mode: 'spin', axis: 'x', speed: 5 }],
   field_bench: [{ mode: 'spin', axis: 'x', speed: 7 }, { mode: 'rock', axis: 'x', speed: 2.2, amp: 0.18 }],
   campfire_forge: [{ mode: 'rock', axis: 'x', speed: 1.4, amp: 0.2 }],
-  foundry: [{ mode: 'rock', axis: 'x', speed: 0.35, amp: 0.35 }, { mode: 'spin', axis: 'z', speed: 10 }, { mode: 'press', axis: 'x', speed: 0.4, amp: 0.35 }],
+  foundry: [{ mode: 'rock', axis: 'x', speed: 0.35, amp: 0.35 }, { mode: 'spin', axis: 'x', speed: 10 }, { mode: 'press', axis: 'x', speed: 0.4, amp: 0.35 }],
   kiln: [{ mode: 'spin', axis: 'x', speed: 6 }],
   sawbench: [{ mode: 'spin', axis: 'x', speed: 18 }, { mode: 'press', axis: 'z', speed: 0.5, amp: 0.28 }, { mode: 'spin', axis: 'x', speed: 8 }],
   refinery: [{ mode: 'spin', axis: 'z', speed: 8 }, { mode: 'spin', axis: 'y', speed: 2.5 }],
