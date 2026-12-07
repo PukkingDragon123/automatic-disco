@@ -300,3 +300,49 @@ Kenney samples in `public/sfx/ui/`, and `cine` thuds reuse its rubberduck hits.
 | `music/explore_1` | Space Music: Out There (OutThere.ogg) | yd | https://opengameart.org/content/space-music-out-there | CC0 |
 | `music/explore_2` | Galactic Temple (GalacticTemple.ogg) | yd | https://opengameart.org/content/galactic-temple | CC0 |
 | `music/explore_3` | Background space track (My Very Own Dead Ship) (MyVeryOwnDeadShip.ogg) | yd | https://opengameart.org/content/background-space-track | CC0 |
+
+## Fauna: abilities, courtship, wings (src/life/abilities/sounds.ts, public/sfx/game/{ab,court,wing,bug}_*)
+Recorded sounds only, all CC0 Freesound originals (their HQ previews), cut, peak-matched, faded and encoded mono MP3 at
+40 kbps by an offline script (ffmpeg); the game only plays, pitches and mixes them. CC0 needs no attribution; every
+author is credited with thanks.
+
+| files | source (original title) | author | page | licence |
+|---|---|---|---|---|
+| `game/ab_squirt_1`, `game/ab_squirt_2` | Blood squirting | TyrantTim | https://freesound.org/people/TyrantTim/sounds/800865/ | CC0 |
+| `game/ab_squirt_3` | Gushing Flesh | magnuswaker | https://freesound.org/people/magnuswaker/sounds/563315/ | CC0 |
+| `game/ab_burst_1` | Explosion with gore distance | koipoif | https://freesound.org/people/koipoif/sounds/709007/ | CC0 |
+| `game/ab_burst_2` | Gut Rip (Unbladed) | magnuswaker | https://freesound.org/people/magnuswaker/sounds/530919/ | CC0 |
+| `game/ab_pop_1` | Firecracker | j1987 | https://freesound.org/people/j1987/sounds/140711/ | CC0 |
+| `game/ab_hiss_1` | Spray_Can_Hiss_2.wav | michael_grinnell | https://freesound.org/people/michael_grinnell/sounds/464428/ | CC0 |
+| `game/ab_hiss_2` | Steam/hiss | wubitog | https://freesound.org/people/wubitog/sounds/234782/ | CC0 |
+| `game/ab_puff_1` | PuffOfSmoke.wav | euanmj | https://freesound.org/people/euanmj/sounds/442873/ | CC0 |
+| `game/ab_puff_2` | Poof of Smoke | Planman | https://freesound.org/people/Planman/sounds/208111/ | CC0 |
+| `game/ab_bubble_1` | mutliple bubbles bursting | florianreichelt | https://freesound.org/people/florianreichelt/sounds/683100/ | CC0 |
+| `game/ab_quill_1` | Rodents - African Crested Porcupine; Rattling Quills, Close Perspective | TheKingOfGeeks360 | https://freesound.org/people/TheKingOfGeeks360/sounds/867551/ | CC0 |
+| `game/ab_whoosh_1`, `game/ab_whoosh_2`, `game/ab_whoosh_3` | Arrows Fly By.mp3 | DigPro120 | https://freesound.org/people/DigPro120/sounds/394004/ | CC0 |
+| `game/ab_snap_1` | whip and crack sound | JayRom01 | https://freesound.org/people/JayRom01/sounds/615761/ | CC0 |
+| `game/ab_snap_2` | Whip Crack.m4a | SciFiSounds | https://freesound.org/people/SciFiSounds/sounds/529925/ | CC0 |
+| `game/ab_snakehiss_1` | Snake Hiss | xoiziox | https://freesound.org/people/xoiziox/sounds/553374/ | CC0 |
+| `game/ab_snakehiss_2` | Snake Tongue Hiss.WAV | bowlingballout | https://freesound.org/people/bowlingballout/sounds/678971/ | CC0 |
+| `game/ab_spit_1` | NPX Throat Clearing and Spit 2.wav | noahpardo | https://freesound.org/people/noahpardo/sounds/352407/ | CC0 |
+| `game/ab_cough_1`, `game/ab_cough_2`, `game/ab_cough_3` | Cat Coughing.wav | har2h | https://freesound.org/people/har2h/sounds/561726/ | CC0 |
+| `game/ab_thud_1`, `game/ab_thud_2` | Dinosaur falls to the ground | Breviceps | https://freesound.org/people/Breviceps/sounds/457531/ | CC0 |
+| `game/ab_thud_3` | Thump 1.wav | _stubb | https://freesound.org/people/_stubb/sounds/389636/ | CC0 |
+| `game/ab_vomit_1` | vomit.wav | arnaump | https://freesound.org/people/arnaump/sounds/232540/ | CC0 |
+| `game/ab_twig_1` | twig snap classic.wav | martian | https://freesound.org/people/martian/sounds/251464/ | CC0 |
+| `game/ab_twig_2` | Twig Snap 05.wav | Glitchedtones | https://freesound.org/people/Glitchedtones/sounds/322416/ | CC0 |
+| `game/court_song_1`, `game/court_song_2`, `game/court_song_3` | Blackbird (isolated) | richwise | https://freesound.org/people/richwise/sounds/811988/ | CC0 |
+| `game/court_coo_1`, `game/court_coo_2` | Domestic Dove Coo | haulaway | https://freesound.org/people/haulaway/sounds/735366/ | CC0 |
+| `game/court_caw_1` | Crow Caw | qubodup | https://freesound.org/people/qubodup/sounds/813115/ | CC0 |
+| `game/court_hoot_1`, `game/court_hoot_2` | Owl Hoot | Breviceps | https://freesound.org/people/Breviceps/sounds/465697/ | CC0 |
+| `game/court_peacock_1`, `game/court_peacock_2` | Bird, Peacock Call | Kinoton | https://freesound.org/people/Kinoton/sounds/688203/ | CC0 |
+| `game/court_gobble_1` | Turkey - Gobble - 96kHz.wav | JarredGibb | https://freesound.org/people/JarredGibb/sounds/233123/ | CC0 |
+| `game/court_croak_1` | Frog Croak | willcarpenter3 | https://freesound.org/people/willcarpenter3/sounds/716959/ | CC0 |
+| `game/court_chirp_1`, `game/court_chirp_2` | Single Cricket Chirping, Close Perspective 02 | HECKFRICKER | https://freesound.org/people/HECKFRICKER/sounds/753272/ | CC0 |
+| `game/court_bellow_1`, `game/court_bellow_2` | 250910_22h43 Gergueil D104 - Brame | Sadiquecat | https://freesound.org/people/Sadiquecat/sounds/826421/ | CC0 |
+| `game/court_rattle_1` | S27-31 Porcupine puffing grunting & rattling quills.wav | craigsmith | https://freesound.org/people/craigsmith/sounds/675452/ | CC0 |
+| `game/wing_flap_1` | Wing Flap 1.wav | _stubb | https://freesound.org/people/_stubb/sounds/389634/ | CC0 |
+| `game/wing_flap_2` | Beating wings of a pigeon | gerardcatala | https://freesound.org/people/gerardcatala/sounds/153277/ | CC0 |
+| `game/bug_buzz_1` | Buzzing Insect Short.mp3 | FunWithSound | https://freesound.org/people/FunWithSound/sounds/390733/ | CC0 |
+| `game/bug_buzz_2` | Bumblebee | Breviceps | https://freesound.org/people/Breviceps/sounds/466795/ | CC0 |
+| `game/bug_wing_1`, `game/bug_wing_2` | Cicada Wings Closeup Buzzes Denoised | loganzsound | https://freesound.org/people/loganzsound/sounds/872856/ | CC0 |

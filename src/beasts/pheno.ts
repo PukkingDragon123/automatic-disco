@@ -8,7 +8,8 @@ import { beastDesign, BEASTS } from '../life/bestiary';
 import { mutate, type Design, type SpliceForm, type Pattern } from '../life/design';
 import { RAMPS, type RampName } from '../art/palette';
 import { FN_TAG_GENE } from '../life/genesBio';
-import { SLOTS, BODY_SLOTS, expressed, rumpsOf, armsOf, type Genome, type Slot, type Tag, type OrganKind, type Allele } from './genome';
+import { SLOTS, BODY_SLOTS, expressed, rumpsOf, armsOf, abilityTag, type Genome, type Slot, type Tag, type OrganKind, type Allele } from './genome';
+import { abilityOfTag } from '../life/abilities/defs';
 import { SPECIES_GENES, ORGAN_COMFORT, slotOfGene, speciesName } from './species';
 
 export interface Body {
@@ -30,6 +31,8 @@ export interface Body {
   grafts: Slot[];
   /** slots whose shown allele carries a mutation */
   mutated: Slot[];
+  /** weird abilities its shown alleles carry (life/abilities ids, e.g. 'blood_squirt') */
+  abilities: string[];
 }
 
 export function bodyOf(g: Genome): Body {
@@ -60,6 +63,7 @@ export function bodyOf(g: Genome): Body {
     base, donors, tags, organ, rumps, arms, temper: SPECIES_GENES[donors.head]?.temper ?? null,
     diet: J?.diet ?? 'fodder', fodder: Math.max(0.5, fodder), comfort, small: !!B.small,
     grafts: SLOTS.filter((s) => X[s].sp1), mutated: SLOTS.filter((s) => (X[s].mut ?? 0) !== 0),
+    abilities: [...new Set(SLOTS.map((s) => abilityOfTag(abilityTag(s, X[s]))?.id).filter((x): x is string => !!x))],
   };
 }
 
@@ -121,6 +125,8 @@ export function designOf(g: Genome, o: { fit?: string[]; grown?: number } = {}):
   d.name = lineageName(g, b);
   if (!pure) breedCoat(d);
   if (o.fit?.length) d.fit = [...o.fit];
+  // fauna: the abilities the genome shows ride on the design (life/abilities reads them; not a sculpting gene)
+  (d as Design & { abilities?: string[] }).abilities = [...b.abilities];
   if (o.grown !== undefined && o.grown < 1) d.size = clamp(d.size * (0.45 + 0.55 * o.grown), 0, 1);
   if (!pure) {
     const S: SpliceForm = { head: D.head, jaw: D.jaw, torso: D.torso, fore: D.forelimbs, hind: D.hindlimbs, back: D.back, rump: D.rump, tail: D.tail, cover: D.cover };

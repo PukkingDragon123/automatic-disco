@@ -63,6 +63,17 @@ const D: Record<string, Def> = {
   callL: { f: vars(G + 'call_l_', 5), g: 0.36, e: 0.45, w: 0.2 },
 };
 const ALL = Object.values(D).flatMap((d) => [...d.f, ...(d.l ?? [])]).concat(vars(V + 'm_', 8), vars(V + 'f_', 8));
+/** a sound definition (recorded variants under public/, without '.mp3'; gain, rate, size exponent, jitter, layer, reverb) */
+export type SfxDef = Def;
+/** more recorded sounds from another module (fauna: src/life/abilities/sounds.ts); an id already defined is kept */
+export function defineSfx(defs: Record<string, Def>) {
+  for (const k in defs) {
+    if (D[k]) continue;
+    D[k] = defs[k];
+    const f = [...defs[k].f, ...(defs[k].l ?? [])];
+    if (started) bank.preload(f); else ALL.push(...f);
+  }
+}
 
 function init() {
   if (ctx) return;

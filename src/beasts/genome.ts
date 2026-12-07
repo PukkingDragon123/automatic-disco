@@ -7,6 +7,7 @@
 // Pure and deterministic: every random draw comes from the Rand passed in.
 import { Rand, clamp, hashi } from '../core/rand';
 import { SPECIES_GENES } from './species';
+import { carriedOn } from '../life/abilities/defs';
 
 export const SLOTS = ['head', 'jaw', 'torso', 'forelimbs', 'hindlimbs', 'back', 'rump', 'tail', 'cover', 'organ', 'extra'] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -35,6 +36,9 @@ export interface Allele {
   sp1?: true;
   /** heritable drift: the seed of its mutations (0 none) */
   mut?: number;
+  /** a weird-ability gene tag this allele carries (life/abilities: 'ab_blood_squirt' ...; '' none). Unset: the donor
+   *  species' own for this slot (abilityTag reads it), so older saves and hand-made alleles carry it too */
+  ab?: string;
 }
 export type Pair = [Allele, Allele];
 export interface Genome {
@@ -77,8 +81,12 @@ export function wildAllele(sp: string, slot: Slot, r: Rand): Allele {
   if (!G) throw new Error('beasts: no species ' + sp);
   if (slot === 'organ') return G.organ ? { sp, v: G.organ, dom: round3(0.5 + r.next() * 0.3) } : { sp, v: '', dom: round3(0.08 + r.next() * 0.14) };
   if (slot === 'extra') return G.extra ? { sp, v: G.extra, n: 1, dom: round3(0.5 + r.next() * 0.3) } : { sp, v: '', dom: round3(0.08 + r.next() * 0.14) };
-  return { sp, dom: round3(clamp((G.dom?.[slot] ?? 0.5) + (r.next() - 0.5) * 0.5, 0.05, 0.95)) };
+  return { sp, dom: round3(clamp((G.dom?.[slot] ?? 0.5) + (r.next() - 0.5) * 0.5, 0.05, 0.95)), ...abOf(sp, slot) };
 }
+/** fauna: the ability gene a species' allele carries on a slot (life/abilities CARRIERS) */
+const abOf = (sp: string, slot: Slot): { ab?: string } => { const t = carriedOn(sp, slot); return t ? { ab: t } : {}; };
+/** the ability gene tag an allele carries ('' none): its own `ab`, else its donor species' for that slot */
+export const abilityTag = (slot: Slot, a: Allele): string => a.ab ?? carriedOn(a.sp, slot);
 const round3 = (v: number) => Math.round(v * 1000) / 1000;
 /** a wild individual of a species: homozygous for its species, alleles of varied dominance */
 export function wildGenome(sp: string, seed: number): Genome {
@@ -91,14 +99,14 @@ export const cloneGenome = (g: Genome): Genome => ({ seed: g.seed, slots: Object
 
 // ------------------------------------------------------------------------------------------------ splicing
 /** a gene vial: one slot's allele sequenced from a tissue sample of a species */
-export interface Vial { slot: Slot; sp: string; v?: string; n?: number }
+export interface Vial { slot: Slot; sp: string; v?: string; n?: number; /** the ability gene it carries (fauna) */ ab?: string }
 /** the vial the Sequencer makes from a sample for a slot (null: that species has nothing for it, e.g. no organ). An
  *  extra-slot vial is the species' extra limb pair if it has one, else a copy of its rump. */
 export function makeVial(sp: string, slot: Slot): Vial | null {
   const G = SPECIES_GENES[sp]; if (!G) return null;
-  if (slot === 'organ') return G.organ ? { slot, sp, v: G.organ } : null;
+  if (slot === 'organ') return G.organ ? { slot, sp, v: G.organ, ...abOf(sp, slot) } : null;
   if (slot === 'extra') return G.extra === 'arms' ? { slot, sp, v: 'arms', n: 1 } : { slot, sp, v: 'rump', n: 1 };
-  return { slot, sp };
+  return { slot, sp, ...abOf(sp, slot) };
 }
 export interface SpliceOpts {
   /** vials in the rig (one per slot; the rig's slot count is the game's limit) */
@@ -112,6 +120,7 @@ export const spliceOdds = (o: SpliceOpts = {}) => clamp(BREED.splice + (o.geneLa
 /** the allele a vial puts in, stacked on the target parent where it stacks (rumps) */
 export function vialAllele(v: Vial, target: Genome): Allele {
   const a: Allele = { sp: v.sp, dom: 1, sp1: true };
+  if (v.ab) a.ab = v.ab;
   if (v.slot === 'organ') a.v = v.v ?? '';
   if (v.slot === 'extra') {
     a.v = v.v ?? 'rump';

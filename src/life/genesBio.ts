@@ -349,3 +349,12 @@ export const BIO: Record<string, BioInfo & { id: string }> = Object.fromEntries(
 export const isBio = (id: string) => id in BIO;
 export const isPlantGene = (id: string) => !!BIO[id]?.plant;
 export const FN_GROUP_NAME: Record<FnGroup, string> = { dig: 'DIG & TERRAFORM', produce: 'PRODUCE', eco: 'ECOSYSTEM', labour: 'LABOUR', war: 'WAR', control: 'CONTROL' };
+
+// ------------------------------------------------------------------------------------------ weird-ability genes (fauna)
+// The gene tags of the weird abilities (src/life/abilities/defs.ts holds what each one does, its trigger, cooldown and
+// cost). A tag rides on one genome slot's allele (beasts/genome.ts Allele.ab), so it is bred and spliced with that body
+// region: a Scaleback head brings the blood squirt with it. Listed here for the lab and the codex; not a work function.
+import { ABILITY_LIST } from './abilities/defs';
+/** the ability gene tags as GeneDefs (id = tag, e.g. 'ab_blood_squirt') */
+export const ABILITY_GENES: GeneDef[] = ABILITY_LIST.map((a) => ({ id: a.tag, name: a.name, cat: 'defense' as GeneCat, lineage: 'vertebrate' as Lineage, tier: (a.original ? 3 : 2) as 2 | 3, desc: a.desc }));
+export const isAbilityGene = (id: string) => ABILITY_GENES.some((g) => g.id === id);
