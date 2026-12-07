@@ -13,6 +13,7 @@ import { loadGlb, cloneGlb } from '../models/glb';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { gbuf } from '../gfx/gbuf';
+import { GLB_MACHINES } from '../factory/glbMachines';
 
 // ------------------------------------------------------------------ the lowpix models (src/research/art/*.json ->
 // public/models/progression/*.glb, built with the user's lowpix tool), restyled into the game's lighting
@@ -62,7 +63,8 @@ export function registerProgressionBuildings(G: () => Game | null) {
     desc: 'Reads what the colony keeps: a tissue sample (20 RP for a new species, else 2) or survey notes (5 RP). Research Points buy the PATH board\'s RP nodes.',
     hooks: {
       model: (m: MG) => { m.box([0, 0.04, 0], [1.96, 0.08, 1.96], L.CONCRETE); },
-      placed: (b) => dress(b, 'sawbench', () => anyG(G()!)?.world?.scene ?? null, 'logistics', 'wreck_avionics'),
+      // art-bio: the desk is its own .glb (bio_research_desk, factory/glbMachines.ts); the lowpix dress only stands in without it
+      placed: (b) => { if (!GLB_MACHINES[b.kind]) dress(b, 'sawbench', () => anyG(G()!)?.world?.scene ?? null, 'logistics', 'wreck_avionics'); },
       removed: (b) => undress(b),
       tick: (b, dt) => {
         const g = G(), P = g ? anyG(g)?.path : null, st = deskState(b);

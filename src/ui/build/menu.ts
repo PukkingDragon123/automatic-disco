@@ -33,7 +33,7 @@ const fmt = (n: number) => (n >= 100 ? Math.round(n).toString() : n >= 10 ? n.to
 /** the flagship of each section (its small render is on the tab) */
 const FLAG: Record<BuildCat, FKind[]> = {
   extraction: ['miner1'], storage: ['st_bin', 'silo', 'crate'], logistics: ['splitter', 'belt1'], processing: ['smelter'], power: ['steamgen', 'boiler'],
-  bio: ['field', 'shed'], research: ['lab'], defence: ['turret'], habitat: ['room', 'barracks'], decor: ['flagpole', 'floodlight'],
+  bio: ['field', 'shed'], research: ['lab'], defence: ['turret'], habitat: ['room', 'lamp'], decor: ['flagpole', 'floodlight'],
 };
 /** tab labels (Spleen at 24 px) */
 const SHORT: Record<BuildCat, string> = { extraction: 'EXTRACT', storage: 'STORAGE', logistics: 'LOGISTIC', processing: 'PROCESS', power: 'POWER', bio: 'BIO-ENG', research: 'RESEARCH', defence: 'DEFENCE', habitat: 'HABITAT', decor: 'DECOR' };

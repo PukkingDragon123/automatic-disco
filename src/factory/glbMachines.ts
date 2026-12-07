@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import type { FBuilding } from './factory';
 import type { Part } from './models';
 import { GlbInstances, glbInfo, type GlbAsset } from '../models/glb';
+import { PROPS9, PROP_BUILDINGS } from '../models/props9';
 import type { GFlag } from '../gfx/gbuf';
 
 /** building kind -> v9 model name */
@@ -34,6 +35,9 @@ export const GLB_MACHINES: Record<string, string> = {
   composter: 'composter',
   feed_mixer: 'feed_mixer',
   loom: 'loom',
+  // art-bio: the bio machines, beast furniture and room props (src/models/props9.ts): sampler, sequencer, splice_rig,
+  // implant_table, nest, research_desk, trough, straw_bed, cage_trap, shearing_post, lamp, shelf, planterbox, crate
+  ...Object.fromEntries(PROP_BUILDINGS.map((k) => [k, PROPS9[k]])),
 };
 
 export type GlbMotion = Pick<Part, 'mode' | 'axis' | 'speed' | 'amp'>;
@@ -53,6 +57,10 @@ export const GLB_MOTION: Record<string, GlbMotion[]> = {
   composter: [{ mode: 'spin', axis: 'x', speed: 1.5 }],
   feed_mixer: [{ mode: 'spin', axis: 'x', speed: 3 }, { mode: 'press', axis: 'z', speed: 0.6, amp: 0.2 }],
   loom: [{ mode: 'bob', axis: 'y', speed: 0.5, amp: 0.08 }, { mode: 'rock', axis: 'x', speed: 1.0, amp: 0.22 }, { mode: 'spin', axis: 'z', speed: 4 }],
+  // art-bio: the Sequencer's vial carousel turns and its tape spools run; the Splice Rig's injector carriage travels
+  // its gantry over the vial drum, which indexes round
+  bio_sequencer: [{ mode: 'spin', axis: 'y', speed: 1.2 }, { mode: 'spin', axis: 'z', speed: 3 }, { mode: 'spin', axis: 'z', speed: 3 }],
+  bio_splice_rig: [{ mode: 'press', axis: 'x', speed: 0.25, amp: 0.45 }, { mode: 'spin', axis: 'y', speed: 0.6 }],
 };
 
 /** the index into the part motions for a .glb node name ('part0' -> 0), or -1 */

@@ -12,6 +12,8 @@ import { L } from '../factory/tex';
 import { lowpixModel } from '../ui/build/vignette';
 import { mergeStatic } from '../gfx/mergeStatic';
 import { fieldHooks } from '../rooms/field';
+import { registerContent } from '../rooms/classify';
+import { buildPlantObject, floraSpeciesFor } from '../world/floraObject';
 
 export type BuildCat = 'extraction' | 'storage' | 'logistics' | 'processing' | 'power' | 'bio' | 'research' | 'defence' | 'habitat' | 'decor';
 export interface CatDef { k: BuildCat; name: string; short: string; key: string }
@@ -273,6 +275,33 @@ export const RUN_KINDS = new Set(['belt1', 'belt2', 'belt3', 'pipe', 'wall', 'fo
 export const RUN_TILE_S = 0.5;
 const toolDef = (x: Partial<FDef>): Partial<FDef> => ({ input: 'none', output: 'none', solid: false, store: 0, buf: 0, ...x });
 
+// art-bio: the stand-in shapes (ghosts, scaffolds, until the .glb arrives) of the lamp and the shelf
+const LAMP_SHAPE = (m: MG) => {
+  m.bbox([-0.18, 0.06, -0.18], [0.34, 0.12, 0.34], L.CONCRETE, { b: 0.02 });
+  m.bbox([-0.18, 1.2, -0.18], [0.12, 2.2, 0.12], L.WOOD, { b: 0.01 });
+  m.bbox([0.12, 2.16, -0.18], [0.66, 0.1, 0.08], L.WOOD, { b: 0.01 });
+  m.cyl([0.4, 1.78, -0.18], 0.09, 0.24, L.STEEL, { n: 8 });
+};
+const SHELF_SHAPE = (m: MG) => {
+  for (const x of [-0.9, 0.9]) for (const z of [-0.38, 0.18]) m.box([x, 0.95, z], [0.05, 1.9, 0.05], L.GUN);
+  for (const y of [0.17, 0.83, 1.49]) m.bbox([0, y, -0.1], [1.86, 0.03, 0.6], L.WOOD, { b: 0.008 });
+};
+/** the planter box's plant: a local small species (no trees) grown on the soil, about a metre tall */
+const planterHooks = {
+  placed: (b: { id: number; x: number; y: number; z: number; r: number; dead: boolean }, f: { render: { group: THREE.Object3D } }) => {
+    try {
+      const small = floraSpeciesFor().filter((s) => !s.tree);
+      if (!small.length || b.dead) return;
+      const o = buildPlantObject(small[b.id % small.length], b.id * 7 + 3, 'light', { shadows: true });
+      const h = (o.userData.plant as { height?: number } | undefined)?.height ?? 1;
+      o.scale.setScalar(Math.min(1.4, 0.95 / Math.max(0.05, h)));
+      o.position.set(b.x, b.y + 0.48, b.z); o.rotation.y = b.id * 1.9;
+      f.render.group.add(o); (b as unknown as { __plant?: THREE.Object3D }).__plant = o;
+    } catch (e) { console.warn('planter plant', e); }
+  },
+  removed: (b: unknown) => { const o = (b as { __plant?: THREE.Object3D }).__plant; o?.removeFromParent(); },
+};
+
 let done = false;
 /** add the colony buildings (once, before the catalogue is shown) */
 export function registerColonyBuildings() {
@@ -292,7 +321,17 @@ export function registerColonyBuildings() {
   B('floodlight', 'Floodlight Mast', 'decor', 1, 1, 3.4, { ore: 4, copper_wire: 1 }, 1, 'Two lamps on a mast. Night shifts work faster in the light.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 4 });
   B('flagpole', 'UNAA Flagpole', 'decor', 1, 1, 3.8, { ore: 3 }, 0, 'The program flag over the settlement.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 3 });
   B('fence', 'Timber Fence', 'decor', 1, 1, 1.0, { carbon: 2 }, 0, 'Post-and-rail fencing. Drag to lay a run.', { input: 'none', output: 'none', skill: 'works', work: 1 });
-  B('planterbox', 'Planter Box', 'decor', 1, 1, 0.9, { carbon: 3, soil: 4 }, 0, 'A box of hardy shrubs.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 2 });
+  // art-bio: the planter box plants one of the region's own small plants (not a tree) on its soil, as the eco planter
+  // sows local species; decor for the room score
+  B('planterbox', 'Planter Box', 'decor', 1, 1, 0.9, { carbon: 3, soil: 4 }, 0, 'A box of the region\'s own hardy plants.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 2, hooks: { model: MODELS.planterbox, ...planterHooks } });
+  registerContent('planterbox', ['decor']);
+  // art-bio: the room lamp and the shelf (src/models/props9.ts; drawn by their .glb, factory/glbMachines.ts): a Barn, a
+  // Clinic and a Research Room need a lamp (rooms/classify.ts tags 'lamp'), a store or lab takes shelves ('shelf')
+  B('lamp', 'Lamp', 'habitat', 1, 1, 2.4, { plank: 2, iron_rod: 1 }, 0, 'A hurricane lantern on a bracket post. It lights the room it stands in: a Barn, a Clinic and a Research Room need one.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 2, hooks: { model: LAMP_SHAPE } });
+  B('shelf', 'Shelf', 'storage', 2, 1, 1.9, { plank: 4, iron_rod: 2 }, 0, 'Slotted-angle racking with plank shelves, stocked with sacks, jars and rope. Furnishes a store, a lab or a barn.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 3, hooks: { model: SHELF_SHAPE } });
+  // art-bio: V9 2.7 has no premade buildings: the Worker Pen leaves the menu; beasts live in a drawn room the classifier
+  // calls a Barn (trough, straw beds, a lamp, a window)
+  if (FDEFS.barracks) FDEFS.barracks.hidden = true;
   B('signpost', 'Signpost', 'decor', 1, 1, 2.0, { ore: 1, carbon: 1 }, 0, 'A stencilled direction board.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 1 });
   B('bench', 'Bench', 'decor', 2, 1, 0.9, { carbon: 4 }, 0, 'Somewhere for the crew to sit at shift change.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 2 });
 }

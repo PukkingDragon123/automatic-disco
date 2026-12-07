@@ -2,7 +2,7 @@
 channel skid with rubber feet: a riveted olive cabinet built of panels with a glazed, hinged front door; behind the
 glass a lit three-tier brass carousel of stoppered glass vials (teal, red, amber, green, violet) turns ('part0', spin
 about y). Over the cabinet a bank of glass valves glows amber behind a wire guard. On the right a console: a sloped
-panel with the gene readout, three dials, toggles and knobs, the punched-tape reader whose two spools turn ('part1',
+panel with the gene readout, three dials, toggles and knobs, the punched-tape reader whose two spools turn ('part1', 'part2',
 spin about z) and whose tape spills into a wire basket; the sample drawer ('in0') and a reagent rack of bottles over
 it, a small centrifuge on the console top. Conduit down the back. 'lamp' is the status lens on the cabinet top,
 'work' the operator's spot in front, 'out' the finished vials' tray.
@@ -15,7 +15,7 @@ from _factory import deco, gauge, plate, weld, stencil, hand_wheel, AX, AZ
 from _bio import vial, bottle, jar, stain, rot_to
 
 MODELS = ['bio_sequencer']
-m = Model('bio_sequencer', density=32, notes='sequencer; part0 = vial carousel (spin y), part1 = tape spools (spin z)')
+m = Model('bio_sequencer', density=32, notes='sequencer; part0 = vial carousel (spin y), part1, part2 = tape spools (spin z)')
 b = m.body
 rnd = random.Random(5)
 FLUIDS = ['vial_teal', 'vial_red', 'vial_amber', 'vial_green', 'vial_violet']
@@ -107,8 +107,8 @@ b.box((0.34, 0.06, 0.07), at=(kx, Y0 + 1.03, -0.05), zone='steel_dark', bevel=0.
 # the punched-tape reader on the console's back riser: two spools (part1), the tape and its basket
 TY = Y0 + 1.03
 b.box((0.5, 0.28, 0.04), at=(kx, Y0 + 1.06, -0.36), zone='paint_dark', bevel=0.006)
-spl = m.part('part1', pivot=(kx, TY + 0.08, -0.33))
-for s in (-1, 1):
+for k, s in enumerate((-1, 1)):
+    spl = m.part('part%d' % (k + 1), pivot=(kx + s * 0.15, TY + 0.08, -0.32))   # each spool turns about its own hub
     spl.cyl(0.09, 0.03, at=(kx + s * 0.15, TY + 0.08, -0.32), rot=AZ, zone='alu', sides=12)
     spl.cyl(0.07, 0.032, at=(kx + s * 0.15, TY + 0.08, -0.32), rot=AZ, zone='paper', sides=12)
     spl.cyl(0.015, 0.04, at=(kx + s * 0.15, TY + 0.08, -0.31), rot=AZ, zone='steel_dark', sides=6)

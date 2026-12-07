@@ -323,7 +323,7 @@ export class Ranch {
     }
     if (rt.act === 'sleep') {
       if (b.needs.rest >= 96 || (b.needs.food < NEEDS.red && rt.t > 20)) { rt.bed = null; this.setAct(rt, 'idle'); return; }
-      if (rt.bed && !rt.bed.dead) { if (this.walk(c, rt.bed.x, rt.bed.z, 0.3)) { c.mind = 'sleep'; c.yaw = 0; } }
+      if (rt.bed && !rt.bed.dead) { if (this.walk(c, rt.bed.x, rt.bed.z, 0.3)) { c.mind = 'sleep'; c.yaw = -(rt.bed.r & 3) * Math.PI / 2; } }   // art-bio: lengthwise in the stall, head to its front
       else if (c.mind !== 'sleep') c.mind = 'sleep';
       return;
     }
@@ -793,7 +793,7 @@ export class Ranch {
         for (const [id, n] of Object.entries(bill)) if (ITEMS[id as ItemId]) this.f?.take(id as ItemId, n);
       }
       op.phase = 'table'; op.t = 0; op.dur = SURGERY_S * (1 + this.effect(room, 'install'));
-      c.mind = 'sleep'; c.yaw = Math.PI / 2; t.status = 'working'; t.work = 1;
+      c.mind = 'sleep'; c.yaw = Math.PI / 2 - (t.r & 3) * Math.PI / 2; t.status = 'working'; t.work = 1;   // art-bio: head into the table's neck yoke (+x)
       sfx('weld' as never, 1, 0.6);
       return;
     }

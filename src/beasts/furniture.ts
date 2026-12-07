@@ -181,8 +181,8 @@ interface Spec { name: string; w: number; d: number; h: number; cost: Record<str
 const SPEC = (): Record<BioKind, Spec> => ({
   trough: { name: 'Trough', w: 2, d: 1, h: 0.8, cost: { plank: 4, [ROD()]: 1 }, skill: 'pen', input: 'all', buf: 24, solid: false, model: 'trough',
     desc: 'A strapped plank trough. Haulers fill it with fodder; the beasts of the room it stands in eat from it. A Pen needs one.' },
-  straw_bed: { name: 'Straw Bed', w: 2, d: 1, h: 0.4, cost: { plank: 3, fibre: 4 }, skill: 'pen', solid: false,
-    desc: 'A plank frame heaped with straw. One beast sleeps here: two minutes fill its rest. A Pen wants one per two beasts.' },
+  straw_bed: { name: 'Straw Bed', w: 2, d: 3, h: 1.3, cost: { plank: 3, fibre: 4 }, skill: 'pen', solid: false,   // art-bio: a 2 x 3 stall (beasts are cow-sized)
+    desc: 'A bedded stall heaped with straw. One beast sleeps here: two minutes fill its rest. A Pen wants one per two beasts.' },
   nest: { name: 'Nest', w: 2, d: 2, h: 1.4, cost: { plank: 4, fibre: 8 }, skill: 'breeding_pen', solid: false,
     desc: 'A straw nest under a tin hood. With a trough and two beds it makes a Breeding Pen: two tame adults there breed.' },
   cage_trap: { name: 'Cage Trap', w: 2, d: 2, h: 1.5, cost: { plank: 6, [ROD()]: 2 }, skill: 'cage_trap', input: 'all', buf: 2, solid: false,
