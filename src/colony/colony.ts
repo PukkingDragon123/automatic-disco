@@ -816,7 +816,7 @@ export class Colony {
     return {
       v: 2, t: this.g.world.time, sol: this.sol, day: this.g.world.day, vitals: this.vitals.toJSON(), podHp: this.pod.hp, braced: this.pod.braced, boom: !!this.boom, yaw: this.pod.yaw,
       arms: this.arms.map((a) => ({ kind: a.kind, hp: a.hp, i: a.hpt.i })),
-      drones: this.drones.map((d) => ({ kind: d.kind, hp: d.hp, battery: d.battery })),
+      drones: this.drones.map((d) => ({ kind: d.kind, hp: d.hp, battery: d.battery, ...(d.load ? { load: { ...d.load } } : {}) })),
       structures: this.structures.map((s) => ({ kind: s.kind, x: s.x, z: s.z, hp: s.hp, progress: s.progress, mode: s.mode })),
       slots: this.slots.toJSON(), losses: this.losses,
       // the wreck: where it lies and what is already stripped (a resumed region rebuilds it without those pieces)
@@ -835,7 +835,8 @@ export class Colony {
     if (s.boom) this.addBoom();
     for (const a of this.arms.slice()) { a.dispose(); } this.arms.length = 0;
     for (const a of s.arms) { const arm = this.addArm(a.kind, a.i); if (arm) arm.hp = a.hp; }
-    for (const d0 of s.drones) { const d = this.addDrone(d0.kind); d.hp = d0.hp; d.battery = d0.battery; }
+    // a carrier saved with lumps in its grab tips them into the hold on the way back in (nothing is lost)
+    for (const d0 of s.drones) { const d = this.addDrone(d0.kind); d.hp = d0.hp; d.battery = d0.battery; const L = (d0 as { load?: { item: string; n: number } }).load; if (L && L.n > 0) this.stock.put(L.item, L.n, this.pod.x, this.pod.z); }
     for (const st of s.structures) { const x = this.addStructure(st.kind, st.x, st.z, st.progress >= 1); x.hp = st.hp; x.progress = st.progress; x.mode = st.mode; }
     this.slots.load(s.slots);
     // the wreck (a resumed region skips the crash site: lay the debris again without the stripped pieces)

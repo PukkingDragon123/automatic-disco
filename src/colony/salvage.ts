@@ -147,7 +147,7 @@ export class Salvage {
   private freeCarrier(): Drone | null {
     let best: Drone | null = null;
     for (const d of this.c.drones) {
-      if (d.kind !== 'carrier' || d.steering || d.cargo || d.carrying || d.hp <= 0 || this.c.fitOf(d) < 1) continue;
+      if (d.kind !== 'carrier' || d.steering || d.cargo || d.load || d.carrying || d.limping || d.hp <= 0 || this.c.fitOf(d) < 1) continue;
       if (d.order && d.order.k !== 'return') continue;
       if (d.battery < d.def.battery * 0.3) continue;
       if (!best || d.battery > best.battery) best = d;

@@ -19,6 +19,7 @@
 //   __robot.flat()         the carrier's battery runs flat out there: it limps home at 0.5 m/s with its load
 // Params: &seed=11 &biome=meadow; &mine lands the pod next to a soft seam (found on a scratch copy of the region) so
 // the claw can hand-mine it.
+import * as THREE from 'three';
 import type { Engine } from '../app/engine';
 import type { Input } from '../app/input';
 import type { Game } from '../game/game';
@@ -30,9 +31,16 @@ import { KIND_INFO } from '../inv/kinds';
 import type { Storage } from '../inv/storage';
 
 type Stock = { total: number; items: Record<string, number> };
+/** every real item in the stores: the hold, the containers and the works' central stock (counted per item, so a
+ *  material class such as carbon is not counted again on top of the wood that pays it) */
 const stockOf = (g: Game): Stock => {
   const items: Record<string, number> = {}; let total = 0;
-  for (const id of Object.keys(ITEMS)) { const n = g.factory?.count(id as never) ?? 0; if (n > 0) { items[id] = n; total += n; } }
+  const add = (id: string, n: number) => { if (n > 0 && ITEMS[id]) { items[id] = (items[id] ?? 0) + n; total += n; } };
+  const st = (g as unknown as { storage?: Storage }).storage;
+  if (st) {
+    for (const ct of st.all()) for (const e of ct.contents()) add(e.item, e.n);
+    for (const [id, n] of Object.entries((g.factory as unknown as { inventory?: Record<string, number> } | undefined)?.inventory ?? {})) add(id, Math.floor(n));
+  } else for (const id of Object.keys(ITEMS)) add(id, g.factory?.count(id as never) ?? 0);
   return { total, items };
 };
 
@@ -52,9 +60,12 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   // every piece that reaches the hold, summed from the colony's 'salvaged' events since the landing
   const salvaged: Record<string, number> = {};
   g.on('salvaged', (d: { yield: Record<string, number> }) => { for (const [k, n] of Object.entries(d.yield)) salvaged[k] = (salvaged[k] ?? 0) + n; });
-  const step = (s: number, dt = 1 / 20) => { for (let t = 0; t < s; t += dt) { c.update(dt, dt); g.world.time += dt; } };
+  // the colony stepped synchronously; the fog of war follows the units every quarter second as it does in play
+  const step = (s: number, dt = 1 / 20) => { let v = 0; for (let t = 0; t < s; t += dt) { c.update(dt, dt); g.world.time += dt; if ((v += dt) >= 0.25) { v = 0; g.vision.update(0.25, true); } } g.vision.update(0, true); };
   const R = {
     g, c, landing: atLanding,
+    /** the tree spot the claw last cut wood at */
+    lastTree: null as { x: number; z: number } | null,
     stock: () => stockOf(g),
     salvageAll: () => c.salvageAll(),
     run: (s: number) => { step(s); return stockOf(g); },
@@ -96,22 +107,42 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     },
     cutWood: (n = 8) => {
       const arm = c.arms.find((a) => a.kind === 'manipulator'); if (!arm) return -1;
-      const pod = c.pod; let spot: [number, number] | null = null;
-      for (let r = 3.2; r <= arm.reach - 0.2 && !spot; r += 0.4) for (let a = 0; a < 64; a++) {
+      // tree spots in the claw's sector, the comfortable middle of the boom's reach first
+      const pod = c.pod, spots: { x: number; z: number; r: number }[] = [];
+      for (let r = 3.2; r <= arm.reach - 0.2; r += 0.4) for (let a = 0; a < 64; a++) {
         const x = pod.x + Math.sin((a / 64) * Math.PI * 2) * r, z = pod.z + Math.cos((a / 64) * Math.PI * 2) * r;
         if (!arm.inReach(x, z)) continue;
-        const s = c.salvage.sourceAt(x, z); if (typeof s !== 'string' && s.k === 'tree') { spot = [x, z]; break; }
+        const s = c.salvage.sourceAt(x, z); if (typeof s !== 'string' && s.k === 'tree') spots.push({ x, z, r });
       }
-      if (!spot) return -1;
+      spots.sort((p, q) => Math.abs(p.r - 5.2) - Math.abs(q.r - 5.2));
       const wood = () => c.stock.count('wood');
-      let t = 0;
-      while (wood() < n && t < 120) {
-        if (!arm.job) { const why = c.salvage.mineAt(arm, spot[0], spot[1]); if (why) { console.log('ROBOT CUT WOOD stopped: ' + why); break; } }
-        step(0.5); t += 0.5;
+      let t = 0; const tried: string[] = [];
+      for (const sp of spots) {
+        if (wood() >= n || t > 150) break;
+        const w0 = wood(), why = c.salvage.mineAt(arm, sp.x, sp.z);
+        if (why) { tried.push(`r${sp.r.toFixed(1)}: ${why}`); continue; }
+        let tt = 0; while (arm.job && wood() < n && tt < 40) { step(0.5); tt += 0.5; }
+        step(1); t += tt + 1;
+        tried.push(`r${sp.r.toFixed(1)}: +${wood() - w0} wood in ${tt.toFixed(1)} s`);
+        if (wood() > w0) R.lastTree = { x: sp.x, z: sp.z };
+        if (arm.job) c.salvage.cancel(arm);
       }
-      c.salvage.cancel(arm); step(1);
-      console.log(`ROBOT CUT WOOD ${wood()} log wood in ${t.toFixed(1)} s`);
+      console.log(`ROBOT CUT WOOD ${wood()} log wood in ${t.toFixed(1)} s · ${tried.slice(0, 6).join(' | ')}`);
       return t;
+    },
+    /** where the claw can actually get down to the ground along its hardpoint's heading: r -> tip miss (m) */
+    reachProbe: () => {
+      const arm = c.arms.find((a) => a.kind === 'manipulator'); if (!arm) return null;
+      const pod = c.pod, h = arm.hpt.angle + pod.yaw, out: Record<string, string> = {};
+      for (const r of [3.0, 3.4, 3.8, 4.2, 4.8, 5.5, 6.2, 6.9]) {
+        const x = pod.x + Math.sin(h) * r, z = pod.z + Math.cos(h) * r, gy = g.world.surfaceY(x, z);
+        arm.target = new THREE.Vector3(x, gy + 0.25, z);
+        step(3);
+        const tp = arm.tip(new THREE.Vector3());
+        out[r.toFixed(1)] = `miss ${Math.hypot(tp.x - x, tp.z - z).toFixed(2)} up ${(tp.y - g.world.surfaceY(tp.x, tp.z)).toFixed(2)}`;
+      }
+      arm.target = null; step(2);
+      return out;
     },
     crate: () => {
       const cost = KIND_INFO.crate.cost as Record<string, number>;
@@ -146,12 +177,13 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     droneMine: () => {
       const R = g.region, pod = c.pod, arm = c.arms.find((a) => a.kind === 'manipulator');
       const seams = R.deposits.map((d, i) => ({ d, i })).filter(({ d }) => d.amount > 0 && !d.hidden && (d.tier ?? 0) === 0 && d.item === 'ore')
-        .map(({ d }) => { const dd = Math.hypot(d.x - pod.x, d.z - pod.z), k = Math.max(0, dd - d.r * 0.5) / (dd || 1); return { d, x: pod.x + (d.x - pod.x) * k, z: pod.z + (d.z - pod.z) * k }; })
-        .filter((s) => !arm?.inReach(s.x, s.z) && c.signalAt(s.x, s.z) >= 0.99)
+        // the seam's near edge (what the grab can work: within its radius plus the pick pad)
+        .map(({ d }) => { const dd = Math.hypot(d.x - pod.x, d.z - pod.z), k = Math.max(0, dd - d.r - 0.2) / (dd || 1); return { d, x: pod.x + (d.x - pod.x) * k, z: pod.z + (d.z - pod.z) * k }; })
+        .filter((s) => !arm?.inReach(s.x, s.z) && c.signalAt(s.x, s.z) >= 0.6)
         .sort((a, b) => Math.hypot(a.x - pod.x, a.z - pod.z) - Math.hypot(b.x - pod.x, b.z - pod.z));
       const s = seams[0]; if (!s) return 'no soft ore seam in signal range';
       const why = c.salvage.mineFar(s.x, s.z);
-      console.log(`ROBOT DRONE MINE ${s.d.item} seam at ${s.d.x.toFixed(0)},${s.d.z.toFixed(0)} (${Math.hypot(s.x - pod.x, s.z - pod.z).toFixed(1)} m out, arm reach ${arm?.reach.toFixed(1)}): ${why || 'ordered'}`);
+      console.log(`ROBOT DRONE MINE ${s.d.item} seam at ${s.d.x.toFixed(0)},${s.d.z.toFixed(0)} (${Math.hypot(s.x - pod.x, s.z - pod.z).toFixed(1)} m out, signal ${c.signalAt(s.x, s.z).toFixed(2)}, arm reach ${arm?.reach.toFixed(1)}, seam holds ${Math.round(s.d.amount)}): ${why || 'ordered'}`);
       return why || { x: s.x, z: s.z, amount: s.d.amount };
     },
     flat: () => { const d = c.drones.find((q) => q.kind === 'carrier'); if (!d) return 'no carrier'; d.battery = 0.01; return d.name; },
