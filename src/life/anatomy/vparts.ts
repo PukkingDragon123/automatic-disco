@@ -54,8 +54,11 @@ export type VPart =
   | { k: 'arms'; r?: number; claws?: number }
   /** extra hindquarters grafted beside the first (a spliced beast, src/beasts): 1 or 2, each with a stapled graft scar */
   | { k: 'rumps'; n: number; scar?: C2 }
-  /** a stapled graft-scar ring round the root of each middle (spliced) leg */
-  | { k: 'graftRing'; at: 'mid'; scar?: C2 };
+  /** a stapled graft scar where a spliced region joins the body (V9 art bible): round the root of each middle leg
+   *  ('mid'), each foreleg or hind leg, round the neck under the skull ('nape'), round the waist in front of the hips
+   *  ('hips'), round the root of the tail, round the muzzle, two seams down the back either side of the spine, or the
+   *  incision a spliced gland went in by (a short seam low on the left flank, 'organ') */
+  | { k: 'graftRing'; at: 'mid' | 'fore' | 'hind' | 'nape' | 'hips' | 'tail' | 'muzzle' | 'back' | 'organ'; scar?: C2 };
 
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -85,6 +88,24 @@ function vOfS(X: VCtx, s: number) {
 const vT = (X: VCtx, t: number) => vOfS(X, X.F.sNeck + (X.F.sRump - X.F.sNeck) * t);
 const onTr = (X: VCtx, u: number, v: number) => gridSurf(X.tr.m, X.tr.grids[0], u, Math.max(0, Math.min(1, v)));
 const onSk = (X: VCtx, j: number, s: 1 | -1, st: number) => gridSurf(X.sk.m, X.sk.grids[0], X.skCol(j, s), X.skRow(st));
+/** a graft's seam laid on a surface: a raised line of scar tissue through the surface points (closed into a ring when
+ *  `closed`), crossed by steel staples bridging it along `across`; sized as the rump grafts' rings (r) */
+function graftSeam(X: VCtx, name: string, pts: { p: V3; n: V3; across: V3 }[], closed: boolean, r: number, skin: (p: V3) => Wt, scar: C2 = ['flesh', 2], staples = 8) {
+  const path = pts.map((q) => add(q.p, scl(q.n, r * 0.03)));
+  if (closed) path.push(path[0]);
+  X.body.add(stalk({ name, path, r: () => r * 0.085, around: 5, skin, paint: lookPaint({ ramp: scar[0], step: scar[1], creases: 1, pebbles: { size: r * 0.05, depth: 0.8 } }), levels: 0 })).reg = 1;
+  const steel = keratinPaint('steel', 4, { glint: true }), h = r * 0.16;
+  for (let k = 0; k < staples; k++) {
+    const q = pts[Math.min(pts.length - 1, Math.floor(((k + 0.5) / staples) * pts.length))], a = nrm(q.across), o = q.n;
+    X.body.add(stalk({ name: name + 's' + k, path: [add(sub(q.p, scl(a, h)), scl(o, -r * 0.04)), add(sub(q.p, scl(a, h)), scl(o, r * 0.1)), add(add(q.p, scl(a, h)), scl(o, r * 0.1)), add(add(q.p, scl(a, h)), scl(o, -r * 0.04))], r: () => r * 0.03, around: 4, skin, paint: steel, levels: 0 })).reg = 1;
+  }
+}
+/** a seam round the trunk at its row v (the neck under the skull, the waist, the tail root): it hugs the trunk's skin */
+function trunkSeam(X: VCtx, name: string, v: number, scar?: C2) {
+  const g = X.tr.grids[0], N = 28, pts: { p: V3; n: V3; across: V3 }[] = [];
+  for (let j = 0; j < (g.wrap ? N : N + 1); j++) { const q = onTr(X, j / N, v); pts.push({ p: q.p, n: q.n, across: q.dv }); }
+  graftSeam(X, name, pts, g.wrap, X.W * 0.27, X.spine, scar, 10);
+}
 /** a graft's scar: a raised ring of puckered scar tissue round an axis, crossed by steel staples */
 function graftRing(X: VCtx, name: string, c: V3, axis: V3, r: number, w: Wt, scar: C2 = ['flesh', 2]) {
   const ax = nrm(axis), u = nrm(crs(Math.abs(ax[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], ax)), v = crs(ax, u), N = 16;
@@ -438,10 +459,43 @@ const PARTS: { [K in VPart['k']]: (X: VCtx, p: Extract<VPart, { k: K }>) => void
     }
   },
   graftRing: (X, p) => {
-    for (const lg of X.legs) {
-      if (!(lg.lg.kind === 'fore' && lg.lg.pair === 1 && X.rig.plan === 'hexapodV')) continue;
-      const fr = lg.frame(0.1), d = nrm(fr.d);
-      graftRing(X, 'gscar' + lg.lg.side, fr.c, d, lg.r * 1.25, [lg.lg.bones[0], 1], p.scar);
+    if (p.at === 'mid' || p.at === 'fore' || p.at === 'hind') {
+      for (const lg of X.legs) {
+        const mid = lg.lg.kind === 'fore' && lg.lg.pair === 1 && X.rig.plan === 'hexapodV';
+        if (p.at === 'mid' ? !mid : mid || lg.lg.kind !== p.at) continue;
+        const fr = lg.frame(0.1), d = nrm(fr.d);
+        graftRing(X, `g${p.at}${lg.lg.side}`, fr.c, d, lg.r * 1.25, [lg.lg.bones[0], 1], p.scar);
+      }
+      return;
+    }
+    // a station's row (-1: the body has no such station; only the tail tip sits at row 0)
+    const tv = (...ns: string[]) => { for (const n of ns) { const v = X.trV(n); if (v > 0) return v; } return -1; };
+    const lerpV = (a: number, b: number, t: number) => a + (b - a) * t;
+    if (p.at === 'nape') { const a = tv('neck0', 'withers', 'chest'), b = tv('nape'); if (a > 0 && b > a) trunkSeam(X, 'gnape', lerpV(a, b, 0.55), p.scar); }
+    else if (p.at === 'hips') { const a = tv('hips'), b = tv('waist', 'barrel'); if (a > 0 && b > a) trunkSeam(X, 'ghips', lerpV(a, b, 0.45), p.scar); }
+    else if (p.at === 'tail') { const a = tv('tail0'), b = tv('rump', 'hips'); if (X.rig.tail.length && a > 0 && b > a) trunkSeam(X, 'gtail', lerpV(a, b, 0.5), p.scar); }
+    else if (p.at === 'back') {
+      // two seams along the back, either side of the spine, from the withers to the hips
+      const v0 = tv('withers', 'chest'), v1 = tv('hips'), N = 14;
+      if (v0 < 0 || v1 < 0) return;
+      for (const u of [0.36, 0.64]) {
+        const pts: { p: V3; n: V3; across: V3 }[] = [];
+        for (let k = 0; k <= N; k++) { const q = onTr(X, u, lerpV(v0, v1, k / N)); pts.push({ p: q.p, n: q.n, across: q.du }); }
+        graftSeam(X, 'gback' + (u < 0.5 ? 'l' : 'r'), pts, false, X.W * 0.27, X.spine, p.scar, 7);
+      }
+    } else if (p.at === 'organ') {
+      // the incision a gland went in by: low on the left flank, from the barrel back to the waist
+      const v0 = tv('barrel', 'girth'), v1 = tv('waist', 'hips'), N = 8;
+      if (v0 < 0 || v1 < 0) return;
+      const pts: { p: V3; n: V3; across: V3 }[] = [];
+      for (let k = 0; k <= N; k++) { const q = onTr(X, 0.24, lerpV(v0, v1, 0.15 + (k / N) * 0.7)); pts.push({ p: q.p, n: q.n, across: q.du }); }
+      graftSeam(X, 'gorgan', pts, false, X.W * 0.27, X.spine, p.scar, 5);
+    } else if (p.at === 'muzzle') {
+      // round the snout where the jaw's donor meets the skull: up one side of the skull's ring, down the other
+      const st = Math.max(3, Math.min(5.5, (X.fam.seat?.stop ?? 4) + 0.3)), pts: { p: V3; n: V3; across: V3 }[] = [];
+      for (const s of [1, -1] as const) for (let k = 0; k <= 12; k++) { const j = s > 0 ? k * 0.5 : 6 - k * 0.5, q = onSk(X, j, s, st); pts.push({ p: q.p, n: q.n, across: q.dv }); }
+      const w: Wt = [X.rig.head, 1];
+      graftSeam(X, 'gmuzzle', pts, true, X.hw * 0.55, () => w, p.scar, 8);
     }
   },
   spiracles: (X, p) => {

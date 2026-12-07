@@ -3,7 +3,7 @@
 //                      their offspring in front (the first three distinct bodies of the seeded litter), the forecast
 //   &arch              the ten archetypes of V9 2.3, each built from its genome
 //   &cross=a,b&vial=sp:slot&seed=n   another cross (species ids; the vial's donor species and slot)
-//   &yaw &pitch &dist  the camera (degrees, metres); &tests=0 skips the checks
+//   &yaw &pitch &dist  the camera (degrees, metres); &kyaw the offspring's heading (degrees); &tests=0 skips the checks
 // window.__beasts: { tests, forecast, kids, setCam } for {eval} steps.
 import * as THREE from 'three';
 import type { Engine } from '../app/engine';
@@ -55,11 +55,16 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   let fc: ReturnType<typeof forecast> | null = null;
   let focus = new THREE.Vector3(0, 1.1, 0.2), dist = 13.5, yaw = 16, pitch = 19;
   if (P.has('arch')) {
-    ARCHETYPES.forEach((a, i) => {
-      const row = i < 5 ? 0 : 1, col = i % 5;
-      pens.push({ g: archetypeGenome(a, 3), title: a.name.toUpperCase(), sub: `${JOB[a.job].name} · ${a.base === 'gapejaw' || a.base === 'woolpuff' ? 'small' : speciesName(a.base)}`, x: -9 + col * 4.5, z: row === 0 ? -3.5 : 1.8, yaw: -0.5 });
+    // the big bodies in the back row; the small ones in front, between the back row's columns, so none hides another
+    const AT: Record<string, [number, number]> = {
+      dungbull: [-9, -3.5], fourhand: [-4.5, -3.5], bulwark: [0, -3.5], loomback: [4.5, -3.5], longstride: [9, -3.5],
+      snapjack: [-6.8, 2.0], burrowsnout: [-2.4, 2.4], puffram: [0.9, 2.8], tankfrog: [3.6, 2.8], gravelmaw: [6.6, 2.4],
+    };
+    ARCHETYPES.forEach((a) => {
+      const [x, z] = AT[a.id] ?? [0, 0];
+      pens.push({ g: archetypeGenome(a, 3), title: a.name.toUpperCase(), sub: `${JOB[a.job].name} · ${speciesName(a.base)}`, x, z, yaw: -0.5 });
     });
-    focus.set(0, 0.8, -0.8); dist = 27; yaw = 14; pitch = 26;
+    focus.set(0, 0.8, -0.6); dist = 24; yaw = 12; pitch = 24;
     caption.textContent = 'The ten archetypes (V9 2.3), each sculpted from its genome:\nthe base species with the table\'s regions spliced in';
   } else {
     const [sa, sb] = (P.get('cross') ?? 'stiltwool,mossback').split(','), [vsp, vslot] = (P.get('vial') ?? `${sb}:extra`).split(':');
@@ -77,7 +82,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     }
     pens.push({ g: A, title: `${speciesName(sa).toUpperCase()} (MOTHER)`, sub: describe(A), x: -1.2, z: -6.6, yaw: -1.0 });
     pens.push({ g: B, title: `${speciesName(sb).toUpperCase()} (FATHER)`, sub: describe(B), x: 3.4, z: -5.4, yaw: -1.0 });
-    kids.forEach((k, i) => pens.push({ g: k.g, title: `${lineageName(k.g).toUpperCase()} #${i + 1}`, sub: describe(k.g) + (k.log.mutated.length ? ` · MUTATED ${k.log.mutated.join(', ').toUpperCase()}` : ''), x: -4.4 + i * 4.4, z: 1.4, yaw: -1.25 }));
+    const kyaw = P.has('kyaw') ? (Number(P.get('kyaw')) * Math.PI) / 180 : -1.25;
+    kids.forEach((k, i) => pens.push({ g: k.g, title: `${lineageName(k.g).toUpperCase()} #${i + 1}`, sub: describe(k.g) + (k.log.mutated.length ? ` · MUTATED ${k.log.mutated.join(', ').toUpperCase()}` : ''), x: -4.4 + i * 4.4, z: 1.4, yaw: kyaw }));
     caption.textContent = `${speciesName(sa)} x ${speciesName(sb)}, ${vial ? `${speciesName(vsp)} ${vslot} vial on the ${speciesName(sa)}, splice ${Math.round((fc.slots.find((s) => s.spliceP > 0)?.spliceP ?? 0) * 100)}%` : 'no vial'}\n`
       + `forecast:\n  ${fc.lines.join('\n  ')}`;
   }

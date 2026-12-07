@@ -99,6 +99,11 @@ export function runTests(log: (s: string) => void = console.log): Check[] {
     check('Fourhand builds six-limbed with the spliced pair; Dungbull with 2 extra rumps', fh.plan === 'hexapodV' && fh.splice?.arms === 'spiracle' && db.splice?.rumps === 2 && db.splice.torso === 'gapejaw', { fourhand: fh.splice, dungbull: db.splice });
     const rc = recipeFor(db), rig = buildRig(db), spec = rc ? rc(db, rig) : null;
     check('a spliced design composes its sculpt recipe from its donors', !!spec && spec.parts.some((p) => p.k === 'rumps') && spec.parts.some((p) => p.k === 'carapace') && spec.head.skull === 'browser', spec ? spec.parts.map((p) => p.k).join(',') : 'no recipe');
+    // the art bible: every spliced region shows a stapled graft seam where it joins
+    const seamsOf = (id: string) => { const a = ARCHETYPES.find((x) => x.id === id)!, d = designOf(archetypeGenome(a, 3)), f = recipeFor(d)!, sp = f(d, buildRig(d)); return sp.parts.filter((p) => p.k === 'graftRing').map((p) => (p as { at: string }).at).sort().join(','); };
+    const want: Record<string, string> = { dungbull: 'hips,nape', fourhand: 'mid', longstride: 'back', burrowsnout: 'nape', puffram: 'organ', gravelmaw: 'muzzle', snapjack: 'muzzle,nape' };
+    const got = Object.fromEntries(Object.keys(want).map((k) => [k, seamsOf(k)]));
+    check('every spliced region gets its stapled graft seam', Object.keys(want).every((k) => got[k] === want[k]), got);
     const wild = designOf(wildGenome('stiltwool', 4));
     check('a wild beast is its bestiary species unchanged', !wild.splice && wild.beast === 'stiltwool' && wild.plan === 'quadruped');
   });
@@ -193,8 +198,8 @@ export function runTests(log: (s: string) => void = console.log): Check[] {
     const spans = Array.from({ length: 500 }, (_, i) => lifespanOf(i * 7919 + 1) / 60);
     check('lifespan about 3 h (162-198 min)', Math.min(...spans) >= 162 && Math.max(...spans) <= 198 && Math.abs(spans.reduce((a, x) => a + x, 0) / spans.length - 180) < 2, { min: Math.min(...spans).toFixed(0), max: Math.max(...spans).toFixed(0) });
     const old = makeBeast(3, wildGenome('mossback', 6), { tamed: true, age: 0 });
-    old.age = old.lifespan * 0.82; const wa = workMul(old, 0); old.age = old.lifespan * 0.85;
-    check('elder past 5/6 of its life: -20% work', wa === 1 && workMul(old, 0) === 0.8, { before: wa, after: workMul(old, 0) });
+    old.age = old.lifespan * 0.74; const wa = workMul(old, 0); old.age = old.lifespan * 0.76;
+    check('elder past 3/4 of its life (V9: -30% after 45 of 60 min): -30% work', wa === 1 && workMul(old, 0) === 0.7, { before: wa, after: workMul(old, 0) });
     const pBefore = ageHazard(old.lifespan - 1, old.lifespan, 3600 * 2), pAfter = 1 - Math.pow(1 - ageHazard(old.lifespan, old.lifespan, 60), 60);
     check('age cannot kill before the lifespan; past it ~26%/h', pBefore === 0 && Math.abs(pAfter - (1 - Math.pow(0.995, 60))) < 1e-9, pAfter.toFixed(3));
     // starvation kills, slowly

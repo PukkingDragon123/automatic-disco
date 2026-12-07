@@ -1,15 +1,16 @@
 // BEASTS: growing up and growing old (V9 2.3, with the lead's long-lived beasts: about 3 hours of play). Gestation
 // 3:00; a newborn grows up over 6:00 eating 1.5x and cannot work; litter 1 (2 if small); 4:00 between litters. A beast
-// lives about 3 h (+-10% by its genome); past five sixths of that it is an elder and works at -20%; only past its
-// lifespan can age kill it, at 0.5%/min, so in a normal colony age seldom kills: fights, starvation, injuries and
-// going rogue do. Health 0-100: an empty stomach costs 5/min, injuries what they cost; fed and rested it heals 2/min.
+// lives about 3 h (+-10% by its genome); past three quarters of that it is an elder and works at -30% (V9's "-30%
+// work after 45" of 60 minutes, scaled to the long life); only past its lifespan can age kill it, at 0.5%/min, so
+// in a normal colony age seldom kills: fights, starvation, injuries and going rogue do. Health 0-100: an empty
+// stomach costs 5/min, injuries what they cost; fed and rested it heals 2/min.
 import { hashi } from '../core/rand';
 
 export const AGE = {
   gestation: 180, grow: 360, juvFood: 1.5, cooldown: 240,
   /** lifespan (s) and its spread by genome */
   life: 180 * 60, lifeSpread: 0.1,
-  elderAt: 5 / 6, elderWork: 0.8,
+  elderAt: 3 / 4, elderWork: 0.7,
   /** chance per minute of dying of age once past the lifespan */
   oldHazard: 0.005,
   starve: 5, heal: 2,
