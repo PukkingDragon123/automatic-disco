@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { Engine, Screen } from '../../app/engine';
 import { type Post, resetGrade } from '../../gfx/post';
 import type { ShipHub } from './hub';
-import type { SpaceFlow } from '../flow';
+import type { SpaceFlow } from '../shipFlow';
 import { makePlanet, PlanetScreen, type Planet, type PRegion, type Region } from '../compat';
 import { makeGlobe, makeSpace, type Globe } from '../../ui/globe';
 import { GN_DECL, gbuf, F_EMIT } from '../../gfx/gbuf';

@@ -1,9 +1,11 @@
-// MERIDIAN's flow (space.html): the ship hub is both the title and the game.
+// MERIDIAN's ship flow (space.html?test=ship): the earlier ship-hub front end, kept as a QA route while the asteroid
+// base (flow.ts) is the game. The ship hub is both the title and the game here.
 //   title()      the MERIDIAN from outside, her title keys over it: CONTINUE (when a save exists) and NEW MISSION
 //   newGame()    a fresh mission: the camera boards her (the roof lifts), the crew's opening plays once per profile,
 //                then the managed ship (src/space/sim) runs
 //   continue()   the saved mission, aboard
-// Backing out of the ship to her exterior brings the title back. The mission saves to 'meridian.save1' (save.ts).
+// Backing out of the ship to her exterior brings the title back. The ship run saves to its own slot (SHIP_KEY in save.ts)
+// so it never touches the base's 'meridian.save1'.
 // The bridge monitor's DEPLOY drops a survey pod on the picked site: the drop is logged on the run (flags.drops)
 // and the ship carries on; the surface itself belongs to ODDWORLD, not to this game.
 import type { Engine } from '../app/engine';
@@ -12,7 +14,7 @@ import { toast } from '../ui/kit';
 import { makeHub } from './base/flowHub';
 import { setShipHubOpener, setShipLander, type ShipHub } from './base';
 import { makePlanet, type Planet, type PRegion } from './compat';
-import { readSave, writeSave, SAVE_V } from './save';
+import { readSave, writeSave, SAVE_V, SHIP_KEY } from './save';
 
 export interface SpaceRun { seed: number; created: number; flags: Record<string, unknown> }
 interface Drop { world: number; region: number; name: string; at: number }
@@ -30,14 +32,14 @@ export class SpaceFlow {
       canReturn: false,
     });
   }
-  hasSave() { return !!readSave(); }
+  hasSave() { return !!readSave(SHIP_KEY); }
   ensureRun(): SpaceRun { if (!this.run) this.run = { seed: Math.floor(Math.random() * 1e9), created: Date.now(), flags: {} }; return this.run; }
   save() {
     const r = this.run; if (!r) return;
-    writeSave({ v: SAVE_V, seed: r.seed, created: r.created, saved: Date.now(), flags: r.flags });
+    writeSave({ v: SAVE_V, seed: r.seed, created: r.created, saved: Date.now(), flags: r.flags }, SHIP_KEY);
   }
   private load(): boolean {
-    const s = readSave(); if (!s) return false;
+    const s = readSave(SHIP_KEY); if (!s) return false;
     this.run = { seed: s.seed, created: s.created, flags: { ...s.flags } };
     const last = (this.run.flags.drops as Drop[] | undefined)?.slice(-1)[0];
     this.planet = last ? makePlanet(last.world) : null;

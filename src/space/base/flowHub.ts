@@ -1,9 +1,9 @@
-// The hub as MERIDIAN's front door and home base: builds the ShipHub for the flow (src/space/flow.ts) with each room's
+// The hub as MERIDIAN's front door and home base: builds the ShipHub for the flow (src/space/shipFlow.ts) with each room's
 // function keys (the bridge's main monitor, the AI core's save...). Using a room unfolds its functions as the SHIP
 // screen's panels over the cutaway (src/space/screen/hubPanel.ts); the bridge's MONITOR picks the world and the
 // landing site, plays the short pod-drop cinematic (drop.ts) and hands the drop to the flow.
 import * as THREE from 'three';
-import type { SpaceFlow } from '../flow';
+import type { SpaceFlow } from '../shipFlow';
 import { ShipHub, type HubOpts } from './hub';
 import type { RoomAction } from './chrome';
 import { csfx } from '../../ui/cineAudio';
