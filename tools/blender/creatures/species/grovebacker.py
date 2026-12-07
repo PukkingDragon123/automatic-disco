@@ -2,7 +2,7 @@
 4.8 m) and grown to its bestiary length at runtime (manifest `scale`). A barrel trunk with a sagging belly under a
 back-shield of seven bands of bone, each band's front standing proud over the one ahead of it, the skirt of marginal
 scutes scalloped and turned down over the flanks; a short wrinkled neck drawn back under the shield's nuchal hood; a
-heavy browsing skull with a hooked horny beak, small sunk eyes (horizontal pupils) under a plated brow, a pair of horns
+heavy browsing skull with a horny beak, small sunk eyes (horizontal pupils) under a plated brow, a pair of horns
 swept back from the brow; elephantine pillar legs with five thick nails, tortoise scales down the fronts of the
 forelegs; a stubby ringed tail.
 
@@ -165,12 +165,6 @@ def parts(B, F, K):
     hp = PT.Part('hornl', hv, hf, 'head', 'misc', 'head', dens=1.3)
     hp.vtag = WL.vtag(WL.HORN, ht)
     out += [hp, hp.mirrored('hornr')]
-    # the hooked upper beak: a horny hook over the front of the muzzle
-    tip = hd['A'](0.9, 0.035)
-    bv, bf = PT.nail(tip, nrm(hd['f'] * 0.7 - hd['up'] * 0.7), hd['up'], 0.17, 0.13, 0.08, curve=0.9, hooked=True)
-    bp = PT.Part('beak', bv, bf, 'head', 'misc', 'head', dens=1.3)
-    bp.vtag = WL.vtag(WL.CLUB, np.linspace(0, 0.99, len(bv)))
-    out.append(bp)
     # the grove's ground: a cushion of soil in the crevice behind each band's proud front, two or three per crevice,
     # roots gripping out from it over the plates; the runtime plants trees, saplings and ferns on them
     SEATS.clear()
