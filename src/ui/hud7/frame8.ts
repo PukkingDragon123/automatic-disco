@@ -5,8 +5,8 @@
 // prints a nameplate there, `data-v8` a louvred vent, `data-r8` a raised rib. So a panel's wells, plates and vents
 // always sit under the content they hold, whatever its layout.
 //   const f = frame8(el, { tone: 'gun', plate: 'SURVEY', lamps: ['green', 'amber'] }); f.lamp(0, true); f.repaint()
-//   TYPE (Alagard; only 16 and 32 are crisp): T8.title (32 hero numbers), .k8-label (16 amber caps), .k8-val (16
-//   cream), .k8-cap (16 dim caption), units after values (.k8-unit). Arrows: deltaArrow(dir).
+//   TYPE (OW Text, Pixeloid Sans: 18 px, twice its 9 px grid): T8.title (hero numbers), .k8-label (18 amber caps), .k8-val (18
+//   cream), .k8-cap (18 dim caption), units after values (.k8-unit). Arrows: deltaArrow(dir).
 import { frame, type Frame } from '../kit/panel';
 import { bitMeasure } from '../kit/bitfont';
 import type { HousingSpec, LampCol, Tone, Rect } from '../kit/machine';
@@ -28,8 +28,8 @@ export const bigHud = () => vwz() >= 1700 && vhz() >= 950;
 export const CUT8 = 8;
 export interface Frame8Opts {
   tone?: Tone; seed?: number; cut?: number;
-  /** a printed nameplate in the hood (top left) */
-  plate?: string; plateGround?: 'yellow' | 'brass' | 'cream' | 'dark';
+  /** a printed nameplate in the hood (top left); a list is its wordings longest first, the first that fits is printed */
+  plate?: string | string[]; plateGround?: 'yellow' | 'brass' | 'cream' | 'dark';
   /** lamps along the hood (top right) */
   lamps?: LampCol[];
   /** hood height for the plate and lamps (0: none) */
@@ -47,13 +47,22 @@ export function relBox(c: HTMLElement, root: HTMLElement): Rect | null {
   const w = c.offsetWidth, h = c.offsetHeight; if (w < 2 || h < 2) return null;
   return { x, y, w, h };
 }
+/** the first of a plate's wordings whose text fits `max` px, else the last cut short with an ellipsis (never clipped) */
+function fitPlate(p: string | string[], max: number): string {
+  const all = typeof p === 'string' ? [p] : p;
+  for (const t of all) if (bitMeasure(t) <= max) return t;
+  let t = all[all.length - 1] ?? '';
+  while (t.length > 1 && bitMeasure(t + '…') > max) t = t.slice(0, -1).trimEnd();
+  return t + '…';
+}
 export function spec8(el: HTMLElement, w: number, h: number, o: Frame8Opts): HousingSpec {
   const cut = o.cut ?? CUT8, seed = o.seed ?? 17, hood = o.hood ?? (o.plate || o.lamps?.length ? 28 : 0);
   const s: HousingSpec = { w, h, seed, tone: o.tone ?? 'gun', depth: o.depth ?? 8, cut, wear: o.wear, guards: o.guards ?? (w > 200 && h > 110), rivets: o.rivets, plates: [], lamps: [], vents: [], glands: [], hazards: [], stencils: [], wins: [], seamsY: [], seamsX: [], ribs: [], handles: [] };
   if (hood) s.seamsY!.push(hood);
   if (o.plate && hood >= 20) {
-    const ph = Math.min(20, hood - 8), pw = Math.min(bitMeasure(o.plate) + 22, Math.round(w * 0.7));
-    s.plates!.push({ x: cut + 8, y: Math.round((hood - ph) / 2), w: pw, h: ph, text: o.plate, ground: o.plateGround ?? 'yellow' });
+    const max = Math.round(w * 0.7), text = fitPlate(o.plate, max - 22);
+    const ph = Math.min(20, hood - 8), pw = Math.min(bitMeasure(text) + 22, max);
+    s.plates!.push({ x: cut + 8, y: Math.round((hood - ph) / 2), w: pw, h: ph, text, ground: o.plateGround ?? 'yellow' });
   }
   (o.lamps ?? []).forEach((c, i) => s.lamps!.push({ x: w - cut - 12 - i * 13, y: Math.round(hood / 2), r: 3, col: c, on: i === 0 }));
   if (o.hazard) s.hazards!.push(o.hazard);

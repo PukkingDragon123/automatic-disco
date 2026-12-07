@@ -1,6 +1,6 @@
 // RTS camera: focus point on the ground, yaw, zoom distance; pitch eases lower as you zoom in.
 // WASD / arrows / screen edges pan, Q/E rotate, wheel zooms, middle-drag pans, Alt+drag or Ctrl+middle orbits.
-import { settings } from '../settings';
+import { addTrauma, legacyTrauma, applyShake } from '../juice/shake';
 import * as THREE from 'three';
 import type { Input } from './input';
 import { clamp, damp, dampA } from '../core/rand';
@@ -17,14 +17,14 @@ export class RtsCam {
   edgePan = true;
   enabled = true;
   private drag: { x: number; y: number; mode: 'pan' | 'orbit' } | null = null;
-  private shakeT = 0; private shakeA = 0;
   private follow: (() => THREE.Vector3 | null) | null = null;
 
   constructor(aspect: number) {
     this.cam = new THREE.PerspectiveCamera(36, aspect, 0.5, 900);
   }
   pitch(d = this.dist) { const t = clamp((d - this.minDist) / (this.maxDist - this.minDist), 0, 1); return 0.86 + t * 0.32; }
-  shake(a: number, t = 0.35) { if (!settings.shake) return; this.shakeA = Math.max(this.shakeA, a); this.shakeT = Math.max(this.shakeT, t); }
+  /** the old shake call: its amplitude becomes trauma (src/juice/shake.ts; small routine knocks give none) */
+  shake(a: number, t = 0.35) { void t; addTrauma(legacyTrauma(a)); }
   lookAt(x: number, z: number, snap = false) { this.goal.set(x, 0, z); if (snap) { this.target.copy(this.goal); } }
   followFn(f: (() => THREE.Vector3 | null) | null) { this.follow = f; }
 
@@ -45,14 +45,10 @@ export class RtsCam {
       this.target.y + Math.sin(p) * this.dist,
       this.target.z + Math.cos(this.yaw) * Math.cos(p) * this.dist,
     );
-    if (this.shakeT > 0) {
-      this.shakeT -= dt;
-      const a = this.shakeA * Math.max(0, this.shakeT) * 2;
-      c.position.x += (Math.random() - 0.5) * a; c.position.y += (Math.random() - 0.5) * a; c.position.z += (Math.random() - 0.5) * a;
-      if (this.shakeT <= 0) this.shakeA = 0;
-    }
     c.lookAt(this.target.x, this.target.y + 0.5, this.target.z);
     c.updateMatrixWorld();
+    // trauma shake (V9 4): offset and roll in screen terms, after the aim
+    applyShake(c, this.dist);
   }
 
   private controls(dt: number, inp: Input) {

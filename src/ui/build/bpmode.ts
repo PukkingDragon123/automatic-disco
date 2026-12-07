@@ -32,7 +32,8 @@ import { boundsOf } from '../../rooms/grid';
 import { panel, pkey, bindTip, para, section, kv, status, keyHint, meter, type Panel, type PKey, type Meter, type StatusKind } from '../kit/panel';
 import { costSlot } from './catalog';
 import { floatBtn, bpIcon, type FloatBtn } from './bpicons';
-import { ease, clamp01, squash, placeDust, play } from './juice';
+import { ease, clamp01, play } from './juice';
+import { dropIn } from '../../juice/place';
 import { bitText, bitMeasure } from '../kit/bitfont';
 import { installKitStyle } from '../kit/style';
 import { matCanvas } from '../../gfx/mat';
@@ -48,7 +49,6 @@ const BLUE = P.sapphire.map(hex), WHITE = hex(P.quartz[5]), OKL = '#c7e6ce', BAD
 
 type Target = FBuilding | Site;
 const isSite = (t: Target): t is Site => (t as Site).need !== undefined && (t as Site).stage !== undefined;
-interface Drop { t: number; w: number; site?: Site; b?: FBuilding; y0: number; sx: number; sy: number; fw: number; fd: number; dusted: boolean; x: number; z: number }
 
 /** how heavy a building is (0.25 a fence post .. 3 a smelter): its volume and its bill */
 export function weightOf(kind: FKind): number {
@@ -79,7 +79,6 @@ export class BuildMode {
   private ov: HTMLCanvasElement; private og: CanvasRenderingContext2D;
   private cost: HTMLDivElement; private costP: Panel; private costKey = '';
   private acts: HTMLDivElement; private actsFor: Target | null = null; private actBtns: FloatBtn[] = [];
-  private drops: Drop[] = [];
   private imgs = new Map<string, HTMLImageElement>();
   private compass: HTMLCanvasElement;
   /** the room tools on screen */
@@ -291,7 +290,6 @@ export class BuildMode {
     if (this.on && one) this.f.render.hover = one;
     W.update(dt);
     this.catalog.update(dt);
-    this.updateDrops(dt);
     this.rooms.update(this.on && this.phase === 'on');
     // an outline being drawn (or waiting for its walls) gets the map: the catalogue sinks to its title band; so it does
     // while a door, window or port in hand is aimed at the walls (the pointer back on its band brings it up)
@@ -435,45 +433,11 @@ export class BuildMode {
   }
 
   // ------------------------------------------------------------------ drops: squash, stretch, dust
-  /** a building or a site was set down: it drops in */
+  /** a building or a site was set down: it drops in (src/juice/place.ts: 0.3 m, squash and spring, dust, thunk) */
   drop(o: { site?: Site; b?: FBuilding; moved?: boolean }) {
     const t = o.site ?? o.b; if (!t) return;
-    const kind = o.site ? o.site.kind : o.b!.kind;
-    const w = weightOf(kind);
-    if (!o.moved) this.catalog.placed(kind);
-    this.drops.push({ t: o.moved ? -0.16 : -0.3, w, site: o.site, b: o.b, y0: t.y, sx: 1, sy: 1, fw: t.fw, fd: t.fd, dusted: false, x: t.cx + t.fw / 2, z: t.cz + t.fd / 2 });
-  }
-  private updateDrops(dt: number) {
-    for (let i = this.drops.length - 1; i >= 0; i--) {
-      const d = this.drops[i];
-      d.t += dt;
-      const fall = d.t < 0 ? (d.t / -0.3) ** 2 * (2.4 + d.w * 0.8) : 0;
-      const [sx, sy] = squash(d.t, d.w);
-      if (d.t >= 0 && !d.dusted) {
-        d.dusted = true;
-        const g = this.f.g, [px, py, ok] = g.screenOf(d.x, d.y0 + 0.05, d.z);
-        if (ok) {
-          // the puff spreads over the footprint as seen from here
-          const [ax] = g.screenOf(d.x + d.fw / 2, d.y0, d.z);
-          // the ring spreads to the footprint as seen from here; the kit plays the thud with it
-          placeDust(px, py, d.w, { ground: this.on && this.view === 'blueprint' ? 'snow' : 'dirt', scale: Math.max(0.7, Math.min(2.2, Math.abs(ax - px) / 40)) });
-        }
-        g.fx.burst(d.x, d.y0 + 0.15, d.z, Math.round(6 + d.w * 8), P.sand[3], { speed: 1.6 + d.w * 0.6, up: 0.9, size: 3 + d.w, life: 0.7, grav: 2, spread: Math.max(d.fw, d.fd) * 0.5 });
-        g.cam.shake(0.03 + d.w * 0.035, 0.12 + d.w * 0.05);
-      }
-      const done = d.t > 0.6;
-      if (d.site) {
-        const m = d.site.mesh;
-        m.position.y = d.y0 + 0.02 + fall;
-        m.scale.set(done ? 1 : sx, done ? 1 : sy, done ? 1 : sx);
-      }
-      if (d.b) {
-        const jb = d.b as unknown as { jz?: [number, number, number]; __lp?: THREE.Object3D };
-        jb.jz = done ? undefined : [sx, sy, fall];
-        if (jb.__lp) { jb.__lp.position.y = d.y0 + fall; jb.__lp.scale.set(done ? 1 : sx, done ? 1 : sy, done ? 1 : sx); }
-      }
-      if (done) this.drops.splice(i, 1);
-    }
+    if (!o.moved) this.catalog.placed(o.site ? o.site.kind : o.b!.kind);
+    void dropIn(this.f.g, o.site ? { site: o.site } : { b: o.b! }, { moved: o.moved, ground: this.on && this.view === 'blueprint' ? 'snow' : 'dirt' });
   }
 
   // ------------------------------------------------------------------ the drafting overlay

@@ -11,6 +11,10 @@
 //    and occasional rain showers: hand-drawn streaks, splash pops, rings on the water, overcast light, ground that
 //    darkens and puddles while wet and dries after
 //  - the hand-drawn VFX (vfx2d.ts) hooked to the game's events
+//  - persistent ground marks (V9 4 "Decals persist"): blood, ichor, scorch, oil, scuffs and dung stay where they fell
+//    (a ring of MARKS_N, saved per seed with a resumed colony); groundMark(kind, x, z, size, yaw?) from anywhere, and
+//    every blood drop that lands leaves one (none with settings.gore 'off', smaller and darker with 'reduced')
+//  - the rain is heard: a recorded rain bed (public/sfx/amb/rain, rain_light) follows how hard it falls
 // Built once per Game (game.ts); it runs inside the game's update$ list.
 import * as THREE from 'three';
 import type { Game } from './game';
@@ -23,6 +27,8 @@ import { gbuf, GN_DECL } from '../gfx/gbuf';
 import { RAMPS, type RampName } from '../art/palette';
 import { clamp } from '../core/rand';
 import { Climate } from './climate';
+import { settings, nsKey } from '../settings';
+import { ambBed } from '../audio/audio';
 
 const TAU = Math.PI * 2;
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
@@ -145,18 +151,18 @@ void main() {
   gNormal = vec4(1.0);
 }`;
 
-const PN = 1800;
 /** ground decals: pressed into the image by multiplying it (the G-buffer passes through untouched) */
 class Prints {
   readonly mesh: THREE.InstancedMesh;
   private info: THREE.InstancedBufferAttribute; private tint: THREE.InstancedBufferAttribute;
-  private i = 0; private lo = PN; private hi = -1;
+  i = 0; private lo: number; private hi = -1;
   readonly U = { uTime: { value: 0 }, uMask: { value: maskAtlas() } };
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, readonly PN = 1800) {
+    this.lo = PN;
     const g = new THREE.PlaneGeometry(1, 1);
     g.rotateX(-Math.PI / 2);
-    this.info = new THREE.InstancedBufferAttribute(new Float32Array(PN * 4), 4).setUsage(THREE.DynamicDrawUsage);
-    this.tint = new THREE.InstancedBufferAttribute(new Float32Array(PN * 4).fill(1), 4).setUsage(THREE.DynamicDrawUsage);
+    this.info = new THREE.InstancedBufferAttribute(new Float32Array(this.PN * 4), 4).setUsage(THREE.DynamicDrawUsage);
+    this.tint = new THREE.InstancedBufferAttribute(new Float32Array(this.PN * 4).fill(1), 4).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('aInfo', this.info); g.setAttribute('aTint', this.tint);
     const m = new THREE.ShaderMaterial({
       vertexShader: PRINT_VERT, fragmentShader: PRINT_FRAG, uniforms: this.U, transparent: true, depthWrite: false, depthTest: true,
@@ -164,17 +170,17 @@ class Prints {
       blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, side: THREE.DoubleSide,
     });
-    this.mesh = new THREE.InstancedMesh(g, m, PN);
+    this.mesh = new THREE.InstancedMesh(g, m, this.PN);
     _m.makeScale(0, 0, 0);
-    for (let i = 0; i < PN; i++) this.mesh.setMatrixAt(i, _m);
+    for (let i = 0; i < this.PN; i++) this.mesh.setMatrixAt(i, _m);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
-    this.mesh.name = 'prints';
+    this.mesh.name = PN === 1800 ? 'prints' : 'marks';
     scene.add(this.mesh);
   }
   /** a decal at (x, y, z) facing yaw (creature convention: +z forward at yaw 0), tilted onto the ground normal n */
   add(x: number, y: number, z: number, yaw: number, sx: number, sz: number, shape: Foot, k: number, life: number, now: number, tr: number, tg: number, tb: number, rim: number, n?: THREE.Vector3) {
-    const i = this.i; this.i = (this.i + 1) % PN;
+    const i = this.i; this.i = (this.i + 1) % this.PN;
     _qy.setFromAxisAngle(UP, yaw + Math.PI);
     if (n) _q.setFromUnitVectors(UP, n).multiply(_qy); else _q.copy(_qy);
     _v.set(x, y + 0.012, z);
@@ -189,7 +195,7 @@ class Prints {
     if (this.hi < 0) return;
     const im = this.mesh.instanceMatrix;
     for (const [a, s] of [[im, 16], [this.info, 4], [this.tint, 4]] as [THREE.BufferAttribute, number][]) { a.clearUpdateRanges(); a.addUpdateRange(this.lo * s, (this.hi - this.lo + 1) * s); a.needsUpdate = true; }
-    this.lo = PN; this.hi = -1;
+    this.lo = this.PN; this.hi = -1;
   }
 }
 
@@ -218,6 +224,22 @@ const SOIL: Record<number, Soil> = {
 };
 const WET_PRINT: Soil = { ...soil('slate', 0.85, 16, null, 2), rim: 1 };
 const BLOOD_PRINT = soil('blood', 0.9, 45, null, 2), ICHOR_PRINT = soil('ichor', 0.9, 45, null, 2);
+
+// ------------------------------------------------------------------------------------------------ persistent marks
+/** what stays on the ground for good (V9 4 "Decals persist") */
+export type MarkKind = 'blood' | 'ichor' | 'scorch' | 'oil' | 'scuff' | 'dung';
+const MARKS_N = 720, FOREVER = 1e9;
+const MARK: Record<MarkKind, { shape: Foot; s: Soil }> = {
+  blood: { shape: Foot.BLOOD, s: BLOOD_PRINT }, ichor: { shape: Foot.BLOOD, s: ICHOR_PRINT },
+  scorch: { shape: Foot.BLOOD, s: { ...soil('basalt', 1, 0, null, 4), rim: 0.85 } },
+  oil: { shape: Foot.SPOT, s: { ...soil('ink', 0.75, 0, null, 2), rim: 1.25 } },
+  scuff: { shape: Foot.SCUFF, s: soil('soil', 0.8, 0, null, 3) },
+  dung: { shape: Foot.SPOT, s: soil('ochre', 0.85, 0, null, 3) },
+};
+const MARK_KINDS = Object.keys(MARK) as MarkKind[];
+let liveDetails: Details | null = null;
+/** leave a mark on the ground that stays (blood, ichor, scorch, oil, scuff, dung); size in metres; no-op with no game */
+export function groundMark(kind: MarkKind, x: number, z: number, size = 0.5, yaw = Math.random() * TAU) { liveDetails?.mark(kind, x, z, size, yaw); }
 
 // ------------------------------------------------------------------------------------------------ floating debris
 /** a floating leaf or twig painted in one master-palette ramp: a pointed blade split on its vein into a lit and a mid
@@ -308,6 +330,10 @@ function footOf(c: Creature): Foot {
 export class Details {
   readonly vfx: Vfx2D;
   private prints: Prints;
+  private marks: Prints;
+  /** the marks to save: [kind index, x, z, size, yaw] */
+  private markRec: number[][] = []; private markDirty = false; private markSaveT = 0;
+  private rainBed = ambBed('sfx/amb/rain'); private rainBedL = ambBed('sfx/amb/rain_light');
   private t = 0; private last = performance.now();
   private ct = new Map<Creature, CT>();
   private deadSeen = new WeakSet<Creature>();
@@ -338,6 +364,9 @@ export class Details {
     this.vfx.ground = (x, z) => this.surface(x, z);
     this.vfx.onLand = (x, y, z, kind, size, ramp) => this.landed(x, y, z, kind, size, ramp);
     this.prints = new Prints(w.scene);
+    this.marks = new Prints(w.scene, MARKS_N);
+    liveDetails = this;
+    this.loadMarks();
     this.flow = this.buildFlow();
     this.wear = new Float32Array(R.N * R.N);
     // debris: leaves and twigs on the water, lit and outlined like everything else
@@ -415,11 +444,33 @@ export class Details {
     this.vfx.drops(x, y + 0.05, z, o.drops ?? Math.round(4 + size * 8), { speed: 0.8 + size * 1.6, up: 1.6 + size * 2.4, scale: clamp(0.8 + size * 0.6, 0.8, 2) });
     this.ripple(x, z, clamp(0.5 + size * 0.8, 0.4, 1.6));
   }
+  /** a mark that stays (groundMark): a ring of MARKS_N, the oldest going first; saved with the colony */
+  mark(kind: MarkKind, x: number, z: number, size = 0.5, yaw = Math.random() * TAU, save = true) {
+    const m = MARK[kind]; if (!m || this.g.region.isWater(x, z)) return;
+    const y = this.surface(x, z), k = m.s.k;
+    this.marks.add(x, y, z, yaw, size, size, m.shape, k, FOREVER, this.t, m.s.r, m.s.g, m.s.b, m.s.rim);
+    if (!save) return;
+    this.markRec.push([MARK_KINDS.indexOf(kind), +x.toFixed(2), +z.toFixed(2), +size.toFixed(2), +yaw.toFixed(2)]);
+    if (this.markRec.length > MARKS_N) this.markRec.splice(0, this.markRec.length - MARKS_N);
+    this.markDirty = true;
+  }
+  private markKey() { return nsKey(`marks.${this.g.opts.seed}`); }
+  /** a resumed colony gets its marks back; a new one starts clean */
+  private loadMarks() {
+    try {
+      if (!this.g.opts.resumeColony) { localStorage.removeItem(this.markKey()); return; }
+      const d = JSON.parse(localStorage.getItem(this.markKey()) ?? 'null') as number[][] | null;
+      if (!Array.isArray(d)) return;
+      // the terrain may still be settling: lay them a moment later
+      setTimeout(() => { for (const r of d) if (Array.isArray(r) && MARK_KINDS[r[0]]) { this.mark(MARK_KINDS[r[0]], r[1], r[2], r[3], r[4]); } this.markDirty = false; }, 1500);
+    } catch { /* storage off */ }
+  }
+  private saveMarks() { this.markDirty = false; try { localStorage.setItem(this.markKey(), JSON.stringify(this.markRec)); } catch { /* storage off */ } }
   private landed(x: number, _y: number, z: number, kind: LandKind, size: number, ramp: RampName) {
     const R = this.g.region;
     if (R.isWater(x, z)) { this.vfx.play('ripple', x, this.waterY(x, z) + 0.012, z, { scale: clamp(size * 3.2, 0.18, 0.6), speed: 1.3 }); return; }
     const y = R.heightAt(x, z), s = clamp(size * 1.2, 0.05, 0.16);
-    if (kind === 'blood') { const bp = ramp === 'ichor' ? ICHOR_PRINT : BLOOD_PRINT; this.prints.add(x, y, z, Math.random() * TAU, s * 1.6, s * 1.6, Foot.BLOOD, bp.k, bp.life, this.t, bp.r, bp.g, bp.b, 1); }
+    if (kind === 'blood') { if (settings.gore !== 'off') this.mark(ramp === 'ichor' ? 'ichor' : 'blood', x, z, s * (settings.gore === 'reduced' ? 1 : 1.6)); }
     else { this.prints.add(x, y, z, Math.random() * TAU, s, s, Foot.SPOT, 0.85, 9, this.t, WET_PRINT.r, WET_PRINT.g, WET_PRINT.b, 1); if (kind === 'splash') this.vfx.play('rainhit', x, y + 0.02, z, { scale: 0.8 }); }
   }
 
@@ -515,6 +566,8 @@ export class Details {
     }
     this.vfx.update(dt);
     this.prints.flush(this.t);
+    this.marks.flush(this.t);
+    if (this.markDirty && (this.markSaveT += dt) > 15) { this.markSaveT = 0; this.saveMarks(); }
     // worn paths recover slowly; the terrain reads them from its eco map
     if ((this.wearT += dt) > 0.6) {
       const k = Math.exp(-this.wearT / 900), tr = w.terrain, d = tr.ecoData(), W = this.wear;
@@ -803,6 +856,9 @@ export class Details {
     // the ground soaks fast and dries slowly
     this.wetGround = this.rain > this.wetGround ? Math.min(1, this.wetGround + dt * this.rain / 18) : Math.max(0, this.wetGround - dt / 140);
     env.rain = this.rain; env.wet = this.wetGround;
+    // the rain heard: the heavy bed over the light one as it builds (only rain, not snow or dust)
+    const rv = wetKind || this.forced !== null ? this.rain : 0;
+    this.rainBed.set(clamp((rv - 0.35) * 1.4, 0, 0.9)); this.rainBedL.set(clamp(rv * 2.2, 0, 0.7) * (1 - clamp((rv - 0.5) * 2, 0, 0.6)));
     WATER_FX.uRainW.value = this.rain;
     // humidity: mist pooling over water and in hollows (thickest at dawn and after rain), haze, light shafts
     const d = w.day, elev = Math.cos((d - 0.25) * TAU);

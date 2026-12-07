@@ -95,7 +95,7 @@ export class MiniMap {
     const size = () => { const css = vwz() < 1500 || vhz() < 800 ? 168 : 200; if (css !== this.css) { this.css = css; this.acc = 0; } well.style.width = well.style.height = css + 'px'; const d = Math.max(1, Math.min(4, (devicePixelRatio || 1) * hudZoom())); this.cv.width = this.cv.height = Math.round(css * d); this.cv.style.width = this.cv.style.height = css + 'px'; };
     size(); addEventListener('resize', size);
     const name = String((g as unknown as { regionName?: string }).regionName ?? 'REGION').toUpperCase();
-    requestAnimationFrame(() => { this.fr = frame8(box, { tone: 'gun', plate: 'SURVEY · ' + name, lamps: ['green'], seed: 29 }); });
+    requestAnimationFrame(() => { this.fr = frame8(box, { tone: 'gun', plate: ['SURVEY · ' + name, name], lamps: ['green'], seed: 29 }); });
     box.addEventListener('pointerdown', (e) => e.stopPropagation());
     const at = (e: MouseEvent) => { const r = this.cv.getBoundingClientRect(), v = this.view(); return { x: v.x0 + ((e.clientX - r.left) / r.width) * v.span, z: v.z0 + ((e.clientY - r.top) / r.height) * v.span }; };
     this.cv.addEventListener('pointerdown', (e) => { e.stopPropagation(); const p = at(e); if (e.button === 2) { order(g, p.x, p.z); return; } g.cam?.lookAt?.(p.x, p.z); uiSfx('tick', 0.4); });

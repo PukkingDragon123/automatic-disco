@@ -11,8 +11,13 @@
 //   cover(kind, o) / reveal(kind, o) -> Promise                 the two halves by themselves
 //   swoopCamera(camera, { pos, look, fov? }, ms?, { lines, ease, onUpdate }) -> Promise
 //   holdTransition(kind, k, o)                                  freeze at coverage k (screenshots, tests)
+//   slideIn(el, from?) / slideOut(el, to?) -> Promise           a panel slides in 180 ms with ease-out-back (V9 4
+//                                                               "UI"), out 140 ms ease-in; any element given
+//                                                               data-slide="left|right|up|down" slides in by itself
+//                                                               when it is added to the page
+// (The shutter's slam no longer shakes the screen: V9 keeps shake for heavy machines, blasts, stomps and the storm.)
 import * as THREE from 'three';
-import { tween, ease, screenShake, type Ease } from './juice';
+import { tween, ease, type Ease } from './juice';
 import { uiSfx } from './sound';
 import { RAMPS } from '../../art/palette';
 
@@ -196,7 +201,7 @@ export function cover(kind: TransitionKind, o: TrOpts = {}): Promise<void> {
   let slammed = false;
   return tween(ms, (k, raw) => {
     draw(kind, k, x, y);
-    if (kind === 'shutter' && !slammed && raw > 0.36) { slammed = true; if (o.sound !== false) { uiSfx('slam', 0.8); uiSfx('thudHeavy', 0.5, 0.7); } screenShake(5, 260); }
+    if (kind === 'shutter' && !slammed && raw > 0.36) { slammed = true; if (o.sound !== false) { uiSfx('slam', 0.8); uiSfx('thudHeavy', 0.5, 0.7); } }
   }, e).then(() => { if (cv) { cv.style.display = 'block'; cv.style.pointerEvents = 'auto'; } draw(kind, 1, x, y); });
 }
 /** open the transition again (resolves fully revealed) */
@@ -238,4 +243,36 @@ export function swoopCamera(camera: THREE.PerspectiveCamera | THREE.Orthographic
     if (o.lines !== false) draw('swoop', Math.sin(k * Math.PI) * 0.55, innerWidth / 2, innerHeight / 2);
     o.onUpdate?.(k);
   }, o.ease ?? ease.inOutCubic).then(() => { if (o.lines !== false) draw('swoop', 0, 0, 0); if (cv) cv.style.display = 'none'; });
+}
+
+// ------------------------------------------------------------------ panels sliding in and out (V9 4 "UI")
+export type SlideFrom = 'left' | 'right' | 'up' | 'down';
+const SLIDE_PX = 28;
+const off = (from: SlideFrom, k: number) => (from === 'left' ? `${-SLIDE_PX * k}px, 0` : from === 'right' ? `${SLIDE_PX * k}px, 0` : from === 'up' ? `0, ${-SLIDE_PX * k}px` : `0, ${SLIDE_PX * k}px`);
+const reduceMotion = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** a panel slides in from a side: 180 ms, ease-out-back (it overshoots a few px and settles), fading up from 0 */
+export function slideIn(el: HTMLElement, from: SlideFrom = 'right'): Promise<void> {
+  if (reduceMotion() || !el.animate) return Promise.resolve();
+  const a = el.animate([{ transform: `translate(${off(from, 1)})`, opacity: 0 }, { transform: 'translate(0, 0)', opacity: 1 }],
+    { duration: 180, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)', composite: 'add' });
+  return a.finished.then(() => undefined, () => undefined);
+}
+/** a panel slides out to a side (140 ms, ease-in) and fades; resolves when it is gone (the caller removes it) */
+export function slideOut(el: HTMLElement, to: SlideFrom = 'right'): Promise<void> {
+  if (reduceMotion() || !el.animate) return Promise.resolve();
+  const a = el.animate([{ transform: 'translate(0, 0)', opacity: 1 }, { transform: `translate(${off(to, 1)})`, opacity: 0 }],
+    { duration: 140, easing: 'cubic-bezier(0.55, 0, 1, 0.45)', composite: 'add', fill: 'forwards' });
+  return a.finished.then(() => undefined, () => undefined);
+}
+// anything added with data-slide slides in by itself (one observer, looking only at added element nodes)
+if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') {
+  const ob = new MutationObserver((ms) => {
+    for (const m of ms) for (const n of m.addedNodes) {
+      if (!(n instanceof HTMLElement)) continue;
+      const f = n.dataset.slide as SlideFrom | undefined;
+      if (f) void slideIn(n, f);
+    }
+  });
+  const go = () => ob.observe(document.body, { childList: true, subtree: true });
+  if (document.body) go(); else addEventListener('DOMContentLoaded', go, { once: true });
 }

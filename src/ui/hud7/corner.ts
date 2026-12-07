@@ -21,6 +21,8 @@ import { makePlanet, type Planet } from '../../world/planet';
 import { empireHost } from '../../empire/host';
 
 type G = Game & Record<string, any>;
+// a rate in a vitals tile: one decimal below 10, whole numbers above (the tiles are 196 px: value, unit and delta must fit)
+const r1 = (x: number) => (Math.abs(x) < 9.95 ? x.toFixed(1) : String(Math.round(x)));
 const mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const part = (h: number) => (h >= 5 && h < 7 ? 'DAWN' : h >= 7 && h < 12 ? 'MORNING' : h >= 12 && h < 17 ? 'AFTERNOON' : h >= 17 && h < 20 ? 'DUSK' : 'NIGHT');
 const clamp01 = (k: number) => Math.max(0, Math.min(1, k));
@@ -32,7 +34,7 @@ type VitalK = 'power' | 'oxygen' | 'food' | 'hull' | 'morale' | 'crew';
 interface PodView { gen: number; draw: number; net: number; battery: number; batteryCap: number; charge: number; hull: number; stores: { fill: number; items: number; boxes: number; kinds: number }; beasts: { n: number; content: number; fed?: number; hungry?: number; starving?: number; fodder?: number; health?: number } | null; teo?: { well: number; o2: number | null; coughs: number; storm: boolean; state: string } | null; crew: boolean }
 interface Tile { k: VitalK; el: HTMLDivElement; ic: HTMLCanvasElement; val: Counter; unit: HTMLSpanElement; arrow: HTMLImageElement; delta: HTMLSpanElement; lvl: string; icKey: string }
 const TILE: Record<VitalK, [string, string, string]> = {
-  power: ['POWER', 'battery', 'kWh'], oxygen: ['OXYGEN', 'o2', '%'], food: ['FOOD', 'meal', 'meals'],
+  power: ['POWER', 'battery', 'kWh'], oxygen: ['OXYGEN', 'o2', '%'], food: ['MEALS', 'meal', ''],
   hull: ['HULL', 'pod', '%'], morale: ['MORALE', 'badge', '%'], crew: ['CREW', 'worker', ''],
 };
 /** a short rolling history of raw values, sampled on the sim clock (so a paused game shows no trend) */
@@ -202,16 +204,16 @@ export class Corner {
     const L = v.levels, tm = (v.timers ?? {}) as Record<string, number | null | undefined>;
     const net = v.gen - v.draw;
     if (this.podTiles()) { this.drawAlerts(); return; }
-    this.setTile('power', v.battery, { fill: v.battery / v.batteryCap, lvl: L.power, dir: dir(net, 0.05), good: net >= 0, delta: tm.power != null ? mmss(tm.power) : `${net >= 0 ? '+' : ''}${net.toFixed(1)} kW`, icon: `battery#${Math.round(clamp01(v.battery / v.batteryCap) * 5)}|${L.power}|${L.power === 'crit' && Math.floor(this.t * 3) % 2 === 0}` });
+    this.setTile('power', v.battery, { fill: v.battery / v.batteryCap, lvl: L.power, dir: dir(net, 0.05), good: net >= 0, delta: tm.power != null ? mmss(tm.power) : `${net >= 0 ? '+' : ''}${r1(net)} kW`, icon: `battery#${Math.round(clamp01(v.battery / v.batteryCap) * 5)}|${L.power}|${L.power === 'crit' && Math.floor(this.t * 3) % 2 === 0}` });
     const o2r = this.trends.oxygen.perMin();
-    const perMin = (r: number) => (Math.abs(r) < 0.05 ? 'steady' : `${r >= 0 ? '+' : ''}${r.toFixed(1)}/min`);
+    const perMin = (r: number) => (Math.abs(r) < 0.05 ? 'steady' : `${r >= 0 ? '+' : ''}${r1(r)}/min`);
     this.setTile('oxygen', v.o2, { fill: v.o2 / 100, lvl: L.oxygen, dir: dir(o2r, 0.05), good: o2r >= 0, delta: tm.oxygen != null ? mmss(tm.oxygen) : perMin(o2r), icon: `o2#${Math.round(clamp01(v.o2 / 100) * 12)}|${L.oxygen}` });
     const fr = this.trends.food.perMin();
     this.setTile('food', ok(v.food) ? Math.floor(v.food) : 0, { fill: ok(v.food) ? v.food / 40 : 0, lvl: L.food, dir: dir(fr, 0.05), good: fr >= 0, delta: tm.food != null ? mmss(tm.food) : perMin(fr) });
     const hr2 = this.trends.hull.perMin() * 100;
-    this.setTile('hull', ok(v.integrity) ? clamp01(v.integrity) * 100 : 0, { fill: ok(v.integrity) ? v.integrity : 0, lvl: L.integrity, dir: dir(hr2, 0.05), good: hr2 >= 0, delta: Math.abs(hr2) < 0.05 ? 'steady' : `${hr2 >= 0 ? '+' : ''}${hr2.toFixed(1)}/min` });
+    this.setTile('hull', ok(v.integrity) ? clamp01(v.integrity) * 100 : 0, { fill: ok(v.integrity) ? v.integrity : 0, lvl: L.integrity, dir: dir(hr2, 0.05), good: hr2 >= 0, delta: Math.abs(hr2) < 0.05 ? 'steady' : `${hr2 >= 0 ? '+' : ''}${r1(hr2)}/min` });
     const mr = this.trends.morale.perMin();
-    this.setTile('morale', ok(v.morale) ? v.morale : 0, { fill: ok(v.morale) ? v.morale / 100 : 0, lvl: L.morale, dir: dir(mr, 0.05), good: mr >= 0, delta: Math.abs(mr) < 0.05 ? 'steady' : `${mr >= 0 ? '+' : ''}${mr.toFixed(1)}/min` });
+    this.setTile('morale', ok(v.morale) ? v.morale : 0, { fill: ok(v.morale) ? v.morale / 100 : 0, lvl: L.morale, dir: dir(mr, 0.05), good: mr >= 0, delta: Math.abs(mr) < 0.05 ? 'steady' : `${mr >= 0 ? '+' : ''}${r1(mr)}/min` });
     const crew = (c.teammates ?? []).filter((x: { alive: boolean }) => x.alive).length, wk = c.workers?.().length ?? 0;
     this.setTile('crew', crew + wk, { lvl: L.health === 'ok' ? 'ok' : L.health, dir: 0, delta: `${Math.round(clamp01(v.health) * 100)}% fit` });
     // the most urgent line, and the hood lamps
@@ -253,14 +255,14 @@ export class Corner {
     if (!on || !pv || !v) return false;
     const L = v.levels, tm = (v.timers ?? {}) as Record<string, number | null | undefined>;
     const dir = (r: number, eps: number) => (r > eps ? 1 : r < -eps ? -1 : 0);
-    const perMin = (r: number) => (Math.abs(r) < 0.05 ? 'steady' : `${r >= 0 ? '+' : ''}${r.toFixed(1)}/min`);
-    this.setTile('power', pv.gen, { fill: pv.draw > 0 ? pv.gen / Math.max(pv.gen, pv.draw) : 1, lvl: pv.net < 0 && L.power !== 'ok' ? L.power : 'ok', dir: dir(pv.net, 0.05), good: pv.net >= 0, delta: `${pv.draw.toFixed(1)} draw`, icon: `bolt#|${pv.net >= 0 ? 'ok' : 'warn'}` });
+    const perMin = (r: number) => (Math.abs(r) < 0.05 ? 'steady' : `${r >= 0 ? '+' : ''}${r1(r)}/min`);
+    this.setTile('power', pv.gen, { fill: pv.draw > 0 ? pv.gen / Math.max(pv.gen, pv.draw) : 1, lvl: pv.net < 0 && L.power !== 'ok' ? L.power : 'ok', dir: dir(pv.net, 0.05), good: pv.net >= 0, delta: `${r1(pv.draw)} draw`, icon: `bolt#|${pv.net >= 0 ? 'ok' : 'warn'}` });
     const br = this.trends.power.perMin() / Math.max(1, pv.batteryCap) * 100;
     this.setTile('oxygen', pv.charge * 100, { fill: pv.charge, lvl: L.power, dir: dir(br, 0.05), good: br >= 0, delta: tm.power != null ? mmss(tm.power) : perMin(br), icon: `battery#${Math.round(clamp01(pv.charge) * 5)}|${L.power}|${L.power === 'crit' && Math.floor(this.t * 3) % 2 === 0}` });
     const sf = pv.stores.fill;
     this.setTile('food', sf * 100, { fill: sf, lvl: sf > 0.97 ? 'crit' : sf > 0.85 ? 'warn' : 'ok', dir: 0, delta: `${pv.stores.items} items`, icon: 'crate#' });
     const hr2 = this.trends.hull.perMin() * 100;
-    this.setTile('hull', clamp01(pv.hull) * 100, { fill: pv.hull, lvl: L.integrity, dir: dir(hr2, 0.05), good: hr2 >= 0, delta: Math.abs(hr2) < 0.05 ? 'steady' : `${hr2 >= 0 ? '+' : ''}${hr2.toFixed(1)}/min` });
+    this.setTile('hull', clamp01(pv.hull) * 100, { fill: pv.hull, lvl: L.integrity, dir: dir(hr2, 0.05), good: hr2 >= 0, delta: Math.abs(hr2) < 0.05 ? 'steady' : `${hr2 >= 0 ? '+' : ''}${r1(hr2)}/min` });
     const hb = pv.beasts;
     if (hb) this.setTile('crew', hb.n, { lvl: L.food === 'crit' ? 'crit' : L.food === 'warn' || hb.content < hb.n ? 'warn' : 'ok', dir: 0, delta: !hb.n ? 'none yet' : hb.starving ? `${hb.starving} starving` : hb.hungry ? `${hb.hungry} hungry` : hb.fed !== undefined ? `${hb.fed} fed` : `${hb.content} calm`, icon: 'heart#' });
     const te = pv.teo;
@@ -356,7 +358,7 @@ function injectCornerCSS() {
   if (css) return; css = true;
   const s = document.createElement('style');
   s.textContent = `
-.c8 { position: fixed; left: 12px; top: 12px; z-index: 35; width: 400px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.c8 { position: fixed; left: 12px; top: 12px; z-index: 35; width: 432px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 .c8-box { position: relative; padding: 36px 16px 14px; pointer-events: auto; }
 .c8-top { display: flex; gap: 14px; align-items: stretch; }
@@ -369,14 +371,14 @@ body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 .c8-sub { margin-top: -2px; }
 .c8-keys { display: flex; gap: 6px; margin-top: 4px; }
 .c8-keys .kkey-ic { width: 22px; height: 22px; }
-.c8-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 14px; }
-.c8-tile { position: relative; display: grid; grid-template-columns: 30px 1fr auto; grid-template-rows: 18px 18px; column-gap: 4px; align-items: center; padding: 5px 8px 5px 5px; cursor: default; transition: transform .16s cubic-bezier(.2,.9,.3,1.4); }
+.c8-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
+.c8-tile { position: relative; min-width: 0; display: grid; grid-template-columns: 28px auto minmax(0, 1fr); grid-template-rows: 18px 18px; column-gap: 4px; align-items: center; padding: 5px 6px 5px 5px; cursor: default; transition: transform .16s cubic-bezier(.2,.9,.3,1.4); }
 .c8-tile:hover { transform: translateY(-1px); }
 .c8-tile .c8-tic { grid-row: 1 / 3; width: 26px; height: 26px; align-self: center; justify-self: center; }
-.c8-tile .c8-lab { grid-column: 2; grid-row: 1; font-size: 16px; }
+.c8-tile .c8-lab { grid-column: 2 / 4; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-right: 18px; }
 .c8-tile .c8-arw { grid-column: 3; grid-row: 1; justify-self: end; }
 .c8-tile .c8-val { grid-column: 2; grid-row: 2; display: inline-flex; align-items: baseline; color: var(--k8-val); }
-.c8-tile .c8-dl { grid-column: 3; grid-row: 2; justify-self: end; }
+.c8-tile .c8-dl { grid-column: 3; grid-row: 2; justify-self: stretch; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
 .c8-tile .c8-bar { position: absolute; left: 36px; right: 8px; bottom: 2px; height: 3px; background: #07090b; box-shadow: 0 1px 0 rgba(150,160,150,.18); pointer-events: none; }
 .c8-tile .c8-bar::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--k, 0) * 100%); background: linear-gradient(180deg, #ffe7a0, var(--c8c, #e8a83a) 60%); box-shadow: 0 0 4px var(--c8c, #e8a83a); transition: width .6s ease-out; }
 .c8-tile[data-v=power] { --c8c: #ffb02a; } .c8-tile[data-v=oxygen] { --c8c: #40d8f0; } .c8-tile[data-v=food] { --c8c: #9ce070; } .c8-tile[data-v=hull] { --c8c: #c8d0d8; } .c8-tile[data-v=morale] { --c8c: #f080c8; }

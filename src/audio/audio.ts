@@ -140,6 +140,23 @@ export function voice(text: string, pitch = 1) {
   return t - t0;
 }
 
+/** a held ambient bed (src/juice: the rain) on the ambience bus, its level eased: bed.set(v) (0 = silent; it starts at
+ *  the first v > 0 once audio runs and stops itself after a while at 0) */
+export function ambBed(path: string) {
+  let h: ReturnType<Bank['loop']> | null = null, v = 0, idle = 0;
+  return {
+    set(nv: number) {
+      nv = Math.max(0, Math.min(1.5, nv));
+      if (!ctx || ctx.state !== 'running') return;
+      if (nv > 0.01 && !h) { h = bank.loop(path, ambBus, { vol: 0, xf: 2, fadeIn: 0.05 }); v = -1; }
+      if (!h) return;
+      if (Math.abs(nv - v) > 0.01) { v = nv; h.gain.gain.cancelScheduledValues(ctx.currentTime); h.gain.gain.setTargetAtTime(nv, ctx.currentTime, 0.6); }
+      if (nv <= 0.01) { if (++idle > 600) { h.stop(1); h = null; idle = 0; } } else idle = 0;
+    },
+    stop() { h?.stop(1.5); h = null; },
+  };
+}
+
 // ------------------------------------------------------------------ ambience + music (while the planet game runs)
 let nightK = 0, applied = -1, lastNight = -1e9, live = false, watch = 0;
 let wind: ReturnType<Bank['loop']> | null = null, night: ReturnType<Bank['loop']> | null = null;

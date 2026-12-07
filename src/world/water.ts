@@ -381,12 +381,17 @@ void main() {
     float T = exp(-path * 0.42 * uTurb);
     float Tq = T > 0.72 ? 0.86 : T > 0.45 ? 0.66 : T > 0.22 ? 0.4 : T > 0.08 ? 0.16 : 0.0;
     vec3 seen = bc * vec3(0.5, 0.95, 1.25) + wc * 0.25;
+    // a flooded meadow, a pond's margin, the wash on a beach: the bed (turf, litter, sand, stones) reads through a thin
+    // clear film, barely tinted, so a few centimetres of water never look like a flat turquoise floor
+    float film = seeBed ? 1.0 - smoothstep(0.08, 0.55, bedDepth) : 0.0;
+    seen = mix(seen, bc * vec3(0.8, 0.93, 1.0) + wc * 0.07, film);
+    Tq = mix(Tq, 0.94, film);
     col = seeBed ? mix(wc, seen, Tq) : wc;
     // the sky mirrored, in steps, more of it toward the horizon
     float Fq = floor(min(F, 0.9) * 4.0) / 4.0;
 #ifdef LAKE
-    // still water mirrors the sky even seen from above
-    Fq = max(Fq, 0.25);
+    // still water mirrors the sky even seen from above (faintly over the thin film of a flood)
+    Fq = max(Fq, 0.25 - film * 0.13);
 #endif
     col = mix(col, skyCol(reflect(-V, N)), Fq * 0.7);
     // light through the backlit crests

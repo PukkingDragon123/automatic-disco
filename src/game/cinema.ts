@@ -17,7 +17,7 @@
 import * as THREE from 'three';
 import { CineUI, type SubStyle } from '../ui/cineUI';
 import { csfx, cloop, cvoice, type CineSfx, type Loop } from '../ui/cineAudio';
-import { settings } from '../settings';
+import { addTrauma, legacyTrauma, applyShake } from '../juice/shake';
 
 export type Ease = 'linear' | 'in' | 'out' | 'inOut' | 'outBack' | 'inExpo' | 'outExpo' | 'inCubic' | 'outCubic';
 export const EASE: Record<Ease, (t: number) => number> = {
@@ -48,7 +48,7 @@ export class CineCam {
   private cf: Chan<number> | null = null; private cr: Chan<number> | null = null;
   private orb: (Orbit & { t: number; done: () => void }) | null = null;
   private trackFn: (() => { pos?: THREE.Vector3; look?: THREE.Vector3 } | null) | null = null; private trackK = 6;
-  private shakeA = 0; private shakeT = 0; private t = 0;
+  private t = 0;
   skipping = false;
   cut(pos: THREE.Vector3, look: THREE.Vector3, fov?: number) {
     this.finishAll();
@@ -77,7 +77,8 @@ export class CineCam {
   }
   /** follow something every frame (null stops); k is the damping rate */
   track(fn: (() => { pos?: THREE.Vector3; look?: THREE.Vector3 } | null) | null, k = 6) { this.trackFn = fn; this.trackK = k; }
-  shake(a: number, t = 0.4) { if (this.skipping || !settings.shake) return; this.shakeA = Math.max(this.shakeA, a); this.shakeT = Math.max(this.shakeT, t); }
+  /** a jolt: its amplitude becomes trauma (src/juice/shake.ts, the one shake for every camera; the slider scales it) */
+  shake(a: number, t = 0.4) { void t; if (this.skipping) return; addTrauma(legacyTrauma(a)); }
   private applyOrbit(u: number) {
     const o = this.orb!; const e = EASE[o.ease ?? 'inOut'](u);
     const a = o.from + (o.to - o.from) * e, R = o.radius + ((o.radiusTo ?? o.radius) - o.radius) * e, H = o.height + ((o.heightTo ?? o.height) - o.height) * e;
@@ -105,21 +106,20 @@ export class CineCam {
       const w = this.trackFn();
       if (w) { const k = 1 - Math.exp(-this.trackK * dt); if (w.pos) this.pos.lerp(w.pos, k); if (w.look) this.look.lerp(w.look, k); }
     }
-    this.shakeT = Math.max(0, this.shakeT - dt); if (this.shakeT <= 0) this.shakeA *= Math.exp(-dt * 10);
   }
   private _p = new V3(); private _l = new V3();
   /** write the rig into a camera (handheld sway and shake added on top) */
   apply(cam: THREE.PerspectiveCamera) {
-    const t = this.t, h = this.handheld, s = this.shakeA;
+    const t = this.t, h = this.handheld;
     const n = (a: number, b: number, c: number) => Math.sin(t * a + c) * 0.6 + Math.sin(t * b + c * 2.3) * 0.4;
     this._p.copy(this.pos);
     this._l.copy(this.look);
     if (h > 0) { this._p.x += n(0.9, 2.3, 0.2) * h; this._p.y += n(1.1, 2.9, 1.7) * h * 0.7; this._p.z += n(0.7, 1.9, 3.1) * h * 0.5; this._l.x += n(1.3, 3.1, 4.4) * h * 0.6; this._l.y += n(1.7, 2.7, 5.2) * h * 0.5; }
-    if (s > 0.001) { this._p.x += (Math.random() - 0.5) * s; this._p.y += (Math.random() - 0.5) * s; this._l.x += (Math.random() - 0.5) * s * 0.6; this._l.y += (Math.random() - 0.5) * s * 0.6; }
     cam.position.copy(this._p);
     cam.up.set(0, 1, 0);
     cam.lookAt(this._l);
     if (this.roll) cam.rotateZ(this.roll);
+    cam.updateMatrixWorld(); applyShake(cam, this._p.distanceTo(this._l));
     if (Math.abs(cam.fov - this.fov) > 1e-3) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
     cam.updateMatrixWorld();
   }

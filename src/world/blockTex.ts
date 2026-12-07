@@ -191,7 +191,7 @@ function grassTop(pc: PixelCanvas, pal: Palette, tf: Turf, seed: number, lush: n
   // the floor: two neighbouring tones only (mid and the step under it), so it reads as one calm ground
   // (the dry floor is earth at the planet soil's own value, a step either side, never lighter than the soil ramp's mid)
   const SO = rampNamed('soil', 6), si = Math.max(1, Math.min(3, SO.reduce((b, c, i) => (Math.abs(lum(c) - lum(pal.soil)) < Math.abs(lum(SO[b]) - lum(pal.soil)) ? i : b), 0)));
-  const P = plates(pc, r, 11, F, dry ? [si, si, si, si - 1] : tf.tone ?? [1, 1, 1, 2, 1]);
+  const P = plates(pc, r, 11, F, dry ? [si, si, si, si, si + 1] : tf.tone ?? [1, 1, 1, 2, 1]);
   const hash = (c: number) => { let h = Math.imul(c ^ Math.imul(seed, 0x9e3779b1), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
   // each plate's centre (a circular mean, since plates wrap round the tile)
   let nc = 0; for (let i = 0; i < T * T; i++) nc = Math.max(nc, P.map[i] + 1);

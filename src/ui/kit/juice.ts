@@ -14,9 +14,15 @@
 //   bounce3(obj, weight)  -> Promise                                    drop-and-bounce a placed 3D object
 //   bounceEl(el, weight)                                                the same for a DOM element
 //   floatUp(x, y, text, { color, size })                               a number or word rising and fading
+//   press(el)                                                          a button press: 0.92 -> 1.04 -> 1 (every
+//                                                                      <button> and [data-press] gets it on pointerdown)
+//   juiceNow() / freezeJuice(on) / stepJuice(ms)                       the juice clock (QA freezes and steps it for
+//                                                                      frame-exact screenshots of a placement)
+// The world camera's shake is src/juice/shake.ts (trauma); screenShake here is the DOM fallback, on the same slider.
 import * as THREE from 'three';
 import { P, bayer, type Ramp } from './px';
 import { thudSfx, uiSfx } from './sound';
+import { shakeK } from '../../settings';
 
 // ------------------------------------------------------------------ easing
 export const ease = {
@@ -37,21 +43,37 @@ const reduce = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-r
 type Tick = (dt: number, t: number) => boolean | void;
 const ticks = new Set<Tick>();
 let raf = 0, lastT = 0, clockT = 0;
+// frozen: the juice clock stands still (dt 0, juiceNow() fixed) until stepJuice moves it on by exact steps
+let frozen = false, vNow = 0;
+/** the juice clock in ms: wall-clock time, or the frozen virtual time while QA holds it */
+export const juiceNow = () => (frozen ? vNow : performance.now());
+function runTicks(dt: number) {
+  clockT += dt;
+  for (const f of [...ticks]) { let more: boolean | void = false; try { more = f(dt, clockT); } catch (e) { console.error(e); } if (more === false) ticks.delete(f); }
+}
 function loop(now: number) {
   raf = 0;
-  const dt = Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now; clockT += dt;
-  for (const f of [...ticks]) { let more: boolean | void = false; try { more = f(dt, clockT); } catch (e) { console.error(e); } if (more === false) ticks.delete(f); }
+  const dt = frozen ? 0 : Math.min(0.05, Math.max(0, (now - lastT) / 1000)); lastT = now;
+  runTicks(dt);
   if (ticks.size) raf = requestAnimationFrame(loop);
+}
+/** hold the juice clock (on) or let it run again; tweens, particles and the placement juice all stand still */
+export function freezeJuice(on: boolean) { if (on && !frozen) vNow = performance.now(); frozen = on; }
+/** while frozen: move the juice clock on by exactly ms (particles stepped in <= 20 ms slices) */
+export function stepJuice(ms: number) {
+  if (!frozen) return;
+  let left = ms;
+  while (left > 0) { const d = Math.min(20, left); vNow += d; left -= d; runTicks(d / 1000); }
 }
 /** run f(dt, t) every frame until it returns false */
 export function onFrame(f: Tick) { ticks.add(f); if (!raf) { lastT = performance.now(); raf = requestAnimationFrame(loop); } return () => ticks.delete(f); }
 /** a tween: f(k) with k eased 0..1 over ms */
 export function tween(ms: number, f: (k: number, raw: number) => void, e: Ease = ease.outCubic): Promise<void> {
   return new Promise((res) => {
-    const t0 = performance.now();
+    const t0 = juiceNow();
     f(e(0), 0);
     // wall-clock time: a sequence ends on time even when the frame rate drops
-    onFrame(() => { const r = Math.min(1, (performance.now() - t0) / Math.max(1, ms)); f(e(r), r); if (r >= 1) { res(); return false; } return true; });
+    onFrame(() => { const r = Math.min(1, (juiceNow() - t0) / Math.max(1, ms)); f(e(r), r); if (r >= 1) { res(); return false; } return true; });
   });
 }
 export const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -101,14 +123,31 @@ export function shake(el: HTMLElement, amp = 4, ms = 320) {
   for (let i = 0; i <= n; i++) { const a = amp * (1 - i / n) * (i % 2 ? -1 : 1); f.push({ transform: `translate(${Math.round(a)}px, ${Math.round(a * 0.25)}px)` }); }
   el.animate(f, { duration: ms, easing: 'linear', composite: 'add' });
 }
+/** a button press: in to 0.92, out past its size to 1.04, back to 1 (V9 4 "UI") */
+export function press(el: Element) {
+  if (reduce() || !(el instanceof HTMLElement || el instanceof SVGElement)) return;
+  (el as HTMLElement).animate([
+    { transform: 'scale(1)' },
+    { transform: 'scale(0.92)', offset: 0.28, easing: 'cubic-bezier(.2,.7,.3,1)' },
+    { transform: 'scale(1.04)', offset: 0.62, easing: 'ease-in-out' },
+    { transform: 'scale(1)' },
+  ], { duration: 240, composite: 'add' });
+}
+// every button (and anything marked data-press) gets the press; data-nopress opts out
+if (typeof document !== 'undefined') addEventListener('pointerdown', (e) => {
+  if (e.button > 0) return;
+  const b = (e.target as Element | null)?.closest?.('button, [data-press]');
+  if (b && !(b as HTMLButtonElement).disabled && !b.closest('[data-nopress]')) press(b);
+}, { capture: true, passive: true });
 /** a slow wobble (attention) */
 export function wobble(el: HTMLElement) {
   if (reduce()) return;
   el.animate([{ transform: 'rotate(0)' }, { transform: 'rotate(-7deg)' }, { transform: 'rotate(6deg)' }, { transform: 'rotate(-3deg)' }, { transform: 'rotate(0)' }], { duration: 600, easing: 'ease-in-out', composite: 'add' });
 }
-/** shake the whole view (#view and #ui together); amp in px */
+/** shake the whole view (#view and #ui together); amp in px, scaled by the shake slider (off: none) */
 export function screenShake(amp = 6, ms = 300) {
-  if (reduce()) return;
+  amp *= shakeK();
+  if (reduce() || amp < 0.5) return;
   for (const id of ['view', 'ui']) {
     const el = document.getElementById(id); if (!el) continue;
     const f: Keyframe[] = []; const n = 9;
@@ -282,7 +321,7 @@ export function placeDust(x: number, y: number, weight = 0.5, o: { ground?: keyo
   }
   L.parts.push({ x, y, vx: 0, vy: 0, g: 0, life: 0.35 + w * 0.2, age: 0, size: 4 * sc, ramp: P.paper, kind: 'ring', floor: 1e9, drag: 0, grow: (60 + w * 90) * sc / SC });
   runLayer(L);
-  if (w >= 0.7) screenShake(2 + (w - 0.7) * 14, 220 + w * 120);
+  // no shake here: V9 keeps it for heavy machines, blasts, titan stomps and the storm (src/juice/shake.ts)
 }
 const _v = new THREE.Vector3();
 /** placeDust at a 3D point (the canvas is assumed to fill the window) */
