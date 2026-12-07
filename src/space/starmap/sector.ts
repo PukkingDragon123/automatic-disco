@@ -278,13 +278,15 @@ export class Sector {
       if (p.to < 0) {
         // at a node: wreck merchants, besiege claims, then move on
         const here = this.nodes[p.at];
-        for (const m of this.merchants) if (m.alive && m.at === p.at && m.to < 0 && !(this.fleet.at === p.at && this.fleet.to < 0)) { m.alive = false; m.respawn = 150; this.events.push({ k: 'merchantLost', id: m.id, node: p.at }); this.say(`Pirates gut ${m.name} at ${here.name}.`); }
+        // (a station's guns cover the traders docked there; out on the fields they are prey)
+        const safe = here.kind === 'station' || here.kind === 'home';
+        for (const m of this.merchants) if (!safe && m.alive && m.at === p.at && m.to < 0 && !(this.fleet.at === p.at && this.fleet.to < 0)) { m.alive = false; m.respawn = 150; this.events.push({ k: 'merchantLost', id: m.id, node: p.at }); this.say(`Pirates gut ${m.name} at ${here.name}.`); }
         if (here.owner === 'player' && here.kind !== 'home' && here.siege <= 0 && !(this.fleet.at === p.at && this.fleet.to < 0)) { here.siege = 75; here.siegeBy = p.id; this.events.push({ k: 'siege', node: here.id }); this.say(`Pirates besiege ${here.name}! 75 s to relieve it.`); }
         if (here.siegeBy === p.id && here.siege > 0) continue;
         p.wait -= dt; if (p.wait > 0) continue;
         if (!p.path.length) {
           const mine = this.nodes.filter((n) => n.owner === 'player' && n.kind !== 'home');
-          const merch = this.merchants.filter((m) => m.alive && m.to < 0).map((m) => this.nodes[m.at]);
+          const merch = this.merchants.filter((m) => m.alive).map((m) => this.nodes[m.to >= 0 ? m.to : m.at]).filter((n) => n.kind === 'field' || n.kind === 'derelict');
           const free = this.nodes.filter((n) => n.kind === 'field' && n.owner === 'neutral');
           const pool = mine.length && this.rnd() < 0.6 ? mine : merch.length && this.rnd() < 0.6 ? merch : free.length ? free : [rock];
           const tgt = pool[Math.floor(this.rnd() * pool.length)];
