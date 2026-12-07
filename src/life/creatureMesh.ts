@@ -8,15 +8,22 @@ import { VEYR } from '../world/palette';
 import { sculpt } from './sculpt';
 import { growGrove, isAnatomy, anatomyModel, TITAN_BUILD } from './titans';
 import type { Upgradable } from './titans/async';
+import { realModel, type RealModel } from './anatomy/real/model';
+import { daylight } from '../game/daylight';
 
 export interface SpeciesModel {
   rig: Rig; geo: THREE.BufferGeometry; tex: THREE.DataTexture; inverses: THREE.Matrix4[];
   depthMat: THREE.MeshDepthMaterial; restWorld: V3[];
   /** the far level of detail (anatomy models: the quick build's cages in flat stepped colours) */
   far?: { geo: THREE.BufferGeometry; tex: THREE.DataTexture; depthMat: THREE.MeshDepthMaterial };
+  /** built from the creature standard (anatomy/real): species, proportions, sockets */
+  real?: RealModel['real'];
 }
 
 export function buildSpeciesModel(d: Design): SpeciesModel {
+  // the realistic Blender-built species (and splices hosted on them): anatomy/real/types.ts THE CREATURE STANDARD
+  const rm = realModel(d);
+  if (rm) return rm as SpeciesModel;
   const rig = buildRig(d);
   const restWorld: V3[] = rig.bones.map(() => [0, 0, 0]);
   rig.bones.forEach((bn, i) => { const p = bn.parent >= 0 ? restWorld[bn.parent] : [0, 0, 0] as V3; restWorld[i] = [p[0] + bn.pos[0], p[1] + bn.pos[1], p[2] + bn.pos[2]]; });
@@ -38,12 +45,19 @@ export function buildSpeciesModel(d: Design): SpeciesModel {
 export const FAR_PX = 40;
 const _w = new THREE.Vector3(), _c = new THREE.Vector3(), _v2 = new THREE.Vector2();
 
-export interface CreatureFx { flag: GFlag; flash: { value: number }; flashCol: { value: THREE.Color }; decay: { value: number }; moss: { value: number }; dissolve: { value: number }; glow: { value: number } }
+export interface CreatureFx {
+  flag: GFlag; flash: { value: number }; flashCol: { value: THREE.Color }; decay: { value: number }; moss: { value: number }; dissolve: { value: number };
+  /** emissive pattern intensity (bioluminescent markings; set it to drive a display pulse). With glowAuto the markings
+   *  follow the night (glowBase by day, rising after dusk) and `glow` is overwritten each frame */
+  glow: { value: number }; glowAuto: boolean; glowBase: number;
+  /** the display morph 0..1 (coat on end, crests and frills spread: morph target 0 of standard models) */
+  flare: { value: number };
+}
 
 export function makeInstance(m: SpeciesModel): { mesh: THREE.SkinnedMesh; bones: THREE.Bone[]; fx: CreatureFx } {
   const bones = m.rig.bones.map((b) => { const o = new THREE.Bone(); o.name = b.name; o.position.set(b.pos[0], b.pos[1], b.pos[2]); return o; });
   m.rig.bones.forEach((b, i) => { if (b.parent >= 0) bones[b.parent].add(bones[i]); });
-  const fx: CreatureFx = { flag: { value: 1 }, flash: { value: 0 }, flashCol: { value: new THREE.Color(1, 1, 1) }, decay: { value: 0 }, moss: { value: 0 }, dissolve: { value: 0 }, glow: { value: 1 } };
+  const fx: CreatureFx = { flag: { value: 1 }, flash: { value: 0 }, flashCol: { value: new THREE.Color(1, 1, 1) }, decay: { value: 0 }, moss: { value: 0 }, dissolve: { value: 0 }, glow: { value: 1 }, glowAuto: !!m.real, glowBase: 0.06, flare: { value: 0 } };
   const mat = new THREE.MeshLambertMaterial({ map: m.tex, alphaTest: 0.5, side: THREE.DoubleSide, flatShading: false });
   // small creatures carry a soft sheen on their silhouettes and a touch more value so they read against the foliage
   const rim = { value: THREE.MathUtils.clamp((1.1 - m.rig.length) / 0.8, 0, 1) * 0.55 };
@@ -106,6 +120,7 @@ totalEmissiveRadiance += uFlashCol * uFlash * 0.9;`);
   const grow = () => { if (m.geo.userData.grove) growGrove(bones, m.geo, { seed: m.rig.bones.length }); };
   const live = (m as unknown as Upgradable).live;
   if (live) live.add({ mesh, bones, grow }); else grow();
+  if (m.real) mesh.updateMorphTargets();
   mesh.castShadow = true; mesh.receiveShadow = true;
   mesh.customDepthMaterial = m.depthMat;
   mesh.frustumCulled = true;
@@ -113,6 +128,11 @@ totalEmissiveRadiance += uFlashCol * uFlash * 0.9;`);
   // (switched for the next frame, with a little hysteresis)
   let isFar = false;
   mesh.onBeforeRender = (r, _s, cam) => {
+    if (m.real) {
+      // the per-instance display hooks: the flare morph and the night glow of the markings
+      const inf = mesh.morphTargetInfluences; if (inf && inf.length) inf[0] = fx.flare.value;
+      if (fx.glowAuto) fx.glow.value = fx.glowBase + Math.max(0, 0.75 - daylight.k) * 0.9;
+    }
     const far = m.far; if (!far) return;
     const e = cam.projectionMatrix.elements, persp = e[15] === 0;
     _w.setFromMatrixPosition(mesh.matrixWorld);

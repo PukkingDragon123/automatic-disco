@@ -1,0 +1,176 @@
+"""MOSSBACK: a glyptodont-sized browser (4.4 m) under a domed back-shield of overlapping bone bands, grown over with
+moss whose spores glow at night; a long dark muskox shag hangs from under the shield's rim to the knees; pillar legs on
+broad round pads with blunt nails (an elephant's graviportal stance); a small, low head with a horny beak-edged lip,
+small eyes, ears hidden in the shag; an armoured club of a tail.
+"""
+import numpy as np
+
+from anat import Beast, Limb, skull, V, lerp
+import parts as PT
+import coat as CT
+from paint import ZONES as Z, worley, vnoise, fbm
+from topo import M, RINGS
+from sdf import nrm
+
+ZONE_COLORS = dict(skin=('stone', 2), keratin=('bone', 2), nose=('basalt', 1), mouth=('flesh', 1), inner=('hide', 2),
+                   pad=('basalt', 2), rim=('basalt', 0), sclera=('hide', 2), pupil=('ink', 0), dark=('basalt', 0), teeth=('bone', 4),
+                   horn=('bone', 3), scar=('hide', 3))
+SHAG = 0.16
+SHELL = dict(r0=RINGS['HS0'] - 1, r1=RINGS['FS1'] + 1, k=10)
+
+
+def build():
+    B = Beast('mossback')
+    S = B.S
+    tailtip, tailroot = V(0, 1.0, -2.3), V(0, 1.72, -1.62)
+    rump, loin, chest = V(0, 1.85, -1.2), V(0, 1.92, -0.3), V(0, 1.84, 0.6)
+    nb, poll, nose = V(0, 1.6, 1.28), V(0, 1.38, 1.68), V(0, 1.12, 2.16)
+    B.axis = [tailtip, V(0, 1.42, -2.0), tailroot, rump, loin, chest, nb, V(0, 1.5, 1.5), poll, lerp(poll, nose, 0.5), nose]
+    S.chain([V(0, 2.45, -1.3), V(0, 2.65, -0.3), V(0, 2.55, 0.65)], [0.3, 0.32, 0.3], k=0.3)        # the spine under the dome
+    S.ell(V(0, 1.86, -0.25), (0.78, 0.8, 1.38), k=0.25)                                              # barrel
+    S.ell(V(0, 1.55, -0.2), (0.74, 0.6, 1.1), k=0.3)                                                 # belly, hanging
+    S.ell(V(0, 1.85, -1.25), (0.62, 0.62, 0.5), k=0.2)                                               # pelvis
+    S.ell(V(0, 1.75, 0.75), (0.6, 0.62, 0.55), k=0.2)                                                # chest
+    B.mass(V(0.5, 1.95, -1.3), V(0.62, 1.2, -1.0), 0.26, 0.32, up=(0, 0, 1), k=0.18, both=True)     # haunches
+    B.mass(V(0.45, 2.1, 0.55), V(0.6, 1.45, 0.78), 0.22, 0.3, up=(0, 0, 1), k=0.18, both=True)      # shoulders
+    S.chain([V(0, 1.72, 1.05), V(0, 1.55, 1.42), V(0, 1.4, 1.66)], [0.42, 0.3, 0.24], k=0.15)       # thick low neck
+    S.chain([V(0, 1.4, 1.1), V(0, 1.25, 1.5)], [0.24, 0.17], k=0.12)                                 # dewlap and throat
+    S.chain([tailroot, V(0, 1.42, -2.0), tailtip], [0.2, 0.15, 0.11], k=0.08)
+    S.ell(V(0, 1.02, -2.28), (0.17, 0.16, 0.2), k=0.06)                                              # the club
+    skull(B, poll, nose,
+          cranium=dict(w=0.2, h=0.18, l=0.2, at=0.25, u=0.03),
+          muzzle=dict(w0=0.17, h0=0.2, w1=0.12, h1=0.15, at0=0.45, u0=0.0, u1=-0.01),
+          jaw=dict(drop=0.2, w=0.15, r0=0.07, r1=0.06, angle_at=0.3, chin_at=0.92, chin_drop=0.62),
+          eye=dict(at=0.4, up=0.07, out=0.155, r=0.024, fwd=0.2, pupil='round', canthus=45, upper=30, lower=24, open=0.85),
+          nose_pad=dict(at=0.96, u=0.0, w=0.11, h=0.1, l=0.07),
+          brow=0.9, cheek=1.0, k=0.06)
+    B.marks['mouth'] = B.marks['head']['A'](0.82, -0.09)
+    B.marks['tailroot'] = tailroot
+    B.marks['neckbase'] = nb
+    B.marks['waist'] = V(0, 1.86, -0.45)
+    B.marks['pivots'] = [dict(at=V(0, 1.2, -1.75), near=tailroot, win=0.25)]
+    fore = Limb('fore', [V(0.6, 1.55, 0.75), V(0.6, 1.05, 0.62), V(0.58, 0.45, 0.72), V(0.58, 0.14, 0.74), V(0.58, 0.0, 0.92)],
+                [0.32, 0.23, 0.18, 0.19, 0.2], 'pillar', emerge=0.7, end=V(0.58, 0.18, 0.75))
+    hind = Limb('hind', [V(0.56, 1.62, -1.15), V(0.62, 1.05, -0.95), V(0.58, 0.5, -1.15), V(0.58, 0.14, -1.1), V(0.58, 0.0, -0.94)],
+                [0.36, 0.26, 0.19, 0.19, 0.2], 'pillar', emerge=0.72, end=V(0.58, 0.18, -1.1))
+    B.limb('f', fore)
+    B.limb('h', hind)
+    for s in (1, -1):
+        g, h = 'limb:f' + ('l' if s > 0 else 'r'), 'limb:h' + ('l' if s > 0 else 'r')
+        S.ell_ab(V(0.6 * s, 1.1, 0.63), V(0.58 * s, 0.6, 0.7), 0.21, 0.22, up=(0, 0, 1), k=0.1, group=g)
+        S.ell_ab(V(0.62 * s, 1.0, -0.98), V(0.59 * s, 0.6, -1.12), 0.22, 0.24, up=(0, 0, 1), k=0.1, group=h)
+    B.params.update(sock_w=1.0)
+    return B
+
+
+def coat(B, F, P, N):
+    """the shag: long hair from under the shield rim down the flanks, the neck and the upper legs"""
+    T = F.T
+    d = np.zeros(T.n)
+    F1, _, _ = worley(P / 0.35, 5)
+    lump = 0.8 + 0.4 * (1 - np.clip(F1, 0, 1))
+    for v, role in enumerate(T.roles):
+        kind = role[0]
+        if kind in ('ring', 'lip'):
+            r, k = role[1], role[2]
+            kk = min(k, M - k)
+            th = kk / (M / 2)
+            if RINGS['TR'] - 1 <= r < RINGS['PO']:
+                w = 1.0
+                if kk <= SHELL['k'] - 3 and SHELL['r0'] <= r <= SHELL['r1']:
+                    w = 0.25                                  # under the shield: a thin felt
+                if r >= RINGS['NB']:
+                    w *= 0.85
+                d[v] = SHAG * w * (1 - 0.4 * max(0.0, th - 0.8) / 0.2)
+            elif RINGS['PO'] <= r < RINGS['EY0'] and th < 0.6:
+                d[v] = SHAG * 0.5 * (1 - (r - RINGS['PO']) / 4)
+        elif kind == 'limb':
+            key = role[1][0]
+            if key not in B.limbs:
+                continue
+            f = F.info['limb_path'][key][2][role[2] - 1]
+            d[v] = SHAG * 0.8 * max(0.0, 1 - f / 0.55)
+    return d * lump
+
+
+def parts(B, F, K):
+    out = []
+    P, T = F.P, F.T
+    from make import vertex_normals
+    N = vertex_normals(P, T.faces)
+    # the back-shield: seven shingled bands of bone from the croup to the withers, the rim flaring over the shag
+    r0, r1 = SHELL['r0'], SHELL['r1']
+    edges = np.linspace(r0, r1, 8).round().astype(int)
+    rings = [(int(edges[i]), int(edges[i + 1])) for i in range(len(edges) - 1)]
+    V_, Fc, vt, fl = PT.bands(P, N, T, rings, SHELL['k'], 0.16, lift=0.35, rim=0.12, flare_up=0.05)
+    Fc = PT.orient_out(B.S, V_, Fc)
+    sh = PT.Part('shell', V_, Fc, None, 'shell', 'back', weights=_shell_weights(V_, K), dens=1.0)
+    sh.vtag = vt
+    sh.flare = fl
+    out.append(sh)
+    for key in ('f', 'h'):
+        lb = B.limbs[key]
+        pair = 0 if key == 'f' else 1
+        V_, Fc, tags = PT.paw(lb, 1, toes=5, toe_len=0.1, toe_r=0.07, claw=0.07, spread=0.7, claw_curve=0.2)
+        p = PT.Part('foot%sl' % key, V_, Fc, 'foot%d1' % pair, 'foot', 'fore' if key == 'f' else 'hind')
+        p.vtag = tags
+        out += [p, p.mirrored('foot%sr' % key)]
+    return out
+
+
+def _shell_weights(V_, K):
+    """the shield rides the spine: hips behind, chest ahead, blended over the middle"""
+    zh = K.pos[K.names.index('hips')][2]
+    zc = K.pos[K.names.index('chest')][2]
+    W = []
+    for p in V_:
+        t = np.clip((p[2] - zh) / max(zc - zh, 1e-3), 0, 1)
+        W.append({'hips': float(1 - t), 'chest': float(t)} if 0 < t < 1 else ({'hips': 1.0} if t <= 0 else {'chest': 1.0}))
+    return W
+
+
+def paint(T, C):
+    B = C['B']
+    zone, tone, glow, M_ = CT.base_paint(T, C, staple=0.3, hair=0.012, hair_len=8.0, muzzle_at=0.7, muzzle_dark=1.0, iris=0.9,
+                                         pupil='round', iris_lift=1, lash=False, orbit=1, shag=0.02)
+    body, head, t, u, x = M_['body'], M_['head'], M_['t'], M_['u'], M_['x']
+    # the bare face and lower legs: grey, wrinkled hide
+    face = head & (t > 0.55)
+    legs = body & (T.lf > 0.5)
+    hide = face | legs
+    wr = vnoise(T.R * np.array([30, 120, 30]), 5)
+    zone[hide] = Z['skin']
+    tone[hide] = CT.quant((wr[hide] - 0.5) * 2.0 - 0.3, T.dither[hide])
+    # the horny beak along the lip edges
+    beak = head & (t > 0.86) & (zone != Z['mouth']) & (zone != Z['teeth'])
+    zone[beak] = Z['horn']
+    tone[beak] = CT.quant((vnoise(T.R * 200, 6)[beak] - 0.5) * 1.5 - 1.5, T.dither[beak])
+    nos = head & (t > 0.93) & (x > 0.02) & (x < 0.06) & (u > 0.0) & (u < 0.06)
+    zone[nos] = Z['nose']
+    CT.feet_paint(T, C, zone, tone, skin_zone=Z['skin'])
+    # the armoured tail: rings of bony scutes
+    tail = body & (T.reg == 1)
+    ring = np.sin(T.s * 2 * np.pi * 60) > 0.2
+    zone[tail] = Z['horn']
+    tone[tail] = np.where(ring[tail], 0, -2)
+    # ------------------------------------------------ the shield: bone bands of rosette osteoderms, mossed over
+    sh = T.tag == C['TAGS'].index('shell')
+    F1, F2, cid = worley(T.R / 0.07, 17)
+    ros = np.clip((F2 - F1) * 4, 0, 1)
+    zone[sh] = Z['horn']
+    tone[sh] = CT.quant((cid[sh] - 0.5) * 1.5 - (ros[sh] < 0.25) * 2 + (T.N[sh, 1] - 0.5) * 0.8, T.dither[sh])
+    lip = sh & (T.vt > 0.5)
+    tone[lip] -= 2
+    moss = sh & (fbm(T.R / 0.35, 3, 9) > 0.47) & (T.N[:, 1] > 0.25) & ~lip
+    zone[moss] = Z['accent']
+    mt = vnoise(T.R / 0.012, 4)
+    tone[moss] = CT.quant((mt[moss] - 0.5) * 3, T.dither[moss])
+    # spores: points of light in the moss
+    sp = moss & (mt > 0.86)
+    tone[sp] = 2
+    glow[sp] = 4
+    return zone, tone, glow
+
+
+def flare(B, F, P, N, disp):
+    return N * disp[:, None] * 0.5

@@ -80,7 +80,7 @@ from topo import REGION_IDS as RID  # noqa: E402
 from sdf import nrm  # noqa: E402
 
 ZONE_COLORS = dict(skin=('basalt', 2), keratin=('basalt', 1), nose=('basalt', 1), mouth=('flesh', 2), inner=('hide', 3),
-                   pad=('basalt', 2), rim=('ink', 1), sclera=('hide', 4), pupil=('ink', 0), dark=('basalt', 1), teeth=('bone', 4))
+                   pad=('basalt', 2), rim=('basalt', 1), sclera=('hide', 4), pupil=('ink', 0), dark=('basalt', 1), teeth=('bone', 4))
 FLEECE = 0.07
 
 
@@ -150,84 +150,41 @@ def parts(B, F, K):
 
 
 def paint(T, C):
-    B, F = C['B'], C['F']
-    n = T.n
-    zone = np.full(n, Z['base'])
-    tone = np.zeros(n)
-    tg = T.tag
-    TAGS = C['TAGS']
-    body = tg == TAGS.index('body')
-    # ---------------------------------------------------------------- fleece: locks with lit tips and dark crevices
-    fleece = body & (T.disp > 0.008)
-    h, crev, cid = CT.wool(T, 0.028)
-    tf = (h - 0.5) * 2.4 - crev * 1.6 + (cid - 0.5) * 0.8
-    # weathered, sun-bleached tips on the back; a darker, dirtier fleece low on the flanks
-    tf += (0.5 - T.th) * 1.2
-    ao = np.clip(1 - T.N[:, 1], 0, 2) * 0.0
-    zone[fleece] = np.where(T.th[fleece] > 0.8, Z['belly'], Z['base'])
-    tone[fleece] = CT.quant(tf[fleece] - ao[fleece], T.dither[fleece])
-    # ---------------------------------------------------------------- short hair: face, ears' backs, fleece edges
-    hair = body & ~fleece
-    st = CT.strokes(T, B, 0.006, length=5.0)
-    tone[hair] = CT.quant((st[hair] - 0.5) * 2.2, T.dither[hair])
-    # ---------------------------------------------------------------- the bare stilts: black skin with fine hair below the knees
+    B = C['B']
+    zone, tone, glow, M = CT.base_paint(T, C, iris=0.86, pupil='h', nigra=True)
+    body, fleece, head, t, u, x, e, hd = M['body'], M['fleece'], M['head'], M['t'], M['u'], M['x'], M['e'], M['hd']
+    # the bare stilts: black skin with fine hair below the knees, the fleece's ragged edge over them
     legs = body & (T.lf >= 0) & ~fleece
     zone[legs] = Z['skin']
     st2 = CT.strokes(T, B, 0.004, length=8.0, seed=4)
-    # knobbed joints: a lighter, callused knob at the carpus and hock fronts
     tone[legs] = CT.quant((st2[legs] - 0.5) * 2.0, T.dither[legs])
-    # the fleece's ragged lower edge over the legs: a fringe of dark tips
-    fr_edge = legs & (T.disp > 0.0005)
-    tone[fr_edge] -= 1
-    # ---------------------------------------------------------------- the face: a darker muzzle, the split lip, nostril slits
-    t, u, x = CT.head_frame(T, B)
-    head = body & ((T.reg == RID['head']) | (T.reg == RID['jaw']) | (T.reg == RID['eye']))
-    muzzle = head & (t > 0.62)
-    tone[muzzle] -= np.clip((t[muzzle] - 0.62) * 6, 0, 1.5)
-    hd = B.marks['head']
-    # nostrils: short slits angled up and back on top of the nose
+    tone[legs & (T.disp > 0.0005)] -= 1
+    # nostrils: short slits angled up and back on top of the nose; the cleft upper lip
     nos = head & (t > 0.885) & (t < 0.985) & (x > 0.008) & (x < 0.028)
     ny = u - (0.016 + (t - 0.9) * 0.05)
     slit = nos & (np.abs(ny + (x - 0.016) * 0.9) < 0.0045)
     zone[slit] = Z['nose']
     tone[slit] = -1
-    # the cleft in the upper lip, down the midline from between the nostrils
-    cleft = head & (t > 0.93) & (x < 0.0035) & (T.th < 0.5)
-    zone[cleft] = Z['dark']
-    # the lip line and the mouth corner
-    lip = body & ((T.reg == RID['jaw']) | (T.reg == RID['head'])) & (np.abs(T.th - 0.344) < 0.022) & (T.s > 0.0)
-    mouth = body & (T.reg == RID['mouth'])
-    zone[mouth] = Z['mouth']
-    tone[mouth] = CT.quant(-((1 - T.s[mouth]) * 30).clip(0, 2), T.dither[mouth])
-    # the eye: a dark lid margin and lashes over the upper lid
-    eye_r = body & (T.reg == RID['eye'])
-    zone[eye_r] = Z['rim']
-    tone[eye_r] = 0
-    e = B.marks['eye']
+    zone[head & (t > 0.93) & (x < 0.0035) & (T.th < 0.5)] = Z['dark']
+    CT.feet_paint(T, C, zone, tone)
+    # night markings: photophore freckles down the front of each stilt (the herd follows the bobbing lights) and a
+    # fine arc under each eye
+    F1, _, cid = worley(T.R / 0.013, 61)
+    shin = legs & (T.N[:, 2] > 0.55) & (F1 < 0.3) & (cid > 0.35)
+    zone[shin] = Z['accent']
+    tone[shin] = 2
+    glow[shin] = 3
     for s in (1, -1):
         c = e['c'] * np.array([s, 1, 1])
         dv = T.R - c
         dist = np.linalg.norm(dv, axis=1)
-        ring = body & ~eye_r & (dist < e['r'] * 1.55) & (dist > e['r'] * 1.0)
-        above = (dv @ hd['up']) > e['r'] * 0.25
-        zone[ring & above] = Z['rim']
-        tone[ring & ~above] -= 1
-    # ---------------------------------------------------------------- appendages
-    eye_m, ez, et = CT.eye_block(T, C, iris=0.86, pupil='h', nigra=True)
-    zone[eye_m] = ez[eye_m]
-    tone[eye_m] = et[eye_m]
-    ear = tg == TAGS.index('ear')
-    ez2, et2 = CT.ear_paint(T, C, ear)
-    zone[ear] = ez2[ear]
-    tone[ear] = et2[ear]
-    foot = tg == TAGS.index('foot')
-    nail = foot & (T.vt > 0.75)
-    pad = foot & (np.abs(T.vt - 0.5) < 0.1)
-    skin = foot & (T.vt < 0.25)
-    zone[skin] = Z['skin']
-    tone[skin] = CT.quant((vnoise(T.R * 400, 3)[skin] - 0.5) * 1.5, T.dither[skin])
-    zone[nail] = Z['keratin']
-    tone[nail] = CT.quant((vnoise(T.R * np.array([900, 120, 900]), 8)[nail] - 0.5) * 2 + 0.5, T.dither[nail])
-    zone[pad] = Z['pad']
-    tone[pad] = -1
-    return zone, tone
+        arc = body & (dist > e['r'] * 1.7) & (dist < e['r'] * 2.05) & ((dv @ hd['up']) < -e['r'] * 0.4) & (F1 < 0.45)
+        zone[arc] = Z['accent']
+        tone[arc] = 2
+        glow[arc] = 2
+    return zone, tone, glow
+
+
+def flare(B, F, P, N, disp):
+    """display: the fleece stands up (a third thicker) and the topknot rises"""
+    return N * disp[:, None] * 0.45

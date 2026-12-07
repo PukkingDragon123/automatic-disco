@@ -4,6 +4,7 @@
 //   kind:seed:cy_cargo+cy_collar fits robotic parts (life/cyber)   &mode=idle|move &spd=1.2   &t=2.4 seconds of animation before the capture   &lid=1 shuts the eyelids   &far=1 the far LOD
 import * as THREE from 'three';
 import { wildDesign, type Kind } from './design';
+import { BEASTS, beastDesign } from './bestiary';
 import { buildSpeciesModel, makeInstance } from './creatureMesh';
 import { Animator } from './anim';
 import { buildFish, FISH_KINDS } from './fish';
@@ -25,7 +26,8 @@ const shots = (P.get('lineup') === '1' || P.get('group') === '1' || P.get('fish'
   const yaw = angles ? ANG[ci][0] : yaw0, pit = angles ? ANG[ci][1] : pitch;
   const [kind, seedS, genes] = spec.split(':');
   const seed = Number(seedS ?? 3);
-  const d = wildDesign(kind as Kind, planetPalette(seed, 'amber'), seed * 100);
+  // a bestiary species id (stiltwool, mossback...) builds that species; anything else a procedural kind
+  const d = BEASTS[kind] ? beastDesign(kind, seed) : wildDesign(kind as Kind, planetPalette(seed, 'amber'), seed * 100);
   // cy_* entries are robotic parts (cyborg workers), everything else a gene
   if (genes) for (const g of genes.split('+')) { if (g.startsWith('cy_')) (d.fit ??= []).push(g); else if (!d.genes.includes(g)) d.genes.push(g); }
   const t0 = performance.now(), m = buildSpeciesModel(d), ms = performance.now() - t0;

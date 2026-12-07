@@ -26,6 +26,7 @@ class Part:
         self.smooth = smooth
         self.info = info or {}
         self.vtag = None              # optional per vertex sub-tag (0..1 floats the painter reads)
+        self.flare = None             # optional per vertex display-morph delta (n,3)
 
     def mirrored(self, name=None):
         """the -X twin (faces flipped so they stay outward)"""
@@ -35,6 +36,7 @@ class Part:
         W = [{_mirror_bone(b): x for b, x in w.items()} for w in self.weights] if self.weights else None
         p = Part(name or self.name.replace('l', 'r', 1), V, F, bone, self.tag, self.region, W, self.uvmode, self.dens, self.smooth, dict(self.info, mirror=True))
         p.vtag = self.vtag
+        p.flare = None if self.flare is None else self.flare * np.array([-1, 1, 1])
         return p
 
 
@@ -283,3 +285,110 @@ def camel_foot(lb, side):
     tags += [0.5] * len(sv)
     V, F = merge(vf)
     return V, F, np.array(tags)
+
+
+def paw(lb, side, toes=4, toe_len=0.02, toe_r=0.005, claw=0.005, spread=0.5, heel=True, claw_curve=0.5, hooked=False, webs=False):
+    """a padded paw: a sole cushion from the ankle (or ball) forward, `toes` digits fanned over the front, each with a
+    claw (vt 1), the soles' pads (vt 0.5), the furred top (vt 0)"""
+    J3 = lb.J[3] * np.array([side, 1, 1])
+    toe = lb.J[4] * np.array([side, 1, 1])
+    fwd = nrm(np.array([0.0, 0, 1.0]) * 1 + (toe - J3) * np.array([1, 0, 1]) * 0.0)
+    up = np.array([0, 1.0, 0])
+    sx = np.array([1.0, 0, 0])
+    r = lb.radii[3]
+    vf, tags = [], []
+    base = np.array([J3[0], r * 0.6, J3[2]])
+    front = np.array([toe[0], r * 0.55, toe[2] - toe_len * 0.6])
+    sv, sf = loft([J3 + up * r * 0.4, (J3 + base) / 2 + fwd * r * 0.2, base, front], [ellipse(r * 0.95, r * 0.9, 10), ellipse(r * 1.0, r * 0.8, 10), ellipse(r * 1.15, r * 0.6, 10, flat=0.6), ellipse(r * 1.25, r * 0.55, 10, flat=0.6)], up=up, cap0=False)
+    vf.append((sv, sf))
+    tags += [0.0] * len(sv)
+    for i in range(toes):
+        a = (i - (toes - 1) / 2) / max(1, (toes - 1) / 2)
+        d = nrm(fwd + sx * a * spread * 0.45)
+        b = front + sx * a * r * 1.0
+        dv, df = digit(b, d, up, toe_len, toe_r, toe_r * 0.8, flat=0.5, droop=0.15)
+        vf.append((dv, df))
+        tags += [0.0] * len(dv)
+        tip = b + d * toe_len * 0.85 + up * toe_r * 0.2
+        nv, nf = nail(tip, nrm(d - up * 0.15), up, claw, toe_r * 1.3, toe_r * 1.0, curve=claw_curve, hooked=hooked)
+        vf.append((nv, nf))
+        tags += [1.0] * len(nv)
+        # the toe's pad under it
+        pv, pf = loft([b + d * toe_len * 0.3 - up * toe_r * 0.55, b + d * toe_len * 0.7 - up * toe_r * 0.6], [ellipse(toe_r * 0.8, toe_r * 0.35, 8), ellipse(toe_r * 0.7, toe_r * 0.3, 8)], up=up)
+        vf.append((pv, pf))
+        tags += [0.5] * len(pv)
+    # the main pad under the sole
+    pc = (base + front) / 2 - up * r * 0.45
+    pv, pf = loft([pc - fwd * r * 0.9, pc, pc + fwd * r * 0.8], [ellipse(r * 0.7, r * 0.25, 10), ellipse(r * 1.0, r * 0.3, 10), ellipse(r * 0.8, r * 0.25, 10)], up=up)
+    vf.append((pv, pf))
+    tags += [0.5] * len(pv)
+    V, F = merge(vf)
+    return V, F, np.array(tags)
+
+
+def bands(P, N, T, rings, kmax, thick, lift=0.0, rim=0.0, flare_up=0.0):
+    """armour bands grown over the back from the fitted hide: each band spans a run of rings, from step -kmax to
+    +kmax round the dorsal midline, standing `thick` off the hide; its rear edge rides `lift` higher than the next
+    band's front, so the bands shingle; `rim` turns each band's lateral edges down and out. Returns (V, F, vt, flare)
+    with vt 0 on top faces, 1 on the rear lips and the undersides (paint darker)."""
+    from topo import M
+    V, F, vt, fl = [], [], [], []
+    ks = list(range(-kmax, kmax + 1))
+    nk = len(ks)
+    for bi, (r0, r1) in enumerate(rings):
+        base = len(V)
+        rows = list(range(r0, r1 + 1))
+        for ri, r in enumerate(rows):
+            t = ri / max(1, len(rows) - 1)
+            for j, k in enumerate(ks):
+                v = T.index[('ring', r, k % M)]
+                edge = abs(k) / kmax
+                off = thick * (1 + lift * t) * (1 - 0.35 * edge ** 3)
+                p = P[v] + N[v] * off
+                if rim and edge > 0.8:
+                    s = (edge - 0.8) / 0.2
+                    p = p + N[v] * rim * s - np.array([0, 1.0, 0]) * rim * s * 0.6
+                V.append(p)
+                vt.append(0.0)
+                fl.append(N[v] * flare_up * (0.3 + t))
+        nr = len(rows)
+        for ri in range(nr - 1):
+            for j in range(nk - 1):
+                a = base + ri * nk + j
+                F.append((a, a + 1, a + nk + 1, a + nk))
+        # the band's rear lip: drops back to the hide (behind the band = lower ring index)
+        lip0 = len(V)
+        for j, k in enumerate(ks):
+            v = T.index[('ring', r0, k % M)]
+            V.append(P[v] + N[v] * thick * 0.25)
+            vt.append(1.0)
+            fl.append(np.zeros(3))
+        for j in range(nk - 1):
+            a, b = base + j, base + j + 1
+            F.append((lip0 + j, lip0 + j + 1, b, a))
+        # the band's front edge tucks under the band ahead
+        lip1 = len(V)
+        for j, k in enumerate(ks):
+            v = T.index[('ring', r1, k % M)]
+            V.append(P[v] + N[v] * thick * 0.2)
+            vt.append(1.0)
+            fl.append(np.zeros(3))
+        top = base + (nr - 1) * nk
+        for j in range(nk - 1):
+            F.append((top + j, top + j + 1, lip1 + j + 1, lip1 + j))
+    return np.array(V), F, np.array(vt), np.array(fl)
+
+
+def orient_out(S, V, F):
+    """turn every face so its normal leaves the anatomy (the distance field's gradient at its centre)"""
+    V = np.asarray(V)
+    C = np.array([V[list(f)].mean(axis=0) for f in F])
+    G = S.normal(C)
+    out = []
+    for f, g in zip(F, G):
+        p = V[list(f)]
+        n = np.zeros(3)
+        for i in range(len(f)):
+            n += np.cross(p[i], p[(i + 1) % len(f)])
+        out.append(tuple(reversed(f)) if n @ g < 0 else tuple(f))
+    return out

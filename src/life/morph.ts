@@ -24,13 +24,17 @@ export interface LegDef {
   pole?: V3;
   /** creature-space direction of the last segment for three-bone legs (frog tarsi lie flat and forward) */
   tarsus?: V3;
+  /** realistic rigs (anatomy/real): each segment's inverse rest frame (quaternion x, y, z, w), so a leg whose rest
+   *  pose is bent is aimed from that pose, and the height of the IK end (fetlock, ankle) over the ground */
+  rest?: [number, number, number, number][];
+  footY?: number;
 }
 export interface Rig {
   plan: Plan;
   bones: BoneDef[]; boxes: Box[]; cards: Card[]; legs: LegDef[];
   root: number; head: number; jaw: number; tongue: number; throat: number; neck: number[]; tail: number[]; spine: number[]; wings: number[]; antennae: number[]; mandibles: number[]; stalks: number[];
   /** upper eyelids (children of the head, centred on the eyeballs by the sculptor): a blink turns each about its axis */
-  lids: { bone: number; axis: V3 }[];
+  lids: { bone: number; axis: V3; amp?: number }[];
   /** ear bones (children of the head at the ear roots), a leaf bone in the ribcage that breathes (-1 if none) */
   ears: number[]; ribs: number;
   /** eyeballs (turned for saccades and fixation) and the pupil plate on each cornea (scaled to dilate) */

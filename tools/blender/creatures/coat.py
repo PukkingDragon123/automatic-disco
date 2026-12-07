@@ -82,6 +82,8 @@ def eye_block(T, C, iris=0.8, pupil='round', limbus=0.06, ring=0.0, nigra=False,
     z_ir = r < iris
     zone[m] = Z['sclera']
     tone[m] = -1 + (r[m] > 0.95) * -1
+    # the block's corners hold the pupil plate's colour
+    corner = m & (np.abs(u) > 0.8) & (np.abs(v) > 0.8)
     zi = m & z_ir
     zone[zi] = Z['iris']
     # fibres radiate; darker toward the limbus, a lighter collarette ring round the pupil
@@ -96,9 +98,8 @@ def eye_block(T, C, iris=0.8, pupil='round', limbus=0.06, ring=0.0, nigra=False,
         zn = zi & (v > 0.12) & (v < 0.3) & (np.abs(u) < 0.42) & (g > 0.45)
         tone[zn] = -3
     # the pupil plate itself
-    zp = tag == C['TAGS'].index('pupil')
-    zone[zp] = Z['pupil']
-    tone[zp] = 0
+    zone[corner] = Z['pupil']
+    tone[corner] = 0
     return m, zone, tone
 
 
@@ -112,3 +113,91 @@ def ear_paint(T, C, m, coat_zone=Z['base'], inner_zone=Z['inner'], seed=11):
     tone[m & inner] = np.where(h[m & inner] > 0.6, 1, 0) - 1
     tone[m & ~inner] = np.where(h[m & ~inner] > 0.55, 0, -1)
     return zone, tone
+
+
+def base_paint(T, C, fleece_cell=0.016, staple=0.045, hair=0.006, hair_len=5.0, muzzle_at=0.62, muzzle_dark=1.5,
+               iris=0.86, pupil='round', nigra=False, iris_lift=1, lash=True, orbit=1, shag=None):
+    """what every furred beast shares: fleece or shag locks where the coat displacement is, short directional hair
+    elsewhere, a darker muzzle, the mouth, the lid margin, lashes and orbit, the eyes and the ears. Returns zone,
+    tone, glow and a dict of masks and head coordinates for the species to paint over."""
+    B = C['B']
+    n = T.n
+    zone = np.full(n, Z['base'])
+    tone = np.zeros(n)
+    glow = np.zeros(n)
+    tg = T.tag
+    TAGS = C['TAGS']
+    body = tg == TAGS.index('body')
+    fleece = body & (T.disp > 0.004)
+    if fleece.any():
+        h, crev, cid = wool(T, fleece_cell)
+        h2, crev2, _ = wool(T, staple, seed=8)
+        if shag:
+            # shag: long locks hanging down, streaked along their fall
+            st = strokes(T, B, shag, length=9.0, seed=12)
+            tf = (st - 0.5) * 2.4 + (h2 - 0.5) * 1.0 - np.clip(crev2 - 0.6, 0, 1) * 2.0
+        else:
+            # soft clumped locks: cloudy lumps with crimped grain, deeper shade only in the odd parting
+            q = T.R / fleece_cell
+            lumps = fbm(q * 0.45, 3, 31)
+            grain = vnoise(q * np.array([2.2, 3.4, 2.2]), 33)
+            tf = (lumps - 0.5) * 3.2 + (grain - 0.5) * 1.1 - np.clip(crev2 - 0.75, 0, 1) * 3.0
+        tf += (0.45 - T.th) * 1.4
+        zone[fleece] = np.where(T.th[fleece] > 0.8, Z['belly'], Z['base'])
+        tone[fleece] = quant(tf[fleece], T.dither[fleece], 0.6)
+    hairm = body & ~fleece
+    st = strokes(T, B, hair, length=hair_len)
+    tone[hairm] = quant((st[hairm] - 0.5) * 2.2, T.dither[hairm])
+    # countershading on short coats: the belly zone below the flank line
+    belly = hairm & (T.th > 0.72 + (fbm(T.R * 18, 2, 4) - 0.5) * 0.12) & (T.lf < 0)
+    zone[belly] = Z['belly']
+    t, u, x = head_frame(T, B)
+    head = body & ((T.reg == RID['head']) | (T.reg == RID['jaw']) | (T.reg == RID['eye']))
+    muzzle = head & (t > muzzle_at)
+    tone[muzzle] -= np.clip((t[muzzle] - muzzle_at) * 6, 0, muzzle_dark)
+    mouth = body & (T.reg == RID['mouth'])
+    zone[mouth] = Z['mouth']
+    tone[mouth] = quant(-((1 - T.s[mouth]) * 30).clip(0, 2), T.dither[mouth])
+    hd = B.marks['head']
+    e = B.marks['eye']
+    eye_r = body & (T.reg == RID['eye'])
+    zone[eye_r] = Z['rim']
+    tone[eye_r] = 0
+    for s in (1, -1):
+        c = e['c'] * np.array([s, 1, 1])
+        dv = T.R - c
+        dist = np.linalg.norm(dv, axis=1)
+        up_ = (dv @ hd['up']) / e['r']
+        lashm = body & ~eye_r & (up_ > 0.62) & (dist < e['r'] * 1.12) if lash else np.zeros(n, bool)
+        zone[lashm] = Z['rim']
+        tone[lashm] = np.where(T.dither[lashm] > 0, 1, 0)
+        orb = body & ~eye_r & ~lashm & (dist < e['r'] * 1.9)
+        tone[orb] -= orbit
+    eye_m, ez, et = eye_block(T, C, iris=iris, pupil=pupil, nigra=nigra)
+    et = np.where(ez == Z['iris'], et + iris_lift, et)
+    zone[eye_m] = ez[eye_m]
+    tone[eye_m] = et[eye_m]
+    ear = tg == TAGS.index('ear')
+    if ear.any():
+        ez2, et2 = ear_paint(T, C, ear, inner_zone=Z['base'])
+        et2 = np.where(T.vt > 0.5, et2 - 1, et2)
+        zone[ear] = ez2[ear]
+        tone[ear] = et2[ear]
+    M = dict(body=body, fleece=fleece, hair=hairm, head=head, t=t, u=u, x=x, ear=ear, eye=eye_m, hd=hd, e=e)
+    return zone, tone, glow, M
+
+
+def feet_paint(T, C, zone, tone, skin_zone=Z['skin']):
+    """feet parts: vt 0 skin/fur, 0.5 pad, 1 nail or claw"""
+    TAGS = C['TAGS']
+    foot = T.tag == TAGS.index('foot')
+    nail = foot & (T.vt > 0.75)
+    pad = foot & (np.abs(T.vt - 0.5) < 0.1)
+    skin = foot & (T.vt < 0.25)
+    zone[skin] = skin_zone
+    tone[skin] = quant((vnoise(T.R * 400, 3)[skin] - 0.5) * 1.5, T.dither[skin])
+    zone[nail] = Z['keratin']
+    tone[nail] = quant((vnoise(T.R * np.array([900, 120, 900]), 8)[nail] - 0.5) * 2 + 0.5, T.dither[nail])
+    zone[pad] = Z['pad']
+    tone[pad] = -1
+    return foot

@@ -20,7 +20,7 @@ export interface AnimIn {
   air: number;
 }
 
-const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _e = new THREE.Euler();
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _e = new THREE.Euler(), _q4 = new THREE.Quaternion();
 const _a = new THREE.Vector3(), _t = new THREE.Vector3(), _k = new THREE.Vector3(), _p = new THREE.Vector3(), _d = new THREE.Vector3(), _u = new THREE.Vector3();
 const _m = new THREE.Matrix4(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3();
 const DOWN = new THREE.Vector3(0, -1, 0);
@@ -218,7 +218,9 @@ export class Animator {
       if (pk > 0.005) { ip += (rig.dims.graze ? 1.05 : 0.8) * pk; hp += (0.32 + Math.sin(this.t * 10.5) * 0.04) * pk; iy += Math.sin(this.t * 1.6) * 0.32 * pk; }
       // the head is held steady against the body's roll and lean, and jerks back from a blow
       const level = -(this.lean + roll) * 0.75;
-      for (const n of rig.neck) B[n].quaternion.setFromEuler(_e.set(cu * 1.1 + threat * 0.3 - alert * 0.3 + eat * 0.6 + (tongueAtk ? 0 : atk * 0.5) - this.look[1] * 0.4 + ip - hit * 0.25 - gal * 0.8, this.look[0] * 0.4 + steady + iy * 0.55, level * 0.5, 'YXZ'));
+      // a neck of several bones shares the bend between them
+      const nk = rig.neck.length > 1 ? 1 / rig.neck.length : 1;
+      for (const n of rig.neck) B[n].quaternion.setFromEuler(_e.set((cu * 1.1 + threat * 0.3 - alert * 0.3 + eat * 0.6 + (tongueAtk ? 0 : atk * 0.5) - this.look[1] * 0.4 + ip - hit * 0.25 - gal * 0.8) * nk, (this.look[0] * 0.4 + steady + iy * 0.55) * nk, level * 0.5 * nk, 'YXZ'));
       B[rig.head].quaternion.setFromEuler(_e.set(cu * 0.9 + eat * 0.5 + (tongueAtk ? -0.1 * Math.sin(Math.PI * inp.act) : atk) + nod - this.look[1] * 0.6 - hopPitch * 0.4 + hp - hit * 0.2, this.look[0] * 0.6 + iy * 0.45, level * 0.5 + hr + hit * 0.15 * this.hitSide, 'YXZ'));
       if (this.deathT > 0) B[rig.head].quaternion.multiply(_q.setFromEuler(_e.set(0.4 * this.deathT, 0, 0)));
     }
@@ -281,7 +283,7 @@ export class Animator {
       if (this.deathT > 0) shut = Math.max(shut, 0.62 * this.deathT);
       if (sleep) shut = 1;
       if (inp.state === 'stunned') shut = Math.max(shut, 0.35);
-      for (const l of rig.lids) B[l.bone].quaternion.setFromAxisAngle(_a.set(l.axis[0], l.axis[1], l.axis[2]), clamp(shut, 0, 1) * 1.62);
+      for (const l of rig.lids) B[l.bone].quaternion.setFromAxisAngle(_a.set(l.axis[0], l.axis[1], l.axis[2]), clamp(shut, 0, 1) * (l.amp ?? 1.62));
     }
     // ears: swivel after the gaze, prick when moving, pin back to strike or when hit, flick off flies, droop in death
     rig.ears.forEach((e, i) => {
@@ -369,7 +371,7 @@ export class Animator {
     const dead = this.deathT > 0;
     if (dead) fx *= 1 + this.deathT * 0.3;
     _T.set(fx, 0, fz).applyMatrix4(obj.matrixWorld);
-    _T.y = (inp.state === 'fly' ? obj.matrixWorld.elements[13] + rig.rideH * 0.4 : inp.ground(_T.x, _T.z)) + lift;
+    _T.y = (inp.state === 'fly' ? obj.matrixWorld.elements[13] + rig.rideH * 0.4 : inp.ground(_T.x, _T.z)) + lift + (lg.footY ?? 0) * obj.scale.y;
     const up = B[lg.bones[0]];
     up.getWorldPosition(_A);
     const objQ = obj.getWorldQuaternion(_qi);
@@ -402,12 +404,12 @@ export class Animator {
     _PERP.normalize();
     _KNEE.copy(_A).addScaledVector(_D, a).addScaledVector(_PERP, h);
     _END.copy(_A).addScaledVector(_D, dist);
-    this.aim(lg.bones[0], _TMP.subVectors(_KNEE, _A).normalize(), _PERP);
+    this.aim(lg.bones[0], _TMP.subVectors(_KNEE, _A).normalize(), _PERP, lg.rest?.[0]);
     up.updateMatrixWorld(true);
-    this.aim(lg.bones[1], _TMP.subVectors(_END, _KNEE).normalize(), _PERP);
+    this.aim(lg.bones[1], _TMP.subVectors(_END, _KNEE).normalize(), _PERP, lg.rest?.[1]);
     B[lg.bones[1]].updateMatrixWorld(true);
     if (lens.length === 3) {
-      this.aim(lg.bones[2], this.tarsus(lg, objQ, _TMP), _FWD);
+      this.aim(lg.bones[2], this.tarsus(lg, objQ, _TMP), _FWD, lg.rest?.[2]);
       B[lg.bones[2]].updateMatrixWorld(true);
     }
     const foot = B[lg.bones[lg.bones.length - 1]];
@@ -428,7 +430,7 @@ export class Animator {
   }
 
   /** rotate bone so its rest direction (0,-1,0) points along dir (world), knee-forward axis toward pole */
-  private aim(bi: number, dir: THREE.Vector3, pole: THREE.Vector3) {
+  private aim(bi: number, dir: THREE.Vector3, pole: THREE.Vector3, rest?: [number, number, number, number]) {
     const bone = this.bones[bi];
     _ay.copy(dir).negate();
     _az.copy(pole).addScaledVector(_ay, -pole.dot(_ay));
@@ -437,6 +439,8 @@ export class Animator {
     _ax.crossVectors(_ay, _az);
     _m.makeBasis(_ax, _ay, _az);
     _q.setFromRotationMatrix(_m);
+    // a bent rest pose: the target frame times the inverse rest frame (bone-local space is creature space at rest)
+    if (rest) _q.multiply(_q4.set(rest[0], rest[1], rest[2], rest[3]));
     (bone.parent as THREE.Object3D).getWorldQuaternion(_q2).invert();
     bone.quaternion.copy(_q2).multiply(_q);
   }

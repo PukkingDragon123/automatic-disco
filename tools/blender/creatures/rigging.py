@@ -73,7 +73,7 @@ def build_skeleton(B, F):
     # the tail: four bones down the tail rings
     tr = [RINGS['TR'], 6, 4, 2]
     for i, r in enumerate(tr):
-        K.add('tail%d' % i, 'hips' if i == 0 else 'tail%d' % (i - 1), C[r])
+        K.add('tail%d' % i, 'hips' if i == 0 else 'tail%d' % (i - 1), G.at(S[r]))
     K.add('chest', 'hips', C[RINGS['WA']])
     rib = (C[RINGS['FS0']] + C[RINGS['WA']]) / 2
     K.add('ribs', 'chest', rib)

@@ -151,7 +151,8 @@ def KL_lower(k):
 
 
 # ------------------------------------------------------------------------------------------------ UV (Blender)
-def unwrap(mesh, dens_head=1.6):
+def unwrap(mesh, dens_head=1.6, F_info_paths=None):
+    F_info_paths = F_info_paths or {}
     """unwrap the +X half (and unmirrored parts) with Blender, pack with an eye block; returns per-face-corner uvs"""
     import bpy
     import bmesh
@@ -195,6 +196,20 @@ def unwrap(mesh, dens_head=1.6):
         a = T.index[('lip', r, topo.KL)] if ('lip', r, topo.KL) in T.index else T.index[('ring', r, topo.KL)]
         b = T.index[('lip', r + 1, topo.KL)]
         mark(a, b)
+    # the pelt splits at the tail root and the neck base, so its pieces pack tightly
+    for r in (RINGS['TR'], RINGS['NB']):
+        for k in range(M // 2):
+            if ('ring', r, k) in T.index and ('ring', r, k + 1) in T.index:
+                mark(T.index[('ring', r, k)], T.index[('ring', r, k + 1)])
+    for lbn in ('fl', 'ml', 'hl'):
+        # and each limb at its knee (or hock), where the coat usually changes
+        key = lbn[0]
+        if key in F_info_paths:
+            path, cum, fr = F_info_paths[key]
+            kf = cum[2] / cum[-1]
+            j = 1 + int(np.argmin([abs(f - kf) for f in fr]))
+            for i in range(topo.L):
+                mark(T.index[('limb', lbn, j, i)], T.index[('limb', lbn, j, (i + 1) % topo.L)])
     for lbn in ('fl', 'ml', 'hl'):
         lp = T.loops[lbn]
         # the seam runs down the limb's inner side: the loop vertex nearest the body's midline
@@ -446,7 +461,7 @@ def build(name, look=False):
         mesh.add(p.V, p.F, W, p.tag, p.region, prim, vtag=p.vtag if p.vtag is not None else None, part=pi)
     print('  fit+rig+parts %.1fs  verts %d faces %d' % (time.time() - t0, len(mesh.V), len(mesh.F)))
     # UVs
-    corner, eye_block = unwrap(mesh)
+    corner, eye_block = unwrap(mesh, F_info_paths=F.info.get('limb_path', {}))
     nbody = T.n
 
     def tmir(v):
@@ -480,7 +495,7 @@ def build(name, look=False):
             front = q @ g
             u_, v_ = (q @ a) / r, (q @ b) / r
             if p.tag == 'pupil':
-                u_, v_ = 0.0, 0.0
+                u_, v_ = 0.92 + 0.05 * u_, -0.92 + 0.05 * v_
             elif front < 0:
                 # the back of the ball: pushed to the block's rim (sclera)
                 ln = max(math.hypot(u_, v_), 1e-6)
@@ -549,19 +564,34 @@ def build(name, look=False):
     Tx.N = Tx.N / np.maximum(np.linalg.norm(Tx.N, axis=1, keepdims=True), 1e-9)
     length = float(np.ptp(F.P[:, 2]))
     C = dict(B=B, F=F, K=K, L=length, eye_block=eye_block, TAGS=TAGS, plist=plist)
-    zone, tone = sp.paint(Tx, C)
+    res = sp.paint(Tx, C)
+    zone, tone = res[0], res[1]
+    glow = res[2] if len(res) > 2 else None
     pat = PAINT.pattern_bits(Tx, Tx.s, Tx.th, Tx.reg, Tx.R, length)
     coat = (zone == PAINT.ZONES['base'])
     pat = np.where(coat, pat, 0)
-    img = PAINT.encode(Tx, zone, tone, pat)
+    img = PAINT.encode(Tx, zone, tone, pat, glow)
     print('  uv+paint %.1fs  glb verts %d tris %d' % (time.time() - t1, len(outP), len(tris)))
     png = png_bytes(img)
     os.makedirs(OUT, exist_ok=True)
-    extra = {'_TV': (np.array([t if t >= 0 else 65535 for t in outTV], dtype=np.uint16), 5123, 'SCALAR'),
+    # the display morph: per template vertex (species flare(), by default the coat standing on end) and per part
+    fl_body = sp.flare(B, F, P, Nb, disp) if hasattr(sp, 'flare') else Nb * disp[:, None] * 0.6
+    fl_v = np.zeros((len(mesh.V), 3))
+    fl_v[:nbody] = fl_body
+    for pi, p in enumerate(plist):
+        if getattr(p, 'flare', None) is not None:
+            o = _part_offset(mesh, pi)
+            fl_v[o:o + len(p.V)] = p.flare
+    outFL = np.zeros((len(outP), 3), dtype=np.float32)
+    for kk, j in key2i.items():
+        outFL[j] = fl_v[kk[0]]
+    extra = {'_FLARE': (outFL, 5126, 'VEC3'),
+             '_TV': (np.array([t if t >= 0 else 65535 for t in outTV], dtype=np.uint16), 5123, 'SCALAR'),
              '_REG': (np.array([REGION_IDS.get(r, 0) for r in outReg], dtype=np.uint8), 5121, 'SCALAR'),
              '_DISP': (np.where(tv >= 0, disp[np.maximum(tv, 0)], 0).astype(np.float32), 5126, 'SCALAR')}
     size = write_glb(os.path.join(OUT, name + '.glb'), outP, outN, outUV, J, Wt, np.array(tris).reshape(-1), extra, png, (names, K.parent, K.pos))
     rec = manifest_record(name, B, F, K, P, sp, size, len(tris))
+    rec['sockets'] = sockets(B, F, K, P)
     if look:
         np.save(os.path.join(HERE, '..', 'out', 'cr_%s_img.npy' % name), img)
     print('  %s: %.1f KB in %.1fs' % (name, size / 1024, time.time() - t0))
@@ -596,6 +626,29 @@ def manifest_record(name, B, F, K, P, sp, size, tris):
         zones={k: list(v) for k, v in getattr(sp, 'ZONE_COLORS', {}).items()},
     )
     return rec
+
+
+def sockets(B, F, K, P):
+    """named attachment points at rest (creature space) and the bones they ride on"""
+    T = F.T
+    e = B.marks['eye']
+    R = lambda v: [round(float(x), 4) for x in v]  # noqa: E731
+    out = {}
+    for nm, s in (('eyeL', 1), ('eyeR', -1)):
+        c = e['c'] * np.array([s, 1, 1])
+        g = e['gaze'] * np.array([s, 1, 1])
+        out[nm] = dict(bone='eye%d' % s, pos=R(c + g * e['r']))
+    up = P[T.index[('frontlip', 'u', 1)]]
+    lo = P[T.index[('frontlip', 'l', 1)]]
+    out['mouth'] = dict(bone='head', pos=R((up + lo) / 2))
+    out['tailTip'] = dict(bone='tail3', pos=R(P[T.index[('tailtip',)]]))
+    rf = (RINGS['FS0'] + RINGS['FS1']) // 2
+    out['back'] = dict(bone='chest', pos=R(P[T.index[('ring', rf, 0)]]))
+    out['chest'] = dict(bone='chest', pos=R(P[T.index[('ring', rf, M // 2)]]))
+    rh = (RINGS['HS0'] + RINGS['HS1']) // 2
+    out['hips'] = dict(bone='hips', pos=R(P[T.index[('ring', rh, 0)]]))
+    out['head'] = dict(bone='head', pos=R(P[T.index[('ring', (RINGS['PO'] + RINGS['EY0']) // 2, 0)]]))
+    return out
 
 
 def write_manifest(recs):

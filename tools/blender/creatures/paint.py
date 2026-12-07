@@ -168,10 +168,11 @@ def ao(S, P, N, scale, groups=None):
     return np.clip(occ, 0, 1)
 
 
-def encode(T, zone, tone, pat):
+def encode(T, zone, tone, pat, glow=None):
     img = np.zeros((T.size, T.size, 4), dtype=np.uint8)
     img[..., 3] = 255
-    img[T.iy, T.ix, 0] = zone.astype(np.uint8)
+    g = np.zeros(T.n, dtype=np.int64) if glow is None else np.clip(np.round(glow), 0, 7).astype(np.int64)
+    img[T.iy, T.ix, 0] = (zone.astype(np.int64) | (g << 5)).astype(np.uint8)
     img[T.iy, T.ix, 1] = np.clip(128 + np.round(tone).astype(int) * 16, 0, 255).astype(np.uint8)
     img[T.iy, T.ix, 2] = pat.astype(np.uint8)
     return img
@@ -180,7 +181,7 @@ def encode(T, zone, tone, pat):
 def preview(img, zone_rgb, steps=7):
     """a quick colour proof of an encoded map: zone -> (ramp colours, base step)"""
     out = np.zeros(img.shape[:2] + (3,), dtype=np.uint8)
-    z, t = img[..., 0], (img[..., 1].astype(int) - 128) // 16
+    z, t = img[..., 0] & 31, (img[..., 1].astype(int) - 128) // 16
     for zid, (ramp, step) in zone_rgb.items():
         m = z == zid
         if not m.any():
