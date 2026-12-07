@@ -31,10 +31,11 @@ async function stand(g: Game, name: string, a: number, d: number, height: number
 function chimney(g: Game) {
   const G = anyG(g); let t = 0;
   G.update$?.push((dt: number) => {
-    t += Math.max(0, dt); if (t < 0.45) return; t = 0;
+    t += Math.max(0, dt); if (t < 0.3) return; t = 0;
     const R = roomsOf(g), r = R?.set.list.find((q) => q.enclosed); if (!r) return;
     const b = boundsOf(r.outline), y = G.world.surfaceY(b.cx, b.cz) + 3.2;
-    G.fx?.burst?.(b.x1 - 0.8, y, b.z0 + 0.8, 1, 0x8a8478, { speed: 0.3, up: 1.4, size: 6, life: 3.2, grav: -0.25 });
+    // a thin column of small grey puffs drifting up and off (not one big blob)
+    G.fx?.burst?.(b.x1 - 0.8, y, b.z0 + 0.8, 2, 0x938c80, { speed: 0.16, up: 1.1, size: 3.2, life: 4, grav: -0.18, spread: 0.6 });
   });
 }
 
