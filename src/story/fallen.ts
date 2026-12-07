@@ -91,8 +91,19 @@ function teoActor(st: EvCtx['st'], scene: THREE.Object3D, x0: number, z0: number
   const T = {
     root, dead: false, carried: false, get x() { return x; }, get z() { return z; }, get y() { return y; },
     go(gx: number, gz: number, gy?: number) { goal = [gx, gz, gy ?? st.ground(gx, gz)]; },
-    die(from: V) { T.dead = true; m.die('lightning', from, 5); },
-    set(px: number, py: number, pz: number) { x = px; y = py; z = pz; },
+    // the body goes to the ragdoll (limbo/entities/humanRagdoll) on the ground, not the flat floor it started on
+    die(from: V, k = 2) { T.dead = true; m.rig.ragWorld = { ground: (gx: number, gz: number) => st.ground(gx, gz) }; m.die('lightning', from, k); },
+    /** move him; a ragdolled body keeps its world pose, so it is carried along (asleep: it lies as it fell while the
+     *  drone lifts it, then lies down again where it is set) */
+    set(px: number, py: number, pz: number) {
+      const R = (m.rig as unknown as { ragdoll?: { active?: boolean; asleep?: boolean; pos?: Float32Array; prev?: Float32Array } | null }).ragdoll;
+      if (R?.active && R.pos && R.prev) {
+        const dx = px - x, dy = py - y, dz = pz - z;
+        for (let i = 0; i + 2 < R.pos.length; i += 3) { R.pos[i] += dx; R.pos[i + 1] += dy; R.pos[i + 2] += dz; R.prev[i] += dx; R.prev[i + 1] += dy; R.prev[i + 2] += dz; }
+        if (T.carried) R.asleep = true;
+      }
+      x = px; y = py; z = pz;
+    },
     tick(dt: number) {
       let sp = 0;
       if (!T.dead && goal) { const dx = goal[0] - x, dz = goal[1] - z, d = Math.hypot(dx, dz); if (d > 0.12) { sp = Math.min(1.6, d * 2); x += (dx / d) * sp * dt; z += (dz / d) * sp * dt; yaw = Math.atan2(dx, dz); } y += (goal[2] - y) * Math.min(1, dt * 3); }
@@ -195,13 +206,14 @@ export const FALLEN: EventDef = {
     await c.wait(0.8);
     c.flash('#ffffff', 0.9, 1); c.sfx('boom', 1.4, 0.5); c.sfx('impact', 1, 0.6); c.cam.shake(0.9, 1.4);
     G.fx?.burst?.(pen.x, ridgeY + 0.5, pen.z, 70, 0xfff0c0, { glow: true, speed: 6, up: 2, size: 3, life: 1.2, grav: 6 });
-    T.die(new V3(pen.x, ridgeY + 6, pen.z)); x.data.dead = true;
+    // under the flash he comes off the eaves onto the ground outside the wall and goes limp there; the sheet slides
+    // off the ridge after him and comes to rest against the wall at his side
+    const fx = edge.x + ux * 1.2, fz = edge.z + uz * 1.2;
+    T.go(fx, fz); T.set(fx, st.ground(fx, fz), fz); T.tick(0);
+    T.die(new V3(pen.x, st.ground(fx, fz) + 2.5, pen.z)); x.data.dead = true;
     if (x.data.lamp) (x.data.lamp as THREE.Light).intensity = 0;
     if (x.data.lampG) (x.data.lampG as THREE.Object3D).visible = false;
-    // he comes off the eaves onto the ground outside the wall; the sheet slides off the ridge onto him
-    const fx = edge.x + ux * 0.6, fz = edge.z + uz * 0.6;
-    T.set(fx, st.ground(fx, fz), fz);
-    const x0 = sheet.position.x, y0 = sheet.position.y, z0 = sheet.position.z, gx = edge.x + ux * 0.25, gz = edge.z + uz * 0.25, gy = st.ground(gx, gz) + 0.25;
+    const x0 = sheet.position.x, y0 = sheet.position.y, z0 = sheet.position.z, gx = edge.x + ux * 0.35, gz = edge.z + uz * 0.35, gy = st.ground(gx, gz) + 0.25;
     await c.tween(0.6, (u) => { sheet.position.set(x0 + (gx - x0) * u, y0 + (gy - y0) * u * u, z0 + (gz - z0) * u); sheet.rotation.z = u * 0.5; }, 'in');
     c.sfx('impact', 0.8, 0.8); c.cam.shake(0.5, 0.8);
     // the growth gives way where things press on it (the flora's own push field, held each frame of the scene; it
@@ -213,12 +225,12 @@ export const FALLEN: EventDef = {
     press.push({ at: () => T, r: 1.8, s: 1 });
     rain.set(0.4);
     await c.wait(1.4);
-    // close on him: the sheet across him, the rain on it
+    // close on him: the sheet against the wall beside him, the rain on them
     const L4 = st.at(fx, fz, 0.4);
     c.cam.move({ pos: view(L4, a + Math.PI - 0.55, 4.6, 1.9), look: L4, fov: 40, dur: 1.6, ease: 'inOut' });
     st.keep({ pos: view(L4, a + Math.PI - 0.55, 7, 2), look: L4, fov: 46 });
     const respond = c.say('TEO. RESPOND.', { who: 'UNIT 07', style: 'plain' });
-    await c.wait(1.8); beat('strike');
+    await c.wait(1); beat('strike');
     await respond;
     // 4. the forced carry: the carrier drone lifts him and brings him to the pod (always arrives; holding speeds it)
     const drone = new THREE.Group(); scene.add(drone); st.props.push(drone);
