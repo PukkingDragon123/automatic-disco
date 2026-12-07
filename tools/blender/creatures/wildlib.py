@@ -323,33 +323,45 @@ def frill(F, ring, radius, k0=-(M // 2) + 3, k1=(M // 2) - 3, ribs=11, fold=0.85
     return V2, Fo, Wt + Wt, np.array(vt + vt), np.concatenate([np.array(fl), np.array(fl)])
 
 
-def dewlap(F, r0, r1, depth):
+def dewlap(F, r0, r1, depth, thick=0.012):
     """a dewlap: a fold of skin hanging from the throat's ventral midline between rings r0 and r1, deepest in the
-    middle (a lizard's fan, an elk's bell). Returns (V, F, weights, vt 0 root .. 1 edge, flare)"""
+    middle (a lizard's fan, an elk's bell): two skins `thick` apart at the root, thinning to a closed, rounded lower
+    edge. Returns (V, F, weights, vt 0 root .. 1 edge, flare)"""
     T, P, W = F.T, F.info['Pc'], F.info['W']
-    ns, nh = (r1 - r0) * 2 + 1, 5
-    V, Wt, vt, fl = [], [], [], []
+    ns, nh = (r1 - r0) * 2 + 1, 6
+    rows = []
     for i in range(ns):
         rr = r0 + i / 2
-        v = ring_k(T, int(round(rr)), M // 2)
+        va, vb = ring_k(T, int(math.floor(rr)), M // 2), ring_k(T, int(math.ceil(rr)), M // 2)
+        fr = rr - math.floor(rr)
+        p0 = P[va] * (1 - fr) + P[vb] * fr
+        w = {}
+        for v, x in ((va, 1 - fr), (vb, fr)):
+            for bn, y in W[v].items():
+                w[bn] = w.get(bn, 0.0) + y * x
         s = i / (ns - 1)
-        h = depth * math.sin(math.pi * s) ** 0.7
-        for j in range(nh):
-            t = j / (nh - 1)
-            V.append(P[v] - np.array([0, 1.0, 0]) * (h * t + 0.003) + np.array([0, 0, 1.0]) * h * t * 0.15)
-            Wt.append(dict(W[v]))
-            vt.append(t)
-            fl.append(np.array([0, -0.6, 0.5]) * h * t * 0.8)
+        rows.append((p0, w, depth * math.sin(math.pi * s) ** 0.7))
+    V, Wt, vt, fl = [], [], [], []
+    for side in (1, -1):
+        for p0, w, h in rows:
+            for j in range(nh):
+                t = j / (nh - 1)
+                half = (thick * (1 - t) ** 0.7 + 0.0015) * 0.5 * min(1.0, h / max(depth * 0.2, 1e-6))
+                V.append(p0 - np.array([0, 1.0, 0]) * (h * t + 0.003) + np.array([0, 0, 1.0]) * h * t * 0.15 + np.array([side * half, 0, 0]))
+                Wt.append(dict(w))
+                vt.append(t)
+                fl.append(np.array([0, -0.6, 0.5]) * h * t * 0.8)
+    n1 = ns * nh
     Fo = []
     for i in range(ns - 1):
         for j in range(nh - 1):
             a, b = i * nh + j, (i + 1) * nh + j
             Fo.append((a, b, b + 1, a + 1))
-    V = np.array(V)
-    n = len(V)
-    V2 = np.concatenate([V + np.array([0.003, 0, 0]), V - np.array([0.003, 0, 0])])
-    Fo = Fo + [tuple(reversed([x + n for x in f])) for f in Fo]
-    return V2, Fo, Wt + Wt, np.array(vt + vt), np.concatenate([np.array(fl), np.array(fl)])
+            Fo.append(tuple(reversed((a + n1, b + n1, b + 1 + n1, a + 1 + n1))))
+        # the lower edge: the two skins joined
+        a, b = i * nh + nh - 1, (i + 1) * nh + nh - 1
+        Fo.append((a, b, b + n1, a + n1))
+    return np.array(V), Fo, Wt, np.array(vt), np.array(fl)
 
 
 def club(F, r, scale):
