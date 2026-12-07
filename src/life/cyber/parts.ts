@@ -149,7 +149,7 @@ export class Tube {
   readonly R: Float32Array; readonly WJ: Uint16Array; readonly WW: Float32Array;
   /** the first and last stations that held hide vertices (s) */
   sLo = 0; sHi = 0;
-  constructor(axis: V3[], up: (t: V3) => V3, verts: number[], P: ArrayLike<number>, SI: ArrayLike<number>, SW: ArrayLike<number>, o: { ns?: number; na?: number; ext0?: number; ext1?: number; outlier?: number; fallbackR?: number; fallbackW?: Wt } = {}) {
+  constructor(axis: V3[], up: (t: V3) => V3, verts: number[], P: ArrayLike<number>, SI: ArrayLike<number>, SW: ArrayLike<number>, o: { ns?: number; na?: number; ext0?: number; ext1?: number; outlier?: number; fallbackR?: number; fallbackW?: Wt; bulge?: { verts: number[]; max: number; cosA: number } } = {}) {
     const ns = (this.ns = o.ns ?? 24), na = (this.na = o.na ?? 32);
     const ax = axis.filter((p, i) => i === 0 || len(sub(p, axis[i - 1])) > 1e-5);
     if (ax.length < 2) ax.push(add(ax[0], [0, 0, 0.01]));
@@ -210,6 +210,14 @@ export class Tube {
       }
       R.set(nR); src.set(nS); has.set(nH);
       if (!any) break;
+    }
+    // the hide that bulges over the tube from outside its own vertices (the scapula and the hip over a leg's root):
+    // the upper cells rise to it, so what lies on the trunk lies on it (the skin stays the trunk's)
+    if (o.bulge) for (const v of o.bulge.verts) {
+      const q = this.proj([P[v * 3], P[v * 3 + 1], P[v * 3 + 2]]), i = Math.round((q.s - this.s0) / this.ds);
+      if (i < 0 || i >= ns || Math.cos(q.a) < o.bulge.cosA) continue;
+      const k = ((Math.round((q.a / TAU) * na) % na) + na) % na, c = i * na + k;
+      if (q.r > R[c] && q.r < R[c] * o.bulge.max) R[c] = q.r;
     }
     this.WJ = new Uint16Array(ns * na * 4); this.WW = new Float32Array(ns * na * 4);
     const fw = o.fallbackW ?? boneW(0);
@@ -435,7 +443,8 @@ export function fitParts(f: FitIn): FitOut | null {
   const spine = S('cy_spine');
   // the machinery (a splice with nothing fitted only has its seams stapled)
   if (fit.length) {
-    const trunk = new Tube(axis, () => [0, 1, 0], trunkV, P, SI, SW, { ns: 30, na: 36, ext0: 0.05 * (zmax - zmin), ext1: 0.05 * (zmax - zmin), fallbackW: boneW(hips) });
+    const limbV: number[] = []; for (let v = 0; v < nv; v++) if (LIMB.has(f.REG[v])) limbV.push(v);
+    const trunk = new Tube(axis, () => [0, 1, 0], trunkV, P, SI, SW, { ns: 30, na: 36, ext0: 0.05 * (zmax - zmin), ext1: 0.05 * (zmax - zmin), fallbackW: boneW(hips), bulge: { verts: limbV, max: 1.4, cosA: -0.3 } });
     const avgZ = (k: 'fore' | 'hind') => { const ls = rig.legs.filter((l) => l.kind === k && (k === 'hind' || l.pair === 0)); return ls.length ? ls.reduce((s, l) => s + rest[l.bones[0]][2], 0) / ls.length : NaN; };
     let z0 = avgZ('hind'), z1 = avgZ('fore');
     if (!Number.isFinite(z0)) z0 = zmin + (zmax - zmin) * 0.2;
@@ -520,7 +529,19 @@ export function fitParts(f: FitIn): FitOut | null {
     let sockF: Pt | null = null, sockB: Pt | null = null, sSock = sAtT(0.95);
     if (fit.length) {
       if (sk.back) sSock = trunk.proj(sk.back.at).s;
-      sSock = clamp(sSock, trunk.sLo + 0.2 * kT, trunk.sHi - 0.1 * kT);
+      const sLo = trunk.sLo + 0.2 * kT, sHi = trunk.sHi - 0.1 * kT, sPref = clamp(sSock, sLo, sHi);
+      // the box is rigid: it goes where the top line is flattest near the withers (not against the front wall of a
+      // shell or a hump), the hide rising into its footprint weighed fully, falling away from under it a third
+      const unevenAt = (s: number) => {
+        const F = trunk.at(s, 0); let up = 0, dn = 0;
+        for (let i = -4; i <= 4; i++) { const h = dot(sub(trunk.pos(s + i * 0.04 * kT, 0), F.p), F.n); up = Math.max(up, h); dn = Math.max(dn, -h); }
+        return up + 0.3 * dn;
+      };
+      let bestC = Infinity;
+      for (let d = -0.6; d <= 0.25 + 1e-6; d += 0.03) {
+        const s = clamp(sPref + d * kT, sLo, sHi), c = unevenAt(s) / kT + 0.05 * Math.abs(s - sPref) / kT;
+        if (c < bestC) { bestC = c; sSock = s; }
+      }
       out.node(spine, 'body', wrap(trunk, sSock, 0, kT));
       if (spine) {
         const m = mount(trunk, sSock, 0, kT, spine.at.m_box);
