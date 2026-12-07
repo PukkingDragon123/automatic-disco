@@ -350,8 +350,8 @@ def ironhorn():
         rgb, i, v = chitin(s, t, px, py, bounds, ('slate', 2), ('basalt', 3), ventral=0.6, punct=0.05, seed=11, sheen=1.6)
         # the pronotum: a mirror-black shield, an iron-blue sheen and a band of glow pores along its rim
         pr = (t > t_of(0.34)) & (t < t_of(0.034)) & (s < 0.6)
-        rgb = where(pr, shade('slate', 1.5 + 2.2 * (1 - s / 0.6) ** 2 - (hash2(px, py, 4) < 0.05), px, py), rgb)
-        rgb = where(pr & (np.abs(s - 0.06) < 0.02), C('slate', 5), rgb)
+        rgb = where(pr, shade('slate', 0.7 + 1.7 * (1 - s / 0.6) ** 3 - (hash2(px, py, 4) < 0.05), px, py), rgb)
+        rgb = where(pr & (np.abs(s - 0.2) < 0.025) & (hash2(px, py // 2, 5) > 0.5), C('slate', 4), rgb)
         # the sternites' rear margins fringed with ochre setae
         rgb = where((s > 0.6) & (v > 0.8) & (hash2(px, py, 6) < 0.5), shade('ochre', 3, px, py), rgb)
         # the head: black, roughened
@@ -387,8 +387,8 @@ def ironhorn():
         rgb = where((s < 0.035) | (s > 0.95), C('ink', 1), rgb)
         rgb = where((s > 0.9) & (s <= 0.95), shade('slate', 3, px, py), rgb)
         # glossy highlight down the crown
-        hl = (np.abs(s - 0.22) < 0.03) & (t > 0.08) & (t < 0.6) & (hash2(px, py // 2, 9) > 0.35)
-        rgb = where(hl, C('quartz', 5), rgb)
+        hl = (np.abs(s - 0.22) < 0.03) & (t > 0.08) & (t < 0.5) & (hash2(px, py // 2, 9) > 0.6)
+        rgb = where(hl, C('sapphire', 6), rgb)
         # rows of glowing pores on the interstriae, a constellation brightest toward the apex
         ci = np.floor(sx)
         pore = (np.abs(sx - ci - 0.5) < 0.12) & ((py + ci.astype(np.int64) * 3) % 9 == 0) & (ci % 2 == 1) & (s < 0.9)
@@ -455,10 +455,10 @@ def ironhorn():
     def paint_horn(s, t, px, py):
         k = 1.4 + 2.0 * (1 - s) ** 2 - (hash2(px, py, 41) < 0.06)
         rgb = shade('basalt', k, px, py)
-        rgb = where(t > 0.7, shade('clay', 1.0 + k * 0.6, px, py), rgb)
+        rgb = where(t > 0.82, shade('clay', 0.4 + k * 0.4, px, py), rgb)
         brush = (s > 0.7) & (t > 0.35) & (t < 0.85) & (hash2(px, py, 42) < 0.6)
         rgb = where(brush, shade('ochre', 3.5 - (py % 2), px, py), rgb)
-        rgb = where((np.abs(s - 0.2) < 0.05) & (hash2(px, py // 3, 43) > 0.4), C('quartz', 4), rgb)
+        rgb = where((np.abs(s - 0.2) < 0.04) & (hash2(px, py // 3, 43) > 0.7), C('stone', 5), rgb)
         return rgb, np.full(s.shape, 255)
     A.paint(horn_r, paint_horn)
     P = spline([V(0, 0.44, 0.18), V(0, 0.5, 0.34), V(0, 0.52, 0.52), V(0, 0.49, 0.68), V(0, 0.43, 0.78)], 9)
@@ -486,7 +486,7 @@ def ironhorn():
 
     # legs ----------------------------------------------------------------------------------------------------
     leg_r = A.alloc(16, 112)
-    A.paint(leg_r, jointed_leg(('basalt', 2.5), ('rust', 2), [4 / 20, 8 / 20, 12 / 20, 16 / 20], setae=('rust', 4), membrane=('clay', 3), seed=51))
+    A.paint(leg_r, jointed_leg(('basalt', 2.5), ('rust', 1), [4 / 20, 8 / 20, 12 / 20, 16 / 20], setae=('rust', 3), membrane=('clay', 1.5), seed=51))
     claw_r = leg_r
     LEGS = [  # root, trochanter, knee, ankle, tarsus mid, tip
         [(0.12, 0.17, 0.27), (0.17, 0.15, 0.3), (0.33, 0.31, 0.43), (0.47, 0.06, 0.6), (0.5, 0.015, 0.7), (0.52, 0.0, 0.79)],
