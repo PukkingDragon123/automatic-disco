@@ -12,7 +12,7 @@
 //   Fore and mid legs hang off chest, hind legs off hips. LegDef.rest holds each segment's rest frame (the Animator
 //   aims from it, so legs keep their real bent rest pose) and LegDef.footY the fetlock's height over the ground.
 // TEMPLATE REGIONS (per vertex, attribute _REG): tail 1, rump 2, torso 3, neck 4, head 5, jaw 6, fore 7, mid 8, hind 9,
-//   mouth 10, eye 11. A splice takes each region's vertices from its donor species (same topology), re-posed on the
+//   mouth 10, eye 11, back 12 (shells, scales, crests), spare 13 (the spare rump). A splice takes each region's vertices from its donor species (same topology), re-posed on the
 //   host skeleton and blended over the seam rings (composer: model.ts composeSplice).
 // SOCKETS (named attachment points, creature space at rest + the bone they ride on; socketOf(model, name)):
 //   eyeL, eyeR (the cornea front: blood jets, glints), mouth (between the lips), tailTip, back (the top of the spine
@@ -21,6 +21,9 @@
 //   fx.flare.value  0..1  the display morph (fleece and crests rise, frills and dewlaps spread: morph target 0)
 //   fx.glow.value   0..   the emissive pattern's intensity (bioluminescent markings painted per species; 0 off,
 //                         ~0.35 a night glow, 1.5+ a display pulse)
+// CYBORG WORKERS: a design's fitted parts (Design.fit) are fitted from the model's own geometry and appended to it,
+//   rigid on these bones (cyber.ts). FAR LOD: model.far draws the same vertices through a 2x2-coarsened index (lod.ts,
+//   the shared map template.gen.ts from make.py --template), switched by makeInstance below 40 px on screen.
 // PAINT (the .glb's texture is a zone/tone map, colourised per design by paint.ts): R = zone | glow level << 5,
 //   G = 128 + 16 * tone (palette steps), B = coat pattern bits (stripes, spots, bands, mottled, saddle, rings,
 //   flankSpots, shoulderStripes). Zones: see ZONE below.
