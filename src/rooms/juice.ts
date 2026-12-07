@@ -64,8 +64,12 @@ export function popOver(g: Game, r: Room, text: string, color = POP_OK) {
 export function finishJuice(g: Game, R: RoomsSystem, r: Room) {
   const plan = r.shell.plan, col = DUST[r.mat] ?? 0xb89a6c;
   for (const s of plan.segs) g.fx.burst(s.mx + s.nx * 0.35, r.y + 0.12, s.mz + s.nz * 0.35, 3, col, { speed: 1.5, up: 0.5, size: 3.4, life: 0.8, grav: 1.5 });
-  // the perimeter dust ring in the kit's pixel dust (src/juice): a puff rolling out from every other wall metre
-  plan.segs.forEach((s, i) => { if (i % 2) return; const [sx, sy, ok] = g.screenOf(s.mx + s.nx * 0.4, r.y + 0.05, s.mz + s.nz * 0.4); if (ok) placeDust(sx, sy, 0.3, { ground: 'dirt', sound: false, scale: 0.8 }); });
+  // the perimeter dust ring in the kit's pixel dust: it rolls out from under the walls round the near side and the
+  // ends (the outline's corners on screen are its footprint; the far wall's dust is the 3D puffs above)
+  const bb = boundsOf(r.outline);
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, on = true;
+  for (const [x, z] of [[bb.x0, bb.z0], [bb.x1, bb.z0], [bb.x1, bb.z1], [bb.x0, bb.z1]]) { const [sx, sy, ok] = g.screenOf(x, r.y + 0.05, z); on &&= ok; x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy); }
+  if (on) placeDust((x0 + x1) / 2, (y0 + y1) / 2, Math.min(0.85, 0.4 + (bb.w * bb.d) / 60), { ground: 'dirt', sound: false, scale: Math.max(0.8, Math.min(1.6, 0.6 + (x1 - x0) / 400)), foot: [Math.max(8, (x1 - x0) / 2), Math.max(4, (y1 - y0) / 2)] });
   R.view.settle(r.id);
   const v = audible(g, r);
   if (v > 0.02) {

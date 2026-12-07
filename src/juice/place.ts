@@ -57,11 +57,15 @@ export interface LandOpts { massT: number; fw?: number; fd?: number; metal?: boo
 /** the touch-down: the dust ring (scaled by weight, spread to the footprint), the thunk, a scuff that stays, the shake */
 export function landFx(g: Game, x: number, y: number, z: number, o: LandOpts) {
   const w = dustW(o.massT), fw = o.fw ?? 1, fd = o.fd ?? 1;
-  const [px, py, ok] = g.screenOf(x, y + 0.05, z);
+  // the dust rolls out from under the footprint's edge as seen from here (its four corners on screen)
+  let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, ok = true;
+  for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+    const [sx, sy, on] = g.screenOf(x + (dx * fw) / 2, y + 0.05, z + (dz * fd) / 2); ok &&= on;
+    x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
+  }
   if (ok) {
-    // the ring spreads to the footprint as seen from here
-    const [ax] = g.screenOf(x + Math.max(fw, fd) / 2, y, z);
-    placeDust(px, py, w, { ground: o.ground ?? 'dirt', sound: false, scale: Math.max(0.6, Math.min(2.4, Math.abs(ax - px) / 36)) });
+    const rx = Math.max(6, (x1 - x0) / 2), ry = Math.max(3, (y1 - y0) / 2);
+    placeDust((x0 + x1) / 2, (y0 + y1) / 2, w, { ground: o.ground ?? 'dirt', sound: false, scale: Math.max(0.7, Math.min(1.8, 0.6 + rx / 120)), foot: [rx * 0.92, ry * 0.92] });
   }
   g.fx.burst(x, y + 0.12, z, Math.round(5 + w * 9), 0xb39a76, { speed: 1.3 + w * 0.9, up: 0.7, size: 2.6 + w * 1.4, life: 0.75, grav: 2, spread: Math.max(fw, fd) * 0.5 });
   const v = g.audible(x, z);

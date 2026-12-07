@@ -8,7 +8,8 @@
 //   view.roomGroup(id)                            a room's THREE.Group (cutaways, selection flags)
 //   view.onPiece = (room, piece, sub) => ...      a member appeared (the juice hook: a tok per delivered unit)
 //   view.cutaway(id, on)                          the cutaway (pod/interior/cutaway.ts): roof to 15%, near walls to 1 m
-//   view.settle(id)                               the finished roof dips 5 cm and springs back (the completion juice)
+//   view.settle(id)                               the finished roof dips 5 cm and springs back (the completion juice);
+//                                                 a cutaway waits 1.6 s so the roof is seen settling
 //   view.filter = (room, piece) => bool           show only some pieces (the ROOM tool's ghost of a door or window)
 //   view.movers = () => [{ x, z }, ...]           what walks or flies about (beasts, drones): a door swings open as one comes near
 //   view.onDoor = (room, x, z, open) => ...       a leaf starts to swing (src/juice plays the hinge creak)
@@ -66,7 +67,7 @@ const easeOutBack = (t: number) => { const c1 = 1.70158, c3 = c1 + 1; return 1 +
 
 interface SubState { sub: Sub; n: number; vis: boolean; t0: number; settled: boolean; /** falls in from above (site marks) */ drop?: boolean }
 /** the site marks' fall, and the roof's settle: a dip and a spring back over half a second */
-const DROP_M = 0.3, SETTLE_S = 0.55;
+const DROP_M = 0.3, SETTLE_S = 0.55, CUT_HOLD_S = 1.6;
 const settleDy = (t: number) => -0.085 * Math.sin(t * 22) * Math.exp(-t * 7.5);
 
 class RoomView {
@@ -267,6 +268,8 @@ class RoomView {
 
   /** the roof's settle (performance.now() / 1000 when it started; -1 none) */
   settleT0 = -1;
+  /** the cutaway asked for; a completion holds it shut until the roof has settled and been seen (CUT_HOLD_S) */
+  cutWant = false; cutHoldTo = 0;
   /** reveal / hide members for the shell's progress; returns the members that appeared this frame */
   update(now: number, onAppear?: (st: Sub) => void, filter?: ((room: Room, piece: number) => boolean) | null, movers?: { x: number; z: number }[] | null, door?: ((x: number, z: number, open: boolean) => void) | null) {
     const sh = this.room.shell, plan = sh.plan;
@@ -323,6 +326,7 @@ class RoomView {
       for (const st of this.subs) if (st.vis && st.settled && plan.pieces[st.sub.piece]?.kind === 'roof') this.place(st, end ? 0 : settleDy(t));
       if (end) this.settleT0 = -1;
     }
+    if (this.cutHoldTo && now >= this.cutHoldTo) { this.cutHoldTo = 0; this.cut.goal = this.cutWant ? 1 : 0; }
     this.first = false;
     this.flush();
     this.syncPile();
@@ -383,7 +387,7 @@ export class RoomsView {
   constructor(parent: THREE.Object3D, public rooms: RoomSet) { this.group.name = 'rooms'; parent.add(this.group); preload(); }
   private lastNow = 0;
   /** the cutaway on a room (eased): its roof fades to 15%, the walls on the camera's side drop to 1 m */
-  cutaway(id: number, on: boolean) { const v = this.views.get(id); if (v) v.cut.goal = on ? 1 : 0; }
+  cutaway(id: number, on: boolean) { const v = this.views.get(id); if (v) { v.cutWant = on; if (!v.cutHoldTo) v.cut.goal = on ? 1 : 0; } }
   /** how far a room's cutaway is (0..1) */
   cutK(id: number) { return this.views.get(id)?.cut.k ?? 0; }
   update(now = performance.now() / 1000) {
@@ -401,7 +405,8 @@ export class RoomsView {
     this.ready = true;
   }
   /** the finished roof settles: a 5 cm dip and a spring back */
-  settle(id: number) { const v = this.views.get(id); if (v) v.settleT0 = this.lastNow || performance.now() / 1000; }
+  /** the completion: the roof dips and springs back, and a cutaway (zoomed in on it) waits until that has been seen */
+  settle(id: number) { const v = this.views.get(id); if (v) { const now = this.lastNow || performance.now() / 1000; v.settleT0 = now; v.cutHoldTo = now + CUT_HOLD_S; v.cut.goal = 0; } }
   roomGroup(id: number): THREE.Group | null { return this.views.get(id)?.group ?? null; }
   /** QA: swing every door of a room to `k` (0 shut, 1 open) */
   openDoors(id: number, k: number) { this.views.get(id)?.openDoors(k); }

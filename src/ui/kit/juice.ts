@@ -223,7 +223,7 @@ const K7_FONT: Record<number, string> = { 16: "18px 'OW Text'", 32: "27px 'OW Su
 function glyphW(ch: string, size: number) { const k = ch + size; let w = gw.get(k); if (w === undefined) { const f = K7_FONT[size] ?? `${size}px 'OW Text'`; mcv ??= document.createElement('canvas').getContext('2d'); mcv!.font = f; w = Math.round(mcv!.measureText(ch).width); if (document.fonts?.check?.(f)) gw.set(k, w); } return w; }
 
 // ------------------------------------------------------------------ the pixel particle layers
-interface Part { x: number; y: number; vx: number; vy: number; g: number; life: number; age: number; size: number; ramp: Ramp; kind: 'dust' | 'chip' | 'spark' | 'ring'; floor: number; drag: number; grow: number; bounced?: boolean }
+interface Part { x: number; y: number; vx: number; vy: number; g: number; life: number; age: number; size: number; ramp: Ramp; kind: 'dust' | 'chip' | 'spark' | 'ring'; floor: number; drag: number; grow: number; bounced?: boolean; /** ring: height / width, and only its near half */ asp?: number; near?: boolean }
 interface Layer { cv: HTMLCanvasElement; c: CanvasRenderingContext2D; parts: Part[]; on: boolean }
 const layers: Record<'world' | 'ui', Layer | null> = { world: null, ui: null };
 const SC = 2; // one art pixel = 2 screen pixels
@@ -266,7 +266,8 @@ function runLayer(L: Layer) {
       } else if (p.kind === 'ring') {
         const R0 = p.size; c.fillStyle = hexs(r[n - 1]);
         const N = Math.max(12, Math.round(R0 * 5));
-        for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2; if (bayer(i, 3) < k) continue; c.fillRect(Math.round(p.x / SC + Math.cos(a) * R0), Math.round(p.y / SC + Math.sin(a) * R0 * 0.45), 1, 1); }
+        const asp = p.asp ?? 0.45;
+        for (let i = 0; i < N; i++) { const a = (i / N) * Math.PI * 2; if (bayer(i, 3) < k || (p.near && Math.sin(a) < -0.3)) continue; c.fillRect(Math.round(p.x / SC + Math.cos(a) * R0), Math.round(p.y / SC + Math.sin(a) * R0 * asp), 1, 1); }
       } else {
         const s = Math.max(1, Math.round(p.size * (p.kind === 'spark' ? 1 - k : 1)));
         if (p.kind === 'spark' && bayer(Math.round(p.x), Math.round(p.y)) < k * 0.8) continue;
@@ -301,25 +302,34 @@ const GROUND: Record<string, Ramp> = { dirt: P.soil, sand: P.sand, stone: P.ston
  * the placement dust: a ring of dust puffs rolling out along the ground (flattened into the view), a few pebbles kicked
  * up that bounce once, a faint shock ring and the thud. Weight 0 (a seed) .. 1 (a building); a heavy one shakes the view.
  */
-export function placeDust(x: number, y: number, weight = 0.5, o: { ground?: keyof typeof GROUND | Ramp; layer?: 'world' | 'ui'; sound?: boolean; scale?: number } = {}) {
+export function placeDust(x: number, y: number, weight = 0.5, o: { ground?: keyof typeof GROUND | Ramp; layer?: 'world' | 'ui'; sound?: boolean; scale?: number; foot?: [number, number] } = {}) {
   const w = Math.max(0, Math.min(1, weight)), sc = o.scale ?? 1;
   if (o.sound !== false) thudSfx(w, typeof o.ground === 'string' && o.ground === 'metal' ? 'metal' : w > 0.6 ? 'gravel' : 'dirt');
   if (reduce()) return;
   const L = layer(o.layer ?? 'world'), ramp = (typeof o.ground === 'string' ? GROUND[o.ground] : o.ground) ?? P.sand;
   const n = Math.round(8 + w * 22), R0 = (14 + w * 46) * sc, sp = (70 + w * 170) * sc;
+  // a footprint (its screen half-width and half-height): the dust rolls out from under its edge, and only round the
+  // sides and the near edge (the far side is behind the thing that landed)
+  const ft = o.foot, fx = ft ? ft[0] : R0 * 0.25, fy = ft ? ft[1] : R0 * 0.12;
+  const arc = (a: number) => !ft || Math.sin(a) > -0.3;
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + Math.random() * 0.4, v = sp * (0.55 + Math.random() * 0.6);
-    L.parts.push({ x: x + Math.cos(a) * R0 * 0.25, y: y + Math.sin(a) * R0 * 0.12, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.42 - 14 * (1 + w), g: -24, life: 0.55 + w * 0.65 + Math.random() * 0.3, age: 0, size: (1.5 + w * 3.2 + Math.random() * 1.5) * sc, ramp, kind: 'dust', floor: 1e9, drag: 3.4, grow: (2 + w * 4) * sc });
+    if (!arc(a)) continue;
+    L.parts.push({ x: x + Math.cos(a) * fx, y: y + Math.sin(a) * fy, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.42 - 14 * (1 + w), g: -24, life: 0.55 + w * 0.65 + Math.random() * 0.3, age: 0, size: (1.5 + w * 3.2 + Math.random() * 1.5) * sc, ramp, kind: 'dust', floor: 1e9, drag: 3.4, grow: (2 + w * 4) * sc });
   }
-  // a few dust columns rising behind for the heavy ones
-  for (let i = 0; i < Math.round(w * 5); i++) L.parts.push({ x: x + (Math.random() - 0.5) * R0 * 0.8, y: y - 2, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 40 * w, g: 0, life: 0.8 + Math.random() * 0.5, age: 0, size: (3 + w * 3) * sc, ramp, kind: 'dust', floor: 1e9, drag: 1.5, grow: 4 * sc });
-  // pebbles
-  const nc = Math.round(2 + w * 9);
+  // a few dust columns rising for the heavy ones (at the near corners when there is a footprint)
+  for (let i = 0; i < Math.round(w * 5); i++) {
+    const a = ft ? Math.PI * (0.1 + Math.random() * 0.8) : 0, px = ft ? x + Math.cos(a) * fx : x + (Math.random() - 0.5) * R0 * 0.8, py = ft ? y + Math.sin(a) * fy : y - 2;
+    L.parts.push({ x: px, y: py, vx: (Math.random() - 0.5) * 20, vy: -30 - Math.random() * 40 * w, g: 0, life: 0.8 + Math.random() * 0.5, age: 0, size: (3 + w * 3) * sc, ramp, kind: 'dust', floor: 1e9, drag: 1.5, grow: 4 * sc });
+  }
+  // pebbles (kicked out from under the near edge; they keep to a pebble's hop however big the thing is)
+  const nc = Math.round(2 + w * (ft ? 5 : 9)), ps = Math.min(sc, 1.2);
   for (let i = 0; i < nc; i++) {
-    const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4, v = (110 + w * 200) * (0.5 + Math.random() * 0.7) * sc;
-    L.parts.push({ x, y: y - 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v, g: 900, life: 0.7 + Math.random() * 0.4, age: 0, size: Math.random() < 0.3 + w * 0.3 ? 2 : 1, ramp: P.stone, kind: 'chip', floor: y + (Math.random() - 0.3) * 10 * sc, drag: 0.6, grow: 0 });
+    const e = ft ? Math.PI * (0.15 + Math.random() * 0.7) : 0, ox = ft ? Math.cos(e) * fx : 0, oy = ft ? Math.sin(e) * fy : 0;
+    const a = ft ? e + (Math.random() - 0.5) * 0.6 - 0.9 : -Math.PI / 2 + (Math.random() - 0.5) * 2.4, v = (110 + w * 200) * (0.5 + Math.random() * 0.7) * ps;
+    L.parts.push({ x: x + ox, y: y + oy - 2, vx: Math.cos(a) * v, vy: Math.sin(a) * v * (ft ? 0.6 : 1), g: 900, life: 0.7 + Math.random() * 0.4, age: 0, size: Math.random() < 0.3 + w * 0.3 ? 2 : 1, ramp: P.stone, kind: 'chip', floor: y + oy + (Math.random() - 0.3) * 10 * ps, drag: 0.6, grow: 0 });
   }
-  L.parts.push({ x, y, vx: 0, vy: 0, g: 0, life: 0.35 + w * 0.2, age: 0, size: 4 * sc, ramp: P.paper, kind: 'ring', floor: 1e9, drag: 0, grow: (60 + w * 90) * sc / SC });
+  L.parts.push({ x, y, vx: 0, vy: 0, g: 0, life: 0.35 + w * 0.2, age: 0, size: (ft ? fx / SC : 0) + 4 * sc, ramp: P.paper, kind: 'ring', floor: 1e9, drag: 0, grow: (60 + w * 90) * sc / SC, ...(ft ? { asp: fy / fx, near: true } : {}) });
   runLayer(L);
   // no shake here: V9 keeps it for heavy machines, blasts, titan stomps and the storm (src/juice/shake.ts)
 }

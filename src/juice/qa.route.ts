@@ -6,7 +6,7 @@
 //                             roof settling, hammer and bell, the NAME pop); __jq.finish() completes it
 //   &beast                    __jq.implant() / __jq.birth() / __jq.rogue() play the beast juice on a creature near
 //                             the pod (eye glow, sparks, weld; puff and squash; vignette and alarm)
-//   &dist &yaw (deg)          the camera
+//   &dist &yaw (deg)          the camera; &hud keeps the HUD, the story's lines and the key pops on screen
 // Logs "JUICE ready" once the scene stands.
 import type { Engine } from '../app/engine';
 import type { Input } from '../app/input';
@@ -21,9 +21,10 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   const { Game } = await import('../game/game');
   const g = new Game(engine, input, { seed: Number(P.get('seed') ?? 11), biome: 'meadow', story: false });
   engine.setScreen(g);
-  const W = window as unknown as { __jq: Record<string, unknown> };
+  const W = window as unknown as { __jq: Record<string, unknown>; __jqErr: string[] };
+  W.__jqErr = []; addEventListener('error', (e) => W.__jqErr.push(String(e.message)));
   const readout = document.createElement('div');
-  readout.className = 'k7-t16';
+  readout.className = 'k7-t16 jq-keep';
   Object.assign(readout.style, { position: 'fixed', left: '12px', bottom: '12px', zIndex: '60', color: '#e8e2c8', background: '#14171bcc', padding: '6px 10px', outline: '2px solid #08090c', whiteSpace: 'pre', pointerEvents: 'none' });
   const pod = () => { const p = g.colony?.pod as unknown as { x: number; z: number } | undefined; return { x: Math.floor(p?.x ?? 64), z: Math.floor(p?.z ?? 64) }; };
   const aim = (x: number, z: number, dist: number) => {
@@ -31,7 +32,12 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     if (P.has('yaw')) g.cam.yaw = g.cam.yawGoal = (Number(P.get('yaw')) * Math.PI) / 180;
   };
   await new Promise((r) => setTimeout(r, 2500));
-  const hud = document.getElementById('ui'); if (hud) hud.style.visibility = 'hidden';
+  // a clean frame: only the 3D view, the world-layer pixel dust, the vignette, the room pops and this readout (&hud keeps all)
+  if (!P.has('hud')) {
+    const st = document.createElement('style');
+    st.textContent = 'body > :not(canvas#view):not(.k7-fx-world):not(.jz-vignette):not(.rj-pop):not(.k7-float):not(.jq-keep) { visibility: hidden !important; }';
+    document.head.append(st);
+  }
   if (P.has('room')) return room(g, P, W, aim, pod);
   if (P.has('beast')) return beast(g, W, aim, pod);
   // ---- a machine set down
@@ -85,7 +91,12 @@ function room(g: Game, P: URLSearchParams, W: { __jq: Record<string, unknown> },
       };
       fill(0.92);
       aim(b.x + 1.5, b.z + 2, 15);
-      W.__jq = { room: rr, finish() { fill(1); return rr.shell.stageName(); } };
+      W.__jq = {
+        room: rr,
+        finish() { fill(1); return rr.shell.stageName(); },
+        /** what the completion put on screen (the name pop) and any error since load */
+        state() { const p = document.querySelector('.rj-pop') as HTMLElement | null; return { stage: rr.shell.stageName(), done: rr.done, pop: p ? `${p.textContent} ${p.style.left},${p.style.top} ${p.style.opacity}` : null, errs: (window as unknown as { __jqErr: string[] }).__jqErr }; },
+      };
       console.log(`JUICE ready: room ${rr.label()} at ${b.x},${b.z} (${rr.shell.stageName()})`);
     });
   });
