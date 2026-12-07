@@ -272,6 +272,20 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
         const so = c.salvage.sourceAt(x, z); if (typeof so !== 'string' && so.k === 'tree') spots.push({ x, z, r });
       }
       spots.sort((p, q) => Math.abs(p.r - 5.2) - Math.abs(q.r - 5.2));
+      // none standing in the arm's reach in this world: plant one there (one of the test trees' species), its ground
+      // cleared like the felling sites
+      if (!spots.length) {
+        const kind = F.sp[trees[0]], hd = arm.hpt.angle + pod.yaw;
+        for (const da of [0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05]) {
+          const x = pod.x + Math.sin(hd + da) * 5.2, z = pod.z + Math.cos(hd + da) * 5.2;
+          if (!arm.inReach(x, z) || g.region.isWater(x, z) || fell.trees.some((q) => Math.hypot(q.base.x - x, q.base.z - z) < 3)) continue;
+          const gone: number[] = []; F.near(x, z, 2.5, (j) => { if (F.bio[j] > 0) gone.push(j); }); for (const j of gone) F.remove(j);
+          const i = F.addPlant(kind, 977 + fell.trees.length, x, z); if (i < 0) break;
+          log(`PHYSICS CLAW planted a ${F.species[kind]?.name ?? 'tree'} in the arm's reach (${(da * 57.3).toFixed(0)} deg off its heading, 5.2 m out)`);
+          spots.push({ x, z, r: 5.2 });
+          break;
+        }
+      }
       const sp = spots[0]; if (!sp) return log('PHYSICS CLAW SKIP: no tree in the claw\'s reach');
       const w0 = c.stock.count('wood'), e0 = { ...seen };
       const alerts: string[] = [], a0 = c.alert.bind(c);
