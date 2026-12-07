@@ -3,7 +3,8 @@
 //                             the drop at that many ms after release (0 / 80 / 160 / 250 for the squash curve). The
 //                             readout in the corner prints the curve's lift, height and width at that frame.
 //   &room                     a plank shed at 92% goes up to done: the completion burst (dust round the walls, the
-//                             roof settling, hammer and bell, the NAME pop); __jq.finish() completes it
+//                             roof settling, hammer and bell, the NAME pop); __jq.finish(ms) completes it and holds the
+//                             frame ms later on the frozen juice clock, __jq.step(ms) moves on, __jq.run() lets it go
 //   &beast                    __jq.implant() / __jq.birth() / __jq.rogue() play the beast juice on a creature near
 //                             the pod (eye glow, sparks, weld; puff and squash; vignette and alarm)
 //   &dist &yaw (deg)          the camera; &hud keeps the HUD, the story's lines and the key pops on screen
@@ -93,7 +94,10 @@ function room(g: Game, P: URLSearchParams, W: { __jq: Record<string, unknown> },
       aim(b.x + 1.5, b.z + 2, 15);
       W.__jq = {
         room: rr,
-        finish() { fill(1); return rr.shell.stageName(); },
+        /** complete it with the juice clock frozen and hold the frame ms later (the dust, the roof, the pop) */
+        finish(ms = 0) { freezeJuice(false); freezeJuice(true); fill(1); stepJuice(ms); return rr.shell.stageName(); },
+        step(ms: number) { stepJuice(ms); return ms; },
+        run() { freezeJuice(false); },
         /** what the completion put on screen (the name pop) and any error since load */
         state() { const p = document.querySelector('.rj-pop') as HTMLElement | null; return { stage: rr.shell.stageName(), done: rr.done, pop: p ? `${p.textContent} ${p.style.left},${p.style.top} ${p.style.opacity}` : null, errs: (window as unknown as { __jqErr: string[] }).__jqErr }; },
       };

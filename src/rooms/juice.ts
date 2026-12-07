@@ -18,7 +18,7 @@ import { SHELL_MATS, type ShellMatId } from './materials';
 import { landSfx } from '../world/resources3d/sound';
 import type { Sound } from '../world/resources3d/forms';
 import { uiSfx } from '../ui/kit/sound';
-import { placeDust } from '../ui/kit/juice';
+import { placeDust, juiceNow } from '../ui/kit/juice';
 import { sfx } from '../audio/audio';
 import '../juice/sounds';
 import { csfx } from '../ui/cineAudio';
@@ -46,9 +46,9 @@ export function popOver(g: Game, r: Room, text: string, color = POP_OK) {
   pixelTicks(e, 2, false);
   Object.assign(e.style, { position: 'fixed', left: Math.round(sx) + 'px', top: Math.round(sy) + 'px', zIndex: '40', pointerEvents: 'none', color, transform: 'translate(-50%, 0) scale(0.6)', opacity: '0' });
   document.body.append(e);
-  const t0 = performance.now(), T = 1900;
+  const t0 = juiceNow(), T = 1900;
   const step = () => {
-    const t = (performance.now() - t0) / T;
+    const t = (juiceNow() - t0) / T;
     if (t >= 1 || !e.isConnected) { e.remove(); return; }
     // the pop (ease-out-back over the first 0.25 s), a hold, then a rise and a fade
     const u = Math.min(1, t * T / 250), s = u < 1 ? 0.6 + 0.55 * Math.sin(u * Math.PI * 0.5) - 0.15 * Math.sin(u * Math.PI) : 1;

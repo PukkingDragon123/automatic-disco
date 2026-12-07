@@ -33,6 +33,7 @@ import { brickKit, sheetKit, concreteKit, steelKit } from './kits';
 import type { Room, RoomSet } from '../rooms';
 import type { OpeningKind } from '../shell';
 import { CutState, cutMaterial, CUT_ROOF, CUT_WALL } from '../../pod/interior/cutaway';
+import { juiceNow } from '../../ui/kit/juice';
 
 registerShellKit('plank', glbShellKit(LOOKS.plank, plankKit));
 registerShellKit('brick', glbShellKit(LOOKS.brick, brickKit));
@@ -390,7 +391,7 @@ export class RoomsView {
   cutaway(id: number, on: boolean) { const v = this.views.get(id); if (v) { v.cutWant = on; if (!v.cutHoldTo) v.cut.goal = on ? 1 : 0; } }
   /** how far a room's cutaway is (0..1) */
   cutK(id: number) { return this.views.get(id)?.cut.k ?? 0; }
-  update(now = performance.now() / 1000) {
+  update(now = juiceNow() / 1000) {
     const dt = this.lastNow ? Math.min(0.1, Math.max(0, now - this.lastNow)) : 0; this.lastNow = now;
     for (const [id, v] of this.views) if (!this.rooms.byId(id)) { v.dispose(); this.views.delete(id); }
     let mv: { x: number; z: number }[] | null = null;
@@ -406,7 +407,7 @@ export class RoomsView {
   }
   /** the finished roof settles: a 5 cm dip and a spring back */
   /** the completion: the roof dips and springs back, and a cutaway (zoomed in on it) waits until that has been seen */
-  settle(id: number) { const v = this.views.get(id); if (v) { const now = this.lastNow || performance.now() / 1000; v.settleT0 = now; v.cutHoldTo = now + CUT_HOLD_S; v.cut.goal = 0; } }
+  settle(id: number) { const v = this.views.get(id); if (v) { const now = this.lastNow || juiceNow() / 1000; v.settleT0 = now; v.cutHoldTo = now + CUT_HOLD_S; v.cut.goal = 0; } }
   roomGroup(id: number): THREE.Group | null { return this.views.get(id)?.group ?? null; }
   /** QA: swing every door of a room to `k` (0 shut, 1 open) */
   openDoors(id: number, k: number) { this.views.get(id)?.openDoors(k); }
