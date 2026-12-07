@@ -1154,19 +1154,19 @@
  "grave_teo": {
   "name": "grave_teo",
   "file": "models/v9/grave_teo.glb",
-  "bytes": 31024,
-  "tris": 720,
+  "bytes": 30440,
+  "tris": 661,
   "atlas": 256,
   "density": 64,
   "min": [
-   -0.6336,
+   -0.6642,
    -0.1209,
    -0.5653
   ],
   "max": [
-   0.644,
+   0.6896,
    1.0209,
-   1.2099
+   1.1995
   ],
   "nodes": {
    "marker": {
@@ -4490,8 +4490,8 @@
  "shell_sheet": {
   "name": "shell_sheet",
   "file": "models/v9/shell_sheet.glb",
-  "bytes": 283784,
-  "tris": 8626,
+  "bytes": 221720,
+  "tris": 5366,
   "atlas": 512,
   "density": 32,
   "min": [
@@ -6413,6 +6413,270 @@
   "nodes": {},
   "screens": {},
   "notes": "vertical water tank on legs, ladder, sight tube"
+ },
+ "unit07_arm": {
+  "name": "unit07_arm",
+  "file": "models/v9/unit07_arm.glb",
+  "bytes": 159132,
+  "tris": 3722,
+  "atlas": 256,
+  "density": 32,
+  "min": [
+   -0.4346,
+   -0.4346,
+   -2.084
+  ],
+  "max": [
+   2.448,
+   1.0,
+   6.3749
+  ],
+  "nodes": {
+   "turret": {
+    "at": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "upper": {
+    "at": [
+     0.0,
+     0.42,
+     0.3
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "fore": {
+    "at": [
+     0.0,
+     0.42,
+     3.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "wrist": {
+    "at": [
+     0.0,
+     0.42,
+     5.5
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "palm": {
+    "at": [
+     0.0,
+     0.42,
+     5.72
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "finger": {
+    "at": [
+     0.0,
+     0.55,
+     5.96
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "ram_s_barrel": {
+    "at": [
+     1.2,
+     0.0,
+     -2.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "ram_s_rod": {
+    "at": [
+     1.6,
+     0.0,
+     -2.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "ram_e_barrel": {
+    "at": [
+     2.0,
+     0.0,
+     -2.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "ram_e_rod": {
+    "at": [
+     2.4,
+     0.0,
+     -2.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": ""
+ },
+ "unit07_hauler": {
+  "name": "unit07_hauler",
+  "file": "models/v9/unit07_hauler.glb",
+  "bytes": 94776,
+  "tris": 2272,
+  "atlas": 256,
+  "density": 40,
+  "min": [
+   -0.7347,
+   -0.9259,
+   -0.7347
+  ],
+  "max": [
+   0.7347,
+   0.21,
+   0.7347
+  ],
+  "nodes": {
+   "rotor0": {
+    "at": [
+     0.4384,
+     0.05,
+     0.4384
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rotor1": {
+    "at": [
+     0.4384,
+     0.05,
+     -0.4384
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rotor2": {
+    "at": [
+     -0.4384,
+     0.05,
+     -0.4384
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rotor3": {
+    "at": [
+     -0.4384,
+     0.05,
+     0.4384
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "hook": {
+    "at": [
+     0.0,
+     -0.5,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "carry": {
+    "at": [
+     0.0,
+     -0.86,
+     0.0
+    ],
+    "parent": "hook",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": ""
+ },
+ "unit07_survey": {
+  "name": "unit07_survey",
+  "file": "models/v9/unit07_survey.glb",
+  "bytes": 59240,
+  "tris": 1228,
+  "atlas": 128,
+  "density": 48,
+  "min": [
+   -0.6884,
+   -0.252,
+   -0.4884
+  ],
+  "max": [
+   0.6884,
+   0.3408,
+   0.4884
+  ],
+  "nodes": {
+   "rotor0": {
+    "at": [
+     0.4384,
+     0.11,
+     0.4384
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rotor1": {
+    "at": [
+     0.4384,
+     0.11,
+     -0.4384
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rotor2": {
+    "at": [
+     -0.4384,
+     0.11,
+     -0.4384
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "rotor3": {
+    "at": [
+     -0.4384,
+     0.11,
+     0.4384
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "gimbal": {
+    "at": [
+     0.0,
+     -0.08,
+     0.2
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "cam": {
+    "at": [
+     0.0,
+     -0.17,
+     0.28
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": ""
  },
  "window_steel": {
   "name": "window_steel",

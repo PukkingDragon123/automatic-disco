@@ -13,6 +13,7 @@ import type { Creature } from '../game/creature';
 import type { WreckPiece } from '../models/debris';
 import { clamp, damp, dampA } from '../core/rand';
 import { lowpixModel, nodes } from './models';
+import { unit07Drone } from './unit07Glb';
 
 export type DroneKind = 'scout' | 'carrier' | 'repair';
 export interface DroneDef { name: string; short: string; speed: number; battery: number; drain: number; hp: number; alt: number; paint: string; size: number }
@@ -111,8 +112,16 @@ export class Drone {
     }
     this.root.add(this.body);
     this.root.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.castShadow = true; });
-    // the lowpix model (tools/lowpix/drone_*.json) replaces the stand-in once it has loaded
-    lowpixModel('drone_' + this.kind, { width: 1.5 * s, origin: 'center', flag: this.flag }).then((m) => {
+    // the Blender model (unit07Glb.ts) replaces the stand-in once it has loaded; else the lowpix one (tools/lowpix)
+    const glb = unit07Drone(this.kind, s, this.flag);
+    if (glb) void glb.then((g) => {
+      if (!g || this.gone) return;
+      kitModel.visible = false; for (const f of this.fans) f.visible = false; for (const l of this.lamps) l.visible = false;
+      for (const c of this.hook.children) c.visible = false;
+      this.body.add(g.model); if (g.hook) this.hook.add(g.hook);
+      this.fans = g.fans; this.fanAxis = 'y'; this.lamps = [];
+    });
+    else lowpixModel('drone_' + this.kind, { width: 1.5 * s, origin: 'center', flag: this.flag }).then((m) => {
       if (!m || this.gone) return;
       kitModel.visible = false; for (const f of this.fans) f.visible = false; for (const l of this.lamps) l.visible = false;
       for (const c of this.hook.children) c.visible = false; const line = this.body.getObjectByName('line'); if (line) line.visible = false;

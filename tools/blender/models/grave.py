@@ -13,6 +13,7 @@ import tex
 MODELS = ['grave_teo']
 
 R = tex.ramp
+tex.ZONES['gv_soil'] = tex.Z(ramp=R('soil'), base=3.3, noise=0.7, wear=0.0, grime=0.0, edge=0.6, crease=0.6)
 tex.ZONES['gv_stone'] = tex.Z(ramp=R('stone'), base=3.3, noise=0.5, wear=0.0, grime=0.4, edge=0.9, crease=0.8)
 tex.ZONES['gv_stone_dark'] = tex.Z(ramp=R('basalt'), base=3.4, noise=0.5, wear=0.0, grime=0.3, edge=0.9, crease=0.8)
 
@@ -89,29 +90,32 @@ def grave_teo():
     m = Model('grave_teo', density=64, max_atlas=512, ao_dist=0.35)
     b = m.body
     rnd = random.Random(7)
-    # the mound: turned soil, highest a third of the way down, clods on it
-    nx, nz = 8, 11
-    x0, x1, z0, z1 = -0.44, 0.44, -0.22, 0.92
-    V, F = [], []
-    for j in range(nz + 1):
-        for i in range(nx + 1):
-            u, w = i / nx, j / nz
-            x, z = x0 + (x1 - x0) * u, z0 + (z1 - z0) * w
-            e = max(0.0, 1 - (2 * u - 1) ** 2) ** 0.7 * max(0.0, 1 - (2 * w - 1) ** 2) ** 0.6
-            y = 0.2 * e * (1.0 - 0.25 * w) + (rnd.random() - 0.5) * 0.03 * e
+    # the mound: turned soil on an oval, highest a third of the way down, its edge sunk into the ground
+    nr, ns = 5, 14
+    ax, az, cz = 0.46, 0.64, 0.34
+    V, F = [(0.0, 0.2, cz - 0.05)], []
+    for j in range(1, nr + 1):
+        r = j / nr
+        for i in range(ns):
+            a = math.tau * i / ns
+            jit = 1.0 + (rnd.random() - 0.5) * 0.12 * r
+            x, z = math.sin(a) * ax * r * jit, cz + math.cos(a) * az * r * jit
+            y = 0.2 * max(0.0, 1 - r * r) ** 0.8 * (1.0 - 0.18 * math.cos(a)) + (rnd.random() - 0.5) * 0.025 * (1 - r) - (0.015 if j == nr else 0)
             V.append((x, y, z))
-    for j in range(nz):
-        for i in range(nx):
-            a = j * (nx + 1) + i
-            F.append((a, a + nx + 1, a + nx + 2, a + 1))
-    b.mesh(V, F, 'soil')
+    for i in range(ns):
+        F.append((0, 1 + (i + 1) % ns, 1 + i))
+    for j in range(nr - 1):
+        o0, o1 = 1 + j * ns, 1 + (j + 1) * ns
+        for i in range(ns):
+            F.append((o0 + i, o0 + (i + 1) % ns, o1 + (i + 1) % ns, o1 + i))
+    b.mesh(V, F, 'gv_soil')
     for k in range(9):
-        rock(b, (rnd.uniform(-0.28, 0.28), 0.1 + rnd.uniform(0, 0.05), rnd.uniform(0.0, 0.75)), rnd.uniform(0.03, 0.05), rnd, 'soil', flat=0.7)
+        rock(b, (rnd.uniform(-0.26, 0.26), 0.12 + rnd.uniform(0, 0.04), rnd.uniform(0.0, 0.7)), rnd.uniform(0.03, 0.05), rnd, 'gv_soil', flat=0.7)
     # the ring of stones
     n = 16
     for k in range(n):
         a = math.tau * k / n
-        x, z = math.sin(a) * 0.58, 0.35 + math.cos(a) * 0.78
+        x, z = math.sin(a) * 0.6, 0.34 + math.cos(a) * 0.8
         rock(b, (x, 0.02, z), rnd.uniform(0.07, 0.11), rnd, 'gv_stone' if k % 3 else 'gv_stone_dark')
     # the headstone: the panel planted in the ground at the head, leaning back, a stringer riveted behind
     hs = m.part('marker', pivot=(0, 0, -0.42))

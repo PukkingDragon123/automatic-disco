@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { Kit, std, glow, TAU, hazMat } from './kit';
 import { matMaterial } from '../gfx/mat';
 import { rigidSkin } from '../gfx/rigidSkin';
+import { dressArm } from './unit07Glb';
 import { armSheet, machSheet, hazardTex, COL } from './tex';
 import { POD_R, BAND_Y, type Hardpoint } from './podModel';
 import type { ClawReach } from '../world/geo/ores';
@@ -205,6 +206,8 @@ export class Arm {
     // MODELS v8: the ~30 part meshes (each part one mesh per material, drawn again for shadows) as one skinned mesh per
     // material, the parts as its bones: the same arm in ~8 draw calls instead of ~60
     for (const r of this.rams) r.update();
+    // the manipulator wears its Blender model (unit07Glb.ts; the code-built looks stay as the fallback)
+    if (kind === 'manipulator') dressArm(this, this.rams, () => rigidSkin(R, { name: 'arm', radius: L1 + L2 + 1.5 }));
     rigidSkin(R, { name: 'arm', radius: L1 + L2 + 1.5 });
   }
   private mats!: { paint: THREE.Material; dark: THREE.Material; steel: THREE.Material; chrome: THREE.Material };

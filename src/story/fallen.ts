@@ -17,7 +17,7 @@ import { anyG } from '../research/util';
 import { buildHuman } from '../limbo/human/model';
 import { GUIDE_DEF, GUIDE_ID } from '../social/guide';
 import { flashlight } from '../ui/cineCast';
-import { placeGlb } from '../models/glb';
+import { placeGlb, glbInfo } from '../models/glb';
 import { roomsOf } from '../rooms/system';
 import { boundsOf } from '../rooms/grid';
 import { WALL_H } from '../rooms/render/common';
@@ -43,10 +43,14 @@ export function placeGrave(g: unknown, at: { x: number; z: number }): THREE.Grou
   const root = new THREE.Group(); root.name = 'teo-grave'; root.position.set(at.x, y, at.z); root.userData.teoGrave = true;
   // dug ground: nothing grows through the grave
   try { const F = G.world.flora, cut: number[] = []; F.near(at.x, at.z, 1.7, (i: number) => { cut.push(i); }); for (const i of cut) F.remove(i); } catch { /* no flora */ }
-  placeGlb(root, 'wreck_panel', { x: 0, y: 0.05, z: -0.35, rx: -0.12, s: 0.42 });
-  placeGlb(root, 'wreck_strut', { x: -0.15, y: 0.02, z: 0.05, rz: 0.08, s: 0.3 });
-  placeGlb(root, 'wreck_strut', { x: 0.15, y: 0.6, z: 0.05, rz: Math.PI / 2, s: 0.18 });
-  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; placeGlb(root, k % 2 ? 'wreck_shield_b' : 'wreck_shield', { x: Math.sin(a) * 0.9, y: 0, z: 0.45 + Math.cos(a) * 0.55, ry: a, s: 0.12 }); }
+  // the marker made for him (grave.py: mound, stone ring, the named panel, the lashed cross), else wreck pieces
+  if (glbInfo('grave_teo')) placeGlb(root, 'grave_teo');
+  else {
+    placeGlb(root, 'wreck_panel', { x: 0, y: 0.05, z: -0.35, rx: -0.12, s: 0.42 });
+    placeGlb(root, 'wreck_strut', { x: -0.15, y: 0.02, z: 0.05, rz: 0.08, s: 0.3 });
+    placeGlb(root, 'wreck_strut', { x: 0.15, y: 0.6, z: 0.05, rz: Math.PI / 2, s: 0.18 });
+    for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; placeGlb(root, k % 2 ? 'wreck_shield_b' : 'wreck_shield', { x: Math.sin(a) * 0.9, y: 0, z: 0.45 + Math.cos(a) * 0.55, ry: a, s: 0.12 }); }
+  }
   // his lamp lies at the foot of the grave, still on, turned up at the marker: the grave reads at night
   try { const f = flashlight(); f.g.position.set(0.05, 0.08, 0.95); f.g.rotation.set(0, Math.PI / 2, 0.5); f.light.intensity = 12; f.light.distance = 7; f.light.angle = 0.75; root.add(f.g); } catch { /* prop */ }
   G.world.scene.add(root); ensureGBuffer(root);
