@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { cloneGlb, preloadGlb } from '../../models/glb';
 import { snapshot, toon, fitRoot } from '../../ui/kit/model3d';
+import { installKitStyle } from '../../ui/kit/style';
 import type { ResK } from '../data/res';
 import { RES } from '../data/res';
 import { BUILD, type BuildId } from '../data/build';
@@ -90,6 +91,8 @@ export const RES_COL = (k: ResK) => RES[k].col;
 let css = false;
 export function installMeridianCSS() {
   if (css) return; css = true;
+  // the kit's text classes (k7-t16 / 32 / 48: the pixel face, its ink outline and extrusion) and key legends
+  installKitStyle();
   const s = document.createElement('style'); s.id = 'meridian-css';
   s.textContent = `
 @font-face { font-family: 'MerStencil'; src: url('${BASE}fonts/silkscreen-400.woff2') format('woff2'); font-display: block; }
