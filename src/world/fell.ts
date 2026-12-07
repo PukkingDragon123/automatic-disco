@@ -23,6 +23,13 @@
 //   F.buck(t)                                   saw the next log off felled tree t (a worker's bucking, QA)
 //   F.trees (each Felled with its logs)          the records (QA)
 // Events: tree-cut (the saw went in), tree-falling, tree-crash, log-bucked, log-picked, tree-limbed, tree-cleared.
+//
+// FLORA CONTRACT (what felling needs from the flora; a flora rebuild keeps these or moves this file with it):
+//   floraGL plant3dMaterial(U, atlas, { ..., clip })   the uClip slab (lowest y, highest y, bark only, still) on a posed plant
+//   Flora.plantGeo(si, v, 0)  .remove(i)  .near(x, z, r, fn)  .impulse(x, z, r, s)  .crown(i)  .U  .tex.tex
+//   Flora x/z/bio/sp/species/n, and its per-plant pvar/pseed/state (variant, seed, growth at state[i*12+3]); the instance
+//   pose is yaw hash01(i, seed, 41) * 2pi, scale 0.9 + hash01(i, seed, 43) * 0.2 (as Flora draws it)
+//   floraMesh KIND/PlantGeo, floraTex BARK, floraHero trunkStyle (bark and the sawn ends)
 import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { G, groups, type PBody, type PhysicsWorld, type Contact, type ShapeSpec, type Q } from '../physics/world';
