@@ -32,6 +32,7 @@ import { outline } from '../rooms/grid';
 import { SHELL_MATS } from '../rooms/materials';
 import { vfx2d } from '../game/vfx2d';
 import { sfx } from '../audio/audio';
+import { plant3dMaterial } from '../world/floraGL';
 
 export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   const seed = Number(P.get('seed') ?? 11), biome = (P.get('biome') ?? 'meadow') as import('../world/region').BiomeKey;
@@ -344,6 +345,23 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
         const l0 = t.logs[0], ax = l0 ? l0.body.toWorld({ x: 1, y: 0, z: 0 }, new THREE.Vector3()).sub(l0.body.pos) : t.dir.clone(), al = Math.hypot(ax.x, ax.z) || 1;
         const ux = ax.x / al, uz = ax.z / al, ox = uz * 0.94 - ux * 0.34, oz = -ux * 0.94 - uz * 0.34;
         return look(p.x, p.z, d, (Math.atan2(ox, oz) * 180) / Math.PI, 30, 0.2);
+      },
+      // why a felled crown could be missing: the leaf kinds in tree k's model, its clip, the cutaway's focus; 'nocut'
+      // holds the canopy cutaway off (and 'cut' gives it back), 'noclip' draws the tree with the plain flora material,
+      // 'state' points its instance at a living plant's state
+      leafProbe: (k = 0, mode = 'kinds') => {
+        const t = rec(k); if (!t?.top) return null;
+        const mesh = t.top as THREE.Mesh, geo = mesh.geometry as THREE.BufferGeometry, ap = geo.getAttribute('aP');
+        const kinds: Record<number, number> = {}; for (let i = 0; i < ap.count; i++) { const q = Math.round(ap.getW(i)); kinds[q] = (kinds[q] ?? 0) + 1; }
+        if (mode === 'nocut') { const cp = g.cam.cam.position; F.setCutOverride({ x: cp.x, y: cp.y + 80, z: cp.z, r0: 0.01, r1: 0.01 }); }
+        if (mode === 'cut') F.setCutOverride(null);
+        if (mode === 'noclip') {
+          const pg = F.plantGeo(t.si, t.v, 0);
+          if (pg) mesh.material = plant3dMaterial(F.U, F.tex.tex, { uH: pg.H, uFlex: 0.04, uPushK: 0, lod: { value: new THREE.Vector4(-2, -1, 1e9, 1e9 + 1) } }).mat;
+        }
+        if (mode === 'state') { const ib = geo.getAttribute('iB') as THREE.InstancedBufferAttribute; let j = 0; while (j < F.n && !(F.bio[j] > 0.5 && F.species[F.sp[j]]?.tree)) j++; ib.setY(0, j); ib.needsUpdate = true; }
+        const U = F.U as Record<string, THREE.IUniform>, v4 = (n: string) => ((U[n]?.value as THREE.Vector4 | undefined)?.toArray() ?? []).map((x) => +x.toFixed(2));
+        return { mode, phase: t.phase, kinds, clip: t.clip.toArray().map((x) => +x.toFixed(2)), fringe: U.uFringe?.value, seasonA: v4('uSeasonA'), seasonB: v4('uSeasonB'), cut: v4('uCut'), focus: (U.uFocus.value as THREE.Vector3).toArray().map((x) => +x.toFixed(1)), visible: mesh.visible, parent: !!mesh.parent?.parent };
       },
       // the claw's tree (the last one cut) seen from over the pod's side, looking out along the arm: the stump, what
       // is left of the trunk and the arm reaching in from below (the hull stays behind the camera)
