@@ -50,6 +50,8 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
   };
   /** put a ground point at a fraction of the screen's height (the build catalogue covers the lower half) */
   const frame = (x: number, z: number, fy = 0.3) => {
+    // the zoom snaps too (eased, it moved the ground under a held pointer between the frames)
+    g.cam.dist = g.cam.distGoal;
     g.cam.lookAt(x, z, true);
     g.cam.update(0, input);
     const p0 = g.groundAt(innerWidth / 2, innerHeight / 2), p1 = g.groundAt(innerWidth / 2, innerHeight * fy);
@@ -96,7 +98,7 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
       console.log('rooms tool QA: spot ' + JSON.stringify(spot.rects[0]) + ' turned down ' + JSON.stringify(why));
       g.cam.lookAt(bb.cx + 1.5, bb.cz + 1, true);
       b.open(null, 'select');
-      g.cam.distGoal = 24;
+      g.cam.distGoal = 24; g.cam.dist = 24;
       return { spot: spot.rects[0], pod: [px, pz], path: !!P, room: P?.has('room'), door: P?.has('opening:door') };
     },
     dragStart() {

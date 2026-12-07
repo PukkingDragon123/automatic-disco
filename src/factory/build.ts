@@ -265,10 +265,13 @@ export class Build {
       return;
     }
     if (!this.active || !this.drag || e.button !== 0) return;
-    const d = this.drag; this.drag = null;
+    const d = this.drag;
     e.stopPropagation();
-    if (d.touch && d.on && !(this.kind && (isRun(this.kind) || toolOf(this.kind) === 'room')) && this.tool !== 'copy') return; // a pan, not a tap
-    this.hoverAt(e.clientX, e.clientY);
+    if (d.touch && d.on && !(this.kind && (isRun(this.kind) || toolOf(this.kind) === 'room')) && this.tool !== 'copy') { this.drag = null; return; } // a pan, not a tap
+    // the release point ends the drag: the ghosts (a run's tiles, a room's outline) are taken with the drag still held,
+    // then it lets go (taken after, a dragged run collapsed to the tile under the pointer and an outline to nothing)
+    this.hoverAt(e.clientX, e.clientY, true);
+    this.drag = null;
     this.click(e.clientX, e.clientY, d, e.shiftKey);
   };
   private onKey(e: KeyboardEvent) {
@@ -533,8 +536,8 @@ export class Build {
     this.foot.geometry.dispose(); this.foot.geometry = fg;
     (this.foot.material as THREE.MeshBasicMaterial).color.setHex(this.why || this.tool === 'dismantle' ? RAMPS.stampRed[3] : RAMPS.sky[3]);
   }
-  private rect(): [[number, number], [number, number]] {
-    const d = this.drag!, c = this.cell!;
+  private rect(d: { x: number; z: number } = this.drag!): [[number, number], [number, number]] {
+    const c = this.cell!;
     return [[Math.min(d.x, c[0]), Math.min(d.z, c[1])], [Math.max(d.x, c[0]), Math.max(d.z, c[1])]];
   }
 
@@ -564,7 +567,7 @@ export class Build {
     if (this.tool === 'assign' && this.pending) { this.assignClick(mx, my); return; }
     if (this.tool === 'copy') {
       if (!d.on || !this.cell) return;
-      const [a, b] = this.rect(), parts: BlueprintPart[] = [];
+      const [a, b] = this.rect(d), parts: BlueprintPart[] = [];
       const seen = new Set<number>();
       for (const o of f.buildings) {
         if (seen.has(o.id)) continue;
