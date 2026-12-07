@@ -63,7 +63,7 @@ export class Grid {
   }
   /** air diffusion over floor tiles (o2 flows to open neighbours), dt seconds */
   diffuse(dt: number, walk: (i: number) => boolean) {
-    const o = this.o2, t = this.tmp, kk = Math.min(0.24, 0.9 * dt);
+    const o = this.o2, t = this.tmp, kk = Math.min(0.24, 2.4 * dt);
     t.set(o);
     for (let i = 0; i < N * N; i++) {
       if (this.kind[i] !== K.FLOOR || !walk(i)) continue;
@@ -80,7 +80,7 @@ export class Grid {
 export interface GenOut { grid: Grid; cx: number; cy: number }
 export function generate(seed: number): GenOut {
   const g = new Grid(), R = rng(seed), s = Math.floor(R() * 1e6);
-  const C = N / 2 - 0.5, rad = 28.5;
+  const C = N / 2 - 0.5, rad = 27;
   // the shape: a noisy disc, the angle noise wrapped so the outline closes
   const shape = (x: number, y: number) => {
     const a = Math.atan2(y - C, x - C), d = Math.hypot(x - C, y - C);

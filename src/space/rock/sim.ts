@@ -21,7 +21,7 @@ import { GOALS, START_UNLOCKS, type Goal } from '../data/goals';
 import { CREW_SHEET, TRAIT, type TraitK } from '../data/crew';
 import type { CrewId } from '../crew/roster';
 import type { Mat, Cost } from '../data/res';
-import { thinkCrew, stepCrew, thinkDrone, stepDrone, type Task } from './agents';
+import { thinkCrew, stepCrew, thinkDrone, stepDrone, BREATH, HUNGER, MEAL, type Task } from './agents';
 
 export const DT = 0.1;
 export const DAY = 150;
@@ -102,7 +102,7 @@ export class Base {
     }
   }
   private newCrew(id: CrewId, x: number, y: number): Crew {
-    return { id, x, y, path: [], task: null, facing: 0, hunger: 20 + 10 * this.crew.length, energy: 85, health: 100, mood: 70, alive: true, carry: null, act: '', died: 0, cause: '', idleT: 0, think: 9 };
+    return { id, x, y, path: [], task: null, facing: 0, hunger: 20 + 10 * this.crew.length, energy: 92 - 8 * this.crew.length, health: 100, mood: 70, alive: true, carry: null, act: '', died: 0, cause: '', idleT: 0, think: 9 };
   }
 
   // ------------------------------------------------------------------ queries
@@ -306,9 +306,12 @@ export class Base {
     // the lander's regulator bleeds its bottle into the cave when the air thins
     const pod = this.podB();
     if (pod && this.res.o2tank > 0) for (const i of this.access(pod)) if (g.o2[i] < 0.85) { const f = Math.min(this.res.o2tank, 0.05 * dt); g.o2[i] += f; this.res.o2tank -= f; }
-    g.diffuse(dt, () => true);
+    g.diffuse(dt, () => true); g.diffuse(dt, () => true);
     for (const c of this.crew) if (c.alive) { c.think += dt; if (!c.task || c.think > 6) thinkCrew(this, c); stepCrew(this, c, dt); }
     for (const d of this.drones) { d.think += dt; if (!d.task || d.think > 8) thinkDrone(this, d); stepDrone(this, d, dt); }
+    const alive = this.living().length;
+    this.flow.o2use = alive * BREATH; this.flow.foodUse = (alive * HUNGER) / MEAL;
+    if (this.events.length > 400) this.events.splice(0, this.events.length - 400);
     this.goals();
     this.histT += dt;
     if (this.histT >= 2) { this.histT = 0; this.hist.push(this.snapshot()); if (this.hist.length > 90) this.hist.shift(); }
@@ -333,7 +336,7 @@ export class Base {
       if (b.def === 'solar') { gen += d.kw * sun; b.run = sun; }
       else if (b.def === 'rtg') { gen += d.kw; b.run = 1; }
       else if (d.kw < 0 && this.wants(b)) use += -d.kw;
-      if (b.def === 'drone_bay' && b.order?.stage === 'print') use += 1.6;
+      if (b.def === 'drone_bay' && b.order?.stage === 'print') use += 1.0;
     }
     for (const dr of this.drones) if (dr.task?.k === 'charge' && dr.task.phase === 'work') use += 0.5;
     const cap = this.caps().power;
@@ -349,7 +352,7 @@ export class Base {
     const g = this.grid, cap = this.caps();
     switch (b.def) {
       case 'ice_melter': return this.res.ice >= 0.05 && this.res.water < cap.water - 1;
-      case 'electrolyzer': { if (this.res.water < 0.2) return false; const a = this.access(b); return a.some((i) => g.o2[i] < 1.25); }
+      case 'electrolyzer': { if (this.res.water < 0.2) return false; const a = this.access(b); return a.some((i) => g.o2[i] < 1.1); }
       case 'hydroponics': return this.res.water >= 0.1;
       case 'lab_bench': return this.crew.some((c) => c.alive && c.task?.k === 'research' && c.task.b === b.id && c.task.phase === 'work');
       case 'drone_bay': case 'med_bed': case 'fabricator': return true;
@@ -376,7 +379,7 @@ export class Base {
         const w = Math.min(this.res.water, (d.use!.water ?? 0) * k);
         this.res.water -= w; fl.waterUse += w / dt;
         const o = (w / (d.use!.water ?? 1)) * (d.make!.o2 ?? 0);
-        const a = this.access(b).filter((i) => g.o2[i] < 1.25);
+        const a = this.access(b).filter((i) => g.o2[i] < 1.1);
         for (const i of a) g.o2[i] += o / a.length;
         fl.o2make += o / dt;
       } else if (b.def === 'hydroponics') {
