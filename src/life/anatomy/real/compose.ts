@@ -190,8 +190,8 @@ function boneMaps(D: CreatureRec, C: CreatureRec, same: boolean) {
 /** what bakeGeometry and geometryOf take: the composite's vertices at the composite skeleton's rest */
 export interface Composite {
   P: Float32Array; N: Float32Array; UV: Float32Array; J: Uint16Array; W: Float32Array; FLARE: Float32Array; SCAR: Float32Array;
-  /** each vertex's template region (the spare rumps 13) */
-  REG: Uint8Array;
+  /** each vertex's template region (the spare rumps 13) and template vertex (65535 for parts) */
+  REG: Uint8Array; TV: Uint16Array;
   idx: Uint32Array; tex: THREE.DataTexture;
 }
 
@@ -308,7 +308,7 @@ export function composeSplice(d: Design, plan: SplicePlan): Composite | null {
   SCAR.set(scar.subarray(0, Math.min(scar.length, SCAR.length)));
   return {
     P: new Float32Array(oP), N: new Float32Array(oN), UV: new Float32Array(oUV), J: new Uint16Array(oJ), W: new Float32Array(oW),
-    FLARE: new Float32Array(oF), SCAR, REG: new Uint8Array(oReg), idx: new Uint32Array(idx), tex: creatureTexture(data, aw, h0),
+    FLARE: new Float32Array(oF), SCAR, REG: new Uint8Array(oReg), TV: new Uint16Array(oTV), idx: new Uint32Array(idx), tex: creatureTexture(data, aw, h0),
   };
 }
 

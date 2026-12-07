@@ -13,6 +13,7 @@ import { loadCreature, creatureReady, type CreatureSrc } from './load';
 import { colourise, creatureTexture, zoneTable } from './paint';
 import { composeSplice, spliceSpecies, splicePlan, type Composite } from './compose';
 import { fitCyber } from './cyber';
+import { farGeometry } from './lod';
 
 /** the species whose realistic model a design uses (its own, or a splice's torso donor), or null */
 export function realSpecies(d: Design): string | null {
@@ -181,6 +182,8 @@ export interface RealModel {
   real: { species: string; pose: Pose; rec: CreatureRec; sockets: Partial<Record<SocketName, { bone: number; at: V3 }>> };
   /** instances waiting for the model to arrive (swapped in place) */
   live?: Set<{ mesh: THREE.SkinnedMesh }>;
+  /** the far level of detail (lod.ts: the same vertices through a coarser index), once the model has arrived */
+  far?: { geo: THREE.BufferGeometry; tex: THREE.DataTexture; depthMat: THREE.MeshDepthMaterial };
 }
 
 export function realModel(d: Design): RealModel | null {
@@ -210,8 +213,9 @@ export function realModel(d: Design): RealModel | null {
     depthMat: new THREE.MeshDepthMaterial({ map: placeholder, alphaTest: 0.5, depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }),
     real: { species: sp, pose: P, rec, sockets },
   };
-  const finish = (b: Baked) => {
+  const finish = (b: Baked & { TV: Uint16Array }) => {
     m.geo = b.geo; m.tex = b.tex;
+    m.far = { geo: farGeometry(b.geo, b.TV), tex: b.tex, depthMat: m.depthMat };
     m.depthMat.map = b.tex; m.depthMat.needsUpdate = true;
     for (const inst of m.live ?? []) {
       inst.mesh.geometry = m.geo;
@@ -220,11 +224,11 @@ export function realModel(d: Design): RealModel | null {
     }
     m.live = undefined;
   };
-  const make = (): Baked | null => {
+  const make = (): (Baked & { TV: Uint16Array }) | null => {
     // a cyborg worker's fitted machinery rides the same skeleton, appended to the model (cyber.ts)
-    if (plan) { const c: Composite | null = composeSplice(d, plan); return c ? fitCyber(d, rig, restWorld, sockets, { geo: geometryOf(c, bakeGeometry(c, rec, P)), tex: c.tex }, c.REG) : null; }
+    if (plan) { const c: Composite | null = composeSplice(d, plan); return c ? { ...fitCyber(d, rig, restWorld, sockets, { geo: geometryOf(c, bakeGeometry(c, rec, P)), tex: c.tex }, c.REG), TV: c.TV } : null; }
     const src = creatureReady(sp);
-    return src ? fitCyber(d, rig, restWorld, sockets, bake(d, sp, rec, P, src), src.REG) : null;
+    return src ? { ...fitCyber(d, rig, restWorld, sockets, bake(d, sp, rec, P, src), src.REG), TV: src.TV } : null;
   };
   const now = make();
   if (now) finish(now);
