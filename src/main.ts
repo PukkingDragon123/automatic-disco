@@ -1,4 +1,5 @@
 // Boot: the full game flow (src/flow.ts); ?test=world|eco|game|studio|child|mirror|ui|skills|lab|deploy|planet|carrier open single pieces for visual QA.
+// V9: the space game's QA routes (crew, intro, ship7, shipext) live in space.html (src/space/main.ts).
 import * as THREE from 'three';
 import { Engine } from './app/engine';
 import { Input } from './app/input';
@@ -250,8 +251,6 @@ else if (P.get('test') === 'menu') import('./ui/cineTest').then((m) => m.testMen
 else if (P.get('test') === 'deploy') import('./ui/deploy').then((m) => m.testDeploy(engine, input, P));
 else if (P.get('test') === 'planet') import('./ui/deploy').then((m) => m.testPlanet(engine, input, P));
 else if (P.get('test') === 'carrier') import('./ui/deploy').then((m) => m.testCarrier(engine, input, P));
-else if (P.get('test') === 'crew') import('./space/crew/test').then((m) => m.testCrew(engine, input, P));
-else if (P.get('test') === 'intro') import('./space/intro/test').then((m) => m.testIntro(engine, input, P));
 else if (P.get('test') === 'mirror') testMirror();
 else if (P.get('test') === 'studio') testStudio();
 else if (P.get('test') === 'child') testChild();
@@ -268,8 +267,6 @@ else if (P.get('test') === 'factions') import('./game/factions/test').then((m) =
 else if (P.get('test') === 'robots') import('./robots/testRobots').then((m) => m.testRobots(engine, input, P));
 else if (P.get('test') === 'hud7') import('./ui/hud7/test').then((m) => m.testHud7(engine, input, P));
 else if (P.get('test') === 'empire') import('./empire/test').then((m) => m.testEmpire(engine, input, P));
-else if (P.get('test') === 'ship7') import('./space/screen/test').then((m) => { m.testShip7(engine, input, P); engine.start(); });
-else if (P.get('test') === 'shipext') import('./space/base/extTest').then((m) => m.testShipExt(engine, P)); // SHIP EXTERIOR v8 QA
 else if (P.get('test') === 'models') import('./models/gallery').then((m) => m.testModels(engine, input, P)); // MODELS v8 QA
 else if (P.get('test') === 'ui') testUI();
 else if (P.get('test') === 'eco') testEco();

@@ -164,7 +164,7 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
       row('PAUSE ON FOCUS LOSS', 'When the window loses focus (another app, alt-tab), the game pauses and opens its pause panel.', (c) => { choice<boolean>(c, [[true, 'ON'], [false, 'OFF']], () => settings.pauseOnBlur, (v) => setSettings({ pauseOnBlur: v })); });
       row('TOOLTIPS', 'FULL shows every number and hint; BRIEF only the name and status; OFF hides them.', (c) => { choice<number>(c, [[0, 'OFF'], [1, 'BRIEF'], [2, 'FULL']], () => settings.tips, (v) => setSettings({ tips: v })); });
       const asD = row('AUTOSAVE', '', (c) => { choice<number>(c, [[0, 'OFF'], [2, '2 MIN'], [5, '5 MIN'], [10, '10 MIN'], [15, '15 MIN']], () => settings.autosave, (v) => { setSettings({ autosave: v }); paintAs(); }); });
-      const paintAs = () => { (asD.querySelector('.st-d') as HTMLElement).textContent = settings.autosave ? `Saves the expedition every ${settings.autosave} minutes of unpaused play on a planet. Last save: ${agoText(lastSavedAt())}.` : 'Off: the expedition saves only when you save (pause panel, the AI core) or leave.'; };
+      const paintAs = () => { (asD.querySelector('.st-d') as HTMLElement).textContent = settings.autosave ? `Saves the colony every ${settings.autosave} minutes of unpaused play. Last save: ${agoText(lastSavedAt())}.` : 'Off: the colony saves only when you save (the pause panel) or leave.'; };
       paintAs();
     }
   };

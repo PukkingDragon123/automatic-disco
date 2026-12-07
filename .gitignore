@@ -10,3 +10,4 @@ dist-artifact
 tools/blender/.venv
 tools/blender/out
 __pycache__/
+dist-space

@@ -1,12 +1,12 @@
-// The ship hub's public face (see V6.md, SHIP): the hub screen and its API, the deck plan, and openShipHub, which
-// the planet's SHIP AI LINK calls to go back up (flow.ts registers the opener).
+// The ship hub's public face (see V6.md, SHIP): the hub screen and its API, the deck plan, and openShipHub (MERIDIAN's
+// flow, src/space/flow.ts, registers the opener and the lander).
 export { ShipHub, onHub, currentHub, type HubRoom, type HubOpts, type HubMode } from './hub';
 export { ROOMS, ROOM_IDS, roomAt, roomCam, overviewCam, SHIP_NAME, SHIP_REG, WALL_H, type RoomId } from './layout';
 export type { RoomAction } from './chrome';
 export type { Breach } from './breach';
 
 let opener: ((fromPlanet: boolean) => void) | null = null;
-/** flow.ts registers how the hub is opened (it owns the engine and the run) */
+/** the flow (src/space/flow.ts) registers how the hub is opened (it owns the engine and the run) */
 export function setShipHubOpener(fn: (fromPlanet: boolean) => void) { opener = fn; }
 /** open the ship hub; from the planet (the SHIP AI LINK) it goes over the paused game and BACK DOWN returns */
 export function openShipHub(fromPlanet = false) { if (opener) opener(fromPlanet); else console.warn('openShipHub: no opener registered (flow.ts)'); }
@@ -25,8 +25,10 @@ export interface ShipLander {
   homes?(): number[];
   /** MENU v8: the landing site picked on the title's NEW EXPEDITION (the monitor selects it on that world) */
   prefSite?(): { world: number; region: number } | null;
+  /** false: a site already dropped on is not offered as RETURN TO (MERIDIAN: the surface is not played here) */
+  canReturn?: boolean;
 }
 let lander: ShipLander | null = null;
-/** flow.ts registers it */
+/** the flow registers it */
 export function setShipLander(l: ShipLander) { lander = l; }
 export function shipLander(): ShipLander | null { return lander; }

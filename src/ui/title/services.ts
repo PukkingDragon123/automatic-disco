@@ -24,7 +24,7 @@ export function installServices(flow: Flow) {
   setInterval(() => {
     const g = live(); if (!g || g.paused || !settings.autosave) return;
     if (Date.now() - lastSave < settings.autosave * 60000) return;
-    try { flow.save(); lastSave = Date.now(); void import('../kit').then((k) => k.toast('Autosaved. The expedition is filed on the MERIDIAN.', 'good', 2200)); } catch (err) { console.error('autosave', err); }
+    try { flow.save(); lastSave = Date.now(); void import('../kit').then((k) => k.toast('Autosaved. The colony is filed.', 'good', 2200)); } catch (err) { console.error('autosave', err); }
   }, 15000);
   // pause on focus loss
   const blur = () => {

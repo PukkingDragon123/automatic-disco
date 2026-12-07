@@ -1,6 +1,6 @@
 // HUD v7 · THE PAUSE PANEL (Esc on the planet with nothing else open). A kit machine panel over a dimmed view: where
-// you are, the settlement's state in numbers, and four keys: RESUME, SAVE, SHIP LINK (board the MERIDIAN; the
-// settlement waits) and QUIT TO TITLE (saves first). Replaces the old void-era pause plate (ASSEMBLY / TO ORBIT).
+// you are, the settlement's state in numbers, and three keys: RESUME, SAVE and QUIT TO TITLE (saves first). V9: no
+// SHIP LINK (there is no ship in orbit). Replaces the old void-era pause plate (ASSEMBLY / TO ORBIT).
 import type { Game } from '../../game/game';
 import { panel, pkey, keyHint, type Panel } from '../kit/panel';
 import { uiSfx } from '../kit/sound';
@@ -47,14 +47,12 @@ export function openPause(game: Game, h: PauseHooks) {
   };
   add('RESUME', 'ESC', () => close(), 'yellow', 'Back to the settlement.');
   add('SAVE', 'S', save, 'cream', 'Write the run to this browser (the settlement also saves itself every minute).');
-  if (c?.shipLink) add('SHIP LINK', 'L', () => close(() => c.shipLink()), 'blue', 'Board the MERIDIAN in orbit: its rooms, crew and the main monitor. The settlement waits, paused.');
   add('QUIT TO TITLE', 'Q', () => { save(); close(() => h.quit()); }, 'red', 'Save, then go back to the title (CONTINUE resumes).');
   const hints = document.createElement('div'); hints.className = 'p7-hints'; hints.append(keyHint('SPACE', 'pause in play'), keyHint('1 2 3', 'speed')); p.body.append(hints);
   const onKey = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
     if (k === 'escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
     if (k === 's') { e.preventDefault(); e.stopImmediatePropagation(); save(); return; }
-    if (k === 'l' && c?.shipLink) { e.preventDefault(); e.stopImmediatePropagation(); close(() => c.shipLink()); return; }
     if (k === 'q') { e.preventDefault(); e.stopImmediatePropagation(); save(); close(() => h.quit()); return; }
     // nothing else reaches the game under the panel
     e.stopImmediatePropagation();

@@ -1,10 +1,9 @@
-// The hub as the game's front door and home base: builds the ShipHub for the flow with each room's function keys
-// (the bridge's main monitor and BACK DOWN, the AI core's save...). Using a room unfolds its functions as the SHIP
-// screen's panels over the cutaway (v7: src/ship/screen/hubPanel.ts); the bridge's MONITOR picks the world and the
-// landing site, plays the short pod-drop cinematic (drop.ts) and hands the landing to the flow.
+// The hub as MERIDIAN's front door and home base: builds the ShipHub for the flow (src/space/flow.ts) with each room's
+// function keys (the bridge's main monitor, the AI core's save...). Using a room unfolds its functions as the SHIP
+// screen's panels over the cutaway (src/space/screen/hubPanel.ts); the bridge's MONITOR picks the world and the
+// landing site, plays the short pod-drop cinematic (drop.ts) and hands the drop to the flow.
 import * as THREE from 'three';
-import type { Flow } from '../../flow';
-import type { Game } from '../../game/game';
+import type { SpaceFlow } from '../flow';
 import { ShipHub, type HubOpts } from './hub';
 import type { RoomAction } from './chrome';
 import { csfx } from '../../ui/cineAudio';
@@ -12,9 +11,9 @@ import { toast } from '../../ui/kit';
 import type { RoomId } from './layout';
 import { runStore } from '../sim/state';
 
-export interface HubFlowOpts { fromPlanet?: boolean; game?: Game | null; hasSave?: boolean; inside?: boolean; isNewGame?: boolean; onNew?: () => void; onContinue?: () => void }
+export interface HubFlowOpts { fromPlanet?: boolean; game?: Record<string, any> | null; hasSave?: boolean; inside?: boolean; isNewGame?: boolean; onNew?: () => void; onContinue?: () => void }
 
-export function makeHub(flow: Flow, o: HubFlowOpts = {}): ShipHub {
+export function makeHub(flow: SpaceFlow, o: HubFlowOpts = {}): ShipHub {
   const engine = flow.engine;
   let hub: ShipHub;
   let hubUse: (id: RoomId) => boolean = () => false;
@@ -33,7 +32,7 @@ export function makeHub(flow: Flow, o: HubFlowOpts = {}): ShipHub {
   };
   const save = () => { if (!flow.run) return; flow.save(); csfx('chime', 0.5); toast('Mission saved to the core.', 'good', 2400); };
   const inspect = () => { hub.shot({ pos: new THREE.Vector3(-11.5, 3.6, -25.5), look: new THREE.Vector3(-6, 1.1, -19.8), fov: 30 }, 1.4); };
-  // a room's functions: the SHIP screen's panels unfold over the hub (src/ship/screen/hubPanel.ts; no consoles, no
+  // a room's functions: the SHIP screen's panels unfold over the hub (src/space/screen/hubPanel.ts; no consoles, no
   // hologram). The bridge's MONITOR picks the world and the landing site and plays the pod drop itself.
   hubUse = (id: RoomId) => {
     const ty = hub.ty?.ty;
@@ -46,7 +45,7 @@ export function makeHub(flow: Flow, o: HubFlowOpts = {}): ShipHub {
     hasSave: o.hasSave, inside: o.inside, fromPlanet: o.fromPlanet, isNewGame: o.isNewGame, actions,
     onNew: o.onNew, onContinue: o.onContinue,
     // SHIP TYCOON v8: the ship's management travels with the mission save (run.flags)
-    store: runStore(flow as unknown as Parameters<typeof runStore>[0]),
+    store: runStore(flow),
   });
   hub.onUse((id) => hubUse(id));
   (hub as any).game = o.game ?? null;

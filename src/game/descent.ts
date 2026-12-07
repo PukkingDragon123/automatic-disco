@@ -3,7 +3,7 @@
 // fade in on a low ground camera at the landing site; the pod comes down under its orange-and-white canopy, swaying;
 // the chute is cut, the retro rockets light and kick up the dust; touchdown on the four struts (the scorch, the smoke
 // and the draped chute of game/podCore.ts), a shock ring of dust; the camera rises into the colony's RTS view while the
-// crew step down the ramp; a title card; control. Esc, Space or a click skips to the touchdown.
+// Teo comes out to meet it (no teammates ride down: V9); a title card; control. Esc, Space or a click skips to the touchdown.
 import * as THREE from 'three';
 import type { Game } from './game';
 import { buildPod } from '../colony/podModel';

@@ -1,4 +1,4 @@
-// The crew's lasting state, saved in localStorage ('oddworld.crew'): who has died (how, which day, where), the
+// The crew's lasting state, saved in localStorage ('meridian.crew'): who has died (how, which day, where), the
 // crew's mood (0 broken .. 1 high) and its ceiling (every death lowers it for good), a moment of silence owed, and
 // the intro flag. Events: 'death' (id, how), 'mood' (mood).
 import type { CrewId } from './roster';
@@ -20,7 +20,7 @@ export interface CrewSave {
   day: number;
   save(): void;
 }
-const KEY = 'oddworld.crew';
+const KEY = 'meridian.crew';
 let S: CrewSave | null = null;
 export function crewState(): CrewSave {
   if (S) return S;

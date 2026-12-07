@@ -1,4 +1,4 @@
-// LOAD EXPEDITION (MENU v8): every filed expedition (saves.ts) as a save card in a kit housing: its picture (the
+// LOAD COLONY (MENU v8): every filed colony (saves.ts, format v9 only) as a save card in a kit housing: its picture (the
 // game's own frame when it was saved, else the world rendered), the settlement and the world, time played, when it
 // was saved, settlements, population, buildings, the odds. The picked card fills the detail plate on the right with
 // everything known about it; LOAD puts it back as the live save and goes; DELETE asks first.
@@ -9,7 +9,7 @@ import { mkey } from './mkit';
 import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { pop } from '../kit/juice';
-import { listSlots, loadSlot, deleteSlot, thumbOf, playedText, agoText, dateText, liveId, type SlotMeta } from './saves';
+import { listSlots, loadSlot, deleteSlot, thumbOf, playedText, agoText, dateText, liveId, oldLive, type SlotMeta } from './saves';
 import { makePlanet } from '../../world/planet';
 import { planetStill } from './pview';
 
@@ -44,7 +44,7 @@ let styled = false;
 
 export function loadPanel(ctx: PanelCtx): TitlePanel {
   if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); }
-  const P = tpanel({ title: 'LOAD EXPEDITION', tone: 'gun', serial: 'MISSION LOGS' });
+  const P = tpanel({ title: 'LOAD COLONY', tone: 'gun', serial: 'COLONY LOGS' });
   P.el.style.flex = '1';
   let slots = listSlots(), pick = 0;
   const cards: Panel[] = [];
@@ -57,13 +57,13 @@ export function loadPanel(ctx: PanelCtx): TitlePanel {
   const body = P.body;
   if (!slots.length) {
     const e = div('ld-empty', body);
-    e.append(para('No expeditions filed yet.'));
-    const k = mkey('NEW EXPEDITION', () => ctx.title.open('new'), { tone: 'yellow', lamp: 'green', w: 200, h: 40 }); e.append(k);
+    e.append(para(oldLive() ? 'No colonies filed yet. Saves from before V9 cannot be loaded: start a new colony.' : 'No colonies filed yet.'));
+    const k = mkey('NEW COLONY', () => ctx.title.open('new'), { tone: 'yellow', lamp: 'green', w: 200, h: 40 }); e.append(k);
     return { el: P.el, dispose() { P.dispose(); } };
   }
   const cols = div('tt-cols ld-cols', body);
   const left = div('tt-col', cols), right = div('tt-col tt-scroll', cols);
-  left.append(section('FILED EXPEDITIONS', `${slots.length} ON THE CORE`));
+  left.append(section('FILED COLONIES', `${slots.length} ON FILE`));
   const list = div('ld-list tt-scroll', left); list.style.flex = '1';
   // ---- the detail plate
   const big = div('ld-big tt-well', right);
@@ -78,11 +78,11 @@ export function loadPanel(ctx: PanelCtx): TitlePanel {
     cards.forEach((c, i) => c.el.classList.toggle('on', i === pick));
     big.textContent = ''; pic(m, 364, 200, big);
     dt.textContent = '';
-    dt.append(section(m.place.toUpperCase(), m.tier === 'ship' ? 'ABOARD' : m.tier.toUpperCase()));
+    dt.append(section(m.place.toUpperCase(), m.tier.toUpperCase()));
     dt.append(kv('World', m.world).el, kv('Landings', m.landings || 'none yet').el, kv('Played', playedText(m.played)).el);
     dt.append(kv('Settlements', m.settlements || '—').el, kv('Population', m.population || '—').el, kv('Buildings', m.buildings || '—').el);
     dt.append(kv('Difficulty', DIFF_NAME[m.difficulty] ?? `x${(m.difficulty / 100).toFixed(2)}`).el, kv('Started', dateText(m.created)).el, kv('Last saved', dateText(m.saved)).el, kv('System seed', m.run.toString(36).toUpperCase()).el);
-    st.set(m.id === live ? 'The expedition CONTINUE resumes.' : 'Filed. LOAD makes it the live expedition.', m.id === live ? 'ok' : 'info');
+    st.set(m.id === live ? 'The colony CONTINUE resumes.' : 'Filed. LOAD makes it the live colony.', m.id === live ? 'ok' : 'info');
   };
   const build = () => {
     list.textContent = ''; cards.forEach((c) => c.dispose()); cards.length = 0;
@@ -110,7 +110,7 @@ export function loadPanel(ctx: PanelCtx): TitlePanel {
   };
   const del = () => {
     const m = slots[pick]; if (!m) return;
-    ctx.title.confirm({ title: 'DELETE EXPEDITION', text: `Delete ${m.place} on ${m.world} (${playedText(m.played)} played)? Its log and picture are wiped from the core. This cannot be undone.`, yes: 'DELETE', no: 'KEEP', then: () => {
+    ctx.title.confirm({ title: 'DELETE COLONY', text: `Delete ${m.place} on ${m.world} (${playedText(m.played)} played)? Its log and picture are wiped. This cannot be undone.`, yes: 'DELETE', no: 'KEEP', then: () => {
       deleteSlot(m.id); uiSfx('slam', 0.4);
       slots = listSlots(); pick = Math.min(pick, slots.length - 1);
       if (!slots.length) { ctx.close(); return; }

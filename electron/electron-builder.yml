@@ -1,11 +1,12 @@
-# ODDWORLD desktop packaging (electron-builder). npm run desktop:win -> release/ODDWORLD-<version>-win-x64.zip
-# (a portable build: unzip, run ODDWORLD.exe). npm run desktop:win:installer -> an NSIS setup .exe (on Linux this
-# needs wine; on Windows it does not). Saves are not in the app folder: %APPDATA%\ODDWORLD (Local Storage).
+# ODDWORLD desktop packaging (electron-builder). npm run desktop:win -> release/ODDWORLD/ODDWORLD-<version>-win-x64.zip
+# (a portable build: unzip, run ODDWORLD.exe); npm run desktop:build -> release/ODDWORLD/<os>-unpacked. (V9: the space
+# game MERIDIAN packs from electron/space/electron-builder.yml into release/MERIDIAN.)
+# npm run desktop:win:installer -> an NSIS setup .exe (on Linux this needs wine; on Windows it does not). Saves are not in the app folder: %APPDATA%\ODDWORLD (Local Storage).
 appId: com.oddworld.game
 productName: ODDWORLD
 copyright: Copyright (c) 2026 ODDWORLD
 directories:
-  output: release
+  output: release/ODDWORLD
   buildResources: electron/build
 # the game is fully bundled by Vite into dist/; no node_modules ship (three is inside the bundle)
 files:

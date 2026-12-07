@@ -477,7 +477,7 @@ export class Tycoon {
 }
 
 // ------------------------------------------------------------------ stores
-const LS = 'oddworld.ship8';
+const LS = 'meridian.ship8';
 /** the run's flags (the mission save) when there is a run, else localStorage (QA, the menu before a mission) */
 export function runStore(flow: { run: { flags: Record<string, unknown> } | null; save(): void } | null): Store {
   return {

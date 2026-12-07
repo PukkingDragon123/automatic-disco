@@ -3,12 +3,11 @@
 // a 3/4 view at 4x, reduced, ink contours where parts overlap, a warm lip and a cool rim light, the palette snap, a
 // bold outline). Cached per key and size.
 //   icon3d('padlock' | 'medkit' | 'meal' | 'film' | 'crate' | 'pod' | 'flask' | 'scroll' | 'badge', size) -> canvas
-//   partIcon(id, size) -> Promise<canvas>      a cyborg part's own lowpix model, redrawn in the kit look
+// (A cyborg part's icon, partIcon, lives with the LAB bench in src/ui/lab7/fit.ts: it loads ODDWORLD's part models.)
 import * as THREE from 'three';
 import { toon } from '../kit/model3d';
 import { mCrate, toonify } from '../kit/models';
 import { renderIcon } from '../../tools/models/icon';
-import { loadPart } from '../labBay';
 
 const B = (w: number, h: number, d: number, m: THREE.Material, x = 0, y = 0, z = 0, p?: THREE.Object3D) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); p?.add(o); return o; };
 const C = (r0: number, r1: number, h: number, seg: number, m: THREE.Material, x = 0, y = 0, z = 0, p?: THREE.Object3D) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg), m); o.position.set(x, y, z); p?.add(o); return o; };
@@ -93,15 +92,4 @@ export function icon3d(key: keyof typeof BUILD | string, size = 32): HTMLCanvasE
   if (!c) { const b = BUILD[key] ?? mPadlock; c = renderIcon(b(), size, { yaw: 0.6, pitch: 0.42 }); cache.set(k, c); }
   return copy(c);
 }
-const copy = (c: HTMLCanvasElement) => { const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; const x = d.getContext('2d')!; x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0); d.style.imageRendering = 'pixelated'; return d; };
-const parts = new Map<string, Promise<HTMLCanvasElement>>();
-/** a cyborg part's icon, rendered from its own model */
-export function partIcon(id: string, size = 40): Promise<HTMLCanvasElement> {
-  const k = id + '|' + size;
-  let p = parts.get(k);
-  if (!p) {
-    p = loadPart(id).then((m) => { const g = m ? toonify(m.clone(true)) : mCrate(); return renderIcon(g, size, { yaw: 0.7, pitch: 0.4 }); }).catch(() => renderIcon(mCrate(), size));
-    parts.set(k, p);
-  }
-  return p.then(copy);
-}
+export const copy = (c: HTMLCanvasElement) => { const d = document.createElement('canvas'); d.width = c.width; d.height = c.height; const x = d.getContext('2d')!; x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0); d.style.imageRendering = 'pixelated'; return d; };

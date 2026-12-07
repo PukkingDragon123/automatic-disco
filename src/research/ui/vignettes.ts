@@ -2,7 +2,8 @@
 //   ScannerVignette   RESEARCH: the latest specimen on a turntable under a glass dome, a scan ring sweeping it
 //   BenchVignette     UPGRADER: the Upgrader (lowpix model) beside the pod (the colony's lowpix model), the part
 //                     being built hanging from the gantry, the pod's install slots marked for callouts
-//   ShipVignette      MISSION: the UNAA Meridian (the ship agent's exterior) in orbit over the planet, stars behind
+//   ShipVignette      MISSION: the UNAA drop pod (the colony's own model) high over the planet, stars behind (V9: no
+//                     ship in orbit any more)
 import * as THREE from 'three';
 import { Vignette, lam, glowM, mesh } from './stage3d';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -144,17 +145,13 @@ export class ShipVignette extends Vignette {
     this.root.add(this.ship);
     void (async () => {
       try {
-        const [{ buildExterior }, { Bin, Mats }] = await Promise.all([import('../../space/base/exterior'), import('../../space/base/kit')]);
-        const bin = new Bin(), M = new Mats(bin), ex = buildExterior(bin, M, renderer);
-        const box = new THREE.Box3().setFromObject(ex.root), s = box.getSize(new V()), k = 9 / Math.max(s.x, s.y, s.z), c = box.getCenter(new V());
-        ex.root.scale.setScalar(k); ex.root.position.set(-c.x * k, -c.y * k, -c.z * k);
-        this.ship.add(ex.root); this.ext = ex; this.ship.rotation.y = 0.9;
-        this.disposers.push(() => bin.dispose());
-      } catch (e) {
-        console.warn('mission vignette ship', e);
-        mesh(new THREE.CapsuleGeometry(0.9, 6, 4, 10), lam(0xe8e6dc), [0, 0, 0], this.ship).rotation.z = Math.PI / 2;
-        mesh(new THREE.BoxGeometry(1.6, 0.3, 1.9), lam(0xc36530), [0, 0, 0], this.ship);
-      }
+        const { buildPod } = await import('../../colony/podModel');
+        const pod = buildPod();
+        const box = new THREE.Box3().setFromObject(pod.root), s = box.getSize(new V()), k = 6 / Math.max(s.x, s.y, s.z), c = box.getCenter(new V());
+        pod.root.scale.setScalar(k); pod.root.position.set(-c.x * k, -c.y * k, -c.z * k);
+        this.ship.add(pod.root); this.ship.rotation.set(0.35, 0.9, 0.2);
+        this.ext = { update: (dt, t) => pod.update(t, dt), dispose: () => {} };
+      } catch (e) { console.warn('mission vignette pod', e); }
     })();
     for (const [k, at] of Object.entries({ ship: [0, 1.2, 0], planet: [0, -5.5, -2] } as Record<string, [number, number, number]>)) { const a = new THREE.Object3D(); a.position.set(...at); this.root.add(a); this.anchors[k] = a; }
   }
@@ -193,7 +190,7 @@ export function photograph(engine: { post: { render(s: THREE.Scene, c: THREE.Cam
     return stylise(cv, 2);
   } catch (e) { console.warn('photograph', e); return null; }
 }
-/** the Meridian in orbit, rendered once from the ship agent's exterior model (cached) */
+/** the UNAA pod over the planet, rendered once from the colony's pod model (cached; the transmission strip's picture) */
 let shipPhoto: Promise<string | null> | null = null;
 export function australPhoto(engine: Parameters<typeof photograph>[0] & { renderer: THREE.WebGLRenderer }): Promise<string | null> {
   return (shipPhoto ??= (async () => {

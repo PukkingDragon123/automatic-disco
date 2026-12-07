@@ -1,7 +1,7 @@
 // The title's nav icons: small detailed 3D models in physically based library materials (stage3d.ts), rendered live
 // at device resolution: they turn slowly at rest; pointed at, they spin up and light up.
 //   CONTINUE        the UNAA drop pod (heat shield, hull panels, the orange band, a lit port, legs, RCS, a beacon)
-//   NEW EXPEDITION  a survey beacon planted with the programme's flag (the cloth waves, the lamp blinks)
+//   NEW COLONY      a survey beacon planted with the programme's flag (the cloth waves, the lamp blinks)
 //   LOAD            a rugged data drive (anodised case, rubber corners, a label plate, LEDs that chase, gold pins)
 //   SETTINGS        a gear train on a base plate (brass, steel and copper wheels meshing)
 //   CODEX           the field journal (leather boards, brass corners, a strap and buckle, a ribbon; it opens)

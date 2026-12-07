@@ -1,8 +1,8 @@
 // HUD v7 · THE WORKSHOP (custom tools; from the arsenal's BENCH, or B in it). The user: "make it like the workshop on
-// the space ship". So this IS the ship's workshop: the SHIP HUB (src/ship/hub, the ship agent's) is opened over the
-// paused game on its WORKSHOP + HANGAR room, in the hub's own isometric cutaway with its packed props, Limbophobia
-// furniture, posters, cables, the pod on its cradle, the crane and the room's lamps, rendered by the game's own
-// pipeline. The fabrication rig stands on the room's LIMBOPHOBIA WORKBENCH (its vice and hand tools put away):
+// the space ship". V9: the ship went to MERIDIAN, so the workshop is now the settlement's own FITTING BAY
+// (src/ui/labBay.ts: LIMBOPHOBIA's kit room, riveted steel walls, tape mainframes, shelving, the welding cart, two
+// floor arms), pushed over the paused game as its own screen and rendered by the game's pipeline. The fabrication rig
+// stands on the bay's LIMBOPHOBIA WORKBENCH (its vice and meter put away):
 //   - the JIG: a machined base plate, a turntable and two sliding jaws holding the tool being built;
 //   - a bench GANTRY: two yellow uprights, a beam, a trolley with a hoist and a three-finger claw;
 //   - a parts TRAY at the bench's end, where the picked part lands before the claw takes it;
@@ -16,7 +16,10 @@
 // the jaws open and the finished tool rises and spins with its parts working.
 import * as THREE from 'three';
 import type { Game } from '../../game/game';
-import type { ShipHub } from '../../space/base/hub';
+import type { Engine, Screen } from '../../app/engine';
+import { type Post, resetGrade } from '../../gfx/post';
+import { Fx } from '../../game/fx';
+import { FitBay } from '../labBay';
 import { matMaterial } from '../../gfx/mat';
 import { gbuf, F_EMIT } from '../../gfx/gbuf';
 import { toon } from '../kit/model3d';
@@ -43,8 +46,8 @@ const STATS: { k: keyof Stats; name: string; max: number; col: 'amber' | 'teal' 
   { k: 'power', name: 'PWR', max: 8, col: 'amber' }, { k: 'reach', name: 'RCH', max: 14, col: 'teal' }, { k: 'speed', name: 'SPD', max: 5, col: 'green', off: 2 },
   { k: 'draw', name: 'KW', max: 10, col: 'red' }, { k: 'mass', name: 'KG', max: 8, col: 'white' },
 ];
-// the room's workbench (src/ship/hub/rooms.ts: LIMBOPHOBIA's 'workbench' at x -1.78, z -12.6, turned to face -x; its
-// top at 0.9 m, 2 m along z, 1 m deep)
+// the rig's own frame (where it was drawn: LIMBOPHOBIA's 'workbench' at x -1.78, z -12.6, turned to face -x; its top
+// at 0.9 m, 2 m along z, 1 m deep). The Workshop below maps that frame onto the fitting bay's workbench.
 const TOP = 0.9, BX = -1.84, JZ = -12.42, TRAY: V3 = [-1.9, TOP, -13.06];
 /** the weld arm's yaw that points its reach (local -z) from its base at the jig */
 const WY = Math.atan2(-(BX - -1.52), -(JZ - -11.86));
@@ -67,7 +70,7 @@ interface Rig {
   arm: { yaw: THREE.Group; sh: THREE.Group; el: THREE.Group; tip: THREE.Object3D; flame: THREE.Mesh }; light: THREE.PointLight;
   clamp: number; hookY: number; reveal: number; heat: number;
 }
-/** the fabrication rig, in ship space, standing on the workshop's bench */
+/** the fabrication rig, in its own frame, standing on the workshop's bench */
 function buildRig(): Rig {
   const root = new THREE.Group(); root.name = 'fab-rig';
   // ---- the jig
@@ -150,12 +153,103 @@ function mForgeKey(): THREE.Group {
   return g;
 }
 
+// ================================================================== the room (the fitting bay as a screen)
+/** the bay's workbench (src/ui/labBay.ts props(): x X0 + 0.6, z -1.6, turned to face +x) and the rig frame's */
+const BAY_BENCH = { x: -6.2, z: -1.6 }, RIG_BENCH = { x: -1.78, z: -12.6 };
+/** the bay's ceiling is at 4.8 m: a camera preset from the rig frame that would sit above it comes in closer along
+ *  its line of sight, its field of view widened to keep the framing */
+const CEIL = 4.25;
+interface Cam { pos: THREE.Vector3; look: THREE.Vector3; fov: number }
+class Workshop implements Screen {
+  readonly scene = new THREE.Scene(); readonly fxs = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(30, 1, 0.05, 120);
+  /** the rig's frame inside the bay: a half turn and a shift put the old bench onto the bay's */
+  readonly frame = new THREE.Group();
+  readonly bay: FitBay; private fx: Fx;
+  private cam: Cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 30 };
+  private from: Cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 30 }; private to: Cam = { pos: new THREE.Vector3(), look: new THREE.Vector3(), fov: 30 };
+  private camT = 1; private camDur = 1; private camDone: (() => void) | null = null;
+  private upd = new Set<(dt: number, t: number) => void>(); private disp: (() => void)[] = [];
+  private closed = false;
+  constructor(readonly engine: Engine) {
+    this.scene.background = new THREE.Color(0x07080a);
+    this.fx = new Fx(this.fxs, this.scene);
+    this.bay = new FitBay(this.fx);
+    this.bay.root.visible = true;
+    this.scene.add(this.bay.root);
+    // the bench top cleared for the rig: the vice, the meter and the circuit board put away
+    for (const o of this.bay.root.children) { const p = o.position; if (p.y > 0.85 && p.y < 1.6 && p.x < BAY_BENCH.x + 0.9 && p.z > -2.7 && p.z < -0.5) o.visible = false; }
+    this.frame.rotation.y = PI;
+    this.frame.position.set(BAY_BENCH.x + RIG_BENCH.x, 0, BAY_BENCH.z + RIG_BENCH.z);
+    this.scene.add(this.frame);
+    this.frame.updateMatrixWorld(true);
+    // fill and a warm work lamp over the bench (the bay's own spots light its middle)
+    this.scene.add(new THREE.HemisphereLight(0xa8b4c4, 0x2a2420, 0.75));
+    const lamp = new THREE.SpotLight(0xffe2b8, 38, 7, 0.62, 0.5, 1.3);
+    lamp.position.set(BAY_BENCH.x + 1.6, 3.9, BAY_BENCH.z + 0.3); lamp.target.position.set(BAY_BENCH.x + 0.3, 0.9, BAY_BENCH.z);
+    this.scene.add(lamp, lamp.target);
+  }
+  /** a camera preset from the rig frame, in the bay */
+  private place(c: { pos: THREE.Vector3; look: THREE.Vector3; fov?: number }): Cam {
+    const pos = this.frame.localToWorld(c.pos.clone()), look = this.frame.localToWorld(c.look.clone());
+    let fov = c.fov ?? this.cam.fov;
+    if (pos.y > CEIL) {
+      const k = (CEIL - look.y) / Math.max(0.01, pos.y - look.y);
+      pos.sub(look).multiplyScalar(k).add(look);
+      fov = (2 * Math.atan(Math.tan((fov * Math.PI) / 360) / k) * 180) / Math.PI;
+    }
+    return { pos, look, fov };
+  }
+  /** a camera move to a preset (resolves when it arrives) */
+  shot(c: { pos: THREE.Vector3; look: THREE.Vector3; fov?: number }, dur = 1): Promise<void> {
+    const to = this.place(c);
+    this.camDone?.();
+    this.from = { pos: this.cam.pos.clone(), look: this.cam.look.clone(), fov: this.cam.fov }; this.to = to;
+    if (dur <= 0) { this.camT = 1; this.cam = { pos: to.pos.clone(), look: to.look.clone(), fov: to.fov }; this.applyCam(); return Promise.resolve(); }
+    this.camT = 0; this.camDur = dur;
+    return new Promise((res) => { this.camDone = res; });
+  }
+  /** finish a running camera move now */
+  snap() { if (this.camT < 1) { this.camT = 1; this.cam = { pos: this.to.pos.clone(), look: this.to.look.clone(), fov: this.to.fov }; const d = this.camDone; this.camDone = null; d?.(); } this.applyCam(); }
+  onUpdate(fn: (dt: number, t: number) => void) { this.upd.add(fn); return () => { this.upd.delete(fn); }; }
+  onDispose(fn: () => void) { this.disp.push(fn); }
+  private applyCam() {
+    const c = this.camera; c.position.copy(this.cam.pos); c.lookAt(this.cam.look);
+    if (Math.abs(c.fov - this.cam.fov) > 1e-3) { c.fov = this.cam.fov; c.updateProjectionMatrix(); }
+  }
+  update(dt: number, t: number) {
+    if (this.camT < 1) {
+      this.camT = Math.min(1, this.camT + dt / this.camDur);
+      const k = ease.inOutCubic(this.camT);
+      this.cam.pos.lerpVectors(this.from.pos, this.to.pos, k); this.cam.look.lerpVectors(this.from.look, this.to.look, k);
+      this.cam.fov = this.from.fov + (this.to.fov - this.from.fov) * k;
+      if (this.camT >= 1) { const d = this.camDone; this.camDone = null; d?.(); }
+    }
+    this.applyCam();
+    this.bay.update(dt);
+    this.fx.update(dt, this.engine.h, this.camera.fov);
+    for (const f of this.upd) try { f(dt, t); } catch (e) { console.error('workshop onUpdate', e); }
+  }
+  render(post: Post, t: number) {
+    resetGrade(post.grade);
+    post.grade.bloom = 0.4; post.grade.sat = 1.05; post.grade.vig = 0.32;
+    post.render(this.scene, this.camera, this.fxs, t);
+  }
+  resize(w: number, h: number) { this.camera.aspect = w / Math.max(1, h); this.camera.updateProjectionMatrix(); }
+  dispose() {
+    if (this.closed) return; this.closed = true;
+    for (const f of this.disp) try { f(); } catch (e) { console.error(e); }
+    this.upd.clear(); this.camDone?.(); this.camDone = null;
+    this.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) m.geometry?.dispose(); });
+  }
+}
+
 // ================================================================== the workshop (controller + the 2D layer)
 export class Bench {
   readonly el: HTMLDivElement; isOpen = false;
   private parts: Record<PartSlot, string> = { head: 'lens', core: 'cell', grip: 'pistol', mod: 'none' };
-  private hub: ShipHub | null = null; private rig: Rig | null = null; private offUpd: (() => void) | null = null;
-  private busy = false; private slot: PartSlot = 'head'; private t = 0; private crewScan = -9; private crew: THREE.Object3D[] = []; private tmp = new THREE.Vector3();
+  private hub: Workshop | null = null; private rig: Rig | null = null; private offUpd: (() => void) | null = null;
+  private busy = false; private slot: PartSlot = 'head'; private t = 0;
   private bin: Panel; private spec: Panel; private keys = new Map<PartSlot, PKey>(); private grid: Slot[] = [];
   private meters = new Map<keyof Stats, Meter>(); private bill: HTMLDivElement; private plate: HTMLDivElement;
   private brief: Panel; private state: Status; private binSec: HTMLDivElement; private binDesc: HTMLDivElement; private selSec: HTMLDivElement; private selName: HTMLDivElement; private selDesc: HTMLDivElement; private selRows: HTMLDivElement;
@@ -172,7 +266,7 @@ export class Bench {
     const el = this.el = document.createElement('div'); el.className = 'h7-ws';
     // ---- the brief: where you are and what to do here
     this.brief = panel({ title: 'SHIP WORKSHOP', tone: 'olive', serial: 'DECK 1 AFT', lamps: ['green'], hazard: false, glands: 1, vents: false, cls: 'h7-ws-brief' });
-    this.brief.text('The fabrication bench in the MERIDIAN\'s workshop. Fit one part per bin onto the jig, then FORGE: the tool joins your arsenal.', { dim: true });
+    this.brief.text('The fabrication bench in the fitting bay. Fit one part per bin onto the jig, then FORGE: the tool joins your arsenal.', { dim: true });
     this.state = this.brief.status('Pick a part from the bins on the left.', 'info');
     // ---- PARTS: category keys, the bin's parts in item slots, the selected part spelled out
     this.bin = panel({ title: 'PART BINS', tone: 'gun', serial: 'FAB-06', lamps: ['green', 'amber'], stencil: 'WORKSHOP', glands: 2, cls: 'h7-ws-bin' });
@@ -225,7 +319,7 @@ export class Bench {
     const st = this.g.storage;
     return Object.entries(costOf(this.parts)).map(([it, n]) => [it, n - (st?.count?.(it) ?? 0)] as [string, number]).filter(([, n]) => n > 0);
   }
-  // ---------------------------------------------------------------- open: an iris, the ship's workshop behind it
+  // ---------------------------------------------------------------- open: an iris, the workshop behind it
   open(on: boolean) {
     if (on === this.isOpen) return;
     const r = this.w.el.getBoundingClientRect(), at = { x: r.left + r.width / 2, y: r.top + r.height / 3 };
@@ -245,24 +339,17 @@ export class Bench {
       void transition('iris', () => { this.isOpen = false; this.el.classList.remove('on'); document.body.classList.remove('h7-ws-open'); this.leave(); uiSfx('close', 0.5); }, { ...at, ms: 300 });
     }
   }
-  /** the ship hub on its workshop, the rig on the bench, the camera on the bench */
+  /** the workshop over the paused game, the rig on the bench, the camera on the bench */
   private async enter() {
-    const engine = (this.g.engine ?? (window as unknown as { __engine?: unknown }).__engine) as import('../../app/engine').Engine | undefined;
+    const engine = (this.g.engine ?? (window as unknown as { __engine?: unknown }).__engine) as Engine | undefined;
     if (!engine) throw new Error('no engine');
-    const { ShipHub } = await import('../../space/base/hub');
     const was = this.g.paused; this.g.paused = true;
-    const hub = this.hub = new ShipHub(engine, { inside: true, fromPlanet: true });
+    const hub = this.hub = new Workshop(engine);
     hub.onDispose(() => { this.g.paused = was; });
+    hub.resize(engine.w, engine.h);
     engine.push(hub); engine.start();
-    hub.showChrome(false); hub.lockInput(true);
-    void hub.focus('workshop', { instant: true });
     void hub.shot(CAM.home(), 0); hub.snap();
-    // the bench cleared for the rig: the vice and the hand tools put away
-    const room = hub.room('workshop').root;
-    room.traverse((o) => { if (/^ph:(bench_vice_01|adjustable_wrench|pliers|screwdriver)$/.test(o.name)) o.visible = false; });
-    // and whatever small things the room's clutter pass left on the bench top
-    for (const o of room.children) { const p = o.position; if (p.y > 0.85 && p.y < 1.6 && p.x > -2.4 && p.x < -1.2 && p.z > -13.7 && p.z < -11.5) o.visible = false; }
-    const rig = this.rig = buildRig(); room.add(rig.root);
+    const rig = this.rig = buildRig(); hub.frame.add(rig.root);
     this.mount();
     this.offUpd = hub.onUpdate((dt) => this.frame(dt));
     // two frames so the room is drawn before the iris opens
@@ -282,14 +369,7 @@ export class Bench {
     rig.table.rotation.y = rig.hold.rotation.y;
     (rig.hold.userData.update as ((dt: number) => void) | undefined)?.(dt);
     (rig.grip.userData.update as ((dt: number) => void) | undefined)?.(dt);
-    // the crew keep working round the ship, but nobody stands in front of the bench while it is in use
-    const now = performance.now() / 1000;
-    if (now - this.crewScan > (this.crew.length ? 1 : 0.2)) { this.crewScan = now; this.crew = []; this.hub?.scene.traverse((o) => { if (o.children.some((k) => k.userData.crewId)) this.crew.push(o); }); }
-    for (const c of this.crew) {
-      const p = c.getWorldPosition(this.tmp), near = p.x > -3.4 && p.x < -1.2 && p.z > -14 && p.z < -10.9;
-      if (near) { if (c.visible) { c.visible = false; c.userData.wsHid = true; } } else if (c.userData.wsHid) { c.visible = true; c.userData.wsHid = false; }
-    }
-    // the hoist: the claw hangs at hookY (ship space), the rope runs from the trolley down to it
+    // the hoist: the claw hangs at hookY (the rig's frame), the rope runs from the trolley down to it
     const ty = rig.trolley.position.y, y = rig.hookY + Math.sin(this.t * 1.3) * 0.004;
     rig.claw.position.y = y - ty; rig.rope.scale.y = Math.max(0.01, ty - y); rig.rope.position.y = (y - ty) / 2;
     // the weld light flickers with the heat; the arm idles
@@ -306,6 +386,8 @@ export class Bench {
     rig.hold.add(fv); rig.hold.userData.update = m.userData.update;
   }
   private screenOf(v: THREE.Vector3) { const c = this.hub!.camera, p = v.clone().project(c); return { x: (p.x * 0.5 + 0.5) * innerWidth, y: (-p.y * 0.5 + 0.5) * innerHeight }; }
+  /** a point in the rig's frame, on screen */
+  private screenAt(v: THREE.Vector3) { return this.screenOf(this.hub!.frame.localToWorld(v.clone())); }
   private jigTop() { return new THREE.Vector3(BX, TOP + 0.3, JZ); }
   private async trolleyTo(z: number, ms = 700) { const rig = this.rig!, z0 = rig.trolley.position.z; uiSfx('winch', 0.4, 1.1); await tween(ms, (k) => { rig.trolley.position.z = z0 + (z - z0) * k; }, ease.inOutCubic); }
   private async hookTo(y: number, ms = 450) { const rig = this.rig!, y0 = rig.hookY; await tween(ms, (k) => { rig.hookY = y0 + (y - y0) * k; }, ease.inOutCubic); }
@@ -324,7 +406,7 @@ export class Bench {
       fv.scale.setScalar(0.2 / Math.max(0.001, (fv.userData.fitW as number) || 1));
       const inTray = new THREE.Group(); inTray.add(fv); inTray.position.set(0, 0.04, 0); rig.tray.add(inTray);
       await tween(320, (k) => { inTray.position.y = 0.04 + (1 - k) * 0.35; }, ease.outBounce);
-      const tp = this.screenOf(new THREE.Vector3(...TRAY)); placeDust(tp.x, tp.y, 0.3, { layer: 'ui', ground: 'metal' });
+      const tp = this.screenAt(new THREE.Vector3(...TRAY)); placeDust(tp.x, tp.y, 0.3, { layer: 'ui', ground: 'metal' });
       // the gantry runs over the tray, the claw drops, grips, lifts
       await Promise.all([this.hookTo(1.5), this.clawOpen(true)]);
       await this.trolleyTo(TRAY[2], 650);
@@ -341,7 +423,7 @@ export class Bench {
       this.parts[slot] = id; this.mount();
       await this.clawOpen(true);
       rig.clamp = 1;
-      const sp = this.screenOf(this.jigTop());
+      const sp = this.screenAt(this.jigTop());
       burst(sp.x, sp.y, { n: 26, ramp: P.glowAmber, speed: 300, life: 0.55 }); burst(sp.x, sp.y, { n: 10, ramp: P.sky, speed: 200, life: 0.4 });
       placeDust(sp.x, sp.y + 24, 0.35, { layer: 'ui', ground: 'metal' });
       uiSfx('clunk', 0.7); uiSfx('metal', 0.5, 0.9);
@@ -378,7 +460,7 @@ export class Bench {
       a.flame.visible = false;
       // cool: the glow fades, steam puffs off, a hiss
       uiSfx('swishOut', 0.6, 0.7);
-      const jp = this.screenOf(this.jigTop());
+      const jp = this.screenAt(this.jigTop());
       for (let i = 0; i < 3; i++) setTimeout(() => placeDust(jp.x + (i - 1) * 30, jp.y, 0.3, { layer: 'ui', ground: 'snow', sound: false }), i * 180);
       await Promise.all([tween(900, (k) => { rig.heat = 1 - k; }), tween(650, (k) => { a.yaw.rotation.y = WY + (2.5 - WY) * k; a.sh.rotation.x = -0.75 + 0.45 * k; a.el.rotation.x = -1.4 + 0.5 * k; }, ease.inOutCubic)]);
       // reveal: the jaws open, the finished tool rises and spins with its parts working
@@ -388,7 +470,7 @@ export class Bench {
       if (st && !this.g.__freeParts) for (const [it, n] of Object.entries(cost)) st.take(it, n);
       const head = partOf('head', this.parts.head), n = customTools(this.g).length + 1, name = `${head.name.split(' ').pop()} MK-${n}`;
       addCustomTool(this.g, { id: 'custom_' + Date.now().toString(36), name, parts: { ...this.parts }, base: head.base ?? 'scanner', stats: statsOf(this.parts) });
-      const np = this.screenOf(new THREE.Vector3(BX, TOP + 0.75, JZ));
+      const np = this.screenAt(new THREE.Vector3(BX, TOP + 0.75, JZ));
       floatUp(np.x, np.y, name, { size: 32, color: '#ffe39a' });
       burst(np.x, np.y + 40, { n: 30, ramp: P.glowTeal, speed: 320, life: 0.7 });
       uiSfx('confirm', 0.8); uiSfx('slam', 0.4);
@@ -417,7 +499,7 @@ export class Bench {
     if (kind === 'reveal') { rig.clamp = 0; rig.reveal = 1; cam = CAM.reveal(); }
     void hub.shot(cam, 0); hub.snap(); this.syncUI();
     if (kind === 'weld') requestAnimationFrame(() => { const p = this.screenOf(a.tip.getWorldPosition(new THREE.Vector3())); for (let i = 0; i < 3; i++) burst(p.x, p.y, { n: 14, ramp: i % 2 ? P.glowAmber : P.sky, speed: 240, life: 4, gravity: 120 }); });
-    if (kind === 'reveal') requestAnimationFrame(() => { const np = this.screenOf(new THREE.Vector3(BX, TOP + 0.75, JZ)); floatUp(np.x, np.y, `${partOf('head', this.parts.head).name.split(' ').pop()} MK-1`, { size: 32, color: '#ffe39a' }); });
+    if (kind === 'reveal') requestAnimationFrame(() => { const np = this.screenAt(new THREE.Vector3(BX, TOP + 0.75, JZ)); floatUp(np.x, np.y, `${partOf('head', this.parts.head).name.split(' ').pop()} MK-1`, { size: 32, color: '#ffe39a' }); });
   }
   // ---------------------------------------------------------------- the 2D layer
   private pickSlot(s: PartSlot, quiet = false) {

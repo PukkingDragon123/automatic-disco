@@ -8,7 +8,9 @@
 // fitted worker as a new design. No full 3D room, no text slop.
 import * as THREE from 'three';
 import { shipCSS, div, S, clean } from '../kit3d/ui';
-import { partIcon } from '../kit3d/icons3d';
+import { copy as copyIcon } from '../kit3d/icons3d';
+import { renderIcon } from '../../tools/models/icon';
+import { mCrate } from '../kit/models';
 import { panel, pkey, slot, meter, section, para, kv, status, bindTip, showTip, hideTip, frame, keyHint, type Panel as KPanel, type PKey, type Slot as KSlot, type Status } from '../kit/panel';
 import { setMxRes, mxRes } from '../kit/machine';
 import { hudIconBitmap } from '../hud7/icons3d';
@@ -666,4 +668,39 @@ export async function openLabFit(game: any, o: LabFitOpts = {}): Promise<LabFit 
   const f = new LabFit(game, o);
   await f.ready();
   return f;
+}
+
+const parts = new Map<string, Promise<HTMLCanvasElement>>();
+/** a cyborg part's icon, rendered from its own lowpix model in the kit look (cached; a fresh copy each call) */
+export function partIcon(id: string, size = 40): Promise<HTMLCanvasElement> {
+  const k = id + '|' + size;
+  let p = parts.get(k);
+  if (!p) {
+    p = loadPart(id).then((m) => { const g = m ? toonify(m.clone(true)) : mCrate(); return renderIcon(g, size, { yaw: 0.7, pitch: 0.4 }); }).catch(() => renderIcon(mCrate(), size));
+    parts.set(k, p);
+  }
+  return p.then(copyIcon);
+}
+
+interface DockCtx { x: number; y: number; close(after?: () => void): Promise<void> }
+interface DockLike { register(id: string, open: (ctx: DockCtx) => void | Promise<void>, o?: { transition?: string }): void }
+/** V9: the dock's LAB slot opens this bench (the SHIP slot went with the ship, to MERIDIAN). Registers as soon as
+ *  the HUD has made the dock; locked until research grants dock:lab. */
+export function installLabSlot(game: any) {
+  const G = game as { dock?: DockLike; update$: ((dt: number) => void)[]; unlocks?: { has(f: string): boolean } };
+  let hooked: DockLike | null = null;
+  const hook = () => {
+    const d = G.dock ?? (window as unknown as { __dock?: DockLike }).__dock ?? null;
+    if (!d || d === hooked) return;
+    hooked = d;
+    d.register('lab', async (ctx) => {
+      if (!(G.unlocks?.has('dock:lab') ?? true)) { uiSfx('error', 0.5); return; }
+      await openLabFit(game, { close: (after) => ctx.close(after) });
+    }, { transition: 'dissolve' });
+  };
+  G.update$.push(hook);
+  // the HUD makes the dock a moment after the game: look for it every frame until it is there
+  let tries = 0;
+  onFrame(() => { hook(); return !hooked && ++tries < 600; });
+  hook();
 }

@@ -1,12 +1,12 @@
-// NEW EXPEDITION (MENU v8): the mission plan, in one kit panel beside the nav.
+// NEW COLONY (MENU v8, V9): the survey plan, in one kit panel beside the nav.
 //   SEED        the star system (the same seed always charts the same five worlds), typed or rolled
-//   DIFFICULTY  four presets with their rules spelled out (random events, Earth's directives, the rival blocs):
+//   DIFFICULTY  four presets with their rules spelled out (random events, the wildlife, the rival blocs):
 //               stored on the run as flags.difficulty (x100), read by src/research/index.ts and src/game/factions
-//   CREW        the eight aboard the MERIDIAN, portraits rendered from their own rigs; the two who go down marked
-//   WORLD       the system's five worlds (systemWorlds, the bridge monitor's own list) as rendered globes; the picked
-//               one turns in a live preview (planetHD) and goes under the ship in the backdrop; its survey facts
+//   SURFACE     who waits down there: Teo Barrera, the PATHFINDER's survey lead (his portrait from his own rig)
+//   WORLD       the system's five worlds (worlds.ts systemWorlds) as rendered globes; the picked one turns in a live
+//               preview (planetHD) and goes behind the menu in the backdrop; its survey facts
 //   SITE        its regions, safest first; the picked one lights up on the preview and turns to face you
-//   START       BOARD THE MERIDIAN (the story aboard, then the bridge monitor) or DROP NOW (the pod falls on the site)
+//   LAUNCH      the site pick on that world (ui/planetScreen: the region dived into, the drop point), then the descent
 import type { PanelCtx, TitlePanel, PadBtn } from './title';
 import { DIFF_NAME } from './title';
 import { panel, section, para, kv, status, keyHint, slot, bindTip, type PKey } from '../kit/panel';
@@ -14,17 +14,16 @@ import { mkey } from './mkit';
 import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { pop } from '../kit/juice';
-import { systemWorlds, type World } from '../../space/base/monitor';
-import { ROSTER, CREW_IDS, TEAMMATES, type CrewId } from '../../space/crew/roster';
-import { crewState } from '../../space/crew/state';
+import { systemWorlds, type World } from './worlds';
+import { GUIDE_ID, GUIDE_DEF, registerGuide } from '../../social/guide';
 import { BIOMES } from '../../world/region';
 import { PlanetView, portraitHD, planetGlobe } from './pview';
 
 export const DIFFS = [
-  { k: 70, name: 'SURVEY', line: 'A gentle first landing: room to learn the planet and to make mistakes.', ev: 'every 7 to 13 min', quota: 'asks x0.7, deadlines +20%', rival: '75% output and raid size' },
-  { k: 100, name: 'STANDARD', line: 'The programme as planned. Earth expects results; the rival blocs want the same ground.', ev: 'every 5 to 9 min', quota: 'as planned', rival: 'full strength' },
-  { k: 125, name: 'FRONTIER', line: 'Thin margins. Trouble comes sooner, Earth asks for more, the blocs push harder.', ev: 'every 4 to 7 min', quota: 'asks x1.25, deadlines -11%', rival: '125% output and raid size' },
-  { k: 150, name: 'LAST LIGHT', line: 'For veterans: every system strained, the blocs on a war footing from the first sol.', ev: 'every 3 to 6 min', quota: 'asks x1.5, deadlines -18%', rival: '150% output and raid size' },
+  { k: 70, name: 'SURVEY', line: 'A gentle first landing: room to learn the planet and to make mistakes.', ev: 'every 7 to 13 min', wild: 'shy, slow to anger', rival: '75% output and raid size' },
+  { k: 100, name: 'STANDARD', line: 'The programme as planned. The wildlife is wary; the rival blocs want the same ground.', ev: 'every 5 to 9 min', wild: 'as it is', rival: 'full strength' },
+  { k: 125, name: 'FRONTIER', line: 'Thin margins. Trouble comes sooner, the beasts are bolder, the blocs push harder.', ev: 'every 4 to 7 min', wild: 'bolder, hunts sooner', rival: '125% output and raid size' },
+  { k: 150, name: 'LAST LIGHT', line: 'For veterans: every system strained, the blocs on a war footing from the first sol.', ev: 'every 3 to 6 min', wild: 'hungry and territorial', rival: '150% output and raid size' },
 ];
 const div = (cls: string, parent?: HTMLElement | null, text?: string) => { const e = document.createElement('div'); e.className = cls; if (text !== undefined) e.textContent = text; parent?.append(e); return e; };
 const CSS = `
@@ -32,14 +31,11 @@ const CSS = `
 .ng-seed { display: flex; gap: 10px; align-items: center; }
 .ng-seed .tt-input { width: 230px; }
 .ng-diffs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
-.ng-crew { display: flex; gap: 4px; flex-wrap: wrap; margin: 2px 0 4px; }
-.ng-cc { position: relative; padding: 3px; cursor: default; transition: transform .15s cubic-bezier(.3,1.6,.5,1); }
-.ng-cc:hover { transform: translateY(-3px); }
-.ng-cc .ph { width: 44px; height: 44px; background: radial-gradient(circle at 40% 35%, #2a3440, #0c1014); box-shadow: inset 0 0 0 2px #07080b; display: grid; place-items: center; overflow: hidden; }
-.ng-cc .ph canvas { display: block; }
-.ng-cc .n.k7-t16 { color: #f2e6c4; white-space: normal; line-height: calc(var(--f16, 16px) * 1.05); }
-.ng-cc .r.k7-t16 { color: #9aa294; white-space: normal; line-height: calc(var(--f16, 16px) * 1.05); }
-.ng-cc.down .ph { box-shadow: inset 0 0 0 2px #07080b, 0 0 0 2px #4ab8c8, 0 0 8px rgba(80,200,220,.5); }
+.ng-teo { display: grid; grid-template-columns: 92px 1fr; gap: 10px; align-items: start; margin: 2px 0 4px; }
+.ng-teo .ph { width: 88px; height: 88px; background: radial-gradient(circle at 40% 35%, #2a3440, #0c1014); box-shadow: inset 0 0 0 2px #07080b, 0 0 0 2px #4ab8c8, 0 0 8px rgba(80,200,220,.4); display: grid; place-items: center; overflow: hidden; }
+.ng-teo .ph canvas { display: block; }
+.ng-teo .n.k7-t16 { color: #f2e6c4; }
+.ng-teo .r.k7-t16 { color: #9aa294; white-space: normal; line-height: calc(var(--f16, 16px) * 1.1); }
 .ng-world { display: grid; grid-template-columns: 210px 1fr; gap: 12px; align-items: start; }
 .ng-prev { position: relative; width: 210px; height: 210px; }
 .ng-prev .tt-well { position: absolute; inset: 0; }
@@ -56,7 +52,6 @@ const CSS = `
 .ng-pips { display: flex; gap: 2px; justify-content: flex-end; }
 .ng-pips i { width: 9px; height: 10px; background: #2a1a10; box-shadow: inset 0 0 0 1px #07080b; }
 .ng-pips i.on { background: linear-gradient(180deg, #ffc080, #e05a28); box-shadow: inset 0 0 0 1px #07080b, 0 0 6px rgba(255,120,40,.5); }
-.ng-mode { display: flex; gap: 6px; }
 .ng-launch { margin-left: auto; }
 `;
 let styled = false;
@@ -68,9 +63,8 @@ const DIFF_WORD = ['', 'GENTLE', 'MILD', 'HARSH', 'SEVERE', 'HOSTILE'];
 
 export function newGamePanel(ctx: PanelCtx): TitlePanel {
   if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); }
-  const P = tpanel({ title: 'NEW EXPEDITION', tone: 'gun', serial: 'MISSION PLAN' });
-  const intro = !!crewState().intro;
-  const S = { seed: Math.floor(Math.random() * 36 ** 6), diff: 100, wi: 0, site: null as number | null, mode: (intro ? 'drop' : 'board') as 'board' | 'drop' };
+  const P = tpanel({ title: 'NEW COLONY', tone: 'gun', serial: 'SURVEY PLAN' });
+  const S = { seed: Math.floor(Math.random() * 36 ** 6), diff: 100, wi: 0, site: null as number | null };
   let worlds: World[] = [];
   const cols = div('tt-cols ng-cols', P.body);
   const left = div('tt-col tt-scroll', cols), right = div('tt-col tt-scroll', cols);
@@ -90,30 +84,26 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
   // ---------------------------------------------------------------- difficulty
   left.append(section('DIFFICULTY'));
   const dRow = div('ng-diffs', left);
-  const dKeys: PKey[] = DIFFS.map((d) => { const k = mkey(d.name, () => { S.diff = d.k; uiSfx('toggle', 0.6); paintDiff(); paintStatus(); }, { tone: d.k >= 150 ? 'red' : d.k >= 125 ? 'yellow' : 'cream', lamp: 'green', w: 128, h: 32 }); bindTip(k, () => ({ title: d.name, desc: d.line, rows: [['Random events', d.ev], ["Earth's directives", d.quota], ['Rival programmes', d.rival]], status: ['Harder regions add their own danger on top.', 'info'] })); dRow.append(k); return k; });
-  const dEv = kv('Random events', ''), dQ = kv("Earth's directives", ''), dR = kv('Rival programmes', '');
+  const dKeys: PKey[] = DIFFS.map((d) => { const k = mkey(d.name, () => { S.diff = d.k; uiSfx('toggle', 0.6); paintDiff(); paintStatus(); }, { tone: d.k >= 150 ? 'red' : d.k >= 125 ? 'yellow' : 'cream', lamp: 'green', w: 128, h: 32 }); bindTip(k, () => ({ title: d.name, desc: d.line, rows: [['Random events', d.ev], ['Wildlife', d.wild], ['Rival programmes', d.rival]], status: ['Harder regions add their own danger on top.', 'info'] })); dRow.append(k); return k; });
+  const dEv = kv('Random events', ''), dQ = kv('Wildlife', ''), dR = kv('Rival programmes', '');
   left.append(dEv.el, dQ.el, dR.el);
   const paintDiff = () => {
     const d = DIFFS.find((x) => x.k === S.diff)!;
     dKeys.forEach((k, i) => k.setOn(DIFFS[i].k === S.diff));
-    dEv.set(d.ev); dQ.set(d.quota); dR.set(d.rival);
+    dEv.set(d.ev); dQ.set(d.wild); dR.set(d.rival);
   };
   paintDiff();
 
-  // ---------------------------------------------------------------- crew
-  left.append(section('CREW MANIFEST', `${CREW_IDS.length} ABOARD`));
-  const grid = div('ng-crew', left);
-  CREW_IDS.forEach((id: CrewId, i) => {
-    const c = ROSTER[id];
-    const card = div('ng-cc' + (TEAMMATES.includes(id) ? ' down' : ''), grid); card.dataset.nav = '1'; card.tabIndex = -1;
-    const ph = div('ph', card);
-    bindTip(card, () => ({ title: c.name, sub: `${c.role} · ${c.dept}`, desc: c.personality, rows: [['Rank', c.rank], ['Age', c.age], ['From', c.origin]], status: TEAMMATES.includes(id) ? ['Goes down with the pod: the surface team.', 'info'] : ['Stays aboard the MERIDIAN in orbit.', 'ok'] }));
-    card.addEventListener('pointerenter', () => uiSfx('hover', 0.3));
-    const t = setTimeout(() => { const f = portraitHD(ctx.flow.engine.renderer, id, 44); if (f) ph.append(f); }, 120 + i * 110);
-    cleanup.push(() => clearTimeout(t));
-  });
-  const team = TEAMMATES.map((id) => `${ROSTER[id].name.replace(/^(Dr\.|Capt\.|Lt\.|Sgt\.) /, '')} (${ROSTER[id].job.toLowerCase()})`).join(' and ');
-  void team;
+  // ---------------------------------------------------------------- who waits on the surface
+  left.append(section('ON THE SURFACE', 'ONE SURVIVOR'));
+  const teo = div('ng-teo', left); teo.dataset.nav = '1'; teo.tabIndex = -1;
+  const ph = div('ph', teo), tx = div('', teo);
+  div('k7-t16 n', tx, GUIDE_DEF.name.toUpperCase());
+  div('k7-t16 r', tx, `${GUIDE_DEF.role}. The PATHFINDER came down hard; he has held out alone since. UNIT 07 drops to him with the pod and nothing else: what the colony needs, it builds from the wreck.`);
+  bindTip(teo, () => ({ title: GUIDE_DEF.name, sub: GUIDE_DEF.role, desc: GUIDE_DEF.personality, rows: [['From', GUIDE_DEF.origin], ['Age', String(GUIDE_DEF.age)]], status: ['He meets the pod where it lands.', 'info'] }));
+  teo.addEventListener('pointerenter', () => uiSfx('hover', 0.3));
+  const pt = setTimeout(() => { registerGuide(); const f = portraitHD(ctx.flow.engine.renderer, GUIDE_ID, 88); if (f) ph.append(f); }, 160);
+  cleanup.push(() => clearTimeout(pt));
 
   // ---------------------------------------------------------------- world
   right.append(section('TARGET WORLD', ''));
@@ -174,26 +164,20 @@ export function newGamePanel(ctx: PanelCtx): TitlePanel {
     paintWorld(); paintStatus();
   };
 
-  // ---------------------------------------------------------------- start
+  // ---------------------------------------------------------------- launch
   const foot = div('tt-foot2', P.body);
-  const mode = div('ng-mode', foot);
-  const mBoard = mkey('BOARD THE MERIDIAN', () => { S.mode = 'board'; uiSfx('toggle', 0.6); paintStatus(); }, { tone: 'cream', lamp: 'green', w: 196, h: 36 });
-  const mDrop = mkey('DROP NOW', () => { S.mode = 'drop'; uiSfx('toggle', 0.6); paintStatus(); }, { tone: 'cream', lamp: 'green', w: 120, h: 36 });
-  mode.append(mBoard, mDrop);
-  bindTip(mBoard, () => ({ title: 'BOARD THE MERIDIAN', desc: 'Start aboard: Dr. Solano wakes Unit 07, you meet the crew, then choose the landing on the bridge monitor. This world is already set as the target.', status: [intro ? 'You have seen the opening; it plays again for a new crew.' : 'Recommended for your first expedition.', 'info'] }));
-  bindTip(mDrop, () => ({ title: 'DROP NOW', desc: 'Skip the ship: the pod falls straight onto the landing site you picked. The ship stays a click away (SHIP AI LINK).', status: ['For players who know the opening.', 'info'] }));
   const st = status('', 'ok'); foot.append(st.el);
-  const go = mkey('LAUNCH EXPEDITION', () => launch(), { tone: 'yellow', lamp: 'red', hazard: true, w: 230, h: 44, sound: 'confirm' });
+  const go = mkey('CHOOSE THE SITE', () => launch(), { tone: 'yellow', lamp: 'red', hazard: true, w: 230, h: 44, sound: 'confirm' });
   go.classList.add('ng-launch'); foot.append(go);
+  bindTip(go, () => ({ title: 'CHOOSE THE SITE', desc: 'Down to the orbital survey of this world: the picked region opens under the clouds, you set the drop point, DEPLOY and the pod falls.', status: ['The descent follows at once.', 'info'] }));
   const paintStatus = () => {
-    mBoard.setOn(S.mode === 'board'); mDrop.setOn(S.mode === 'drop');
     const w = worlds[S.wi], r = w?.planet.regions.find((x) => x.id === S.site);
     if (!w) { st.set('Charting the system...', 'busy'); return; }
-    st.set(S.mode === 'drop' ? `Drop on ${r?.name ?? 'the safest site'}, ${w.planet.name}.` : `Board the MERIDIAN over ${w.planet.name}.`, 'ok');
+    st.set(`Survey ${r?.name ?? 'the safest site'}, ${w.planet.name}.`, 'ok');
   };
   const launch = () => {
     const w = worlds[S.wi]; if (!w) { uiSfx('error', 0.5); return; }
-    ctx.title.launch({ seed: S.seed, difficulty: S.diff, world: w.seed, region: S.site, mode: S.mode });
+    ctx.title.launch({ seed: S.seed, difficulty: S.diff, world: w.seed, region: S.site });
   };
   const hints = div('tt-row', P.body); hints.style.marginTop = '6px';
   hints.append(keyHint('LB / RB', 'world'), keyHint('R', 'roll a seed'), keyHint('ENTER', 'launch'), keyHint('ESC', 'back'));

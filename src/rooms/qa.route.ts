@@ -4,6 +4,7 @@
 //   &mats              the five shell materials finished, each with a door and a window
 //   &shape=L|T         a merged room (two plank rects) at &pct (default 100)
 //   &live[&speed=4]    a shed going up: a unit delivered every 0.4 s, Unit 07 laying at 1.5 s per unit
+//   &game[&pct=60]     the real game (the rooms system installed by game.ts): a plank shed staked beside Unit 07
 //   &yaw &pitch &dist  the camera (degrees, metres); &tests=0 skips the checks
 // window.__rooms: { set, view, tests, quote, ... } for {eval} steps.
 import * as THREE from 'three';
@@ -22,6 +23,7 @@ import { RoomsView } from './render/view';
 export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   void input;
   const tests = P.get('tests') === '0' ? null : runTests();
+  if (P.has('game')) return inGame(engine, input, P, tests);
   const set = new RoomSet();
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fa3b0);
   scene.fog = new THREE.Fog(0x8fa3b0, 40, 90);
@@ -129,6 +131,37 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     /** the first room at a share delivered (and laid), for shot steps */
     setPct: (f: number, laid = f) => { const r = set.list[0]; r.shell.got = {}; r.shell.laid = 0; deliverFrac(r, f); layTo(r, laid); caption.textContent = caption.textContent.replace(/^.*\n.*\n/, `3 x 4 plank shed, ${Math.round(r.shell.deliveredFrac() * 100)}% delivered, ${Math.round(r.shell.builtFrac() * 100)}% laid\nstage: ${STAGE_LABEL[r.shell.stageName()]}\n`); return { stage: r.shell.stageName(), delivered: r.shell.deliveredFrac(), laid: r.shell.builtFrac() }; },
   };
+}
+
+/** the rooms system inside a real game: a shed beside Unit 07 on the region's own ground */
+async function inGame(engine: Engine, input: Input, P: URLSearchParams, tests: unknown) {
+  const { Game } = await import('../game/game');
+  const { roomsOf } = await import('./system');
+  const g = new Game(engine, input, { seed: Number(P.get('seed') ?? 11), biome: (P.get('biome') ?? 'meadow') as import('../world/region').BiomeKey, story: false });
+  engine.setScreen(g);
+  const sys = roomsOf(g);
+  if (!sys) { console.error('rooms: the system was not installed'); return; }
+  const f = P.has('pct') ? Number(P.get('pct')) / 100 : 1;
+  setTimeout(() => {
+    const p = g.player as unknown as { x?: number; z?: number } | null;
+    const px = Math.floor(p?.x ?? 0), pz = Math.floor(p?.z ?? 0);
+    // the first spot near Unit 07 that is flat enough for the footings
+    let r: Room | null = null;
+    for (let k = 0; k < 40 && !r; k++) {
+      const x = px + 3 + (k % 6) * 2 - 6, z = pz - 3 - Math.floor(k / 6) * 2;
+      const o = outline({ x, z, w: 3, d: 4 });
+      const ys = [[x, z], [x + 3, z], [x, z + 4], [x + 3, z + 4]].map(([a, b]) => g.region.heightAt(a, b));
+      if (Math.max(...ys) - Math.min(...ys) > 0.4 || g.region.isWater(x + 1.5, z + 2)) continue;
+      r = sys.place(o, 'plank');
+    }
+    if (!r) { console.error('rooms: no flat ground near Unit 07'); return; }
+    r.addOpening('door', r.outline.rects[0].x + 1.5, r.outline.rects[0].z + 4);
+    deliverFrac(r, f); layTo(r, f);
+    const b = r.outline.rects[0];
+    g.cam.lookAt(b.x + 1.5, b.z + 2, true); g.cam.distGoal = Number(P.get('dist') ?? 13);
+    console.log(`rooms in game: ${r.label()} at ${b.x},${b.z} y ${r.y.toFixed(2)}, ${r.shell.stageName()}, ${r.classify().text}`);
+  }, Number(P.get('after') ?? 2500));
+  (window as unknown as { __rooms: unknown }).__rooms = { sys, tests, game: g };
 }
 
 /** deliver a share of the bill (whole items, in bill order) */

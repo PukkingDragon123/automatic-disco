@@ -43,7 +43,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 export function installTycoon(hub: ShipHub, store?: Store): TycoonHub {
   const qa = new URLSearchParams(location.search).get('ship8');
-  if (qa) { try { localStorage.removeItem('oddworld.ship8'); } catch { /* */ } }
+  if (qa) { try { localStorage.removeItem('meridian.ship8'); } catch { /* */ } }
   const st = store ?? runStore(null);
   const ty = new Tycoon(st, { newGame: hub.isNewGame || qa === 'fresh' || qa === 'pre' });
   if (qa === 'fresh' || qa === 'open') { if (qa === 'fresh') ty.lockdown(); }

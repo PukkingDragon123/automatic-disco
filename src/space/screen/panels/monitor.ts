@@ -158,7 +158,7 @@ export function monitorPanel(ctx: PanelCtx): Panel {
   const st = status('', 'info'); st.el.style.flex = '1'; foot.append(st.el);
   const deploy = pkey('DEPLOY', () => void go(), { tone: 'yellow', lamp: 'amber', hazard: true, sound: 'confirm' }); foot.append(deploy);
   // RETURN: with no live game (a CONTINUE from the title) the settlement waits on the planet: the shuttle takes you back
-  const home0 = !ctx.game && L ? homeR() : null;
+  const home0 = !ctx.game && L && L.canReturn !== false ? homeR() : null;
   if (home0) {
     const back = pkey(`RETURN TO ${clean(home0.name).toUpperCase()}`, () => { uiSfx('confirm', 0.6); (window as unknown as { __hubPanel?: { dispose(): void } }).__hubPanel?.dispose(); (window as unknown as { __ship7?: { dispose(): void } }).__ship7?.dispose(); L!.land(worlds[wi].seed, home0); }, { tone: 'blue', lamp: 'green', sound: 'confirm' });
     back.title = 'Back down to your settlement: it resumes where you saved it.';
@@ -168,7 +168,7 @@ export function monitorPanel(ctx: PanelCtx): Panel {
   const block = (): string | null => (ctx.hub as { ty?: { ty?: { deployBlock?(): string | null } } } | null)?.ty?.ty?.deployBlock?.() ?? null;
   const paintStatus = () => {
     if (block()) st.set(block()!, 'warn');
-    else if (!L) st.set('No mission link: deploying needs the mission flow (it runs from the ship hub).', 'warn');
+    else if (!L) st.set('The drop bay has no clearance from the bridge yet.', 'warn');
     else if (site < 0) st.set('Pick a landing site: click its beacon on the globe or its line above.', 'info');
     else st.set(`Ready: DEPLOY drops a new pod on ${clean(sites[site].name)}.`, 'ok');
     deploy.setDisabled(site < 0 || !L || !!block());

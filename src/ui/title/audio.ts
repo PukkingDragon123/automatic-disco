@@ -1,4 +1,4 @@
-// The title's ambience: a slow ambient pad (music volume) over the ship's hull hum and air handlers (effects volume),
+// The title's ambience: a slow ambient pad (music volume) over a low machine hum and air handlers (effects volume),
 // recorded CC0 loops (public/sfx/menu, credited in CREDITS.md), crossfaded at their seams, faded in after the first
 // gesture and out when the title leaves. Follows the master / music / effects settings live.
 import { settings, onSettings } from '../../settings';

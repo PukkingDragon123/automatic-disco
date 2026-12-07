@@ -18,7 +18,10 @@
     "desktop:build": "vite build && electron-builder --config electron/electron-builder.yml --dir",
     "desktop:win": "vite build && electron-builder --config electron/electron-builder.yml --win zip --x64",
     "desktop:win:installer": "vite build && electron-builder --config electron/electron-builder.yml --win nsis --x64",
-    "desktop:icon": "electron electron/icon/make-icon.cjs"
+    "desktop:icon": "electron electron/icon/make-icon.cjs",
+    "space:dev": "vite --config vite.space.config.ts",
+    "space:build": "vite build --config vite.space.config.ts && electron-builder --config electron/space/electron-builder.yml --dir",
+    "space:win": "vite build --config vite.space.config.ts && electron-builder --config electron/space/electron-builder.yml --win zip --x64"
   },
   "dependencies": {
     "three": "0.186.1"

@@ -1,5 +1,5 @@
 // The planet from orbit, and where on it to fall: one seamless 3D scene, no panels.
-//   ORBIT   the world turning in deep space, its cloud decks drifting (seen on the MERIDIAN's main monitor). Drag turns the planet, the wheel or a pinch zooms. Hovering a region lights its border; a
+//   ORBIT   the world turning in deep space, its cloud decks drifting (the UNAA's orbital survey). Drag turns the planet, the wheel or a pinch zooms. Hovering a region lights its border; a
 //           floating pixel label names it (biome, danger, who holds it). Held and burnt regions show on the globe.
 //   DIVE    click a region: the globe turns it to face you and the camera falls toward it, into the cloud deck...
 //   SURVEY  ...and out under it, above the region itself: the real Region the game will generate, in its landscape.
@@ -8,7 +8,8 @@
 //           crystal seams, open water, rivers, steep ground, dense woods, herds and predator sign, hostile creep
 //           and enemy bases (when the game knows of any), the recommended LZ.
 //   CHOOSE  click the ground to set the drop point: painted rings, the landing ellipse, a beacon, a verdict and the
-//           DEPLOY plate. Deploy hands back to the ship hub for the pod drop.
+//           DEPLOY plate. Deploy hands the region and the drop point to the flow: the descent starts (V9: NEW COLONY's
+//           site pick; o.pick dives into a region chosen beforehand).
 //   Esc, right-click or the ORBIT tag backs out (from orbit: back to the menu). Touch: drag, pinch, tap.
 import * as THREE from 'three';
 import type { Screen } from '../app/engine';
@@ -38,6 +39,10 @@ export interface PlanetOpts {
   onBack: () => void;
   canLand: (r: PRegion) => string | null;
   note?: string;
+  /** a region (id) to dive into as soon as the screen is up (NEW COLONY's chosen site) */
+  pick?: number;
+  /** the back tag's name in orbit (default SYSTEM) */
+  back?: string;
   /** enemy bases / camps in a region (default: the factions' own plan, game/factions/plan.ts, the same sites the
    *  region screen will build them on) */
   intel?: (r: PRegion) => Intel[];
@@ -220,13 +225,17 @@ export class PlanetScreen implements Screen {
     this.scanHud = div('scanhud', this.root); this.scanHud.style.display = 'none';
     this.ret = div('lab rt', this.root); this.ret.style.display = 'none';
     this.hint = div('hint', this.root, '<b>DRAG</b> TO TURN THE WORLD &middot; <b>WHEEL</b> TO ZOOM &middot; <b>CLICK</b> A REGION TO SURVEY IT &middot; <b>ESC</b> BACK');
-    this.back = div('back', this.root, '&#9664; SYSTEM');
+    this.back = div('back', this.root, `&#9664; ${esc(opts.back ?? 'SYSTEM')}`);
     this.back.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.goBack(); });
     this.flash = div('flash', this.root) as HTMLDivElement;
     addEventListener('pointerdown', this.onDown); addEventListener('pointermove', this.onMove); addEventListener('pointerup', this.onUp); addEventListener('pointercancel', this.onUp);
     addEventListener('wheel', this.onWheel, { passive: false }); addEventListener('keydown', this.onKey); addEventListener('contextmenu', this.onCtx);
     sfx('open');
     (window as any).__planet = this;
+    if (opts.pick !== undefined) {
+      const r = planet.regions.find((x) => x.id === opts.pick);
+      if (r) setTimeout(() => { if (!this.closed && this.mode === 'orbit') this.choose(r); }, 900);
+    }
   }
 
   // ================================================================ input
@@ -554,7 +563,7 @@ export class PlanetScreen implements Screen {
         this.freeLocal();
         this.dist = 1.1 * R; this.distGoal = 4.1 * R; this.T = 0;
         this.whiteGoal = 0; this.mode = 'orbit';
-        this.back.innerHTML = '&#9664; SYSTEM';
+        this.back.innerHTML = `&#9664; ${esc(this.opts.back ?? 'SYSTEM')}`;
         this.hd.style.opacity = '1'; this.hint.style.opacity = '1';
         this.hint.innerHTML = '<b>DRAG</b> TO TURN THE WORLD &middot; <b>WHEEL</b> TO ZOOM &middot; <b>CLICK</b> A REGION TO SURVEY IT &middot; <b>ESC</b> BACK';
         this.cam.fov = 38; this.cam.updateProjectionMatrix();

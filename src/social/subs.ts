@@ -153,7 +153,7 @@ export class Subs {
     } else this.faceW.append(hudIcon(id ? 'worker' : 'pod', 72));
     this.nameEl.textContent = p ? p.name.toUpperCase() : id ? id.toUpperCase() : 'UNIT 07';
     this.nameEl.style.color = p?.col ?? '#9fe0ff';
-    this.roleEl.textContent = !id ? 'POD AI · READOUT' : id === 'guide' ? 'UNAA PATHFINDER · SURVEY LEAD' : p ? 'MERIDIAN CREW' : '';
+    this.roleEl.textContent = !id ? 'POD AI · READOUT' : id === 'guide' ? 'UNAA PATHFINDER · SURVEY LEAD' : p ? 'UNAA' : '';
   }
   private paint() {
     const c = this.cur;

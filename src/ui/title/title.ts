@@ -1,13 +1,16 @@
-// THE TITLE (MENU v8). The cinematic backdrop (backdrop.ts: the MERIDIAN over the run's world, full resolution, through
-// the game's post pipeline) behind a 2D kit UI, as V7 asks (a 2D menu with 3D elements, never a 3D room as the menu).
+// THE TITLE (MENU v8, V9). The cinematic backdrop (backdrop.ts: the run's world from high orbit, full resolution, with
+// the UNAA drop pod falling toward it, through the game's post pipeline) behind a 2D kit UI, as V7 asks (a 2D menu
+// with 3D elements, never a 3D room as the menu).
 // Little text, by the user's direction: the ODDWORLD wordmark built from machined parts in 3D (mechLogo.ts: it
-// assembles itself on the first reveal) over the programme line; the NAV: CONTINUE, NEW EXPEDITION, LOAD, SETTINGS,
+// assembles itself on the first reveal) over the programme line; the NAV: CONTINUE, NEW COLONY, LOAD, SETTINGS,
 // CODEX & CREDITS, QUIT (desktop only), each its name and a live PBR 3D icon (icons.ts) that spins up and lights when
 // focused; CONTINUE shows the last save's card (picture and numbers); SUB-PANELS (kit panels) slide in beside the nav:
-// NEW EXPEDITION (newgame.ts), LOAD (load.ts), SETTINGS (settings.ts), CODEX & CREDITS (codex.ts); a kit confirm box.
+// NEW COLONY (newgame.ts), LOAD (load.ts), SETTINGS (settings.ts), CODEX & CREDITS (codex.ts); a kit confirm box.
+// V9: NEW COLONY -> the site pick on the chosen world (ui/planetScreen) -> the descent -> the landing, Teo waiting.
+// A save from before V9 is not loaded: a notice asks for a new colony.
 // Intro: from black the camera pushes in, the wordmark assembles, the nav slides in; any key or click skips it.
 // Mouse, keyboard (arrows / WASD, Enter, Esc, hotkeys) and a controller (d-pad / stick, A, B, X, LB / RB) all work.
-// Leaving: the UI slides away, the camera runs in at the hangar door, black, then the flow takes over.
+// Leaving: the UI slides away, the camera falls after the pod toward the world, black, then the flow takes over.
 import * as THREE from 'three';
 import type { Screen } from '../../app/engine';
 import type { Post } from '../../gfx/post';
@@ -26,11 +29,8 @@ import { ui } from '../kit';
 import { settings, onSettings } from '../../settings';
 import { desktop, quitGame } from '../../desktop';
 import { installServices, renderScale } from './services';
-import { ensureLegacy, latestSlot, hasLive, thumbOf, playedText, agoText, type SlotMeta } from './saves';
+import { ensureLegacy, latestSlot, hasLive, oldLive, thumbOf, playedText, agoText, type SlotMeta } from './saves';
 import { makePlanet } from '../../world/planet';
-import { makeHub } from '../../space/base/flowHub';
-import { shipLander } from '../../space/base/index';
-import { settledLanding } from '../../empire/host';
 import { TITLE_CSS } from './style';
 import { DPR, setUiZoom, uiFont, planetStill } from './pview';
 import { setMxRes } from '../kit/machine';
@@ -44,7 +44,7 @@ export interface TitlePanel { el: HTMLElement; key?(e: KeyboardEvent): boolean; 
 export type PadBtn = 'up' | 'down' | 'left' | 'right' | 'a' | 'b' | 'x' | 'lb' | 'rb';
 export interface PanelCtx { title: TitleScreen; flow: Flow; close(): void }
 export const VERSION = (pkg as { version?: string }).version ?? '0.0.0';
-/** the difficulty presets (x100 multipliers on events, Earth's quotas and the rival programmes) */
+/** the difficulty presets (x100 multipliers on events, the wildlife and the rival programmes) */
 export const DIFF_NAME: Record<number, string> = { 70: 'SURVEY', 100: 'STANDARD', 125: 'FRONTIER', 150: 'LAST LIGHT' };
 
 interface Item { id: NavId; label: string; key: string; desc: () => string; on: () => boolean; el: HTMLElement; view: NavIcon | null; why?: () => string }
@@ -72,6 +72,8 @@ export class TitleScreen implements Screen {
   private prevScale: number;
   private cardP: Panel | null = null;
   private last: SlotMeta | null;
+  /** a pre-V9 live save is in storage (CONTINUE is off; a notice says why, once per title) */
+  private old = false; private oldShown = false;
   private padPrev: Record<string, boolean> = {}; private padRep = 0;
   private confirmEl: HTMLDivElement | null = null;
 
@@ -80,13 +82,14 @@ export class TitleScreen implements Screen {
     installServices(flow);
     ensureLegacy();
     this.last = hasLive() ? latestSlot() : null;
+    this.old = !this.last && oldLive();
     const e = flow.engine;
-    // the title draws a little sharper than the game on dense screens (it is cheap: one ship, one planet)
+    // the title draws a little sharper than the game on dense screens (it is cheap: one pod, one planet)
     this.prevScale = e.scale;
     const dpr = Math.max(1, devicePixelRatio || 1);
     e.scale = Math.max(renderScale(), settings.quality === 'low' ? 1 : Math.min(dpr, settings.quality === 'high' ? 2 : 1.5));
     e.resize();
-    // the world under the ship: the last expedition's, else a fixed one
+    // the world below: the last colony's, else a fixed one
     this.bd = new TitleBackdrop(e.renderer, this.last?.planet ?? 31337);
     this.root = div('tt', ui()) as HTMLDivElement;
     this.zoom();
@@ -165,13 +168,13 @@ export class TitleScreen implements Screen {
     const last = this.last;
     const defs: Omit<Item, 'el' | 'view'>[] = [
       { id: 'continue', label: 'CONTINUE', key: 'C', on: () => !!this.last,
-        desc: () => (last ? `${last.place}, ${last.world}. Saved ${agoText(last.saved)}.` : 'No expedition in progress. Start a new one.'),
-        why: () => 'No saved expedition yet.' },
-      { id: 'new', label: 'NEW EXPEDITION', key: 'N', on: () => true, desc: () => 'Choose a world, a landing site and the odds, then drop.' },
-      { id: 'load', label: 'LOAD EXPEDITION', key: 'L', on: () => true, desc: () => 'Every filed expedition: its world, settlements, time played.' },
+        desc: () => (last ? `${last.place}, ${last.world}. Saved ${agoText(last.saved)}.` : this.old ? 'An old save (before V9) cannot be continued. Start a new colony.' : 'No colony yet. Start a new one.'),
+        why: () => (this.old ? 'Old save format: start a new colony.' : 'No saved colony yet.') },
+      { id: 'new', label: 'NEW COLONY', key: 'N', on: () => true, desc: () => 'Choose a world and the odds, then the site; the pod falls.' },
+      { id: 'load', label: 'LOAD COLONY', key: 'L', on: () => true, desc: () => 'Every filed colony: its world, settlements, time played.' },
       { id: 'settings', label: 'SETTINGS', key: 'O', on: () => true, desc: () => 'Display, audio, controls and gameplay.' },
-      { id: 'codex', label: 'CODEX & CREDITS', key: 'X', on: () => true, desc: () => 'The programme, the ship, her crew, the rival blocs. Credits.' },
-      ...(desktop ? [{ id: 'quit' as NavId, label: 'QUIT TO DESKTOP', key: 'Q', on: () => true, desc: () => 'Close ODDWORLD. Your expedition is saved on the ship.' }] : []),
+      { id: 'codex', label: 'CODEX & CREDITS', key: 'X', on: () => true, desc: () => 'The programme, Teo Barrera, the worlds, the rival blocs. Credits.' },
+      ...(desktop ? [{ id: 'quit' as NavId, label: 'QUIT TO DESKTOP', key: 'Q', on: () => true, desc: () => 'Close ODDWORLD. Your colony keeps its last save.' }] : []),
     ];
     const primary = this.last ? 0 : 1;
     try { this.console = new NavConsole(defs.map((d) => d.id), primary, 440); this.nav.append(this.console.view.cv); } catch (e) { console.error('nav console', e); }
@@ -183,7 +186,7 @@ export class TitleScreen implements Screen {
       const tx = div('tt-tx', el);
       div('k7-t32 tt-nm', tx, d.label);
       // the primary entry says where it leads (one short line)
-      if (i === primary) div('k7-t16 tt-sub', tx, d.id === 'continue' && last ? `${last.place} · ${last.world} · ${agoText(last.saved)}` : 'Pick a world and drop');
+      if (i === primary) div('k7-t16 tt-sub', tx, d.id === 'continue' && last ? `${last.place} · ${last.world} · ${agoText(last.saved)}` : 'Pick a world and fall');
       this.console?.setOff(i, !d.on());
       const it: Item = { ...d, el, view: null };
       this.items.push(it);
@@ -200,7 +203,7 @@ export class TitleScreen implements Screen {
   /** the last save's card beside CONTINUE: its picture, the world and the settlement, the numbers */
   private buildCard() {
     const m = this.last; if (!m) return;
-    const p = tpanel({ title: 'LAST EXPEDITION', tone: 'dark', serial: 'LOG ' + String(m.run % 100000).padStart(5, '0'), hazard: false, cls: 'tt-cardp' });
+    const p = tpanel({ title: 'LAST COLONY', tone: 'dark', serial: 'LOG ' + String(m.run % 100000).padStart(5, '0'), hazard: false, cls: 'tt-cardp' });
     this.cardP = p; this.card.append(p.el);
     const shot = div('tt-shot', p.body);
     const th = thumbOf(m.id);
@@ -209,7 +212,7 @@ export class TitleScreen implements Screen {
       // no picture yet (never saved on the planet): the world itself, rendered at full resolution
       const st = planetStill(makePlanet(m.planet), 306, 168); if (st) shot.append(st);
     }
-    div('tt-shot-tag k7-t16', shot, m.tier === 'ship' ? 'ABOARD' : m.tier.toUpperCase());
+    div('tt-shot-tag k7-t16', shot, m.tier.toUpperCase());
     const name = para(m.place); name.classList.add('tt-cname'); p.body.append(name);
     p.body.append(para(`${m.world} · ${DIFF_NAME[m.difficulty] ?? 'CUSTOM'}`, { dim: true }));
     p.body.append(kv('Played', playedText(m.played)).el);
@@ -288,7 +291,7 @@ export class TitleScreen implements Screen {
     p.el.classList.remove('in'); p.el.classList.add('out');
     setTimeout(() => { try { p.dispose(); } catch (e) { console.error(e); } p.el.remove(); }, instant ? 0 : 260);
   }
-  /** the world the NEW EXPEDITION panel is looking at goes under the ship */
+  /** the world the NEW COLONY panel is looking at goes behind the menu */
   showWorld(seed: number) { try { this.bd.setWorld(makePlanet(seed)); } catch (e) { console.error(e); } }
 
   // ================================================================== confirm (quit)
@@ -308,37 +311,25 @@ export class TitleScreen implements Screen {
     uiSfx('open', 0.5);
   }
   private confirmQuit() {
-    this.confirm({ title: 'QUIT TO DESKTOP', text: hasLive() ? 'Close ODDWORLD? Your expedition was filed on the ship when you last saved; anything since then stays behind.' : 'Close ODDWORLD and return to the desktop?', yes: 'QUIT', then: () => { this.amb.stop(0.4); this.fadeTo(1, 0.5); setTimeout(() => { if (!quitGame()) this.fadeTo(0, 0.4); }, 520); } });
+    this.confirm({ title: 'QUIT TO DESKTOP', text: hasLive() ? 'Close ODDWORLD? Your colony was filed when you last saved; anything since then stays behind.' : 'Close ODDWORLD and return to the desktop?', yes: 'QUIT', then: () => { this.amb.stop(0.4); this.fadeTo(1, 0.5); setTimeout(() => { if (!quitGame()) this.fadeTo(0, 0.4); }, 520); } });
   }
 
   // ================================================================== leaving for the game
-  /** CONTINUE: load the live save and go back where it was (the settlement, else aboard) */
+  /** CONTINUE: the live save, back down where it was (the settlement, else the site pick) */
   resume() {
-    const f = this.flow;
-    if (!f.loadSave()) { uiSfx('error', 0.5); return; }
-    const run = f.run!, planet = f.planet!;
-    const emp = (run as unknown as { empire?: { live?: number; seat?: number; settlements?: { id: number; region: number }[] } }).empire;
-    const s = emp?.settlements?.find((x) => x.id === emp.live) ?? emp?.settlements?.find((x) => x.id === emp?.seat) ?? emp?.settlements?.[0];
-    const r = s ? planet?.regions[s.region] : null;
-    this.leave('fade', () => {
-      if (r && settledLanding(run, r)) shipLander()?.land(planet.seed, r);
-      else boardShip(f, { inside: true });
-    });
+    if (!hasLive()) { uiSfx('error', 0.5); if (this.old) this.oldNotice(); return; }
+    this.leave('fade', () => { if (!this.flow.continueRun()) this.flow.title({ quick: true }); });
   }
-  /** NEW EXPEDITION's launch (newgame.ts): the run, the odds, the world, then the ship (story) or the pod (drop) */
-  launch(cfg: { seed: number; difficulty: number; world: number; region: number | null; mode: 'board' | 'drop' }) {
-    const f = this.flow;
-    f.startRun(cfg.seed);
-    f.run!.flags['difficulty'] = cfg.difficulty;
-    f.run!.flags['meta.created'] = Math.round(Date.now() / 1000);
-    // the landing site goes with the run: DROP NOW uses it at once, BOARD hands it to the bridge monitor (prefSite)
-    if (cfg.region !== null) { f.run!.flags['site.world'] = cfg.world; f.run!.flags['site.region'] = cfg.region + 1; }
-    f.choosePlanet(cfg.world);
-    const region = cfg.region !== null ? f.planet!.regions.find((r) => r.id === cfg.region) ?? null : null;
-    this.leave('launch', () => {
-      if (cfg.mode === 'drop' && region) shipLander()?.land(cfg.world, region);
-      else boardShip(f, { newGame: true });
-    });
+  /** NEW COLONY's launch (newgame.ts): the run, the odds and the world; the site pick on it follows */
+  launch(cfg: { seed: number; difficulty: number; world: number; region: number | null }) {
+    this.leave('launch', () => this.flow.newColony(cfg));
+  }
+  /** a save from before V9 was found: it cannot be continued, so the player is asked to start a new colony */
+  private oldNotice() {
+    this.oldShown = true;
+    this.confirm({ title: 'OLD SAVE FOUND', tone: 'yellow', no: 'LATER', yes: 'NEW COLONY',
+      text: 'This colony was saved by an older ODDWORLD. Version 9 rebuilt the colony from the ground up, so older saves cannot be continued. Start a new colony: the pod is ready.',
+      then: () => this.open('new') });
   }
   /** LOAD's slot was put back as the live save: go */
   loaded() { this.resume(); }
@@ -474,7 +465,7 @@ export class TitleScreen implements Screen {
       if (this.stage === 1) { this.root.classList.add('s-logo'); if (n < 9 && this.introDur > 2) this.mech?.assemble(); }
       if (this.stage === 2) this.root.classList.add('s-sub');
       if (this.stage === 3) { this.root.classList.add('s-nav'); }
-      if (this.stage === 4) { this.root.classList.add('s-foot'); this.phase = this.panel ? 'panel' : 'menu'; this.setFocus(this.focus, false); }
+      if (this.stage === 4) { this.root.classList.add('s-foot'); this.phase = this.panel ? 'panel' : 'menu'; this.setFocus(this.focus, false); if (this.old && !this.oldShown && !this.panel) setTimeout(() => { if (!this.closed && !this.panel && !this.confirmEl) this.oldNotice(); }, 400); }
     }
   }
 
@@ -525,20 +516,4 @@ export class TitleScreen implements Screen {
   }
 }
 
-/** board the MERIDIAN (the ship hub): a new game boards from outside (the roof lifts, the intro plays); a continue
- *  starts inside. Backing out of the ship to its exterior brings the title back. */
-export function boardShip(flow: Flow, o: { newGame?: boolean; inside?: boolean } = {}) {
-  const hub = makeHub(flow, { isNewGame: !!o.newGame, inside: !!o.inside });
-  flow.engine.setScreen(hub);
-  hubToTitle(flow, hub);
-  if (!o.inside) void hub.board();
-}
-/** the hub's exterior is the title's: when the player backs out of the ship, the title comes back */
-export function hubToTitle(flow: Flow, hub: { mode: string; onUpdate(fn: (dt: number, t: number) => void): () => void }) {
-  let inside = false, outT = 0;
-  hub.onUpdate((dt) => {
-    if (hub.mode === 'overview' || hub.mode === 'room') inside = true;
-    if (inside && hub.mode === 'exterior') { outT += dt; if (outT > 1.2 && flow.engine.screen === (hub as unknown)) { inside = false; flow.title({ quick: true }); } }
-  });
-}
 void THREE;

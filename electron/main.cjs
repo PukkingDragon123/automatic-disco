@@ -7,27 +7,30 @@
 // Env (dev and tests only): ODD_DEV_URL load a dev server instead of dist/; ODD_LOG=1 echo the page console;
 //   ODD_USERDATA=<dir> use another profile; ODD_SMOKE=<out.png> capture the page after ODD_SMOKE_MS (default 15000) and
 //   quit (exit code 1 if the page logged errors).
+// V9: one shell, two games. MERIDIAN's entry (electron/space/main.cjs) sets globalThis.__oddShell (its name, app id,
+// app:// host, build folder and page) and requires this file; ODDWORLD runs it with the defaults below.
 'use strict';
 const { app, BaseWindow, WebContentsView, Menu, protocol, net, screen, ipcMain, shell } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
 
-const TITLE = 'ODDWORLD';
+const SHELL = Object.assign({ title: 'ODDWORLD', appId: 'com.oddworld.game', host: 'oddworld', dist: 'dist', page: 'index.html' }, globalThis.__oddShell || {});
+const TITLE = SHELL.title;
 const BG = '#000000';
-const SCHEME = 'app', HOST = 'oddworld', ORIGIN = `${SCHEME}://${HOST}`;
+const SCHEME = 'app', HOST = SHELL.host, ORIGIN = `${SCHEME}://${HOST}`;
 const DEV_URL = process.env.ODD_DEV_URL || '';
 const DEV = !app.isPackaged;
-const DIST = path.join(__dirname, '..', 'dist');
+const DIST = path.join(__dirname, '..', SHELL.dist);
 const ICON = path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 const MODES = ['windowed', 'borderless', 'fullscreen'];
 const BASE_W = 1920, BASE_H = 1080, MIN_W = 1024, MIN_H = 600;
 const LOG = !!process.env.ODD_LOG || !!process.env.ELECTRON_ENABLE_LOGGING || !!process.env.ODD_SMOKE;
 
 // ------------------------------------------------------------------ before ready: identity, GPU, scheme, one instance
-app.setName(TITLE); // userData: %APPDATA%\ODDWORLD on Windows (localStorage saves live there, under "Local Storage")
+app.setName(TITLE); // userData: %APPDATA%\<TITLE> on Windows (localStorage saves live there, under "Local Storage")
 if (process.env.ODD_USERDATA) app.setPath('userData', path.resolve(process.env.ODD_USERDATA));
-if (process.platform === 'win32') app.setAppUserModelId('com.oddworld.game');
+if (process.platform === 'win32') app.setAppUserModelId(SHELL.appId);
 // the discrete GPU on dual-GPU laptops; keep WebGL2 on hardware even for drivers Chromium blocklists
 app.commandLine.appendSwitch('force_high_performance_gpu');
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
@@ -86,7 +89,7 @@ function serve(req) {
   const u = new URL(req.url);
   if (u.host !== HOST) return new Response('not found', { status: 404 });
   let rel = decodeURIComponent(u.pathname);
-  if (rel === '/' || rel === '') rel = '/index.html';
+  if (rel === '/' || rel === '') rel = '/' + SHELL.page;
   const file = path.normalize(path.join(DIST, rel));
   if (!file.startsWith(DIST + path.sep)) return new Response('forbidden', { status: 403 });
   try { if (!fs.statSync(file).isFile()) throw 0; } catch { return new Response('not found', { status: 404 }); }
@@ -219,7 +222,7 @@ app.whenReady().then(() => {
   makeView();
   win = makeWindow(mode);
   setTimeout(reveal, 3000); // a slow first load still shows the (black) window
-  view.webContents.loadURL(DEV_URL || `${ORIGIN}/index.html`);
+  view.webContents.loadURL(DEV_URL || `${ORIGIN}/${SHELL.page}`);
   if (process.env.ODD_SMOKE) smoke(process.env.ODD_SMOKE, Number(process.env.ODD_SMOKE_MS || 15000));
 });
 

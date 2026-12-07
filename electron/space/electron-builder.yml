@@ -1,0 +1,39 @@
+# MERIDIAN desktop packaging (electron-builder). npm run space:win -> release/MERIDIAN/MERIDIAN-<version>-win-x64.zip
+# (a portable build: unzip, run MERIDIAN.exe); npm run space:build -> release/MERIDIAN/<os>-unpacked. The shell is
+# ODDWORLD's (electron/main.cjs), entered through electron/space/main.cjs; the game is dist-space/ (vite.space.config.ts).
+# Saves are not in the app folder: %APPDATA%\MERIDIAN (Local Storage, key meridian.save1).
+appId: com.oddworld.meridian
+productName: MERIDIAN
+copyright: Copyright (c) 2026 ODDWORLD
+directories:
+  output: release/MERIDIAN
+  buildResources: electron/build
+# the packaged package.json points at MERIDIAN's entry
+extraMetadata:
+  name: meridian
+  productName: MERIDIAN
+  main: electron/space/main.cjs
+  description: "MERIDIAN: a space survival and management game aboard the UNAA research vessel."
+files:
+  - package.json
+  - electron/main.cjs
+  - electron/preload.cjs
+  - electron/space/main.cjs
+  - electron/build/icon.png
+  - electron/build/icon.ico
+  - dist-space/**/*
+  - "!node_modules/**/*"
+asar: true
+compression: normal
+electronLanguages: [en-US]
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+win:
+  icon: electron/build/icon.ico
+  target:
+    - target: zip
+      arch: [x64]
+  signAndEditExecutable: true
+linux:
+  icon: electron/build/icon.png
+  target: [dir]
+  category: Game

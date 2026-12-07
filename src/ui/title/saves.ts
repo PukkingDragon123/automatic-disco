@@ -4,15 +4,21 @@
 // play clock, settlements, population and buildings, difficulty, when it was saved, and a thumbnail of the frame
 // (the game's own view, without the UI) when one is on screen. LOAD puts a slot back as the live save.
 //   listSlots()  latestSlot()  recordSlot(save, flow)  loadSlot(id)  deleteSlot(id)  thumbOf(id)  ensureLegacy()
+// V9: saves are format 9 (save.v). Older ones are not migrated: they stay in storage but are never listed or loaded,
+// and the title tells the player to start a new colony (oldLive()).
 import type { Flow } from '../../flow';
 import { makePlanet } from '../../world/planet';
 import { noteSaved } from './services';
 
 const SK = 'oddworld.save', IDX = 'oddworld.slots';
+/** the save format this build writes and reads (flow.ts persist / loadSave) */
+export const SAVE_V = 9;
 const SLOT = (id: string) => 'oddworld.slot.' + id, THUMB = (id: string) => 'oddworld.thumb.' + id;
 export interface SlotMeta {
+  /** the save format (SAVE_V) */
+  v?: number;
   id: string; run: number; planet: number; world: string;
-  /** the settlement (or 'Aboard the MERIDIAN' before the first landing) */
+  /** the settlement (or 'The landing site' before the first one is founded) */
   place: string; tier: string;
   created: number; saved: number;
   /** seconds of play (the empire's clock) */
@@ -22,13 +28,13 @@ export interface SlotMeta {
   difficulty: number;
   thumb: boolean;
 }
-interface SaveLike { planet: number; landings: number; run: { seed: number; flags?: Record<string, number>; empire?: unknown } }
+interface SaveLike { v?: number; planet: number; landings: number; run: { seed: number; flags?: Record<string, number>; empire?: unknown } }
 interface EmpireLike { t?: number; live?: number; seat?: number; settlements?: { id: number; name: string; tier: string; pop: number; buildings: number }[] }
 
 const read = <T>(k: string, d: T): T => { try { const s = localStorage.getItem(k); return s ? (JSON.parse(s) as T) : d; } catch { return d; } };
 const write = (k: string, v: unknown) => { try { if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); return true; } catch { return false; } };
 
-export function listSlots(): SlotMeta[] { return read<SlotMeta[]>(IDX, []).filter((m) => m && typeof m.id === 'string').sort((a, b) => b.saved - a.saved); }
+export function listSlots(): SlotMeta[] { return read<SlotMeta[]>(IDX, []).filter((m) => m && typeof m.id === 'string' && m.v === SAVE_V).sort((a, b) => b.saved - a.saved); }
 export function latestSlot(): SlotMeta | null { return listSlots()[0] ?? null; }
 export function thumbOf(id: string): string | null { try { return localStorage.getItem(THUMB(id)); } catch { return null; } }
 const idOf = (s: SaveLike) => `${s.run.seed}-${Math.round(Number(s.run.flags?.['meta.created'] ?? 0))}`;
@@ -41,8 +47,8 @@ function metaOf(s: SaveLike, prev?: SlotMeta): SlotMeta {
   if (!world || prev?.planet !== s.planet) { try { world = makePlanet(s.planet).name; } catch { world = 'Unknown world'; } }
   const created = Number(s.run.flags?.['meta.created'] ?? 0) * 1000 || prev?.created || Date.now();
   return {
-    id: idOf(s), run: s.run.seed, planet: s.planet, world,
-    place: live?.name ?? (s.landings > 0 ? 'The crash site' : 'Aboard the MERIDIAN'), tier: live?.tier ?? (s.landings > 0 ? 'outpost' : 'ship'),
+    v: s.v, id: idOf(s), run: s.run.seed, planet: s.planet, world,
+    place: live?.name ?? (s.landings > 0 ? 'The crash site' : 'The landing site'), tier: live?.tier ?? (s.landings > 0 ? 'outpost' : 'site'),
     created, saved: Date.now(), played: Math.round(Number(e?.t ?? 0)),
     settlements: set.length, population: set.reduce((a, x) => a + (Number(x.pop) || 0), 0), buildings: set.reduce((a, x) => a + (Number(x.buildings) || 0), 0),
     landings: s.landings, difficulty: Number(s.run.flags?.['difficulty'] ?? 100) || 100, thumb: prev?.thumb ?? false,
@@ -68,7 +74,7 @@ function grab(flow: Flow): string | null {
 
 /** flow.persist calls this right after writing the live save: file it as its expedition's slot */
 export function recordSlot(save: unknown, flow: Flow) {
-  const s = save as SaveLike; if (!s?.run) return;
+  const s = save as SaveLike; if (!s?.run || s.v !== SAVE_V) return;
   if (!s.run.flags) s.run.flags = {};
   if (!s.run.flags['meta.created']) { const now = Math.round(Date.now() / 1000); s.run.flags['meta.created'] = now; if (flow.run) flow.run.flags['meta.created'] = now; write(SK, s); }
   const id = idOf(s), prev = read<SlotMeta[]>(IDX, []).find((x) => x.id === id);
@@ -81,9 +87,9 @@ export function recordSlot(save: unknown, flow: Flow) {
 }
 /** the live save, if the title has never filed it (saves from before MENU v8) */
 export function ensureLegacy() {
-  const s = read<SaveLike | null>(SK, null); if (!s?.run) return;
+  const s = read<SaveLike | null>(SK, null); if (!s?.run || s.v !== SAVE_V) return;
   const id = idOf(s);
-  if (read<SlotMeta[]>(IDX, []).some((x) => x.id === id)) return;
+  if (read<SlotMeta[]>(IDX, []).some((x) => x.id === id && x.v === SAVE_V)) return;
   const m = metaOf(s); m.saved = Number(s.run.flags?.['meta.saved'] ?? 0) * 1000 || Date.now() - 60000;
   write(SLOT(id), s); putMeta(m);
 }
@@ -99,10 +105,12 @@ export function deleteSlot(id: string) {
   write(SLOT(id), null); write(THUMB(id), null);
   write(IDX, read<SlotMeta[]>(IDX, []).filter((x) => x.id !== id));
 }
-/** is there a live save to CONTINUE */
-export function hasLive(): boolean { return !!read<SaveLike | null>(SK, null)?.run; }
+/** is there a live (format 9) save to CONTINUE */
+export function hasLive(): boolean { const s = read<SaveLike | null>(SK, null); return !!s?.run && s.v === SAVE_V; }
+/** a live save from an older ODDWORLD (before V9): the title asks for a new colony */
+export function oldLive(): boolean { const s = read<SaveLike | null>(SK, null); return !!s?.run && s.v !== SAVE_V; }
 /** the live save's slot id */
-export function liveId(): string | null { const s = read<SaveLike | null>(SK, null); return s?.run ? idOf(s) : null; }
+export function liveId(): string | null { const s = read<SaveLike | null>(SK, null); return s?.run && s.v === SAVE_V ? idOf(s) : null; }
 
 // ------------------------------------------------------------------ words
 export function playedText(s: number): string {

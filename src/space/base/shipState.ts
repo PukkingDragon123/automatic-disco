@@ -1,4 +1,4 @@
-// The ship's own running state, kept between sessions (localStorage 'oddworld.ship'): how the reactor's output is
+// The ship's own running state, kept between sessions (localStorage 'meridian.ship'): how the reactor's output is
 // shared out across the decks (engineering), the galley's stores (mess), the pod's assembly (workshop). The rooms'
 // function screens read and write it; the hub reads it back (a starved deck dims, the pod stands half built).
 export interface ShipState {
@@ -10,7 +10,7 @@ export interface ShipState {
   pod: number;
   day: number;
 }
-const KEY = 'oddworld.ship';
+const KEY = 'meridian.ship';
 const DEF: ShipState = {
   power: { life: 0.3, lab: 0.2, workshop: 0.15, sensors: 0.15, engines: 0.2 },
   supplies: { rations: 214, water: 1800, coffee: 38, fresh: 12, medical: 40 },

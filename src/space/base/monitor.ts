@@ -8,11 +8,9 @@ import * as THREE from 'three';
 import type { Engine, Screen } from '../../app/engine';
 import { type Post, resetGrade } from '../../gfx/post';
 import type { ShipHub } from './hub';
-import type { Flow } from '../../flow';
-import { makePlanet, type Planet, type PRegion } from '../../world/planet';
-import type { Region } from '../../world/region';
+import type { SpaceFlow } from '../flow';
+import { makePlanet, PlanetScreen, type Planet, type PRegion, type Region } from '../compat';
 import { makeGlobe, makeSpace, type Globe } from '../../ui/globe';
-import { PlanetScreen } from '../../ui/planetScreen';
 import { GN_DECL, gbuf, F_EMIT } from '../../gfx/gbuf';
 import { hashi } from '../../core/rand';
 import { plate, type PlateKind } from './plates';
@@ -22,7 +20,7 @@ import { ui } from '../../ui/kit';
 export interface MonitorOpts { onDeploy: (planetSeed: number, r: PRegion, lz: { x: number; z: number } | undefined, region: Region | undefined) => void; fromPlanet?: boolean }
 
 /** fly into the main monitor, then the monitor becomes the screen */
-export async function openMonitor(engine: Engine, hub: ShipHub, flow: Flow, o: MonitorOpts) {
+export async function openMonitor(engine: Engine, hub: ShipHub, flow: Pick<SpaceFlow, 'run'>, o: MonitorOpts) {
   hub.lockInput(true);
   const holo = hub.interior.rooms.bridge.ctx.refs.holo as THREE.Mesh;
   const p = holo.getWorldPosition(new THREE.Vector3());

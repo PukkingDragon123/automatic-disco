@@ -39,7 +39,7 @@ import { Player } from './player';
 import { Details } from './details';
 import { installBiotech } from '../biotech';
 import { installTroops } from '../troops';
-import { installShipScreens } from '../space/screen';
+import { installLabSlot } from '../ui/lab7/fit';
 import { installEmpire } from '../empire';
 import { installProgression } from '../research';
 import { attachEco } from '../eco/view';
@@ -62,7 +62,7 @@ interface Held { c: Creature; t: number; dur: number; dps: number; grip: number 
 interface Pull { c: Creature; tx: number; tz: number; t: number }
 
 export interface GameOpts { seed: number; biome: BiomeKey; pal?: string; regionName?: string; run?: Run; hooks?: GameHooks; story?: boolean; /** planet danger 1..3: which enemy programmes hold the region (factions/plan.ts) */ danger?: number; /** where the drop pod actually came down (deploy sequence); snapped to open ground */ landing?: { x: number; z: number }; /** descent mode: Unit 07 is still falling (game/descent.ts flies the pod down; touchdown() lands it, beginStory() starts the story) */ descent?: boolean; /** v6: rebuild the colony from a save (colony.snapshot(); true: the last one) */ resumeColony?: unknown; /** v6: the old golem story (src/game/story.ts); off unless asked for */ legacyStory?: boolean }
-export interface GameHooks { /** v6: the ship hub through the pod's AI link (back() returns to the colony) */ openShip?(g: Game, back: () => void): void; /** v6: a retry rebuilt the region as a new Game */ onRetry?(g: Game): void; onWin?(g: Game): void; onLose?(g: Game): void; openBuilder?(g: Game): void; openTree?(g: Game): void; openMenu?(g: Game): void; openSkills?(g: Game): void; openLab?(g: Game): void }
+export interface GameHooks { /** v6: a retry rebuilt the region as a new Game */ onRetry?(g: Game): void; onWin?(g: Game): void; onLose?(g: Game): void; openBuilder?(g: Game): void; openTree?(g: Game): void; openMenu?(g: Game): void; openSkills?(g: Game): void; openLab?(g: Game): void }
 
 const _v = new THREE.Vector3(), _ray = new THREE.Ray();
 
@@ -224,7 +224,7 @@ export class Game implements Screen {
     installBiotech(this); // engineered creatures and plants at work, Bio-Works structures, work orders (src/biotech)
     installProgression(this); // v6: mastery, research, the Upgrader, mission quotas, random events (src/research, src/story)
     installTroops(this); // v7: RTS control, unit cards, squads and the TROOPS screen (src/troops)
-    installShipScreens(this); // v7: the dock's SHIP and LAB slots (src/ship/screen, src/ui/lab7)
+    installLabSlot(this); // the dock's LAB slot (src/ui/lab7/fit.ts); V9: no SHIP slot, the ship is MERIDIAN's
     if (opts.descent) this.awaitPod();
     else this.landColony();
     installEmpire(this); // v7: settlements, roads and rail, trade, diplomacy and the EMPIRE overview (src/empire)
@@ -382,9 +382,9 @@ export class Game implements Screen {
     if ((e as KeyboardEvent & { __dockSwap?: boolean }).__dockSwap) return;
     if (this.colony?.key(e)) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-    // the dock's hotkeys (B BUILD, K RESEARCH, T TROOPS, L LAB, U SHIP): the slot's transition, its lock refusal, one
+    // the dock's hotkeys (B BUILD, K RESEARCH, T TROOPS, L LAB): the slot's transition, its lock refusal, one
     // mode at a time (the old evolution tree and program terminal answered T and K, and B asked for a v5 skill)
-    const dk = ({ b: 'build', k: 'research', t: 'troops', l: 'lab', u: 'ship' } as Record<string, 'build' | 'research' | 'troops' | 'lab' | 'ship'>)[k];
+    const dk = ({ b: 'build', k: 'research', t: 'troops', l: 'lab' } as Record<string, 'build' | 'research' | 'troops' | 'lab'>)[k];
     const dock = (this as unknown as { dock?: { open(id: string): Promise<void> } }).dock;
     const bOn = k === 'b' && !!(this.factory?.build as unknown as { active?: boolean } | undefined)?.active; // build mode's own B closes it
     if (dk && dock && !bOn && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat && !(k === 'b' && e.shiftKey)) { setTimeout(() => void dock.open(dk), 0); return; }
