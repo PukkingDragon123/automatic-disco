@@ -45,7 +45,8 @@ import { daylight } from '../game/daylight';
 import { gbuf } from '../gfx/gbuf';
 import { rampFor, rampNamed } from './pixelKit';
 import { registerLiveFlora } from './floraObject';
-import { floraFamily, glbPlantGeo, onFloraFamily } from './floraGlb';
+import { floraFamily, glbPlantGeo, onFloraFamily, speciesRamps } from './floraGlb';
+import { FloraNight, GLOW_K, nightLink, type NightPlant } from './floraNight';
 
 /** spare instance slots for plants sown during play */
 const SPARE = 320;
@@ -160,6 +161,8 @@ export class Flora {
       uGraftCol: { value: [VEYR.vein, ...RIVALS.map((r) => r.vein)].slice(0, 4).map((c) => new THREE.Color(c)) },
       // meadow flower tints: the world's accent ramps and a pale one (not every bloom hue at full strength)
       uBloom: { value: bloomTints(pal, region.biome.key).map((c) => new THREE.Color(c).convertSRGBToLinear()) },
+      // night: the biome's glow colour, lit in growth something walks through (floraNight)
+      uNightGlow: nightLink(region).uNightGlow, uGlowPool: nightLink(region).uGlowPool, uNightK: nightLink(region).uNightK,
     };
     let tq = performance.now();
     const { inst, det } = this.place();
@@ -185,6 +188,8 @@ export class Flora {
     this.mesh = this.pCards.mesh; this.detail = this.gFar.mesh;
     this.tex.finish();
     for (const b of this.all) this.group.add(b.mesh);
+    this.night = this.makeNight(inst, vis);
+    if (this.night.motes) this.group.add(this.night.motes);
     this.stats.batches = this.all.length;
     this.setQuality(settings.quality);
     this.offSettings = onSettings((st, ch) => { if (ch.includes('quality')) this.setQuality(st.quality); });
@@ -192,6 +197,19 @@ export class Flora {
     registerLiveFlora(this);
     // species whose Blender family lands later swap onto it
     this.offFam = onFloraFamily((name) => this.glbSwap(name));
+  }
+  /** the night's light beside the plants: glow pools on the ground, spore motes, footfall glow (floraNight) */
+  readonly night: FloraNight;
+  private makeNight(inst: number[][], vis: THREE.Texture): FloraNight {
+    const plants: NightPlant[] = [], col = this.species.map((s) => speciesRamps(s)[4][5]);
+    for (const p of inst) {
+      const s = this.species[p[3]], k = GLOW_K[s.arch] ?? 0;
+      if (k <= 0) continue;
+      const pg = this.pGeo[p[3]]?.[p[4] % this.variants]?.[0];
+      plants.push({ x: p[0], y: p[1], z: p[2], k, r: pg ? Math.min(3, pg.R) : 0.5, h: pg ? pg.H : s.hmax, col: col[p[3]] });
+    }
+    const glowR = this.species.find((s) => (GLOW_K[s.arch] ?? 0) > 0.5) ?? this.species[0];
+    return new FloraNight(this.region, this.region.N, vis, this.field.tex, speciesRamps(glowR)[4][4], plants);
   }
   /** the built mesh of species si, variant v, LOD lod (0 full, 1 light, 2 low; a coarser LOD that saved little is the
    *  finer one's mesh): shared with standalone plants (floraObject) */
@@ -256,6 +274,7 @@ export class Flora {
     }
     // the forest floor: ferns and fungi thrive in the shade; bushes crowd the woodland edges and thin out inside
     const under = new Set(['fern', 'fungus', 'fiddle', 'eyeflower']), edge = new Set(['shrub', 'bulb', 'coral']);
+    const dryLand = bi.key === 'savanna' || bi.key === 'desert';
     // shore plants: water within three cells along the axes
     const wet = new Uint8Array(N * N), nearW = new Uint8Array(N * N);
     for (let i = 0; i < N * N; i++) wet[i] = R.h[i] < R.water || (R.riverY[i] > 0 && R.h[i] < R.riverY[i] - 0.05) ? 1 : 0;
@@ -291,17 +310,23 @@ export class Flora {
       const depth = surf - h, fo = R.forest[i], rk = rocky[i];
       // ground cover: dense tussocks in the meadows, clover and flower patches, litter and ferns under trees,
       // sedges in damp margins, pebbles on stony ground
+      // glades: open ground between the stands (only grass tufts and low herbs there), so clumps and clearings read
+      const glade = Math.min(1, Math.max(0, (nz.n2(x * 0.045 - 71.3, z * 0.045 + 19.7) - 0.02) * 4.5)) * (1 - Math.min(1, fo * 1.6));
       if (!water) {
         const bk = R.b[i], lush = Math.min(1.4, f * bi.flora), patch = (nz.n2(x * 0.09, z * 0.09) + 1) * 0.5, damp = R.damp[i];
+        // the dry plains' straw grows in stands: clumps of tussocks with bare ground between them, not an even stipple
+        const stand = dryLand ? Math.min(1, Math.max(0, (nz.n2(x * 0.19 + 140, z * 0.19 - 60) - 0.06) * 2.6)) : 1;
+        const clumps = (base: number) => Math.floor(stand * (base + lush * (0.7 + patch * 1.6)) + hash01(x, z, 3) * stand * 0.9) + (stand < 0.05 && r.chance(0.03) ? 1 : 0);
         let nG = 0, nTall = 0, nDry = 0, nClover = 0, nFl = 0, nFern = 0, nMush = 0, nLit = 0, nSedge = 0, nPeb = 0;
         if (bk === B.GRASS || bk === B.CLAY) {
-          nG = Math.floor(0.3 + lush * (0.6 + patch * patch * 3.4) + hash01(x, z, 3) * 1.1);
-          if (patch > 0.62 && r.chance(0.7)) nTall = r.int(1, 2);
+          nG = dryLand ? clumps(0.3) : Math.floor(0.3 + lush * (0.6 + patch * patch * 3.4) * (1 - glade * 0.45) + hash01(x, z, 3) * 1.1);
+          if (patch > 0.62 && glade < 0.3 && r.chance(dryLand ? 0.3 * stand : 0.7)) nTall = r.int(1, 2);
           if (nz.n2(x * 0.16 + 30, z * 0.16) > 0.42) nClover = r.int(1, 2);
           nFl = nz.n2(x * 0.11 + 50, z * 0.11 - 20) > 0.38 ? r.int(1, 3) : r.chance(0.04) ? 1 : 0;
           if (fo > 0.25 && r.chance(fo * 0.5)) nFern = 1;
         } else if (bk === B.DRY) {
-          nDry = Math.floor(0.3 + lush * (0.5 + patch * patch * 2.6) + hash01(x, z, 3) * 1.1); nG = r.chance(0.25) ? 1 : 0;
+          nDry = dryLand ? clumps(0.4) : Math.floor(0.3 + lush * (0.5 + patch * patch * 2.6) + hash01(x, z, 3) * 1.1);
+          nG = r.chance(dryLand ? 0.12 * stand : 0.25) ? 1 : 0;
           nFl = nz.n2(x * 0.11 + 50, z * 0.11 - 20) > 0.5 ? 1 : 0;
         } else if (bk === B.LITTER) {
           nLit = r.chance(0.7) ? 1 : 0; nG = r.chance(0.35) ? 1 : 0; nFern = r.chance(0.3) ? 1 : 0; nMush = r.chance(0.06) ? 1 : 0;
@@ -334,7 +359,6 @@ export class Flora {
       }
       // plants: each species rolls with clustered noise, trees gather into woods, nothing tall by the rocks
       if (keep[i]) continue;
-      const glade = Math.min(1, Math.max(0, (nz.n2(x * 0.045 - 71.3, z * 0.045 + 19.7) - 0.05) * 2.6)) * (1 - Math.min(1, fo * 1.6));
       for (const p of sp) {
         if (p.water !== water) continue;
         if (water && (depth > 1.4 || depth < 0.2)) continue;
@@ -346,8 +370,8 @@ export class Flora {
         let mul = p.tree ? (bi.key === 'desert' || bi.key === 'savanna' ? 0.35 + fo * 2 : 0.1 + fo * 2.5) : under.has(p.arch) ? 0.45 + fo * 0.6 : edge.has(p.arch) ? 1 + 1.6 * fo * (1 - fo) - fo * fo * 0.55 : 1.15 - fo * 0.7;
         if (p.tree) mul *= 1 - rk; else if (p.hmax > 1.2) mul *= 1 - rk * 0.75;
         mul *= habitat(p, i, x, z);
-        // glades: open ground between the stands (only grass tufts and low herbs there), so clumps and clearings read
-        if (!water && glade > 0 && p.arch !== 'tuft') mul *= 1 - glade * (p.tree || p.hmax > 0.9 ? 0.92 : 0.75);
+        // glades: open lawns between the stands, only grass tufts and the odd low herb in them
+        if (!water && glade > 0 && p.arch !== 'tuft') mul *= 1 - glade * (p.tree || p.hmax > 0.6 ? 0.97 : 0.88);
         const chance = (p.weight / totalW) * clusterK * (water ? 1.2 : (1.6 + f * 4.4)) * bi.flora * (p.tree ? 0.5 : 1) * mul;
         if (r.next() > chance) continue;
         const px = x + r.range(0.15, 0.85), pz = z + r.range(0.15, 0.85);
@@ -577,7 +601,7 @@ export class Flora {
     for (const b of this.all) b.dirty = true;
   }
   /** stop following the settings (call when the world is thrown away) */
-  dispose() { this.offSettings?.(); this.offSettings = null; this.offFam?.(); this.offFam = null; registerLiveFlora(null); }
+  dispose() { this.offSettings?.(); this.offSettings = null; this.offFam?.(); this.offFam = null; registerLiveFlora(null); this.night.dispose(); }
 
   // ---------------------------------------------------------------- per frame
   /** camera basis for the cards, LOD chunk lists, physics field (call each frame before rendering) */
@@ -586,6 +610,7 @@ export class Flora {
     this.lastT = t;
     this.U.uTime.value = t;
     this.U.uDay.value = daylight.k;
+    this.night.update(t, daylight.k);
     const e = cam.matrixWorld.elements;
     const right = this.U.uCamRight.value as THREE.Vector3, back = this.U.uCamBack.value as THREE.Vector3;
     right.set(e[0], 0, e[2]).normalize();
@@ -704,20 +729,21 @@ export class Flora {
   }
 
   // ---------------------------------------------------------------- carnivorous plants
-  /** snap traps and sundews: plant index, kind (1 snap, 2 sundew); closure 0 open .. 1 shut, hold timer */
+  /** snap traps, sundews and pitchers: plant index, kind (1 snap, 2 sundew, 3 pitcher lid); closure 0 open .. 1 shut, hold timer */
   private traps: number[] = []; private trapKind: number[] = []; private trapK: number[] = []; private trapHold: number[] = [];
   /** movers seen this frame (x, z pairs: pushes, the focus) */
   private movers: number[] = [];
   private trapCheck(i: number) {
-    const a = this.species[this.sp[i]]?.arch, k = a === 'snaptrap' ? 1 : a === 'sundew' ? 2 : 0;
+    const a = this.species[this.sp[i]]?.arch, k = a === 'snaptrap' ? 1 : a === 'sundew' ? 2 : a === 'pitcher' ? 3 : 0;
     if (k) { this.traps.push(i); this.trapKind.push(k); this.trapK.push(0); this.trapHold.push(0); }
   }
-  /** snap traps shut fast on anything that comes close, hold, then slowly reopen; sundews curl in while it stays */
+  /** snap traps shut fast on anything that comes close, hold, then slowly reopen; sundews curl in and pitchers lower
+   *  their lids while it stays */
   private stepTraps(dt: number) {
     const M = this.movers, f = this.U.uFocus.value as THREE.Vector3;
     if (this.lastT - this.focusT < 0.5) M.push(f.x, f.z);
     for (let t = 0; t < this.traps.length; t++) {
-      const i = this.traps[t], x = this.x[i], z = this.z[i], snap = this.trapKind[t] === 1, reach = snap ? 0.8 : 0.6;
+      const i = this.traps[t], x = this.x[i], z = this.z[i], snap = this.trapKind[t] === 1, reach = snap ? 1.0 : this.trapKind[t] === 3 ? 1.0 : 0.6;
       let near = false;
       for (let m = 0; m < M.length && !near; m += 2) near = (M[m] - x) ** 2 + (M[m + 1] - z) ** 2 < reach * reach;
       let k = this.trapK[t];

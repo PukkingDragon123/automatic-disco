@@ -105,7 +105,7 @@ uniform vec4 uSeasonA, uSeasonB; uniform float uDecid, uFungus, uSmall;
 varying float vLeafR;
 uniform sampler2D uMoss, uField;
 uniform vec3 uBloom[8];
-varying float vWither, vUp, vTr, vTintK; varying vec2 vFade; varying vec3 vWorld;
+varying float vWither, vUp, vTr, vTintK, vPushG; varying vec2 vFade; varying vec3 vWorld;
 varying vec4 vGraft; varying vec3 vBase, vLocal, vTint, vBloom;
 flat varying float vKind;
 ${SHADER_NOISE}
@@ -149,7 +149,7 @@ if (isK(kind, 2.0) || isK(kind, 7.0)) {
   d.xz *= k; d.y += (1.0 - k) * length(d.xz) * 1.1; p = aP.xyz + d * keep;
 } else if ((isK(kind, 3.0) || isK(kind, 4.0)) && dot(aP.xyz, aP.xyz) > 0.0) {
   p = aP.xyz + (p - aP.xyz) * (1.0 + sin(t * (1.4 + uFungus * uSeasonB.y * 2.0) + ph) * (kind < 3.5 ? 0.06 : 0.018 + uFungus * uSeasonB.y * 0.07));
-} else if (isK(kind, 8.0)) {
+} else if (isK(kind, 8.0) || isK(kind, 16.0)) {
   float az = aW.w * 6.2831; vec3 ax = vec3(cos(az), 0.0, sin(az));
   float c0 = cos(aW.z * closure * 0.95), s0 = sin(aW.z * closure * 0.95);
   vec3 d = p - aP.xyz; p = aP.xyz + d * c0 + cross(ax, d) * s0 + ax * dot(ax, d) * (1.0 - c0);
@@ -173,6 +173,8 @@ vec2 fb = (fld.xy - 0.5) * 4.0;
 // floating growth (lily pads) drifts aside from whatever wades through
 p.xz += fb * 0.1 * uBob;
 vTr = fld.z;
+// at night, growth that is being pushed (something walking through it) lights up in the biome's glow
+vPushG = clamp(length(fb) * 0.8 + fld.z * 0.6 - 0.04, 0.0, 1.0);
 vec2 bend = (wnd.xy * flex * uFlex + fb * uPushK) * (1.0 + uSeasonB.z * 0.8);
 bend += uWindDir * sin(t * (0.6 + uFlex * 0.8) + ph) * 0.05 * uWind * (0.35 + wnd.z) * uFlex;
 // limbs swing out of phase with each other (phase continuous along a limb so joints never tear)
@@ -185,7 +187,7 @@ float a0 = dot(p.xz, bd), cth = cos(th), sth = sin(th);
 float a1 = a0 * cth + p.y * sth, y1 = -a0 * sth + p.y * cth;
 p.xz += bd * (a1 - a0); p.y = y1;
 // leaves and petals flutter in the gusts
-if ((kind > 0.5 && kind < 3.5) || isK(kind, 7.0) || isK(kind, 10.0) || isK(kind, 14.0)) p += nW * sin(t * (7.0 + seed * 4.0) + aW.w * 37.0 + base.x * 1.3) * aW.z * (isK(kind, 10.0) ? 0.035 : 0.022) * (0.3 + wnd.z) * uWind * min(1.0, Hh);
+if ((kind > 0.5 && kind < 3.5) || isK(kind, 7.0) || isK(kind, 10.0) || isK(kind, 14.0) || isK(kind, 15.0)) p += nW * sin(t * (7.0 + seed * 4.0) + aW.w * 37.0 + base.x * 1.3) * aW.z * (isK(kind, 10.0) ? 0.035 : 0.022) * (0.3 + wnd.z) * uWind * min(1.0, Hh);
 p.y += sin(t * 1.2 + ph) * 0.02 * uBob;
 vec3 transformed = base + p;
 vWorld = transformed;
@@ -199,10 +201,10 @@ uniform vec4 uSeasonA, uSeasonB; uniform float uDecid, uFungus, uSmall; uniform 
 varying float vLeafR;
 varying vec3 vFill;
 bool isK(float k, float v) { return abs(k - v) < 0.5; }
-varying float vWither, vUp, vTr, vTintK; varying vec2 vFade; varying vec3 vWorld;
+varying float vWither, vUp, vTr, vTintK, vPushG; varying vec2 vFade; varying vec3 vWorld;
 varying vec4 vGraft; varying vec3 vBase, vLocal, vTint, vBloom;
 flat varying float vKind;
-uniform vec3 uCamPos;
+uniform vec3 uCamPos, uNightGlow; uniform sampler2D uGlowPool; uniform float uNightK;
 ${SHADER_NOISE}
 ${FOW_FN}
 ${CUT_PARS}
@@ -260,7 +262,7 @@ export function plant3dMaterial(U: FloraUniforms, atlas: THREE.Texture, local: {
       .replace('void main() {', GN_DECL + 'void main() {')
       .replace('#include <map_fragment>', `${FC}${FRAG_TEX_3D}
 if (distance(vWorld, uCamPos) < 1.5) discard;
-if (uGround < 0.5 && (isK(vKind, 1.0) || isK(vKind, 2.0) || isK(vKind, 7.0) || isK(vKind, 10.0) || isK(vKind, 14.0) || massK) && stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5) discard;
+if (uGround < 0.5 && (isK(vKind, 1.0) || isK(vKind, 2.0) || isK(vKind, 7.0) || isK(vKind, 10.0) || vKind > 13.5 || massK) && stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5) discard;
 if (massK) {
   // a foliage mass: between the painted leaves, the crown's deep shade; along the silhouette (the surface turning
   // away from the eye) the gaps are cut out, so the edge is leaves against the sky; inside faces are the deep shade
@@ -299,14 +301,28 @@ if (vKind < 0.5 || (vKind > 3.5 && vKind < 6.5) || (vKind > 10.5 && vKind < 12.5
 vec3 nonPerturbedNormal = normal;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 float night = 1.0 - uDay;
-float sss = ((vKind > 0.5 && vKind < 3.5) || (vKind > 6.5 && vKind < 10.5)) ? 0.17 : isK(vKind, 13.0) ? 0.1 : 0.05;
+float sss = ((vKind > 0.5 && vKind < 3.5) || (vKind > 6.5 && vKind < 10.5) || vKind > 14.5) ? 0.17 : isK(vKind, 13.0) ? 0.1 : 0.05;
 totalEmissiveRadiance += diffuseColor.rgb * sss * (1.0 - vWither * 0.6) + graftE;
 // lures and glowing tissue: dim by day, bright at night
 float ecl = 1.0 + uSeasonB.x * 2.5;
 if (uFungus > 0.5 && uSeasonB.y > 0.0 && (isK(vKind, 3.0) || isK(vKind, 4.0))) { float sp = h2(floor(vLocal.xz * 55.0) + floor(vLocal.y * 55.0) * 7.0); if (sp > 0.8) totalEmissiveRadiance += vec3(1.0, 0.1, 0.08) * uSeasonB.y * (0.5 + 0.6 * sin(uTime * 3.0 + sp * 40.0)); }
 if (isK(vKind, 3.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.35 + 1.0 * night) * (0.85 + 0.3 * sin(uTime * 1.4 + vBase.x * 2.0)) * (1.0 - vWither);
 if (isK(vKind, 6.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.4 + 0.4 * night);
-if (isK(vKind, 10.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.12 + 0.55 * night);
+// vein tissue (Blender plants: trap throats, pitcher rims and lids, pad veins, flower hearts, sail veins): only the
+// drawing's GLOW texels glow (alpha 255; the rest of a vein drawing is 200, every other drawing 255)
+float veinM = smoothstep(0.84, 0.97, texel.a);
+if (isK(vKind, 10.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * ((0.12 + 0.55 * night) * mix(0.3, 1.0, veinM) + (glbT ? veinM * 1.8 * night * night : 0.0));
+if (vKind > 14.5) totalEmissiveRadiance += ecl * diffuseColor.rgb * veinM * (0.06 + 3.0 * night * night) * (0.85 + 0.15 * sin(uTime * 1.1 + vBase.z * 1.3 + vBase.x)) * (1.0 - vWither);
+// touched at night: the biome's glow kindles in growth something walks through, in pixel clusters
+if (vPushG > 0.0 && night > 0.05 && !(vKind < 0.5 || (vKind > 3.5 && vKind < 5.5))) totalEmissiveRadiance += uNightGlow * night * vPushG * (bayer4(gl_FragCoord.xy * 0.5) < vPushG * 1.4 ? 1.1 : 0.25);
+// the glow pools light the growth standing in them from below: stems, the undersides of leaves, the lower foliage
+if (uNightK > 0.01) {
+  vec4 gpl = texture2D(uGlowPool, vWorld.xz / uN);
+  if (gpl.a > 0.01) {
+    float hgt = clamp(1.0 - (vWorld.y - vBase.y) / 1.8, 0.0, 1.0), below = 0.4 + 0.6 * clamp(-inverseTransformDirection(normal, viewMatrix).y, 0.0, 1.0);
+    totalEmissiveRadiance += diffuseColor.rgb * gpl.rgb * (hgt * hgt * below * uNightK * 2.6) * (1.0 - vWither * 0.7);
+  }
+}
 if (isK(vKind, 11.0)) totalEmissiveRadiance += diffuseColor.rgb * 0.25;
 if (isK(vKind, 12.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.3 + 1.1 * night) * (0.85 + 0.3 * sin(uTime * 2.1 + vBase.z * 3.0));
 // bioluminescent tissue (Blender plants: weeper strand tips, fiddlehead hearts, gills, lantern bulbs, polyps, eyes):
@@ -315,7 +331,7 @@ if (isK(vKind, 14.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.05 + 
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
 gl_FragColor.rgb = applyFow(gl_FragColor.rgb, vBase);
 float outl = (vKind < 0.5 || (vKind > 3.5 && vKind < 4.5)) ? 1.0 : 0.0;
-float emit = (isK(vKind, 3.0) || isK(vKind, 6.0) || ((isK(vKind, 10.0) || isK(vKind, 12.0) || isK(vKind, 14.0)) && uDay < 0.5) || dot(graftE, graftE) > 0.04) ? 32.0 : 0.0;
+float emit = (isK(vKind, 3.0) || isK(vKind, 6.0) || ((isK(vKind, 10.0) || isK(vKind, 12.0) || isK(vKind, 14.0) || (vKind > 14.5 && veinM > 0.5) || vPushG > 0.3) && uDay < 0.5) || dot(graftE, graftE) > 0.04) ? 32.0 : 0.0;
 gNormal = vec4(inverseTransformDirection(normal, viewMatrix) * 0.5 + 0.5, outl + emit);`);
     if (clip) sh.fragmentShader = clipCut(sh.fragmentShader);
   };

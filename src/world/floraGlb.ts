@@ -21,7 +21,9 @@ import { foliageRamps, rampFor, rampNamed } from './pixelKit';
 import { RAMPS, type RampName } from '../art/palette';
 
 /** the families built in Blender (their archetype names) */
-export const FLORA_FAMILIES = ['broadleaf', 'umbrella', 'palm', 'weeper', 'shrub', 'fern', 'fiddle', 'reed', 'tuft', 'spike', 'rosette', 'coral', 'fungus', 'bulb', 'barrel', 'crystalbloom', 'eyeflower'];
+export const FLORA_FAMILIES = ['broadleaf', 'umbrella', 'palm', 'weeper', 'shrub', 'fern', 'fiddle', 'reed', 'tuft', 'spike', 'rosette', 'coral', 'fungus', 'bulb', 'barrel', 'crystalbloom', 'eyeflower',
+  // the hero plants (tools/blender/flora/heroes.py): their mechanisms are modelled (hinged jaws and lids, curling tentacles)
+  'snaptrap', 'pitcher', 'sundew', 'sail', 'lure', 'bloom', 'lily', 'crust'];
 const BASE = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
 
 interface FamMesh { pos: Float32Array; nrm: Float32Array; uv: Float32Array; col: Float32Array; aw: Float32Array; ap: Float32Array; index: Uint16Array | Uint32Array; H: number; R: number; tris: number; anchors: V3[] }
@@ -139,7 +141,8 @@ function speciesRect(fam: FloraFamily, ramps: number[][], tex: FloraTex): Rect {
       if (d[i + 3] < 128) { put(x, y, 0, 0, 0, 0); continue; }
       const s = Math.min(6, d[i] >> 5), ro = Math.min(7, d[i + 1] >> 5);
       const c = ramps[ro]?.[s] ?? 0xff00ff;
-      put(x, y, (c >> 16) & 255, (c >> 8) & 255, c & 255, 255);
+      // (a vein drawing keeps its mark: 255 on the texels that glow at night, 200 on the rest; floraGL reads it)
+      put(x, y, (c >> 16) & 255, (c >> 8) & 255, c & 255, d[i + 3] > 228 ? 255 : 200);
     }
   });
 }

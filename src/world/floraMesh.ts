@@ -27,7 +27,7 @@ import { trunkStyle, sculptTrunk, soilCollar, trunkLife, mushroom, flower } from
 
 export const PXM = 32;
 /** vertex kinds (aP.w) */
-export const KIND = { BARK: 0, LEAF: 1, PETAL: 2, GLOW: 3, SOLID: 4, STEM: 5, CRYSTAL: 6, TINT: 7, LOBE: 8, TENTACLE: 9, MEMBRANE: 10, LIQUID: 11, DEW: 12, MASS: 13, LUM: 14 } as const;
+export const KIND = { BARK: 0, LEAF: 1, PETAL: 2, GLOW: 3, SOLID: 4, STEM: 5, CRYSTAL: 6, TINT: 7, LOBE: 8, TENTACLE: 9, MEMBRANE: 10, LIQUID: 11, DEW: 12, MASS: 13, LUM: 14, VEIN: 15, HVEIN: 16 } as const;
 /** a crown fringe card's pivot y (a LEAF vertex with this pivot is dropped unless the fringe is on: high quality) */
 export const FRINGE_Y = -99;
 

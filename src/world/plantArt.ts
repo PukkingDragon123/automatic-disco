@@ -69,9 +69,9 @@ const ARCHS: ArchSpec[] = [
   { arch: 'lily', h: [0.6, 1], fert: 0, wet: [0, 1], water: true, weight: 1.2, cluster: 0.8, food: 6 },
   { arch: 'eyeflower', h: [0.9, 1.5], fert: 0.3, wet: [0.25, 1], weight: 1.4, cluster: 0.7, food: 9 },
   { arch: 'fiddle', h: [0.8, 1.4], fert: 0.35, wet: [0.4, 1], weight: 1.4, cluster: 0.7, food: 8 },
-  { arch: 'snaptrap', h: [0.3, 0.55], fert: 0.3, wet: [0.5, 1], weight: 1.3, cluster: 0.8, food: 6 },
-  { arch: 'pitcher', h: [0.5, 0.9], fert: 0.25, wet: [0.55, 1], weight: 1.1, cluster: 0.75, food: 7 },
-  { arch: 'sundew', h: [0.15, 0.3], fert: 0.2, wet: [0.6, 1], weight: 1.4, cluster: 0.9, food: 3 },
+  { arch: 'snaptrap', h: [0.45, 0.8], fert: 0.3, wet: [0.5, 1], weight: 1.3, cluster: 0.8, food: 6 },
+  { arch: 'pitcher', h: [0.6, 1.1], fert: 0.25, wet: [0.55, 1], weight: 1.1, cluster: 0.75, food: 7 },
+  { arch: 'sundew', h: [0.2, 0.38], fert: 0.2, wet: [0.6, 1], weight: 1.4, cluster: 0.9, food: 3 },
   { arch: 'sail', h: [1.2, 2.2], fert: 0.2, wet: [0.05, 0.8], weight: 0.9, cluster: 0.5, food: 10 },
   { arch: 'lure', h: [0.8, 1.5], fert: 0.3, wet: [0.3, 1], weight: 1.0, cluster: 0.6, food: 8 },
   { arch: 'bloom', h: [0.5, 1.0], fert: 0.4, wet: [0.2, 0.9], weight: 1.3, cluster: 0.85, food: 6 },
@@ -124,7 +124,7 @@ export function makeFlora(pal: Palette, biome: BiomeKey, seed: number): PlantSpe
     out.push({
       id: i, name: binomial(r), arch: a, hmin: s.h[0], hmax: s.h[1],
       leaf: a === 'lily' ? RAMPS[sc.sec][3] : foliage, accent: a === 'fungus' ? r.pick([RAMPS.bone[4], RAMPS[sc.acc[0]][4], accent]) : a === 'crystalbloom' ? pal.crystal : accent, trunk: RAMPS[r.pick(sc.bark)][3],
-      glowRamp: sc.glow === 'amethyst' && i % 2 === 0 ? 'glowTeal' : sc.glow, accent2: RAMPS[sc.acc2][4],
+      glowRamp: i % 2 === 0 ? sc.glow : sc.glow2, accent2: RAMPS[sc.acc2][4],
       fert: s.fert, wetMin: s.wet[0], wetMax: s.wet[1], shore: !!s.shore, water: !!s.water,
       weight: s.weight, cluster: s.cluster, food: s.food, regrow: s.tree ? 240 : 60, glow, tree: !!s.tree, anim: ANIM[a] ?? 0, sprites: [],
     });
@@ -140,13 +140,13 @@ export function makeFlora(pal: Palette, biome: BiomeKey, seed: number): PlantSpe
 
 /** a world's plant colours: dominant, secondary and third foliage ramps, accent ramps, a second accent, bark ramps and
  *  the glow ramp (master palette names). The planet's palette sets the mood, the biome shifts it. */
-export interface FloraScheme { dom: RampName; sec: RampName; third: RampName; acc: RampName[]; acc2: RampName; bark: RampName[]; glow: RampName }
+export interface FloraScheme { dom: RampName; sec: RampName; third: RampName; acc: RampName[]; acc2: RampName; bark: RampName[]; glow: RampName; glow2: RampName }
 const PLANET_SCHEME: Record<string, FloraScheme> = {
-  amber: { dom: 'moss', sec: 'sage', third: 'olive', acc: ['coral', 'ochre', 'rust'], acc2: 'ochre', bark: ['fur', 'soil', 'hide'], glow: 'glowTeal' },
-  violet: { dom: 'teal', sec: 'violet', third: 'sage', acc: ['ochre', 'coral', 'plum'], acc2: 'straw', bark: ['hide', 'soil', 'basalt'], glow: 'amethyst' },
-  cyan: { dom: 'sage', sec: 'teal', third: 'moss', acc: ['ochre', 'rust', 'coral'], acc2: 'straw', bark: ['stone', 'soil', 'fur'], glow: 'glowTeal' },
-  crimson: { dom: 'teal', sec: 'olive', third: 'sage', acc: ['rust', 'ochre', 'coral'], acc2: 'ochre', bark: ['hide', 'soil', 'clay'], glow: 'glowAmber' },
-  gold: { dom: 'olive', sec: 'sage', third: 'moss', acc: ['rust', 'coral', 'ochre'], acc2: 'straw', bark: ['fur', 'clay', 'soil'], glow: 'glowAmber' },
+  amber: { dom: 'moss', sec: 'sage', third: 'olive', acc: ['coral', 'ochre', 'rust'], acc2: 'ochre', bark: ['fur', 'soil', 'hide'], glow: 'glowTeal', glow2: 'glowTeal' },
+  violet: { dom: 'teal', sec: 'violet', third: 'sage', acc: ['ochre', 'coral', 'plum'], acc2: 'straw', bark: ['hide', 'soil', 'basalt'], glow: 'amethyst', glow2: 'glowTeal' },
+  cyan: { dom: 'sage', sec: 'teal', third: 'moss', acc: ['ochre', 'rust', 'coral'], acc2: 'straw', bark: ['stone', 'soil', 'fur'], glow: 'glowTeal', glow2: 'glowTeal' },
+  crimson: { dom: 'teal', sec: 'olive', third: 'sage', acc: ['rust', 'ochre', 'coral'], acc2: 'ochre', bark: ['hide', 'soil', 'clay'], glow: 'glowAmber', glow2: 'glowAmber' },
+  gold: { dom: 'olive', sec: 'sage', third: 'moss', acc: ['rust', 'coral', 'ochre'], acc2: 'straw', bark: ['fur', 'clay', 'soil'], glow: 'glowAmber', glow2: 'glowAmber' },
 };
 export function schemeFor(pal: Palette, biome: BiomeKey): FloraScheme {
   const b = { ...(PLANET_SCHEME[pal.key] ?? PLANET_SCHEME.amber) };
@@ -158,6 +158,16 @@ export function schemeFor(pal: Palette, biome: BiomeKey): FloraScheme {
   else if (biome === 'tundra' || biome === 'highland') { b.third = b.dom; b.dom = 'sage'; b.sec = 'teal'; }
   else if (biome === 'crystal') { b.dom = 'teal'; b.sec = 'violet'; b.glow = 'amethyst'; }
   else if (biome === 'ashland') { b.dom = 'olive'; b.sec = 'rust'; b.glow = 'glowAmber'; }
+  // the night's two glow hues, kept related (species alternate between them): teal and violet under the jungle
+  // canopy, teal and green-gold over the marsh, cyan in the meadows, amber on the dry plains (violet in the desert),
+  // ice blue up high, violet and blue in the crystal fields
+  const GLOW2: Partial<Record<BiomeKey, [RampName, RampName]>> = {
+    jungle: ['glowTeal', 'amethyst'], marsh: ['glowTeal', 'malachite'], meadow: ['glowTeal', 'sapphire'],
+    savanna: ['glowAmber', 'glowAmber'], desert: ['glowAmber', 'amethyst'], ashland: ['glowAmber', 'glowAmber'],
+    tundra: ['sapphire', 'glowTeal'], highland: ['sapphire', 'glowTeal'], crystal: ['amethyst', 'sapphire'],
+  };
+  const g2 = GLOW2[biome];
+  if (g2) [b.glow, b.glow2] = g2;
   return b;
 }
 

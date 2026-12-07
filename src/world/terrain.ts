@@ -20,6 +20,7 @@ export { SHADER_NOISE, FOW_FN } from './glsl';
 import { SHADER_NOISE, FOW_FN } from './glsl';
 import { makeSea, makeRivers } from './water';
 import { Rocks } from './rocks';
+import { nightLink } from './floraNight';
 
 /** the ground's texel grid (blockTex.TS texels per metre) as GLSL literals: the grid itself, the painted tile size in
  *  metres and texels */
@@ -114,6 +115,8 @@ export class Terrain {
       uSunW: { value: new THREE.Vector3(-0.53, 0.72, -0.34) }, uRelief: { value: 1 },
       // the thermal field's centre and reach (its spring crust is drawn only in there)
       uCrust: { value: region.thermal ? new THREE.Vector3(region.thermal.x, region.thermal.z, region.thermal.r + 6) : new THREE.Vector3(-999, -999, 0) },
+      // night: glow pools under the glowing plants, the flora's push field (footfall), the biome's glow (floraNight)
+      ...nightLink(region),
     };
     this.mat = this.makeMaterial();
     this.buildMesh();
@@ -231,7 +234,8 @@ vWp = wpos4.xyz; vNw = normalize(mat3(modelMatrix) * objectNormal); vHol = aHol;
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
 uniform highp sampler2DArray uBlocks;
-uniform sampler2D uMoss, uVis, uMat, uShade, uDamp, uEco, uBurn, uGeo;
+uniform sampler2D uMoss, uVis, uMat, uShade, uDamp, uEco, uBurn, uGeo, uGlowPool, uFieldN;
+uniform float uNightK; uniform vec3 uNightGlow;
 uniform float uN, uTime, uRivalLayer, uVeinGain, uRockSide, uWetG, uWater, uRelief;
 uniform vec3 uSunW, uCrust;
 uniform float uLay[32];
@@ -463,6 +467,22 @@ if (spray > 0.01) {
   if (rimK > 0.1) base *= rimK > 0.22 ? vec3(1.34, 1.26, 1.12) : vec3(1.16, 1.12, 1.05);
 }
 emis += base * (1.0 - glowA) * 2.0;
+// night: the light the glowing plants throw on the ground under them, in stepped pixel-art bands (dithered between
+// steps, never a smooth gradient), with a speckle of glowing moss where the light is strongest; and footfall: ground
+// something is walking through or has trampled kindles in the biome's glow, fading as the growth rises again
+if (uNightK > 0.01 && vNw.y > 0.6) {
+  vec4 gp = texture2D(uGlowPool, vWp.xz / uN);
+  if (gp.a > 0.004) {
+    vec3 gc = gp.rgb / gp.a;
+    float Iq = floor(gp.a * 4.0 + bayer4(pxw) * 0.9) / 4.0;
+    emis += gc * Iq * uNightK * 0.55;
+    float sp = h2(floor(vWp.xz * 16.0) + 7.0);
+    if (sp < gp.a * 0.35) emis += gc * uNightK * (0.9 + 0.5 * sin(uTime * 1.3 + sp * 60.0));
+  }
+  vec4 ff = texture2D(uFieldN, pc / uN);
+  float fk = clamp(length(ff.xy - 0.5) * 3.0 + ff.z * 0.8 - 0.03, 0.0, 1.0);
+  if (fk > 0.0) emis += uNightGlow * uNightK * fk * (bayer4(pxw * 0.5) < fk * 1.3 ? 0.9 : 0.2);
+}
 // darker under canopy
 float shade = texture2D(uShade, pc / uN).r;
 base *= 0.55 + 0.45 * shade;
@@ -511,7 +531,7 @@ diffuseColor.rgb *= base;
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;')
         .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = applyFow(gl_FragColor.rgb, vWp);');
     };
-    m.customProgramCacheKey = () => 'oddworld-terrain-pixel49';
+    m.customProgramCacheKey = () => 'oddworld-terrain-pixel50';
     return gbuf(m, 0);
   }
 
