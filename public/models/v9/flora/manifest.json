@@ -15,6 +15,22 @@
    "2/2": 166
   }
  },
+ "bloom": {
+  "file": "models/v9/flora/bloom.glb",
+  "variants": 3,
+  "notes": "flowering herbs: petals open by day and close round a glowing heart at night, nodding bells with glowing clappers, buds and seed clocks",
+  "tris": {
+   "0/0": 318,
+   "0/1": 206,
+   "0/2": 102,
+   "1/0": 504,
+   "1/1": 214,
+   "1/2": 98,
+   "2/0": 426,
+   "2/1": 254,
+   "2/2": 102
+  }
+ },
  "broadleaf": {
   "file": "models/v9/flora/broadleaf.glb",
   "variants": 3,
@@ -61,6 +77,22 @@
    "2/0": 990,
    "2/1": 792,
    "2/2": 468
+  }
+ },
+ "crust": {
+  "file": "models/v9/flora/crust.glb",
+  "variants": 3,
+  "notes": "thermophile mats round hot springs: banded, lobed, cracked, with glowing specks",
+  "tris": {
+   "0/0": 350,
+   "0/1": 147,
+   "0/2": 50,
+   "1/0": 420,
+   "1/1": 147,
+   "1/2": 50,
+   "2/0": 280,
+   "2/1": 147,
+   "2/2": 50
   }
  },
  "crystalbloom": {
@@ -143,6 +175,38 @@
    "2/2": 120
   }
  },
+ "lily": {
+  "file": "models/v9/flora/lily.glb",
+  "variants": 3,
+  "notes": "slit pads with glowing radial veins, upturned rims, water lilies that close over their glowing hearts at night",
+  "tris": {
+   "0/0": 318,
+   "0/1": 214,
+   "0/2": 61,
+   "1/0": 398,
+   "1/1": 264,
+   "1/2": 61,
+   "2/0": 312,
+   "2/1": 218,
+   "2/2": 77
+  }
+ },
+ "lure": {
+  "file": "models/v9/flora/lure.glb",
+  "variants": 3,
+  "notes": "spiral and angler stalks to pulsing faceted bulbs in veined ruffs, filaments of glowing beads",
+  "tris": {
+   "0/0": 313,
+   "0/1": 173,
+   "0/2": 98,
+   "1/0": 313,
+   "1/1": 173,
+   "1/2": 92,
+   "2/0": 843,
+   "2/1": 455,
+   "2/2": 184
+  }
+ },
  "palm": {
   "file": "models/v9/flora/palm.glb",
   "variants": 3,
@@ -157,6 +221,22 @@
    "2/0": 764,
    "2/1": 434,
    "2/2": 137
+  }
+ },
+ "pitcher": {
+  "file": "models/v9/flora/pitcher.glb",
+  "variants": 3,
+  "notes": "tall trumpets and squat ground pitchers on tendrils: ribbed glowing rims, windows, a glowing pool, hinged lids",
+  "tris": {
+   "0/0": 1218,
+   "0/1": 684,
+   "0/2": 219,
+   "1/0": 1216,
+   "1/1": 812,
+   "1/2": 219,
+   "2/0": 1096,
+   "2/1": 748,
+   "2/2": 219
   }
  },
  "reed": {
@@ -191,6 +271,22 @@
    "2/2": 80
   }
  },
+ "sail": {
+  "file": "models/v9/flora/sail.glb",
+  "variants": 3,
+  "notes": "a bulbous root, scaly spines fanning out, veined membranes stretched between (the veins and hems glow), glowing beads on the tips",
+  "tris": {
+   "0/0": 819,
+   "0/1": 356,
+   "0/2": 121,
+   "1/0": 962,
+   "1/1": 420,
+   "1/2": 140,
+   "2/0": 1057,
+   "2/1": 472,
+   "2/2": 155
+  }
+ },
  "shrub": {
   "file": "models/v9/flora/shrub.glb",
   "variants": 3,
@@ -207,6 +303,22 @@
    "2/2": 62
   }
  },
+ "snaptrap": {
+  "file": "models/v9/flora/snaptrap.glb",
+  "variants": 3,
+  "notes": "winged petioles ending in hinged jaws with interlocking cilia (they snap shut), glowing glandular throats, a flower scape",
+  "tris": {
+   "0/0": 1136,
+   "0/1": 380,
+   "0/2": 96,
+   "1/0": 1274,
+   "1/1": 352,
+   "1/2": 96,
+   "2/0": 956,
+   "2/1": 380,
+   "2/2": 96
+  }
+ },
  "spike": {
   "file": "models/v9/flora/spike.glb",
   "variants": 3,
@@ -221,6 +333,22 @@
    "2/0": 290,
    "2/1": 144,
    "2/2": 65
+  }
+ },
+ "sundew": {
+  "file": "models/v9/flora/sundew.glb",
+  "variants": 3,
+  "notes": "spoon rosettes, rising straps and thread leaves bristling with dew-tipped tentacles that glint by day, glow at night and curl in over prey",
+  "tris": {
+   "0/0": 831,
+   "0/1": 250,
+   "0/2": 60,
+   "1/0": 758,
+   "1/1": 186,
+   "1/2": 24,
+   "2/0": 1062,
+   "2/1": 222,
+   "2/2": 32
   }
  },
  "tuft": {

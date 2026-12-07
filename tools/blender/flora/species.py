@@ -951,3 +951,6 @@ BUILDERS = {
     'shrub': shrub, 'fern': fern, 'fiddle': fiddle, 'reed': reed, 'tuft': tuft, 'spike': spike, 'rosette': rosette,
     'coral': coral, 'fungus': fungus, 'bulb': bulb, 'barrel': barrel, 'crystalbloom': crystalbloom, 'eyeflower': eyeflower,
 }
+# the carnivores and alien growth (heroes.py)
+from heroes import HEROES  # noqa: E402
+BUILDERS.update(HEROES)

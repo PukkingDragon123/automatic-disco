@@ -51,8 +51,10 @@ OUTD = os.path.join(HERE, '..', 'out', 'flora')
 TAU = math.tau
 PXM = 32  # texels per metre
 
-# vertex kinds (src/world/floraMesh.ts KIND) + LUM (night bioluminescence, floraGL)
-BARK, LEAF, PETAL, GLOW, SOLID, STEM, CRYSTAL, TINT, LOBE, TENTACLE, MEMBRANE, LIQUID, DEW, MASS, LUM = range(15)
+# vertex kinds (src/world/floraMesh.ts KIND) + LUM (night bioluminescence, floraGL) + VEIN (a surface whose GLOW-role
+# texels glow at night: vein lines, gland dots, rims; its drawing is added with Atlas.add(..., vein=True)) + HVEIN (a
+# VEIN surface on a hinge, like LOBE: trap lobes' glandular insides, pitcher lids' undersides)
+BARK, LEAF, PETAL, GLOW, SOLID, STEM, CRYSTAL, TINT, LOBE, TENTACLE, MEMBRANE, LIQUID, DEW, MASS, LUM, VEIN, HVEIN = range(17)
 # colour roles in the index atlas
 R_BARK, R_LEAF, R_LEAF2, R_ACC, R_GLOW, R_STEM, R_PALE, R_ACC2 = range(8)
 ROLE_NAMES = ['bark', 'leaf', 'leaf2', 'acc', 'glow', 'stem', 'pale', 'acc2']
@@ -492,8 +494,12 @@ class Atlas:
         self.items = []
         self.rects = {}
 
-    def add(self, name, c):
+    def add(self, name, c, vein=False):
+        """vein: the drawing's GLOW-role texels are marked (alpha 255, the rest 200) so the shader lights only them at
+        night on VEIN / HVEIN / MEMBRANE surfaces (src/world/floraGL.ts)"""
         self.items.append((name, c))
+        if vein:
+            self.veins = getattr(self, 'veins', set()) | {name}
         return name
 
     def pack(self):
@@ -519,7 +525,8 @@ class Atlas:
             on = c.a > 0
             sub[..., 0] = np.where(on, c.shade.clip(0, 6) * 32 + 16, 0)
             sub[..., 1] = np.where(on, c.role.astype(np.int32) * 32 + 16, 0)
-            sub[..., 3] = np.where(on, 255, 0)
+            vein = name in getattr(self, 'veins', ())
+            sub[..., 3] = np.where(on, np.where(c.role == R_GLOW, 255, 200) if vein else 255, 0)
             # half-texel inset so nearest sampling never bleeds over the drawing's edge
             self.rects[name] = ((x0 + 0.02) / self.w, (y0 + 0.02) / H, (x0 + c.w - 0.02) / self.w, (y0 + c.h - 0.02) / H)
             # one texel of edge padding (colour only, alpha 0) so magnified edges don't sample black
@@ -1005,7 +1012,8 @@ class Family:
             attrs['_PIVOT'] = acc(A16, 5122, 'VEC4')
             idx = acc(I.reshape(-1, 1)[:, 0].copy(), 5123 if I.dtype == np.uint16 else 5125, 'SCALAR', target=34963)
             js['meshes'].append({'name': 'v%d_l%d' % (v, lod), 'primitives': [{'attributes': attrs, 'indices': idx, 'material': 0}]})
-            H = float(max(p[1] for p in g.P))
+            # (a floating or carpet plant names its own reference size: the game scales it so that is the species' h)
+            H = float(getattr(g, 'href', 0) or max(p[1] for p in g.P))
             ex = {'H': round(H, 4), 'R': round(g.bounds_r(), 4), 'tris': g.tris, 'verts': g.n}
             if lod == 0 and g.anchors:
                 ex['anchors'] = [[round(float(q), 3) for q in a] for a in g.anchors]
@@ -1092,13 +1100,22 @@ def _preview_mat(fam, roles, night):
     at.attribute_name = 'kind'
     cmp = nt.nodes.new('ShaderNodeMath')
     cmp.operation = 'COMPARE'
-    cmp.inputs[1].default_value = float(LUM)
-    cmp.inputs[2].default_value = 0.5
+    cmp.inputs[1].default_value = float(LUM) + 1.0
+    cmp.inputs[2].default_value = 1.6
     nt.links.new(at.outputs['Fac'], cmp.inputs[0])
     em = nt.nodes.new('ShaderNodeMath')
     em.operation = 'MULTIPLY'
     em.inputs[1].default_value = 6.0 if night else 0.6
-    nt.links.new(cmp.outputs[0], em.inputs[0])
+    # (a vein drawing lights only its GLOW texels: alpha 255 there, 200 elsewhere)
+    gt = nt.nodes.new('ShaderNodeMath')
+    gt.operation = 'GREATER_THAN'
+    gt.inputs[1].default_value = 0.9
+    nt.links.new(t.outputs['Alpha'], gt.inputs[0])
+    mk = nt.nodes.new('ShaderNodeMath')
+    mk.operation = 'MULTIPLY'
+    nt.links.new(cmp.outputs[0], mk.inputs[0])
+    nt.links.new(gt.outputs[0], mk.inputs[1])
+    nt.links.new(mk.outputs[0], em.inputs[0])
     nt.links.new(t.outputs['Color'], bs.inputs['Emission Color'])
     nt.links.new(em.outputs[0], bs.inputs['Emission Strength'])
     try:
