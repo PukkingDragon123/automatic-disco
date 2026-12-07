@@ -11,7 +11,7 @@ import { machineMaterial, MU } from './tex';
 import { iconArray, ITEM_INDEX, ITEM_IDS, type ItemId } from './items';
 import { gbuf, F_SEL, F_HOVER } from '../gfx/gbuf';
 import { loadGlb, glbReady } from '../models/glb';
-import { GLB_MACHINES, GlbMachineBatch, GlbSingle, partIndex } from './glbMachines';
+import { GLB_MACHINES, GLB_MOTION, GlbMachineBatch, GlbSingle, partIndex, type GlbMotion } from './glbMachines';
 
 const _m = new THREE.Matrix4(), _p = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color(), _e = new THREE.Euler();
 const AX = { x: new THREE.Vector3(1, 0, 0), y: new THREE.Vector3(0, 1, 0), z: new THREE.Vector3(0, 0, 1) };
@@ -105,6 +105,8 @@ export class FactoryRender {
   }
   private batchKey(b: FBuilding) {
     if (isBelt(b.kind)) return (b.kind === 'pipe' ? 'pipe:' : 'belt:') + b.shape;
+    // MODELS v9: a kind with its own .glb batches by kind (kinds sharing a procedural model get their own .glb)
+    if (GLB_MACHINES[b.kind]) return 'k:' + b.kind;
     return 'm:' + b.def.model + (b.def.model === 'miner' ? b.kind : '');
   }
   private modelOf(b: FBuilding, lod: 'hi' | 'lo' = 'hi'): Model { return modelFor(b.kind, b.def.model, b.def.hooks?.model, lod); }
@@ -126,7 +128,7 @@ export class FactoryRender {
   }
   /** MODELS v9: the .glb batch for a batch key, if that machine has a .glb and it has arrived */
   private glbBatch(k: string): GlbMachineBatch | null {
-    const name = GLB_MACHINES[k], a = name ? glbReady(name) : null;
+    const name = k.startsWith('k:') ? GLB_MACHINES[k.slice(2)] : undefined, a = name ? glbReady(name) : null;
     if (!a) return null;
     let gb = this.glb.get(k);
     if (!gb) { gb = new GlbMachineBatch(a, this.group); this.glb.set(k, gb); }
@@ -134,8 +136,8 @@ export class FactoryRender {
   }
   /** a .glb arrived: its machines leave the procedural batch */
   private rehome() {
-    for (const k of Object.keys(GLB_MACHINES)) {
-      const bt = this.batches.get(k), gb = this.glbBatch(k);
+    for (const kind of Object.keys(GLB_MACHINES)) {
+      const k = 'k:' + kind, bt = this.batches.get(k), gb = this.glbBatch(k);
       if (!bt || !gb || !bt.list.length) continue;
       for (const b of bt.list) { this.keyOf.set(b.id, 'g:' + k); gb.list.push(b); }
       bt.list.length = 0; bt.dirty = true;
@@ -189,7 +191,7 @@ export class FactoryRender {
     _p.premultiply(_m);
   }
   /** a moving part's own motion (about its pivot) into _p */
-  private partPose(b: FBuilding, p: Part) {
+  private partPose(b: FBuilding, p: GlbMotion) {
     _p.identity();
     let a = 0;
     const ph = b.phase;
@@ -269,9 +271,10 @@ export class FactoryRender {
       inst.commit(list.length);
     }
   }
-  /** instance i of a .glb set at _m, its 'part<k>' nodes posed like the procedural model's parts[k] */
+  /** instance i of a .glb set at _m, its 'part<k>' nodes posed by the model's GLB_MOTION[k] (else like the procedural
+   *  model's parts[k]) */
   private glbPose(inst: GlbMachineBatch['inst'], i: number, b: FBuilding) {
-    const parts = this.modelOf(b).parts;
+    const parts: GlbMotion[] = GLB_MOTION[inst.asset.name] ?? this.modelOf(b).parts;
     inst.set(i, _m, (node) => { const p = parts[partIndex(node)]; if (!p) return null; this.partPose(b, p); return _p; });
   }
   /** the selected and hovered buildings, drawn singly so the post pass rims them */

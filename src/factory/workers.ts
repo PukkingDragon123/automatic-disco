@@ -22,6 +22,7 @@ import { Sites } from '../logistics/sites';
 import { mod } from '../logistics/unlocks';
 import { workerProfile, type WorkerProfile } from '../life/cyber';
 import { NEEDS } from '../beasts/needs';
+import { workSpot } from './glbMachines';
 
 /** a ranch beast's runtime as the harness reads it (beasts/ranch.ts Rt) */
 interface BeastLink { b: { needs: { food: number }; stress: { v: number } } }
@@ -571,9 +572,11 @@ export class Workers {
     const b = w.target;
     if (!b || b.dead) { this.release(w.c); return; }
     if (b.operator !== w.c) b.operator = w.c;
-    if (!this.goTo(w, b)) { w.state = 'find'; return; }
+    // MODELS v9: a machine with a work station (its .glb's 'work' anchor) is worked from there, facing it
+    const ws = workSpot(b, w.c.radius);
+    if (ws ? !this.go(w, ws.x, ws.z, 0.3) : !this.goTo(w, b)) { w.state = 'find'; return; }
     w.state = 'work';
-    this.face(w.c, b.x, b.z);
+    if (ws) w.c.yaw = ws.yaw; else this.face(w.c, b.x, b.z);
     if (b.status === 'working') this.workAnim(w, dt);
   }
   // ------------------------------------------------------------------ mining by hand
