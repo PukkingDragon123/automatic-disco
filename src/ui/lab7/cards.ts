@@ -162,7 +162,7 @@ const LIT = { calm: '#9fe08a', uneasy: '#ffc560', brk: '#ff6a4a', rogue: '#ff3a2
 export function rogueMeter(b: Beast, now: number, W = 300): HTMLDivElement {
   const th = thresholds(body(b).temper), v = Math.max(0, Math.min(100, b.stress.v)), max = Math.max(100, th.rogue);
   const w = document.createElement('div'); w.className = 'bz-rogue';
-  const phase = b.stress.phase === 'rogue' ? `ROGUE ${Math.max(0, Math.ceil(b.stress.until - now))} S` : b.stress.phase === 'sulk' ? 'SULKING' : b.stress.phase === 'breaking' ? 'ABOUT TO BREAK' : b.stress.phase.toUpperCase();
+  const phase = b.stress.phase === 'rogue' ? `ROGUE ${Math.max(0, Math.ceil(b.stress.until - now))} S` : b.stress.phase === 'sulk' ? 'SULKING' : b.stress.phase === 'breaking' ? (W < 290 ? 'BREAKING' : 'ABOUT TO BREAK') : b.stress.phase.toUpperCase();
   const lit = b.stress.phase === 'rogue' ? LIT.rogue : v >= th.brk ? LIT.brk : v >= th.uneasy ? LIT.uneasy : LIT.calm;
   const lab = document.createElement('div'); lab.className = 'bz-rlab';
   const l = document.createElement('span'); l.className = 'l'; l.append(ico('gauge', 18), t16(`ROGUE METER ${Math.round(v)}`));

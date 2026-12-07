@@ -300,7 +300,7 @@ export class SpliceRig {
     const why = canBreed(A, B, R.now);
     if (why) kv.append(t16(`NOT NOW: ${why.toUpperCase()}`));
     kid.append(well, kv); F.append(kid);
-    if (!why) F.append(t16(`GESTATION ${fmt(AGE.gestation * 0.8)} · GROWN IN ${fmt(AGE.grow)}`, 'bz-sub'));
+    if (!why) F.append(t16(`BORN IN ${fmt(AGE.gestation * 0.8)} · ADULT AT ${fmt(AGE.grow)}`, 'bz-sub'));
     const jobs = document.createElement('div'); jobs.className = 'rg-jobs';
     jobs.append(t16('PREDICTED JOB', 'bz-sub'));
     f.jobs.slice(0, 3).forEach((j, i) => {
