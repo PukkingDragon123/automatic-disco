@@ -129,6 +129,10 @@ export class Salvage {
   sourceAt(x: number, z: number): ClawSource | string {
     const p = this.wreck?.at(x, z, 0.3);
     if (p) return { k: 'piece', p, name: p.name };
+    // what lies loose on the ground (a log, a felled trunk, wall rubble: the physics hooks) comes before the seam under it
+    let ext: ExtClaw | null = null;
+    for (const f of this.ext) { ext = f(x, z); if (ext) break; }
+    if (ext && ext.tree === undefined) return { k: 'ext', ext, item: ext.item, name: ext.name };
     const R = this.c.g.region, di = R.depositAt(x, z, 0.4);
     if (di >= 0) {
       const d = R.deposits[di], ore = d.ore ? ORES[d.ore] : null;
@@ -138,7 +142,7 @@ export class Salvage {
         return { k: 'seam', i: di, item, name: `${itemName(item)} seam` };
       }
     }
-    for (const f of this.ext) { const e = f(x, z); if (e) return e.tree !== undefined ? { k: 'tree', i: e.tree, item: e.item, name: e.name, ext: e } : { k: 'ext', ext: e, item: e.item, name: e.name }; }
+    if (ext && ext.tree !== undefined) return { k: 'tree', i: ext.tree, item: ext.item, name: ext.name, ext };
     const F = this.c.g.world.flora; let tree = -1, bd = 1.3 * 1.3;
     F.near(x, z, 1.3, (i, d2) => { if (d2 < bd && F.bio[i] > 0.35 && F.species[F.sp[i]]?.tree) { bd = d2; tree = i; } });
     if (tree >= 0 && ITEMS['wood']) return { k: 'tree', i: tree, item: 'wood', name: 'Tree' };
