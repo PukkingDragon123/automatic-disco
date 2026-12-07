@@ -336,10 +336,11 @@ function coverFor(lineage: Lineage, genes: string[], r: Rand): Cover {
 }
 
 /** a wild species for an ecological role (or a named kind), coloured from the planet */
-export function wildDesign(role: Role | Kind | string, pal: Palette, seed: number): Design {
-  // the bestiary first: a role is usually filled by one of the hand-designed species
+export function wildDesign(role: Role | Kind | string, pal: Palette, seed: number, allow?: (beast: string) => boolean): Design {
+  // the bestiary first: a role is usually filled by one of the hand-designed species (`allow` keeps some out: the
+  // bio-loop species a region does not have yet, game/world.ts)
   if (role in BEASTS) return beastDesign(role, seed);
-  const bs = beastsFor(role);
+  const bs = beastsFor(role).filter((b) => !allow || allow(b));
   if (bs.length && new Rand(seed ^ 0xb357).next() < 0.65) return beastDesign(bs[Math.floor(new Rand(seed ^ 0x51d).next() * bs.length)], seed);
   const r = new Rand(seed);
   const kind: Kind = role in ROLES ? r.weighted(ROLES[role as Role]) : (role as Kind) in KINDS ? (role as Kind) : 'grazer';

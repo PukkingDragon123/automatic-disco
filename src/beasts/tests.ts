@@ -2,6 +2,7 @@
 //   forecast   per-slot odds (and job odds) against 10 000 seeded births, within +-3% (three crosses, splices included)
 //   archetypes each of the ten genomes derives its table job (genome alone, and with its implants at its tier),
 //              fodder, comfort expectation, tier and diet
+//   paths      each archetype bred for real from the species open at its CI tier (biomes.ts), within the rig's 2 slots
 //   meter      the 50/80/100 thresholds and their timings, the 60 s pre-alert, catharsis at 30 with 4 min immunity,
 //              Docile/Volatile shifts, the Inhibitor's sulk, escapes, the falls, overjoyed's 5 min + 10%/min
 //   life       capture and taming, growing up, the long life (about 3 h, age seldom kills), litters, needs, load
@@ -18,6 +19,9 @@ import { NEEDS, freshNeeds, tickNeeds, feed, expectation } from './needs';
 import { tierOf, fitOf, neuralLoad, capacityOf, type Implant } from './implants';
 import { catchWild, makeBeast, tick, install, conceive, deliver, canBreed, workMul, stage, fodder as fodderOf, scores, assignJobs, TAME_AFTER, type Beast } from './beast';
 import { LineageBook, saveBeasts, loadBeasts } from './save';
+import { allPaths, reachableAt } from './paths';
+import { openSpecies, BIOME_TABLE } from './biomes';
+import { SPECIES_GENES } from './species';
 import { recipeFor } from '../life/species';
 import { buildRig } from '../life/morph';
 
@@ -106,6 +110,20 @@ export function runTests(log: (s: string) => void = console.log): Check[] {
     check('every spliced region gets its stapled graft seam', Object.keys(want).every((k) => got[k] === want[k]), got);
     const wild = designOf(wildGenome('stiltwool', 4));
     check('a wild beast is its bestiary species unchanged', !wild.splice && wild.beast === 'stiltwool' && wild.plan === 'quadruped');
+  });
+
+  // ------------------------------------------------------------------------------------------- splice paths
+  guard('paths', () => {
+    // every archetype comes out of a real breeding path from the species of the biomes open at its CI tier, within
+    // the rig's 2 slots: catch two of the base, sample the donors, load the vials (paths.ts)
+    for (const p of allPaths({ n: 1500 })) {
+      const open = new Set(openSpecies(p.ci)), last = p.steps[p.steps.length - 1];
+      const ok = p.ok && p.species.every((sp) => open.has(sp)) && p.vialsMax <= 2 && !!last && last.p > 0.3;
+      check(`splice path ${p.name}`, ok, `${p.line} [${p.steps.map((st) => `gen ${st.gen} ${(st.p * 100).toFixed(0)}%`).join(', ')}]`);
+    }
+    check('the first region (CI 0) reaches the Dungbull and the Puffram; CI 4 reaches all ten', reachableAt(0).join() === 'dungbull,puffram' && reachableAt(4).length === 10, { 0: reachableAt(0), 1: reachableAt(1), 3: reachableAt(3) });
+    check('the first region has exactly its five species', openSpecies(0).join() === 'stiltwool,woolpuff,mossback,scaleback,gapejaw', openSpecies(0));
+    check('every bio-loop species lives in one biome', Object.keys(SPECIES_GENES).every((sp) => BIOME_TABLE.filter((b) => b.species.includes(sp)).length === 1));
   });
 
   // ------------------------------------------------------------------------------------------- the rogue meter

@@ -61,6 +61,8 @@ export const SPECIES_GENES: Record<string, SpeciesGenes> = {
     tags: { jaw: ['tongue'], torso: ['gut'], forelimbs: ['leap'], hindlimbs: ['leap'], cover: ['slime'] } }),
 };
 export const SPECIES_IDS = Object.keys(SPECIES_GENES);
+/** what the trap holds: medium bodies and under (V9 2.3: a sedative dart for the large ones, PATH capture:large) */
+export const LARGE = ['knuckler', 'lancehorn', 'shellhunter', 'gallowneck'];
 /** the first region's catchable species (V9 2.3) */
 export const FIRST_REGION = ['stiltwool', 'woolpuff', 'mossback', 'scaleback', 'gapejaw'];
 export const speciesName = (id: string) => BEASTS[id]?.name ?? id;

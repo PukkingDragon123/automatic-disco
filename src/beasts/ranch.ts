@@ -36,7 +36,8 @@ import { roomsOf } from '../rooms/system';
 import { boundsOf, insideInset } from '../rooms/grid';
 import type { Room } from '../rooms/rooms';
 import { ROOM_TYPE, type RoomTypeId } from '../rooms/classify';
-import { SPECIES_GENES, speciesName } from './species';
+import { SPECIES_GENES, speciesName, LARGE } from './species';
+import { openSpecies } from './biomes';
 import { SLOTS, SLOT_NAME, shown, makeVial, type Slot, type Vial } from './genome';
 import { NEEDS } from './needs';
 import { JOB, type JobId } from './jobs';
@@ -91,8 +92,7 @@ export interface Pairing { mother: number; father: number; vials: Vial[] }
 
 interface CX { __job?: number; __beast?: Rt; __lure?: number }
 const X = (c: Creature) => c as unknown as CX;
-/** what the trap holds: medium bodies and under (V9 2.3: a sedative dart for the large ones, PATH capture:large) */
-export const LARGE = ['knuckler', 'lancehorn', 'shellhunter', 'gallowneck'];
+export { LARGE };
 const TRAP_RANGE = 14, SAMPLE_S = 10, SEQ_S = 40, SURGERY_S = 30, RECOVER_S = 60;
 const PEN_TYPES: RoomTypeId[] = ['pen', 'barn', 'breeding_pen'];
 
@@ -549,15 +549,24 @@ export class Ranch {
     if (j === 'scout' && c) this.wildNear(c.x, c.z);
     this.note(`${b.name} is overjoyed`); this.emit('beast-overjoyed', { id: b.id, job: j });
   }
-  /** a scout brings in a capturable beast: a wild one of the first region's species walks up near the traps */
+  /** the bio-loop species open now: the first region's, then each biome's at its CI tier (beasts/biomes.ts; no PATH,
+   *  as on a QA stage: all of them) */
+  openSpecies(): string[] { const p = this.path() as { tier?: number } | null; return openSpecies(p && typeof p.tier === 'number' ? p.tier : 9); }
+  /** a scout brings in a capturable beast: a wild one of the species open now that the trap holds walks up near it */
   wildNear(x: number, z: number) {
-    const ids = Object.keys(SPECIES_GENES).filter((s) => !LARGE.includes(s) && ['stiltwool', 'woolpuff', 'mossback', 'scaleback', 'gapejaw'].includes(s));
+    const ids = this.openSpecies().filter((s) => SPECIES_GENES[s] && (!LARGE.includes(s) || this.has('capture:large')));
+    if (!ids.length) return;
     const sp = this.r.pick(ids);
+    // it is driven up to a baited Cage Trap when there is one (inside the trap's lure range), else beside the scout
+    const trap = this.f?.buildings.filter((b) => !b.dead && b.kind === 'cage_trap' && (b.inBuf.get(FODDER() as ItemId) ?? 0) >= 2).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0];
+    const a = this.r.range(0, Math.PI * 2), d = trap ? this.r.range(6, 9) : this.r.range(3, 6);
+    const px = (trap?.x ?? x) + Math.cos(a) * d, pz = (trap?.z ?? z) + Math.sin(a) * d;
     const Rg = (this.g.world as unknown as { region: { pal: never } }).region;
     import('../life/design').then(({ wildDesign }) => {
-      const d = wildDesign(sp, Rg.pal, (this.now * 1000) | 0);
-      const s = this.g.run.reg.add(d, 'wild', null, 'grazer' as never, this.now);
-      this.g.world.spawn(s, 'wild', x + this.r.range(-6, 6), z + this.r.range(-6, 6), false);
+      const dz = wildDesign(sp, Rg.pal, (this.now * 1000) | 0);
+      const s = this.g.run.reg.add(dz, 'wild', null, 'grazer' as never, this.now);
+      const c = this.g.world.spawn(s, 'wild', px, pz, false);
+      if (c) { c.homeX = px; c.homeZ = pz; this.pop(c, 'BROUGHT IN', 'good'); this.note(`A ${speciesName(sp)} was driven in${trap ? ' to the Cage Trap' : ''}`); }
     }).catch(() => { /* no design */ });
   }
   private died(rt: Rt) {

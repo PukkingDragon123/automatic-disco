@@ -12,6 +12,7 @@ import { Eco, WILD_CAP } from '../eco/eco';
 import { profileOf, activity } from '../eco/profile';
 import { wildDesign, mutate, divergence, nameFor, type Role } from '../life/design';
 import { FIRST_REGION } from '../beasts/species';
+import { isBioSpecies } from '../beasts/biomes';
 import { Rand, clamp, hash01 } from '../core/rand';
 import { BEASTS } from '../life/bestiary';
 import { B } from '../world/blockTex';
@@ -73,8 +74,11 @@ export class World {
     const roles: Role[] = ['mite', 'mite', 'grazer', 'stalker', 'apex', 'scavenger', 'flyer'];
     if (bi.fauna >= 0.8 && bi.key !== 'desert') roles.push('tank');
     if (bi.moist > 0.45) roles.push('snail');
+    // the bio-loop species come as their own herds (spawnBioHerds; the other biomes' with the CI tiers,
+    // beasts/biomes.ts): the role fauna are the bestiary's others and the procedural kinds, so the first region
+    // shows only its five catchable species
     roles.forEach((role, i) => {
-      const d = wildDesign(role, R.pal, this.seed * 977 + i * 131);
+      const d = wildDesign(role, R.pal, this.seed * 977 + i * 131, (b) => !isBioSpecies(b));
       const sp = this.reg.add(d, 'wild', null, role, 0);
       this.roles.set(sp.id, role);
       const [groups, a, b] = ROLE_GROUPS[role] ?? [1, 1, 2];
@@ -99,8 +103,8 @@ export class World {
 
   /** V9 2.3: the first region's catchable species graze within reach of the camp (20-70 m), a herd of each; the
    *  Stiltwool herd walks in later (the PATH's 0:12 world change, beasts/system.ts calls this with its id) */
-  spawnBioHerds(r: Rand, only?: string[]) {
-    const R = this.region, ids = only ?? FIRST_REGION.filter((id) => id !== 'stiltwool');
+  spawnBioHerds(r: Rand, only?: string[]): { id: string; x: number; z: number; n: number }[] {
+    const R = this.region, ids = only ?? FIRST_REGION.filter((id) => id !== 'stiltwool'), out: { id: string; x: number; z: number; n: number }[] = [];
     ids.forEach((id, i) => {
       if (!BEASTS[id]) return;
       const d = wildDesign(id, R.pal, this.seed * 977 + 4021 + i * 173);
@@ -120,7 +124,9 @@ export class World {
         c.herd = herd; c.energy = r.range(0.6, 0.95); c.homeX = at[0]; c.homeZ = at[1];
         this.herds.get(herd)!.push(c);
       }
+      out.push({ id, x: at[0], z: at[1], n: this.herds.get(herd)!.length });
     });
+    return out;
   }
 
   /** titans: rare colossi, by biome (0..2 per region; n forces the count) */

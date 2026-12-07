@@ -18,6 +18,8 @@ import { Ranch, ranchOf, fmt } from './ranch';
 import { Lead } from '../robot/lead';
 import { Harvest } from '../game/dnaHarvest';
 import { SPECIES_IDS, speciesName } from './species';
+import { BIOME_TABLE } from './biomes';
+import { toast } from '../ui/kit';
 import { installBeastsUI } from '../ui/lab7/beasts';
 
 /** what each piece of furniture says in the inspector (its live state from the ranch) */
@@ -72,6 +74,28 @@ export function install(g: Game) {
   const stilt = () => { if (herd) return; herd = true; g.world.spawnBioHerds(new Rand(hashi(g.world.seed, 0x571)), ['stiltwool']); };
   g.on('world-change', (d: { id?: string }) => { if (d?.id === 'stiltwool-herd') stilt(); });
   g.update$.push(() => { if (!herd && g.world.time > 12 * 60) stilt(); });
+
+  // the other biomes open with the CI tiers (beasts/biomes.ts): their herds wander into reach; a loaded run brings
+  // back those of the tiers it had reached
+  const opened = new Set<string>();
+  const openBiomes = (tier: number, quiet = false) => {
+    for (const bt of BIOME_TABLE) {
+      if (bt.ci <= 0 || bt.ci > tier || opened.has(bt.key)) continue;
+      opened.add(bt.key);
+      const at = g.world.spawnBioHerds(new Rand(hashi(g.world.seed, 0xb10e + bt.ci)), bt.species);
+      if (quiet || !at.length) continue;
+      const names = at.map((h) => speciesName(h.id));
+      const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+      toast(`<b>${list}</b> herds come ${bt.from}. New genes for the rig.`, 'story', 6500);
+      R.note(`${list} herds came ${bt.from}`);
+      g.emit('biome-open' as never, { biome: bt.key, ci: bt.ci, herds: at } as never);
+    }
+  };
+  g.on('ci-tier', (d: { tier?: number }) => openBiomes(d?.tier ?? 0));
+  const tierNow = () => (g as unknown as { path?: { tier?: number } }).path?.tier ?? 0;
+  if (g.opts.resumeColony) {
+    if (g.colony?.ready) queueMicrotask(() => openBiomes(tierNow(), true)); else g.on('colony-ready', () => openBiomes(tierNow(), true));
+  }
 
   // the save
   if (g.opts.resumeColony) R.load();
