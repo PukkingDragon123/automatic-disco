@@ -336,7 +336,7 @@ export class Salvage {
   /** a stroke on another system's source is done: what comes off flies to the crate (the piece itself first) */
   private extDone(e: ExtClaw, tip: THREE.Vector3, by: Arm | Drone, gy: number): number {
     const r = e.done(tip, by), n = typeof r === 'number' ? r : r.n, obj = typeof r === 'number' ? undefined : r.obj;
-    if (n <= 0 || !('hpt' in by)) return n;
+    if (n <= 0 || !('hpt' in by)) { obj?.removeFromParent(); return n; }
     floatText(this.c.g, tip.x, gy + 1.3, tip.z, `+${n} ${itemName(e.item).toUpperCase()}`, 'good' as never, { life: 1.4 });
     for (let k = 0; k < n; k++) this.chunkTo(e.item, tip, by.name, k === 0 ? obj : undefined);
     this.c.g.emit('hand-mined', { item: e.item, source: e.name, n, x: tip.x, z: tip.z, by: by.name });

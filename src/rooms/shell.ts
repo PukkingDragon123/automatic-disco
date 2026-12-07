@@ -170,6 +170,8 @@ export class Shell {
   got: Cost = {};
   /** how far along the plan's work line the builders have got (work-seconds) */
   laid = 0;
+  /** wall segments knocked out (physics: src/physics/shells.ts): their frame, cladding and fittings read as not laid */
+  broken = new Set<number>();
   constructor(public plan: Plan) {}
   /** the full bill */
   get need(): Cost { return this.plan.cost; }
@@ -203,7 +205,7 @@ export class Shell {
   /** lay everything delivered at once (tests, debug, a finished room loaded from an older save) */
   layAll() { this.laid = this.cap(); }
   /** 0..1 of a piece */
-  progress(i: number): number { const p = this.plan.pieces[i]; return p.work <= 0 ? (this.laid >= p.w0 ? 1 : 0) : Math.max(0, Math.min(1, (this.laid - p.w0) / p.work)); }
+  progress(i: number): number { const p = this.plan.pieces[i]; if (this.broken.size && p.seg !== undefined && p.kind !== 'footing' && this.broken.has(p.seg)) return 0; return p.work <= 0 ? (this.laid >= p.w0 ? 1 : 0) : Math.max(0, Math.min(1, (this.laid - p.w0) / p.work)); }
   get done() { return this.laid >= this.plan.work - EPS; }
   /** 0 staked out, 1..5 the stage being built (STAGES[k - 1]), 6 finished */
   stageIndex(): number {
