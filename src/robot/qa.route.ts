@@ -243,7 +243,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       let ok = true;
       for (const arm of c.arms.filter((a) => a.kind === 'manipulator' || a.kind === 'drill' || a.kind === 'welder')) {
         const h = arm.hpt.angle + pod.yaw, saved = arm.target;
-        let n = 0, yes = 0, falseYes = 0, falseNo = 0, worst = 0; const bad: string[] = [];
+        let n = 0, yes = 0, falseYes = 0, falseNo = 0, hull = 0, worst = 0; const bad: string[] = [];
         for (let ai = -8; ai <= 8; ai++) for (let r = POD_R + 0.5; r <= arm.reach + 1.5; r += 0.3) {
           const a = h + ai * 0.24, x = pod.x + Math.sin(a) * r, z = pod.z + Math.cos(a) * r, gy = g.world.surfaceY(x, z);
           const say = arm.inReach(x, z);
@@ -253,14 +253,16 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
           const miss = Math.hypot(tp.x - x, tp.y - gy - TOUCH_Y, tp.z - z);
           n++;
           if (say) { yes++; worst = Math.max(worst, miss); }
-          // yes but the fingertips stop short (a 12 cm slack), or no though they touch (the IK's 3 cm stretch band)
+          // yes but the fingertips stop short (a 12 cm slack), or no though they touch (the IK's 3 cm stretch band).
+          // Within a metre of the hull the servos fold the claw back under the shoulder, through the hull's skirt:
+          // inReach keeps the claw off it, so a touch there is not counted against it
           if (say && miss > 0.12) { falseYes++; if (bad.length < 4) bad.push(`said yes at ${r.toFixed(1)} m/${(ai * 0.24).toFixed(2)} rad, missed by ${miss.toFixed(2)}`); }
-          if (!say && miss < 0.03) { falseNo++; if (bad.length < 4) bad.push(`said no at ${r.toFixed(1)} m/${(ai * 0.24).toFixed(2)} rad, touched`); }
+          if (!say && miss < 0.03) { if (r < POD_R + 1) hull++; else { falseNo++; if (bad.length < 4) bad.push(`said no at ${r.toFixed(1)} m/${(ai * 0.24).toFixed(2)} rad, touched`); } }
         }
         arm.target = saved;
         const pass = falseYes === 0 && falseNo <= Math.max(3, yes * 0.04);
         ok &&= pass;
-        lines.push(`${arm.name} (reach ${arm.reach.toFixed(2)} m): ${yes}/${n} spots in reach, the tip within ${worst.toFixed(3)} m of every one; ${falseYes} yes-but-missed, ${falseNo} no-but-touched${bad.length ? ' (' + bad.join('; ') + ')' : ''}`);
+        lines.push(`${arm.name} (reach ${arm.reach.toFixed(2)} m): ${yes}/${n} spots in reach, the tip within ${worst.toFixed(3)} m of every one; ${falseYes} yes-but-missed, ${falseNo} no-but-touched (${hull} under the shoulder by the hull)${bad.length ? ' (' + bad.join('; ') + ')' : ''}`);
       }
       for (let k = 0; k < 80; k++) for (const a of c.arms) a.update(1 / 20, 0);
       const line = `ROBOT REACH ${ok ? 'PASS' : 'FAIL'}: ${lines.join(' | ')}`;
