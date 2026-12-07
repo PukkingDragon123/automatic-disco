@@ -40,6 +40,8 @@ export function penSpot(g: unknown, P: V): { x: number; z: number; w: number; d:
 export function placeGrave(g: unknown, at: { x: number; z: number }): THREE.Group {
   const G = anyG(g as never), y = G.world.surfaceY(at.x, at.z);
   const root = new THREE.Group(); root.name = 'teo-grave'; root.position.set(at.x, y, at.z); root.userData.teoGrave = true;
+  // dug ground: nothing grows through the grave
+  try { const F = G.world.flora, cut: number[] = []; F.near(at.x, at.z, 1.7, (i: number) => { cut.push(i); }); for (const i of cut) F.remove(i); } catch { /* no flora */ }
   placeGlb(root, 'wreck_panel', { x: 0, y: 0.05, z: -0.35, rx: -0.12, s: 0.42 });
   placeGlb(root, 'wreck_strut', { x: -0.15, y: 0.02, z: 0.05, rz: 0.08, s: 0.3 });
   placeGlb(root, 'wreck_strut', { x: 0.15, y: 0.6, z: 0.05, rz: Math.PI / 2, s: 0.18 });
@@ -226,9 +228,13 @@ export const FALLEN: EventDef = {
     T.carried = false; T.set(hatch.x, st.ground(hatch.x, hatch.z), hatch.z);
     await c.tween(1.2, (u) => { drone.position.y += 2.5 * u * 0.05; });
     // 5. at the pod: his last three lines
+    // the grass where he lies goes flat under the drone's downwash (it stands again when the scene ends)
+    const F = G.world?.flora, flat: number[] = [];
+    try { F?.near?.(hatch.x, hatch.z, 2.8, (i: number) => { flat.push(i); F.setGrow(i, 0.1); }); } catch { /* no flora */ }
+    c.onEnd(() => { for (const i of flat) { try { F.setGrow(i, 1); } catch { /* flora gone */ } } });
     const L5 = hatch.clone().setY(hatch.y + 0.3);
-    c.cam.cut(view(L5, a + 1.3, 3.2, 0.9), L5, 34);
-    c.cam.move({ pos: view(L5, a + 1.15, 2.4, 0.7), look: hatch.clone().setY(hatch.y + 0.25), fov: 30, dur: 12, ease: 'inOut' });
+    c.cam.cut(view(L5, a + 1.3, 3, 1.5), L5, 34);
+    c.cam.move({ pos: view(L5, a + 1.15, 2.3, 1.25), look: hatch.clone().setY(hatch.y + 0.25), fov: 30, dur: 12, ease: 'inOut' });
     rain.set(0.3);
     await c.wait(1.2);
     await c.say(`Seven... the filter. It cracked when we came down. Six years ago.`, { who: 'TEO', style: 'plain', pitch: 0.74, hold: 1 });
