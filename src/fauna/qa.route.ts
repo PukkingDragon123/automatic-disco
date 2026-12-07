@@ -72,6 +72,14 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   let pauseAt = -1, seen = 0;
   g.update$.push(() => { seen++; if (pauseAt >= 0 && seen >= pauseAt) { g.paused = true; pauseAt = -1; } });
   const look = (x: number, z: number, d = 9, yawDeg = 200) => { g.cam.lookAt(x, z, true); g.cam.dist = g.cam.distGoal = d; g.cam.yaw = g.cam.yawGoal = (yawDeg * Math.PI) / 180; return [x, z]; };
+  /** eye d metres from a point at height y (a bird in the air, a bug on a stem): the RTS camera targets the ground, so slide the target down the view ray */
+  const aim = (x: number, y: number, z: number, d: number, yawDeg: number) => {
+    const yaw = (yawDeg * Math.PI) / 180, up = y - g.world.region.heightAt(x, z) - 0.5;
+    let D = d, p = g.cam.pitch(D);
+    for (let k = 0; k < 3; k++) { D = Math.max(0.6, d + up / Math.sin(p)); p = g.cam.pitch(D); }
+    const s = up / Math.tan(p);
+    g.cam.lookAt(x - Math.sin(yaw) * s, z - Math.cos(yaw) * s, true); g.cam.dist = g.cam.distGoal = D; g.cam.yaw = g.cam.yawGoal = yaw;
+  };
 
   const bays: Bay[] = [];
   const pairs: { a: Creature; b: Creature; x: number; z: number; pen: boolean }[] = [];
@@ -177,8 +185,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     Object.assign(Q, {
       AV, fl,
       birds: () => AV.flocks.map((f) => ({ sp: f.sp.id, mode: f.mode, spot: f.spot, at: [Math.round(f.cx), Math.round(f.cz)], states: f.birds.map((b) => b.state).join(','), ready: f.birds.every((b) => !!b.m) })),
-      flock: (k: keyof typeof fl, d = 5, yaw = 200) => { const f = fl[k]; if (!f) return null; const b = f.birds[0]; return look(f.mode === 'soar' ? f.soar.x : b ? (b.x + f.cx) / 2 : f.cx, f.mode === 'soar' ? f.soar.z : b ? (b.z + f.cz) / 2 : f.cz, d, yaw); },
-      bird: (k: keyof typeof fl, i = 0, d = 2.5, yaw = 200) => { const b = fl[k]?.birds[i]; if (!b) return null; g.cam.lookAt(b.x, b.z, true); g.cam.dist = g.cam.distGoal = d; g.cam.yaw = g.cam.yawGoal = (yaw * Math.PI) / 180; return [b.x, b.y, b.z, b.state]; },
+      flock: (k: keyof typeof fl, d = 5, yaw = 200) => { const f = fl[k]; if (!f?.birds.length) return null; const n = f.birds.length, c = f.birds.reduce((a, b) => [a[0] + b.x / n, a[1] + b.y / n, a[2] + b.z / n], [0, 0, 0]); aim(c[0], c[1], c[2], d, yaw); return [f.mode, ...c.map((v) => +v.toFixed(1))]; },
+      bird: (k: keyof typeof fl, i = 0, d = 2.5, yaw = 200) => { const b = fl[k]?.birds[i]; if (!b) return null; aim(b.x, b.y, b.z, d, yaw); return [b.x, b.y, b.z, b.state]; },
       display: (k: keyof typeof fl = 'show') => { const f = fl[k]; const m = f?.birds.find((b) => b.male) ?? f?.birds[0]; return m ? AV.display(m) : false; },
       flush: (k: keyof typeof fl) => { const f = fl[k]; if (f) AV.flush(f); return !!f; },
     });
@@ -213,7 +221,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
         giants: IV.giants.map((x) => ({ sp: x.sp.id, state: x.state, ready: !!x.m, at: [+x.x.toFixed(1), +x.z.toFixed(1)] })), log: IV.log.slice(-12) }),
       swarm: (k: keyof typeof sw, d = 4, yaw = 200) => { const s = sw[k]; if (!s) return null; const b = s.bugs[0]; return look(b ? (b.x + s.cx) / 2 : s.cx, b ? (b.z + s.cz) / 2 : s.cz, d, yaw); },
       /** frame bug i of a swarm close up and freeze the sim two frames on (resume() to go on) */
-      bug: (k: keyof typeof sw, i = 0, d = 1.6, yaw = 200) => { const b = sw[k]?.bugs[i]; if (!b) return null; g.paused = false; g.cam.lookAt(b.x, b.z, true); g.cam.dist = g.cam.distGoal = d; g.cam.yaw = g.cam.yawGoal = (yaw * Math.PI) / 180; seen = 0; pauseAt = 2; return [+b.x.toFixed(2), +b.y.toFixed(2), +b.z.toFixed(2), b.mode]; },
+      bug: (k: keyof typeof sw, i = 0, d = 1.6, yaw = 200) => { const b = sw[k]?.bugs[i]; if (!b) return null; g.paused = false; aim(b.x, b.y, b.z, d, yaw); seen = 0; pauseAt = 2; return [+b.x.toFixed(2), +b.y.toFixed(2), +b.z.toFixed(2), b.mode]; },
       giant: (k: keyof typeof gi, d = 4, yaw = 200) => { const x = gi[k]; return x ? look(x.x, x.z, d, yaw) : null; },
       walk: (k: keyof typeof gi) => { const x = gi[k]; if (!x) return false; x.tx = x.x + 5; x.tz = x.z - 4; x.state = 'walk'; x.t = 0; x.dur = 30; return true; },
       threaten: (k: keyof typeof gi) => { const x = gi[k]; if (!x) return false; x.cdThreat = 0; return IV.threaten(x, x.x + Math.sin(x.yaw) * 3, x.z + Math.cos(x.yaw) * 3); },
