@@ -85,13 +85,13 @@ export class Hud {
     this.root.append(p.el);
     const mk = (k: ResK, mat: boolean) => {
       const r = el('div', 'mr-g' + (mat ? ' mat' : ''), p.body); r.dataset.k = k;
-      const ic = el('div', 'ic', r); const icon = resIcon(k, mat ? 32 : 40); if (icon) ic.append(px(icon, 1));
+      const ic = el('div', 'ic', r); const icon = resIcon(k, mat ? 24 : 40); if (icon) ic.append(px(icon, 1));
       const top = el('div', 'top', r);
       el('span', 'mr-st b', top, RES[k].short);
-      const val = el('span', 'k7-t16', top);
+      // a material reads its amount on a line of its own under the label (the cell is narrow); its bar stays hidden
+      const val = el('span', 'k7-t16 v', mat ? r : top);
       const tr = el('canvas', 'tr', top);
       const bar = el('canvas', 'bar', r);
-      if (mat) { bar.style.width = '72px'; }
       this.gauges.push({ k, root: r, val, bar, tr, last: '' });
       bindTip(r, () => this.resTip(k));
     };
@@ -135,7 +135,7 @@ export class Hud {
       if (w?.[1] === 'bad') { col = '#ff5a3a'; dark = '#3a0e08'; }
       if (g.last !== v) { if (g.last && parseFloat(g.last) < parseFloat(v) && MATS.includes(k)) pop(g.val, 0.4); g.val.textContent = v; g.last = v; }
       const mat = MATS.includes(k);
-      ledBar(g.bar, mat ? 72 : 72, 8, frac, col, dark, { segs: 12, marks: k === 'o2' ? [1 / 1.2] : undefined });
+      if (!mat) ledBar(g.bar, 64, 8, frac, col, dark, { segs: 12, marks: k === 'o2' ? [1 / 1.2] : undefined });
       const col_ = { o2: 1, water: 2, power: 3, food: 4, ore: 5, ice: 6, carbon: 7 }[k];
       const tr = b.trend(col_), scale = k === 'power' ? 40 : k === 'water' ? 6 : k === 'o2' ? 1 : k === 'food' ? 0.4 : 6;
       const dir: -1 | 0 | 1 = Math.abs(tr) < scale * 0.15 ? 0 : tr > 0 ? 1 : -1;
@@ -273,9 +273,9 @@ export class Hud {
   private mkBuild() {
     const p = panel({ title: 'CONSTRUCTION', tone: 'gun', lamps: ['green', 'amber'], cls: 'mr-build', stencil: 'LMB PLACE · RMB CANCEL · R TURN', serial: 'FAB-2' });
     this.root.append(p.el); this.build = p;
-    this.buildRow();
     this.roomRow = el('div', 'rooms', p.body);
     this.hintEl = el('div', 'k7-t16 hint', p.body);
+    this.buildRow();
   }
   private buildRow() {
     const b = this.host.base, p = this.build;

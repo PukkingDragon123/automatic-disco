@@ -8,7 +8,7 @@ import { GN_DECL } from '../../gfx/gbuf';
 const V = `attribute vec3 aCol; attribute float aSize; attribute float aA; uniform float uScale; varying vec3 vCol; varying float vA;
 void main(){ vCol = aCol; vA = aA; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(aSize * uScale / max(1.0, -mv.z), 1.0, 40.0); gl_Position = projectionMatrix * mv; }`;
 const F_ALPHA = `varying vec3 vCol; varying float vA;
-void main(){ vec2 d = abs(gl_PointCoord - 0.5); if (max(d.x, d.y) > 0.5) discard; float a = floor(vA * 5.0 + 0.5) / 5.0; if (a <= 0.0) discard; gl_FragColor = vec4(vCol, a); gNormal = vec4(0.0); }`;
+void main(){ vec2 d = abs(gl_PointCoord - 0.5); if (max(d.x, d.y) > 0.5) discard; float a = floor(vA * 5.0 + 0.5) / 5.0; if (a <= 0.0) discard; gl_FragColor = vec4(vCol, a * 0.72); gNormal = vec4(0.0); }`;
 const F_ADD = `varying vec3 vCol; varying float vA;
 void main(){ vec2 d = abs(gl_PointCoord - 0.5); float r = max(d.x, d.y); if (r > 0.5) discard; float a = floor(vA * 4.0 + 0.5) / 4.0 * (r < 0.25 ? 1.0 : 0.5); gl_FragColor = vec4(vCol * a * 2.2, 0.0); gNormal = vec4(0.0); }`;
 
@@ -91,14 +91,14 @@ export class Fx {
     const set = MAT_COL[mat] ?? MAT_COL.rock;
     const dx = toward ? toward.x - x : 0, dz = toward ? toward.z - z : 0, l = Math.hypot(dx, dz) || 1;
     for (let i = 0; i < Math.round(5 * k); i++) this.soft.add(x + (Math.random() - 0.5) * 0.8, y + Math.random() * 0.6, z + (Math.random() - 0.5) * 0.8,
-      (Math.random() - 0.5) * 0.8 + (dx / l) * 0.5, 0.2 + Math.random() * 0.5, (Math.random() - 0.5) * 0.8 + (dz / l) * 0.5, this.col(set), 0.35 + Math.random() * 0.3, 1.2 + Math.random() * 0.8, 0.05, 2.2);
+      (Math.random() - 0.5) * 0.8 + (dx / l) * 0.5, 0.2 + Math.random() * 0.5, (Math.random() - 0.5) * 0.8 + (dz / l) * 0.5, this.col(set), 0.22 + Math.random() * 0.2, 1.0 + Math.random() * 0.6, 0.05, 1.3);
     for (let i = 0; i < Math.round(4 * k); i++) this.soft.add(x + (Math.random() - 0.5) * 0.5, y + 0.3 + Math.random() * 0.6, z + (Math.random() - 0.5) * 0.5,
       (Math.random() - 0.5) * 2 + (dx / l) * 1.5, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2 + (dz / l) * 1.5, this.col(set), 0.1 + Math.random() * 0.08, 0.9 + Math.random() * 0.5, 9);
   }
   /** a tile broke through: a big cloud and a shower of chips */
   breakTile(x: number, z: number, mat: string) {
     const set = MAT_COL[mat] ?? MAT_COL.rock;
-    for (let i = 0; i < 22; i++) { const a = Math.random() * Math.PI * 2, r = Math.random() * 1.1; this.soft.add(x + Math.cos(a) * r, 0.2 + Math.random() * 1.4, z + Math.sin(a) * r, Math.cos(a) * 0.9, 0.3 + Math.random() * 0.6, Math.sin(a) * 0.9, this.col(set), 0.5 + Math.random() * 0.5, 1.6 + Math.random() * 1.2, 0.04, 2.6); }
+    for (let i = 0; i < 22; i++) { const a = Math.random() * Math.PI * 2, r = Math.random() * 1.1; this.soft.add(x + Math.cos(a) * r, 0.2 + Math.random() * 1.4, z + Math.sin(a) * r, Math.cos(a) * 0.9, 0.3 + Math.random() * 0.6, Math.sin(a) * 0.9, this.col(set), 0.32 + Math.random() * 0.3, 1.4 + Math.random() * 1.0, 0.04, 1.5); }
     for (let i = 0; i < 16; i++) { const a = Math.random() * Math.PI * 2; this.soft.add(x, 0.6 + Math.random(), z, Math.cos(a) * (1 + Math.random() * 2.5), 2 + Math.random() * 3, Math.sin(a) * (1 + Math.random() * 2.5), this.col(set), 0.12 + Math.random() * 0.1, 1.2 + Math.random() * 0.6, 9); }
     if (mat === 'ice') for (let i = 0; i < 8; i++) this.hot.add(x + (Math.random() - 0.5), 0.5 + Math.random(), z + (Math.random() - 0.5), (Math.random() - 0.5), 0.6, (Math.random() - 0.5), _c.setHex(0x6f99c5), 0.12, 0.8, 0.5);
   }

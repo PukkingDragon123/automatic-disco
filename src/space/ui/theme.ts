@@ -103,17 +103,19 @@ export function installMeridianCSS() {
 .mr-hud canvas { image-rendering: pixelated; }
 /* resources */
 .mr-res { left: 14px; top: 12px; }
-.mr-res .kp-body { display: grid; grid-template-columns: repeat(4, 118px); gap: 6px 8px; }
-.mr-g { position: relative; display: grid; grid-template-columns: 40px 1fr; grid-template-rows: 18px 18px; column-gap: 6px; align-items: center; padding: 3px 4px; background: linear-gradient(#14181c, #0c0f12); box-shadow: inset 0 0 0 1px #050607, inset 1px 1px 0 #2a3036, inset -1px -1px 0 #050607; cursor: default; }
-.mr-g.mat { grid-template-columns: 32px 1fr; grid-template-rows: 16px 14px; }
+.mr-res .kp-body { display: grid; grid-template-columns: repeat(6, 44px); gap: 6px; }
+.mr-g { grid-column: span 3; position: relative; display: grid; grid-template-columns: 40px 1fr; grid-template-rows: 18px 18px; column-gap: 6px; align-items: center; padding: 3px 4px; background: linear-gradient(#14181c, #0c0f12); box-shadow: inset 0 0 0 1px #050607, inset 1px 1px 0 #2a3036, inset -1px -1px 0 #050607; cursor: default; }
+.mr-g.mat { grid-column: span 2; grid-template-columns: 24px 1fr; grid-template-rows: 16px 18px; column-gap: 4px; padding: 3px; }
+.mr-g.mat .bar { display: none; }
+.mr-g.mat .v { color: #fff4d0; }
 .mr-g:hover { background: linear-gradient(#1c2228, #11151a); box-shadow: inset 0 0 0 1px #050607, inset 1px 1px 0 #3a424a, inset -1px -1px 0 #050607, 0 0 0 1px #f2c86266; }
 .mr-g .ic { grid-row: 1 / 3; width: 40px; height: 40px; display: grid; place-items: center; }
-.mr-g.mat .ic { width: 32px; height: 32px; }
+.mr-g.mat .ic { width: 24px; height: 24px; }
 .mr-g .ic canvas { width: 100%; height: 100%; }
 .mr-g .top { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .mr-g .top .k7-t16 { color: #fff4d0; }
 .mr-g .top .mr-st { margin-right: auto; }
-.mr-g .bar { width: 72px; height: 8px; }
+.mr-g .bar { width: 64px; height: 8px; }
 .mr-g .tr { width: 18px; height: 18px; }
 .mr-g.warn .top .k7-t16 { color: #ffd89a; }
 .mr-g.bad { animation: mr-bad .5s steps(2) infinite; }
@@ -137,7 +139,7 @@ export function installMeridianCSS() {
 .mr-alert { pointer-events: auto; animation: mr-in .25s cubic-bezier(.3,1.6,.5,1); }
 @keyframes mr-in { from { transform: translateX(30px); opacity: 0; } }
 /* crew */
-.mr-crew { left: 14px; top: 176px; display: flex; flex-direction: column; gap: 10px; }
+.mr-crew { left: 14px; top: 232px; display: flex; flex-direction: column; gap: 10px; }
 .mr-cc { width: 276px; cursor: pointer; }
 .mr-cc .kp-body { display: grid; grid-template-columns: 72px 1fr; gap: 0 8px; }
 .mr-cc .face { width: 72px; height: 72px; grid-row: 1 / 4; position: relative; background: #0a0c0e; box-shadow: inset 0 0 0 2px #050607, inset 2px 2px 0 #000, inset -1px -1px 0 #3a424a; overflow: hidden; }
@@ -168,7 +170,7 @@ export function installMeridianCSS() {
 .mr-build .rooms { display: flex; gap: 6px; align-items: center; }
 .mr-build .hint { color: #9aa294; min-height: 18px; text-align: center; }
 /* info */
-.mr-info { right: 14px; bottom: 12px; width: 312px; }
+.mr-info { right: 14px; bottom: 150px; width: 312px; }
 .mr-info .rows { display: grid; gap: 1px; }
 .mr-info .keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .mr-info .parts { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-items: center; margin-top: 4px; }
@@ -186,6 +188,7 @@ export function installMeridianCSS() {
 .mr-tag.ov.gen .k7-t16 { color: #5cff7a; } .mr-tag.ov.use .k7-t16 { color: #ffb02a; } .mr-tag.ov.off .k7-t16 { color: #8e9190; } .mr-tag.ov.bad .k7-t16 { color: #ff5a3a; }
 .mr-tag .bar { width: 26px; height: 4px; }
 /* full screens: title, pick, game over */
+.mr-screen .kkey-t.k7-t16, .mr-hud .kkey-t.k7-t16, .kp-tip .k7-t16 { font-family: 'Alagard', monospace !important; }
 .mr-screen { position: fixed; inset: 0; z-index: 50; pointer-events: none; font-family: 'Alagard', monospace; }
 .mr-screen > * { pointer-events: auto; }
 .mr-logo { position: absolute; left: 50%; top: 11%; transform: translateX(-50%); text-align: center; pointer-events: none; }
@@ -194,38 +197,37 @@ export function installMeridianCSS() {
 .mr-logo .mr-st { margin-top: 10px; color: #8e9190; letter-spacing: 3px; }
 .mr-menu { position: absolute; left: 50%; top: 52%; transform: translateX(-50%); width: 340px; }
 .mr-menu .kp-body { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 4px 6px; }
-.mr-menu .kkey { width: 100% !important; }
 .mr-foot { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; color: #6c6862; pointer-events: none; }
-.mr-pick { position: absolute; inset: 18px 24px 18px; display: grid; grid-template-rows: auto 1fr auto; gap: 12px; }
+.mr-pick { position: absolute; inset: 12px 20px; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
 .mr-pick .head .kp-body { display: flex; align-items: center; gap: 16px; }
 .mr-pick .head .k7-t32 { color: #f2c862; }
-.mr-pick .grid { display: grid; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 1fr; gap: 16px 18px; min-height: 0; }
+.mr-pick .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 12px 14px; min-height: 0; }
 .mr-pc { cursor: pointer; transition: transform .14s cubic-bezier(.3,1.6,.5,1); min-height: 0; }
 .mr-pc:hover { transform: translateY(-3px); }
 .mr-pc:active { transform: translateY(1px) scale(.99); }
 .mr-pc.on { transform: translateY(-6px); }
 .mr-pc.on::after { content: ''; position: absolute; inset: -4px; box-shadow: 0 0 0 3px #62e8d8, 0 0 14px #62e8d8; pointer-events: none; z-index: 2; }
-.mr-pc .kp-body { display: grid; grid-template-columns: 108px 1fr; grid-template-rows: auto auto 1fr; gap: 6px 10px; height: 100%; }
-.mr-pc .face { width: 108px; height: 108px; position: relative; background: radial-gradient(circle at 40% 35%, #2a323e, #0c0f12 75%); box-shadow: inset 0 0 0 2px #050607, inset 3px 3px 0 #000, inset -1px -1px 0 #3a424a; overflow: hidden; }
+.mr-pc .kp-body { display: grid; grid-template-columns: 108px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 6px 10px; height: 100%; box-sizing: border-box; }
+.mr-pc .face { grid-row: 1 / 3; grid-column: 1; width: 108px; height: 108px; position: relative; background: radial-gradient(circle at 40% 35%, #2a323e, #0c0f12 75%); box-shadow: inset 0 0 0 2px #050607, inset 3px 3px 0 #000, inset -1px -1px 0 #3a424a; overflow: hidden; }
 .mr-pc .face canvas { width: 108px; height: 108px; }
 .mr-pc .face .dept { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; }
 .mr-pc .face .no { position: absolute; left: 4px; top: 4px; }
-.mr-pc .who .k7-t16.nm { color: #f2c862; display: block; }
-.mr-pc .who .role { color: #ddd8c2; display: block; }
+.mr-pc .who .k7-t16.nm { color: #f2c862; display: block; white-space: normal; }
+.mr-pc .who .role { color: #ddd8c2; display: block; white-space: normal; }
 .mr-pc .who .mr-st { display: block; margin-top: 4px; color: #8e9190; }
-.mr-pc .stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, auto 44px); gap: 5px 8px; justify-content: space-between; align-items: center; padding: 5px 7px; background: #0a0c0e; box-shadow: inset 0 0 0 1px #050607, inset 2px 2px 0 #000, inset -1px -1px 0 #2c3238; }
+.mr-pc .stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, auto 44px); gap: 5px 8px; justify-content: space-between; align-items: center; padding: 3px 7px; background: #0a0c0e; box-shadow: inset 0 0 0 1px #050607, inset 2px 2px 0 #000, inset -1px -1px 0 #2c3238; }
 .mr-pc .stats .mr-st { cursor: help; color: #c8c4ae; }
 .mr-pc .stats canvas { width: 44px; height: 8px; image-rendering: pixelated; cursor: help; }
-.mr-pc .traits { grid-column: 1 / -1; display: flex; gap: 6px; flex-wrap: wrap; }
-.mr-pc .pitch { grid-column: 1 / -1; color: #b8b8a0; white-space: normal; line-height: 18px; align-self: end; }
+.mr-pc .traits { grid-column: 2; display: flex; gap: 4px; flex-wrap: wrap; align-content: flex-end; }
+.mr-pc .pitch { grid-column: 1 / -1; color: #b8b8a0; white-space: normal; line-height: 16px; }
 .mr-chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px 3px 5px; background: linear-gradient(#262c32, #1a1e22); box-shadow: inset 0 0 0 1px #050607, inset 1px 1px 0 #3a424a; cursor: help; }
 .mr-chip i { width: 6px; height: 6px; box-shadow: 0 0 0 1px #050607, 0 0 4px currentColor; }
 .mr-chip.good i { background: #5cff7a; color: #5cff7a; } .mr-chip.bad i { background: #ff5a3a; color: #ff5a3a; }
 .mr-chip .k7-t16 { color: #e8e2c8; }
 .mr-pick .foot .kp-body { display: flex; align-items: center; gap: 14px; }
 .mr-pick .foot .team { display: flex; gap: 10px; flex: 1; align-items: center; }
-.mr-pick .foot .team .sl { width: 56px; height: 56px; background: #0a0c0e; box-shadow: inset 0 0 0 2px #050607, inset 2px 2px 0 #000, inset -1px -1px 0 #3a424a; display: grid; place-items: center; }
-.mr-pick .foot .team .sl canvas { width: 52px; height: 52px; }
+.mr-pick .foot .team .sl { width: 48px; height: 48px; background: #0a0c0e; box-shadow: inset 0 0 0 2px #050607, inset 2px 2px 0 #000, inset -1px -1px 0 #3a424a; display: grid; place-items: center; }
+.mr-pick .foot .team .sl canvas { width: 45px; height: 45px; }
 .mr-pick .foot .sum { color: #c8c4ae; white-space: normal; flex: 1.4; line-height: 18px; }
 .mr-over { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 460px; }
 .mr-over .k7-t32 { color: #ff8a70; display: block; text-align: center; margin: 4px 0 8px; }

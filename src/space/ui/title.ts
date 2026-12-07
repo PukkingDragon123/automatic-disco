@@ -66,8 +66,8 @@ export class TitleScreen implements Screen {
     el('div', 'mr-st x2', logo, 'ASTEROID 2031-RQ · FIRST LANDING');
     const m = panel({ title: SHIP_NAME, tone: 'gun', lamps: ['green', 'amber'], cls: 'mr-menu', serial: 'MISSION 01', stencil: 'LANDER BAY 2', knobs: 2 });
     this.root.append(m.el);
-    if (o.hasSave) { const k = pkey('CONTINUE', () => { this.out(); o.onContinue(); }, { h: 40, lamp: 'green', sound: 'confirm' }); m.body.append(k); bindTip(k, () => ({ title: 'CONTINUE', desc: 'Back to the base where you left it (saved as you play).' })); }
-    const n = pkey('NEW MISSION', () => { this.out(); o.onNew(); }, { h: 40, lamp: o.hasSave ? 'amber' : 'green', sound: 'confirm', hazard: o.hasSave });
+    if (o.hasSave) { const k = pkey('CONTINUE', () => { this.out(); o.onContinue(); }, { w: 284, h: 40, lamp: 'green', sound: 'confirm' }); m.body.append(k); bindTip(k, () => ({ title: 'CONTINUE', desc: 'Back to the base where you left it (saved as you play).' })); }
+    const n = pkey('NEW MISSION', () => { this.out(); o.onNew(); }, { w: 284, h: 40, lamp: o.hasSave ? 'amber' : 'green', sound: 'confirm', hazard: o.hasSave });
     m.body.append(n);
     bindTip(n, () => ({ title: 'NEW MISSION', desc: o.hasSave ? 'A fresh rock and a fresh landing party. The saved base is replaced when you launch.' : 'Pick a landing party of three and dig in.' }));
     const f = el('div', 'mr-foot', this.root); el('span', 'mr-st x2', f, 'WASD PAN · Q E TURN · WHEEL ZOOM · G DIG · 1-9 BUILD · O P H LAYERS');
@@ -92,7 +92,7 @@ export class PickScreen implements Screen {
     bd.pose = 1;
     this.root = el('div', 'mr-screen', document.body);
     const wrap = el('div', 'mr-pick', this.root);
-    const head = panel({ title: 'LANDING PARTY', tone: 'gun', lamps: ['amber', 'green'], cls: 'head', serial: 'MANIFEST', stencil: 'LANDER SEATS 3' });
+    const head = panel({ title: 'LANDING PARTY', tone: 'gun', lamps: ['amber', 'green'], cls: 'head', serial: 'MANIFEST', foot: 12 });
     wrap.append(head.el);
     el('span', 'k7-t16', head.body, 'The lander seats three. Air, rations and a cell for a few minutes: then you dig in. Pick who goes down.').style.flex = '1';
     this.count = el('span', 'k7-t32', head.body, '0 / 3');
@@ -100,10 +100,10 @@ export class PickScreen implements Screen {
     CREW_IDS.forEach((id, i) => grid.append(this.card(id, i)));
     const foot = panel({ tone: 'gun', head: 12, foot: 16, side: 10, lamps: [], cls: 'foot', hazard: true });
     wrap.append(foot.el);
-    foot.body.append(pkey('BACK', () => { this.root.style.opacity = '0'; o.onBack(); }, { h: 40, lamp: false, sound: 'back' }));
+    foot.body.append(pkey('BACK', () => { this.root.style.opacity = '0'; o.onBack(); }, { h: 36, lamp: false, sound: 'back' }));
     this.team = el('div', 'team', foot.body);
     this.sum = el('div', 'k7-t16 sum', foot.body);
-    this.launch = pkey('LAUNCH', () => this.go(), { h: 44, w: 150, lamp: 'green', sound: 'confirm', hazard: true });
+    this.launch = pkey('LAUNCH', () => this.go(), { h: 40, w: 150, lamp: 'green', sound: 'confirm', hazard: true });
     foot.body.append(this.launch);
     for (const id of o.preset ?? []) this.toggle(id, true);
     this.refresh();
@@ -121,13 +121,13 @@ export class PickScreen implements Screen {
     el('span', 'k7-t16 nm', who, d.name.toUpperCase());
     el('span', 'k7-t16 role', who, d.role);
     el('span', 'mr-st', who, `${d.origin} · AGE ${d.age}`);
+    const tr = el('div', 'traits', p.body);
+    for (const t of s.traits) { const c = el('span', 'mr-chip ' + (TRAIT[t].good ? 'good' : 'bad'), tr); el('i', '', c); el('span', 'k7-t16', c, TRAIT[t].name); bindTip(c, () => ({ title: TRAIT[t].name, desc: TRAIT[t].desc, status: [TRAIT[t].good ? 'A STRENGTH' : 'A FLAW', TRAIT[t].good ? 'ok' : 'warn'] })); }
     const st = el('div', 'stats', p.body);
     for (const k of STATS) {
       const l = el('span', 'mr-st b', st, STAT_SHORT[k]); const cv = el('canvas', '', st); pips(cv, s.stats[k], s.stats[k] >= 4 ? '#5cff7a' : '#f2c862');
       bindTip(l, () => ({ title: STAT_NAME[k], desc: STAT_DESC[k], rows: [['LEVEL', s.stats[k], '/ 5']] })); bindTip(cv, () => ({ title: STAT_NAME[k], desc: STAT_DESC[k], rows: [['LEVEL', s.stats[k], '/ 5']] }));
     }
-    const tr = el('div', 'traits', p.body);
-    for (const t of s.traits) { const c = el('span', 'mr-chip ' + (TRAIT[t].good ? 'good' : 'bad'), tr); el('i', '', c); el('span', 'k7-t16', c, TRAIT[t].name); bindTip(c, () => ({ title: TRAIT[t].name, desc: TRAIT[t].desc, status: [TRAIT[t].good ? 'A STRENGTH' : 'A FLAW', TRAIT[t].good ? 'ok' : 'warn'] })); }
     el('div', 'k7-t16 pitch', p.body, s.pitch);
     p.el.addEventListener('click', () => this.toggle(id));
     p.el.addEventListener('pointerenter', () => uiSfx('hover', 0.25));

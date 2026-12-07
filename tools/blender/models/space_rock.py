@@ -169,8 +169,11 @@ def floor_dug(name, seed):
     for j in range(n):
         for i in range(n):
             a = j * (n + 1) + i
-            faces.append((a, a + n + 1, a + n + 2, a + 1))
-            zones.append('dugfloor')
+            # two planar triangles, not a warped quad: the exporter's hidden-face test rays out of a warped quad's
+            # averaged plane, hits the quad itself and drops it (a hole to space in the floor)
+            faces.append((a, a + n + 1, a + n + 2))
+            faces.append((a, a + n + 2, a + 1))
+            zones += ['dugfloor', 'dugfloor']
     # a thin skirt down so the slab has an edge
     base = len(verts)
     loop = [(i, 0) for i in range(n)] + [(n, j) for j in range(n)] + [(i, n) for i in range(n, 0, -1)] + [(0, j) for j in range(n, 0, -1)]
@@ -183,6 +186,9 @@ def floor_dug(name, seed):
         i1, j1 = loop[(k + 1) % L]
         faces.append((j0 * (n + 1) + i0, base + k, base + (k + 1) % L, j1 * (n + 1) + i1))
         zones.append('dugfloor')
+    # the underside closes the slab: an open sheet lets the pipeline's normal recalc flip single quads (holes from above)
+    faces.append(tuple(base + k for k in range(L)))
+    zones.append('rockdark')
     b.mesh(verts, faces, 'dugfloor', zones=zones)
     # pebbles and chips, a drill scar (a shallow groove of chips) and a footprint-worn path line
     for k in range(9):
@@ -204,6 +210,8 @@ b = m.body
 H = 0.08
 # the perimeter frame and a centre spine (square tube), sitting on the floor
 c = TILE / 2 - 0.03
+# a base sheet under everything: the gaps between plates show steel, never the void under the tile
+b.box((TILE, 0.02, TILE), at=(0, 0.0, 0), zone='steel_dark')
 b.frame([(-c, H / 2, -c), (c, H / 2, -c), (c, H / 2, c), (-c, H / 2, c)], s=H, zone='paint_dark', up=(0, 1, 0))
 b.square_tube((-c, H / 2, 0), (c, H / 2, 0), s=H, zone='paint_dark')
 # two tread plates and a grate strip over a cable tray (cables visible under the grate)
