@@ -5,8 +5,8 @@
 // planks, machines are sites the drones supply, beasts are caught in a baited Cage Trap, tamed, implanted, bred and
 // spliced at the real benches.
 //
-// The sim runs headless (engine.step without drawing) at 1x game rules: each step advances `speed` / 30 s of real and
-// game time alike, as the game at 1x would over `speed` frames. Frames are drawn only for the milestone screenshots.
+// The sim runs headless (engine.step without drawing) at 1x game rules: each step advances min(speed, 3) / 30 s of real
+// and game time alike (the game's own 3x at 30 fps), as fast as the machine allows. Frames are drawn only for the milestone screenshots.
 //   window.__ap.until(min)   a Promise: runs the sim to that play minute, frames the colony and draws (then a {shot})
 //   window.__ap.state()      the clock, rows, steps, CI, herd, stores, the build menu
 //   window.__ap.menu()       the build menu now: open entries, the teaser, the cap
@@ -45,7 +45,9 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   (engine as unknown as { ticking: boolean }).ticking = true;
   if (!G.colony?.ready) g.beginStory();
   const path = (): Path => G.path;
-  const STEP = Math.max(1, Number(P.get('speed') ?? 8)) / 30;
+  // a step is never longer than the game's own 3x at 30 fps (0.1 s): the felling physics, the drones' flight and the
+  // creatures' steering are tuned for frame-sized steps; `speed` only says how hard the headless clock may run
+  const STEP = Math.min(3, Math.max(1, Number(P.get('speed') ?? 8))) / 30;
   const bot = new Bot(g, log);
 
   // ---------------------------------------------------------------- the table as it is met
