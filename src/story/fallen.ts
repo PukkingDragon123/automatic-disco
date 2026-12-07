@@ -92,7 +92,12 @@ function teoActor(st: EvCtx['st'], scene: THREE.Object3D, x0: number, z0: number
     root, dead: false, carried: false, get x() { return x; }, get z() { return z; }, get y() { return y; },
     go(gx: number, gz: number, gy?: number) { goal = [gx, gz, gy ?? st.ground(gx, gz)]; },
     // the body goes to the ragdoll (limbo/entities/humanRagdoll) on the ground, not the flat floor it started on
-    die(from: V, k = 2) { T.dead = true; m.rig.ragWorld = { ground: (gx: number, gz: number) => st.ground(gx, gz) }; m.die('lightning', from, k); },
+    die(from: V, k = 2) {
+      T.dead = true; m.rig.ragWorld = { ground: (gx: number, gz: number) => st.ground(gx, gz) }; m.die('lightning', from, k);
+      // he is down when the flash clears: the fall runs its first 1.5 s at once (the ragdoll steps at most 3 frames
+      // of physics per drawn frame, so on a slow machine it would still be folding when the camera comes close)
+      const R = m.rig.ragdoll; if (R) for (let i = 0; i < 90; i++) R.step(1 / 60, m.rig.ragWorld);
+    },
     /** move him; a ragdolled body keeps its world pose, so it is carried along (asleep: it lies as it fell while the
      *  drone lifts it, then lies down again where it is set) */
     set(px: number, py: number, pz: number) {
