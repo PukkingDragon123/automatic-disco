@@ -8,7 +8,7 @@
 // its own port; vertical runs live in the GUTTERS between columns and horizontal runs that would cross a card live in
 // the CHANNELS between rows. Every run in a gutter / channel gets its own track (greedy interval colouring), so no two
 // wires ever share a line (they only cross).
-import { NODES, NODE, LANES, COLS, type UnlockNode } from '../unlocks';
+import { NODES, NODE, LANES, COLS, type PathNode as UnlockNode } from '../path';
 
 export type LevelId = 0 | 1 | 2;
 export interface Level {

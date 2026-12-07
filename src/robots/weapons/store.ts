@@ -164,7 +164,9 @@ const _m = new THREE.Vector3();
 function tickGolemGuns(g: Game, dt: number) {
   const guns = GUNS.get(g); if (!guns) return;
   const P = (g as unknown as { player?: { x: number; y: number; z: number; alive: boolean; started: boolean } }).player;
-  const child = g.child as unknown as { aim: THREE.Vector3 | null; look: THREE.Vector3; fireAim: THREE.Vector3 | null; weaponMuzzle(s: 'hand' | 'mount', o?: THREE.Vector3): THREE.Vector3 | null; recoil(k?: number): void };
+  // V9: the golem body (game/child.ts) is gone from the region; its guns fire only where one is attached
+  const child = (g as unknown as { child?: { aim: THREE.Vector3 | null; look: THREE.Vector3; fireAim: THREE.Vector3 | null; weaponMuzzle(s: 'hand' | 'mount', o?: THREE.Vector3): THREE.Vector3 | null; recoil(k?: number): void } }).child;
+  if (!child) return;
   TRIGGER.armed = !!(guns.hand || guns.mount);
   if (!P || !P.started || !P.alive || dt <= 0) { child.fireAim = null; return; }
   // the trigger (right mouse, a side button, touch FIRE) fires where the golem aims, snapping to an enemy close to

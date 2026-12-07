@@ -78,9 +78,8 @@ export class Dive {
     if (sea) {
       p.y = this.depth > 0.02 ? damp((this as unknown as { yC?: number }).yC ?? p.y, want, 5, dt) : want;
       (this as unknown as { yC?: number }).yC = p.y;
-      g.child.root.position.y = p.y;
-      // it rolls with the swell when it rides it
-      if (this.depth < 0.05) { const [sx, sz] = o.swell.slope(p.x, p.z, o.time, water); g.child.lean.x += clamp(-sz, -0.3, 0.3) * 0.25; g.child.lean.y += clamp(sx, -0.3, 0.3) * 0.25; }
+      // (V9: Unit 07 is the pod; no golem body rides the swell)
+      void clamp; void water;
       // spray and a wake when it skims fast; bubbles when down
       const sp = Math.hypot(p.vx, p.vz);
       if (this.depth < 0.05 && sp > 1.5 && Math.random() < dt * sp * 3) g.fx.burst(p.x - p.vx * 0.08, surf + 0.05, p.z - p.vz * 0.08, 2, 0xd8f0f0, { speed: 0.8, up: 1.6, size: 2, life: 0.5, grav: 6 });

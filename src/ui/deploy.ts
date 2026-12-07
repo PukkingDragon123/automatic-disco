@@ -467,5 +467,5 @@ async function intoGame(engine: Engine, input: Input, planet: Planet, pr: PRegio
   const { GameDescent } = await import('../game/descent');
   const g = new Game(engine, input, { seed: pr.seed, biome: pr.biome, pal: planet.palKey, regionName: pr.name, run, story: first, danger: pr.danger, landing: lz, descent: true });
   engine.setScreen(g);
-  new GameDescent({ game: g, lz, first, planetName: planet.name, hold, onDone: (r) => console.log('descent result', JSON.stringify(r), 'res', JSON.stringify(run.res), 'cells', run.skills.points) });
+  new GameDescent({ game: g, lz, first, planetName: planet.name, hold, onDone: (r) => console.log('descent result', JSON.stringify(r), 'cells', run.skills.points) });
 }

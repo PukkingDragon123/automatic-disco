@@ -1,15 +1,11 @@
 // SCREENS v8 · the skill tree's words and pictures: what a grant opens (words + a thumbnail rendered from a 3D model),
 // each requirement as a checklist row (label, current / needed with units, where it comes from), node progress, the
-// knowledge rate, small icon copies at screen resolution, and the screen's material tiles from the material library.
-import { NODE, LANES, type UnlockNode } from '../unlocks';
-import type { NodeState, Req } from '../progress';
+// Colony Index and Research Point rates, small icon copies at screen resolution, and the screen's material tiles.
+// V9: the PATH's requirement kinds (src/research/path.ts): a lesson step, a CI tier, Research Points, a node first.
+import { NODE, LANES, STEP_TEXT, CI_TIERS, ROWS, type PathNode as UnlockNode, type NodeState, type Req } from '../path';
 import { iconCanvas } from './icons';
 import { ITEMS, itemIcon } from '../../factory/items';
-import { QUEST } from '../../story/questData';
-import { stepIcon, DATA_ICON } from '../../story/icons';
-import { portrait } from '../../social/portrait';
-import { PEOPLE } from '../../social/social';
-import { DATA_KINDS, DATA_NAME, DATA_FROM, type DataKind } from '../tech';
+import { stepIcon } from '../../story/icons';
 import { toolIcon } from '../../tools/models/icon';
 import { hudIconBitmap } from '../../ui/hud7/icons3d';
 import { libSample } from '../../ui/kit/libmat';
@@ -56,7 +52,7 @@ export function hudIco(name: string, css: number, state = '', cls = '') {
 
 // ------------------------------------------------------------------ words
 export const LANE: Record<string, (typeof LANES)[number]> = Object.fromEntries(LANES.map((l) => [l.id, l]));
-export const STATE_WORD: Record<NodeState, string> = { owned: 'LEARNED', open: 'READY TO LEARN', poor: 'MISSING ITEMS', locked: 'LOCKED' };
+export const STATE_WORD: Record<NodeState, string> = { owned: 'OPEN', open: 'READY TO BUY', poor: 'NEEDS RP', locked: 'LOCKED' };
 export const STATE_COL: Record<NodeState, string> = { owned: '#6ee07e', open: '#ffbe48', poor: '#e8a050', locked: '#e8705a' };
 export const nice = (x: string) => x.replace(/_/g, ' ').toUpperCase();
 export const itemName = (id: string) => (ITEMS as Record<string, { name?: string }>)[id]?.name ?? nice(id);
@@ -64,57 +60,54 @@ export const tierOf = (n: UnlockNode) => n.col + 1;
 
 /** a feature id in words ('dock:build' -> 'The BUILD mode on the dock') */
 export function grantWords(f: string): string {
-  const [k, a, b] = f.split(':');
-  if (k === 'dock') return `${nice(a)} mode on the dock`;
-  if (k === 'cat') return `${nice(a)} buildings in build mode`;
-  if (k === 'tool') return a === 'custom' ? 'Custom tools at the ship workshop bench' : `${nice(a)} tool in the arsenal`;
-  if (k === 'ship') return a === 'fn' ? `Ship function: ${nice(b ?? '')}` : `The ship's ${nice(a)} deck`;
-  if (k === 'tech') return `${nice(a)} technology`;
-  if (k === 'pod') return a === 'interior' ? 'The pod cabin: click the pod to build inside' : `Pod: ${nice(a)}`;
-  if (k === 'empire') return `Empire: ${nice(a)}`;
-  const n = Object.values(NODE).find((q) => q.grants.includes(f) && q.model === f);
-  return `${nice(f)}${n ? '' : ' (structure)'}`;
+  const [k, a] = f.split(':');
+  if (k === 'dock') return `${nice(a)} on the dock`;
+  if (k === 'hand') return a === 'forge' || a === 'bench' ? `${nice(a)} work in the pod fabricator` : `Hand recipe: ${itemName(a)}`;
+  if (k === 'room') return !a ? 'The ROOM tool' : a === 'merge' ? 'L and T rooms' : `Room: ${nice(a)}`;
+  if (k === 'opening') return `${nice(a)} openings in room walls`;
+  if (k === 'item') return `${itemName(a)} can be made`;
+  if (k === 'cy') return `Cyber part: ${nice(a.replace(/^cy_/, ''))}`;
+  if (k === 'job') return `${nice(a)} job for a beast`;
+  if (k === 'splice') return a.startsWith('+') ? `Splice odds ${a}%` : `${a} splice slots`;
+  if (k === 'sys') return a === 'rp' ? 'Research Points' : nice(a);
+  if (k === 'verb') return `Unit 07 can ${a}`;
+  if (k === 'battery') return `Drone cells, grade ${a}`;
+  if (k === 'capture') return `Capture ${a} beasts`;
+  if (k === 'lab') return `Lab: ${nice(a)}`;
+  return `${nice(f)} (build menu)`;
 }
-const CAT_ICON: Record<string, string> = { storage: 'crate', extraction: 'pick', power: 'battery', processing: 'furnace', logistics: 'belt', habitat: 'shield', defence: 'gauge', decor: 'pole', research: 'flask', bio: 'sapling' };
-const DOCK_ICON: Record<string, string> = { build: 'factory', research: 'lens', troops: 'arms', lab: 'dna', ship: 'telescope' };
-const ROOM_ICON: Record<string, string> = { bridge: 'telescope', cargo: 'crate', lab: 'flask', medbay: 'cross', hangar: 'hive', engineering: 'core', mess: 'heart', quarters: 'heart', hydro: 'sapling', gym: 'heart' };
-/** a thumbnail for what a grant opens (tools: the tool's own 3D model; the rest: the atlas icon of its kind) */
+const DOCK_ICON: Record<string, string> = { build: 'factory', beasts: 'paw', lab: 'dna', path: 'nodes', troops: 'arms' };
+const KIND_ICON: Record<string, string> = { hand: 'hammer', room: 'factory', opening: 'shield', item: 'gear', cy: 'claw', job: 'arms', splice: 'dna', sys: 'gauge', verb: 'pick', battery: 'battery', capture: 'socket', lab: 'flask' };
+/** a thumbnail for what a grant opens (the atlas icon of its kind) */
 export function grantIcon(f: string, owner: UnlockNode, css: number): HTMLCanvasElement {
-  const [k, a, b] = f.split(':');
-  if (k === 'tool' && a !== 'custom') { const t = toolIcon(a, Math.round(css * RES)); if (t) return icn(t, css); }
-  const name = k === 'dock' ? DOCK_ICON[a] : k === 'cat' ? CAT_ICON[a] : k === 'ship' ? (a === 'fn' ? 'gauge' : ROOM_ICON[a]) : k === 'tech' ? 'gear' : k === 'pod' ? 'armsocket' : k === 'empire' ? 'globe' : k === 'tool' ? 'gear' : owner.icon;
-  void b;
+  const [k, a] = f.split(':');
+  const name = k === 'dock' ? DOCK_ICON[a] : KIND_ICON[k];
   return nodeIcon(name ?? owner.icon, css);
 }
 
 // ------------------------------------------------------------------ requirements as checklist rows
 export interface ReqRow { ok: boolean; icon: () => HTMLCanvasElement | HTMLImageElement; label: string; value: string; frac: number | null; note?: string; kind: Req['k']; ref?: string }
-export function reqRow(r: Req, g: any, css = 24): ReqRow {
-  if (r.k === 'need') { const n = NODE[r.id]; return { ok: r.ok, kind: 'need', ref: r.id, icon: () => nodeIcon(n?.icon ?? 'gear', css, r.ok ? 'phos' : 'dim'), label: `Learn ${n?.name ?? r.id}`, value: r.ok ? 'learned' : 'not yet', frac: null, note: r.ok ? undefined : `${LANE[n?.lane ?? 'core']?.name ?? ''} lane, tier ${n ? tierOf(n) : '?'}` }; }
-  if (r.k === 'quest') {
-    const q = QUEST[r.id], step = q?.steps[Math.min(q.steps.length - 1, r.n)];
-    return { ok: r.ok, kind: 'quest', ref: r.id, icon: () => icn(stepIcon(q?.icon ?? 'lens', q?.giver), css), label: `Quest: ${q?.title ?? r.id}`, value: r.ok ? 'done' : `step ${Math.min(r.of, r.n + 1)} / ${r.of}`, frac: r.ok ? 1 : r.n / Math.max(1, r.of), note: r.ok ? undefined : step ? `Next: ${step.text}` : undefined };
+export function reqRow(r: Req, _g: any, css = 24): ReqRow {
+  if (r.k === 'need') { const n = NODE[r.id]; return { ok: r.ok, kind: 'need', ref: r.id, icon: () => nodeIcon(n?.icon ?? 'gear', css, r.ok ? 'phos' : 'dim'), label: `Open ${n?.name ?? r.id}`, value: r.ok ? 'open' : 'not yet', frac: null, note: r.ok ? undefined : 'Open it on the PATH first.' }; }
+  if (r.k === 'step') {
+    const row = ROWS.find((x) => 'step' in x.gate && x.gate.step === r.id);
+    return { ok: r.ok, kind: 'step', ref: r.id, icon: () => icn(stepIcon('lens'), css), label: `Lesson: ${STEP_TEXT[r.id]}`, value: r.ok ? 'done' : r.of > 1 ? `${r.n} / ${r.of}` : 'not yet', frac: r.ok ? 1 : r.n / Math.max(1, r.of), note: r.ok ? undefined : `Teo's lesson${row ? ` (about ${row.t} in)` : ''}.` };
   }
-  if (r.k === 'close') {
-    const p = PEOPLE[r.npc];
-    return { ok: r.ok, kind: 'close', ref: r.npc, icon: () => icn(portrait(r.npc), css), label: `Closeness with ${p?.name ?? r.npc}`, value: `level ${r.have} / ${r.need}`, frac: Math.min(1, r.have / Math.max(1, r.need)), note: r.ok ? undefined : 'Talk to them, help them, give them gifts' };
-  }
-  if (r.k === 'know') return { ok: r.ok, kind: 'know', ref: r.kind, icon: () => icn(stepIcon(DATA_ICON[r.kind]), css), label: `${cap(DATA_NAME[r.kind])} knowledge`, value: `${r.have} / ${r.need} pts`, frac: Math.min(1, r.have / Math.max(1, r.need)), note: r.ok ? undefined : `Scan ${DATA_FROM[r.kind]}` };
-  return { ok: r.ok, kind: 'item', ref: r.id, icon: () => itemEl(r.id, css), label: itemName(r.id), value: `${r.have} / ${r.need} in stores`, frac: Math.min(1, r.have / Math.max(1, r.need)), note: r.ok ? undefined : `${r.need - r.have} more needed` };
+  if (r.k === 'ci') return { ok: r.ok, kind: 'ci', icon: () => nodeIcon('nodes', css), label: `Colony Index tier ${r.need}`, value: `tier ${r.have} / ${r.need}`, frac: Math.min(1, r.have / Math.max(1, r.need)), note: r.ok ? undefined : `CI ${CI_TIERS[r.need - 1]} points: rooms, working beasts, lineages, machine output.` };
+  return { ok: r.ok, kind: 'rp', icon: () => nodeIcon('flask', css), label: 'Research Points', value: `${r.have} / ${r.need} RP`, frac: Math.min(1, r.have / Math.max(1, r.need)), note: r.ok ? undefined : 'The Research Desk reads tissue samples and survey notes.' };
 }
-const cap = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
 /** how far along a node is (0..1): each requirement counts, numbers by their share */
 export function progressOf(rs: Req[], st: NodeState): number {
   if (st === 'owned') return 1; if (!rs.length) return 1;
-  let s = 0; for (const r of rs) s += r.ok ? 1 : r.k === 'know' || r.k === 'item' || r.k === 'close' ? Math.min(0.95, r.have / Math.max(1, r.need)) : r.k === 'quest' ? Math.min(0.95, r.n / Math.max(1, r.of)) : 0;
+  let s = 0; for (const r of rs) s += r.ok ? 1 : r.k === 'rp' || r.k === 'ci' ? Math.min(0.95, r.have / Math.max(1, r.need)) : r.k === 'step' ? Math.min(0.95, r.n / Math.max(1, r.of)) : 0;
   return s / rs.length;
 }
-/** knowledge gathered per minute over the last five minutes of game time (from the research log) */
-export function knowRate(g: any): Record<DataKind, number> {
-  const R = g?.research, out = { bio: 0, geo: 0, energy: 0, xeno: 0 } as Record<DataKind, number>;
-  const now = g?.world?.time ?? 0, log = (R?.log ?? []) as { data: Partial<Record<DataKind, number>>; t: number }[];
-  for (const e of log) { if (now - e.t > 300) continue; for (const k of DATA_KINDS) out[k] += e.data[k] ?? 0; }
-  for (const k of DATA_KINDS) out[k] = out[k] / 5;
+/** Colony Index and Research Points gained per minute over the last five minutes of game time */
+export function knowRate(g: any): Record<'ci' | 'rp', number> {
+  const P = g?.path, now = g?.world?.time ?? 0, out = { ci: 0, rp: 0 };
+  for (const e of (P?.ciLog ?? []) as { n: number; t: number }[]) if (now - e.t <= 300) out.ci += e.n;
+  for (const e of (P?.rpLog ?? []) as { n: number; t: number }[]) if (now - e.t <= 300 && e.n > 0) out.rp += e.n;
+  out.ci /= 5; out.rp /= 5;
   return out;
 }
 

@@ -33,7 +33,6 @@ export async function testLogistics(engine: Engine, input: Input, P: URLSearchPa
   const stock: [string, number][] = [['ore', 80], ['wood', 40], ['plank', 30], ['iron_plate', 60], ['iron_rod', 30], ['screw', 80], ['concrete', 30], ['copper_wire', 30], ['glass', 20], ['soil', 60], ['carbon', 40], ['fruit', 30]];
   if (st) { st.hold.stacks = []; for (const [id, n] of stock) if (ITEMS[id]) st.hold.insert(id, n); }
   for (const [id, n] of stock) if (ITEMS[id] && !['ore', 'carbon', 'soil', 'water'].includes(id)) f.inventory[id] = (f.inventory[id] ?? 0) + n;
-  if (!st) for (const r of ['ore', 'carbon', 'water', 'soil'] as const) g.run.res[r] = 200;
   // the yard
   const seams = f.seams.filter((s) => !s.drill && (s.item === 'ore' || s.item === itemFor('ore'))).sort((a, b) => Math.hypot(a.x - core.x, a.z - core.z) - Math.hypot(b.x - core.x, b.z - core.z));
   const seam = seams[0];
@@ -67,7 +66,7 @@ export async function testLogistics(engine: Engine, input: Input, P: URLSearchPa
   }
   // the crew: grazers nearby broken to the harness
   const near = g.world.creatures.filter((c) => !c.dead && c.faction === 'wild' && c.diet !== 'carn' && c.radius < 1.1).sort((a, b) => Math.hypot(a.x - sx, a.z - sz) - Math.hypot(b.x - sx, b.z - sz));
-  for (const c of near.slice(0, Number(P.get('crew') ?? 4))) { c.x = sx + dirx * 6 + Math.random() * 2; c.z = sz + dirz * 3 + Math.random() * 2; g.veyr.convert(c); }
+  for (const c of near.slice(0, Number(P.get('crew') ?? 4))) { c.x = sx + dirx * 6 + Math.random() * 2; c.z = sz + dirz * 3 + Math.random() * 2; g.veyr.adopt(c); }
   f.workers.sync();
   for (const w of f.workers.list) f.workers.assign(w.c, 'haul');
   L.sync(true);

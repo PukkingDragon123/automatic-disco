@@ -15,7 +15,7 @@ import { ARCHETYPES, archetypeGenome } from './archetypes';
 import { designOf } from './pheno';
 import { fitOf } from './implants';
 import { roomsOf } from '../rooms/system';
-import { outline, segments } from '../rooms/grid';
+import { outline, segments, boundsOf } from '../rooms/grid';
 import type { Room } from '../rooms/rooms';
 import { ranchOf, type Rt } from './ranch';
 import { ARCHETYPE } from './archetypes';
@@ -93,18 +93,37 @@ function room(g: Game, x: number, z: number, w: number, d: number, floor: string
 }
 function ranchScene(g: Game) {
   const R = ranchOf(g)!, f = g.factory, sys = roomsOf(g)!;
-  const [ax, az] = findYard(g, 30, 16, [[0, 0, 9, 7], [10, 0, 9, 7], [20, 0, 10, 8]]);
+  const [ax, az] = findYard(g, 24, 12, [[0, 0, 7, 5]]);
   const yard = (x0: number, z0: number, x1: number, z1: number) => { const F = g.world.flora, cut: number[] = []; F.near((x0 + x1) / 2, (z0 + z1) / 2, Math.hypot(x1 - x0, z1 - z0) / 2 + 1, (i) => { if (F.x[i] >= x0 && F.x[i] <= x1 && F.z[i] >= z0 && F.z[i] <= z1) cut.push(i); }); for (const i of cut) F.remove(i); };
   yard(ax - 3, az - 3, ax + 33, az + 19);
   const put = (kind: string, x: number, z: number, r = 0) => { const b = f.place(kind as never, Math.round(x), Math.round(z), r, true); if (!b) console.warn('BQ place refused', kind, x, z, f.why(kind as never, Math.round(x), Math.round(z), r, true)); else { b.rise = 1; } return b; };
-  // the Pen (west), the Breeding Pen (middle), the work room (east)
-  const pen = room(g, ax, az, 9, 7), bpen = room(g, ax + 10, az, 9, 7), lab = room(g, ax + 20, az, 10, 8, 'concrete');
-  const troughs = [put('trough', ax + 1, az + 1), put('trough', ax + 11, az + 1)];
-  put('straw_bed', ax + 6, az + 1); put('straw_bed', ax + 6, az + 3); put('straw_bed', ax + 6, az + 5);
-  put('nest', ax + 16, az + 1); put('straw_bed', ax + 11, az + 5); put('straw_bed', ax + 14, az + 5);
-  const table = put('implant_table', ax + 21, az + 1), rig = put('splice_rig', ax + 25, az + 1), samp = put('sampler', ax + 28, az + 1), seq = put('sequencer', ax + 27, az + 4);
-  const smelter = put('smelter', ax + 21, az + 5), cons = put('constructor', ax + 24, az + 5);
-  const trap = put('cage_trap', ax + 4, az + 11);
+  // the Pen, the Breeding Pen and the work room: each on the nearest ground the rooms system takes (its 0.4 m step
+  // rule: rooms sized to fit the rolling meadow), searched outward from the yard, trees cleared
+  const siteFor = (w: number, d: number, fx: number, fz: number): [number, number] | null => {
+    for (let r = 0; r < 70; r += 1) for (let k = 0, n = Math.max(1, Math.round(r * 3)); k < n; k++) {
+      const a = (k / n) * Math.PI * 2, x = Math.round(fx + Math.cos(a) * r), z = Math.round(fz + Math.sin(a) * r);
+      const why = sys.siteReasons(outline({ x, z, w, d })).filter((q) => !/tree|plant/i.test(q));
+      if (!why.length) return [x, z];
+    }
+    return null;
+  };
+  const roomAt = (w: number, d: number, fx: number, fz: number, floor: string | null = null) => {
+    const at = siteFor(w, d, fx, fz); if (!at) { console.warn('BQ no site for a room', w, d); return null; }
+    yard(at[0] - 1, at[1] - 1, at[0] + w + 1, at[1] + d + 1);
+    return room(g, at[0], at[1], w, d, floor);
+  };
+  const pen = roomAt(7, 5, ax, az), P0 = pen ? boundsOf(pen.outline) : null;
+  const bpen = roomAt(7, 5, P0 ? P0.x1 + 1 : ax + 8, P0 ? P0.z0 : az), B0 = bpen ? boundsOf(bpen.outline) : null;
+  const lab = roomAt(9, 6, B0 ? B0.x1 + 1 : ax + 16, B0 ? B0.z0 : az, 'concrete'), L0 = lab ? boundsOf(lab.outline) : null;
+  const o = (q: { x0: number; z0: number } | null, dx: number, dz: number, fx: number, fz: number): [number, number] => (q ? [q.x0 + dx, q.z0 + dz] : [fx + dx, fz + dz]);
+  const pp = (dx: number, dz: number) => o(P0, dx, dz, ax, az), bp = (dx: number, dz: number) => o(B0, dx, dz, ax + 8, az), lp = (dx: number, dz: number) => o(L0, dx, dz, ax + 16, az);
+  const troughs = [put('trough', ...pp(1, 1)), put('trough', ...bp(1, 1))];
+  put('straw_bed', ...pp(4, 1)); put('straw_bed', ...pp(4, 3)); put('straw_bed', ...pp(1, 3));
+  put('nest', ...bp(4, 1)); put('straw_bed', ...bp(1, 3)); put('straw_bed', ...bp(4, 3));
+  const table = put('implant_table', ...lp(1, 1)), rig = put('splice_rig', ...lp(5, 1)), samp = put('sampler', ...lp(1, 4)), seq = put('sequencer', ...lp(2, 4));
+  const smelter = put('smelter', ...lp(5, 3)), cons = put('constructor', ...lp(7, 1));
+  const [tx, tz] = pp(2, 8);
+  const trap = put('cage_trap', tx, tz);
   for (const t of troughs) t?.inBuf.set(FODDER() as ItemId, 24);
   sys.set.tick();
   const homes = { pen: pen?.id ?? null, bpen: bpen?.id ?? null, lab: lab?.id ?? null };
@@ -116,12 +135,14 @@ function ranchScene(g: Game) {
   const arch = (id: string, home: Room | null, o: { stress?: number } = {}) => { const a = ARCHETYPE[id]; return add(archetypeGenome(a, 3 + id.length), home, { implants: a.implants, stress: o.stress }); };
   const mother = add(wildGenome('mossback', 41), bpen), father = add(wildGenome('gapejaw', 77), bpen);
   const dung = arch('dungbull', lab), four = arch('fourhand', pen), bul = arch('bulwark', pen), puff = arch('puffram', pen), stride = arch('longstride', pen);
-  console.log(`BQ ranch: rooms ${[pen, bpen, lab].map((r) => r ? r.type ?? r.label() : 'x').join(',')} beasts ${R.all().length} at ${ax},${az}`);
+  console.log(`BQ ranch: rooms ${[pen, bpen, lab].map((r) => r ? `${r.type ?? r.label()}@${boundsOf(r.outline).x0},${boundsOf(r.outline).z0}` : 'x').join(' ')} beasts ${R.all().length} near ${ax},${az}`);
   const look = (x: number, z: number, d: number, yaw = 200) => { g.cam.lookAt(x, z, true); g.cam.dist = g.cam.distGoal = d; g.cam.yaw = g.cam.yawGoal = (yaw * Math.PI) / 180; };
-  look(ax + 15, az + 5, 30);
+  const all = [P0, B0, L0].filter(Boolean) as { x0: number; z0: number; x1: number; z1: number }[];
+  const mid: [number, number] = all.length ? [(Math.min(...all.map((q) => q.x0)) + Math.max(...all.map((q) => q.x1))) / 2, (Math.min(...all.map((q) => q.z0)) + Math.max(...all.map((q) => q.z1))) / 2] : [ax + 12, az + 4];
+  look(mid[0], mid[1], 26);
   const sel = (rt: Rt | null) => { if (!rt?.c) return; for (const c of g.sel) c.selected = false; rt.c.selected = true; g.sel = [rt.c]; };
   return {
-    R, rooms: homes, at: [ax, az], look, table, rig, samp, seq, smelter, cons, trap,
+    R, rooms: homes, at: [ax, az], mid, look, table, rig, samp, seq, smelter, cons, trap,
     beasts: { mother, father, dung, four, bul, puff, stride },
     /** the Splice Rig: Mossback x Gapejaw with a torso and an extra-rump vial loaded */
     rig2: async () => {
@@ -133,9 +154,9 @@ function ranchScene(g: Game) {
       return !!rg;
     },
     /** the selected beast's card (the rogue meter at `v`) */
-    card: (v = 72, who: 'bul' | 'four' | 'dung' = 'bul') => { const rt = { bul, four, dung }[who]; if (!rt) return false; rt.b.stress.v = v; sel(rt); look(rt.c!.x, rt.c!.z, 14, 215); return true; },
+    card: (v = 72, who: 'bul' | 'four' | 'dung' = 'bul') => { const rt = { bul, four, dung }[who]; if (!rt) return false; rt.b.stress.v = v; sel(rt); look(rt.c!.x, rt.c!.z, 20, 215); return true; },
     /** the Dungbull's episode in the work room: the room fouled, its machines at -50% */
-    foul: () => { if (!dung) return false; dung.b.stress.v = 100; dung.b.stress.phase = 'rogue'; dung.b.stress.until = R.now + 60; R.rogue.start(dung, 60); look(ax + 24.5, az + 4, 17, 205); return R.rogue.isFouled(lab?.id ?? -1); },
+    foul: () => { if (!dung) return false; dung.b.stress.v = 100; dung.b.stress.phase = 'rogue'; dung.b.stress.until = R.now + 60; R.rogue.start(dung, 60); look(L0 ? (L0.x0 + L0.x1) / 2 : ax + 20, L0 ? (L0.z0 + L0.z1) / 2 : az + 3, 15, 205); return R.rogue.isFouled(lab?.id ?? -1); },
     /** the Fourhand booked onto the Implant Table (a neural tab from the stores) and walked there */
     implant: () => {
       if (!four?.c || !table) return 'no table';

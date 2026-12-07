@@ -1,6 +1,6 @@
-// game.quests: the quest log (data: questData.ts). Quests start from a chain (`next`) or when their `after`
-// condition holds; their steps count game events; finishing pays knowledge, items, closeness and morale, and the
-// giver says their line on the subtitle strip. The tracker (src/story/tracker.ts) shows the active ones.
+// game.quests: Teo's lessons (data: questData.ts). Quests start from a chain (`next`) or when their `after` condition
+// holds; their steps count game events or read levels (the PATH's steps, rooms, the herd); finishing pays NOTHING (V9:
+// no quest rewards) and the giver says their line on the subtitle strip. The tracker (src/story/tracker.ts) shows them.
 //   active()            the running quests, newest first
 //   done(id)            finished
 //   progress(id)        [steps done, steps]
@@ -9,8 +9,9 @@
 //   on('start' | 'step' | 'done', fn({ id, q }))
 import type { Game } from '../game/game';
 import { QUESTS, QUEST, type QuestDef } from './questData';
-import { anyG, give, have } from '../research/util';
-import { DATA_KINDS, type DataKind } from '../research/tech';
+import { anyG } from '../research/util';
+import { herdOf } from '../research/path';
+import { roomsOf } from '../rooms/system';
 
 type Ev = 'start' | 'step' | 'done';
 interface Live { id: string; n: number[]; t: number }
@@ -19,7 +20,8 @@ export class Quests {
   private live = new Map<string, Live>();
   private fin = new Set<string>();
   private fns: Record<string, ((d: any) => void)[]> = {};
-  private lastJob = new Map<string, unknown>();
+  /** story beats seen (after.event): 'teo-dead' */
+  readonly events = new Set<string>();
   /** the line-speaker (src/social): set by the installer */
   say: ((who: string, lines: string[]) => void) | null = null;
   constructor(readonly g: Game | null) {}
@@ -51,7 +53,7 @@ export class Quests {
         if (l.n[i] >= need) return;
         // a step before this one must be done first (steps run in order)
         if (q.steps.slice(0, i).some((p, j) => l.n[j] < (p.n ?? 1))) return;
-        if (s.k === kind || (s.k === 'decor' && kind.startsWith('decor:')) || (s.k === 'build' && kind.startsWith('build:')) || (s.k === 'sample' && kind.startsWith('sample:'))) { l.n[i] = Math.min(need, l.n[i] + n); moved = true; }
+        if (s.k === kind || (s.k === 'build' && kind.startsWith('build:'))) { l.n[i] = Math.min(need, l.n[i] + n); moved = true; }
       });
       if (moved) { this.emit('step', { id: l.id, q }); this.check(l); }
     }
@@ -68,47 +70,43 @@ export class Quests {
     const q = QUEST[l.id];
     if (!q.steps.every((s, i) => l.n[i] >= (s.n ?? 1))) return;
     this.live.delete(l.id); this.fin.add(l.id);
-    this.pay(q);
     this.say?.(q.giver, q.done);
     this.emit('done', { id: l.id, q });
     for (const n of q.next ?? []) this.start(n);
   }
-  private pay(q: QuestDef) {
-    const G = anyG(this.g!); if (!G) return;
-    const r = q.reward;
-    for (const k of DATA_KINDS) if (r.know?.[k]) G.research?.addData?.(k as DataKind, r.know[k]!, q.title);
-    if (r.items && this.g) give(this.g, r.items);
-    for (const id in r.close ?? {}) G.social?.add?.(id, r.close![id], 'quest');
-    if (r.morale) { const C = G.colony; if (C) { for (const t of C.teammates ?? []) if (t.alive) t.morale = Math.min(100, t.morale + r.morale); if (C.vitals) C.vitals.morale = Math.min(100, C.vitals.morale + r.morale); } }
-  }
   /** polled each second: levels, orders, offers */
   poll() {
     const G = anyG(this.g!); if (!G) return;
-    const R = G.research;
-    if (R) for (const k of DATA_KINDS) this.set('know:' + k, R.total?.[k] ?? 0);
-    if (G.social) for (const id of ['guide', 'kristiansen', 'mamani']) this.set('close:' + id, G.social.level(id));
-    // a teammate given an order by the player
-    for (const t of G.colony?.teammates ?? []) {
-      const j = t.job; if (j && j.player && this.lastJob.get(t.id) !== j) { this.lastJob.set(t.id, j); this.hit('order'); }
-    }
+    // levels: the PATH's lesson steps, the rooms standing, the herd
+    const P = G.path;
+    if (P?.steps) for (const k in P.steps) this.set('path:' + k, P.steps[k]);
+    try {
+      const R = this.g ? roomsOf(this.g) : null;
+      if (R) { const by: Record<string, number> = {}; for (const r of R.set.list) { const t = r.type; if (t) by[t] = (by[t] ?? 0) + 1; } for (const l of this.live.values()) for (const st of QUEST[l.id].steps) if (st.k.startsWith('room:')) this.set(st.k, by[st.k.slice(5)] ?? 0); }
+    } catch { /* rooms not up */ }
+    const herd = herdOf(this.g);
+    this.set('implant', herd.some((b) => (b.implants?.length ?? 0) > 0) ? 1 : 0);
+    for (const l of this.live.values()) for (const st of QUEST[l.id].steps) if (st.k.startsWith('job:')) { const j = st.k.slice(4); this.set(st.k, herd.filter((b) => b.jobs?.includes(j)).length); }
+    if (this.events.has('teo-dead') && herd.length) this.set('feed', herd.every((b) => (b.needs?.food ?? 100) >= 50) ? 1 : 0);
     // offers that wait on a condition
     for (const q of QUESTS) {
       if (!q.after || this.fin.has(q.id) || this.live.has(q.id)) continue;
       const a = q.after;
-      if (a.node && !G.unlocks?.owns?.(a.node)) continue;
+      if (a.node && !P?.owns?.(a.node)) continue;
       if (a.quest && !this.fin.has(a.quest)) continue;
-      if (a.close && (G.social?.level?.(a.close[0]) ?? 0) < a.close[1]) continue;
-      if (a.event && !G.director?.done?.has?.(a.event)) continue;
+      if (a.event && !this.events.has(a.event)) continue;
       // chained quests wait for their chain
       if (QUESTS.some((p) => p.next?.includes(q.id) && !this.fin.has(p.id))) continue;
       this.start(q.id);
     }
-    void have;
   }
-  toJSON() { return { live: [...this.live.values()], fin: [...this.fin] }; }
+  /** a story beat happened (after.event) */
+  beat(id: string) { this.events.add(id); this.poll(); }
+  toJSON() { return { live: [...this.live.values()], fin: [...this.fin], events: [...this.events] }; }
   load(d: any) {
     if (!d || typeof d !== 'object') return;
     for (const id of Array.isArray(d.fin) ? d.fin : []) if (QUEST[id]) this.fin.add(id);
+    for (const e of Array.isArray(d.events) ? d.events : []) this.events.add(String(e));
     for (const l of Array.isArray(d.live) ? d.live : []) if (l && QUEST[l.id] && !this.fin.has(l.id)) this.live.set(l.id, { id: l.id, n: QUEST[l.id].steps.map((_, i) => Number(l.n?.[i]) || 0), t: Number(l.t) || 0 });
   }
   get started() { return this.fin.size > 0 || this.live.size > 0; }

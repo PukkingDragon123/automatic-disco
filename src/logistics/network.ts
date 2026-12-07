@@ -291,7 +291,7 @@ export class Logistics {
   /** what a node can hand out right now */
   stock(n: LNode, id: ItemId): number {
     switch (n.kind) {
-      case 'pod': { const h = holdBox(this.g); return Math.floor((this.f.inventory[id] ?? 0) + (h ? h.count(id) : isRes(id) ? this.f.res[id] ?? 0 : 0)); }
+      case 'pod': { const h = holdBox(this.g); return Math.floor((this.f.inventory[id] ?? 0) + (h ? h.count(id) : 0)); }
       case 'building': case 'container': {
         const b = this.bld(n); if (!b) return 0;
         const box = storageOf(this.g, b); if (box) return box.count(id);
@@ -305,7 +305,7 @@ export class Logistics {
   /** what a node offers (item ids) */
   offers(n: LNode): ItemId[] {
     switch (n.kind) {
-      case 'pod': { const h = holdBox(this.g), inv = Object.entries(this.f.inventory).filter(([, v]) => v >= 1).map(([k]) => k); return [...new Set(inv.concat(h ? h.items() : (['ore', 'carbon', 'water', 'soil'] as ItemId[]).filter((k) => (this.f.res[k] ?? 0) >= 1)))]; }
+      case 'pod': { const h = holdBox(this.g), inv = Object.entries(this.f.inventory).filter(([, v]) => v >= 1).map(([k]) => k); return [...new Set(inv.concat(h ? h.items() : []))]; }
       case 'building': case 'container': {
         const b = this.bld(n); if (!b) return [];
         const box = storageOf(this.g, b); if (box) return box.items();
@@ -341,7 +341,7 @@ export class Logistics {
   /** room for an item right now (before reservations) */
   room(n: LNode, id: ItemId): number {
     switch (n.kind) {
-      case 'pod': { const f = this.f, h = holdBox(this.g); if (h) return h.room(id); return Math.max(0, f.invCap(id) - (f.inventory[id] ?? 0)) + (isRes(id) ? Math.max(0, f.hive.cap(id) - (f.res[id] ?? 0)) : 0); }
+      case 'pod': { const f = this.f, h = holdBox(this.g); if (h) return h.room(id); return Math.max(0, f.invCap(id) - (f.inventory[id] ?? 0)); }
       case 'site': { const s = this.site(n); if (!s) return 0; const k = this.sites.needKey(s, id); return Math.max(0, (s.need[k] ?? 0) - (s.got[k] ?? 0) - (s.resv[k] ?? 0)); }
       case 'building': case 'container': {
         const b = this.bld(n); if (!b) return 0;
@@ -372,7 +372,6 @@ export class Logistics {
         const f = this.f, h = holdBox(this.g); let left = k;
         const a = Math.min(left, Math.floor(f.inventory[id] ?? 0)); if (a > 0) { f.inventory[id] -= a; left -= a; }
         if (left > 0 && h) left -= h.take(id, left);
-        else if (left > 0 && isRes(id)) { const b = Math.min(left, Math.floor(f.res[id] ?? 0)); f.res[id] -= b; left -= b; }
         if (k - left > 0) f.onChange?.();
         return k - left;
       }

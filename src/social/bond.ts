@@ -10,7 +10,6 @@ import { bitText } from '../ui/kit/bitfont';
 import { uiSfx } from '../ui/kit/sound';
 import { portrait } from './portrait';
 import { iconCanvas } from '../research/ui/icons';
-import { NODES } from '../research/unlocks';
 
 const CSS = `.bond7 { position: fixed; z-index: 660; pointer-events: none; transform: translate(-50%, -100%); transition: opacity .3s; image-rendering: pixelated; }
 .bond7 canvas { display: block; image-rendering: pixelated; }
@@ -85,11 +84,9 @@ export class BondMeter {
     // the gain, rolling
     const shown = Math.round(s.gain * Math.min(1, s.t / 0.8));
     bitText(g, (shown >= 0 ? '+' : '') + shown, 60, 2, { color: shown >= 0 ? '#ffd27a' : '#ff7a5a', align: 'center' });
-    // a level up: what the bond opens now
-    if (s.up && s.t > 0.6) {
-      const n = NODES.find((x) => x.close && x.close[0] === s.id && x.close[1] === lv);
-      if (n) { const ic = iconCanvas(n.icon, 'phos'); g.drawImage(ic, W - 26, 0, 24, 24); }
-    }
+    // a level up: a heart (V9: closeness opens nothing on the PATH)
+    if (s.up && s.t > 0.6) { const ic = iconCanvas('heart', 'phos'); g.drawImage(ic, W - 26, 0, 24, 24); }
+    void lv;
     cv.style.width = W * 2 + 'px'; cv.style.height = H * 2 + 'px';
     void PEOPLE;
   }

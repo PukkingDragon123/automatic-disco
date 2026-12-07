@@ -1,5 +1,5 @@
-// Grown structures. Each is a cluster of textured boxes (array-texture bio materials, emissive pixels flagged in
-// alpha) built procedurally, rising out of held ground while it grows, breathing and pulsing once alive.
+// The core: the drop pod (game/podCore.ts) over the old asteroid shell kept as its invisible hit shape. V9 cut every
+// other grown structure (they were raised from an abstract currency and produced for free).
 import * as THREE from 'three';
 import { PixelCanvas, makeRamp, mixHex } from '../limbo/gfx/pixel';
 import { tileFbm, hashf } from '../limbo/core/rng';
@@ -8,33 +8,18 @@ import { Noise } from '../core/noise';
 import { gbuf, F_SEL, F_HOVER, F_ENEMY } from '../gfx/gbuf';
 import { VEYR } from '../world/palette';
 import type { Faction } from './species';
-import type { Res } from './skills';
 import { makeCorePod } from './podCore';
 
-export type BKind = 'core' | 'spire' | 'tap' | 'brood' | 'vault' | 'maw' | 'thorn' | 'coil' | 'lure' | 'spore';
+/** V9: the only structure left is the core: the crashed U.S.P.C. drop pod (the grown Veyr structures, the rival's
+ *  brood and their free production are gone: everything is built by the colony from real items, src/logistics/sites.ts) */
+export type BKind = 'core';
 export interface BDef {
   kind: BKind; name: string; desc: string; key: string;
-  /** what a rival pays (its biomass / minerals) */
-  bio: number; min: number; time: number; hp: number; radius: number; sight: number; supply: number; em: number;
-  /** what the Veyr pays in raw materials, and the skill that unlocks it (fabrication structures) */
-  cost?: Partial<Record<Res, number>>; skill?: string;
-  /** placement rule */
-  onDeposit?: boolean;
+  time: number; hp: number; radius: number; sight: number; supply: number; em: number;
 }
 export const BDEFS: Record<BKind, BDef> = {
-  core: { kind: 'core', name: 'Veyr Core', key: '', desc: 'The heart that fell from the sky: home, hold and the place Unit 07 wakes again. Lose it and you are only rock.', bio: 0, min: 0, time: 1, hp: 2400, radius: 1.1, sight: 18, supply: 6, em: 1 },
-  spire: { kind: 'spire', name: 'Nerve Spire', key: 'S', desc: 'Carries a rival\'s field outward and claims the ground around it.', bio: 45, min: 0, time: 14, hp: 380, radius: 0.9, sight: 14, supply: 0, em: 1 },
-  tap: { kind: 'tap', name: 'Root Tap', key: 'T', desc: 'Drives grafted roots into a ferrite or crystal seam on your ground and pumps ore into the hold.', bio: 35, min: 0, time: 12, hp: 320, radius: 1.1, sight: 8, supply: 0, em: 1, onDeposit: true, cost: { ore: 15, soil: 20 }, skill: 'drill' },
-  brood: { kind: 'brood', name: 'Brood Womb', key: 'B', desc: 'Gestates a rival\'s brood.', bio: 70, min: 15, time: 20, hp: 520, radius: 1.6, sight: 10, supply: 6, em: 1 },
-  maw: { kind: 'maw', name: 'Digestion Maw', key: 'M', desc: 'A ring of teeth around a pit. Drags nearby corpses in and renders them down into carbon for the hold.', bio: 50, min: 10, time: 15, hp: 420, radius: 1.4, sight: 9, supply: 0, em: 1, cost: { ore: 15, soil: 25 }, skill: 'intake' },
-  vault: { kind: 'vault', name: 'Gene Vault', key: 'V', desc: 'A helix of bone and light. Lets you absorb one more gene from every corpse, and bridges lineages.', bio: 90, min: 40, time: 26, hp: 460, radius: 1.2, sight: 9, supply: 0, em: 2, cost: { ore: 30, carbon: 30, water: 20 }, skill: 'lab' },
-  thorn: { kind: 'thorn', name: 'Thorn Bulb', key: 'H', desc: 'A grafted bulb that fires barbed spines at anything hostile that comes near.', bio: 45, min: 20, time: 14, hp: 360, radius: 0.9, sight: 11, supply: 0, em: 1, cost: { carbon: 20, ore: 15 }, skill: 'graft' },
-  coil: { kind: 'coil', name: 'Storm Coil', key: 'C', desc: 'Spends charge to throw lightning at intruders.', bio: 40, min: 45, time: 18, hp: 380, radius: 0.9, sight: 13, supply: 0, em: 2, cost: { ore: 45, water: 25 }, skill: 'reactor' },
-  lure: { kind: 'lure', name: 'Lure Bloom', key: 'L', desc: 'A sweet-smelling giant flower. Grazers wander in to feed on it.', bio: 30, min: 0, time: 10, hp: 220, radius: 1.0, sight: 8, supply: 0, em: 1, cost: { carbon: 15, water: 20 }, skill: 'sow' },
-  spore: { kind: 'spore', name: 'Spore Tower', key: 'P', desc: 'A towering sporangium.', bio: 220, min: 140, time: 45, hp: 900, radius: 1.6, sight: 16, supply: 0, em: 4 },
+  core: { kind: 'core', name: 'Drop Pod', key: '', desc: 'The U.S.P.C. drop pod Unit 07 came down in: its hold, its arms and drones, the power for the works.', time: 1, hp: 2400, radius: 1.1, sight: 18, supply: 6, em: 1 },
 };
-/** what the Veyr can fabricate (each gated by a skill and paid in raw materials); rivals keep their own list */
-export const BUILD_ORDER: BKind[] = ['tap', 'maw', 'thorn', 'lure', 'vault', 'coil'];
 
 // ------------------------------------------------------------------ bio texture layers
 const BL = { flesh: 0, chitin: 1, bone: 2, membrane: 3, glow: 4, rock: 5, moss: 6, crystal: 7, petal: 8, tooth: 9 } as const;
@@ -197,78 +182,10 @@ function merge(a: THREE.BufferGeometry, b: THREE.BufferGeometry): THREE.BufferGe
   return out;
 }
 
-function model(kind: BKind, seed: number): THREE.BufferGeometry {
+function model(_kind: BKind, seed: number): THREE.BufferGeometry {
   const mb = new MB(), r = new Rand(seed);
-  switch (kind) {
-    case 'core': { coreModel(mb, r); const ring = mb.build(); ring.scale(CORE_S, CORE_S, CORE_S); return merge(asteroidGeometry(seed, 'shell'), ring); }
-    case 'spire': {
-      for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.4; mb.box([Math.cos(a) * 0.55, 0.2, Math.sin(a) * 0.55], [0.22, 0.5, 0.7], 'flesh', { ry: -a, rz: 0.5 }); }
-      let y = 0, w = 0.75;
-      for (let i = 0; i < 7; i++) { const h = 0.55; mb.box([0, y + h / 2, 0], [w, h, w], i % 2 ? 'chitin' : 'bone', { ry: i * 0.3 }); y += h * 0.92; w *= 0.88; }
-      mb.box([0, y + 0.3, 0], [0.55, 0.55, 0.55], 'glow', { ry: 0.78, rx: 0.6 }, 1);
-      for (let i = 0; i < 3; i++) { const a = i * 2.1; mb.box([Math.cos(a) * 0.32, y - 0.2, Math.sin(a) * 0.32], [0.1, 0.8, 0.1], 'bone', { rz: Math.cos(a) * 0.7, rx: -Math.sin(a) * 0.7 }); }
-      break;
-    }
-    case 'tap': {
-      mb.box([0, 0.45, 0], [1.3, 0.9, 1.3], 'flesh', {}, 1);
-      mb.box([0, 1.05, 0], [0.9, 0.5, 0.9], 'membrane', {}, 1);
-      mb.box([0, 1.45, 0], [0.4, 0.35, 0.4], 'glow', { ry: 0.78 }, 2);
-      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; mb.box([Math.cos(a) * 0.9, 0.15, Math.sin(a) * 0.9], [0.18, 0.3, 0.9], 'chitin', { ry: -a, rx: 0.4 }); }
-      break;
-    }
-    case 'brood': {
-      mb.box([0, 0.3, 0], [2.6, 0.6, 2.6], 'flesh');
-      mb.box([0, 1.3, 0], [1.8, 1.7, 1.8], 'membrane', {}, 1);
-      mb.box([0, 2.25, 0], [1.2, 0.5, 1.2], 'membrane', {}, 1);
-      mb.box([0, 1.2, 0], [0.8, 0.8, 0.8], 'glow', { ry: 0.6, rx: 0.3 }, 2);
-      for (let i = 0; i < 5; i++) { const a = (i / 5) * Math.PI * 2; mb.box([Math.cos(a) * 1.25, 1.4, Math.sin(a) * 1.25], [0.2, 2.4, 0.2], 'bone', { rz: Math.cos(a) * -0.35, rx: Math.sin(a) * 0.35 }); }
-      break;
-    }
-    case 'vault': {
-      mb.box([0, 0.2, 0], [1.6, 0.4, 1.6], 'bone');
-      for (let i = 0; i < 14; i++) {
-        const y = 0.4 + i * 0.28, a = i * 0.55;
-        for (const s of [-1, 1]) mb.box([Math.cos(a) * 0.55 * s, y, Math.sin(a) * 0.55 * s], [0.34, 0.24, 0.34], i % 3 === 0 ? 'glow' : 'bone', { ry: a }, i % 3 === 0 ? 1 : 0);
-        mb.box([0, y, 0], [1.1, 0.06, 0.12], 'crystal', { ry: a }, 2);
-      }
-      break;
-    }
-    case 'maw': {
-      mb.box([0, 0.12, 0], [2.6, 0.24, 2.6], 'flesh');
-      mb.box([0, 0.15, 0], [1.4, 0.26, 1.4], 'rock', {}, 0);
-      for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; mb.box([Math.cos(a) * 1.05, 0.55, Math.sin(a) * 1.05], [0.22, 0.85, 0.22], 'tooth', { rz: -Math.cos(a) * 0.45, rx: Math.sin(a) * 0.45 }, 1); }
-      mb.box([0, 0.3, 0], [0.9, 0.06, 0.9], 'glow', {}, 2);
-      break;
-    }
-    case 'thorn': {
-      mb.box([0, 0.5, 0], [0.3, 1.0, 0.3], 'chitin');
-      mb.box([0, 1.25, 0], [0.9, 0.8, 0.9], 'flesh', { ry: 0.4 }, 1);
-      for (let i = 0; i < 10; i++) { const a = r.range(0, 6.28), e = r.range(-0.6, 0.9); mb.box([Math.cos(a) * 0.55, 1.25 + Math.sin(e) * 0.45, Math.sin(a) * 0.55], [0.1, 0.7, 0.1], 'bone', { rz: Math.cos(a) * 1.2, rx: -Math.sin(a) * 1.2 }, 1); }
-      break;
-    }
-    case 'coil': {
-      for (let i = 0; i < 8; i++) mb.box([0, 0.25 + i * 0.42, 0], [0.9 - i * 0.05, 0.16, 0.9 - i * 0.05], i % 2 ? 'bone' : 'chitin', { ry: i * 0.4 });
-      mb.box([0, 1.7, 0], [0.22, 3.3, 0.22], 'chitin');
-      mb.box([0, 3.65, 0], [0.5, 0.7, 0.5], 'crystal', { ry: 0.78, rx: 0.2 }, 1);
-      break;
-    }
-    case 'lure': {
-      mb.box([0, 0.4, 0], [0.22, 0.8, 0.22], 'flesh');
-      for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; mb.box([Math.cos(a) * 0.65, 0.9, Math.sin(a) * 0.65], [0.55, 0.08, 1.1], 'petal', { ry: -a + Math.PI / 2, rx: 0.35 }, 1); }
-      mb.box([0, 1.05, 0], [0.4, 0.4, 0.4], 'glow', { ry: 0.5 }, 2);
-      break;
-    }
-    case 'spore': {
-      mb.box([0, 0.35, 0], [2.4, 0.7, 2.4], 'flesh');
-      let y = 0.7;
-      for (let i = 0; i < 9; i++) { mb.box([0, y + 0.3, 0], [1.1 - i * 0.06, 0.6, 1.1 - i * 0.06], i % 2 ? 'bark' as any : 'chitin', { ry: i * 0.25 }); y += 0.55; }
-      for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; mb.box([Math.cos(a) * 1.0, y - 0.6 + (i % 2) * 0.5, Math.sin(a) * 1.0], [0.7, 0.7, 0.7], 'membrane', { ry: a }, 1); }
-      mb.box([0, y + 0.5, 0], [1.0, 1.0, 1.0], 'glow', { ry: 0.78, rx: 0.6 }, 2);
-      break;
-    }
-  }
-  for (const b of mb.boxes) if ((b.m as string) === 'bark') b.m = 'chitin';
-  return mb.build();
+  coreModel(mb, r); const ring = mb.build(); ring.scale(CORE_S, CORE_S, CORE_S);
+  return merge(asteroidGeometry(seed, 'shell'), ring);
 }
 const GEO = new Map<string, THREE.BufferGeometry>();
 /** the asteroid's sealed top: it bursts when the Veyr hatches */
@@ -283,13 +200,7 @@ export class Building {
   readonly U = { uGrow: { value: 0 }, uPulse: { value: 0 }, uTint: { value: new THREE.Color(1, 1, 1) }, uTintK: { value: 0 }, uFlash: { value: 0 }, uTime: { value: 0 }, uGlowMul: { value: 1 } };
   readonly flag = { value: 1 };
   selected = false; hovered = false;
-  /** production queue (brood): species ids; timer */
-  queue: number[] = []; qT = 0;
-  rally: [number, number] | null = null;
-  cool = 0;
   dead = false;
-  /** root tap: deposit index */
-  deposit = -1;
   visibleNow = true;
   constructor(readonly def: BDef, readonly faction: Faction, public x: number, public z: number, public y: number, tint?: number) {
     this.hp = def.hp * 0.15;

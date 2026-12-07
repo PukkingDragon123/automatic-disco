@@ -12,7 +12,7 @@ import { art } from './art';
 import { el } from '../kit';
 import { sfx } from '../../audio/audio';
 
-const DEFAULT: (FKind | null)[] = ['miner1', 'belt1', 'crate', 'smelter', 'constructor', 'pole', 'sawbench', 'cropplot', 'barracks', 'turret'];
+const DEFAULT: (FKind | null)[] = ['miner1', 'belt1', 'crate', 'smelter', 'constructor', 'pole', 'sawbench', 'room', 'field', 'turret'];
 
 export class Hotbar {
   readonly root: HTMLDivElement;

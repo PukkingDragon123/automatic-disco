@@ -148,7 +148,8 @@ export class Workers {
     if (w.lj) { this.L.abort(w); w.lj = null; }
     if (w.carry && !keep) { this.f.put(w.carry.id, w.carry.n); w.carry = null; }
     this.unreserve(w);
-    if (!keep) { w.job = 'idle'; w.target = null; w.route = null; (c as unknown as { __job?: number }).__job = 0; c.order = null; }
+    // a ranch beast stays under the ranch's control (__job 1: the wild mind never takes it back)
+    if (!keep) { w.job = 'idle'; w.target = null; w.route = null; (c as unknown as { __job?: number }).__job = beastOf(c) ? 1 : 0; c.order = null; if (c.mind === 'order') c.mind = 'idle'; }
   }
   operating(b: FBuilding) { const c = b.operator; const w = c ? this.of(c) : null; return !!w && w.job === 'operate' && w.target === b && w.state === 'work'; }
   moodOf(c: Creature) { return this.of(c)?.mood ?? 0.5; }

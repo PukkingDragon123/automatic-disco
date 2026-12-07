@@ -484,17 +484,7 @@ export class TroopsScreen {
       upd(); this.live.push(upd);
     }
     col.append(fpn.el);
-    // THE LAB: the designs the colony can print
-    const lpn = panel({ tone: 'cream', seed: 97, title: 'LAB', lamps: ['teal'], hazard: false, cls: 'trs-prod lab' }); this.panels.push(lpn);
-    const lp = lpn.body;
-    const hive = this.g.veyr;
-    const ds: any[] = hive?.designs?.() ?? [];
-    const grid = div('trs-opts');
-    const lcap = document.createElement('div'); lcap.className = 'k7-t16 trs-sec'; lcap.textContent = ds.length ? 'THE SETTLEMENT\'S WORKER DESIGNS · CLICK ONE TO PRINT IT BESIDE THE POD' : 'NO DESIGNS YET: ENGINEER ONE IN THE LAB (DOCK), THEN PRINT IT HERE';
-    lp.append(lcap);
-    ds.slice(0, 8).forEach((sp, i) => grid.append(this.designOpt(sp, i)));
-    lp.append(grid);
-    col.append(lpn.el);
+    // (V9: the colony no longer prints creatures from a design: beasts are caught, bred and spliced, src/beasts)
   }
   private robotStill(kind: string, w: number): HTMLCanvasElement {
     const v = new IconLive(bareBuild(() => robotBody(kind)), { w: w * 2, h: w * 2, hotSpin: 1.2, pitch: 0.35, fill: 0.84 }); // ICONS v8: studio still
@@ -516,25 +506,6 @@ export class TroopsScreen {
   }
   /** a bill in words: each item's name, how many, and how many the stores hold */
   private billWords(cost: Record<string, number>) { return Object.entries(cost).map(([id, n]) => `${(ITEMS as Record<string, { name: string }>)[id]?.name?.toUpperCase() ?? id.toUpperCase()} ${n} (HAVE ${Math.floor(this.g.factory?.count?.(id) ?? 0)})`).join(', '); }
-  private designOpt(sp: any, i: number): HTMLElement {
-    const wrap = div('trs-opt');
-    const hive = this.g.veyr;
-    let fi: ReturnType<typeof floatIcon> | null = null;
-    fi = floatIcon({ live: new IconLive(bareBuild(() => speciesBody(this.g, sp)), { w: 88, h: 80, hotSpin: 1.6, yaw: 0.7, pitch: 0.3, fill: 0.86 }), name: String(sp.name ?? 'DESIGN').toUpperCase().slice(0, 9), size: [44, 40], scale: 2, nameSize: 16, sound: '',
-      onClick: () => {
-        const why = hive?.whyPrint?.(i);
-        if (why) { uiSfx('error', 0.5); shake(wrap, 5); return; }
-        const c = hive.print(i);
-        if (c) { uiSfx('confirm', 0.55); pop(wrap, 0.6); } else { uiSfx('error', 0.5); shake(wrap, 5); }
-      } });
-    wrap.append(fi.el);
-    if (fi.view && 'dispose' in fi.view) this.views.push(fi.view as { cv: HTMLCanvasElement; dispose(): void });
-    let cost: Record<string, number> = {}; try { cost = hive?.printCost?.(sp) ?? {}; } catch { /* */ }
-    let rn = 'WORKER'; try { rn = String(workerProfile(sp.design).roleName ?? rn); } catch { /* no profile */ } const role = document.createElement('div'); role.className = 'k7-t16 trs-dimt'; role.textContent = rn.toUpperCase(); wrap.append(role);
-    wrap.append(this.bill(cost));
-    tip(wrap, () => { const why = hive?.whyPrint?.(i); return { title: `PRINT: ${String(sp.name ?? 'DESIGN').toUpperCase()}`, lines: ['COST: ' + this.billWords(cost), why ? 'CANNOT PRINT: ' + String(why).toUpperCase() : 'CLICK: PRINT ONE BESIDE THE POD'] }; });
-    return wrap;
-  }
   /** a bill of items: each item's icon and the count (dimmed when the stores are short) */
   private bill(cost: Record<string, number>): HTMLElement {
     const row = div('trs-bill');

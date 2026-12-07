@@ -360,3 +360,9 @@ body.bp-on .c8-grid, body.bp-on .c8-st, body.bp-on .c8-alerts { display: none !i
 body.bp-on .c8-box { padding-bottom: 16px; }
 /* the VIEW switch clears the folded cluster on narrow screens */
 @media (max-width: 1439px) { .bv { margin-left: -216px; } }
+
+/* ---------------------------------------------------------------- the ROOM tools (roomui.ts) */
+.bp-cost.bp-room { pointer-events: none; }
+.bp-cost.bp-room.on { pointer-events: auto; }
+.bp-rmats { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+.bp-rplate .bp-acts-row { gap: 14px; }

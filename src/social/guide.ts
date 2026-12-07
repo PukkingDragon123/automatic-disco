@@ -48,6 +48,8 @@ export class Guide {
   busy = false;
   /** a small icon floats over his head while he has something to say */
   pending = false;
+  /** V9: the storm took him (story/teo.ts); he no longer speaks, camps or takes clicks */
+  dead = false;
   private t = 0; private idleT = 4; private home: THREE.Vector3;
   private camp0: THREE.Vector3;
   constructor(readonly g: Game, at: { x: number; z: number; yaw: number }) {
@@ -88,6 +90,7 @@ export class Guide {
   update(dt: number) {
     this.t += dt;
     this.camp.update(dt, this.t);
+    if (this.dead) { this.actor.visible = false; this.model.rig.root.visible = false; return; }
     const a = this.actor;
     if (this.mode === 'greet' && !a.moving && this.target) { a.face(this.target.x, this.target.z); if (this.t > 0) { a.gesture('wave'); this.target = null; } }
     if (this.mode === 'walk' && !a.moving) { this.mode = 'camp'; const f = this.fireWorld(); a.faceNow(f.x, f.z); a.full = 'sit'; }
@@ -106,6 +109,7 @@ export class Guide {
   }
   /** screen-space hit on the body (he is small from the RTS camera) */
   hitTest(mx: number, my: number): boolean {
+    if (this.dead) return false;
     const G = anyG(this.g);
     const [sx, sy, ok] = G.screenOf(this.actor.x, this.actor.y + 0.9, this.actor.z);
     if (!ok) return false;

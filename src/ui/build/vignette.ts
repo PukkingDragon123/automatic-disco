@@ -107,7 +107,9 @@ export function studioScene(opts: { ground?: number | null; shadow?: boolean } =
 }
 
 // ------------------------------------------------------------------ live models
-import { LOWPIX_KINDS as LOWPIX } from '../../logistics/catalog';
+import { LOWPIX_KINDS as LOWPIX, toolOf } from '../../logistics/catalog';
+import { roomModel } from '../../rooms/render/preview';
+import { fieldModel } from '../../rooms/field';
 /** the parts of a lowpix model that move while it runs: name, axis, speed (rad/s) */
 const LP_PARTS: Record<string, [string, 'x' | 'y' | 'z', number][]> = {
   sawbench: [['blade', 'z', 14]], crusher: [['wheel', 'z', 5], ['axle', 'z', 5]], feedvat: [['shaft', 'z', 4], ['motor', 'y', 0]],
@@ -154,7 +156,10 @@ export function liveModel(kind: FKind, onReady?: () => void, box?: unknown): Liv
   if ((CONTAINER_KINDS as string[]).includes(kind)) {
     try { cm = new ContainerModel((box as Container) ?? demoBox(kind as ContainerKind), { shadow: true }); root.add(cm.root); } catch { cm = null; }
   }
+  const tool = toolOf(kind);
   if (cm) { /* the container model is the whole thing */ }
+  else if (tool) { try { root.add(roomModel(tool)); } catch (e) { console.error('room preview', e); } }
+  else if (kind === 'field') { try { root.add(fieldModel()); } catch (e) { console.error('field preview', e); } }
   else if (lp) {
     const c = lp.clone(true);
     root.add(c);

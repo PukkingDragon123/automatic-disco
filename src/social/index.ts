@@ -38,40 +38,31 @@ export function installSocial(g: Game, quests: Quests): SocialLayer {
   const bond = new BondMeter(social);
   const L: SocialLayer = { social, subs, guide: null, talk: null, bond, dispose: () => { /* set below */ } };
   portraitRenderer(G.engine.renderer);
-  // the voices: the crew's cspeak (AUDIO v8: the recorded murmur at each speaker's pitch; no text-to-speech)
+  // the voice: Teo's cspeak (AUDIO v8: the recorded murmur at his pitch; no text-to-speech). Unit 07's own log lines
+  // ('unit07') are text only
   void import('../ui/cineAudio').then((m) => {
     const cs = (m as unknown as { cspeak?: (t: string, v: unknown) => void }).cspeak;
     if (!cs) return;
-    subs.voice = (who, text) => {
-      const v = who === 'guide' ? GUIDE_DEF.voice : (G.crew?.member?.(who)?.voice ?? null);
-      if (v) { try { cs(text, v); } catch { /* no speech */ } }
-    };
+    subs.voice = (who, text) => { if (who === 'guide' && L.guide && !L.guide.dead) { try { cs(text, GUIDE_DEF.voice); } catch { /* no speech */ } } };
   }).catch(() => { /* no cine audio */ });
   // the speaker's mouth and hands while a line plays
-  subs.onLine = (who, sec) => {
-    if (who === 'guide') L.guide?.speak(sec);
-    else { const t = G.colony?.teammate?.(who); try { t?.crewModel?.rig?.say?.(sec); } catch { /* stand-in */ } }
-  };
-  quests.say = (who, lines) => subs.lines(who, lines);
-  // a teammate who dies keeps their bond where it was; Teo has buried crew before
-  let mourned = false;
-  g.on('teammate-died', (d: { id?: string }) => {
-    if (d?.id) social.gone.add(d.id);
-    if (mourned) return; mourned = true;
-    setTimeout(() => { subs.lines('guide', ['I am sorry, Seven. I know what that is.', 'We keep going. They would want the lights on.']); social.add('guide', 6, 'grief'); }, 9000);
-  });
+  subs.onLine = (who, sec) => { if (who === 'guide') L.guide?.speak(sec); };
+  // Unit 07's lines are the pod AI's log (no face, no voice); Teo's only while he lives
+  quests.say = (who, lines) => { if (who === 'guide' && L.guide?.dead) return; subs.lines(who === 'unit07' ? null : who, lines); };
+  // V9: Teo's death keeps his bond where it was (the storm, story/teo.ts)
+  g.on('teo-dead', () => { social.gone.add('guide'); });
   // Teo's word after the colony's trouble (the director's events), and a little closeness for getting through it
+  // (closeness gates nothing in V9)
   const AFTER: Record<string, string> = {
     storm: 'Storms here last. You did well to hold.', revolt: 'Workers are people too, of a kind. Mind them.', migration: 'The herds pass every few months. Learn the season.',
     envoy: 'Other programs. Careful. They are not here to share.', reactor: 'Power bites. Respect it.', disease: 'Wash everything. Twice.', signal: 'I heard that signal for years. Never found where.',
-    supplycrash: 'The sky drops things. Not always what you asked for.',
   };
-  g.on('story-event', (d: { id: string; phase: string }) => { if (d?.phase !== 'end' || !L.guide) return; const line = AFTER[d.id]; if (line) setTimeout(() => subs.say('guide', line), 2500); social.add('guide', 2, 'event'); });
+  g.on('story-event', (d: { id: string; phase: string }) => { if (d?.phase !== 'end' || !L.guide || L.guide.dead) return; const line = AFTER[d.id]; if (line) setTimeout(() => subs.say('guide', line), 2500); social.add('guide', 2, 'event'); });
   // the bond meter rides over the person's head
   const head = new THREE.Vector3();
   bond.anchor = (id) => {
-    if (id === 'guide' && L.guide) { L.guide.head(head); head.y += 0.5; }
-    else { const t = G.colony?.teammate?.(id); if (!t || !t.alive) return null; head.set(t.x, (t.y ?? G.world.surfaceY(t.x, t.z)) + 2.2, t.z); }
+    if (id !== 'guide' || !L.guide || L.guide.dead) return null;
+    L.guide.head(head); head.y += 0.5;
     const [x, y, ok] = G.screenOf(head.x, head.y, head.z);
     return ok && x > 40 && y > 80 && x < innerWidth - 40 && y < innerHeight - 40 ? [x, y] : null;
   };
@@ -127,13 +118,5 @@ export function installSocial(g: Game, quests: Quests): SocialLayer {
     try { L.talk?.end(); } catch { /* gone */ }
     subs.dispose(); bond.dispose(); mark.remove(); cv.classList.remove('c-talk'); document.body.classList.remove('talk7');
   };
-  // ---------------------------------------------------------------- a cosy pod warms the crew to each other (and to you)
-  let warmT = 0;
-  G.update$?.push((dt: number) => {
-    if (dt <= 0) return;
-    warmT += dt; if (warmT < 30) return; warmT = 0;
-    const h = G.podHome?.happiness?.() ?? 0;
-    if (h > 20) for (const id of ['kristiansen', 'mamani']) social.add(id, h / 60, 'home');
-  });
   return L;
 }

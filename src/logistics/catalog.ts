@@ -1,12 +1,17 @@
 // The build catalogue as the player sees it: ten category tabs (Techtonica-style), each building's place in them,
-// and the colony buildings this system adds (processing stations for the real-item chains, habitat and decoration).
+// and the colony buildings this system adds (processing stations for the real-item chains and decoration), the ROOM
+// tool and its openings (DOOR, WINDOW, WALL PORT) and the Field zone (V9 2.7: no premade buildings: rooms are drawn).
 // Machines keep their FDEFS definitions (src/factory/defs.ts); this file only sorts and extends them.
+//   toolOf(kind)        'room' | 'door' | 'window' | 'port' for the tool entries (factory/build.ts), else null
+//   RUN_KINDS           laid as runs of ghost tiles, each a site job of RUN_TILE_S (0.5 s) after delivery
+//   workOf(def)         worker-seconds of construction once the materials are on site
 import * as THREE from 'three';
 import { FDEFS, FKINDS, registerBuilding, type FKind, type FDef } from '../factory/defs';
 import type { MG } from '../factory/models';
 import { L } from '../factory/tex';
 import { lowpixModel } from '../ui/build/vignette';
 import { mergeStatic } from '../gfx/mergeStatic';
+import { fieldHooks } from '../rooms/field';
 
 export type BuildCat = 'extraction' | 'storage' | 'logistics' | 'processing' | 'power' | 'bio' | 'research' | 'defence' | 'habitat' | 'decor';
 export interface CatDef { k: BuildCat; name: string; short: string; key: string }
@@ -60,6 +65,7 @@ export function shapeOf(kind: FKind): { key: string; hook?: (m: MG) => void } {
 }
 /** worker-seconds to raise a building once its materials are delivered */
 export function workOf(d: FDef): number {
+  if (RUN_KINDS.has(d.kind)) return RUN_TILE_S;
   if (d.work) return d.work;
   const n = Object.values(d.cost).reduce((s: number, v) => s + (v ?? 0), 0);
   return Math.round(Math.max(3, Math.min(90, 2 + n * 0.35 + d.w * d.d * 1.5)));
@@ -110,16 +116,6 @@ const MODELS: Record<string, (m: MG) => void> = {
     m.box([-0.45, 0.6, 0.62], [0.3, 0.2, 0.02], L.CREAM);
     lamp(m, [-0.6, 1.15, 0.5]);
   },
-  cropplot: (m) => {
-    m.box([0, 0.03, 0], [2.94, 0.06, 2.94], L.CONCRETE);
-    for (const z of [-0.95, 0, 0.95]) {
-      m.box([0, 0.2, z], [2.7, 0.28, 0.78], L.WOOD);
-      m.box([0, 0.35, z], [2.6, 0.04, 0.68], L.MOSS);
-      for (let i = 0; i < 6; i++) { const x = -1.1 + i * 0.44; m.box([x, 0.48, z - 0.12], [0.06, 0.22, 0.06], L.MOSS, { rz: 0.2 }); m.box([x + 0.05, 0.46, z + 0.14], [0.05, 0.18, 0.05], L.MOSS, { rz: -0.25 }); }
-    }
-    m.cyl([1.3, 0.35, 1.35], 0.12, 0.7, L.COPPER, { n: 6 });
-    m.box([1.3, 0.72, 1.1], [0.05, 0.05, 0.5], L.COPPER);
-  },
   feedvat: (m) => {
     pad(m, 2, 2);
     m.cyl([0, 0.75, 0], 0.72, 1.3, L.STEEL, { n: 12 });
@@ -130,30 +126,6 @@ const MODELS: Record<string, (m: MG) => void> = {
     m.box([0, 0.9, 0.72], [0.22, 0.6, 0.04], L.GLASS, { glow: 1 });
     m.cyl([-0.7, 0.4, 0.55], 0.08, 0.5, L.COPPER, { n: 6 });
     lamp(m, [0.6, 1.5, 0.5]);
-  },
-  bunkhouse: (m) => {
-    m.box([0, 0.06, 0], [2.94, 0.12, 1.94], L.CONCRETE);
-    m.box([0, 0.75, 0], [2.7, 1.3, 1.7], L.OLIVE);
-    m.box([0, 1.48, 0], [2.86, 0.14, 1.86], L.GUN);
-    m.box([0, 1.6, 0], [2.0, 0.12, 1.2], L.GUN);
-    m.box([-0.75, 0.62, 0.86], [0.55, 0.95, 0.04], L.WOOD);
-    for (const x of [0.25, 0.95]) { m.box([x, 0.95, 0.86], [0.45, 0.32, 0.03], L.GLASS, { glow: 1 }); m.box([x, 0.95, 0.85], [0.52, 0.4, 0.02], L.GUN); }
-    m.box([1.2, 1.2, -0.86], [0.3, 0.3, 0.04], L.GRILLE);
-    m.cyl([-1.1, 1.85, -0.5], 0.08, 0.6, L.STEEL, { n: 6 });
-    lamp(m, [1.25, 1.35, 0.9]);
-  },
-  messhall: (m) => {
-    m.box([0, 0.06, 0], [2.94, 0.12, 2.94], L.CONCRETE);
-    m.box([0, 0.85, -0.3], [2.7, 1.5, 2.1], L.CREAM);
-    m.box([0, 1.66, -0.3], [2.9, 0.12, 2.3], L.RED);
-    m.cyl([0.8, 2.05, -0.8], 0.14, 0.7, L.STEEL, { n: 6 });
-    m.box([0, 1.7, 1.1], [2.7, 0.06, 0.9], L.GUN);
-    for (const x of [-1.25, 1.25]) m.box([x, 0.9, 1.45], [0.06, 1.6, 0.06], L.STEEL);
-    m.box([0, 0.45, 1.05], [1.6, 0.06, 0.5], L.WOOD);
-    for (const x of [-0.6, 0.6]) m.box([x, 0.22, 1.05], [0.08, 0.4, 0.08], L.WOOD);
-    m.box([-0.6, 0.62, 0.77], [0.7, 1.0, 0.04], L.WOOD);
-    m.box([0.6, 1.0, 0.77], [0.8, 0.4, 0.03], L.GLASS, { glow: 1 });
-    lamp(m, [1.25, 1.5, 0.8]);
   },
   // MODELS v8: the small props rebuilt with real parts (they were 60-380 triangles of plain boxes)
   floodlight: (m) => {
@@ -249,8 +221,11 @@ const MODELS: Record<string, (m: MG) => void> = {
   },
 };
 
-/** the colony buildings the user's lowpix tool built (public/models/logistics/<kind>.glb from src/logistics/lowpix) */
-export const LOWPIX_KINDS = new Set(['kiln', 'sawbench', 'crusher', 'feedvat', 'cropplot', 'bunkhouse', 'messhall']);
+
+/** the machines the user's lowpix tool built (public/models/logistics/<kind>.glb from src/logistics/lowpix). V9 2.7:
+ *  the premade buildings went: these four are machines now (they stand inside a room like any other indoor machine);
+ *  the bunkhouse and the mess hall are room types (src/rooms/classify.ts), the crop plot is the Field zone below */
+export const LOWPIX_KINDS = new Set(['kiln', 'sawbench', 'crusher', 'feedvat']);
 /** in the world a lowpix building is its .glb, set down when placed; the instanced factory model is an empty footing */
 const glbHooks = (kind: string) => ({
   model: (m: MG) => { m.box([0, -3, 0], [0.01, 0.01, 0.01], L.CONCRETE); },
@@ -269,18 +244,51 @@ const glbHooks = (kind: string) => ({
 });
 const B = (kind: string, name: string, bcat: BuildCat, w: number, d: number, h: number, cost: FDef['cost'], power: number, desc: string, x: Partial<FDef> = {}) =>
   registerBuilding({ kind, name, bcat, cat: 'special', w, d, h, cost, power, hp: 400, desc, hooks: LOWPIX_KINDS.has(kind) ? glbHooks(kind) : { model: MODELS[kind] }, ...(LOWPIX_KINDS.has(kind) ? { shape: MODELS[kind] } : {}), ...x } as Partial<FDef> & Pick<FDef, 'kind' | 'name' | 'w' | 'd'>);
+/** a machine another system already defines (production's factory/defs.ts) keeps its definition; only its tab and,
+ *  when it has no model of its own yet, the lowpix model are added */
+const M = (kind: string, name: string, bcat: BuildCat, w: number, d: number, h: number, cost: FDef['cost'], power: number, desc: string, x: Partial<FDef> = {}) => {
+  const had = FDEFS[kind] as (FDef & { __colony?: boolean }) | undefined;
+  if (had && !had.__colony) { had.bcat ??= bcat; return had; }
+  const def = B(kind, name, bcat, w, d, h, cost, power, desc, x) as FDef & { __colony?: boolean };
+  def.__colony = true;
+  return def;
+};
+
+// ------------------------------------------------------------------ the ROOM tool, its openings and the Field zone
+/** catalogue entries that are tools, not buildings (factory/build.ts reads FDef.tool): ROOM drags an outline,
+ *  DOOR / WINDOW / WALL PORT snap to a room's wall metre, FIELD drags a zone of tilled tiles */
+export type BuildTool = 'room' | 'door' | 'window' | 'port';
+declare module '../factory/defs' {
+  interface FDef {
+    /** a catalogue entry that is a tool (rooms/openings), not a building */
+    tool?: BuildTool;
+  }
+}
+export const toolOf = (kind: FKind | null | undefined): BuildTool | null => (kind ? (FDEFS[kind] as FDef | undefined)?.tool ?? null : null);
+/** the opening an opening tool lays */
+export const OPENING_OF: Record<Exclude<BuildTool, 'room'>, 'door' | 'window' | 'port'> = { door: 'door', window: 'window', port: 'port' };
+/** laid as RUNS of 1 m ghost tiles (factory/build.ts): each tile is a construction site job of RUN_TILE_S once its
+ *  material is on site (V9 2.6: no instant builds) */
+export const RUN_KINDS = new Set(['belt1', 'belt2', 'belt3', 'pipe', 'wall', 'found', 'fence', 'dam', 'field']);
+export const RUN_TILE_S = 0.5;
+const toolDef = (x: Partial<FDef>): Partial<FDef> => ({ input: 'none', output: 'none', solid: false, store: 0, buf: 0, ...x });
 
 let done = false;
 /** add the colony buildings (once, before the catalogue is shown) */
 export function registerColonyBuildings() {
   if (done) return; done = true;
-  B('sawbench', 'Sawbench', 'processing', 2, 2, 1.4, { ore: 8, carbon: 10 }, 2, 'A bench saw on a cast frame. Logs in, sawn planks out; the offcuts go to the kiln.', { station: 'saw', operable: true, skill: 'works' });
-  B('kiln', 'Charcoal Kiln', 'processing', 2, 2, 2.5, { soil: 20, ore: 4 }, 0, 'A brick dome that burns wood starved of air: charcoal for the smelters and the boilers.', { station: 'kiln', operable: true, skill: 'works' });
-  B('crusher', 'Jaw Crusher', 'processing', 2, 2, 2.0, { ore: 14, iron_plate: 4 }, 6, 'Two jaws and a flywheel break raw ore to gravel-sized crushed ore. Crushed ore smelts faster and cleaner.', { station: 'crusher', operable: true, skill: 'works' });
-  B('cropplot', 'Crop Plot', 'bio', 3, 3, 0.8, { soil: 24, carbon: 8 }, 0, 'Raised timber beds. Soil, seed and water in; a crop comes up on a cycle. Tended plots grow faster.', { station: 'plot', operable: true, solid: false, skill: 'works' });
-  B('feedvat', 'Feedstock Vat', 'bio', 2, 2, 2.0, { iron_plate: 6, glass: 2, ore: 6 }, 3, 'A stirred, heated tank that digests biomass into feedstock: the nutrient paste the engineered creatures are grown and fed on.', { station: 'vat', operable: true, skill: 'works' });
-  B('bunkhouse', 'Bunkhouse', 'habitat', 3, 2, 1.8, { ore: 12, carbon: 16, soil: 10 }, 1, 'Bunks, lockers and a stove. Each one houses four more workers; rested workers keep their mood.', { input: 'none', output: 'none', store: 0, skill: 'works', work: 20 });
-  B('messhall', 'Mess Hall', 'habitat', 3, 3, 2.0, { ore: 16, carbon: 20, soil: 14 }, 2, 'A galley and long tables. Haul food in; hungry workers eat here and come back happier than from a trough.', { input: 'all', output: 'none', store: 80, skill: 'works', work: 26 });
+  M('sawbench', 'Sawbench', 'processing', 2, 2, 1.4, { ore: 8, carbon: 10 }, 2, 'A bench saw on a cast frame. Logs in, sawn planks out; the offcuts go to the kiln. Stands in a room.', { station: 'saw', operable: true, skill: 'works' });
+  M('kiln', 'Kiln', 'processing', 2, 2, 2.5, { soil: 20, ore: 4 }, 0, 'A brick dome: clay to brick, soil and carbon to concrete, wood to charcoal. Stands in a room.', { station: 'kiln', operable: true, skill: 'works' });
+  M('crusher', 'Jaw Crusher', 'processing', 2, 2, 2.0, { ore: 14, iron_plate: 4 }, 6, 'Two jaws and a flywheel break raw ore to gravel-sized crushed ore. Stands in a room.', { station: 'crusher', operable: true, skill: 'works' });
+  M('feedvat', 'Feedstock Vat', 'bio', 2, 2, 2.0, { iron_plate: 6, glass: 2, ore: 6 }, 3, 'A stirred, heated tank that digests biomass into feedstock for the beasts. Stands in a room.', { station: 'vat', operable: true, skill: 'works' });
+  // the ROOM tool and its openings (their bills are a 3 x 4 plank shed's and a plank wall's; the readout prices the
+  // real outline in the chosen material)
+  B('room', 'Room', 'habitat', 3, 4, 3, { plank: 20 }, 0, 'Drag an outline on the 1 m grid, then pick the shell material. The pod\'s drones fly the material to the site and raise it stage by stage. Walls, roof and a door make it a room.', toolDef({ tool: 'room', hooks: {} }));
+  B('door', 'Door', 'habitat', 1, 1, 2.2, { plank: 2, iron_rod: 1 }, 0, 'A door in a wall metre of a room (2 units of the wall material and an iron rod). A room needs one.', toolDef({ tool: 'door', hooks: {} }));
+  B('window', 'Window', 'habitat', 1, 1, 2.0, { plank: 1, glass: 1 }, 0, 'A glazed window in a wall metre (1 unit and 1 glass): light raises the room score.', toolDef({ tool: 'window', hooks: {} }));
+  B('wall_port', 'Wall Port', 'habitat', 1, 1, 1.0, { plank: 1 }, 0, 'A collared hole low in a wall metre: belts and pipes pass through walls only here.', toolDef({ tool: 'port', hooks: {} }));
+  // the Field zone (the crop plot's successor): drag a rectangle of tilled tiles
+  B('field', 'Field', 'bio', 1, 1, 0.35, { soil: 1 }, 0, 'Drag a zone of tilled ground: grass comes up on it and is cut by the pod\'s drones. Fertilizer in the stores makes it grow half as fast again.', { input: 'none', output: 'none', solid: false, buf: 0, hooks: fieldHooks() });
   B('floodlight', 'Floodlight Mast', 'decor', 1, 1, 3.4, { ore: 4, copper_wire: 1 }, 1, 'Two lamps on a mast. Night shifts work faster in the light.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 4 });
   B('flagpole', 'UNAA Flagpole', 'decor', 1, 1, 3.8, { ore: 3 }, 0, 'The program flag over the settlement.', { input: 'none', output: 'none', solid: false, skill: 'works', work: 3 });
   B('fence', 'Timber Fence', 'decor', 1, 1, 1.0, { carbon: 2 }, 0, 'Post-and-rail fencing. Drag to lay a run.', { input: 'none', output: 'none', skill: 'works', work: 1 });

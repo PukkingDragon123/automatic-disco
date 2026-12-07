@@ -9,6 +9,14 @@
 //   game.on('room-enclosed', room)                   walls, roof and door: it is a room now
 //   game.on('room-removed', { room, refund })        demolished; the refund items are for the caller to drop
 //   game.on('room-piece', { room, sub })             a member slid into place (sound / dust hook)
+//   game.on('room-delivered', { room, item, n })     a load reached a room's stockpile
+//   R.supply                                         the pod's drones deliver and lay (rooms/supply.ts: the hauler API)
+//   R.matOk(mat) / R.matWhy(mat)                     shell materials the colony may build with (the PATH's room:<mat>)
+//   R.openingOk('door' | 'window' | 'port')          openings the colony may fit (opening:<kind>; ports come with rooms)
+//   R.check(defId, pos)                              the inside rule over every room (indoor machines need a finished one)
+//   R.demolish(room)                                 take it down: 75% of what was laid comes back as items on the ground
+//   R.cutaway(id, on) / R.cutK(id)                   the cutaway (roof 15%, near walls 1 m); zooming in on a room cuts it too
+//   R.contentSources.push(() => Content[])           more things that furnish rooms (factory buildings are read already)
 import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { RoomSet, type Room, type RoomsSave } from './rooms';
@@ -16,7 +24,12 @@ import { RoomsView } from './render/view';
 import { wreckIn } from '../models/debris';
 import { boundsOf, type Outline } from './grid';
 import type { ShellMatId, FloorId } from './materials';
-import type { Opening } from './shell';
+import type { Opening, OpeningKind, Cost } from './shell';
+import type { Content } from './classify';
+import type { PlacePos, PlaceCheck } from './rooms';
+import { SHELL_MATS } from './materials';
+import { RoomSupply } from './supply';
+import { RUN_KINDS } from '../logistics/catalog';
 
 export interface RoomsSystem {
   set: RoomSet; view: RoomsView;
@@ -35,7 +48,26 @@ export interface RoomsSystem {
   /** the level a room on this outline would stand at */
   groundY(o: Outline): number;
   save(): void;
+  supply: RoomSupply;
+  /** a shell material the colony may build with now, and why not */
+  matOk(mat: ShellMatId): boolean;
+  matWhy(mat: ShellMatId): string | null;
+  /** an opening the colony may fit now */
+  openingOk(kind: OpeningKind): boolean;
+  /** the inside rule (RoomSet.canPlaceInside) */
+  check(defId: string, pos: PlacePos): PlaceCheck;
+  /** take a room down: its refund (75% of what was laid, all unlaid stock) is dropped as items round it */
+  demolish(r: Room): Cost | null;
+  /** pin a room's cutaway on or off (null: let the camera decide again) */
+  cutaway(id: number, on: boolean | null): void;
+  cutK(id: number): number;
+  /** more furnishing (beds, troughs that are not factory buildings): each returns world-placed contents */
+  contentSources: (() => Content[])[];
 }
+/** a feature on the PATH (research/path.ts), when it is installed: has(feature) */
+const pathOf = (g: Game) => ((g as unknown as { path?: { has(f: string): boolean } }).path ?? null);
+/** the unlocks before the PATH is in: plank from the start, brick at CI 1, sheet iron CI 4, concrete CI 5, steel at 2 h */
+const MAT_TIER: Record<ShellMatId, number> = { plank: 0, brick: 1, sheet_iron: 4, concrete: 5, steel: 6 };
 const SYS = new WeakMap<object, RoomsSystem>();
 export const roomsOf = (g: Game): RoomsSystem | null => SYS.get(g) ?? null;
 const keyOf = (g: Game) => `oddworld.rooms.${g.opts.seed}`;
@@ -150,8 +182,19 @@ export function install(g: Game) {
   const siteWhy = (o: Outline) => site(o, false)[0] ?? null;
   for (const r of set.list) clearPlants(r.outline);
   const save = () => { try { localStorage.setItem(keyOf(g), JSON.stringify(set.snapshot())); } catch { /* storage off */ } };
+  const unlockAll = () => /[?&]unlockall\b/.test(location.search);
+  const ciTier = () => { const p = (g as unknown as { path?: { tier?: number } }).path; return p?.tier ?? 0; };
+  const matWhy = (mat: ShellMatId): string | null => {
+    if (unlockAll()) return null;
+    const p = pathOf(g);
+    if (p) return p.has('room:' + mat) || (mat === 'plank' && p.has('room')) ? null : `Unlocks at ${SHELL_MATS[mat].unlock}`;
+    if (MAT_TIER[mat] === 0) return null;
+    if (MAT_TIER[mat] <= 5) return ciTier() >= MAT_TIER[mat] ? null : `Unlocks at ${SHELL_MATS[mat].unlock}`;
+    return ((g as unknown as { run: { time?: number } }).run.time ?? 0) >= 7200 ? null : `Unlocks ${SHELL_MATS[mat].unlock}`;
+  };
+  const supply = new RoomSupply(g, set);
   const sys: RoomsSystem = {
-    set, view, groundY, save, siteWhy, blockers: [],
+    set, view, groundY, save, siteWhy, blockers: [], supply, contentSources: [],
     siteReasons: (o) => site(o, true),
     place(o, mat, opts = {}) {
       if (siteWhy(o)) return null;
@@ -159,13 +202,76 @@ export function install(g: Game) {
       if (r) clearPlants(r.outline);
       return r;
     },
+    matWhy, matOk: (m) => !matWhy(m),
+    openingOk(kind) {
+      if (kind === 'port' || unlockAll()) return true;
+      const p = pathOf(g);
+      return p ? p.has('opening:' + kind) : kind === 'door' || ciTier() >= 1;
+    },
+    check: (defId, pos) => set.canPlaceInside(defId, pos),
+    demolish(r) {
+      if (!set.byId(r.id)) return null;
+      supply.roomGone(r);
+      const refund = set.remove(r.id);
+      if (!refund) return null;
+      // the refund lies where the room stood, a pile per item; the pod's drones fly the piles to the stores
+      const b = boundsOf(r.outline), ids = Object.keys(refund).filter((id) => refund[id] > 0);
+      ids.forEach((id, k) => {
+        const a = (k / Math.max(1, ids.length)) * Math.PI * 2 + 0.4, rr = Math.min(b.w, b.d) * 0.25;
+        const x = b.cx + Math.cos(a) * rr, z = b.cz + Math.sin(a) * rr;
+        supply.dropLitter(id, refund[id], x, z, r.y);
+      });
+      for (const seg of r.shell.plan.segs) if (seg.i % 2 === 0) g.fx.burst(seg.mx, r.y + 1, seg.mz, 4, 0xb89a6c, { speed: 1.6, up: 1.4, size: 3, life: 0.7, grav: 6 });
+      g.cam.shake(0.08, 0.25);
+      save();
+      return refund;
+    },
+    cutaway: (id, on) => { if (on === null) cutPin.delete(id); else { cutPin.set(id, on); view.cutaway(id, on); } },
+    cutK: (id) => view.cutK(id),
   };
+  /** cutaways asked for (build mode's selection, QA); the rest follow the camera: zoomed in on a room, it opens */
+  const cutPin = new Map<number, boolean>();
+  const autoCut = () => {
+    const cam = g.cam as unknown as { dist: number };
+    const gp = cam.dist < 16 ? g.groundAt(innerWidth / 2, innerHeight / 2) : null;
+    const under = gp ? set.at(gp.x, gp.z) : null;
+    for (const r of set.list) view.cutaway(r.id, cutPin.get(r.id) ?? (r === under && r.done));
+  };
+  // a room's contents: the factory's machines standing in it (and whatever other systems furnish it with)
+  const syncContents = () => {
+    const f = g.factory; if (!f || !set.list.length) return;
+    const all: Content[] = [];
+    for (const b of f.buildings) {
+      if (b.dead || RUN_KINDS.has(b.kind) || b.kind === 'field' || b.def.hidden) continue;
+      all.push({ defId: b.kind, x: b.x, z: b.z, w: b.fw, d: b.fd, rot: b.r, id: b.id });
+    }
+    for (const src of sys.contentSources) { try { all.push(...src()); } catch { /* a source failed: skip it */ } }
+    for (const r of set.list) r.contents = [];
+    for (const c of all) set.addContent(c);
+  };
+  // the inside rule also stops a room going up over a machine, a site or a field that stands in the way
+  sys.blockers.push((o) => {
+    const f = g.factory; if (!f) return null;
+    for (const rc of o.rects) for (let z = rc.z; z < rc.z + rc.d; z++) for (let x = rc.x; x < rc.x + rc.w; x++) {
+      if (x < 0 || z < 0 || x >= f.N || z >= f.N) continue;
+      const k = f.grid[z * f.N + x];
+      if (k < 0) return 'A construction site is in the way';
+      if (k > 0) {
+        const b = f.at(x, z);
+        if (b && (RUN_KINDS.has(b.kind) || b.kind === 'field')) return `A ${b.def.name.toLowerCase()} runs through it`;
+      }
+    }
+    return null;
+  });
   SYS.set(g, sys);
   (g as unknown as { rooms: RoomsSystem }).rooms = sys;
-  let saveT = 30, errs = 0;
+  let saveT = 30, errs = 0, contT = 0;
   g.update$.push((dt) => {
     try {
       set.tick();
+      if ((contT -= dt) <= 0) { contT = 0.5; syncContents(); }
+      supply.update(dt);
+      autoCut();
       view.update();
       saveT -= dt;
       if (saveT <= 0) { saveT = 30; if (set.list.length) save(); }

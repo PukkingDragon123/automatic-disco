@@ -12,6 +12,8 @@
 //   and its bill floats over it as item icons with have / need.
 //   Placed buildings: click one to select it (a halo, and floating MOVE / ROTATE / INFO / PAUSE / DISMANTLE icons over
 //   it); drag it (or MOVE) to pick it up and set it down elsewhere; ROTATE turns it a quarter in place.
+//   ROOMS (V9 2.7, roomui.ts): the ROOM tool's readout and material keys, a selected room's plate, the type checklist
+//   tooltip over a room, and every room's label on the overlay; indoor machines read NEEDS A ROOM over a red ghost.
 //   Every placement DROPS IN: it falls the last metres stretched, lands with a squash-and-stretch bounce and a dust puff
 //   scaled by its weight, with a recorded thud; then construction starts (src/logistics/sites.ts, unchanged).
 import * as THREE from 'three';
@@ -24,6 +26,9 @@ import { catOf, workOf } from '../../logistics/catalog';
 import { BlueprintWorld, MK } from './bpworld';
 import { BuildCatalog } from './catalog';
 import { BuildDetail } from './detail';
+import { RoomUI } from './roomui';
+import { roomsOf } from '../../rooms/system';
+import { boundsOf } from '../../rooms/grid';
 import { panel, pkey, bindTip, para, section, kv, status, keyHint, meter, type Panel, type PKey, type Meter, type StatusKind } from '../kit/panel';
 import { costSlot } from './catalog';
 import { floatBtn, bpIcon, type FloatBtn } from './bpicons';
@@ -77,6 +82,8 @@ export class BuildMode {
   private drops: Drop[] = [];
   private imgs = new Map<string, HTMLImageElement>();
   private compass: HTMLCanvasElement;
+  /** the room tools on screen */
+  readonly rooms: RoomUI;
   /** the building picked up and being carried (MOVE) */
   get selected(): Target | null { return this.b.selected; }
 
@@ -114,6 +121,7 @@ export class BuildMode {
     this.acts = document.createElement('div'); this.acts.className = 'bp-acts'; document.body.appendChild(this.acts);
     this.acts.addEventListener('pointerdown', (e) => e.stopPropagation());
     this.compass = paintCompass();
+    this.rooms = new RoomUI(f, b, (x, y, w, h) => this.clear(x, y, w, h), text);
     installKitStyle();
     // the text panels' stock: the material library's blueprint paper (and, in the normal view, its anodised gun metal)
     try { document.documentElement.style.setProperty('--bp-paper', `url(${matCanvas('paper_blueprint').toDataURL()})`); } catch { /* the plain fill stands in */ }
@@ -137,10 +145,10 @@ export class BuildMode {
     }, { transition: 'none' });
   }
   private dockAt: [number, number] | null = null;
-  dispose() { this.world.dispose(); this.catalog.dispose(); this.detail.dispose(); this.vp.dispose(); this.ov.remove(); this.cost.remove(); this.acts.remove(); this.restoreCam(); }
+  dispose() { this.world.dispose(); this.catalog.dispose(); this.detail.dispose(); this.vp.dispose(); this.ov.remove(); this.cost.remove(); this.acts.remove(); this.rooms.dispose(); this.restoreCam(); }
   get on() { return this.phase === 'in' || this.phase === 'on'; }
   /** the screen elements build mode owns (hidden with the game when it is suspended) */
-  get els(): HTMLElement[] { return [this.ov, this.cost, this.acts, this.catalog.root, this.detail.root, this.vp.el]; }
+  get els(): HTMLElement[] { return [this.ov, this.cost, this.acts, this.catalog.root, this.detail.root, this.vp.el, ...this.rooms.els]; }
   /** is a screen point over build mode's own panels (the catalogue, the data card, the view switch) */
   overUi(x: number, y: number) {
     if (!this.on) return false;
@@ -264,7 +272,9 @@ export class BuildMode {
     this.detail.update(dt);
     // the ghost's footprint (one building in hand): tinted under it in both views
     const g0 = this.b.ghosts.length === 1 ? this.b.ghosts[0] : null;
-    if (this.on && g0 && FDEFS[g0.kind]) { const d = FDEFS[g0.kind]; W.foot = [g0.cx, g0.cz, g0.cx + footW(d, g0.r), g0.cz + footD(d, g0.r)]; W.footK = g0.ok ? 1 : 2; } else W.footK = 0;
+    const ro = this.b.room.live ?? this.b.room.pending;
+    if (this.on && ro) { const bb = boundsOf(ro); W.foot = [bb.x0, bb.z0, bb.x1, bb.z1]; W.footK = this.b.room.why ? 2 : 1; }
+    else if (this.on && g0 && FDEFS[g0.kind]) { const d = FDEFS[g0.kind]; W.foot = [g0.cx, g0.cz, g0.cx + footW(d, g0.r), g0.cz + footD(d, g0.r)]; W.footK = g0.ok ? 1 : 2; } else W.footK = 0;
     // the hand, the cursor, and the marks for the selection and a building being carried
     W.hand = this.on && this.b.kind ? this.b.kind : null;
     const gp = this.b.ground; if (gp) W.cursor = [gp.x, gp.z];
@@ -282,6 +292,7 @@ export class BuildMode {
     W.update(dt);
     this.catalog.update(dt);
     this.updateDrops(dt);
+    this.rooms.update(this.on && this.phase === 'on');
     if (this.phase === 'off') { if (this.ov.width) this.clearOv(); return; }
     this.draw();
     this.renderCost();
@@ -469,6 +480,7 @@ export class BuildMode {
     g.globalAlpha = Math.min(1, a);
     this.seams(g);
     this.sites(g);
+    this.rooms.draw(g);
     this.ghostMarks(g);
     this.selMarks(g);
     if (W.view > 0.001) { g.globalAlpha *= Math.min(1, W.view * 1.4); this.sheet(g, Wd, Ht); }
@@ -522,7 +534,10 @@ export class BuildMode {
   /** construction sites: an amber progress strip and what they still wait for */
   private sites(g: CanvasRenderingContext2D) {
     const f = this.f; if (!f.sites) return;
+    const runs = new Set<string>();
     for (const s of f.sites.list) {
+      // a run's ghost tiles share one label (the first tile of each kind in a 4 m patch)
+      if (s.mesh.userData.tile) { const k = `${s.kind}|${Math.floor(s.cx / 4)}|${Math.floor(s.cz / 4)}`; if (runs.has(k)) continue; runs.add(k); }
       const [sx, sy, ok] = f.g.screenOf(s.cx + s.fw / 2, s.y + s.def.h + 0.3, s.cz + s.fd / 2); if (!ok) continue;
       const p = f.sites.progress(s), w = 64, x = Math.round((sx - w / 2) / 2) * 2, y = Math.round((sy - 8) / 2) * 2;
       g.fillStyle = INKC; g.fillRect(x - 2, y - 2, w + 4, 10);
@@ -541,6 +556,12 @@ export class BuildMode {
     const gh = b.ghosts[0], def = FDEFS[gh.kind]; if (!def) return;
     const w = footW(def, gh.r), d = footD(def, gh.r);
     this.bracket(g, gh.cx, gh.cz, w, d, gh.ok ? OKL : BADL, true, gh.r);
+    // the inside rule in words over the red ghost: NEEDS A ROOM (or what else about the room is wrong)
+    if (!gh.ok && gh.why && /room|wall|ports/i.test(gh.why) && roomsOf(this.f.g)) {
+      const y = this.f.levelFor(gh.cx, gh.cz, w, d) + def.h + 0.5;
+      const [sx, sy, ok] = this.f.g.screenOf(gh.cx + w / 2, y, gh.cz + d / 2);
+      if (ok) { const s = gh.why.toUpperCase(), tw = bitMeasure(s) * 2; g.fillStyle = INKC; g.fillRect(Math.round(sx - tw / 2 - 8), Math.round(sy - 34), Math.ceil(tw + 16), 40); text(g, s, Math.round(sx - tw / 2), Math.round(sy), BADL, 32); }
+    }
   }
   private selMarks(g: CanvasRenderingContext2D) {
     const t = this.b.kind || this.b.moving ? null : this.b.selected; if (!t) return;

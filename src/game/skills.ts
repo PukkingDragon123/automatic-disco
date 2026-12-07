@@ -126,7 +126,10 @@ export class Skills {
   points = 1;
   onChange?: (id: string) => void;
   onPoints?: (n: number, why: string) => void;
-  has(id: string) { return this.owned.has(id); }
+  /** V9: the colony's PATH (src/research/path.ts) decides every id it names; research/index.ts sets this. An id the
+   *  PATH does not name keeps the legacy answer (owned) */
+  static gate: ((id: string) => boolean | null) | null = null;
+  has(id: string) { const p = Skills.gate?.(id); return p ?? this.owned.has(id); }
   /** why it can't be bought (null if it can) */
   why(id: string, res: Record<Res, number>): string | null {
     const s = SKILL[id];

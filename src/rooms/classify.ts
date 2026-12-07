@@ -39,7 +39,7 @@ for (const [tags, ids] of TAG_TABLE) for (const id of ids) CONTENT_TAGS.set(id, 
 export function registerContent(defId: string, tags: Tag[]) { CONTENT_TAGS.set(defId, [...new Set([...(CONTENT_TAGS.get(defId) ?? []), ...tags])]); }
 export const tagsOf = (defId: string): Tag[] => CONTENT_TAGS.get(defId) ?? (/^poster/.test(defId) ? ['poster'] : []);
 
-export type RoomTypeId = 'workshop' | 'smelthouse' | 'pen' | 'barn' | 'breeding_pen' | 'gene_lab' | 'clinic' | 'research_room' | 'storeroom' | 'memorial';
+export type RoomTypeId = 'workshop' | 'smelthouse' | 'pen' | 'barn' | 'breeding_pen' | 'gene_lab' | 'clinic' | 'research_room' | 'storeroom' | 'memorial' | 'bunkhouse' | 'messhall';
 export interface Check { label: string; ok: boolean; /** the count when it matters (beds 1/2) */ have?: number; need?: number }
 export interface RoomTypeDef {
   id: RoomTypeId; name: string; bonus: string;
@@ -90,6 +90,11 @@ export const ROOM_TYPES: RoomTypeDef[] = [
     checks: (f) => [has('smelter/foundry/kiln', f.n.smelting), { label: 'non-wood walls', ok: !SHELL_MATS[f.mat].wood }], areaNeed: machineArea },
   { id: 'research_room', name: 'Research Room', bonus: '+25% RP', effect: { rp: 0.25 }, keys: ['desk'], checks: (f) => [has('desk', f.n.desk), has('shelf', f.n.shelf)], areaNeed: machineArea },
   { id: 'pen', name: 'Pen', bonus: 'rest +25%', effect: { rest: 0.25 }, keys: ['trough', 'bed'], checks: penChecks, areaNeed: (f) => Math.max(6, f.beastArea) },
+  // V9 2.7: the premade bunkhouse and mess hall are room types now (the beasts' dormitory and feeding hall)
+  { id: 'bunkhouse', name: 'Bunkhouse', bonus: 'rest +15%, sleepers -10 stress', effect: { rest: 0.15, stress: -10 }, keys: ['bed'],
+    checks: (f) => [has('3+ beds', f.n.bed, 3), has('lamp', f.n.lamp)], areaNeed: (f) => Math.max(9, f.n.bed * 3) },
+  { id: 'messhall', name: 'Mess Hall', bonus: 'fodder -20%, mood +5', effect: { fodder: -0.2, mood: 5 }, keys: ['trough'],
+    checks: (f) => [has('2+ troughs', f.n.trough, 2), has('feed store (crate/shelf)', f.n.crate + f.n.shelf)], areaNeed: (f) => Math.max(9, f.n.trough * 4) },
   { id: 'workshop', name: 'Workshop', bonus: '+10% speed', effect: { speed: 0.1 }, keys: ['crafting'], checks: (f) => [has('crafting machine', f.n.crafting)], areaNeed: machineArea },
   { id: 'storeroom', name: 'Storeroom', bonus: 'haul priority, no decay', effect: { haulPriority: 1, decay: -1 }, keys: ['crate', 'shelf'],
     checks: (f) => [has('2+ crates/shelves', f.n.crate + f.n.shelf, 2)], areaNeed: (f) => Math.max(6, f.footprint * 2) },

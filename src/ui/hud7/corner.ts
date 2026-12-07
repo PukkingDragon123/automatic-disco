@@ -28,6 +28,8 @@ const ok = (n: unknown): n is number => typeof n === 'number' && Number.isFinite
 const GLOBE = 84, KEY_W = 44, KEY_H = 30;
 
 type VitalK = 'power' | 'oxygen' | 'food' | 'hull' | 'morale' | 'crew';
+/** colony/vitals.ts podView(): what the pod AI watches when no one aboard eats or breathes (V9) */
+interface PodView { gen: number; draw: number; net: number; battery: number; batteryCap: number; charge: number; hull: number; stores: { fill: number; items: number; boxes: number; kinds: number }; beasts: { n: number; content: number } | null; crew: boolean }
 interface Tile { k: VitalK; el: HTMLDivElement; ic: HTMLCanvasElement; val: Counter; unit: HTMLSpanElement; arrow: HTMLImageElement; delta: HTMLSpanElement; lvl: string; icKey: string }
 const TILE: Record<VitalK, [string, string, string]> = {
   power: ['POWER', 'battery', 'kWh'], oxygen: ['OXYGEN', 'o2', '%'], food: ['FOOD', 'meal', 'meals'],
@@ -142,6 +144,7 @@ export class Corner {
     const v = this.g.colony?.vitals; if (!v) return { title: TILE[k][0], desc: 'No settlement vitals yet.' };
     const net = v.gen - v.draw, lv = (x: string): [string, StatusKind] => [x === 'crit' ? 'Failing' : x === 'warn' ? 'Low' : 'Holding', x === 'crit' ? 'bad' : x === 'warn' ? 'warn' : 'ok'];
     const tm = (v.timers ?? {}) as Record<string, number | null | undefined>;
+    const pod = this.podTip(k); if (pod) return pod;
     switch (k) {
       case 'power': return { title: 'POWER', sub: 'THE POD BATTERY AND THE GRID', desc: 'Generators charge the battery; every machine, lamp and scrubber draws from it. At zero the settlement browns out.', rows: [['Battery', `${Math.round(v.battery)} / ${v.batteryCap}`, 'kWh'], ['Generation', v.gen.toFixed(1), 'kW'], ['Draw', v.draw.toFixed(1), 'kW'], ['Net', `${net >= 0 ? '+' : ''}${net.toFixed(1)}`, 'kW']], status: tm.power != null ? [`Blackout in ${mmss(tm.power)}`, 'bad'] : lv(v.levels.power) };
       case 'oxygen': return { title: 'OXYGEN', sub: 'THE POD TANK', desc: 'Scrubbers refill the tank while they have power; the crew breathe it down.', rows: [['Tank', Math.round(v.o2), '%'], ['Trend', this.rate('oxygen', 1), '% / min']], status: tm.oxygen != null ? [`${mmss(tm.oxygen)} of air left`, 'bad'] : lv(v.levels.oxygen) };
@@ -198,6 +201,7 @@ export class Corner {
     const dir = (r: number, eps: number) => (r > eps ? 1 : r < -eps ? -1 : 0);
     const L = v.levels, tm = (v.timers ?? {}) as Record<string, number | null | undefined>;
     const net = v.gen - v.draw;
+    if (this.podTiles()) { this.drawAlerts(); return; }
     this.setTile('power', v.battery, { fill: v.battery / v.batteryCap, lvl: L.power, dir: dir(net, 0.05), good: net >= 0, delta: tm.power != null ? mmss(tm.power) : `${net >= 0 ? '+' : ''}${net.toFixed(1)} kW`, icon: `battery#${Math.round(clamp01(v.battery / v.batteryCap) * 5)}|${L.power}|${L.power === 'crit' && Math.floor(this.t * 3) % 2 === 0}` });
     const o2r = this.trends.oxygen.perMin();
     const perMin = (r: number) => (Math.abs(r) < 0.05 ? 'steady' : `${r >= 0 ? '+' : ''}${r.toFixed(1)}/min`);
@@ -226,6 +230,62 @@ export class Corner {
     if (worst !== this.lampsK && this.fr) { this.lampsK = worst; this.fr.lamp(0, worst === 'ok'); this.fr.lamp(1, worst === 'warn'); this.fr.lamp(2, worst === 'bad'); }
     this.drawAlerts();
   }
+  // ------------------------------------------------------------------ V9: the pod AI alone (colony/vitals.ts podView)
+  /** Unit 07 is the pod and lands with no one aboard, so the tiles are what it watches: POWER (made and drawn),
+   *  BATTERY, STORES (how full the hold and containers are), HULL, and BEASTS once the ranch has any. The crew-era
+   *  tiles (oxygen, food, morale, crew) come back as soon as someone who eats and breathes is aboard. */
+  private podK = '';
+  private podView() { const v = this.g.colony?.vitals as { podView?(): PodView } | undefined; return v?.podView?.() ?? null; }
+  private podTiles(): boolean {
+    const pv = this.podView(), v = this.g.colony?.vitals;
+    const on = !!pv && !pv.crew;
+    const key = on ? `pod|${!!pv!.beasts}` : 'crew';
+    if (key !== this.podK) {
+      this.podK = key;
+      const lab = (k: VitalK, l: string, u: string) => { const t = this.tiles.get(k)!; const e = t.el.querySelector('.c8-lab'); if (e) e.textContent = l; t.unit.textContent = u; t.icKey = ''; };
+      if (on) { lab('power', 'POWER', 'kW'); lab('oxygen', 'BATTERY', '%'); lab('food', 'STORES', '%'); lab('crew', 'BEASTS', ''); }
+      else for (const k of ['power', 'oxygen', 'food', 'crew'] as VitalK[]) lab(k, TILE[k][0], TILE[k][2]);
+      this.tiles.get('morale')!.el.style.display = on ? 'none' : '';
+      this.tiles.get('crew')!.el.style.display = on && !pv!.beasts ? 'none' : '';
+    }
+    if (!on || !pv || !v) return false;
+    const L = v.levels, tm = (v.timers ?? {}) as Record<string, number | null | undefined>;
+    const dir = (r: number, eps: number) => (r > eps ? 1 : r < -eps ? -1 : 0);
+    const perMin = (r: number) => (Math.abs(r) < 0.05 ? 'steady' : `${r >= 0 ? '+' : ''}${r.toFixed(1)}/min`);
+    this.setTile('power', pv.gen, { fill: pv.draw > 0 ? pv.gen / Math.max(pv.gen, pv.draw) : 1, lvl: pv.net < 0 && L.power !== 'ok' ? L.power : 'ok', dir: dir(pv.net, 0.05), good: pv.net >= 0, delta: `${pv.draw.toFixed(1)} draw`, icon: `bolt#|${pv.net >= 0 ? 'ok' : 'warn'}` });
+    const br = this.trends.power.perMin() / Math.max(1, pv.batteryCap) * 100;
+    this.setTile('oxygen', pv.charge * 100, { fill: pv.charge, lvl: L.power, dir: dir(br, 0.05), good: br >= 0, delta: tm.power != null ? mmss(tm.power) : perMin(br), icon: `battery#${Math.round(clamp01(pv.charge) * 5)}|${L.power}|${L.power === 'crit' && Math.floor(this.t * 3) % 2 === 0}` });
+    const sf = pv.stores.fill;
+    this.setTile('food', sf * 100, { fill: sf, lvl: sf > 0.97 ? 'crit' : sf > 0.85 ? 'warn' : 'ok', dir: 0, delta: `${pv.stores.items} items`, icon: 'crate#' });
+    const hr2 = this.trends.hull.perMin() * 100;
+    this.setTile('hull', clamp01(pv.hull) * 100, { fill: pv.hull, lvl: L.integrity, dir: dir(hr2, 0.05), good: hr2 >= 0, delta: Math.abs(hr2) < 0.05 ? 'steady' : `${hr2 >= 0 ? '+' : ''}${hr2.toFixed(1)}/min` });
+    if (pv.beasts) this.setTile('crew', pv.beasts.n, { lvl: pv.beasts.content < pv.beasts.n ? 'warn' : 'ok', dir: 0, delta: `${pv.beasts.content} calm`, icon: 'heart#' });
+    // the most urgent line, and the hood lamps
+    const lines: [number, string, 'bad' | 'warn'][] = [];
+    if (L.power === 'crit') lines.push([3, `Power failing${tm.power != null ? `: blackout in ${mmss(tm.power)}` : ''}. Build a generator or cut draw.`, 'bad']);
+    if (L.power === 'warn') lines.push([1, 'Battery low: draw is above generation.', 'warn']);
+    if (L.integrity !== 'ok') lines.push([2, 'Pod hull damaged: weld it.', L.integrity === 'crit' ? 'bad' : 'warn']);
+    if (sf > 0.85) lines.push([1, sf > 0.97 ? 'Stores full: what comes in now has nowhere to go. Build a container.' : 'Stores nearly full: build a container.', 'warn']);
+    if (pv.beasts && pv.beasts.content < pv.beasts.n) lines.push([0, `${pv.beasts.n - pv.beasts.content} beast${pv.beasts.n - pv.beasts.content > 1 ? 's' : ''} uneasy: check the ranch.`, 'warn']);
+    lines.sort((a, b) => b[0] - a[0]);
+    if (lines.length) this.st.set(lines[0][1], lines[0][2]); else this.st.set('All systems holding.', 'ok');
+    const worst = lines[0]?.[2] ?? 'ok';
+    if (worst !== this.lampsK && this.fr) { this.lampsK = worst; this.fr.lamp(0, worst === 'ok'); this.fr.lamp(1, worst === 'warn'); this.fr.lamp(2, worst === 'bad'); }
+    return true;
+  }
+  private podTip(k: VitalK): TipContent | null {
+    const pv = this.podView(); if (!pv || pv.crew) return null;
+    const s = pv.stores;
+    switch (k) {
+      case 'power': return { title: 'POWER', sub: 'WHAT THE POD MAKES AND DRAWS', desc: 'The pod reactor and every generator you build make power; the arms, drones, machines and lamps draw it. The difference charges or drains the battery.', rows: [['Generation', pv.gen.toFixed(1), 'kW'], ['Draw', pv.draw.toFixed(1), 'kW'], ['Net', `${pv.net >= 0 ? '+' : ''}${pv.net.toFixed(1)}`, 'kW']], status: pv.net >= 0 ? ['Charging', 'ok'] : ['Draining the battery', 'warn'] };
+      case 'oxygen': return { title: 'BATTERY', sub: 'THE POD CELLS', desc: 'Stored charge between generation and draw. At zero the pod browns out and the arms stop.', rows: [['Charge', `${Math.round(pv.battery)} / ${pv.batteryCap}`, 'kWh'], ['Level', Math.round(pv.charge * 100), '%']], status: pv.charge < 0.12 ? ['Nearly flat', 'bad'] : pv.charge < 0.3 ? ['Low', 'warn'] : ['Holding', 'ok'] };
+      case 'food': return { title: 'STORES', sub: 'THE HOLD AND THE CONTAINERS', desc: 'How full the pod\'s hold and every container are. What is gathered or made goes into them; when they are full it has nowhere to go.', rows: [['Full', Math.round(s.fill * 100), '%'], ['Items', s.items], ['Kinds', s.kinds], ['Containers', s.boxes]], status: s.fill > 0.97 ? ['Full', 'bad'] : s.fill > 0.85 ? ['Nearly full', 'warn'] : ['Room to spare', 'ok'] };
+      case 'hull': return null;
+      case 'crew': return pv.beasts ? { title: 'BEASTS', sub: 'THE RANCH', desc: 'The beasts you caught or bred. A calm beast works; an uneasy one slows, sulks or turns rogue.', rows: [['Beasts', pv.beasts.n], ['Calm', pv.beasts.content]], status: pv.beasts.content < pv.beasts.n ? ['Some are uneasy', 'warn'] : ['All calm', 'ok'] } : null;
+      default: return null;
+    }
+  }
+
   // ------------------------------------------------------------------ the alert stack
   private drawAlerts() {
     type A = { id: number; text: string; level: string; t: number; real: number; at?: { x: number; z: number }; n: number };

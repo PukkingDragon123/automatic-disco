@@ -28,7 +28,8 @@ import { crashSkidOf } from '../game/podCore';
 import { CannonView } from './cannon';
 import { FailScreen, type FailReason } from './failScreen';
 import { GOLEM_REF, type Creature } from '../game/creature';
-import { ITEMS } from '../factory/items';
+import { ITEMS, type ItemId } from '../factory/items';
+import { seedOfArch } from '../inv/storage';
 import { daylight } from '../game/daylight';
 import { sfx } from '../audio/audio';
 import { floatText } from '../ui/floatText';
@@ -36,6 +37,7 @@ import { vfx2d } from '../game/vfx2d';
 import { clamp } from '../core/rand';
 import { gbuf } from '../gfx/gbuf';
 import { Kit, std } from './kit';
+import type { Sites, Order } from '../logistics/sites';
 
 export type { FailReason };
 export type Sel = { kind: 'pod' } | { kind: 'arm'; ref: Arm } | { kind: 'drone'; ref: Drone } | { kind: 'crew'; ref: Teammate } | { kind: 'struct'; ref: Structure } | { kind: 'creature'; ref: Creature };
@@ -130,7 +132,8 @@ export class Colony {
   readonly linkOpen = false;
   private alertSeq = 0;
   private thrown: Thrown[] = []; private lifted: Lifted[] = [];
-  private fitting: { id: CatId; t: number; total: number; ref: Arm | Drone | null }[] = [];
+  /** arms and drones being fitted: each waits on its order (logistics/sites.ts) for the parts, then the fitting time */
+  private fitting: { id: CatId; t: number; total: number; ref: Arm | Drone | null; order: Order | null }[] = [];
   private ghost: THREE.Group | null = null; private ghostId: CatId | null = null;
   private hoverT = 0; hover: Sel | null = null;
   private lmb = false; private useCd = 0;
@@ -141,7 +144,8 @@ export class Colony {
   private podTarget: PodTarget;
   private keysDown = new Set<string>();
   /** steered drone camera: zoom kept separately */
-  private seedlings: { m: THREE.Object3D; t: number }[] = [];
+  /** plants the seeder set (flora instances growing in) */
+  private seedlings: { i: number; t: number }[] = [];
 
   constructor(readonly g: Game, o: { yaw?: number; restore?: unknown } = {}) {
     const core = g.veyr.core!, L = { x: core.x, z: core.z };
@@ -204,11 +208,46 @@ export class Colony {
     const g = this.g as unknown as { research?: { requirementOf?(id: string): string | null }; upgrades?: { upgraderReady?(): boolean } };
     const req = g.research?.requirementOf?.(id); if (req) return req;
     if ((e.kind === 'arm' || e.kind === 'drone' || e.kind === 'limb') && g.upgrades && g.upgrades.upgraderReady && !g.upgrades.upgraderReady()) return 'BUILD AN UPGRADER';
-    if (e.kind === 'arm' && this.arms.length + this.fitting.filter((f) => CATALOG[f.id].kind === 'arm').length >= this.pod.model.hardpoints.length) return 'Every hardpoint is taken';
+    // an arm on order is already mounted (dead until fitted), so it holds its hardpoint
+    if (e.kind === 'arm' && this.arms.length >= this.pod.model.hardpoints.length) return 'Every hardpoint is taken';
     if (e.kind === 'drone' && this.drones.length >= 6) return 'The pad holds six drones';
     if (id === 'limb_brace' && this.pod.braced) return 'Already braced';
     if (id === 'limb_mast' && this.boom) return 'Already fitted';
-    return this.stock.lack(e.cost);
+    if (this.fitting.some((f) => f.id === id && (id === 'limb_brace' || id === 'limb_mast'))) return 'Already on order';
+    if (!this.sites) return 'The construction crane is offline';
+    return this.lackOf(e.cost);
+  }
+  /** construction (logistics/sites.ts): every arm, drone, limb and structure is an order whose parts come out of the
+   *  stores one load at a time, and only then is fitted or raised over its time. Nothing is made from nothing (V9 2.6) */
+  private get sites(): Sites | null { return (this.g.factory as unknown as { sites?: Sites } | undefined)?.sites ?? null; }
+  /** the real items of a bill */
+  private billOf(cost: Record<string, number>) { const o: Record<string, number> = {}; for (const [id, n] of Object.entries(cost)) if (ITEMS[id] && n > 0) o[id] = n; return o; }
+  /** '' when the stores cover a bill after what other orders and sites have earmarked, else what is missing */
+  private lackOf(cost: Record<string, number>) { return this.sites?.costLack(this.billOf(cost)) ?? ''; }
+  /** lay the order for an entry (null when the stores cannot cover it) */
+  private orderFor(id: CatId, x: number, z: number, onDone: () => void, onCancel?: () => void, resume?: { got: Order['got']; work: number }): Order | null {
+    const e = CATALOG[id], S = this.sites; if (!S) return null;
+    return S.order({ name: e.name, x, z, need: this.billOf(e.cost), work: e.time, got: resume?.got, done: resume?.work, onDone, onCancel,
+      onBuild: () => this.alert(`${e.name}: parts in, ${e.kind === 'structure' ? 'raising' : 'fitting'} (${e.time} s)`, 'info') });
+  }
+  /** an arm, drone or limb onto the pod: the part is mounted dead (hp 1) and comes alive when its order completes */
+  private startFit(id: CatId, resume?: { got: Order['got']; work: number }): boolean {
+    const e = CATALOG[id];
+    let ref: Arm | Drone | null = null;
+    if (e.kind === 'arm') { ref = this.addArm(e.arm!); if (!ref) return false; (ref as Arm).hp = 1; }
+    else if (e.kind === 'drone') { ref = this.addDrone(e.drone!); (ref as Drone).hp = 1; }
+    const fit = { id, t: 0, total: e.time, ref, order: null as Order | null };
+    const p = this.pod.door;
+    fit.order = this.orderFor(id, p.x, p.z, () => { const i = this.fitting.indexOf(fit); if (i >= 0) this.fitting.splice(i, 1); this.finishFit(fit); }, undefined, resume);
+    if (!fit.order) { this.unmount(ref); return false; }
+    this.fitting.push(fit);
+    return true;
+  }
+  /** take a part that never came alive back off (an order that could not be laid) */
+  private unmount(ref: Arm | Drone | null) {
+    if (!ref) return;
+    if (ref instanceof Arm) { ref.dispose(); this.arms.splice(this.arms.indexOf(ref), 1); }
+    else { ref.dispose(); this.drones.splice(this.drones.indexOf(ref), 1); this.padsUsed.delete(ref.pad); }
   }
   /** build an entry: arms on a free hardpoint, drones on the pad, limbs on the pod; structures go to placement */
   build(id: CatId, at?: { x: number; z: number }): string {
@@ -217,26 +256,23 @@ export class Colony {
     if (e.kind === 'structure') {
       if (!at) { this.setCtl({ k: 'place', id }); return ''; }
       const pw = this.placeWhy(at.x, at.z); if (pw) { sfx('deny'); return pw; }
-      this.stock.pay(e.cost);
       const s = this.addStructure(e.struct!, at.x, at.z);
-      this.alert(`${s.name}: raising`, 'info', new THREE.Vector3(at.x, s.y + 2, at.z));
+      s.order = this.orderFor(id, at.x, at.z, () => { s.order = null; s.progress = 1; });
+      if (!s.order) { s.dispose(); this.structures.splice(this.structures.indexOf(s), 1); sfx('deny'); return this.lackOf(e.cost) || 'Cannot lay the site'; }
+      this.alert(`${s.name}: site laid, parts on the way`, 'info', new THREE.Vector3(at.x, s.y + 2, at.z));
       sfx('build'); this.g.emit('placed-structure', { kind: s.kind, x: at.x, z: at.z });
       return '';
     }
-    this.stock.pay(e.cost);
-    let ref: Arm | Drone | null = null;
-    if (e.kind === 'arm') { ref = this.addArm(e.arm!); if (ref) (ref as Arm).hp = 1; }
-    else if (e.kind === 'drone') { ref = this.addDrone(e.drone!); (ref as Drone).hp = 1; }
-    this.fitting.push({ id, t: 0, total: e.time, ref });
-    this.alert(`${e.name}: fitting (${e.time} s)`, 'info');
+    if (!this.startFit(id)) { sfx('deny'); return this.lackOf(e.cost) || 'No free mount'; }
+    this.alert(`${e.name}: on order, parts on the way, then fitting (${e.time} s)`, 'info');
     sfx('build');
     return '';
   }
   /** fitting progress of an arm or drone (1 = done), for the HUD */
-  fitOf(ref: unknown) { const f = this.fitting.find((x) => x.ref === ref); return f ? f.t / f.total : 1; }
+  fitOf(ref: unknown) { const f = this.fitting.find((x) => x.ref === ref); return f ? Math.min(0.999, f.t / f.total) : 1; }
   get fits() { return this.fitting; }
   private boom: THREE.Object3D | null = null;
-  private finishFit(f: { id: CatId; ref: Arm | Drone | null }) {
+  private finishFit(f: { id: CatId; ref: Arm | Drone | null; order?: Order | null }) {
     const e = CATALOG[f.id];
     if (f.ref) { f.ref.hp = f.ref.maxHp; }
     if (f.id === 'limb_brace') { this.pod.braced = true; this.pod.maxHp = 2400 * 1.6; this.pod.hp += 2400 * 0.6; this.addBrace(); }
@@ -601,40 +637,54 @@ export class Colony {
     if (cr) {
       const c = cr as Creature;
       if (!c.dead) { g.world.damage(c, 2, null); c.stunT = Math.max(c.stunT, 0.6); }
-      const it = ITEMS['specimen'] ? 'specimen' : c.dead && ITEMS['protein'] ? 'protein' : null;
-      if (it) this.stock.put(it, 1, c.x, c.z);
-      floatText(g, c.x, c.y + c.size + 0.5, c.z, `SAMPLE: ${c.sp.name.toUpperCase()}`, 'good' as never, { life: 2.2 });
+      // a biopsy: the beast's own tissue (the Sampler and the Sequencer work it into a gene vial)
+      const it: ItemId | null = ITEMS['tissue_sample'] ? 'tissue_sample' : null;
+      if (it) this.gather(it, 1, c.x, c.y + c.size * 0.5, c.z);
+      floatText(g, c.x, c.y + c.size + 0.5, c.z, `TISSUE SAMPLE: ${c.sp.name.toUpperCase()}`, 'good' as never, { life: 2.2 });
       g.emit('sample', { kind: 'creature', species: c.sp.name, sp: c.sp, x: c.x, z: c.z, by, item: it });
       return;
     }
-    let plants = 0; g.world.flora.near?.(p.x, p.z, 2, () => { plants++; });
-    if (plants) {
-      const it = ITEMS['specimen'] ? 'specimen' : 'fruit';
-      if (ITEMS[it]) this.stock.put(it, it === 'fruit' ? 2 : 1, p.x, p.z);
-      floatText(g, p.x, p.y + 1, p.z, it === 'fruit' ? '+2 FRUIT · PLANT SAMPLE' : 'PLANT SAMPLE', 'good' as never, { life: 2.2 });
-      g.emit('sample', { kind: 'plant', x: p.x, z: p.z, by, item: it });
+    // a plant: its own seed (the planters and the grow shed learn the species from it, src/inv/storage.ts learnSeed)
+    const fl = g.world.flora; let pi = -1, pd = 4;
+    fl.near?.(p.x, p.z, 2, (i: number, d2: number) => { if (d2 < pd && fl.bio[i] > 0.1) { pd = d2; pi = i; } });
+    if (pi >= 0) {
+      const sp = fl.species[fl.sp[pi]], it = seedOfArch(sp.arch);
+      if (ITEMS[it]) this.gather(it, 1, fl.x[pi], p.y, fl.z[pi]);
+      floatText(g, p.x, p.y + 1, p.z, `SEED: ${sp.name.toUpperCase()}`, 'good' as never, { life: 2.2 });
+      g.emit('sample', { kind: 'plant', x: p.x, z: p.z, by, item: it, species: sp.name });
       return;
     }
+    // a core of the ground: what the seam there is made of, else soil (it comes out of the deposit)
     const dep = g.region.depositAt(p.x, p.z, 1.5);
-    if (ITEMS['soil']) this.stock.put(dep >= 0 ? (g.region.deposits[dep].item ?? 'ore') : 'soil', 1, p.x, p.z);
+    if (dep >= 0) { const d = g.region.deposits[dep]; if (d.amount >= 1) { d.amount -= 1; this.gather(d.item ?? 'ore', 1, p.x, p.y, p.z); } }
+    else if (ITEMS['soil']) this.gather('soil', 1, p.x, p.y, p.z);
     floatText(g, p.x, p.y + 1, p.z, dep >= 0 ? 'ROCK CORE' : 'SOIL CORE', 'info' as never, { life: 2 });
     g.emit('sample', { kind: dep >= 0 ? 'rock' : 'soil', x: p.x, z: p.z, by });
   }
+  /** the seeder sows one of THIS planet's species the colony has a seed of (the last one learned first): the real
+   *  plant (world/flora, drawn by plantArt) grows in where the arm puts it, paid with that species' own seed */
   seedAt(p: THREE.Vector3) {
-    const g = this.g;
-    if (g.region.isWater(p.x, p.z)) { this.alert('Cannot plant in water', 'warn', undefined, 'seed-w'); return; }
-    if (ITEMS['seeds'] && this.stock.count('seeds') < 1) { this.alert('No seeds in the stores', 'warn', undefined, 'seed-n'); return; }
-    if (ITEMS['seeds']) this.g.factory.take('seeds', 1);
-    const k = new Kit(), stem = std(0x597033, { rough: 0.8 }), leaf = std(0x7f8b3f, { rough: 0.7, side: THREE.DoubleSide });
-    k.cyl(0.015, 0.02, 0.3, stem, { p: [0, 0.15, 0] }, 5);
-    for (let i = 0; i < 3; i++) k.box(0.16, 0.01, 0.07, leaf, { p: [Math.cos(i * 2.1) * 0.08, 0.28 + i * 0.03, Math.sin(i * 2.1) * 0.08], r: [0, -i * 2.1, 0.4] });
-    k.cyl(0.12, 0.14, 0.04, std(0x453624, { rough: 1 }), { p: [0, 0.01, 0] }, 7);
-    const m = k.build('seedling'); m.position.set(p.x, g.region.heightAt(p.x, p.z), p.z); m.scale.setScalar(0.3); g.world.scene.add(m);
-    this.seedlings.push({ m, t: 0 });
+    const g = this.g, fl = g.world.flora, S = fl.species;
+    const known = [...g.run.plants].reverse().map((pp) => { const k = S.findIndex((s) => s.name === pp.name); return k >= 0 ? { pp, k, sp: S[k], seed: seedOfArch(S[k].arch) } : null; }).filter((x): x is NonNullable<typeof x> => !!x);
+    const pick = known.find((x) => this.stock.count(x.seed) >= 1);
+    if (!pick) { this.alert(known.length ? 'No seed of a known plant in the stores' : 'No seeds yet: sample a plant to take its seed', 'warn', undefined, 'seed-n'); return; }
+    if (g.region.isWater(p.x, p.z) !== !!pick.sp.water) { this.alert(pick.sp.water ? `${pick.sp.name} grows in water` : 'Cannot plant in water', 'warn', undefined, 'seed-w'); return; }
+    let crowded = false; fl.near(p.x, p.z, pick.sp.tree ? 1.6 : 0.55, (i: number) => { if (fl.bio[i] > 0.05) crowded = true; });
+    if (crowded) { this.alert('Too crowded to sow here', 'warn', undefined, 'seed-c'); return; }
+    if (!this.g.factory.take(pick.seed, 1)) return;
+    const i = fl.addPlant(pick.k, pick.pp.seed, p.x, p.z);
+    if (i < 0) { this.stock.put(pick.seed, 1, p.x, p.z); this.alert('The ground here will take no more', 'warn', undefined, 'seed-f'); return; }
+    fl.setGrow(i, 0.08);
+    this.seedlings.push({ i, t: 0 });
     vfx2d.play('dust', p.x, p.y, p.z, { scale: 0.5, ramp: 'soil' as never });
     sfx('grow', 1.2, 0.6);
-    floatText(g, p.x, p.y + 0.8, p.z, 'SEED PLANTED', 'good' as never, { life: 1.8 });
-    g.emit('plant-seed', { x: p.x, z: p.z });
+    floatText(g, p.x, p.y + 0.8, p.z, `SOWN: ${pick.sp.name.toUpperCase()}`, 'good' as never, { life: 1.8 });
+    g.emit('plant-seed', { x: p.x, z: p.z, species: pick.sp.name });
+  }
+  /** a real item taken from the world (a sample, a core, a carcass): into the hold, the 'gather' event */
+  private gather(item: ItemId, n: number, x: number, y: number, z: number) {
+    const st = (this.g as unknown as { storage?: { gather(item: ItemId, n: number, x: number, y: number, z: number): number } }).storage;
+    return st ? st.gather(item, n, x, y, z) : this.stock.put(item, n, x, z);
   }
   private grabOrThrow(a: Arm) {
     const g = this.g;
@@ -683,7 +733,13 @@ export class Colony {
   /** a carrier came home with something on the hook */
   deliver(d: Drone) {
     const c = d.carrying; if (!c) return; d.carrying = null; c.air = 0;
-    if (c.dead) { const it = ITEMS['biomass'] ? 'biomass' : ITEMS['protein'] ? 'protein' : 'carbon'; this.stock.put(it, Math.max(1, Math.round(c.size * 3))); this.alert(`${d.name} delivered: ${c.sp.name} carcass`, 'good'); c.digest = 0; c.bio = 0; c.mesh.visible = false; }
+    if (c.dead) {
+      // a carcass is butchered at the pod: what that body is made of (src/inv/storage.ts carcass table), not a lump
+      const st = (this.g as unknown as { storage?: { butcher?(c: Creature, x: number, z: number): Record<string, number> } }).storage;
+      const got = st?.butcher?.(c, this.pod.x, this.pod.z) ?? {};
+      const words = Object.entries(got).map(([k, n]) => `${n} ${(ITEMS[k]?.name ?? k).toLowerCase()}`).join(', ');
+      this.alert(`${d.name} delivered: ${c.sp.name} carcass${words ? ` (${words})` : ''}`, 'good'); c.digest = 0; c.bio = 0; c.mesh.visible = false;
+    }
     else { c.x = this.pod.door.x + 1.5; c.z = this.pod.door.z + 1.5; c.mind = 'idle'; this.g.emit('specimen-delivered', { creature: c, sp: c.sp }); this.alert(`${d.name} delivered a live ${c.sp.name}`, 'good'); }
   }
   private dropLifted(by: object) {
@@ -794,6 +850,7 @@ export class Colony {
   structureDown(s: Structure) {
     this.alert(`${s.name} DESTROYED`, 'bad', new THREE.Vector3(s.x, s.y + 2, s.z));
     vfx2d.play('smoke', s.x, s.y + 1, s.z, { scale: 2 }); this.g.fx.burst(s.x, s.y + 1, s.z, 40, 0xffa040, { glow: true, speed: 4, up: 4, size: 3, life: 1 });
+    if (s.order) { this.sites?.cancelOrder(s.order); s.order = null; }
     s.dispose(); this.structures.splice(this.structures.indexOf(s), 1);
     if (this.sel?.kind === 'struct' && this.sel.ref === s) this.select(null);
   }
@@ -815,9 +872,11 @@ export class Colony {
     const f = this.g.factory as unknown as { inventory?: Record<string, number> };
     return {
       v: 2, t: this.g.world.time, sol: this.sol, day: this.g.world.day, vitals: this.vitals.toJSON(), podHp: this.pod.hp, braced: this.pod.braced, boom: !!this.boom, yaw: this.pod.yaw,
-      arms: this.arms.map((a) => ({ kind: a.kind, hp: a.hp, i: a.hpt.i })),
-      drones: this.drones.map((d) => ({ kind: d.kind, hp: d.hp, battery: d.battery, ...(d.load ? { load: { ...d.load } } : {}) })),
-      structures: this.structures.map((s) => ({ kind: s.kind, x: s.x, z: s.z, hp: s.hp, progress: s.progress, mode: s.mode })),
+      arms: this.arms.filter((a) => !this.fitting.some((f) => f.ref === a)).map((a) => ({ kind: a.kind, hp: a.hp, i: a.hpt.i })),
+      drones: this.drones.filter((d) => !this.fitting.some((f) => f.ref === d)).map((d) => ({ kind: d.kind, hp: d.hp, battery: d.battery, ...(d.load ? { load: { ...d.load } } : {}) })),
+      structures: this.structures.map((s) => ({ kind: s.kind, x: s.x, z: s.z, hp: s.hp, progress: s.progress, mode: s.mode, ...(s.order ? { order: { got: { ...s.order.got }, work: s.order.work } } : {}) })),
+      // orders under way: what has arrived and the work done (a resumed save carries on; nothing is refunded twice)
+      fits: this.fitting.filter((f) => f.order).map((f) => ({ id: f.id, got: { ...f.order!.got }, work: f.order!.work })),
       slots: this.slots.toJSON(), losses: this.losses,
       // the wreck: where it lies and what is already stripped (a resumed region rebuilds it without those pieces)
       wreck: (() => { const w = this.salvage.wreck; return w ? { skid: w.skid, taken: w.takenIds() } : null; })(),
@@ -837,7 +896,12 @@ export class Colony {
     for (const a of s.arms) { const arm = this.addArm(a.kind, a.i); if (arm) arm.hp = a.hp; }
     // a carrier saved with lumps in its grab tips them into the hold on the way back in (nothing is lost)
     for (const d0 of s.drones) { const d = this.addDrone(d0.kind); d.hp = d0.hp; d.battery = d0.battery; const L = (d0 as { load?: { item: string; n: number } }).load; if (L && L.n > 0) this.stock.put(L.item, L.n, this.pod.x, this.pod.z); }
-    for (const st of s.structures) { const x = this.addStructure(st.kind, st.x, st.z, st.progress >= 1); x.hp = st.hp; x.progress = st.progress; x.mode = st.mode; }
+    for (const st of s.structures) {
+      const x = this.addStructure(st.kind, st.x, st.z, st.progress >= 1); x.hp = st.hp; x.progress = st.progress; x.mode = st.mode;
+      const od = (st as { order?: { got: Order['got']; work: number } }).order;
+      if (od && st.progress < 1) x.order = this.orderFor(x.cat, st.x, st.z, () => { x.order = null; x.progress = 1; }, undefined, od);
+    }
+    for (const f of (s as { fits?: { id: CatId; got: Order['got']; work: number }[] }).fits ?? []) if (CATALOG[f.id]) this.startFit(f.id, { got: f.got, work: f.work });
     this.slots.load(s.slots);
     // the wreck (a resumed region skips the crash site: lay the debris again without the stripped pieces)
     if (s.wreck?.skid) {
@@ -913,7 +977,7 @@ export class Colony {
       for (const [k, an, r] of spots) { const x = p.x + Math.sin(an) * r, z = p.z + Math.cos(an) * r; if (!this.placeWhy(x, z)) this.addStructure(k, x, z, true); }
     }
     if (what === 'upgrader') this.slots.setUpgrader({ ready: () => true, name: 'UPGRADER' });
-    for (const f of this.fitting.splice(0)) this.finishFit(f);
+    for (const f of this.fitting.splice(0)) { if (f.order) this.sites?.cancelOrder(f.order, false); this.finishFit(f); }
   }
 
   // ------------------------------------------------------------------ the frame
@@ -965,8 +1029,9 @@ export class Colony {
       this.tickThrown(simDt);
       this.vitals.update(simDt);
       this.slots.update(simDt);
-      for (let i = this.fitting.length - 1; i >= 0; i--) { const f = this.fitting[i]; f.t += simDt; if (f.ref) f.ref.hp = Math.max(1, f.ref.maxHp * (f.t / f.total) * 0.999); if (f.t >= f.total) { this.fitting.splice(i, 1); this.finishFit(f); } }
-      for (const s of this.seedlings) { s.t += simDt; s.m.scale.setScalar(Math.min(1.6, 0.3 + s.t / 40)); }
+      // fittings follow their orders (the sites tick delivers and times them; finishFit runs from the order)
+      for (const f of this.fitting) { const o = f.order, S = this.sites; if (!o || !S) continue; f.t = S.orderProgress(o) * f.total; if (f.ref) f.ref.hp = Math.max(1, f.ref.maxHp * S.orderWork(o) * 0.999); }
+      for (let k = this.seedlings.length - 1; k >= 0; k--) { const s = this.seedlings[k]; s.t += simDt; const fl = g.world.flora; if (s.i >= fl.n || fl.bio[s.i] <= 0) { this.seedlings.splice(k, 1); continue; } fl.setGrow(s.i, Math.min(1, 0.08 + s.t / 90)); if (s.t >= 90) this.seedlings.splice(k, 1); }
       this.solT += simDt; const dayLen = (g as unknown as { climate?: { dayLength?: number } }).climate?.dayLength ?? 240; if (this.solT >= dayLen) { this.solT -= dayLen; this.sol++; this.alert(`SOL ${this.sol}`, 'info'); }
       this.saveT -= simDt; if (this.saveT <= 0 && !this.failed) { this.saveT = 60; this.save(); }
       // sensor masts and scouts keep the fog back; the colony's ground is seen

@@ -32,7 +32,6 @@ const CSS = `
 .bz-cb.p { color: #1a1408; background: #ffc560; box-shadow: inset 0 0 0 1px #ffe7a8, inset 0 -3px 0 #a87a20; }
 .bz-cb.no { background: repeating-linear-gradient(45deg, #2a2420 0 3px, #1a1614 3px 6px); cursor: not-allowed; opacity: .6; }
 .bz-log { display: flex; flex-direction: column; gap: 2px; max-height: 180px; overflow-y: auto; }
-.bz-sel { position: fixed; left: 12px; bottom: 120px; z-index: 30; pointer-events: auto; }
 .bz-empty { padding: 20px; max-width: 360px; white-space: normal !important; }
 `;
 let css = false;

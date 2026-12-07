@@ -1,12 +1,11 @@
 // game.storage: every container on the region, the pod's own hold, and the routing that game.factory's put / take /
 // count / add now go through. Items go to the best container that takes them (priority first, then distance), the
 // pod's hold catches what has nowhere to go, the arms unload the hold into containers within reach, perishables
-// spoil outside safe storage. The old raw materials stay readable: run.res becomes a live view of the hold (reading
-// counts the hold by material class; writing adds the real item the gathering came from, or spends the cheapest).
+// spoil outside safe storage. V9 2.6: there is no abstract stock any more; an old material-class id in a cost (ore,
+// carbon, water, soil) is paid by any real item of that class, cheapest first (matItems).
 import type { Game } from '../game/game';
 import type { Run } from '../game/run';
-import { RES, type Res } from '../game/skills';
-import { ITEMS, itemDef, matItems, isRes, type ItemId } from '../factory/items';
+import { ITEMS, itemDef, matItems, isRes, type ItemId, type MatClass } from '../factory/items';
 import { B } from '../world/blockTex';
 import { Container, type ContainerSave, type Stack } from './container';
 import { KIND_INFO, isContainerKind, type ContainerKind } from './kinds';
@@ -19,72 +18,19 @@ type Ev = 'stored' | 'removed' | 'full' | 'container' | 'change';
 interface FB { id: number; kind: string; x: number; z: number; cx: number; cz: number; dead: boolean; sat: number; on: boolean; plug?: unknown; store: Map<ItemId, number>; def: { power: number } }
 
 // ------------------------------------------------------------------ the hold travels with the run
-interface RunHold { hold: Container; pend: Record<Res, number>; game: Game | null; flushQ: boolean; hint: Partial<Record<Res, { x: number; z: number; t: number }>> }
+interface RunHold { hold: Container; game: Game | null }
 const HOLDS = new WeakMap<Run, RunHold>();
+/** the pod's hold: empty at landing (V9 2.6: no starting stock), restored from the run's save */
 function holdOf(run: Run): RunHold {
   let h = HOLDS.get(run);
   if (h) return h;
   const hold = new Container('hold');
   [hold.W, hold.H] = [10, 6];
-  h = { hold, pend: { ore: 0, carbon: 0, water: 0, soil: 0 }, game: null, flushQ: false, hint: {} };
+  h = { hold, game: null };
   HOLDS.set(run, h);
   const sv = (run.factories?.['inv:hold'] as ContainerSave | undefined);
-  const plain = run.res as Record<Res, number>;
   if (sv && sv.s) { hold.load(sv); [hold.W, hold.H] = [10, 6]; }
-  else for (const k of RES) { const n = Math.floor(Number(plain?.[k]) || 0); if (n > 0) hold.insert(k, n); }
-  installResView(run, h);
   return h;
-}
-/** class count in the hold */
-const holdClass = (h: RunHold, r: Res) => { let n = 0; for (const s of h.hold.stacks) if (ITEMS[s.item]?.mat === r) n += s.n; return n; };
-/** run.res as a view of the hold */
-function installResView(run: Run, h: RunHold) {
-  if ((run.res as { __inv?: boolean }).__inv) return;
-  const view = new Proxy({} as Record<Res, number>, {
-    get(_t, k) { if (k === '__inv') return true; if (typeof k === 'string' && (RES as readonly string[]).includes(k)) return holdClass(h, k as Res) + h.pend[k as Res]; return undefined; },
-    set(_t, k, v) {
-      if (typeof k !== 'string' || !(RES as readonly string[]).includes(k)) return true;
-      const r = k as Res, cur = holdClass(h, r) + h.pend[r], d = (Number(v) || 0) - cur;
-      if (Math.abs(d) < 1e-9) return true;
-      if (d > 0) { h.pend[r] += d; if (!h.flushQ) { h.flushQ = true; queueMicrotask(() => flush(h)); } }
-      else {
-        let left = -d;
-        const a = Math.min(left, h.pend[r]); h.pend[r] -= a; left -= a;
-        for (const id of matItems(r)) { if (left < 0.999) break; left -= h.hold.remove(id, Math.ceil(left - 1e-6)); }
-        if (left > 0 && left < 1) { // a fraction spent of a whole item: break one open
-          for (const id of matItems(r)) if (h.hold.remove(id, 1)) { h.pend[r] += 1 - left; left = 0; break; }
-        }
-        if (h.game) (h.game as unknown as { storage?: Storage }).storage?.changed(h.hold);
-      }
-      return true;
-    },
-    ownKeys() { return [...RES]; },
-    getOwnPropertyDescriptor(_t, k) { return typeof k === 'string' && (RES as readonly string[]).includes(k) ? { enumerable: true, configurable: true, writable: true, value: holdClass(h, k as Res) + h.pend[k as Res] } : undefined; },
-    has(_t, k) { return typeof k === 'string' && (RES as readonly string[]).includes(k); },
-  });
-  (run as { res: Record<Res, number> }).res = view;
-}
-/** whole units gathered under the old names become real items in the hold */
-function flush(h: RunHold) {
-  h.flushQ = false;
-  const st = (h.game as unknown as { storage?: Storage } | null)?.storage;
-  for (const r of RES) {
-    let whole = Math.floor(h.pend[r] + 1e-6);
-    if (whole <= 0) continue;
-    const hint = h.hint[r], at = hint && performance.now() - hint.t < 400 ? hint : null;
-    let put = 0;
-    while (whole > 0) {
-      const id = st ? st.itemAt(r, at?.x, at?.z) : r;
-      const n = h.hold.insert(id, 1);
-      if (!n && id !== r && h.hold.insert(r, 1)) { put++; whole--; continue; }
-      if (!n) break;
-      put++; whole--;
-      st?.emitStored(h.hold, id, 1);
-    }
-    h.pend[r] -= put + whole; // what did not fit is lost (the hold is full)
-    if (whole > 0) st?.emitFull(h.hold, r);
-  }
-  st?.changed(h.hold);
 }
 
 // ------------------------------------------------------------------ a container's store as the factory sees it
@@ -117,6 +63,8 @@ export class GridStore extends Map<ItemId, number> {
 // ------------------------------------------------------------------ gathering: what an old resource really is
 type Table = [ItemId, number][];
 const TREE = new Set(['broadleaf', 'umbrella', 'palm', 'weeper', 'spike']);
+/** the seed item a plant of this architecture sheds (what a planter or a grow shed sows it from) */
+export const seedOfArch = (arch: string): ItemId => SEED_OF[arch] ?? 'seed_grass';
 const SEED_OF: Record<string, ItemId> = {
   tuft: 'seed_grass', sail: 'seed_grass', reed: 'seed_reed', lily: 'seed_reed', fern: 'spore_fern', fiddle: 'spore_fern', shrub: 'seed_shrub', rosette: 'seed_shrub',
   broadleaf: 'seed_tree', umbrella: 'seed_tree', weeper: 'seed_tree', spike: 'seed_cone', palm: 'seed_palm', coral: 'spore_fungus', crust: 'spore_fungus', fungus: 'spore_fungus',
@@ -144,6 +92,9 @@ const ROCKS: Record<string, Table> = {
   ashland: [['rock_basalt', 3], ['rock_obsidian', 1]], coast: [['rock_sandstone', 2], ['rock_limestone', 2]],
 };
 
+/** how a cost written in a material class reads */
+const CLASS_NAME: Record<MatClass, string> = { ore: 'Ferrite Ore', carbon: 'biomass (wood, leaves, fibre...)', water: 'Water', soil: 'earth (dirt, sand, clay, gravel...)' };
+
 // ------------------------------------------------------------------ the store
 export interface FindOpts { x?: number; z?: number; n?: number; take?: boolean; exclude?: Container | null; reach?: number }
 export class Storage {
@@ -153,7 +104,6 @@ export class Storage {
   private byB = new Map<number, Container>();
   private handlers: Partial<Record<Ev, ((d: any) => void)[]>> = {};
   private picks = new Map<string, Map<ItemId, number>>();
-  private emitting = false;
   private unloadT = 0; private decayT = 0; private selPrev: unknown = null;
   /** saved containers of this region, by building key, waiting for their building to come back */
   private pending = new Map<string, ContainerSave>();
@@ -166,8 +116,6 @@ export class Storage {
     this.hold = this.rh.hold;
     const sv = g.run.factories?.[this.saveKey] as Record<string, ContainerSave> | undefined;
     if (sv) for (const [k, v] of Object.entries(sv)) this.pending.set(k, v);
-    // old code paths gather under the old names: remember where, so the flush knows what it was
-    g.on('gather', (d: { res?: Res; x?: number; z?: number }) => { if (!this.emitting && d?.res && isRes(d.res)) this.rh.hint[d.res] = { x: d.x ?? 0, z: d.z ?? 0, t: performance.now() }; });
     g.update$.push((dt) => { try { this.tick(dt); } catch (e) { if (this.errs++ < 4) console.error('storage', e); } });
   }
   private errs = 0;
@@ -224,7 +172,6 @@ export class Storage {
     let n = 0;
     const inv = (this.g.factory as unknown as { inventory?: Record<string, number> } | undefined)?.inventory;
     for (const k of ids) { n += inv?.[k] ?? 0; for (const ct of this.all()) n += ct.count(k); }
-    if (isRes(item)) n += this.rh.pend[item];
     return Math.floor(n + 1e-6);
   }
   insert(c: Container, item: ItemId, n: number, fresh = 1): number {
@@ -298,7 +245,6 @@ export class Storage {
     if (this.count(item) < n) return false;
     let left = n;
     const inv = (this.g.factory as unknown as { inventory?: Record<string, number> } | undefined)?.inventory;
-    if (isRes(item)) { const a = Math.min(left, Math.floor(this.rh.pend[item])); this.rh.pend[item] -= a; left -= a; }
     for (const id of isRes(item) ? matItems(item) : [item]) {
       if (left <= 0) break;
       if (inv && (inv[id] ?? 0) > 0) { const a = Math.min(left, Math.floor(inv[id])); inv[id] -= a; left -= a; }
@@ -310,20 +256,33 @@ export class Storage {
   }
   /** what is missing to pay a cost (null if it can be paid) */
   lack(c: Partial<Record<ItemId, number>>): string | null {
-    for (const [k, n] of Object.entries(c)) if ((n ?? 0) > 0 && this.count(k) < (n ?? 0)) return `Needs ${n} ${isRes(k) ? k : itemDef(k).name}`;
+    for (const [k, n] of Object.entries(c)) if ((n ?? 0) > 0 && this.count(k) < (n ?? 0)) return `Needs ${n} ${isRes(k) ? CLASS_NAME[k] : itemDef(k).name}`;
     return null;
   }
   pay(c: Partial<Record<ItemId, number>>): boolean { if (this.lack(c)) return false; for (const [k, n] of Object.entries(c)) if ((n ?? 0) > 0) this.take(k, n ?? 0); return true; }
 
   // ---------------------------------------------------------------- gathering real items
-  /** a real item gathered by the pod's arms or drones: into the hold, motes to the pod, the old 'gather' event */
+  /** a real item gathered by the pod's arms or drones (mining, harvest, salvage): into the hold, motes to the pod, the
+   *  'gather' event. A seed taken off a plant teaches the planters and the grow shed that species */
   gather(item: ItemId, n: number, x: number, y: number, z: number): number {
     const got = this.insert(this.hold, item, n);
+    if (got > 0 && ITEMS[item]?.group === 'seed') this.learnSeed(item, x, z);
     const core = this.g.veyr?.core;
     if (got > 0 && core) for (let k = 0; k < Math.min(4, got); k++) this.g.fx.mote(x + (Math.random() - 0.5) * 0.4, y + Math.random() * 0.3, z + (Math.random() - 0.5) * 0.4, core.x, core.y + 1.2, core.z, ITEMS[item]?.side ?? 0x888888, 4 + Math.random() * 2);
     const mat = ITEMS[item]?.mat;
-    if (got > 0) { this.emitting = true; try { this.g.emit('gather', { res: mat ?? null, item, amt: got, x, y, z }); } finally { this.emitting = false; } }
+    if (got > 0) this.g.emit('gather', { res: mat ?? null, item, amt: got, x, y, z });
     return got;
+  }
+  /** a seed came off the plant nearest (x, z): that species goes on the run's sowing list (the planters' choices) */
+  learnSeed(item: ItemId, x: number, z: number) {
+    const fl = this.g.world?.flora, run = this.g.run; if (!fl || !run) return;
+    let bi = -1, bd = 16;
+    fl.near(x, z, 4, (i, d2) => { const sp = fl.species[fl.sp[i]]; if (sp && seedOfArch(sp.arch) === item && d2 < bd) { bd = d2; bi = i; } });
+    if (bi < 0) return;
+    const sp = fl.species[fl.sp[bi]];
+    if (run.plants.some((p) => p.name === sp.name)) return;
+    run.plants.push({ name: sp.name, kind: fl.sp[bi], seed: Math.floor(((fl.x[bi] * 131 + fl.z[bi] * 17) % 997 + 997) % 997), at: this.g.world.time });
+    this.g.emit('prefab', { kind: 'plant', name: sp.name });
   }
   /** a weighted pick that deals a table out in proportion (no streaks of one item) */
   private deal(key: string, t: Table): ItemId {
@@ -336,7 +295,7 @@ export class Storage {
     return ITEMS[best] ? best : (t.find(([id]) => ITEMS[id])?.[0] ?? 'carbon');
   }
   /** what an old resource gathered at (x, z) really is */
-  itemAt(res: Res, x?: number, z?: number): ItemId {
+  itemAt(res: MatClass, x?: number, z?: number): ItemId {
     const g = this.g, R = g.region;
     if (x === undefined || z === undefined || !R) return res;
     const biome = R.biome?.key ?? 'meadow';
@@ -372,6 +331,17 @@ export class Storage {
     if (dead) return this.deal('carcass', [['meat', 34], ['bone', 18], ['hide', 10], ['tissue', 12], ['blood_sample', 6], ['carbon', 20]]);
     if (R.isWater(x, z)) return this.deal('sea', [['kelp', 7], ['carbon', 3]]);
     return this.deal('carbon:' + biome, [['carbon', 6], ['leaves', 3], ['fibre', 2]]);
+  }
+
+  /** a carcass brought to the pod is butchered: its parts in proportion to its mass (meat, bone, hide, a biopsy, and
+   *  wool, oil or silk off the beasts that carry them); into the hold. Returns what it gave */
+  butcher(c: { sp: { name: string; pheno?: { stats?: { mass?: number } } }; mass?: number; size?: number; x: number; y: number; z: number }, x = c.x, z = c.z): Record<string, number> {
+    const mass = c.mass ?? c.sp.pheno?.stats?.mass ?? Math.max(1, (c.size ?? 1) * 20);
+    const k = Math.max(1, Math.round(Math.sqrt(mass) / 2));
+    const out: Record<string, number> = { meat: 2 * k, bone: k, hide: Math.max(1, Math.round(k / 2)), tissue: 1 };
+    const got: Record<string, number> = {};
+    for (const [id, n] of Object.entries(out)) { if (!ITEMS[id] || n <= 0) continue; const g = this.gather(id, n, x, c.y + 0.5, z); if (g > 0) got[id] = g; }
+    return got;
   }
 
   // ---------------------------------------------------------------- the tick

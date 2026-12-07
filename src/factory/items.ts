@@ -11,7 +11,6 @@
 // the older painted icons (ui/icons.ts hiItem, inv/itemArt.ts) stay as the fallback for items without one.
 import * as THREE from 'three';
 import { Pix, KPix, poly, selout, RA, INKC, type Pt } from './paint';
-import type { Res } from '../game/skills';
 import { itemIcon as hiItemURL, hiItem, hasItemArt } from '../ui/icons';
 import { installItemArt } from '../inv/itemArt';
 import { SPRITES, SPRITES64, SPRITE_SIZE } from '../inv/itemSprites';
@@ -33,8 +32,12 @@ export type BaseItemId =
   | 'malachite' | 'amethyst' | 'ruby' | 'salt' | 'saltpetre'
   | 'brine' | 'sap'
   | 'plank' | 'charcoal' | 'brick' | 'feed' | 'crushed_ore'
-  // V9: salvage and the first cyberware (src/game/V9.md 2.1, 2.5)
-  | 'burner_engine' | 'neural_tab';
+  // V9: salvage, the bio chains and the cyberware line (src/game/V9.md 2.1, 2.5, 2.6)
+  | 'burner_engine' | 'neural_tab' | 'cortex_chip' | 'cortex_lattice' | 'mind_crown'
+  | 'fodder' | 'wool' | 'oil' | 'fertilizer' | 'cloth' | 'paper' | 'ink' | 'tissue_sample' | 'reagent' | 'gene_vial' | 'grass';
+/** the four old material classes a build cost can still be written in (a cost in `soil` is paid by any earth item) */
+export type MatClass = 'ore' | 'carbon' | 'water' | 'soil';
+type Res = MatClass;
 /** item ids: the base set plus anything registered later (registerItem: the biotech producers add their own) */
 export type ItemId = BaseItemId | (string & {});
 export type ItemCat = 'raw' | 'bio' | 'refined' | 'part' | 'assembly' | 'advanced' | 'research' | 'internal';
@@ -60,8 +63,6 @@ export interface ItemDef {
   side: number;
   /** burn value in a boiler (seconds of steam), food value for a worker */
   fuel?: number; food?: number;
-  /** maps to one of the golem's raw materials (run.res) */
-  res?: Res;
   // ---- the real-item fields (filled for every item by complete(); optional so other systems can register freely)
   group?: ItemGroup;
   /** footprint on a container grid, cells [w, h] */
@@ -80,10 +81,10 @@ export interface ItemDef {
 const I = (id: ItemId, name: string, cat: ItemCat, side: number, desc: string, x: Partial<ItemDef> = {}): ItemDef => ({ id, name, cat, side, desc, ...x });
 const FRZ = ['st_freezer'], SPEC = ['st_freezer', 'st_cabinet'], SEEDS = ['st_vault', 'st_freezer', 'silo'];
 export const ITEMS: Record<ItemId, ItemDef> = {
-  ore: I('ore', 'Ferrite Ore', 'raw', RA.rust[2], 'Rust-red iron ore from the ferrite seams. Smelts to iron.', { res: 'ore', mat: 'ore', group: 'mineral', tags: ['ore', 'solid'], stack: 25, mass: 4, value: 2 }),
-  carbon: I('carbon', 'Biomass', 'raw', RA.ochre[2], 'Chopped stalk, husk and pulp, baled tight. Burns in a boiler, feeds workers in a pinch, refines to rubber.', { res: 'carbon', mat: 'carbon', fuel: 4, food: 0.5, group: 'bio', tags: ['solid', 'bulk', 'grain'], stack: 30, mass: 2, value: 1 }),
-  water: I('water', 'Water', 'raw', RA.water[4], 'Clean water, drawn and sealed. Kept in a tank (the pod carries a few cans).', { res: 'water', mat: 'water', group: 'fluid', tags: ['fluid'], stack: 25, mass: 1, value: 1 }),
-  soil: I('soil', 'Dirt', 'raw', RA.soil[3], 'Plain excavated earth. Wants a pit or a bin: concrete, bricks, glass and the grow sheds.', { res: 'soil', mat: 'soil', group: 'earth', tags: ['bulk'], stack: 50, mass: 3, value: 0.5 }),
+  ore: I('ore', 'Ferrite Ore', 'raw', RA.rust[2], 'Rust-red iron ore from the ferrite seams. Smelts to iron.', { mat: 'ore', group: 'mineral', tags: ['ore', 'solid'], stack: 25, mass: 4, value: 2 }),
+  carbon: I('carbon', 'Biomass', 'raw', RA.ochre[2], 'Chopped stalk, husk and pulp, baled tight. Burns in a boiler, feeds workers in a pinch, refines to rubber.', { mat: 'carbon', fuel: 4, food: 0.5, group: 'bio', tags: ['solid', 'bulk', 'grain'], stack: 30, mass: 2, value: 1 }),
+  water: I('water', 'Water', 'raw', RA.water[4], 'Clean water, drawn and sealed. Kept in a tank (the pod carries a few cans).', { mat: 'water', group: 'fluid', tags: ['fluid'], stack: 25, mass: 1, value: 1 }),
+  soil: I('soil', 'Dirt', 'raw', RA.soil[3], 'Plain excavated earth. Wants a pit or a bin: concrete, bricks, glass and the grow sheds.', { mat: 'soil', group: 'earth', tags: ['bulk'], stack: 50, mass: 3, value: 0.5 }),
   copper_ore: I('copper_ore', 'Copper Ore', 'raw', RA.teal[3], 'Green-veined rock from the copper seams.', { group: 'mineral', tags: ['ore', 'solid'], stack: 25, mass: 4, value: 3 }),
   coal: I('coal', 'Coal', 'raw', RA.basalt[1], 'Black seam coal: boilers, steel and plastic.', { fuel: 8, group: 'mineral', tags: ['ore', 'solid', 'bulk'], stack: 30, mass: 2, value: 2 }),
   crystal: I('crystal', 'Quartz Crystal', 'raw', RA.sky[3], 'Clear quartz from the crystal seams: oscillators and reactor cores.', { group: 'mineral', tags: ['ore', 'solid'], stack: 12, mass: 1, value: 8 }),
@@ -156,7 +157,7 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   seed_trap: I('seed_trap', 'Trap-Plant Pods', 'bio', RA.ichor[3], 'Seed pods of the snap-traps and pitchers. Pest control that grows.', { group: 'seed', stack: 20, mass: 0.05, value: 5, tags: ['seed', 'solid'], perish: { days: 20, into: 'carbon', safe: SEEDS } }),
 
   // ---------------------------------------------------------------- specimens: the lab's raw material
-  tissue: I('tissue', 'Tissue Sample', 'bio', RA.flesh[4], 'A biopsy in a stoppered tube. The gene lab reads it; spoils in a day outside a freezer or a specimen cabinet.', { group: 'specimen', stack: 10, mass: 0.1, value: 15, tags: ['specimen', 'cold'], perish: { days: 1, safe: SPEC } }),
+  tissue: I('tissue', 'Biopsy', 'bio', RA.flesh[4], 'A raw biopsy in a stoppered tube; the Sampler prepares it into a labelled tissue sample. The gene lab reads it; spoils in a day outside a freezer or a specimen cabinet.', { group: 'specimen', stack: 10, mass: 0.1, value: 15, tags: ['specimen', 'cold'], perish: { days: 1, safe: SPEC } }),
   blood_sample: I('blood_sample', 'Blood Sample', 'bio', RA.blood[3], 'Drawn blood, citrated. Immunity and diet markers; spoils in a day and a half.', { group: 'specimen', stack: 10, mass: 0.1, value: 12, tags: ['specimen', 'cold'], perish: { days: 1.5, safe: SPEC } }),
   egg: I('egg', 'Creature Egg', 'bio', RA.bone[3], 'A laid egg, still warm. Hatch it in a vat or keep it frozen; spoils in two days.', { group: 'specimen', stack: 4, mass: 0.8, value: 40, tags: ['specimen', 'cold', 'food'], food: 1.5, perish: { days: 2, safe: SPEC } }),
   embryo: I('embryo', 'Embryo Vial', 'bio', RA.glowTeal[2], 'An embryo in nutrient gel. The print vats grow a creature from it; dies in under a day unwarded.', { group: 'specimen', stack: 6, mass: 0.1, value: 60, tags: ['specimen', 'cold'], perish: { days: 0.8, safe: SPEC } }),
@@ -198,7 +199,23 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 
   // ---------------------------------------------------------------- V9: the wreck's engine and the first implant
   burner_engine: I('burner_engine', 'Burner Engine', 'assembly', RA.rust[3], 'The pod\'s auxiliary burner: a one-cylinder engine with its flywheel, fuel pump and exhaust stub. Salvaged from the wreck, it drives the first Burner Drill.', { size: [2, 1], stack: 1, mass: 38, value: 140 }),
-  neural_tab: I('neural_tab', 'Neural Tab', 'advanced', RA.glowTeal[2], 'A copper-wound tab that grips a beast\'s brain stem: one simple job. Made by hand from wire and plate; installed at the Implant Table.', { stack: 10, mass: 0.2, value: 60 }),
+  neural_tab: I('neural_tab', 'Neural Tab', 'advanced', RA.glowTeal[2], 'N1. A copper-wound tab that grips a beast\'s brain stem: one simple job. Wound from 2 copper wire on an iron plate at the Field Bench; installed at the Implant Table.', { stack: 10, mass: 0.2, value: 60 }),
+  cortex_chip: I('cortex_chip', 'Cortex Chip', 'advanced', RA.glowAmber[2], 'N2. A circuit board, a vacuum tube and a wire loom potted in Bakelite: two jobs, machines and fighting. Made at the Assembler.', { stack: 6, mass: 0.4, value: 180 }),
+  cortex_lattice: I('cortex_lattice', 'Cortex Lattice', 'advanced', RA.sky[3], 'N3. A control unit laced to two circuit boards with silk-insulated leads: three jobs, production lines and squads. Made at the Implant Fab.', { size: [2, 1], stack: 3, mass: 1.6, value: 700 }),
+  mind_crown: I('mind_crown', 'Mind Crown', 'advanced', RA.amethyst[4], 'N4. Two control units on a steel-beam circlet with quartz resonators: a beast that wears it leads four others. Made at the Implant Fab.', { size: [2, 1], stack: 1, mass: 9, value: 2200 }),
+
+  // ---------------------------------------------------------------- V9: the bio chains (V9.md 2.3, 2.6)
+  fodder: I('fodder', 'Fodder', 'refined', RA.moss[2], 'Cut grass and leaf mixed wet at the Feed Mixer and pressed into a bale. What penned beasts eat; sours in a week out of a silo.', { food: 2, group: 'bio', size: [1, 1], stack: 20, mass: 2, value: 2, tags: ['solid', 'food', 'grain'], perish: { days: 7, into: 'compost', safe: ['silo', 'st_freezer'] } }),
+  grass: I('grass', 'Cut Grass', 'bio', RA.moss[3], 'Green grass cut off a Field by the pod\'s drones. The Feed Mixer makes fodder of it; it dries to biomass in four days.', { mat: 'carbon', food: 0.4, stack: 40, mass: 0.3, value: 0.6, tags: ['solid', 'bulk'], perish: { days: 4, into: 'carbon', safe: ['silo'] } }),
+  wool: I('wool', 'Wool', 'bio', RA.snow[3], 'Shorn fleece from a Puffram or a Stiltwool, greasy and warm. The Loom spins and weaves it into cloth.', { stack: 30, mass: 0.4, value: 4, tags: ['solid', 'bulk'] }),
+  oil: I('oil', 'Beast Oil', 'bio', RA.ochre[2], 'Rendered from a Tankfrog\'s oil gland and kept in a sealed can. The Refinery turns it into plastic and rubber; a boiler burns it.', { fuel: 7, group: 'fluid', tags: ['fluid'], stack: 30, mass: 0.9, value: 5 }),
+  fertilizer: I('fertilizer', 'Fertilizer', 'refined', RA.soil[3], 'Dung and plant waste rotted hot in the Composter, sieved and sacked. Spread on a Field: +50% growth.', { group: 'earth', tags: ['bulk', 'grain'], stack: 30, mass: 2, value: 3 }),
+  cloth: I('cloth', 'Cloth', 'refined', RA.straw[4], 'A bolt of woven wool or silk off the Loom. Bedding, bandage, sacking; pulped for paper.', { stack: 20, mass: 0.8, value: 8 }),
+  paper: I('paper', 'Paper', 'refined', RA.paper[5], 'Rag cloth beaten to pulp, pressed and dried into sheets. Posters, blueprints and the lab\'s notes.', { stack: 50, mass: 0.05, value: 4 }),
+  ink: I('ink', 'Ink', 'refined', RA.ink[1], 'Charcoal black ground into oil, in a stoppered bottle. The poster press and the drafting table use it.', { stack: 20, mass: 0.3, value: 5 }),
+  tissue_sample: I('tissue_sample', 'Tissue Sample', 'bio', RA.flesh[4], 'A labelled tube from the Sampler: one beast\'s cells in preservative. The Sequencer reads it with a reagent; spoils in two days outside a freezer or a specimen cabinet.', { group: 'specimen', stack: 10, mass: 0.1, value: 20, tags: ['specimen', 'cold'], perish: { days: 2, safe: SPEC } }),
+  reagent: I('reagent', 'Reagent', 'refined', RA.sky[4], 'Lye and salts dissolved clear in a stoppered flask: the Sequencer\'s reactant. Made at the Refinery from ash or salt and water.', { stack: 20, mass: 0.4, value: 6 }),
+  gene_vial: I('gene_vial', 'Gene Vial', 'advanced', RA.glowTeal[3], 'One body slot\'s allele, sequenced and suspended in gel. Load it into the Splice Rig; spoils in three days outside a freezer or a specimen cabinet.', { group: 'specimen', stack: 6, mass: 0.1, value: 120, tags: ['specimen', 'cold'], perish: { days: 3, safe: SPEC } }),
 };
 export const ITEM_IDS = Object.keys(ITEMS) as ItemId[];
 export const ITEM_INDEX: Record<ItemId, number> = Object.fromEntries(ITEM_IDS.map((k, i) => [k, i])) as Record<ItemId, number>;
@@ -255,7 +272,7 @@ export function registerItem(def: ItemDef, icon?: (p: KPix) => void) {
   pixCache.delete(def.id); for (const k of [...urlCache.keys()]) if (k.startsWith(def.id + '@')) urlCache.delete(k);
   if (ARR) { ARR.dispose(); ARR = null; }
 }
-/** the raw materials that live in the golem's hold (run.res) */
+/** the four material-class ids (a cost in one is paid by any item of that class: matItems) */
 export const RAW_RES: ItemId[] = ['ore', 'carbon', 'water', 'soil'];
 export const isRes = (id: ItemId): id is Res => id === 'ore' || id === 'carbon' || id === 'water' || id === 'soil';
 installItemArt();

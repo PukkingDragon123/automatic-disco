@@ -1,35 +1,40 @@
-// What the player has learned. Buildings and logistics features unlock through the progression agent's RESEARCH and
-// MASTERY (game.research / game.mastery, src/research/*) when those are installed; until then the old skill tree
-// (run.skills) and the logistics discipline below stand in. Logistics is also LEARNED BY DOING: every item a route
-// delivers is experience, and the logic nodes come one tier at a time (src/logistics/network.ts counts it).
+// What the player may build (V9 1: one PATH). Buildings open through the colony's PATH (src/research/path.ts, installed
+// as game.path / game.unlocks by src/research/index.ts): a kind the PATH names is open once its node is owned; a kind
+// the PATH does not name is not part of ODDWORLD's build menu and stays hidden. Without a PATH (old test pages) the
+// legacy skill tree (run.skills) stands in. Logistics is also LEARNED BY DOING: every item a route delivers is
+// experience, and the logic nodes come one tier at a time (src/logistics/network.ts counts it).
+//   buildingLock(g, kind) -> { ok, why, by, hidden }    entryOf(kind): the build-menu entry a kind shows under
 import type { Game } from '../game/game';
 import { FDEFS, type FKind } from '../factory/defs';
 import { SKILL } from '../game/skills';
+import { entryOf } from '../research/path';
 
 interface Research { unlocked?(id: string): boolean; has?(id: string): boolean; requirementOf?(id: string): string | null }
-interface Mastery { has?(id: string): boolean; mod?(k: string): number; add?(k: string): number; level?(p: string): number }
+interface PathLike { has(f: string): boolean; covers(f: string): boolean; lockLine(f: string): string | null }
 export const research = (g: Game) => (g as unknown as { research?: Research }).research ?? null;
-export const mastery = (g: Game) => (g as unknown as { mastery?: Mastery }).mastery ?? null;
-/** a mastery multiplier (1 when mastery is not installed) */
-export const mod = (g: Game, k: string) => { try { const v = mastery(g)?.mod?.(k); return typeof v === 'number' && v > 0 ? v : 1; } catch { return 1; } };
-export const flat = (g: Game, k: string) => { try { const v = mastery(g)?.add?.(k); return typeof v === 'number' ? v : 0; } catch { return 0; } };
+const pathOf = (g: Game) => ((g as unknown as { path?: PathLike }).path ?? null);
+/** V9 has no mastery multipliers: kept for the callers (factory workers, the build menu), always 1 / 0 */
+export const mastery = (_g: Game) => null;
+export const mod = (_g: Game, _k: string) => 1;
+export const flat = (_g: Game, _k: string) => 0;
+export { entryOf };
 
 /** ?unlockall on the URL opens everything (screenshots, tests) */
 const ALL = typeof location !== 'undefined' && new URLSearchParams(location.search).has('unlockall');
 
-export interface Lock { ok: boolean; why: string; by: 'research' | 'mastery' | 'skill' | 'discipline' | '' }
+export interface Lock { ok: boolean; why: string; by: 'research' | 'mastery' | 'skill' | 'discipline' | 'path' | ''; hidden?: boolean }
 
-/** can this building be placed yet, and if not, the one short line that says what unlocks it */
+/** can this building be placed yet, and if not, the one short line that says what opens it. `hidden`: the kind is
+ *  not on the PATH at all (the build menu leaves it out) */
 export function buildingLock(g: Game, kind: FKind): Lock {
   if (ALL) return { ok: true, why: '', by: '' };
-  const r = research(g), def = FDEFS[kind];
-  if (r?.unlocked) {
-    try {
-      if (r.unlocked(kind)) return { ok: true, why: '', by: '' };
-      const why = r.requirementOf?.(kind) ?? 'RESEARCH REQUIRED';
-      return { ok: false, why: why.toUpperCase(), by: /LV|ENGINEERING|MASTERY/i.test(why) ? 'mastery' : 'research' };
-    } catch { /* fall through to the skill tree */ }
+  const P = pathOf(g);
+  if (P) {
+    if (P.has(kind)) return { ok: true, why: '', by: '' };
+    if (!P.covers(kind)) return { ok: false, why: 'NOT ON THE PATH', by: 'path', hidden: true };
+    return { ok: false, why: P.lockLine(kind) ?? 'PATH', by: 'path' };
   }
+  const def = FDEFS[kind];
   if (!def?.skill || g.run.skills.has(def.skill)) return { ok: true, why: '', by: '' };
   return { ok: false, why: `SKILL: ${(SKILL[def.skill]?.name ?? def.skill).toUpperCase()}`, by: 'skill' };
 }

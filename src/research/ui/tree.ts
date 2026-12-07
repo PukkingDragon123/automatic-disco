@@ -1,4 +1,5 @@
-// THE SKILL TREE (the RESEARCH dock slot). SCREENS v8 redesign, after the user's "the research screen is the worst:
+// THE PATH BOARD (the PATH dock slot; V9: one ordered PATH, src/research/path.ts: lesson steps, Colony Index tiers and
+// Research Points; this header describes the v8 board it is built on). SCREENS v8 redesign, after the user's "the research screen is the worst:
 // spaghetti wires, tiny icons, unlabelled tabs, clipped text". Built like a shipped strategy game's tech tree
 // (Frostpunk 2 / Dyson Sphere Program / Stellaris lanes and cards, Satisfactory's HUB detail file, Oxygen Not
 // Included's requirement checklist) in the kit's machined look (Limbophobia's panels: library-material housings,
@@ -21,8 +22,7 @@
 //   TOOLTIP      on hover, everything in brief.
 // Keys: arrows move, Enter learns, P tracks, + / - zoom, F fits, Home centres, Esc / K close; B T L U the dock.
 import type { Engine } from '../../app/engine';
-import { NODES, NODE, LANES, type UnlockNode } from '../unlocks';
-import type { NodeState, Req } from '../progress';
+import { NODES, NODE, LANES, STEP_TEXT, CI_TIERS, type PathNode as UnlockNode, type NodeState, type Req } from '../path';
 import { panel, frame, pkey, keyHint, section, status, kv, type Panel, type Frame, type Status } from '../../ui/kit/panel';
 import { setMxRes, mxRes, type HousingSpec, type Tone, type LampCol } from '../../ui/kit/machine';
 import { bitReady } from '../../ui/kit/bitfont';
@@ -31,14 +31,14 @@ import { IconLive, StudioView } from '../../ui/icons8/studio';
 import { burst, Counter } from '../../ui/kit/juice';
 import { P } from '../../ui/kit/px';
 import { nodeModel } from './nodeModels';
-import { stepIcon, DATA_ICON } from '../../story/icons';
-import { QUEST } from '../../story/questData';
-import { portrait } from '../../social/portrait';
-import { DATA_KINDS, DATA_NAME, DATA_FROM, type DataKind } from '../tech';
 import { dockHotkey } from '../../ui/hud7/dock';
 import { LEVELS, layoutTree, ancestry, children, TOP, type LevelId, type Layout, type Edge } from './treeLayout';
 import { TREE_CSS } from './treeCss';
-import { setRes, icn, nodeIcon, hudIco, itemEl, grantWords, grantIcon, reqRow, progressOf, knowRate, matTile, glyph, LANE, STATE_WORD, STATE_COL, tierOf, itemName } from './treeParts';
+import { setRes, icn, nodeIcon, hudIco, grantWords, grantIcon, reqRow, progressOf, knowRate, matTile, glyph, LANE, STATE_WORD, STATE_COL, tierOf } from './treeParts';
+
+/** the two banks on the top bar: the Colony Index and Research Points */
+type Bank = 'ci' | 'rp';
+const BANKS: { k: Bank; name: string; icon: string; unit: string }[] = [{ k: 'ci', name: 'COLONY INDEX', icon: 'nodes', unit: 'ci' }, { k: 'rp', name: 'RESEARCH', icon: 'flask', unit: 'rp' }];
 
 const VIEW = 88; // css px of every card's live model (scaled down for the smaller levels)
 const LAMP: Record<NodeState, LampCol> = { owned: 'green', open: 'amber', poor: 'amber', locked: 'red' };
@@ -63,7 +63,7 @@ export class SkillTree {
   private root: HTMLDivElement; private Z = 1; private LW = 0; private LH = 0; private prevRes = 1;
   private lv: LevelId = 2; private L: Layout;
   private topEl!: HTMLDivElement; private topFr: Frame | null = null;
-  private kc = new Map<DataKind, { el: HTMLDivElement; val: Counter; rate: HTMLSpanElement; fr: Frame | null }>();
+  private kc = new Map<Bank, { el: HTMLDivElement; val: Counter; rate: HTMLSpanElement; fr: Frame | null }>();
   private tgt!: HTMLDivElement; private tgtNm!: HTMLSpanElement; private tgtLab!: HTMLSpanElement; private tgtV!: HTMLSpanElement; private tgtBar!: HTMLDivElement; private tgtIc!: HTMLDivElement; private tgtFor = '';
   private learnedV!: HTMLSpanElement;
   private bw!: HTMLDivElement; private bwFr: Frame | null = null; private vp!: HTMLDivElement; private world!: HTMLDivElement; private bands!: HTMLDivElement; private cols!: HTMLDivElement;
@@ -112,10 +112,11 @@ export class SkillTree {
     this.g?.emit?.('screen-open', { id: 'research' });
     this.last = performance.now(); this.raf = requestAnimationFrame(this.frame);
   }
-  private get U() { return this.g?.unlocks; }
-  private state(id: string): NodeState { return this.U?.state(id) ?? (NODE[id]?.start ? 'owned' : 'locked'); }
+  private get U() { return this.g?.path ?? this.g?.unlocks; }
+  private bank(k: Bank) { const P = this.U; return k === 'ci' ? P?.ci ?? 0 : P?.rp ?? 0; }
+  private state(id: string): NodeState { return this.U?.state(id) ?? 'locked'; }
   private reqs(id: string): Req[] { return this.U?.reqs(id) ?? []; }
-  private firstOpen() { return NODES.find((n) => this.state(n.id) === 'open')?.id ?? NODES.find((n) => this.state(n.id) === 'poor')?.id ?? 'boot'; }
+  private firstOpen() { return NODES.find((n) => this.state(n.id) === 'open')?.id ?? NODES.find((n) => this.state(n.id) === 'poor')?.id ?? NODES[0].id; }
   private scale() {
     this.Z = uiZoom(); this.LW = Math.floor(innerWidth / this.Z); this.LH = Math.floor(innerHeight / this.Z);
     this.root.style.zoom = String(this.Z); this.root.style.width = this.LW + 'px'; this.root.style.height = this.LH + 'px';
@@ -126,14 +127,14 @@ export class SkillTree {
   private buildTop() {
     const top = this.topEl = div('rt8-top');
     const title = div('rt8-title');
-    const h = t16('RESEARCH'); h.className = 'k7-t32';
+    const h = t16('THE PATH'); h.className = 'k7-t32';
     this.learnedV = t16('', 'lv');
-    const crumb = div('rt8-crumb', t16(String(this.g?.regionName ?? 'SETTLEMENT').toUpperCase()), t16('>', 'sep'), t16('RESEARCH', 'here'), t16('·', 'sep lvs'), this.learnedV);
+    const crumb = div('rt8-crumb', t16(String(this.g?.regionName ?? 'SETTLEMENT').toUpperCase()), t16('>', 'sep'), t16('PATH', 'here'), t16('·', 'sep lvs'), this.learnedV);
     title.append(h, crumb);
     const res = div('rt8-res');
-    for (const k of DATA_KINDS) {
-      const el = div('rt8-kc'); const ic = div('ic'); ic.append(icn(stepIcon(DATA_ICON[k]), 36)); el.append(ic);
-      const l1 = div('l1', t16(DATA_NAME[k], 'lab')); const vs = t16('', 'val'); const val = new Counter(vs, { size: 16 }); val.set(Math.floor(this.g?.research?.data?.[k] ?? 0)); l1.append(vs, t16('pts', 'unit'));
+    for (const { k, name, icon, unit } of BANKS) {
+      const el = div('rt8-kc'); const ic = div('ic'); ic.append(nodeIcon(icon, 36)); el.append(ic);
+      const l1 = div('l1', t16(name, 'lab')); const vs = t16('', 'val'); const val = new Counter(vs, { size: 16 }); val.set(Math.floor(this.bank(k))); l1.append(vs, t16(unit, 'unit'));
       const rate = t16('', 'rate');
       el.append(l1, rate); res.append(el);
       const fr = frame(el, (w, hh) => ({ w, h: hh, seed: 31 + k.length, tone: 'dark', depth: 4, cut: 4, rivets: false, cornerBolts: false, guards: false, wins: [{ x: 6, y: 6, w: 40, h: hh - 12, back: true, lip: 2, cut: 3, screws: false }] }), { pad: 6 });
@@ -381,24 +382,21 @@ export class SkillTree {
     if (st !== 'locked' && v.lk) { v.lk.remove(); v.lk = null; }
     if (v.lk) { const L = LEVELS[this.lv], s = this.lv === 2 ? 24 : 20; Object.assign(v.lk.style, { left: L.pad + L.icon - s - 2 + 'px', top: L.pad + L.icon - s - 2 + 'px' }); }
     v.tags.textContent = '';
-    if (this.lv && st !== 'owned') for (const r of miss) {
-      if (r.k === 'quest') v.tags.append(icn(stepIcon(QUEST[r.id]?.icon ?? 'lens', QUEST[r.id]?.giver), 18));
-      if (r.k === 'close') v.tags.append(icn(portrait(r.npc), 18));
-    }
+    if (this.lv && st !== 'owned') for (const r of miss) { if (r.k === 'step') v.tags.append(nodeIcon('lens', 18)); }
     if (stChanged || !v.el.dataset.painted) { v.fr?.repaint(); v.el.dataset.painted = '1'; }
     v.el.title = '';
   }
   private lockWord(rs: Req[]) {
     const n = rs.filter((q) => !q.ok && q.k === 'need').length; if (n) return n > 1 ? `NEEDS ${n} NODES` : 'NEEDS 1 NODE';
-    const q = rs.find((x) => !x.ok && x.k === 'quest'); if (q) return 'NEEDS QUEST';
-    return 'NEEDS BOND';
+    const q = rs.find((x) => !x.ok && x.k === 'step'); if (q && q.k === 'step') return STEP_TEXT[q.id].toUpperCase();
+    const c = rs.find((x) => !x.ok && x.k === 'ci'); if (c && c.k === 'ci') return `CI TIER ${c.need}`;
+    return 'LOCKED';
   }
   private chip(r: Req): HTMLDivElement {
     const c = div('rt8-chip ' + (r.ok ? 'ok' : 'no'));
-    if (r.k === 'know') { c.append(icn(stepIcon(DATA_ICON[r.kind]), 20), t16(String(r.need))); }
-    else if (r.k === 'item') { c.append(itemEl(r.id, 20), t16(String(r.need))); }
-    else if (r.k === 'quest') { c.append(icn(stepIcon(QUEST[r.id]?.icon ?? 'lens', QUEST[r.id]?.giver), 20), t16(r.ok ? 'OK' : `${r.n}/${r.of}`)); }
-    else if (r.k === 'close') { c.append(icn(portrait(r.npc), 20), t16('L' + r.need)); }
+    if (r.k === 'rp') { c.append(nodeIcon('flask', 20), t16(`${r.need} RP`)); }
+    else if (r.k === 'ci') { c.append(nodeIcon('nodes', 20), t16(`CI ${r.need}`)); }
+    else if (r.k === 'step') { c.append(nodeIcon('lens', 20), t16(r.ok ? 'OK' : r.of > 1 ? `${r.n}/${r.of}` : 'LESSON')); }
     return c;
   }
   private paintHeads() {
@@ -427,10 +425,10 @@ export class SkillTree {
     for (const v of this.cards.values()) { v.el.classList.toggle('path', !!f && chain.has(v.n.id) && v.n.id !== f); v.el.classList.toggle('sel', v.n.id === this.sel); }
   }
   private paintTop() {
-    const K = this.g?.research?.data ?? {}, rate = knowRate(this.g);
+    const rate = knowRate(this.g), P = this.U;
     for (const [k, c] of this.kc) {
-      c.val.set(Math.floor(K[k] ?? 0));
-      const r = rate[k]; c.rate.textContent = r > 0.05 ? `+${r < 10 ? r.toFixed(1) : Math.round(r)} /min` : 'no new finds';
+      c.val.set(Math.floor(this.bank(k)));
+      const r = rate[k]; c.rate.textContent = k === 'ci' ? `TIER ${P?.tier ?? 0}${P && P.tier < CI_TIERS.length ? ` · ${P.toNext} to next` : ''}` : r > 0.05 ? `+${r < 10 ? r.toFixed(1) : Math.round(r)} /min` : 'desk idle';
       c.rate.classList.toggle('none', !(r > 0.05));
     }
     const id = this.target ?? this.firstOpen(), n = NODE[id], rs = this.reqs(id), ok = rs.filter((r) => r.ok).length, st = this.state(id);
@@ -485,13 +483,11 @@ export class SkillTree {
     const prog = div('rt8-prog', t16('REQUIREMENTS'), led(progressOf(rs, st), st === 'owned' ? '#5ce070' : st === 'open' ? '#ffb02a' : '#e8a050'), t16(st === 'owned' ? 'all met' : `${ok} / ${rs.length} met`, 'v'));
     ds.append(prog);
     // the node in numbers
-    const kn = DATA_KINDS.filter((k) => (n.know?.[k] ?? 0) > 0), kt = kn.reduce((a, k) => a + (n.know![k] ?? 0), 0);
-    const it = rs.filter((r) => r.k === 'item') as Extract<Req, { k: 'item' }>[], itn = it.reduce((a, r) => a + r.need, 0);
     const stats = div('rt8-stats');
     stats.append(
-      kv('Knowledge cost', kt ? `${kt} pts · ${kn.map((k) => `${DATA_NAME[k]} ${n.know![k]}`).join(', ')}` : 'none').el,
-      kv('Items paid', itn ? `${itn} (${it.length} kind${it.length === 1 ? '' : 's'})` : 'none').el,
-      kv('Also needs', [n.quest ? 'a quest' : '', n.close ? 'a bond' : '', n.needs.length ? `${n.needs.length} node${n.needs.length > 1 ? 's' : ''}` : ''].filter(Boolean).join(', ') || 'nothing').el,
+      kv('Gate', n.gate.step ? `Lesson: ${STEP_TEXT[n.gate.step]}` : n.gate.rp ? `CI tier ${n.gate.ci} + ${n.gate.rp} RP` : `CI tier ${n.gate.ci}`).el,
+      kv("Teo's note", n.card.words).el,
+      kv('Also needs', n.needs.length ? `${n.needs.length} node${n.needs.length > 1 ? 's' : ''}` : 'nothing').el,
       kv('Opens', `${n.grants.length} feature${n.grants.length === 1 ? '' : 's'}`).el,
     );
     ds.append(stats);
@@ -520,7 +516,7 @@ export class SkillTree {
       const e = div('rt8-un'); const ui = div('ui'); ui.append(grantIcon(gr, n, 36)); e.append(ui, t16(grantWords(gr), 'ut'));
       ds.append(e);
     }
-    if (n.install?.length) ds.append(status(`Installs on the pod when learned: ${n.install.map((x) => x.replace(/_/g, ' ')).join(', ')}.`, 'info').el);
+    ds.append(status(`Teo's note: ${n.card.words}`, 'info').el);
     // LEADS TO
     const kids = children(id);
     if (kids.length) {
@@ -540,10 +536,10 @@ export class SkillTree {
     // the keys, in the file's foot (they never leave the panel)
     this.da.textContent = '';
     const aw = Math.max(160, (this.da.clientWidth || innerW) - 112);
-    const word = st === 'owned' ? 'LEARNED' : st === 'open' ? 'LEARN  [ENTER]' : st === 'poor' ? `MISSING ${rs.filter((r) => !r.ok).length}` : 'LOCKED';
+    const word = st === 'owned' ? 'OPEN' : st === 'open' ? (NODE[id]?.gate.rp ? `BUY ${NODE[id].gate.rp} RP  [ENTER]` : 'OPEN  [ENTER]') : st === 'poor' ? `MISSING ${rs.filter((r) => !r.ok).length}` : 'LOCKED';
     const main = pkey(word, () => this.unlock(id), { w: aw, h: 40, tone: st === 'open' ? 'yellow' : st === 'owned' ? 'olive' : 'steel', lamp: st === 'owned' ? 'green' : st === 'open' ? 'amber' : 'red', sound: 'confirm' });
     if (st === 'owned') main.setOn(true); else if (st !== 'open') main.setDisabled(true);
-    main.addEventListener('pointerenter', () => this.readText(word, st === 'open' ? 'Pays the costs and learns the node.' : st === 'owned' ? 'Already learned.' : 'Not yet: the crossed requirements above are missing.'));
+    main.addEventListener('pointerenter', () => this.readText(word, st === 'open' ? 'Spends the Research Points and opens the node.' : st === 'owned' ? 'Already open.' : 'Not yet: the crossed requirements above are missing.'));
     main.addEventListener('pointerleave', () => this.readIdle());
     const tracked = this.target === id;
     const trk = pkey(tracked ? 'TRACKED' : 'TRACK', () => this.track(id), { w: 104, h: 40, tone: 'cream', lamp: 'teal', sound: 'toggle' });
@@ -553,15 +549,14 @@ export class SkillTree {
     this.da.append(main, trk);
   }
   private statusFor(id: string, st: NodeState, rs: Req[]): Status {
-    if (st === 'owned') return status('Learned. Pick a READY node (amber) to keep going.', 'ok');
-    if (st === 'open') return status('Everything is in place: press LEARN (or Enter). The costs are paid from the stores and the knowledge banks.', 'ok');
+    if (st === 'owned') return status('Open. The PATH goes on: lessons, the Colony Index and the Research Desk open the rest.', 'ok');
+    if (st === 'open') return status('Everything is in place: press BUY (or Enter). The Research Points are spent.', 'ok');
     const miss = rs.filter((r) => !r.ok);
     const words = miss.slice(0, 3).map((r) => {
-      if (r.k === 'need') return `learn ${NODE[r.id]?.name ?? r.id} first`;
-      if (r.k === 'quest') return `finish the quest ${QUEST[r.id]?.title ?? r.id}`;
-      if (r.k === 'close') return `grow closer to ${r.npc === 'guide' ? 'Teo' : r.npc} (level ${r.need})`;
-      if (r.k === 'know') return `${r.need - r.have} more ${DATA_NAME[r.kind]} knowledge (scan ${DATA_FROM[r.kind]})`;
-      return `${r.need - r.have} more ${itemName(r.id)}`;
+      if (r.k === 'need') return `open ${NODE[r.id]?.name ?? r.id} first`;
+      if (r.k === 'step') return `the lesson: ${STEP_TEXT[r.id].toLowerCase()}`;
+      if (r.k === 'ci') return `Colony Index tier ${r.need} (now ${r.have})`;
+      return `${r.need - r.have} more Research Points (the Research Desk)`;
     });
     void id;
     return status('To learn it: ' + words.join('; ') + (miss.length > 3 ? `; and ${miss.length - 3} more.` : '.'), st === 'poor' ? 'warn' : 'bad');
@@ -646,11 +641,10 @@ export class SkillTree {
     this.read(hudIco('dish', 28), `${this.L.lv.name} VIEW`, null, '', ['Hover a node, a lane or a knowledge bank for a summary', 'click a node to open its file', 'drag to pan', 'wheel or + / - to zoom', 'F frames what you can learn next']);
   }
   private missWord(r: Req): string {
-    if (r.k === 'need') return `learn ${NODE[r.id]?.name ?? r.id}`;
-    if (r.k === 'quest') return `quest ${QUEST[r.id]?.title ?? r.id} (${r.n}/${r.of})`;
-    if (r.k === 'close') return `closeness with ${r.npc === 'guide' ? 'Teo' : r.npc.charAt(0).toUpperCase() + r.npc.slice(1)} ${r.have}/${r.need}`;
-    if (r.k === 'know') return `${r.need - r.have} more ${DATA_NAME[r.kind]} pts`;
-    return `${r.need - r.have} more ${itemName(r.id)}`;
+    if (r.k === 'need') return `open ${NODE[r.id]?.name ?? r.id}`;
+    if (r.k === 'step') return `lesson ${STEP_TEXT[r.id].toLowerCase()}${r.of > 1 ? ` (${r.n}/${r.of})` : ''}`;
+    if (r.k === 'ci') return `CI tier ${r.have}/${r.need}`;
+    return `${r.need - r.have} more RP`;
   }
   private readNode(id: string, prefix = '') {
     const n = NODE[id]; if (!n) return;
@@ -665,10 +659,10 @@ export class SkillTree {
     const ns = NODES.filter((n) => n.lane === id), lane = LANE[id], by = (q: NodeState) => ns.filter((n) => this.state(n.id) === q).length;
     this.read(nodeIcon(lane.icon, 28), `${lane.name} LANE`, [`${by('owned')}/${ns.length} LEARNED`, '#6ee07e'], `${by('open')} ready · ${by('poor')} missing items · ${by('locked')} locked`, [LANE_DESC[id] ?? ''], [['CLICK', 'its next node']]);
   }
-  private readKnow(k: DataKind) {
-    const R = this.g?.research, have = Math.floor(R?.data?.[k] ?? 0), tot = Math.floor(R?.total?.[k] ?? have), r = knowRate(this.g)[k];
-    const need = NODES.filter((n) => this.state(n.id) !== 'owned' && (n.know?.[k] ?? 0) > 0).map((n) => n.know![k]!).sort((a, b) => a - b)[0];
-    this.read(icn(stepIcon(DATA_ICON[k]), 28), `${DATA_NAME[k]} KNOWLEDGE`, [`${have} PTS`, '#ffe39a'], r > 0 ? `+${(r * 5).toFixed(1)} pts in 5 min` : 'nothing new in 5 min', [`gathered by scanning ${DATA_FROM[k]}`, `${tot} pts gathered in all`, need ? `the cheapest node wants ${need}` : 'no node wants more', 'learning a node spends it']);
+  private readKnow(k: Bank) {
+    const P = this.U, r = knowRate(this.g)[k];
+    if (k === 'ci') this.read(nodeIcon('nodes', 28), 'COLONY INDEX', [`${Math.floor(P?.ci ?? 0)} CI`, '#ffe39a'], `tier ${P?.tier ?? 0} of ${CI_TIERS.length}`, ['+5 the first room of each type', '+3 for each working beast', '+5 for each new lineage', '+1 per 100 machine-made items', `tiers at ${CI_TIERS.join(' / ')}`], null);
+    else this.read(nodeIcon('flask', 28), 'RESEARCH POINTS', [`${Math.floor(P?.rp ?? 0)} RP`, '#ffe39a'], r > 0 ? `+${(r * 5).toFixed(1)} RP in 5 min` : 'nothing read in 5 min', ['the Research Desk reads the stores', 'tissue sample: 20 RP a new species, else 2', 'survey notes: 5 RP'], null);
   }
   private nearest(p: { x: number; y: number }) {
     let best: string | null = null, bd = 1e9;

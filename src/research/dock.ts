@@ -1,17 +1,20 @@
-// The main dock and the unlock graph (v7): the RESEARCH slot opens the skill tree; every slot stays locked until its
-// node is learned (dock:<id>), and a newly learned slot plays its reveal (src/research/ui/reveal.ts) and lands in the
-// dock. The dock is the UI CORE agent's (`game.dock` / `window.__dock`: register, lock, badge, setOn).
+// The main dock and the PATH (V9 1): BUILD, BEASTS, LAB and PATH stand in the dock from the start, greyed and locked
+// until the PATH opens them (dock:<id>); TROOPS is HIDDEN until the Guard job is on the PATH. The PATH slot opens the
+// PATH board; a newly opened slot plays its reveal (src/research/ui/reveal.ts) and lands in the dock. The dock is the
+// UI CORE agent's (`game.dock` / `window.__dock`: register, lock, badge, setOn).
 import type { Game } from '../game/game';
-import type { Unlocks } from './progress';
+import type { Path } from './path';
 import { anyG } from './util';
-import { DOCK_IDS } from './unlocks';
+import { DOCK_IDS } from './path';
 import { revealDock } from './ui/reveal';
 import { SkillTree, openTree } from './ui/tree';
 import { pop } from '../ui/kit/juice';
 
 interface Ctx { close?(after?: () => void): Promise<void> }
 interface Dock { register(id: string, open: (ctx: Ctx) => unknown): void; lock?(id: string, on: boolean): void; badge?(id: string, n: number | string | null): void; setOn?(id: string, on: boolean): void; icon?(id: string): HTMLElement | null }
-export function hookDock(g: Game, unlocks: Unlocks) {
+/** slots that do not stand in the dock at all until they open */
+const HIDDEN = new Set(['troops']);
+export function hookDock(g: Game, unlocks: Path) {
   const G = anyG(g);
   let hooked: Dock | null = null;
   const locked = new Map<string, boolean>();
@@ -23,16 +26,16 @@ export function hookDock(g: Game, unlocks: Unlocks) {
     const d = dock(); if (!d) return;
     if (d !== hooked) {
       hooked = d; locked.clear();
-      d.register('research', (ctx: Ctx) => { if (!SkillTree.current) openTree(G, G.engine, ctx.close ? (after) => ctx.close!(after) : undefined); });
+      d.register('path', (ctx: Ctx) => { if (!SkillTree.current) openTree(G, G.engine, ctx.close ? (after) => ctx.close!(after) : undefined); });
     }
-    // a slot not learned yet stands in the dock greyed and locked (its tooltip names the node that opens it; hiding
-    // them left a fresh game with no dock at all); one whose reveal is flying in keeps its place, unseen
+    // a slot not open yet stands in the dock greyed and locked (its tooltip names the PATH row that opens it); TROOPS
+    // stays out of the dock until the Guard job; one whose reveal is flying in keeps its place, unseen
     for (const id of DOCK_IDS) {
       const has = unlocks.has('dock:' + id), wait = waiting.has(id), on = !has || wait;
       const st = !has ? 'locked' : wait ? 'wait' : 'here';
       if (locked.get(id) !== on) { locked.set(id, on); try { d.lock?.(id, on); } catch (e) { console.error('dock lock', id, e); } }
       const el = d.icon?.(id) ?? (document.querySelector(`[data-dock="${id}"]`) as HTMLElement | null);
-      if (el && el.dataset.u7 !== st) { const was = el.dataset.u7; el.dataset.u7 = st; el.style.display = ''; el.style.visibility = st === 'wait' ? 'hidden' : ''; if (st === 'here' && shown.has(id) && was !== 'here') pop(el, 1.4); shown.add(id); }
+      if (el && el.dataset.u7 !== st) { const was = el.dataset.u7; el.dataset.u7 = st; const bay = (el.closest('[data-bay]') as HTMLElement | null) ?? el; bay.style.display = st === 'locked' && HIDDEN.has(id) ? 'none' : ''; el.style.visibility = st === 'wait' ? 'hidden' : ''; if (st === 'here' && shown.has(id) && was !== 'here') pop(el, 1.4); shown.add(id); }
     }
   };
   const reveal = (slot: string) => {

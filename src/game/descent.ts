@@ -18,9 +18,8 @@ import { clamp, lerp } from '../core/rand';
 export type Grade = 'BULLSEYE' | 'ON TARGET' | 'CLOSE' | 'WIDE' | 'AUTOPILOT';
 /** what a landing earns (applied to the run by the deployment): within 6 m a core cell and ore, close in some ore */
 export function bonusFor(g: Grade): { cells: number; res: Partial<Record<'ore' | 'carbon' | 'water' | 'soil', number>>; text: string } {
-  if (g === 'BULLSEYE') return { cells: 1, res: { ore: 15, carbon: 10 }, text: '+1 CORE CELL · +15 ORE · +10 CARBON' };
-  if (g === 'ON TARGET') return { cells: 0, res: { ore: 12, soil: 8 }, text: '+12 ORE · +8 SOIL' };
-  if (g === 'CLOSE' || g === 'AUTOPILOT') return { cells: 0, res: { ore: 6 }, text: '+6 ORE' };
+  // V9 2.6: a good drop grants nothing (no stock spawns); the grade is only reported
+  void g;
   return { cells: 0, res: {}, text: 'NO DROP BONUS' };
 }
 export interface DescentResult { x: number; z: number; dist: number; grade: Grade; auto: boolean; water: boolean }

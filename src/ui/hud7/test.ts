@@ -18,7 +18,7 @@ export async function testHud7(_engine: Engine, _input: Input, P: URLSearchParam
   const hud = installHud7(g, { only: view === 'hud' ? undefined : view });
   (window as unknown as { __hud7: unknown }).__hud7 = hud;
   if (P.get('hover')) setTimeout(() => { const el = hud.dock?.icon(P.get('hover') as never); el?.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' })); }, 300);
-  if (P.get('tr')) { const { holdTransition } = await import('../kit/transitions'); const el = hud.dock?.icon('research'); const r = el?.getBoundingClientRect(); setTimeout(() => holdTransition(P.get('tr') as never, Number(P.get('k') ?? 0.6), r ? { x: r.left + r.width / 2, y: r.top + 50 } : {}), 600); }
+  if (P.get('tr')) { const { holdTransition } = await import('../kit/transitions'); const el = hud.dock?.icon('path'); const r = el?.getBoundingClientRect(); setTimeout(() => holdTransition(P.get('tr') as never, Number(P.get('k') ?? 0.6), r ? { x: r.left + r.width / 2, y: r.top + 50 } : {}), 600); }
   if (view === 'arsenal') setTimeout(() => hud.tool?.openArsenal(), 400);
   if (view === 'bench') setTimeout(() => hud.tool?.openBench(), 400);
   if (view === 'map' || P.has('map')) setTimeout(() => hud.map?.open(true), 400);

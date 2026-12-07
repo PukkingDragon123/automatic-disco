@@ -5,6 +5,9 @@
 //   &shape=L|T         a merged room (two plank rects) at &pct (default 100)
 //   &live[&speed=4]    a shed going up: a unit delivered every 0.4 s, the pod's drones laying at 1.5 s per unit
 //   &game[&pct=60]     the real game (the rooms system installed by game.ts): a plank shed staked beside the pod
+//   &tool[&unlockall]  the real game's BUILD mode driven through its pointer: the ROOM tool's drag, the material keys,
+//                      the drones' deliveries, an indoor machine's red ghost, the checklist tooltip, the cutaway, the
+//                      run sites (qa.tool.ts; window.__rq for {eval} steps)
 //   &yaw &pitch &dist  the camera (degrees, metres); &tests=0 skips the checks
 // window.__rooms: { set, view, tests, quote, ... } for {eval} steps.
 import * as THREE from 'three';
@@ -24,6 +27,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   void input;
   const tests = P.get('tests') === '0' ? null : runTests();
   if (P.has('game')) return inGame(engine, input, P, tests);
+  if (P.has('tool')) return (await import('./qa.tool')).inTool(engine, input, P);
   const set = new RoomSet();
   const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8fa3b0);
   scene.fog = new THREE.Fog(0x8fa3b0, 40, 90);

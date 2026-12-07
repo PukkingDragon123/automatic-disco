@@ -74,7 +74,6 @@ export const CHAINS: Chain[] = [
   C('smelt_crushed', 'smelter', 'Iron Ingot (crushed ore)', [['crushed', 2], ['charcoal', 1]], [['iron_ingot', 2]], 3),
   C('smelt_crushed_cu', 'smelter', 'Copper Ingot (crushed ore)', [['crushed_cu', 2]], [['copper_ingot', 2]], 3),
   C('smelt_charcoal', 'smelter', 'Iron Ingot (charcoal)', [['ore', 2], ['charcoal', 1]], [['iron_ingot', 2]], 4),
-  C('smelt_sand_glass', 'smelter', 'Glass (sand)', [['sand', 3]], [['glass', 2]], 3),
   C('crush_rocks2', 'crusher', 'Gravel (soft stone)', [['rocks2', 1]], [['gravel', 3]], 2),
   C('kiln_ash', 'kiln', 'Potash', [['bark', 4]], [['ash', 2]], 8),
   // crops: soil (or rich topsoil), seed and water; a share of the seed comes back

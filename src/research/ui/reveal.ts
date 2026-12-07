@@ -10,7 +10,9 @@ import { uiSfx } from '../../ui/kit/sound';
 import { bitText, bitMeasure } from '../../ui/kit/bitfont';
 import { P } from '../../ui/kit/px';
 
-const NAME: Record<string, string> = { build: 'BUILD', research: 'RESEARCH', troops: 'TROOPS', lab: 'LAB', ship: 'SHIP' };
+const NAME: Record<string, string> = { build: 'BUILD', beasts: 'BEASTS', lab: 'LAB', path: 'PATH', troops: 'TROOPS' };
+/** V9 slots on the kit's dock models (PATH: the brass microscope's desk; BEASTS: the gene tank until a beast model lands) */
+const MODEL_OF: Record<string, keyof typeof DOCK_MODELS> = { build: 'build', beasts: 'lab', lab: 'lab', path: 'research', troops: 'troops' };
 const CSS = `.rv7 { position: fixed; inset: 0; z-index: 900; pointer-events: auto; cursor: pointer; }
 .rv7 canvas { position: absolute; image-rendering: pixelated; }
 .rv7 .rv7-dim { position: absolute; inset: 0; background: radial-gradient(closest-side, rgba(10,10,14,.35), rgba(6,7,10,.82)); opacity: 0; }`;
@@ -20,7 +22,7 @@ export function dockSlotAt(id: string): [number, number] {
   const el = document.querySelector(`[data-dock="${id}"]`) as HTMLElement | null;
   const r = d?.slotRect?.(id) ?? (el?.querySelector('.k7-model') as HTMLElement | null ?? el)?.getBoundingClientRect();
   if (r && r.width > 0) return [r.left + r.width / 2, r.top + r.height / 2];
-  const i = ['build', 'research', 'troops', 'lab', 'ship'].indexOf(id);
+  const i = ['build', 'beasts', 'lab', 'path', 'troops'].indexOf(id);
   return [innerWidth / 2 + (i - 2) * 150, innerHeight - 70];
 }
 let queue: Promise<void> = Promise.resolve();
@@ -35,8 +37,8 @@ async function play(id: string, onLanded?: () => void) {
   const dim = document.createElement('div'); dim.className = 'rv7-dim'; root.append(dim);
   const rays = document.createElement('canvas'); const RW = 240, RH = 240; rays.width = RW; rays.height = RH; rays.style.width = RW * 3 + 'px'; rays.style.height = RH * 3 + 'px';
   root.append(rays);
-  const build = DOCK_MODELS[id as keyof typeof DOCK_MODELS] ?? DOCK_MODELS.research;
-  const view = new ModelView(() => build(), { w: 96, h: 96, scale: 3, spin: 2.2, hotSpin: 2.2, zoom: 1.0, pitch: 0.42, shadow: [3, 3, 0.45], anim: DOCK_ANIM[id as keyof typeof DOCK_ANIM], liveFps: 30 });
+  const build = DOCK_MODELS[MODEL_OF[id] ?? 'research'];
+  const view = new ModelView(() => build(), { w: 96, h: 96, scale: 3, spin: 2.2, hotSpin: 2.2, zoom: 1.0, pitch: 0.42, shadow: [3, 3, 0.45], anim: DOCK_ANIM[MODEL_OF[id] ?? 'research'], liveFps: 30 });
   root.append(view.cv);
   const name = document.createElement('canvas'); root.append(name);
   const word = NAME[id] ?? id.toUpperCase(), nw = bitMeasure(word) + 8; name.width = nw; name.height = 22; name.style.width = nw * 3 + 'px'; name.style.height = 66 + 'px';

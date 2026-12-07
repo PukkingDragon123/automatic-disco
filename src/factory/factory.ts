@@ -10,9 +10,10 @@ import type { Game } from '../game/game';
 import type { Faction } from '../game/species';
 import type { Creature } from '../game/creature';
 import { FDEFS, DIRS, rotXZ, footW, footD, isBelt, type FKind, type FDef, type Cost } from './defs';
-import { ITEMS, ITEM_IDS, isRes, type ItemId } from './items';
+import { ITEMS, ITEM_IDS, type ItemId } from './items';
 import type { Deposit } from '../world/region';
 import { recipesAt, RECIPE, type Recipe } from './recipes';
+import { registerGrowRecipes } from './v9';
 const RECIPE_BY_ID = (id: string): Recipe | undefined => RECIPE[id];
 import { FactoryRender } from './render';
 import { Workers } from './workers';
@@ -27,6 +28,11 @@ import { Build } from './build';
 import { FactoryUI } from './ui';
 
 const ECO = new Set<string>(['sluice', 'sprinkler', 'spreader', 'sprayer', 'planter', 'trough', 'pen', 'breeder']);
+/** how far a plant's crown spreads from its stem (m): trees, big shrubs; ground cover only counts on the footprint */
+const CANOPY_MAX = 2.4;
+const canopyOf = (sp: { tree: boolean; hmax: number; arch: string } | undefined) => (!sp ? 0 : sp.tree ? CANOPY_MAX : sp.hmax > 0.9 || sp.arch === 'shrub' ? 1.1 : 0);
+/** V9: each of the colony's robots draws this from the core's grid while it exists (MW) */
+export const ROBOT_UPKEEP_MW = 3;
 
 import { TICK, SPACING, STATUS_COL, STATUS_NAME, FLUIDS, type Status } from './status';
 export { TICK, SPACING, STATUS_COL, STATUS_NAME, FLUIDS, type Status };
@@ -94,6 +100,8 @@ export class FBuilding {
   hurtT = -99; lastBy: unknown = null;
   /** the robot foundry's stall reason */
   note = '';
+  /** a burner's fire: seconds of fuel left burning */
+  fuel = 0;
   /** the pole that powers it (null: the core itself; undefined: unpowered) */
   plug: FBuilding | null | undefined = undefined;
   constructor(readonly f: Factory, readonly kind: FKind, readonly cx: number, readonly cz: number, readonly r: number, y: number) {
@@ -132,7 +140,7 @@ export class Factory {
   readonly N: number;
   /** every structure (enemies target these) */
   buildings: FBuilding[] = [];
-  /** the central stores (refined items; raw ones live in the golem's hold, run.res) */
+  /** the central stores (only when no game.storage is installed: a bare test rig; the game routes through storage) */
   inventory: Record<ItemId, number> = Object.fromEntries(ITEM_IDS.map((k) => [k, 0])) as Record<ItemId, number>;
   readonly grid: Int32Array; readonly fgrid: Int32Array;
   readonly byId = new Map<number, FBuilding>();
@@ -158,6 +166,8 @@ export class Factory {
     const R = g.region, N = (this.N = R.N);
     this.grid = new Int32Array(N * N); this.fgrid = new Int32Array(N * N);
     this.seamAt = new Int16Array(N * N).fill(-1);
+    // the grow shed sows this planet's own species (V9: never generic crops)
+    registerGrowRecipes(g.world.flora.species);
     this.makeSeams();
     this.render = new FactoryRender(this);
     this.workers = new Workers(this);
@@ -238,7 +248,8 @@ export class Factory {
   private errs = 0;
   has(skill: string) { return !SKILL[skill] || this.g.run.skills.has(skill); }
   get hive() { return this.g.veyr; }
-  get res() { return this.g.run.res; }
+  /** seconds played on this run (V9: the robot foundry's bots and the Mind Crown wait for 2 h) */
+  get playTime() { return this.g.run.flags['t.play'] ?? 0; }
 
   // ================================================================== resource seams
   private makeSeams() {
@@ -292,15 +303,14 @@ export class Factory {
   }
 
   // ================================================================== stores
-  /** how many of an item the base has: central stores, storage buildings, and (raw materials) the golem's hold */
+  /** how many of an item the base has: the stores and the pod's hold (game.storage), else the rig's own stores */
   count(id: ItemId): number {
     const st = this.inv; if (st) return st.count(id);
     let n = this.inventory[id] ?? 0;
     for (const b of this.buildings) if (b.def.store && b.kind !== 'barracks') n += b.store.get(id) ?? 0;
-    if (isRes(id)) n += this.res[id] ?? 0;
     return Math.floor(n + 1e-6);
   }
-  /** take n of an item (all or nothing): central stores first, then storage, then the hold */
+  /** take n of an item (all or nothing): central stores first, then storage */
   take(id: ItemId, n: number): boolean {
     if (n <= 0) return true;
     const st = this.inv; if (st) { const ok = st.take(id, n); if (ok) this.onChange?.(); return ok; }
@@ -308,19 +318,14 @@ export class Factory {
     let left = n;
     const a = Math.min(left, this.inventory[id] ?? 0); this.inventory[id] -= a; left -= a;
     for (const b of this.buildings) { if (left <= 0) break; if (!b.def.store || b.kind === 'barracks') continue; const have = b.store.get(id) ?? 0, t = Math.min(left, have); if (t > 0) { b.store.set(id, have - t); left -= t; } }
-    if (left > 0 && isRes(id)) this.res[id] = Math.max(0, this.res[id] - left);
     this.onChange?.();
     return true;
   }
-  /** put items into the central stores (raw materials go to the hold while it has room). Returns what fit */
+  /** put items into the stores (a transfer: the items already exist). Returns what fit */
   put(id: ItemId, n: number, x?: number, z?: number): number {
     if (n <= 0) return 0;
     const st = this.inv; if (st) { const got = st.put(id, n, x, z); if (got) this.onChange?.(); return got; }
     let left = n;
-    if (isRes(id)) {
-      const room = Math.max(0, this.hive.cap(id) - this.res[id]), t = Math.min(room, left);
-      if (t > 0) { this.res[id] += t; this.hive.rate[id] += t; left -= t; this.g.emit('gather', { res: id, amt: t, x: x ?? 0, y: 0, z: z ?? 0 }); }
-    }
     const room = Math.max(0, this.invCap(id) - this.inventory[id]), t = Math.min(room, left);
     this.inventory[id] += t; left -= t;
     return n - left;
@@ -431,12 +436,15 @@ export class Factory {
       R.dirty.add(k);
     }
     const mx = cx + w / 2, mz = cz + d / 2, rad = Math.hypot(w, d) / 2 + 0.6;
-    fl.near(mx, mz, rad, (i) => {
+    // the plants on the footprint, and any whose crown would hang over the machine (a tree's canopy reaches ~2.4 m
+    // from its trunk, a big shrub's ~1.1 m): a crate or a machine never stands under foliage
+    fl.near(mx, mz, rad + CANOPY_MAX, (i) => {
       const x = fl.x[i], z = fl.z[i];
-      if (x >= cx - 0.2 && x <= cx + w + 0.2 && z >= cz - 0.2 && z <= cz + d + 0.2) { this.hive.ownerOf(i)?.ungraft(i); fl.remove(i); }
+      const ex = Math.max(cx - 0.2 - x, 0, x - (cx + w + 0.2)), ez = Math.max(cz - 0.2 - z, 0, z - (cz + d + 0.2));
+      if (Math.hypot(ex, ez) <= canopyOf(fl.species[fl.sp[i]])) { this.hive.ownerOf(i)?.ungraft(i); fl.remove(i); }
     });
     this.g.world.terrain.flushDirty();
-    fl.reseat(mx, mz, rad + 1);
+    fl.reseat(mx, mz, rad + CANOPY_MAX + 1);
   }
   /** pull up the plants standing on a footprint */
   private clearFlora(cx: number, cz: number, w: number, d: number) {
@@ -501,7 +509,10 @@ export class Factory {
     b.inBuf.clear(); b.prog = 0; b.running = false;
     b.recipe = r; b.auto = false;
   }
-  recipeOk(r: Recipe) { return !r.skill || this.has(r.skill); }
+  recipeOk(r: Recipe) { return (!r.skill || this.has(r.skill)) && (!r.late || this.playTime >= r.late) && this.grownHere(r); }
+  /** a grow-shed recipe (factory/v9.ts registerGrowRecipes) runs only for a species whose seed was harvested here
+   *  (storage.learnSeed puts it on run.plants): the shed grows this planet's plants, from local seed */
+  private grownHere(r: Recipe) { return r.at !== 'shed' || !r.id.startsWith('grow:') || (this.g.run.plants ?? []).some((p) => 'grow:' + p.name === r.id); }
 
   // ================================================================== moving items
   /** can building t take this item, arriving in world direction d (moving from the cell behind into t) */
@@ -525,7 +536,8 @@ export class Factory {
   wants(t: FBuilding, id: ItemId): number {
     if (t.dead || id === 'steam' && t.kind !== 'steamgen') return 0;
     const def = t.def;
-    if (t.kind === 'depot') return Math.max(0, this.invCap(id) - this.inventory[id]) + (isRes(id) ? Math.max(0, this.hive.cap(id) - this.res[id]) : 0) > 0 ? 99 : 0;
+    if (t.kind === 'depot') { const st = this.inv; return (st ? st.hold.room(id) + (st.find(id) ? 1 : 0) : Math.max(0, this.invCap(id) - (this.inventory[id] ?? 0))) > 0 ? 99 : 0; }
+    if (def.burner && def.extract) return (ITEMS[id]?.fuel ?? 0) > 0 ? Math.max(0, (def.buf ?? 10) - total(t.inBuf)) : 0;
     if (t.kind === 'barracks') return (ITEMS[id].food ?? 0) > 0 ? Math.max(0, (def.store ?? 60) - total(t.store)) : 0;
     if (ECO.has(t.kind)) return ecoWants(t, id) ? Math.max(0, (def.buf ?? 20) - (t.inBuf.get(id) ?? 0)) : 0;
     if (def.store) { const gs = t.store as { room?(id: ItemId): number }; return gs.room ? gs.room(id) : Math.max(0, def.store - total(t.store)); }
@@ -641,6 +653,9 @@ export class Factory {
     this.powerDirty = false;
     this.render.cablesDirty = true;
   }
+  /** MW the colony's robots draw (powerTick) */
+  robotDraw = 0;
+  private ownRobots() { const rs = (this.g as unknown as { robots?: { dead: boolean; faction: Faction }[] }).robots; let n = 0; if (rs) for (const u of rs) if (!u.dead && u.faction === 'veyr') n++; return n; }
   /** the core's own output (MW) */
   get coreMW() { return this.hive.core && !this.hive.lost ? 20 + (this.has('reactor') ? 10 : 0) : 0; }
   gridOf(b: FBuilding): Grid | null { return b.grid ? this.grids[b.grid - 1] ?? null : null; }
@@ -649,6 +664,9 @@ export class Factory {
     for (const g of this.grids) { g.supply = 0; g.demand = 0; g.cap = 0; g.gens = 0; g.users = 0; }
     const coreGrid = this.buildings.find((b) => b.grid && (b.kind === 'pole' ? this.links.some((l) => l[0] === null && l[1] === b) : this.coreLinks.includes(b)))?.grid ?? 0;
     if (core && coreGrid) { const g = this.grids[coreGrid - 1]; g.supply += this.coreMW; g.cap += this.coreMW; }
+    // V9: the robots' upkeep comes off the core's grid (their charging cradles are the core's)
+    this.robotDraw = this.ownRobots() * ROBOT_UPKEEP_MW;
+    if (coreGrid && this.robotDraw > 0) { const g = this.grids[coreGrid - 1]; g.demand += this.robotDraw; g.users++; }
     for (const b of this.buildings) {
       const g = this.gridOf(b); if (!g) continue;
       const p = b.def.power;
@@ -666,6 +684,7 @@ export class Factory {
     if (dt <= 0) { this.render.update(0); return; }
     if (!this.robotsTried && this.time > 2) this.findRobots();
     this.acc += Math.min(dt, 0.25);
+    const fl = this.g.run.flags; fl['t.play'] = (fl['t.play'] ?? 0) + Math.min(dt, 0.25);
     while (this.acc >= TICK) { this.acc -= TICK; this.step(TICK); }
     // visuals run every frame
     for (const b of this.buildings) {
@@ -768,6 +787,18 @@ export class Factory {
     else id = b.def.extract === 'water' ? 'water' : 'soil';
     const have = b.outBuf.get(id) ?? 0;
     if (have >= (b.def.buf ?? 20)) { b.status = 'blocked'; return; }
+    // a burner lights its next fuel item when the fire is out (wood, charcoal, coal...: ITEMS[id].fuel seconds x 2)
+    if (b.def.burner) {
+      if (b.fuel <= 0) {
+        let fid: ItemId | null = null;
+        for (const [k, n] of b.inBuf) if (n >= 1 && (ITEMS[k]?.fuel ?? 0) > 0) { fid = k; break; }
+        if (!fid) { b.status = 'starved'; b.running = false; b.note = 'NO FUEL'; return; }
+        b.inBuf.set(fid, (b.inBuf.get(fid) ?? 0) - 1); if ((b.inBuf.get(fid) ?? 0) <= 1e-6) b.inBuf.delete(fid);
+        this.stat(this.useB, fid, 1);
+        b.fuel += (ITEMS[fid].fuel ?? 0) * 2; b.note = '';
+      }
+      b.fuel -= dt;
+    }
     b.status = 'working'; b.running = true;
     b.prog += dt * (b.def.rate ?? 0.5) * this.speedOf(b);
     while (b.prog >= 1) {

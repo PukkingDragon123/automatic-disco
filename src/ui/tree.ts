@@ -256,8 +256,7 @@ export class TreeScreen implements Screen {
       const p = this.linPos.get(l.key)!;
       const n = el('div', `tr-node own-${l.depth ? 'veyr' : 'wild'}${l.alive ? '' : ' dead'}`, this.view);
       n.style.left = `${p.x * NX}px`; n.style.top = `${p.y * NY}px`;
-      const cv = portrait(R.designOf(l.rep), `tree:${l.key}:${l.rep.id}`, 72);
-      const img = el('img', 'tr-img', n) as HTMLImageElement; img.src = cv.toDataURL(); img.draggable = false;
+      const cv = portrait(R.designOf(l.rep), `tree:${l.key}:${l.rep.id}`, 72); cv.className = 'tr-img'; n.append(cv);
       el('div', 'tr-name', n, l.name);
       el('div', 'tiny tr-pop', n, l.alive ? `◉ ${l.alive} · GEN ${l.gen}` : '✝ NONE LEFT');
       n.addEventListener('pointerup', (e) => { if (this.drag && this.drag.moved) return; e.stopPropagation(); this.selectLin(l, R); sfx('click'); });
@@ -268,7 +267,7 @@ export class TreeScreen implements Screen {
   private selectLin(l: Lin, R: Ranch) {
     for (const [k, n] of this.linNodes) n.classList.toggle('sel', k === l.key);
     const I = this.info; I.innerHTML = ''; I.style.display = 'flex';
-    const img = el('img', 'tr-big', I) as HTMLImageElement; img.src = portrait(R.designOf(l.rep), `tree:${l.key}:${l.rep.id}:big`, 160).toDataURL();
+    const big = portrait(R.designOf(l.rep), `tree:${l.key}:${l.rep.id}`, 192); big.className = 'tr-big'; I.append(big);
     el('div', 'hdr tr-iname', I, l.name);
     el('div', 'tiny', I, `${l.depth ? `BRED · GENERATION ${l.gen}` : 'CAUGHT WILD'} · FIRST SEEN ${mmss(l.first)}`);
     const byKey = new Map(this.lins.map((x) => [x.key, x] as const));

@@ -1,6 +1,6 @@
-// game.social: CLOSENESS with the people on the ground (v7). Teo Barrera (the stranded explorer, id 'guide') and the
-// two teammates (crew ids 'kristiansen', 'mamani'). Closeness rises with gifts, help and quests (and a little with
-// time spent near a cosy pod); its LEVEL (0..5) opens functions on the skill tree (src/research/unlocks.ts `close`).
+// game.social: CLOSENESS with the one person on the ground (V9: Teo Barrera, id 'guide'; there are no teammates).
+// Closeness rises with gifts, help and the lessons; its LEVEL (0..5) colours what Teo says and the bond meter over his
+// head. It gates nothing: the PATH (src/research/path.ts) is the only progression.
 //   closeness(id) 0..100    level(id) 0..5    add(id, n, why?)    on('level' | 'change', fn({ id, level, v, n, why }))
 //   who(id) -> the person's display card { name, short, col }    likes(id, item) -> gift value 0..3
 import { ITEMS } from '../factory/items';
@@ -9,15 +9,13 @@ export const LEVELS = [0, 10, 25, 45, 70, 100];
 export interface Person { id: string; name: string; short: string; col: string; likes: string[]; loves: string[] }
 export const PEOPLE: Record<string, Person> = {
   guide: { id: 'guide', name: 'Teo Barrera', short: 'TEO', col: '#f0b860', likes: ['water', 'glass', 'copper_wire', 'circuit', 'screw', 'tuber', 'mushroom'], loves: ['fruit', 'berries', 'meat', 'tea'] },
-  kristiansen: { id: 'kristiansen', name: 'Ivalu Kristiansen', short: 'IVALU', col: '#9ab8d8', likes: ['iron_plate', 'iron_rod', 'gear', 'ammo', 'water'], loves: ['meat', 'steel_ingot'] },
-  mamani: { id: 'mamani', name: 'Tupaq Mamani', short: 'TUPAQ', col: '#8ad890', likes: ['fruit', 'berries', 'leaves', 'fibre', 'tuber'], loves: ['plant_cutting', 'seed_flower', 'mushroom', 'spore_fern'] },
 };
 type Ev = 'level' | 'change';
 
 export class Social {
   private v = new Map<string, number>();
   private fns: Record<string, ((d: any) => void)[]> = {};
-  /** gone for good (a teammate who died): their bond stays where it was */
+  /** gone for good (Teo, after the storm): the bond stays where it was */
   readonly gone = new Set<string>();
   /** recent gains, newest last (the bond meter animates them) */
   readonly recent: { id: string; n: number; t: number; why: string }[] = [];

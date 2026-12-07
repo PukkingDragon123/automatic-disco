@@ -1,6 +1,9 @@
-// BUILD-TO-UNLOCK. Research gives a BLUEPRINT; the UPGRADER builds it from real items and installs it into the pod,
-// an arm socket, a tool slot or the drone bay. Nothing is installed by a menu click alone: the parts come out of
-// the colony's stores, the gantry needs power and time, and only then does the pod agent's hook see 'upgrade'.
+// POD UPGRADES (V9 1): a blueprint is built at the FIELD BENCH (the pod fabricator's bench, opened on the PATH) as a
+// 20 second bench job. Nothing is installed by a click alone: the job waits until every part has been DELIVERED to the
+// colony's stores, takes them, works for 20 s of game time and only then installs into the pod, an arm socket, a
+// tool slot or the drone bay (the pod agent's hook sees 'upgrade').
+//   upgrades.order(id) -> '' | why     queue a job        upgrades.queue / upgrades.job (the head)
+//   upgrades.tick(dt)                  research/index.ts runs it     upgrades.why(id) / missing(id)
 import type { Game } from '../game/game';
 import { resolve, pay, canPay, have, anyG } from './util';
 
@@ -36,12 +39,16 @@ export const BLUEPRINT: Record<string, Blueprint> = Object.fromEntries(RAW.map((
 /** a blueprint's cost in real item ids */
 export const costOf = (id: string) => resolve(BLUEPRINT[id]?.items ?? {});
 
-export interface Job { id: string; t: number; time: number; at: number }
+/** the bench time of every job (V9: 20 s) */
+export const BENCH_TIME = 20;
+export interface Job { id: string; t: number; time: number; at: number; paid?: boolean }
 export interface UpgraderState { job: Job | null; last: string | null; lastT: number }
-type Ev = 'install' | 'job';
+type Ev = 'install' | 'job' | 'wait';
 
 export class Upgrades {
   private inst = new Map<string, number>();
+  /** the bench's queue: the head works once its parts are delivered */
+  queue: Job[] = [];
   /** gravity poles placed: their fields */
   poles: { x: number; z: number; r: number; b?: unknown }[] = [];
   private fns: Record<string, ((d: any) => void)[]> = {};
@@ -52,46 +59,58 @@ export class Upgrades {
   /** installs of an id, or the sum over ids starting with a prefix ('drone_') */
   count(idOrPrefix: string) { if (this.inst.has(idOrPrefix)) return this.inst.get(idOrPrefix)!; let n = 0; for (const [k, v] of this.inst) if (k.startsWith(idOrPrefix)) n += v; return n; }
   list() { return [...this.inst.entries()].map(([id, n]) => ({ id, n, def: BLUEPRINT[id] })); }
+  /** the job at the bench now */
+  get job(): Job | null { return this.queue[0] ?? null; }
   /** inside any gravity pole's field (my registered poles and the colony's own gravitation poles) */
   reachAt(x: number, z: number) {
     if (this.poles.some((p) => (p.x - x) ** 2 + (p.z - z) ** 2 <= p.r * p.r)) return true;
     const ss = anyG(this.g!)?.colony?.structures ?? [];
     return ss.some((s: any) => s.kind === 'gravpole' && s.done !== false && (s.x - x) ** 2 + (s.z - z) ** 2 <= (s.r ?? s.radius ?? 14) ** 2);
   }
-  /** a working Upgrader exists (built, powered): arms, drones, limbs and slot upgrades need one */
-  upgraderReady() { const bs = (anyG(this.g!)?.factory?.buildings ?? []) as any[]; return bs.some((b) => b.kind === 'upgrader' && !b.dead && b.on !== false && (b.sat ?? 1) > 0.15); }
+  /** the Field Bench is open on the PATH: arms, drones, limbs and slot upgrades are bench work */
+  upgraderReady() { const P = anyG(this.g!)?.path; return !P || P.has('field_bench'); }
 
-  /** can this blueprint be built at an Upgrader now (null: yes) */
-  why(id: string, st?: UpgraderState | null): string | null {
+  /** can this blueprint be queued now (null: yes); missing parts do not stop an order, the job waits for them */
+  why(id: string, _st?: UpgraderState | null): string | null {
     const bp = BLUEPRINT[id]; if (!bp) return 'Unknown';
-    const g = this.g as unknown as Record<string, any>;
-    if (g?.research && !g.research.unlocked(id)) return 'Blueprint not researched';
-    if (this.count(id) >= bp.max) return bp.max > 1 ? `All ${bp.max} installed` : 'Installed';
-    if (st?.job) return 'Upgrader busy';
-    if (this.g && !canPay(this.g, costOf(id))) return 'Missing parts';
+    if (!this.upgraderReady()) return 'Needs the Field Bench';
+    const queued = this.queue.filter((j) => j.id === id).length;
+    if (this.count(id) + queued >= bp.max) return bp.max > 1 ? `All ${bp.max} installed` : queued ? 'Queued' : 'Installed';
     return null;
   }
-  /** what is missing, as [id, have, need] */
+  /** what is missing in the stores, as [id, have, need] */
   missing(id: string): [string, number, number][] {
     const c = costOf(id), out: [string, number, number][] = [];
     for (const k in c) { const h = this.g ? have(this.g, k) : 0; if (h < c[k]) out.push([k, h, c[k]]); }
     return out;
   }
-  /** take the parts and start the gantry */
-  start(st: UpgraderState, id: string): boolean {
-    if (this.why(id, st)) return false;
-    if (this.g && !pay(this.g, costOf(id))) return false;
-    const m = anyG(this.g!)?.mastery;
-    st.job = { id, t: 0, time: BLUEPRINT[id].time / Math.max(0.3, m?.mod?.('build.speed') ?? 1), at: 0 };
-    this.emit('job', { id, st });
-    return true;
+  /** queue a bench job: '' or why not */
+  order(id: string): string {
+    const w = this.why(id); if (w) return w;
+    const j: Job = { id, t: 0, time: BENCH_TIME, at: anyG(this.g!)?.world?.time ?? 0, paid: false };
+    this.queue.push(j);
+    this.emit('job', { id, job: j, phase: 'queued' });
+    return '';
   }
-  /** install now (the Upgrader's job finishing, story rewards, tests) */
+  /** compat (the v7 Upgrader building): queue at the bench */
+  start(_st: UpgraderState | null, id: string): boolean { return this.order(id) === ''; }
+  cancel(i: number) { const j = this.queue[i]; if (!j || j.paid) return false; this.queue.splice(i, 1); return true; }
+  /** the bench works (game time): the head job takes its parts once they are all in the stores, then 20 s */
+  tick(dt: number) {
+    const j = this.queue[0]; if (!j || dt <= 0) return;
+    if (!j.paid) {
+      if (!this.g || !canPay(this.g, costOf(j.id))) { this.emit('wait', { id: j.id, missing: this.missing(j.id) }); return; }
+      if (!pay(this.g, costOf(j.id))) return;
+      j.paid = true; this.emit('job', { id: j.id, job: j, phase: 'start' });
+    }
+    j.t += dt;
+    if (j.t >= j.time) { this.queue.shift(); this.install(j.id); }
+  }
+  /** install now (a finished bench job; tests) */
   install(id: string, from?: { x: number; z: number }) {
     const bp = BLUEPRINT[id]; if (!bp) return;
     this.inst.set(id, (this.inst.get(id) ?? 0) + 1);
     const g = anyG(this.g!);
-    g?.mastery?.gain?.('robotics', 25 + bp.time * 0.3, 'Installed ' + bp.name);
     this.emit('install', { id, target: bp.target, def: bp, from });
     this.fit(id);
     g?.emit?.('upgrade', { id, target: bp.target, n: this.inst.get(id) });
@@ -109,6 +128,9 @@ export class Upgrades {
       else C.alert?.(`${BLUEPRINT[id].name} installed`, 'good');
     } catch (e) { console.error('install on pod', id, e); }
   }
-  toJSON() { return { inst: [...this.inst] }; }
-  load(d: any) { if (d && Array.isArray(d.inst)) this.inst = new Map(d.inst.filter((e: unknown) => Array.isArray(e) && BLUEPRINT[(e as string[])[0]])); }
+  toJSON() { return { inst: [...this.inst], queue: this.queue }; }
+  load(d: any) {
+    if (d && Array.isArray(d.inst)) this.inst = new Map(d.inst.filter((e: unknown) => Array.isArray(e) && BLUEPRINT[(e as string[])[0]]));
+    if (d && Array.isArray(d.queue)) this.queue = d.queue.filter((j: any) => j && BLUEPRINT[j.id]).map((j: any) => ({ id: j.id, t: Number(j.t) || 0, time: BENCH_TIME, at: Number(j.at) || 0, paid: !!j.paid }));
+  }
 }

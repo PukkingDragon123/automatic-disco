@@ -26,11 +26,31 @@ export interface Site {
   t0: number;
   mesh: THREE.Group; rise: THREE.Mesh;
 }
+/** V9: an ORDER is the same delivery-then-work cycle for what is not a grid machine: an arm or a drone fitted at the
+ *  pod, an area structure (relay, lamp, sensor, gravitation pole) raised in the field. Its bill is earmarked in the
+ *  stores and carried over one load at a time by the pod's crane and winch; only once every item is on site does the
+ *  timer run (at `rate`, which the owner may raise: crew on site). Nothing is made before the items have arrived. */
+export interface Order {
+  id: number; name: string; x: number; y: number; z: number;
+  need: Cost; got: Partial<Record<ItemId, number>>;
+  work: number; workNeed: number; stage: 'supply' | 'build'; t0: number;
+  /** seconds to the next load; work speed multiplier */
+  feedT: number; rate: number;
+  onDone: (o: Order) => void; onCancel?: (o: Order) => void; onBuild?: (o: Order) => void;
+}
+export interface OrderSpec {
+  name: string; x: number; z: number; y?: number; need: Cost; work: number;
+  /** what already arrived (a saved order resuming), and the work already done */
+  got?: Order['got']; done?: number;
+  onDone: (o: Order) => void; onCancel?: (o: Order) => void; onBuild?: (o: Order) => void;
+}
 let SEQ = 1;
 const D2 = (ax: number, az: number, bx: number, bz: number) => Math.hypot(ax - bx, az - bz);
 
 export class Sites {
   list: Site[] = [];
+  /** pod-side orders (arms, drones, area structures), oldest first */
+  orders: Order[] = [];
   private mat = machineMaterial(1);
   private ghostMat = machineMaterial(0, { ghost: true });
   private crane: Site | null = null;
@@ -44,7 +64,12 @@ export class Sites {
     return o;
   }
   /** items promised to sites but not yet on them */
-  reserved(id: ItemId) { let n = 0; for (const s of this.list) n += Math.max(0, (s.need[id] ?? 0) - (s.got[id] ?? 0)); return n; }
+  reserved(id: ItemId) {
+    let n = 0;
+    for (const s of this.list) n += Math.max(0, (s.need[id] ?? 0) - (s.got[id] ?? 0));
+    for (const o of this.orders) n += Math.max(0, (o.need[id] ?? 0) - (o.got[id] ?? 0));
+    return n;
+  }
   avail(id: ItemId) { return Math.max(0, this.f.count(id) - this.reserved(id)); }
   costLack(c: Cost, k = 1): string | null {
     for (const [id, n] of Object.entries(c)) { const need = (n ?? 0) * k; if (need > 0 && this.avail(id) < need) return `Needs ${need} ${ITEMS[id]?.name ?? id} (${this.avail(id)} free)`; }
@@ -238,6 +263,58 @@ export class Sites {
     return (need ? 0.5 * got / need : 0.5) + 0.5 * Math.min(1, s.work / s.workNeed);
   }
 
+  // ------------------------------------------------------------------ orders (V9: nothing is built from nothing)
+  /** lay an order: null (and nothing earmarked) when the stores cannot cover its bill after what other sites hold */
+  order(o: OrderSpec): Order | null {
+    const got = { ...(o.got ?? {}) }, rest: Cost = {};
+    for (const [id, n] of Object.entries(o.need)) { const k = Math.max(0, (n ?? 0) - (got[id] ?? 0)); if (k > 0) rest[id] = k; }
+    if (!o.got && this.costLack(rest)) return null;
+    const y = o.y ?? this.g.region.heightAt(o.x, o.z);
+    const od: Order = { id: SEQ++, name: o.name, x: o.x, y, z: o.z, need: { ...o.need }, got, work: o.done ?? 0, workNeed: Math.max(0.1, o.work / mod(this.g, 'build.speed')), stage: 'supply', t0: this.f.time, feedT: 0.4, rate: 1, onDone: o.onDone, onCancel: o.onCancel, onBuild: o.onBuild };
+    if (this.orderFull(od)) od.stage = 'build';
+    this.orders.push(od);
+    return od;
+  }
+  private orderFull(o: Order) { return Object.entries(o.need).every(([i, v]) => (o.got[i] ?? 0) >= (v ?? 0)); }
+  /** what is still to come for an order */
+  orderLack(o: Order): [ItemId, number][] { return Object.entries(o.need).map(([id, n]) => [id, (n ?? 0) - (o.got[id] ?? 0)] as [ItemId, number]).filter(([, n]) => n > 0); }
+  /** fraction done: materials are the first half, the work the second (as progress() for sites) */
+  orderProgress(o: Order): number {
+    const need = Object.values(o.need).reduce((a: number, b) => a + (b ?? 0), 0), got = Object.values(o.got).reduce((a: number, b) => a + (b ?? 0), 0);
+    return (need ? 0.5 * got / need : 0.5) + 0.5 * Math.min(1, o.work / o.workNeed);
+  }
+  /** the work fraction alone (0 while supplying) */
+  orderWork(o: Order) { return o.stage === 'build' ? Math.min(1, o.work / o.workNeed) : 0; }
+  /** call an order off: what already arrived goes back to the stores */
+  cancelOrder(o: Order, refund = true) {
+    const i = this.orders.indexOf(o); if (i < 0) return;
+    this.orders.splice(i, 1);
+    if (refund) for (const [id, n] of Object.entries(o.got)) if (n) this.f.put(id, n, o.x, o.z);
+    o.onCancel?.(o);
+  }
+  private tickOrders(dt: number) {
+    const f = this.f, core = f.hive.core, speed = mod(this.g, 'build.speed');
+    for (const o of [...this.orders]) {
+      if (o.stage === 'supply') {
+        o.feedT -= dt;
+        if (o.feedT > 0) continue;
+        // one load per beat, slower the further it has to go (the crane's swing, the winch's flight)
+        const far = core ? Math.hypot(core.x - o.x, core.z - o.z) : 0;
+        o.feedT = (0.35 + far * 0.03) / speed;
+        const lack = this.orderLack(o).find(([id]) => f.count(id) >= 1);
+        if (!lack) continue;
+        const n = Math.min(lack[1], Math.max(1, Math.round(f.count(lack[0]) >= 4 ? 2 : 1)));
+        if (!f.take(lack[0], n)) continue;
+        o.got[lack[0]] = (o.got[lack[0]] ?? 0) + n;
+        if (core) f.g.fx.mote(core.x, core.y + 1.6, core.z, o.x, o.y + 0.8, o.z, ITEMS[lack[0]]?.side ?? RAMPS.straw[4], 5);
+        if (this.orderFull(o)) { o.stage = 'build'; sfx('click', 0.8, 0.5); o.onBuild?.(o); }
+      } else {
+        o.work += dt * o.rate;
+        if (o.work >= o.workNeed) { this.orders.splice(this.orders.indexOf(o), 1); o.onDone(o); }
+      }
+    }
+  }
+
   // ------------------------------------------------------------------ tick: the crane, the rising body
   update(dt: number) {
     const f = this.f, core = f.hive.core;
@@ -246,6 +323,7 @@ export class Sites {
       s.rise.scale.y += (Math.max(0.02, s.stage === 'build' ? s.work / s.workNeed : 0.02) - s.rise.scale.y) * Math.min(1, dt * 4);
       void p;
     }
+    if (dt > 0) this.tickOrders(dt);
     if (dt <= 0 || !core) return;
     // the crane takes the oldest site nobody has touched for a while
     if (!this.crane || !this.list.includes(this.crane) || f.time - this.crane.help < 2) this.crane = this.list.filter((s) => f.time - s.help > 8).sort((a, b) => a.t0 - b.t0)[0] ?? null;

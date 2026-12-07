@@ -9,10 +9,11 @@ import type { Quests } from './quests';
 import type { QuestDef, Step } from './questData';
 import { QUEST } from './questData';
 import { uiSfx } from '../ui/kit/sound';
-import { stepIcon, DATA_ICON } from './icons';
-import { itemIcon, ITEMS } from '../factory/items';
+import { stepIcon } from './icons';
+import { ITEMS } from '../factory/items';
+import { iconCanvas } from '../research/ui/icons';
 import { PEOPLE } from '../social/social';
-import { NODE } from '../research/unlocks';
+import { NODE, STEP_TEXT, type StepKey } from '../research/path';
 import { frame8, installFrame8CSS, type Frame8 } from '../ui/hud7/frame8';
 import { installKitStyle } from '../ui/kit/style';
 
@@ -42,29 +43,26 @@ const CSS = `.qt7 { position: fixed; left: var(--qt7-x, 12px); top: var(--qt7-y,
 body.cine-on .qt7, body.talk7 .qt7, body.menu7 .qt7, body.ev-on .qt7 { opacity: 0; }
 body:has(.sub7.on) .qt7 { opacity: 0; transition: opacity .2s; }
 body:has(.sub7.on) .qt7 .q8-box, body.cine-on .qt7 .q8-box, body.talk7 .qt7 .q8-box, body.menu7 .qt7 .q8-box { pointer-events: none; }`;
-const imgs = new Map<string, HTMLImageElement>();
-const itemImg = (id: string) => { let im = imgs.get(id); if (!im) { im = new Image(); im.src = itemIcon(id, 32); imgs.set(id, im); } return im.cloneNode() as HTMLImageElement; };
 const cvOf = (src: HTMLCanvasElement) => { const c = document.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d')!.drawImage(src, 0, 0); return c; };
-const who = (id: string) => PEOPLE[id]?.short ?? id.toUpperCase();
+const who = (id: string) => (id === 'unit07' ? 'UNIT 07' : PEOPLE[id]?.short ?? id.toUpperCase());
 /** a step in words: what to do */
 export function stepWords(s: Step): string {
   const [k, arg] = s.k.split(':');
   switch (k) {
     case 'talk': return `Talk to ${arg ? who(arg) : s.text}`;
     case 'gift': return `Give ${arg ? who(arg) : s.text} a gift`;
-    case 'scan': return 'Scan new things';
-    case 'sample': return arg ? `Sample a ${arg}` : 'Take samples';
+    case 'path': return STEP_TEXT[arg as StepKey] ?? s.text;
+    case 'salvage': return 'Pull plates off the wreck';
+    case 'mine': return 'Mine ore with an arm';
+    case 'hand': return `Make a ${(ITEMS[arg]?.name ?? s.text).toLowerCase()} by hand`;
+    case 'build': return `Build a ${(NODE[arg]?.name ?? s.text).toLowerCase()}`;
+    case 'room': return arg ? `A ${arg.replace(/_/g, ' ')} room` : 'Enclose a room';
+    case 'implant': return 'Install the tab on a beast';
+    case 'job': return `Give a beast the ${arg} job`;
+    case 'feed': return 'Feed the herd above half';
+    case 'order': return 'Give a squad orders';
     case 'open': return `Open ${s.text.toUpperCase()}`;
-    case 'unlock': return `Learn ${(NODE[arg]?.name ?? s.text).toUpperCase()}`;
-    case 'unlocks': return 'Learn a new skill';
     case 'enter': return 'Go inside the pod';
-    case 'decor': return arg ? `Place the ${s.text.toLowerCase()}` : s.text === 'Build' ? 'Build a piece in the pod' : 'Place decor in the pod';
-    case 'build': return arg ? `Build a ${arg}` : 'Raise a building';
-    case 'order': return 'Give the crew orders';
-    case 'place': return `Raise a ${arg ?? s.text.toLowerCase()}`;
-    case 'fit': return 'Fit an arm or a drone';
-    case 'know': return `Gather ${s.text} knowledge`;
-    case 'close': return `Grow closer to ${arg ? who(arg) : s.text}`;
     default: return s.text;
   }
 }
@@ -149,10 +147,9 @@ function paintRow(el: HTMLDivElement, q: QuestDef, n: number[], done: boolean) {
     const c = document.createElement('span'); c.className = 'k8-val q8-n'; c.textContent = ok ? 'DONE' : need > 1 ? `${have} / ${need}` : '';
     row.append(si, w, c); el.append(row);
   });
+  // V9: lessons pay nothing; the PATH nodes the lesson's row opens, as icons
   const r = q.reward, rw = document.createElement('div'); rw.className = 'q8-r';
-  const lab = document.createElement('span'); lab.className = 'k8-cap'; lab.textContent = 'REWARD'; rw.append(lab);
-  for (const k in r.know ?? {}) { const s = document.createElement('span'); const i = cvOf(stepIcon(DATA_ICON[k])); const v = document.createElement('b'); v.className = 'k8-val'; v.style.color = '#9fe0ff'; v.textContent = `+${r.know![k as keyof typeof r.know]} ${k.toUpperCase()}`; s.append(i, v); rw.append(s); }
-  for (const id in r.items ?? {}) { if (!ITEMS[id]) continue; const s = document.createElement('span'); const v = document.createElement('b'); v.className = 'k8-val'; v.textContent = `${r.items![id]} ${ITEMS[id].name}`; s.append(itemImg(id), v); rw.append(s); }
-  for (const id in r.close ?? {}) { const s = document.createElement('span'); const v = document.createElement('b'); v.className = 'k8-val'; v.style.color = '#ff9a8a'; v.textContent = `+${r.close![id]} BOND ${who(id)}`; s.append(cvOf(stepIcon('talk', id)), v); rw.append(s); }
+  const lab = document.createElement('span'); lab.className = 'k8-cap'; lab.textContent = 'OPENS'; rw.append(lab);
+  for (const id of r.opens ?? []) { const n = NODE[id]; if (!n) continue; const s = document.createElement('span'); const v = document.createElement('b'); v.className = 'k8-val'; v.style.color = '#9fe0ff'; v.textContent = n.name; s.append(cvOf(iconCanvas(n.icon, 'phos')), v); rw.append(s); }
   if (rw.children.length > 1) el.append(rw);
 }

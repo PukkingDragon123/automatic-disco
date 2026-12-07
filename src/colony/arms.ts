@@ -7,7 +7,8 @@ import { Kit, std, glow, TAU, hazMat } from './kit';
 import { matMaterial } from '../gfx/mat';
 import { rigidSkin } from '../gfx/rigidSkin';
 import { armSheet, machSheet, hazardTex, COL } from './tex';
-import type { Hardpoint } from './podModel';
+import { POD_R, BAND_Y, type Hardpoint } from './podModel';
+import type { ClawReach } from '../world/geo/ores';
 import type { Colony } from './colony';
 import type { Creature } from '../game/creature';
 import type { ArmJob } from './salvage';
@@ -26,7 +27,20 @@ export const ARM_DEF: Record<ArmKind, ArmDef> = {
   cannon: { name: 'Mass Driver Cannon', short: 'CANNON', l1: 0.7, l2: 3.4, paint: '#59604a', desc: 'A coil-gun turret on the band. Aimed from over the barrel. Long range, slow to recharge.', idleKW: 2, workKW: 40, hp: 420 },
   gravity: { name: 'Gravity Projector', short: 'G-PROJ', l1: 1.9, l2: 1.6, paint: '#4b4f78', desc: 'A field lens on a short boom that throws a lift field fourteen metres out.', idleKW: 3, workKW: 22, hp: 280 },
 };
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _r = new THREE.Vector3();
+/** the lowest the wrist goes over its work: the claw's grip and salvage set the wrist this far above the ground (the
+ *  claw hangs below it), so a point counts as in reach only if the wrist gets there */
+const WORK_LIFT = 0.3;
+/** the turret's yaw stop either side of its hardpoint (update() clamps to the same) */
+const YAW_STOP = 1.75;
+/** the shoulder pivot on the turret: up and out from the hardpoint flange */
+const SHOULDER_Y = 0.42, SHOULDER_Z = 0.3;
+/** the landed manipulator's geometry for placing the starter seam (world/geo/ores.ts starterSeam): the claw on
+ *  hardpoint 01 at level 1 */
+export function clawReach(): ClawReach {
+  const d = ARM_DEF.manipulator;
+  return { hpR: POD_R + 0.16, hpY: BAND_Y, sy: SHOULDER_Y, sz: SHOULDER_Z, boom: d.l1 + d.l2, yawStop: YAW_STOP };
+}
 const UP = new THREE.Vector3(0, 1, 0);
 
 /** a hydraulic ram between two objects: a barrel on A, a chrome rod on B, re-aimed every frame */
@@ -73,7 +87,7 @@ export class Arm {
   /** claw seconds toward the next ore, stone or log (salvage.ts HAND_MINE_S) */
   clawAcc = 0;
   private yaw = 0; private a1 = 1.2; private a2 = -2.3; private aw = 0;
-  private sy = 0.42; private sz = 0.3;
+  private sy = SHOULDER_Y; private sz = SHOULDER_Z;
   private t = Math.random() * 10; private sfxT = 0; private grip = 0;
   readonly id: number;
   private static seq = 0;
@@ -91,8 +105,9 @@ export class Arm {
   get reach() {
     if (this.kind === 'cannon') return 70 * (1 + (this.level - 1) * 0.15);
     if (this.kind === 'gravity') return 14 * (1 + (this.level - 1) * 0.12);
-    const L = (this.def.l1 + this.def.l2) * (1 + (this.level - 1) * 0.08), drop = this.hpt.y + this.sy - 0.6;
-    return this.hpt.r + this.sz + Math.sqrt(Math.max(0, L * L - drop * drop)) * 0.97;
+    // straight out from the hardpoint over level ground: the same boom the servos solve (canTouch)
+    const L = (this.def.l1 + this.def.l2) * (1 + (this.level - 1) * 0.08) - 0.05, drop = this.hpt.y + this.sy - WORK_LIFT;
+    return this.hpt.r + this.sz + Math.sqrt(Math.max(0, L * L - drop * drop));
   }
   /** the boom's own reach (IK), for the projector and the grabber's hold distance */
   get boom() { return (this.def.l1 + this.def.l2) * (1 + (this.level - 1) * 0.08); }
@@ -246,18 +261,46 @@ export class Arm {
   }
   /** the shoulder pivot, world */
   pivot(out = new THREE.Vector3()) { return this.shoulder.getWorldPosition(out); }
-  /** can the tip be put at world point p (on the ground, + lift) */
+  /** can the wrist be put at world point (x, y, z): the very IK update() solves (the turret's yaw stop, the boom's
+   *  two lengths with the slot's level, the shoulder's height and offset on the turret) */
+  canTouch(x: number, y: number, z: number) {
+    if (this.kind === 'cannon' || this.kind === 'gravity') return this.inReach(x, z);
+    this.root.updateWorldMatrix(true, false);
+    const T = this.root.worldToLocal(_r.set(x, y, z));
+    if (Math.abs(Math.atan2(T.x, T.z)) > YAW_STOP) return false;
+    const k = 1 + (this.level - 1) * 0.08, l1 = this.def.l1 * k, l2 = this.def.l2 * k;
+    const dH = Math.hypot(T.x, T.z) - this.sz, dY = T.y - this.sy, D = Math.hypot(dH, dY);
+    return dH > 0.2 && D <= l1 + l2 - 0.05 && D >= Math.abs(l1 - l2) + 0.15;
+  }
+  /** can the claw (drill, torch) work the ground at (x, z): its wrist gets down to WORK_LIFT over the real ground
+   *  there, clear of the hull. The cannon and the projector aim over their own side of the pod instead */
   inReach(x: number, z: number) {
     const pod = this.colony.pod, d = Math.hypot(x - pod.x, z - pod.z);
-    if (d > this.reach) return false;
-    // the arm swings over its own side of the pod
-    const a = Math.atan2(x - pod.x, z - pod.z) - (this.hpt.angle + pod.yaw);
-    const da = Math.atan2(Math.sin(a), Math.cos(a));
-    return this.kind === 'cannon' || this.kind === 'gravity' ? Math.abs(da) < 2.2 : Math.abs(da) < 1.7 && d > 2.6;
+    if (this.kind === 'cannon' || this.kind === 'gravity') {
+      if (d > this.reach) return false;
+      const a = Math.atan2(x - pod.x, z - pod.z) - (this.hpt.angle + pod.yaw);
+      return Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 2.2;
+    }
+    if (d < POD_R + 0.4 || d > this.reach + 2) return false;
+    const R = this.colony.g.region, N = R.N - 0.01;
+    const gy = this.colony.g.world.surfaceY(clamp(x, 0, N), clamp(z, 0, N));
+    return this.canTouch(x, gy + WORK_LIFT, z);
   }
   /** the nearest point to (x, z) the tip can reach */
   clampReach(p: THREE.Vector3) {
-    const pod = this.colony.pod; let dx = p.x - pod.x, dz = p.z - pod.z; let d = Math.hypot(dx, dz) || 1;
+    const pod = this.colony.pod;
+    if (this.kind !== 'cannon' && this.kind !== 'gravity') {
+      if (this.inReach(p.x, p.z)) return p;
+      // the farthest reachable point on the line from the middle of the arm's own ground (straight out from its
+      // hardpoint) toward p: the IK's real envelope, not a circle around the pod
+      const a = this.hpt.angle + pod.yaw, mid = (this.hpt.r + this.sz + this.reach) / 2 + 0.6;
+      const ax = pod.x + Math.sin(a) * mid, az = pod.z + Math.cos(a) * mid;
+      let lo = 0, hi = 1;
+      for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (this.inReach(ax + (p.x - ax) * m, az + (p.z - az) * m)) lo = m; else hi = m; }
+      p.x = ax + (p.x - ax) * lo; p.z = az + (p.z - az) * lo;
+      return p;
+    }
+    let dx = p.x - pod.x, dz = p.z - pod.z; let d = Math.hypot(dx, dz) || 1;
     let a = Math.atan2(dx, dz) - (this.hpt.angle + pod.yaw); a = Math.atan2(Math.sin(a), Math.cos(a));
     const lim = this.kind === 'cannon' || this.kind === 'gravity' ? 2.2 : 1.7;
     if (Math.abs(a) > lim) { const na = this.hpt.angle + pod.yaw + Math.sign(a) * lim; dx = Math.sin(na) * d; dz = Math.cos(na) * d; }

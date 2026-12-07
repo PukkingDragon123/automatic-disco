@@ -9,6 +9,7 @@ import type { Colony } from './colony';
 import { clamp, damp } from '../core/rand';
 import { CATALOG, type CatId } from './catalog';
 import { lowpixModel, nodes } from './models';
+import type { Order } from '../logistics/sites';
 
 export type StructKind = 'gravpole' | 'relay' | 'lamp' | 'sensor';
 export type PoleMode = 'off' | 'lift' | 'push' | 'pull';
@@ -18,6 +19,8 @@ export const FIELD_R = 6;
 export class Structure {
   readonly root = new THREE.Group(); private model = new THREE.Group(); private scaffold: THREE.Group;
   hp: number; maxHp: number; progress = 0; done = false;
+  /** the construction order raising it (logistics/sites.ts): no work until its parts have arrived */
+  order: Order | null = null;
   mode: PoleMode = 'lift';
   readonly id: number; private static seq = 0;
   private spin: THREE.Object3D[] = []; private rings: THREE.Object3D[] = []; private field: THREE.Mesh | null = null;
@@ -135,8 +138,11 @@ export class Structure {
     if (!this.done) {
       if (simDt > 0) {
         const crew = this.colony.teammates.some((tm) => tm.alive && Math.hypot(tm.x - this.x, tm.z - this.z) < 2.6 && tm.state === 'work');
-        this.progress += (simDt / CATALOG[this.cat].time) * (crew ? 2 : 1);
-        if (Math.random() < simDt * 3) this.colony.g.fx.burst(this.x + (Math.random() - 0.5), this.y + this.progress * this.height, this.z + (Math.random() - 0.5), 2, 0xffc060, { glow: true, speed: 1.5, up: 1, size: 2, life: 0.4 });
+        const o = this.order;
+        // an order sets the pace (parts first, then the timer); a site resumed from an old save carries on by itself
+        if (o) { o.rate = crew ? 2 : 1; this.progress = o.stage === 'build' ? Math.min(0.999, o.work / o.workNeed) : 0; }
+        else this.progress += (simDt / CATALOG[this.cat].time) * (crew ? 2 : 1);
+        if ((!o || o.stage === 'build') && Math.random() < simDt * 3) this.colony.g.fx.burst(this.x + (Math.random() - 0.5), this.y + this.progress * this.height, this.z + (Math.random() - 0.5), 2, 0xffc060, { glow: true, speed: 1.5, up: 1, size: 2, life: 0.4 });
       }
       this.model.scale.y = Math.max(0.02, this.progress);
       if (this.progress >= 1) this.finish();

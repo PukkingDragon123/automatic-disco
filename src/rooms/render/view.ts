@@ -7,6 +7,7 @@
 //   view.update()                                 every frame: new / removed / replanned rooms, member reveals
 //   view.roomGroup(id)                            a room's THREE.Group (cutaways, selection flags)
 //   view.onPiece = (room, piece, sub) => ...      a member appeared (the juice hook: a tok per delivered unit)
+//   view.cutaway(id, on)                          the cutaway (pod/interior/cutaway.ts): roof to 15%, near walls to 1 m
 import * as THREE from 'three';
 import { matMaterial } from '../../gfx/mat';
 import { pileGeo } from '../../world/resources3d/piles';
@@ -18,6 +19,7 @@ import { plankKit } from './plank';
 import { brickKit, sheetKit, concreteKit, steelKit } from './kits';
 import type { Room, RoomSet } from '../rooms';
 import type { OpeningKind } from '../shell';
+import { CutState, cutMaterial, CUT_ROOF, CUT_WALL } from '../../pod/interior/cutaway';
 
 registerShellKit('plank', plankKit);
 registerShellKit('brick', brickKit);
@@ -54,7 +56,28 @@ class RoomView {
   private pile: THREE.Group | null = null;
   private pileKey = '';
   rev = -1;
+  /** the cutaway: its state and the cut variants of this room's materials */
+  readonly cut = new CutState();
+  private cutOn = false;
+  private cutMats = new Map<string, THREE.Material>();
   constructor(public room: Room) { this.group.name = 'room' + room.id; }
+  /** ease the cutaway; the meshes switch to their cut materials (and stop casting shadows) while it shows */
+  updateCut(dt: number) {
+    const b = boundsOf(this.room.outline);
+    this.cut.floor = this.room.y; this.cut.centre.set(b.cx, b.cz);
+    const on = this.cut.update(dt);
+    if (on === this.cutOn) return;
+    this.cutOn = on;
+    const kit = shellKit(this.room.mat);
+    for (const [key, m] of this.meshes) {
+      const def = kit?.mats[key] ?? {};
+      if (on) {
+        let cm = this.cutMats.get(key);
+        if (!cm) { cm = cutMaterial(m.material as THREE.Material, this.cut); this.cutMats.set(key, cm); }
+        m.material = cm; m.castShadow = false;
+      } else { m.material = kitMaterial(key, def); m.castShadow = def.shadow !== false; }
+    }
+  }
 
   build(animate: boolean) {
     this.clear();
@@ -77,18 +100,31 @@ class RoomView {
       }
     } catch (e) { console.error('rooms: kit', room.mat, e); }
     b.close();
+    // what each vertex is to the cutaway: a roof, a wall (its outward normal), or kept (footings, floor, site marks)
+    const cutOf = new Map<string, Float32Array>();
+    for (const [key, buf] of b.bufs) if (buf.count) cutOf.set(key, new Float32Array(buf.count * 3));
+    for (const sub of b.subs) {
+      const p = plan.pieces[sub.piece];
+      if (!p || p.kind === 'footing' || p.kind === 'floor') continue;
+      const s = p.seg !== undefined ? plan.segs[p.seg] : null;
+      const k = p.kind === 'roof' ? CUT_ROOF : CUT_WALL, nx = s?.nx ?? 0, nz = s?.nz ?? 0;
+      for (const r of sub.ranges) { const a = cutOf.get(r.key); if (a) for (let v = r.a; v < r.b; v++) { a[v * 3] = k; a[v * 3 + 1] = nx; a[v * 3 + 2] = nz; } }
+    }
     for (const [key, buf] of b.bufs) {
       if (!buf.count) continue;
       const geo = buf.build();
       const pos = geo.attributes.position as THREE.BufferAttribute;
       pos.setUsage(THREE.DynamicDrawUsage);
       this.base.set(key, (pos.array as Float32Array).slice());
+      const ca = cutOf.get(key);
+      if (ca && ca.length === pos.count * 3) geo.setAttribute('aCut', new THREE.BufferAttribute(ca, 3));
       geo.computeBoundingSphere(); geo.computeBoundingBox();
       const def = kit.mats[key] ?? {};
       const mesh = new THREE.Mesh(geo, kitMaterial(key, def));
       mesh.castShadow = def.shadow !== false; mesh.receiveShadow = true; mesh.name = key;
       this.meshes.set(key, mesh); this.group.add(mesh);
     }
+    this.cutOn = false;
     // every member starts hidden; the first update shows what is already laid (animated only if asked)
     for (const sub of b.subs) {
       const n = b.subs.filter((q) => q.piece === sub.piece).length;
@@ -196,6 +232,8 @@ class RoomView {
   }
 
   clear() {
+    for (const m of this.cutMats.values()) m.dispose();
+    this.cutMats.clear();
     for (const m of this.meshes.values()) { m.geometry.dispose(); this.group.remove(m); }
     this.meshes.clear(); this.base.clear(); this.subs = []; this.byPiece.clear(); this.dirty.clear();
   }
@@ -210,13 +248,20 @@ export class RoomsView {
   /** animate members that are already laid when a room first shows (false: loaded saves pop in settled) */
   animateExisting = false;
   constructor(parent: THREE.Object3D, public rooms: RoomSet) { this.group.name = 'rooms'; parent.add(this.group); }
+  private lastNow = 0;
+  /** the cutaway on a room (eased): its roof fades to 15%, the walls on the camera's side drop to 1 m */
+  cutaway(id: number, on: boolean) { const v = this.views.get(id); if (v) v.cut.goal = on ? 1 : 0; }
+  /** how far a room's cutaway is (0..1) */
+  cutK(id: number) { return this.views.get(id)?.cut.k ?? 0; }
   update(now = performance.now() / 1000) {
+    const dt = this.lastNow ? Math.min(0.1, Math.max(0, now - this.lastNow)) : 0; this.lastNow = now;
     for (const [id, v] of this.views) if (!this.rooms.byId(id)) { v.dispose(); this.views.delete(id); }
     for (const r of this.rooms.list) {
       let v = this.views.get(r.id);
       if (!v) { v = new RoomView(r); this.views.set(r.id, v); this.group.add(v.group); v.build(this.animateExisting); }
       else if (v.rev !== r.rev || v.room !== r) { v.room = r; v.build(false); }
       v.update(now, this.onPiece ? (s) => this.onPiece!(r, s) : undefined);
+      v.updateCut(dt);
     }
   }
   roomGroup(id: number): THREE.Group | null { return this.views.get(id)?.group ?? null; }

@@ -1027,7 +1027,8 @@ export function act(c: Creature, w: World, dt: number) {
       break;
     }
     case 'order': {
-      const o = c.order!;
+      const o = c.order;
+      if (!o) { c.mind = 'idle'; break; }
       const left = go(c, w, o.x, o.z, 1, dt);
       if (left < 0.6 + c.radius) { if (o.kind !== 'guard') c.order = null; c.mind = 'idle'; c.homeX = c.x; c.homeZ = c.z; }
       break;

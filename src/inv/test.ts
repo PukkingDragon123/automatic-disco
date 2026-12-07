@@ -156,7 +156,6 @@ async function game(engine: Engine, input: Input, P: URLSearchParams) {
   const g: Game = new Game(engine, input, { seed: Number(P.get('seed') ?? 5), biome: (P.get('biome') ?? 'meadow') as BiomeKey, story: false });
   const sk = g.run.skills;
   for (const id of ['torso', 'armR', 'drill', 'excavate', 'siphon', 'intake', 'tanks', 'works', 'assembler', 'steam', 'haul', 'operate', 'chem']) sk.owned.add(id);
-  for (const r of ['ore', 'carbon', 'water', 'soil'] as const) g.run.res[r] = 60;
   (g as unknown as { hatchT: number }).hatchT = 8.95;
   if (!P.has('tut')) g.run.flags['inv.tut'] = 1;
   const f = g.factory, st = g.storage, core = g.veyr.core!;

@@ -1,10 +1,9 @@
-// What a choice actually does to the colony: workers hurt or lost, machines struck or shut down, items spent or found,
-// data, reputation, morale, rival behaviour. Every helper reports what really happened (an empty colony loses nothing),
-// so the outcome line under a decision is the truth.
+// What a choice actually does to the colony: workers hurt or lost, machines struck or shut down, items spent, morale,
+// rival behaviour. Every helper reports what really happened (an empty colony loses nothing), so the outcome line under
+// a decision is the truth. V9 1 (Rewards): no event, quest or mission hands out items, data or reputation; reveal()
+// may only point at things already in the world (a seam, a wreck, a herd), it never creates them.
 import type { Game } from '../game/game';
-import { anyG, give, pay, canPay, have, itemName } from '../research/util';
-import type { DataKind } from '../research/tech';
-import { DATA_NAME } from '../research/tech';
+import { anyG, pay, canPay, have, itemName } from '../research/util';
 
 export interface Fx { g: Game; out: string[] }
 export const fx = (g: Game): Fx => ({ g, out: [] });
@@ -47,10 +46,12 @@ export function shutdown(f: Fx, secs: number, filter?: (b: any) => boolean, labe
   if (bs.length) f.out.push(`${bs.length} ${label} offline for ${Math.round(secs / 60 * 10) / 10} min`);
   return bs.length;
 }
-export function items(f: Fx, add: Record<string, number>) {
-  give(f.g, add, G(f).veyr?.core?.x, G(f).veyr?.core?.z);
-  const parts = Object.entries(add).filter(([, n]) => n > 0).map(([k, n]) => `+${Math.round(n)} ${itemName(k)}`);
-  if (parts.length) f.out.push(parts.join(', '));
+/** point at something that is already out there (a world thing with x/z): it is marked on the map, nothing is made */
+export function reveal(f: Fx, what: { x: number; z: number; name: string } | null) {
+  if (!what || !Number.isFinite(what.x)) return;
+  G(f).emit?.('reveal', { x: what.x, z: what.z, name: what.name });
+  G(f).colony?.alert?.(`${what.name.toUpperCase()} MARKED`, 'info');
+  f.out.push(`${what.name} marked on the map`);
 }
 /** spend items if the stores have them all; returns false (and spends nothing) if not */
 export function spend(f: Fx, cost: Record<string, number>) {
@@ -60,22 +61,11 @@ export function spend(f: Fx, cost: Record<string, number>) {
 }
 export const affords = (g: Game, cost: Record<string, number>) => canPay(g, cost);
 export const stock = (g: Game, id: string) => have(g, id);
-export function data(f: Fx, kind: DataKind, n: number) {
-  const R = G(f).research; if (!R) return;
-  if (n >= 0) R.addData(kind, n, 'Event'); else R.data[kind] = Math.max(0, R.data[kind] + n);
-  f.out.push(`${n >= 0 ? '+' : ''}${Math.round(n)} ${DATA_NAME[kind]} data`);
-}
-export function rep(f: Fx, n: number) {
-  const M = G(f).mission; if (!M) return;
-  M.rep = Math.max(0, Math.min(100, M.rep + n));
-  f.out.push(`Reputation ${n >= 0 ? '+' : ''}${n}`);
-}
 export function morale(f: Fx, n: number) {
   const D = G(f).director; if (D) D.morale = Math.max(0, Math.min(100, D.morale + n));
   const V = G(f).colony?.vitals; if (V && typeof V.morale === 'number') V.morale = Math.max(0, Math.min(100, V.morale + n));
   f.out.push(`Morale ${n >= 0 ? '+' : ''}${n}`);
 }
-export function xp(f: Fx, path: string, n: number) { G(f).mastery?.gain?.(path, n, 'Decision'); }
 /** rival waves sooner (positive s) or later (negative) */
 export function rivals(f: Fx, s: number) {
   const ps = G(f).factions?.programmes ?? [];

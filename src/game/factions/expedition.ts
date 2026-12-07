@@ -84,12 +84,13 @@ export class Expedition implements SOwner {
     const F = this.F, g = F.g;
     if (this.state === 'parley') return;
     this.state = 'parley';
-    const c = this.cost, res = g.run.res;
+    // V9: paid in real items (any ore, any carbon-class item: src/inv/storage.ts)
+    const c = this.cost, fac = g.factory, res = { ore: fac?.count('ore') ?? 0, carbon: fac?.count('carbon') ?? 0 };
     const afford = res.ore >= c.ore && res.carbon >= c.carbon;
     g.storyBlock = true;
     const fin = (pay: boolean) => {
       this.dialog = null; g.storyBlock = false;
-      if (pay && afford) { res.ore -= c.ore; res.carbon -= c.carbon; this.truce(); }
+      if (pay && afford && fac?.take('ore', c.ore) && fac.take('carbon', c.carbon)) this.truce();
       else this.hostile();
     };
     const box = { remove() { /* replaced once the panel is up */ } } as { remove(): void };

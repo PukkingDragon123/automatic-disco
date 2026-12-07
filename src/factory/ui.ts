@@ -173,7 +173,7 @@ export class FactoryUI {
       if (bb.kind === 'planter') {
         const plants = f.g.run.plants;
         const cur = (bb as unknown as { prefab?: string }).prefab;
-        h += `<div class="fc-sub">SOWS</div><div class="fc-recipes">${plants.length ? plants.map((p) => `<button class="fc-rec ${cur === p.name ? 'on' : ''}" data-plant="${esc(p.name)}">${esc(p.name)}</button>`).join('') : '<i>No plant prefabs yet: absorb a plant with the Seed Press.</i>'}</div>`;
+        h += `<div class="fc-sub">SOWS</div><div class="fc-recipes">${plants.length ? plants.map((p) => `<button class="fc-rec ${cur === p.name ? 'on' : ''}" data-plant="${esc(p.name)}">${esc(p.name)}</button>`).join('') : '<i>No seeds yet: take a seed off one of this planet\'s plants (the claw\'s sampler, a forager) and the planter learns to sow that species.</i>'}</div>`;
       }
       if (d.operable) {
         const op = bb.operator, w = op ? f.workers.of(op) : null;

@@ -1,104 +1,119 @@
-// THE FIRST HOUR, as quests (v7). Each quest teaches ONE system, given by someone on the ground: Teo Barrera (the
-// stranded explorer, 'guide'), or a teammate by crew id. Steps are short and mostly icons; rewards are knowledge,
-// real items and closeness. Lines go to the subtitle strip (src/social/subs.ts) when a quest starts and ends.
-//   step kinds (counted from game events by src/story/quests.ts):
-//     talk:<npc>   gift:<npc>   scan (new things)   sample   sample:creature   open:<screen>   unlock:<node>
-//     unlocks (any node)   enter:pod   decor (any piece)   decor:<id>   build (any building)   build:<cat>
-//     order (a teammate)   place:<struct>   fit (an arm or drone)   know:<kind> (lifetime data)   close:<npc>
-//     event:<story event id>
-import type { DataKind } from '../research/tech';
+// TEO'S LESSONS (V9 1 and 2.2): the first thirty minutes as one quest chain. Two givers only: Teo Barrera ('guide',
+// the stranded survey lead, until the storm) and UNIT 07 ('unit07', the fixed pod's own AI: you; its lines are log
+// text). Each lesson teaches one system and points at the PATH row it opens; NO lesson pays anything: no items, no
+// knowledge, no closeness (V9 1, Rewards). The PATH itself (src/research/path.ts) opens the nodes when the colony
+// reaches a step; a lesson only shows the way there.
+//   step kinds (counted by src/story/quests.ts):
+//     talk:guide  gift:guide       a word / a gift for Teo
+//     path:<step>                  a PATH lesson step's count (plates, shed, machine_plate, capture, hauls, ...)
+//     salvage  mine                a plate pulled off the wreck / a load hand-mined by an arm or drone
+//     hand:<item>                  a hand recipe finished in the pod fabricator ('hand:neural_tab')
+//     build:<kind>                 a building of that kind (or its PATH feature) put up
+//     room  room:<type>            a room enclosed / a room of that type standing
+//     implant                      a beast wearing an implant      job:<id>  a beast holding that job
+//     feed                         the herd's food back above half (the hunger crisis)
+//     order                        a squad order given (troops: 'squad-order')
+//     open:<screen>  enter:pod  event:<story event>
+//   after: { node } the PATH node is open; { quest } done; { event } a story beat happened ('teo-dead')
 
 export interface Step { k: string; n?: number; icon: string; text: string }
-export interface Reward { know?: Partial<Record<DataKind, number>>; items?: Record<string, number>; close?: Record<string, number>; morale?: number }
+/** V9: lessons pay nothing. `opens` only names the PATH nodes the lesson's row opens (the tracker shows them) */
+export interface Reward { opens?: string[] }
 export interface QuestDef {
-  id: string; title: string; giver: string; icon: string;
+  id: string; title: string; giver: 'guide' | 'unit07'; icon: string;
   steps: Step[];
   reward: Reward;
   /** what the giver says when it starts / ends (one or two short lines each) */
   start: string[]; done: string[];
   /** quests that start when this one is done */
   next?: string[];
-  /** only offered once this node is owned / this quest done */
-  after?: { node?: string; quest?: string; close?: [string, number]; event?: string };
+  /** only offered once this PATH node is open / this quest done / this story beat happened */
+  after?: { node?: string; quest?: string; event?: string };
 }
 const Q = (q: QuestDef) => q;
 
 export const QUESTS: QuestDef[] = [
+  // ---------------------------------------------------------------- 0:00 the landing lesson
   Q({ id: 'q_wake', title: 'STILL ALIVE', giver: 'guide', icon: 'talk',
     steps: [{ k: 'talk:guide', icon: 'talk', text: 'Teo' }],
-    reward: { close: { guide: 4 } },
+    reward: { opens: ['verbs', 'salvage', 'campfire_forge'] },
     start: ['Easy. Easy now. You came down hard, little machine.', 'Over here. By the fire.'],
-    done: ['Teo Barrera. UNAA Pathfinder, survey lead. Six years down here.', 'They sent a pod. Of course they did. No crew of their own to lose.'],
-    next: ['q_look'] }),
-  Q({ id: 'q_look', title: 'LOOK AROUND', giver: 'guide', icon: 'lens',
-    steps: [{ k: 'scan', n: 3, icon: 'lens', text: 'Scan' }],
-    reward: { know: { bio: 3, geo: 3 }, close: { guide: 2 } },
-    start: ['That lens of yours still works? Point it at things. Plants, rock, the beasts.', 'Knowing is the only money down here.'],
-    done: ['Good. Now you have something to think with.', 'Study it. Learn one thing at a time. That is how I lived.'],
-    next: ['q_study'] }),
-  Q({ id: 'q_study', title: 'FIRST STUDY', giver: 'guide', icon: 'flask',
-    steps: [{ k: 'open:research', icon: 'flask', text: 'Research' }, { k: 'unlock:tool_sampler', icon: 'vial', text: 'Sampler' }],
-    reward: { close: { guide: 3 } },
-    start: ['Everything you do, you learn first. Nothing comes free.', 'Start small. A sampler.'],
-    done: ['See? One new trick. There are a thousand more.'],
-    next: ['q_sample', 'q_home'] }),
-  Q({ id: 'q_sample', title: 'A TASTE', giver: 'guide', icon: 'vial',
-    steps: [{ k: 'sample', n: 3, icon: 'vial', text: 'Sample' }],
-    reward: { know: { bio: 6 }, items: { fruit: 4 } },
-    start: ['Take a bit of everything. Leaf, soil, rock.'],
-    done: ['Keep those. I learned to eat most of this. The rest learned to eat me.'],
-    next: ['q_gift'] }),
-  Q({ id: 'q_home', title: 'A ROOF', giver: 'kristiansen', icon: 'bunk',
-    steps: [{ k: 'enter:pod', icon: 'hatch', text: 'Pod' }, { k: 'decor', n: 1, icon: 'bunk', text: 'Build' }],
-    reward: { close: { kristiansen: 6, mamani: 6 }, morale: 6 },
-    start: ['The pod is a wreck inside. We sleep in it tonight anyway.', 'Make it liveable, Seven. Anything.'],
-    done: ['Better. Much better. Thank you.'],
-    next: ['q_cosy'] }),
-  Q({ id: 'q_cosy', title: 'NEST', giver: 'mamani', icon: 'plant',
-    steps: [{ k: 'decor', n: 3, icon: 'plant', text: 'Decor' }],
-    reward: { close: { mamani: 8, kristiansen: 4 }, morale: 8, know: { bio: 4 } },
-    start: ['Could we have something living in here? Just one plant?'],
-    done: ['It already feels like ours.'],
-    after: { quest: 'q_home' } }),
-  Q({ id: 'q_gift', title: 'OLD HABITS', giver: 'guide', icon: 'gift',
-    steps: [{ k: 'gift:guide', n: 1, icon: 'gift', text: 'Teo' }],
-    reward: { close: { guide: 6 }, items: { iron_plate: 8, iron_rod: 6 } },
-    start: ['Six years of the same roots. If you find anything sweet...'],
-    done: ['Fruit. Real fruit. Here, take some of the Pathfinder\'s plate. I have no use for it.'],
-    next: ['q_ground'] }),
-  Q({ id: 'q_ground', title: 'BREAK GROUND', giver: 'guide', icon: 'hammer',
-    steps: [{ k: 'unlock:dock_build', icon: 'hammer', text: 'Build' }, { k: 'build', n: 1, icon: 'crate', text: 'Raise' }],
-    reward: { know: { geo: 6 }, close: { guide: 4 } },
-    start: ['You can\'t live in a crater. Lay something down. A store, a frame, anything.'],
-    done: ['There it is. An empire starts with one ugly box.'],
-    next: ['q_orders', 'q_spark', 'q_life'] }),
-  Q({ id: 'q_orders', title: 'ORDERS', giver: 'kristiansen', icon: 'arms',
-    steps: [{ k: 'order', n: 2, icon: 'boot', text: 'Orders' }],
-    reward: { close: { kristiansen: 10 } },
-    start: ['Point and we go, Seven. Right-click where you want us.'],
-    done: ['Understood. We work for you now. Use us well.'] }),
-  Q({ id: 'q_spark', title: 'SPARK', giver: 'guide', icon: 'bolt',
-    steps: [{ k: 'know:energy', n: 8, icon: 'bolt', text: 'Energy' }],
-    reward: { items: { copper_wire: 8 }, close: { guide: 4 } },
-    start: ['The vents breathe heat. The crystals hum. Read them: there is power in this ground.'],
-    done: ['Now you know where the power sleeps. Wake it.'],
-    next: ['q_relay'] }),
-  Q({ id: 'q_life', title: 'LIFE SIGNS', giver: 'mamani', icon: 'dna',
-    steps: [{ k: 'sample:creature', n: 2, icon: 'paw', text: 'Creature' }],
-    reward: { know: { bio: 8 }, close: { mamani: 10 } },
-    start: ['Their tissue, Seven! Two different animals. Please be gentle.'],
-    done: ['Look at those cells. We need a real lab for this.'] }),
-  Q({ id: 'q_relay', title: 'CALL HOME', giver: 'guide', icon: 'dish',
-    steps: [{ k: 'unlock:pod_relay', icon: 'nodes', text: 'Relay' }, { k: 'place:relay', icon: 'dish', text: 'Raise' }],
-    reward: { close: { guide: 8 }, know: { xeno: 4 } },
-    start: ['My radio died in year two. Yours can reach the ship. Raise a mast.'],
-    done: ['Static. Then voices. I had forgotten how they sound.'],
-    after: { close: ['guide', 1] } }),
-  Q({ id: 'q_mourn', title: 'REMEMBER', giver: 'guide', icon: 'photo',
-    steps: [{ k: 'decor:photo', icon: 'photo', text: 'Photo' }],
-    reward: { close: { guide: 10 }, morale: 12 },
-    start: ['Put their picture somewhere you will see it. I did that for mine.'],
-    done: ['They are still part of the place now. That helps. Some.'],
-    after: { event: 'fallen' } }),
+    done: ['Teo Barrera. UNAA Pathfinder, survey lead. Six years down here.', 'They sent a pod with no crew. Then I am your crew.'],
+    next: ['q_hands'] }),
+  Q({ id: 'q_hands', title: 'CLAW AND CARRY', giver: 'guide', icon: 'pick',
+    steps: [{ k: 'salvage', n: 2, icon: 'wrench', text: 'Salvage' }, { k: 'mine', n: 3, icon: 'pick', text: 'Mine' }],
+    reward: {},
+    start: ['That wreck is your first mine. Strip it plate by plate.', 'Then claw ore off the seam. Bring it home to the hold.'],
+    done: ['Good arms. Now we make something of it.'],
+    next: ['q_plates'] }),
+  Q({ id: 'q_plates', title: 'TEN PLATES', giver: 'guide', icon: 'hammer',
+    steps: [{ k: 'path:plates', n: 10, icon: 'hammer', text: 'Iron plate' }],
+    reward: { opens: ['room_tool', 'door', 'field_bench'] },
+    start: ['Ore in the forge, ingots on the anvil, plates by hand.', 'Ten plates. Then we talk about a roof.'],
+    done: ['Ten. Your hands learn faster than mine did.'],
+    next: ['q_home'] }),
+  // ---------------------------------------------------------------- 0:04 a roof
+  Q({ id: 'q_home', title: 'A ROOF', giver: 'guide', icon: 'bunk',
+    steps: [{ k: 'room', icon: 'bunk', text: 'Shed' }],
+    reward: { opens: ['burner_drill', 'smelter', 'belt'] },
+    start: ['Rain comes every evening here. Drag out four walls.', 'Planks, a door. No door, no room.'],
+    done: ['A shed. Now we are a camp, not a crash site.'],
+    next: ['q_machine'] }),
+  // ---------------------------------------------------------------- 0:08 machines
+  Q({ id: 'q_machine', title: 'FIRST MACHINE', giver: 'unit07', icon: 'drill',
+    steps: [{ k: 'build:burner_drill', icon: 'drill', text: 'Burner drill' }, { k: 'path:machine_plate', icon: 'gear', text: 'Machine plate' }],
+    reward: { opens: ['cage_trap', 'pen'] },
+    start: ['LOG: BURNER ENGINE RECOVERED FROM THE WRECK.', 'LOG: A DRILL CAN RUN ON IT. A SMELTER CAN MAKE PLATE.'],
+    done: ['LOG: FIRST PLATE PRESSED BY MACHINE. HANDS FREE.'],
+    next: ['q_trap'] }),
+  // ---------------------------------------------------------------- 0:12 the first beast
+  Q({ id: 'q_trap', title: 'BAIT', giver: 'guide', icon: 'paw',
+    steps: [{ k: 'build:cage_trap', icon: 'socket', text: 'Cage trap' }, { k: 'path:capture', icon: 'paw', text: 'Capture' }],
+    reward: { opens: ['neural_tab', 'implant_table'] },
+    start: ['See the stiltwool on the flats? Bait a cage with fodder.', 'Wait. Do not chase them.'],
+    done: ['Ha! There. Look at it sulk. It will come round.'],
+    next: ['q_cosy', 'q_tab'] }),
+  Q({ id: 'q_cosy', title: 'A WARM PEN', giver: 'guide', icon: 'sapling',
+    steps: [{ k: 'room:pen', icon: 'sapling', text: 'Pen' }],
+    reward: {},
+    start: ['A trough and straw inside four walls. A beast that eats will stay.'],
+    done: ['Warm and fed. That is half of everything.'] }),
+  Q({ id: 'q_tab', title: 'NEURAL TAB', giver: 'guide', icon: 'socket',
+    steps: [{ k: 'hand:neural_tab', icon: 'socket', text: 'Neural tab' }],
+    reward: {},
+    start: ['Wire and plate on the brain stem. One job, no more.', 'Make one at the bench. I will show you where it goes.'],
+    done: ['Steady hands. Bring it to the table.'],
+    next: ['q_install'] }),
+  // ---------------------------------------------------------------- 0:16 .. 0:20 the install and the first haul
+  Q({ id: 'q_install', title: 'THE INSTALL', giver: 'guide', icon: 'cross',
+    steps: [{ k: 'implant', icon: 'cross', text: 'Install the tab' }, { k: 'path:hauls', icon: 'crate', text: 'It hauls' }],
+    reward: {},
+    start: ['Strap it down gently. It wakes up a worker.', 'Then give it a job. Hauling. Something simple.'],
+    done: ['Look at that. It works for you now. Keep it fed.'] }),
+  // ---------------------------------------------------------------- 0:24 after the storm
+  Q({ id: 'q_feed', title: 'HUNGER', giver: 'unit07', icon: 'sapling',
+    steps: [{ k: 'feed', icon: 'sapling', text: 'Feed the herd' }],
+    reward: {},
+    start: ['LOG: THE STORM SPOILED THE FODDER. HERD FOOD CRITICAL.', 'LOG: HUNGRY BEASTS TURN. WATCH THE ROGUE METER.'],
+    done: ['LOG: HERD FED. ROGUE METER FALLING.'],
+    after: { event: 'teo-dead' }, next: ['q_mourn', 'q_life'] }),
+  Q({ id: 'q_mourn', title: 'REMEMBER', giver: 'unit07', icon: 'photo',
+    steps: [{ k: 'room:memorial', icon: 'photo', text: 'Memorial' }],
+    reward: {},
+    start: ['LOG: TEO BARRERA. GRAVE BY THE PENS.', 'LOG: HE ASKED FOR A PLACE WHERE HE COULD SEE THEM.'],
+    done: ['LOG: MEMORIAL STANDING. THE COLONY REMEMBERS.'] }),
+  // ---------------------------------------------------------------- 0:28 life signs: gates the LAB
+  Q({ id: 'q_life', title: 'LIFE SIGNS', giver: 'unit07', icon: 'dna',
+    steps: [{ k: 'path:second_species', icon: 'paw', text: '2nd species' }],
+    reward: { opens: ['sampler_sequencer', 'splice_rig', 'breeding_pen'] },
+    start: ['LOG: ONE SPECIES IN THE PENS. TEO\'S NOTES SAY: TWO.', 'LOG: CATCH A DIFFERENT KIND. THE LAB NEEDS BOTH.'],
+    done: ['LOG: TWO GENOMES ON FILE. THE GENE LAB IS OPEN.'] }),
+  // ---------------------------------------------------------------- 1:50 orders: gates beast squads (TROOPS)
+  Q({ id: 'q_orders', title: 'ORDERS', giver: 'unit07', icon: 'arms',
+    steps: [{ k: 'job:guard', icon: 'arms', text: 'Post a guard' }, { k: 'order', n: 2, icon: 'boot', text: 'Squad orders' }],
+    reward: {},
+    start: ['LOG: MOVEMENT ON THE RIDGE. PREDATORS.', 'LOG: GIVE A BEAST THE GUARD JOB. THEN GROUP THEM AND GIVE ORDERS.'],
+    done: ['LOG: SQUADS FORMED. THE HERD HOLDS THE LINE.'],
+    after: { node: 'guard_job' } }),
 ];
 export const QUEST: Record<string, QuestDef> = Object.fromEntries(QUESTS.map((q) => [q.id, q]));

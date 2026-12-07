@@ -119,7 +119,8 @@ export class BioUI {
   private resize() { this.ov.width = innerWidth; this.ov.height = innerHeight; }
   private get active() { return this.g.hud.root.style.display !== 'none' && !document.body.classList.contains('lab-open'); }
   private selected(): Creature[] { return this.g.sel.filter((c) => !c.dead && c.faction === 'veyr'); }
-  private selWorkers(): Worker[] { return this.selected().map((c) => this.bt.worker(c)).filter(Boolean) as Worker[]; }
+  /** the selected engineered workers (a ranch beast has its own card and jobs: ui/lab7/beasts.ts) */
+  private selWorkers(): Worker[] { return this.selected().filter((c) => !(c as unknown as { __beast?: unknown }).__beast).map((c) => this.bt.worker(c)).filter(Boolean) as Worker[]; }
 
   // ============================================================================================ input
   private onKey = (e: KeyboardEvent) => {

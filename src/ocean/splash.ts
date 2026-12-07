@@ -112,7 +112,6 @@ export class Splashes {
     if (core && Math.hypot(core.x - P.x, core.z - P.z) < 2) {
       core.y = P.y + 0.1; core.mesh.position.y = core.y; core.mesh.visible = false;
       const cap = (g as unknown as { cap: THREE.Mesh | null }).cap; if (cap) { cap.position.y = core.y; cap.visible = false; }
-      if (!g.player?.started) g.child.root.position.set(P.x, P.y + 1.15, P.z);
     }
     if (g.player?.started) P.model.setHatch(Math.min(1, P.model.root.userData.h = (P.model.root.userData.h ?? 0) + dt * 0.8));
   }

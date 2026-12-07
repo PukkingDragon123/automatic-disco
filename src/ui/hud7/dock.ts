@@ -1,6 +1,6 @@
-// HUD v7 · THE MAIN DOCK. Five floating 3D icons along the bottom centre (BUILD a blueprint sheet and its roll,
-// RESEARCH a brass microscope, TROOPS a soldier's helmet, LAB a gene tank with an embryo in lit fluid, SHIP the
-// research ship with its turning hab ring), each with its name floating under it in Alagard. Hover lifts, glows and
+// HUD v7 · THE MAIN DOCK. V9: BUILD (a blueprint sheet and its roll), BEASTS (a sculpted stiltwool, the colony's first
+// beast), LAB (a gene tank with an embryo in lit fluid), PATH (a brass compass: the PATH board) and TROOPS (a soldier's
+// helmet: hidden until the Guard job is on the PATH), each with its name floating under it in Alagard. Hover lifts, glows and
 // tilts the model toward the pointer; a press squashes it in 3D with a click; a badge pops when something needs you.
 // Each slot opens its mode through its own TRANSITION (BUILD swoops, RESEARCH and SHIP iris on the icon, TROOPS slams
 // the blast shutters, LAB dissolves). The modes belong to other agents: they plug in with dock.register(id, open);
@@ -13,25 +13,39 @@ import { uiSfx } from '../kit/sound';
 import { installKitStyle } from '../kit/style';
 import { bindTip, panel, keyHint } from '../kit/panel';
 import { shake } from '../kit/juice';
-import { QUEST } from '../../story/questData';
-import { PEOPLE } from '../../social/social';
-import { ITEMS } from '../../factory/items';
-import { NODE } from '../../research/unlocks';
+import { NODE, ROWS, STEP_TEXT } from '../../research/path';
 import { hudIcon } from './icons3d';
 import { bigHud } from './frame8';
 import { IconLive } from '../icons8/studio';
 import { DOCK8, DOCK8_ANIM } from '../icons8/dock';
+import { mCompass } from '../icons8/hud';
+import * as THREE from 'three';
+import { designOf } from '../../beasts/pheno';
+import { ARCHETYPES, archetypeGenome } from '../../beasts/archetypes';
+import { buildSpeciesModel, makeInstance } from '../../life/creatureMesh';
+
+/** the BEASTS slot's hero prop: the first archetype sculpted from its genome (the gene tank if the sculpt fails) */
+function mBeast(): THREE.Group {
+  try {
+    const m = buildSpeciesModel(designOf(archetypeGenome(ARCHETYPES[0], 3))), { mesh } = makeInstance(m);
+    const g = new THREE.Group(), box = new THREE.Box3().setFromObject(mesh), sz = box.getSize(new THREE.Vector3()), k = 1.6 / Math.max(sz.x, sz.y, sz.z, 0.01);
+    mesh.scale.setScalar(k); mesh.position.set(-((box.min.x + box.max.x) / 2) * k, -box.min.y * k - 0.6, -((box.min.z + box.max.z) / 2) * k); mesh.rotation.y = -0.6;
+    g.add(mesh); return g;
+  } catch (e) { console.warn('dock beast icon', e); return DOCK8.lab(); }
+}
+const MODEL: Record<DockId, () => THREE.Group> = { build: DOCK8.build, beasts: mBeast, lab: DOCK8.lab, path: mCompass, troops: DOCK8.troops };
+const ANIM: Partial<Record<DockId, (r: THREE.Object3D, t: number, hot: number) => void>> = { lab: DOCK8_ANIM.lab };
 /** what each mode is for (tooltip) and its key */
 const INFO: Record<DockId, [string, string]> = {
-  build: ['Place and move buildings on a top-down blueprint of the region: costs, locked and unlocked builds.', 'B'],
-  research: ['The skill tree: spend knowledge and closeness to learn new functions one by one.', 'K'],
-  troops: ['Your people and units: select, group, give orders; health, morale and needs.', 'T'],
-  lab: ['Bio-engineering: fit robotic parts to your worker creatures and file the design.', 'L'],
-  ship: ['The MERIDIAN in orbit: its rooms and functions, the crew, the main monitor.', 'U'],
+  build: ['Place machines and draw rooms on a top-down blueprint of the region: costs, locked and open builds.', 'B'],
+  beasts: ['The herd: every beast, its jobs, needs and rogue meter; implants and lineages.', 'H'],
+  lab: ['The Gene Lab: sample, sequence and splice; fit cyber parts to your beasts.', 'L'],
+  path: ['The PATH: what is open, what the next lesson, Colony Index tier or Research Points open.', 'K'],
+  troops: ['Beast squads: group your guards, give orders; health, morale and the rogue meter.', 'T'],
 };
 /** the dock's hotkeys (the game routes them to dock.open: game.ts key()) */
-export const DOCK_KEYS: Record<DockId, string> = { build: 'B', research: 'K', troops: 'T', lab: 'L', ship: 'U' };
-const KEY_DOCK: Record<string, DockId> = { b: 'build', k: 'research', t: 'troops', l: 'lab', u: 'ship' };
+export const DOCK_KEYS: Record<DockId, string> = { build: 'B', beasts: 'H', lab: 'L', path: 'K', troops: 'T' };
+const KEY_DOCK: Record<string, DockId> = { b: 'build', h: 'beasts', l: 'lab', k: 'path', t: 'troops' };
 /** for screens that hold the keyboard (troops, lab, ship): a dock hotkey switches mode (its own key closes it).
  *  Returns true when it took the key. The open runs a tick later, after every listener has seen this key. */
 export function dockHotkey(e: KeyboardEvent): boolean {
@@ -45,12 +59,12 @@ export function dockHotkey(e: KeyboardEvent): boolean {
   return true;
 }
 
-export type DockId = 'build' | 'research' | 'troops' | 'lab' | 'ship';
-/** the slots the dock draws (V9: no SHIP slot, the ship is MERIDIAN's; 'ship' stays in DockId until R2's dock) */
-export const DOCK_IDS: DockId[] = ['build', 'research', 'troops', 'lab'];
-const NAMES: Record<DockId, string> = { build: 'BUILD', research: 'RESEARCH', troops: 'TROOPS', lab: 'LAB', ship: 'SHIP' };
-const KIND: Record<DockId, TransitionKind> = { build: 'swoop', research: 'iris', troops: 'shutter', lab: 'dissolve', ship: 'iris' };
-const STAGE: Record<DockId, Mat> = { build: 'blueprint', research: 'brass', troops: 'olive', lab: 'enamel', ship: 'steel' };
+export type DockId = 'build' | 'beasts' | 'lab' | 'path' | 'troops';
+/** the slots the dock draws (V9 1: BUILD, BEASTS, LAB, PATH; TROOPS appears once the Guard job is on the PATH) */
+export const DOCK_IDS: DockId[] = ['build', 'beasts', 'lab', 'path', 'troops'];
+const NAMES: Record<DockId, string> = { build: 'BUILD', beasts: 'BEASTS', lab: 'LAB', path: 'PATH', troops: 'TROOPS' };
+const KIND: Record<DockId, TransitionKind> = { build: 'swoop', beasts: 'dissolve', lab: 'dissolve', path: 'iris', troops: 'shutter' };
+const STAGE: Record<DockId, Mat> = { build: 'blueprint', beasts: 'olive', lab: 'enamel', path: 'brass', troops: 'olive' };
 export interface DockCtx {
   id: DockId; x: number; y: number;
   /** the transition this slot played (already covering when open() runs, unless 'none') */
@@ -77,7 +91,7 @@ export class Dock {
     for (const id of DOCK_IDS) {
       // ICONS v8: each slot's hero prop is a studio still (detailed PBR model, rig, AO, thin ink) that turns while hovered
       const fi = floatIcon({
-        live: new IconLive(DOCK8[id], { w: IW, h: IH, hotSpin: id === 'build' ? 1.2 : 1.8, anim: DOCK8_ANIM[id] }), name: NAMES[id], size: [IW / 2, IH / 2], scale: 2, sound: '', nameSize: 16,
+        live: new IconLive(MODEL[id], { w: IW, h: IH, hotSpin: id === 'build' ? 1.2 : 1.8, anim: ANIM[id] }), name: NAMES[id], size: [IW / 2, IH / 2], scale: 2, sound: '', nameSize: 16,
         onClick: () => this.open(id),
       });
       fi.el.dataset.dock = id;
@@ -101,7 +115,8 @@ export class Dock {
     fit(); addEventListener('resize', fit); this.offResize = () => removeEventListener('resize', fit);
     // events that raise a badge until the slot is opened
     const bump = (id: DockId) => { this.counts[id] = (this.counts[id] ?? 0) + 1; this.badge(id, this.counts[id]!); };
-    g?.on?.('scan', () => bump('research'));
+    g?.on?.('rp', () => bump('path'));
+    g?.on?.('unlock', () => bump('path'));
     g?.on?.('specimen-delivered', () => bump('lab'));
     g?.on?.('sample', () => bump('lab'));
   }
@@ -155,17 +170,10 @@ export class Dock {
   /** open a slot's mode with its transition */
   /** why a locked slot is locked: the skill-tree node that opens it, in words */
   private lockWhy(id: DockId) {
-    type R = { k: string; ok: boolean; id?: string; npc?: string; kind?: string; have?: number; need?: number; n?: number; of?: number };
-    const u = (this.g as unknown as { unlocks?: { nodeFor?(f: string): { id: string; name: string } | null; reqs?(id: string): R[] } } | null)?.unlocks;
-    const node = u?.nodeFor?.('dock:' + id); if (!node) return 'Locked: not learned yet';
-    const miss = (u?.reqs?.(node.id) ?? []).filter((r) => !r.ok).map((r) => {
-      if (r.k === 'quest') return `finish the quest ${(QUEST[r.id!]?.title ?? r.id!).toUpperCase()}`;
-      if (r.k === 'close') return `closeness ${r.need} with ${PEOPLE[r.npc!]?.name ?? r.npc} (now ${r.have})`;
-      if (r.k === 'know') return `${r.need} ${String(r.kind).toUpperCase()} knowledge (have ${r.have})`;
-      if (r.k === 'item') return `${r.need} ${ITEMS[r.id as keyof typeof ITEMS]?.name ?? r.id} (have ${r.have})`;
-      return r.k === 'need' && NODE[r.id!] ? `learn ${NODE[r.id!].name.toUpperCase()} first` : 'an earlier node first';
-    });
-    return `Locked: learn ${node.name.toUpperCase()}${miss.length ? `. Needs ${miss.slice(0, 2).join(', ')}` : ' on the skill tree'}`;
+    const u = (this.g as unknown as { unlocks?: { nodeFor?(f: string): { id: string; name: string; row: number } | null } } | null)?.unlocks;
+    const node = u?.nodeFor?.('dock:' + id); if (!node) return 'Locked: not on the PATH yet';
+    const row = ROWS[node.row], rg = row?.gate, gate = !rg ? '' : 'step' in rg ? STEP_TEXT[rg.step] : `Colony Index tier ${rg.ci}`;
+    return `Locked: opens with ${NODE[node.id]?.name.toUpperCase() ?? node.name.toUpperCase()}${gate ? ` (${gate.toLowerCase()}, about ${row.t} in)` : ''}`;
   }
   /** fold the HUD's own overlays and end a conversation before a mode opens */
   clearOverlays() {
@@ -224,13 +232,12 @@ export class Dock {
   }
   /** the game's own screens for the slots nobody registered yet */
   private hook(id: DockId, ctx: DockCtx): boolean {
-    const g = this.g as unknown as { colony?: { shipLink?(): void } | null; opts?: { hooks?: Record<string, ((g: Game) => void) | undefined> } } | null;
+    const g = this.g as unknown as { opts?: { hooks?: Record<string, ((g: Game) => void) | undefined> } } | null;
     if (!g) return false;
     const h = g.opts?.hooks ?? {};
     const run = (f: () => void) => { void transition(ctx.kind === 'none' ? 'iris' : ctx.kind, f, { x: ctx.x, y: ctx.y }); return true; };
-    if (id === 'ship' && g.colony?.shipLink) return run(() => g.colony!.shipLink!());
     if (id === 'lab' && h.openLab) return run(() => h.openLab!(this.g!));
-    if (id === 'research' && h.openSkills) return run(() => h.openSkills!(this.g!));
+    if (id === 'path' && h.openSkills) return run(() => h.openSkills!(this.g!));
     return false;
   }
   /** a stub stage: the slot's model big on a plate of its material, a BACK icon */

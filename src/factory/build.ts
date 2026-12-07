@@ -7,13 +7,18 @@
 // runs). X dismantles (full refund; a site is cancelled and its delivered materials returned). Blueprints copy a
 // rectangle of machines and paste it elsewhere (turnable). The same pointer also assigns workers. On touch: tap to set
 // the ghost, tap it again to build, drag to lay belts.
+// V9 2.7: runs (belts, pipes, walls, fences, foundations, dams, field tiles) are no longer laid at once: every tile of
+// a dragged run is a GHOST TILE, a construction site job (0.5 s once its material is delivered) the pod's drones and
+// workers serve. The ROOM, DOOR, WINDOW and WALL PORT cards are tools (src/ui/build/roomtool.ts). Indoor machines get
+// a red ghost ('needs a room') outside a finished room and need 0.5 m clear at their ports (rooms/rooms.ts
+// canPlaceInside); runs cross a room's wall only at a wall port.
 // In the blueprint mode a placed building or site is clicked to SELECT it (move, rotate, info, pause, dismantle float
 // over it), dragged (or MOVE) to carry it elsewhere, turned a quarter in place (ROTATE); every placement drops in with
 // a squash-and-stretch bounce and dust (bpmode.ts `drop`). Outside build mode a plain click on a machine opens its
 // blueprint sheet (src/ui/build/sheet.ts).
 import * as THREE from 'three';
 import type { Factory, FBuilding } from './factory';
-import { FDEFS, isBelt, isDrag, footW, footD, type FKind } from './defs';
+import { FDEFS, isBelt, isDrag, footW, footD, DIRS, type FKind } from './defs';
 import { modelFor, beltGeo } from './models';
 import { machineMaterial } from './tex';
 import { RECIPE } from './recipes';
@@ -21,7 +26,11 @@ import { gbufNone } from '../gfx/gbuf';
 import type { Hotbar } from '../ui/build/hotbar';
 import type { BuildMenu } from '../ui/build/menu';
 import { buildingLock } from '../logistics/unlocks';
-import { shapeOf } from '../logistics/catalog';
+import { shapeOf, toolOf } from '../logistics/catalog';
+import { RoomTool } from '../ui/build/roomtool';
+import { roomsOf } from '../rooms/system';
+import { segments } from '../rooms/grid';
+import { fieldGhostGeo } from '../rooms/field';
 import { RAMPS } from '../art/palette';
 import { toast } from '../ui/kit';
 import { sfx } from '../audio/audio';
@@ -39,8 +48,8 @@ export const isSiteT = (t: Placed): t is Site => (t as Site).need !== undefined 
 export interface BlueprintPart { kind: FKind; dx: number; dz: number; r: number; recipe?: string }
 export interface Blueprint { w: number; d: number; parts: BlueprintPart[] }
 interface Ghost { kind: FKind; cx: number; cz: number; r: number; ok: boolean; why: string | null }
-/** laid as a run, at once (no construction site) */
-export const isRun = (k: FKind) => isDrag(k) || k === 'fence';
+/** dragged as a run of 1 m ghost tiles (each a construction-site job) */
+export const isRun = (k: FKind) => isDrag(k) || k === 'fence' || k === 'field';
 /** a hologram: additive phosphor light with scanlines climbing the model and a bright rim where it turns away */
 function holoMaterial(col: number) {
   const U = { uTime: { value: 0 }, uCol: { value: new THREE.Color(col) } };
@@ -90,6 +99,8 @@ export class Build {
   moving: { b: FBuilding | null; s: Site | null; kind: FKind; r0: number } | null = null;
   /** a press on a placed building: a drag carries it, a click selects it */
   private press: { t: Placed; x: number; y: number } | null = null;
+  /** the ROOM / DOOR / WINDOW / WALL PORT tools and the room selection */
+  readonly room: RoomTool;
   /** opens the node map (set by the factory UI) */
   onNodes?: () => void;
   /** the last key event this build mode used (game.ts skips its own handling of it) */
@@ -102,6 +113,7 @@ export class Build {
   onDismiss?: () => void;
 
   constructor(readonly f: Factory) {
+    this.room = new RoomTool(this);
     (this.badMat as unknown as { onBeforeCompile: unknown }).onBeforeCompile = ((prev) => (sh: THREE.WebGLProgramParametersWithUniforms, r: THREE.WebGLRenderer) => { prev.call(this.badMat, sh, r); (sh.uniforms.uGhost.value as THREE.Color).setHex(RAMPS.stampRed[3]); })(this.badMat.onBeforeCompile);
     this.badMat.customProgramCacheKey = () => 'fac-ghost-bad';
     // the good ghost reads blue under the hologram
@@ -145,6 +157,7 @@ export class Build {
     if (!this.active) return;
     if (this.moving) this.cancelMove();
     this.active = false; this.kind = null; this.tool = 'place'; this.drag = null; this.pending = null; this.selected = null; this.press = null;
+    this.room.setSel(null); this.room.cancel();
     this.menu?.close();
     this.clearGhosts(); this.ghosts = []; this.grid.visible = false; this.foot.visible = false;
     const g = this.g;
@@ -169,8 +182,8 @@ export class Build {
   hideGhost() { this.cell = null; this.ground = null; this.ghosts = []; this.why = null; this.clearGhosts(); this.grid.visible = false; this.foot.visible = false; this.hoverKey = ''; }
   /** released over the map: build what is in hand there */
   dropHere() { if (this.ghosts.length) this.commit(); }
-  /** put down what is in hand */
-  drop() { if (this.moving) return; this.kind = null; this.tool = 'select'; this.ghosts = []; this.clearGhosts(); this.onChange?.(); }
+  /** put down what is in hand (a ROOM / opening tool dragged out of the tray stays in hand: it is used by dragging) */
+  drop() { if (this.moving || toolOf(this.kind)) return; this.kind = null; this.tool = 'select'; this.ghosts = []; this.clearGhosts(); this.onChange?.(); }
   /** keys build mode owns while it is open (game.ts asks before its own handling) */
   wantsKey(k: string) { return this.active && /^[0-9]$/.test(k); }
   setTool(t: Tool) {
@@ -224,7 +237,7 @@ export class Build {
     }
     if (!this.active || !this.canvasEv(e) && !this.drag && !this.carryDrag) return;
     if (this.drag && Math.hypot(e.clientX - this.drag.sx, e.clientY - this.drag.sy) > 8) this.drag.on = true;
-    if (this.drag?.touch && !(this.kind && isRun(this.kind)) && this.tool !== 'copy') return;
+    if (this.drag?.touch && !(this.kind && (isRun(this.kind) || toolOf(this.kind) === 'room')) && this.tool !== 'copy') return;
     this.hoverAt(e.clientX, e.clientY);
   };
   private tap: { x: number; y: number; t: number } | null = null;
@@ -253,7 +266,7 @@ export class Build {
     if (!this.active || !this.drag || e.button !== 0) return;
     const d = this.drag; this.drag = null;
     e.stopPropagation();
-    if (d.touch && d.on && !(this.kind && isRun(this.kind)) && this.tool !== 'copy') return; // a pan, not a tap
+    if (d.touch && d.on && !(this.kind && (isRun(this.kind) || toolOf(this.kind) === 'room')) && this.tool !== 'copy') return; // a pan, not a tap
     this.hoverAt(e.clientX, e.clientY);
     this.click(e.clientX, e.clientY, d, e.shiftKey);
   };
@@ -265,6 +278,7 @@ export class Build {
     if (/^[0-9]$/.test(k)) { eat(); if (!e.repeat) this.hotbar?.use((Number(k) + 9) % 10); return; }
     if (k === 'Escape') {
       // one step back at a time: the building in hand, the planner, then build mode itself (game.ts)
+      if (this.room.sel && !this.kind && this.tool === 'select') { eat(); this.room.setSel(null); return; }
       if (this.moving || this.kind || this.tool !== 'select' || this.selected) { eat(); this.back(true); return; }
       if (this.menu?.isOpen) { eat(); this.menu.close(); this.onChange?.(); return; }
       return;
@@ -289,6 +303,7 @@ export class Build {
    *  build mode closes on a right-click) */
   private back(esc = false) {
     if (this.moving) { this.cancelMove(); return; }
+    if (this.room.cancel()) { this.onChange?.(); return; }
     if (this.tool !== 'select' || this.kind) { this.kind = null; this.tool = 'select'; this.pending = null; this.ghosts = []; this.clearGhosts(); this.onChange?.(); sfx('click', 0.8, 0.4); return; }
     if (this.selected) { this.selected = null; this.onChange?.(); return; }
     if (!esc) this.close();
@@ -370,23 +385,32 @@ export class Build {
     this.why = null;
     if (!this.cell) { this.drawGhosts(); return; }
     const [x, z] = this.cell;
-    if (this.tool === 'place' && this.kind) {
-      const def = FDEFS[this.kind];
-      const cells = this.drag?.on && isRun(this.kind) ? this.path(this.drag.x, this.drag.z, x, z, this.kind) : [[x, z, this.rot]] as [number, number, number][];
+    if (this.tool === 'place' && this.kind && toolOf(this.kind)) {
+      // a room tool: the outline or the opening is the room tool's (no machine ghost)
+      this.room.refresh();
+      this.why = this.room.why;
+    } else if (this.tool === 'place' && this.kind) {
+      const def = FDEFS[this.kind], run = isRun(this.kind);
+      const cells = this.drag?.on && run ? this.path(this.drag.x, this.drag.z, x, z, this.kind) : [[x, z, this.rot]] as [number, number, number][];
+      let prev: [number, number] | null = null;
       for (const [cx0, cz0, r] of cells) {
         const w = footW(def, r), d = footD(def, r);
-        const cx = isRun(this.kind) && this.drag?.on ? cx0 : cx0 - Math.floor((w - 1) / 2), cz = isRun(this.kind) && this.drag?.on ? cz0 : cz0 - Math.floor((d - 1) / 2);
-        const why = isRun(this.kind) || !f.sites ? f.why(this.kind, cx, cz, r) : f.sites.why(this.kind, cx, cz, r);
+        const cx = run && this.drag?.on ? cx0 : cx0 - Math.floor((w - 1) / 2), cz = run && this.drag?.on ? cz0 : cz0 - Math.floor((d - 1) / 2);
+        // runs: placement only (the whole run's bill is checked below); machines: placement, the bill, the inside rule
+        let why = run || !f.sites ? f.why(this.kind, cx, cz, r) : f.sites.why(this.kind, cx, cz, r);
+        if (!why) why = run ? this.wallCross(prev, [cx, cz]) : this.insideWhy(this.kind, cx, cz, r);
+        if (!why && run && f.sites?.siteAt(cx, cz)) why = 'A site is already there';
+        prev = [cx, cz];
         this.ghosts.push({ kind: this.kind, cx, cz, r, ok: !why, why });
         if (why && !this.why) this.why = why;
       }
-      // the whole run must be affordable
-      if (this.ghosts.length > 1) { const n = this.ghosts.filter((g) => g.ok).length; for (const [k, v] of Object.entries(def.cost)) if (f.count(k) < (v ?? 0) * n) { this.why = `Needs ${(v ?? 0) * n} ${k.replace('_', ' ')} for the run`; } }
+      // the whole run must be affordable (what is free in the stores after the other sites' earmarks)
+      if (run && f.sites) { const n = this.ghosts.filter((g) => g.ok).length, lack = n ? f.sites.costLack(f.sites.costOf(def), n) : null; if (lack) { this.why = `${lack} for the run`; if (this.ghosts.length === 1) this.ghosts[0].ok = false; } }
     } else if (this.tool === 'move' && this.moving) {
       // carrying a placed building: where it would go, judged as if it were not standing where it stands now
       const mv = this.moving, def = FDEFS[mv.kind], w = footW(def, this.rot), d = footD(def, this.rot);
       const cx = x - Math.floor((w - 1) / 2), cz = z - Math.floor((d - 1) / 2);
-      const why = this.withoutSelf(() => f.why(mv.kind, cx, cz, this.rot, true));
+      const why = this.withoutSelf(() => f.why(mv.kind, cx, cz, this.rot, true)) ?? this.insideWhy(mv.kind, cx, cz, this.rot, mv.b?.id);
       this.ghosts.push({ kind: mv.kind, cx, cz, r: this.rot, ok: !why, why });
       this.why = why;
     } else if (this.tool === 'paste' && this.blueprint) {
@@ -402,9 +426,42 @@ export class Build {
     }
     this.drawGhosts();
   }
+  /** the inside rule (rooms/rooms.ts): an indoor machine needs a finished room round it and 0.5 m clear at its ports
+   *  (the middle of its front, the output side, and of its back); outdoor things are exempt */
+  insideWhy(kind: FKind, cx: number, cz: number, r: number, self?: number): string | null {
+    const R = roomsOf(this.g); if (!R) return null;
+    const def = FDEFS[kind], w = footW(def, r), d = footD(def, r), x = cx + w / 2, z = cz + d / 2;
+    const [fx, fz] = DIRS[r & 3], hx = fx ? w / 2 : 0, hz = fz ? d / 2 : 0;
+    // the ports: the output face (front) and the input face (back), where they have them
+    const ports: { x: number; z: number; nx: number; nz: number }[] = [];
+    if (def.output !== 'none' && (def.station || def.extract || def.output)) ports.push({ x: x + fx * hx, z: z + fz * hz, nx: fx, nz: fz });
+    if (def.input !== 'none' && (def.station || def.input)) ports.push({ x: x - fx * hx, z: z - fz * hz, nx: -fx, nz: -fz });
+    const room = R.set.at(x, z), me = self !== undefined ? room?.contents.find((c) => c.id === self) : undefined;
+    const c = R.set.canPlaceInside(kind, { x, z, w, d, ports }, me);
+    return c.ok ? null : c.reason ? c.reason.charAt(0).toUpperCase() + c.reason.slice(1) : 'Needs a room';
+  }
+  /** a run steps from one tile to the next: across a room's wall only through a wall port */
+  private wallCross(a: [number, number] | null, b: [number, number]): string | null {
+    const R = roomsOf(this.g); if (!R || !a) return null;
+    const ra = R.set.at(a[0] + 0.5, a[1] + 0.5), rb = R.set.at(b[0] + 0.5, b[1] + 0.5);
+    if (ra === rb) return null;
+    const mx = (a[0] + b[0]) / 2 + 0.5, mz = (a[1] + b[1]) / 2 + 0.5;
+    for (const r of [ra, rb]) {
+      if (!r) continue;
+      const s = segments(r.outline).find((q) => Math.abs(q.mx - mx) < 0.3 && Math.abs(q.mz - mz) < 0.3);
+      if (!s || !r.openings.some((o) => o.seg === s.key && o.kind === 'port')) return 'Through a wall: fit a wall port there first';
+    }
+    return null;
+  }
   /** an L-shaped run from (x0,z0) to (x1,z1): the long leg first; belts face along the way they go */
   private path(x0: number, z0: number, x1: number, z1: number, kind: FKind): [number, number, number][] {
     const out: [number, number, number][] = [];
+    if (kind === 'field') {
+      // a field: the rectangle in 1 m tiles
+      const sx = Math.sign(x1 - x0) || 1, sz = Math.sign(z1 - z0) || 1;
+      for (let z = z0; sz > 0 ? z <= z1 : z >= z1; z += sz) for (let x = x0; sx > 0 ? x <= x1 : x >= x1; x += sx) out.push([x, z, 0]);
+      return out.slice(0, 64);
+    }
     if (kind === 'found') {
       // a floor: fill the rectangle in 2 m slabs
       const sx = Math.sign(x1 - x0) || 1, sz = Math.sign(z1 - z0) || 1;
@@ -483,13 +540,19 @@ export class Build {
   // ------------------------------------------------------------------ actions
   private click(mx: number, my: number, d: { x: number; z: number; on: boolean; touch: boolean }, shift: boolean) {
     const f = this.f;
-    if (this.tool === 'select' && this.bp) { if (this.selected) { this.selected = null; this.onChange?.(); } return; }
+    if (this.tool === 'place' && this.kind && toolOf(this.kind)) { this.room.click(d.on); this.onChange?.(); return; }
+    if (this.tool === 'select' && this.bp) {
+      if (this.selected) { this.selected = null; this.onChange?.(); return; }
+      // a room's floor: select the room
+      this.room.selectAt(mx, my);
+      return;
+    }
     if (this.tool === 'select' || this.tool === 'assign' && !this.pending) { const b = this.pick(mx, my); f.render.sel = b; this.onInspect?.(b); if (b) sfx('click', 1, 0.6); return; }
     if (this.tool === 'dismantle') {
       const gp = this.g.groundAt(mx, my), site = gp && f.sites ? f.sites.siteAt(Math.floor(gp.x), Math.floor(gp.z)) : null;
       if (site) { f.sites.cancel(site); toast(`Site cancelled: <b>${site.def.name}</b> (delivered materials returned)`, 'info', 1600); this.refresh(); return; }
       const b = this.pick(mx, my);
-      if (!b) return;
+      if (!b) { this.room.demolishAt(mx, my); return; }
       f.remove(b, true);
       f.g.fx.burst(b.x, b.y + 0.5, b.z, 16, RAMPS.steel[5], { speed: 2, up: 2.5, size: 3, life: 0.6, grav: 8 });
       sfx('crack', 1.2, 0.6);
@@ -532,6 +595,23 @@ export class Build {
     let n = 0;
     const bp = this.tool === 'paste' ? this.blueprint : null;
     let sites = 0;
+    // a run: every ghost tile is a site job (nothing is laid at once); the run's whole bill is earmarked
+    if (f.sites && this.ghosts.length && isRun(this.ghosts[0].kind)) {
+      const ok = this.ghosts.filter((g) => g.ok), def = FDEFS[this.ghosts[0].kind];
+      const lack = ok.length ? f.sites.costLack(f.sites.costOf(def), ok.length) : 'Nothing to lay here';
+      if (lack) { sfx('deny'); toast(lack, 'warn', 1500); return; }
+      let k = 0;
+      for (const gh of ok) {
+        const s = f.sites.place(gh.kind, gh.cx, gh.cz, gh.r);
+        if (!s) continue;
+        k++;
+        this.ghostTile(s);
+        if (this.bp && (ok.length <= 3 || k % 4 === 1)) this.bp.drop({ site: s });
+      }
+      if (k) { play('drop', 1.25, 0.35); toast(`${k} ghost tile${k > 1 ? 's' : ''} of <b>${def.name}</b>: the drones bring the material, then lay each in half a second`, 'info', 1800); }
+      this.refresh();
+      return;
+    }
     this.ghosts.forEach((gh, i) => {
       if (!gh.ok) return;
       if (!isRun(gh.kind) && f.sites) {
@@ -556,6 +636,16 @@ export class Build {
     if (sites && !this.bp) toast(sites > 1 ? `<b>${sites}</b> construction sites staked out` : `Site staked out: <b>${FDEFS[this.ghosts.find((g) => g.ok)!.kind].name}</b> · the crew will bring the materials`, 'info', 1800);
     else if (this.why && !n) { sfx('deny'); toast(this.why, 'warn', 1500); }
     this.refresh();
+  }
+
+  /** a run tile's site: no scaffold, its ghost the tile itself (a belt piece, a field bed) */
+  ghostTile(s: Site) {
+    s.mesh.userData.tile = true;
+    const [scaffold, ghost, rise] = s.mesh.children as THREE.Mesh[];
+    if (scaffold) scaffold.visible = false;
+    const geo = isBelt(s.kind) ? beltGeo('straight', s.kind === 'pipe') : s.kind === 'field' ? fieldGhostGeo() : null;
+    if (geo) { if (ghost) ghost.geometry = geo; if (rise) rise.geometry = geo; }
+    if (isBelt(s.kind)) s.mesh.position.y = Math.max(this.g.region.water - 0.1, this.g.region.heightAt(s.cx + 0.5, s.cz + 0.5)) + 0.02;
   }
 
   // ------------------------------------------------------------------ the blueprint mode: carry, turn, take down
@@ -720,6 +810,9 @@ export class Build {
     const g = this.g;
     if (g.mode.k !== ('factory' as string)) { this.close(); return; }
     if (this.selected && (isSiteT(this.selected) ? !this.f.sites?.list.includes(this.selected) : (this.selected as FBuilding).dead)) this.selected = null;
+    this.room.update();
+    // run tiles staked by anything (a template, a loaded save) wear the ghost-tile look
+    for (const st of this.f.sites?.list ?? []) if (!st.mesh.userData.tile && isRun(st.kind)) { st.mesh.userData.tile = true; this.ghostTile(st); }
     if (g.input.overCanvas && !this.drag?.touch) this.hoverAt(g.input.mx, g.input.my);
   }
 }

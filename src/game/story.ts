@@ -337,7 +337,7 @@ export class Story {
   // ================================================================== objectives
   private buildObjectives() {
     const sk = (id: string) => this.g.run.skills.has(id);
-    const res = () => { const n = new Set<Res>(this.st.kinds); for (const k of RES) if ((this.g.run.res[k] ?? 0) > 0) n.add(k); return n; };
+    const res = () => { const n = new Set<Res>(this.st.kinds); for (const k of RES) if ((this.g.factory?.count(k) ?? 0) > 0) n.add(k); return n; };
     this.objectives = [
       { id: 'gather', text: () => `Gather ore, carbon, water and soil (${res().size}/4)`, done: () => res().size >= 4,
         hint: 'Your intake works. Pull in whatever lies loose: ore from the dark rock, carbon from dead wood, water from the stream, soil from the ground.' },

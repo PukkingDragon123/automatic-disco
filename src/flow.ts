@@ -103,7 +103,6 @@ export class Flow {
     const run = new Run(s.run.seed);
     for (const [id, lvl, from] of s.run.genes) if (GENE[id]) { run.add(id, from, 0); run.genes.get(id)!.level = lvl; }
     run.helix = s.run.helix;
-    for (const k of RES) run.res[k] = Math.max(0, Number(s.run.res?.[k]) || 0);
     run.skills.load(s.run.skills);
     run.plants = Array.isArray(s.run.plants) ? s.run.plants.filter((p) => p && typeof p.name === 'string') : [];
     if (s.run.flags) Object.assign(run.flags, s.run.flags);

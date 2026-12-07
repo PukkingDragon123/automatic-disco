@@ -82,7 +82,7 @@ export class Radio {
   }
   /** the warning voice: the Meridian's lead scientist over the relay (the legacy story's Calder when it runs) */
   calder(text: string, expr: 'surprised' | 'think' | 'happy' | 'sad' = 'surprised') {
-    const st = this.g.story as any;
+    const st = (this.g as any).story;
     if (st && st.calder && !st.calder.dead && st.beat !== 'opening' && st.beat !== 'wake') { st.say([{ text, expr }]); return; }
     toast(`<b>DR. SOLANO · MERIDIAN</b> · ${text}`, 'story', 6500);
     sfx('open', 1, 0.4);

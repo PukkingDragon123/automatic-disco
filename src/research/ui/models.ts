@@ -4,18 +4,11 @@
 import * as THREE from 'three';
 import { FDEFS } from '../../factory/defs';
 import { modelFor } from '../../factory/models';
-import { TECH, type Tech } from '../tech';
 
 const M = new THREE.MeshBasicMaterial();
 const box = (g: THREE.Group, s: [number, number, number], p: [number, number, number], r: [number, number, number] = [0, 0, 0]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(...s), M); m.position.set(...p); m.rotation.set(...r); g.add(m); return m; };
 const cyl = (g: THREE.Group, r0: number, r1: number, h: number, p: [number, number, number], rot: [number, number, number] = [0, 0, 0], n = 16) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, n), M); m.position.set(...p); m.rotation.set(...rot); g.add(m); return m; };
 
-/** the building kinds a tech opens */
-export function buildingKinds(t: Tech): string[] {
-  const out: string[] = [];
-  for (const k in FDEFS) { const d = (FDEFS as Record<string, { kind: string; skill?: string }>)[k]; if (t.buildings?.includes(d.kind) || (d.skill && t.grants?.includes(d.skill))) out.push(d.kind); }
-  return out;
-}
 function building(kind: string): THREE.Group | null {
   const def = (FDEFS as Record<string, any>)[kind]; if (!def) return null;
   try {
@@ -91,16 +84,6 @@ export function blueprintModel(id: string): THREE.Group {
   if (t === 'drone') return drone(k);
   if (t === 'pod') return pod(k);
   return tool(k);
-}
-/** the model a tech offer shows */
-export function techModel(id: string): THREE.Group {
-  const t = TECH[id];
-  let g: THREE.Group | null = null;
-  if (t?.blueprint) g = blueprintModel(t.blueprint);
-  else if (t?.kind === 'building') { for (const k of buildingKinds(t)) { g = building(k); if (g) break; } }
-  else if (t?.kind === 'recipe') g = flask();
-  else if (t?.kind === 'logic') g = logic();
-  return fit(g ?? logic());
 }
 /** scale into a unit footprint (1 m across, up to 1.25 m tall), base at y = 0, centred */
 export function fit(g: THREE.Group, size = 1): THREE.Group {

@@ -145,7 +145,7 @@ export class Factions {
     const out: Tgt[] = [];
     const fb = (this.g as any).factory?.buildings as any[] | undefined;
     if (Array.isArray(fb)) for (const b of fb) { if (!this.alive(b) || (b.faction ?? 'veyr') !== 'veyr') continue; out.push({ ref: b, x: b.x, z: b.z, r: fbR(b), f: 'veyr', soft: SOFT.test(String(b.kind ?? '')), hp: b.hp }); }
-    for (const b of this.g.veyr.buildings) if (!b.dead) out.push({ ref: b, x: b.x, z: b.z, r: b.def.radius, f: 'veyr', core: b === this.g.veyr.core, soft: b.def.kind === 'tap', hp: b.hp });
+    for (const b of this.g.veyr.buildings) if (!b.dead) out.push({ ref: b, x: b.x, z: b.z, r: b.def.radius, f: 'veyr', core: b === this.g.veyr.core, soft: false, hp: b.hp });
     return out;
   }
   playerTargetNear(x: number, z: number, r: number, not?: any): Tgt | null {
@@ -169,7 +169,7 @@ export class Factions {
     if (Array.isArray(robots)) for (const r of robots) if (!r.dead && r.faction === 'veyr') p += Math.max(0.5, (r.maxHp ?? 60) / 60);
     for (const c of this.g.world.creatures) if (!c.dead && c.faction === 'veyr') p += 0.5;
     const fb = (this.g as any).factory?.buildings; if (Array.isArray(fb)) p += fb.length * 0.25;
-    p += ((this.g.child as any)?.stage ?? 0) * 2;
+    p += ((this.g as any).child?.stage ?? 0) * 2;
     return p;
   }
 
@@ -340,7 +340,7 @@ export class Factions {
   }
   /** Unit 07's fists and head work on faction machines and walls too */
   private hookGolem() {
-    const ch: any = this.g.child;
+    const ch: any = (this.g as any).child;
     if (!ch || ch.__factionsHook) return;
     ch.__factionsHook = true;
     const p0 = typeof ch.punch === 'function' ? ch.punch.bind(ch) : null, h0 = typeof ch.headbutt === 'function' ? ch.headbutt.bind(ch) : null;
@@ -351,7 +351,7 @@ export class Factions {
   golemBlow(dmg: number) {
     const p = this.player(); if (!p) return;
     const fx = Math.sin(p.yaw ?? 0), fz = Math.cos(p.yaw ?? 0), size = p.size ?? 1, reach = 0.75 * size + 0.35;
-    const k = 1 + ((this.g.child as any)?.stage ?? 0) * 0.6 + (size > 1 ? 1.5 : 0);
+    const k = 1 + ((this.g as any).child?.stage ?? 0) * 0.6 + (size > 1 ? 1.5 : 0);
     let hit: { ref: any; d: number } | null = null;
     const consider = (ref: any, rr: number) => {
       const dx = ref.x - p.x, dz = ref.z - p.z, dl = Math.hypot(dx, dz) || 1e-3, d = dl - rr;

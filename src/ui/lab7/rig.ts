@@ -27,30 +27,34 @@ import { onFrame } from '../kit/juice';
 import { beastCard, cardCSS, portrait } from './cards';
 
 const CSS = `
-.rg-scr { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(300px, 340px) 1fr minmax(300px, 340px); grid-template-rows: auto auto 1fr auto; gap: 10px; padding: 14px; background: radial-gradient(ellipse at 50% 35%, rgba(26,38,40,.93), rgba(6,8,9,.97)); }
+.rg-scr { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(290px, 340px) minmax(0, 1fr) minmax(290px, 340px); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; padding: 12px 14px; background: radial-gradient(ellipse at 50% 35%, rgba(26,38,40,.93), rgba(6,8,9,.97)); }
 .rg-top { grid-column: 1 / -1; display: flex; align-items: center; gap: 14px; }
 .rg-top .sp { margin-left: auto; }
-.rg-par { display: flex; flex-direction: column; gap: 6px; }
+.rg-par { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
 .rg-step { display: flex; gap: 6px; align-items: center; justify-content: space-between; }
-.rg-mid { grid-row: 2 / 4; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.rg-mid { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
 .rg-slots { border-collapse: separate; border-spacing: 2px 3px; width: 100%; }
-.rg-slots td { padding: 1px 6px; background: rgba(0,0,0,.25); }
+.rg-slots td { padding: 1px 6px; background: rgba(0,0,0,.25); vertical-align: middle; }
+.rg-slots td.od { width: 42%; min-width: 150px; }
+.rg-slots td .k7-t16 { display: block; line-height: 17px; }
 .rg-slots td.sl { color: var(--k7-amber) !important; }
 .rg-slots tr.vial td { background: rgba(60,140,130,.22); }
-.rg-hid { color: #8a8470 !important; }
+.rg-hid { color: #8a8470 !important; font-size: 13px !important; }
 .rg-odds { display: flex; flex-direction: column; gap: 3px; }
-.rg-row { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: center; }
+.rg-row { display: grid; grid-template-columns: 1fr; gap: 4px; margin-top: 8px; }
 .rg-bars { display: flex; height: 18px; border: 2px solid #08090c; background: #101210; }
 .rg-bar { position: relative; overflow: hidden; border-right: 2px solid #08090c; display: flex; align-items: center; padding-left: 4px; }
 .rg-bar:last-child { border-right: 0; }
 .rg-bar span { font: 12px 'Alagard', monospace; color: #08090c; white-space: nowrap; }
 .rg-kid { display: flex; align-items: center; gap: 10px; }
-.rg-bank { grid-row: 2 / 4; grid-column: 3; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
-.rg-list { display: flex; flex-direction: column; gap: 3px; overflow-y: auto; max-height: 260px; }
+.rg-bank { grid-row: 2; grid-column: 3; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
+.rg-list { display: flex; flex-direction: column; gap: 3px; overflow-y: auto; max-height: 150px; }
 .rg-it { display: flex; align-items: center; gap: 6px; justify-content: space-between; padding: 2px 6px; background: rgba(0,0,0,.25); }
 .rg-foot { grid-column: 1 / -1; display: flex; gap: 12px; align-items: center; justify-content: center; }
 .rg-sel { font: 16px 'Alagard', monospace; background: #1a1c18; color: var(--k7-cream); border: 2px solid #08090c; }
 `;
+/** an allele label short enough for an odds bar ("Mossback", "2 butts") */
+const short = (l: string) => (l.length > 11 ? l.split(/[ (]/)[0] : l);
 const BAR = ['#9fe08a', '#ffc560', '#a8c4db', '#e36a4c', '#c8a0e0', '#f2ead2'];
 let css = false;
 function installCSS() { cardCSS(); if (css) return; css = true; const st = document.createElement('style'); st.textContent = CSS; document.head.append(st); }
@@ -77,11 +81,12 @@ export class SpliceRig {
     el.append(top);
     this.pA = panel({ title: 'MOTHER', tone: 'olive', serial: 'TARGET' });
     this.pB = panel({ title: 'FATHER', tone: 'olive' });
-    const left = document.createElement('div'); left.className = 'rg-par'; left.append(this.pA.el);
+    const left = document.createElement('div'); left.className = 'rg-par';
     const mid = document.createElement('div'); mid.className = 'rg-mid';
-    this.grid = panel({ title: 'SLOT GRID', tone: 'gun', serial: '11 SLOTS' });
-    this.fc = panel({ title: 'FORECAST', tone: 'gun', serial: 'ODDS' });
-    mid.append(this.grid.el, this.fc.el);
+    this.grid = panel({ title: 'SLOT GRID', tone: 'gun', serial: '11 SLOTS · ODDS PER SLOT' });
+    this.fc = panel({ title: 'FORECAST', tone: 'gun', serial: 'LITTER' });
+    left.append(this.pA.el, this.fc.el);
+    mid.append(this.grid.el);
     const right = document.createElement('div'); right.className = 'rg-bank';
     right.append(this.pB.el);
     this.bank = panel({ title: 'VIALS', tone: 'steel' });
@@ -137,50 +142,51 @@ export class SpliceRig {
       if (b) p.body.append(beastCard(R, b, { pic: 112 }));
       else p.body.append(t16('Two tame adults are needed. Catch beasts with a Cage Trap and tame them in a pen.', 'bz-empty'));
     }
-    // slot grid
+    // the odds (the forecast of the litter)
+    const opts = R.spliceOpts(this.vials), f = A && B ? forecast(A.genome, B.genome, opts) : null;
+    const oddsOf = (sl: Slot) => f?.slots.find((x) => x.slot === sl) ?? null;
+    const bars = (parts: { p: number; label: string; tip: string }[], c0 = 0) => {
+      const w = document.createElement('div'); w.className = 'rg-bars';
+      parts.forEach((e, i) => {
+        const b = document.createElement('div'); b.className = 'rg-bar'; b.style.flex = String(Math.max(0.02, e.p)); b.style.background = BAR[(i + c0) % BAR.length]; b.title = e.tip;
+        const sp = document.createElement('span'); sp.textContent = e.p >= 0.18 ? e.label : ''; b.append(sp); w.append(b);
+      });
+      return w;
+    };
+    // slot grid: what each parent shows (and hides), the vial loaded, the offspring's odds
     const G = this.grid.body; G.replaceChildren();
     const tb = document.createElement('table'); tb.className = 'rg-slots';
-    const hr = document.createElement('tr'); for (const h of ['SLOT', 'MOTHER', 'FATHER', 'VIAL']) { const td = document.createElement('td'); td.append(t16(h, 'bz-sub')); hr.append(td); } tb.append(hr);
+    const hr = document.createElement('tr'); for (const h of ['SLOT', 'MOTHER', 'FATHER', 'VIAL', 'OFFSPRING']) { const td = document.createElement('td'); td.append(t16(h, 'bz-sub')); hr.append(td); } tb.append(hr);
     for (const s of SLOTS) {
       const tr = document.createElement('tr'), v = this.vials.find((x) => x.slot === s);
       if (v) tr.className = 'vial';
       const c0 = document.createElement('td'); c0.append(t16(SLOT_NAME[s], 'sl'));
-      const cell = (g: Genome | undefined) => { const td = document.createElement('td'); if (g) { const a = shown(g.slots[s]), h = hidden(g.slots[s]); td.append(t16(alleleLabel(s, a))); if (alleleLabel(s, h) !== alleleLabel(s, a)) td.append(t16(` (${alleleLabel(s, h)})`, 'rg-hid')); } return td; };
+      const cell = (g: Genome | undefined) => { const td = document.createElement('td'); if (g) { const a = shown(g.slots[s]), h = hidden(g.slots[s]); td.append(t16(alleleLabel(s, a))); if (alleleLabel(s, h) !== alleleLabel(s, a)) td.append(t16(`hides ${alleleLabel(s, h)}`, 'rg-hid')); } return td; };
       const cv = document.createElement('td');
       if (v) cv.append(btn(`${vialLabel(v)}  X`, () => this.load(v), 'on'));
       else { const have = R.bank.vials.filter((x) => x.slot === s); if (have.length) cv.append(btn(`LOAD (${have.length})`, () => this.load(have[0]))); else cv.append(t16('-', 'bz-sub')); }
-      tr.append(c0, cell(A?.genome), cell(B?.genome), cv); tb.append(tr);
+      const od = document.createElement('td'); od.className = 'od';
+      const so = oddsOf(s);
+      if (so) od.append(bars(so.out.map((e) => ({ p: e.p, label: `${short(alleleLabel(s, e.allele))} ${Math.round(e.p * 100)}%`, tip: `${alleleLabel(s, e.allele)} ${Math.round(e.p * 100)}%` }))));
+      tr.append(c0, cell(A?.genome), cell(B?.genome), cv, od); tb.append(tr);
     }
     G.append(tb);
-    // forecast
+    if (f && !f.exact) G.append(t16('(sampled odds: too many combinations to count exactly)', 'bz-sub'));
+    // forecast: the most likely offspring, the splice odds, the litter's job
     const F = this.fc.body; F.replaceChildren();
-    if (A && B) {
-      const opts = R.spliceOpts(this.vials), f = forecast(A.genome, B.genome, opts);
+    if (A && B && f) {
       const kid = document.createElement('div'); kid.className = 'rg-kid';
       try {
         const g = likely(f.slots, A.genome.seed ^ B.genome.seed);
         kid.append(portrait(designOf(g), 'likely|' + JSON.stringify(f.slots.map((x) => x.out[0]?.key)), 96));
       } catch { /* no sculpt */ }
       const kv = document.createElement('div'); kv.style.display = 'flex'; kv.style.flexDirection = 'column'; kv.style.gap = '4px';
-      kv.append(t16('MOST LIKELY OFFSPRING'), t16(this.vials.length ? `Splice: ${Math.round(spliceOdds(opts) * 100)}% per vial${opts.geneLab ? ' (Gene Lab +10%)' : ''}` : 'No vials: a plain crossover', 'bz-sub'));
+      kv.append(t16('MOST LIKELY OFFSPRING'), t16(this.vials.length ? `Splice ${Math.round(spliceOdds(opts) * 100)}% per vial${opts.geneLab ? ' (Gene Lab +10%)' : ''}` : 'No vials: a plain crossover', 'bz-sub'));
       const why = canBreed(A, B, R.now); kv.append(t16(why ? `NOT NOW: ${why.toUpperCase()}` : `Gestation ${fmt(180 * 0.8)} in a Breeding Pen, grown in 6:00`, why ? '' : 'bz-sub'));
       kid.append(kv); F.append(kid);
-      const od = document.createElement('div'); od.className = 'rg-odds';
-      for (const so of f.slots) {
-        if (so.out.length < 2 && so.spliceP <= 0) continue;
-        const row = document.createElement('div'); row.className = 'rg-row';
-        row.append(t16(SLOT_NAME[so.slot], 'sl'));
-        const bars = document.createElement('div'); bars.className = 'rg-bars';
-        so.out.forEach((e, i) => { const b = document.createElement('div'); b.className = 'rg-bar'; b.style.flex = String(Math.max(0.02, e.p)); b.style.background = BAR[i % BAR.length]; b.title = `${alleleLabel(so.slot, e.allele)} ${Math.round(e.p * 100)}%`; const sp = document.createElement('span'); sp.textContent = `${alleleLabel(so.slot, e.allele).toUpperCase()} ${Math.round(e.p * 100)}%`; b.append(sp); bars.append(b); });
-        row.append(bars); od.append(row);
-      }
-      // the job
-      const row = document.createElement('div'); row.className = 'rg-row'; row.append(t16('JOB', 'sl'));
-      const bars = document.createElement('div'); bars.className = 'rg-bars';
-      f.jobs.slice(0, 5).forEach((j, i) => { const b = document.createElement('div'); b.className = 'rg-bar'; b.style.flex = String(Math.max(0.02, j.p)); b.style.background = BAR[(i + 2) % BAR.length]; const sp = document.createElement('span'); sp.textContent = `${j.job ? JOB[j.job].name : 'NONE'} ${Math.round(j.p * 100)}%`; b.append(sp); bars.append(b); });
-      row.append(bars); od.append(row);
-      F.append(od);
-      if (!f.exact) F.append(t16('(sampled odds: too many combinations to count exactly)', 'bz-sub'));
+      const row = document.createElement('div'); row.className = 'rg-row'; row.append(t16('PREDICTED JOB', 'sl'));
+      row.append(bars(f.jobs.slice(0, 5).map((j) => ({ p: j.p, label: `${j.job ? JOB[j.job].name : 'NONE'} ${Math.round(j.p * 100)}%`, tip: `${j.job ? JOB[j.job].name : 'no job'} ${Math.round(j.p * 100)}%` })), 2));
+      F.append(row);
     } else F.append(t16('Pick a mother and a father.', 'bz-sub'));
     // vial bank
     const V = this.bank.body; V.replaceChildren();
