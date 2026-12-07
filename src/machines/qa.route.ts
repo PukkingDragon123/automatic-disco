@@ -1,12 +1,14 @@
 // ?test=machines: the MODELS v9 machines (src/game/V7.md "MODELS v9", tools/blender/models/*.py) at work in the game.
-//   (default)  a finished brick workshop over an ore (or copper) seam near the core, a running line inside it:
+//   (default)  a finished brick workshop over a copper (or ore) seam near the core, a running line inside it:
 //              Burner Drill (on the seam, coal in its firebox) → belt → Smelter → Constructor → Assembler → crate,
 //              a pole inside wired home to the core; the buffers are primed so every machine works at once, and the
 //              cutaway is pinned open (&nocut leaves the roof on)
 //   &all       the gallery: every GLB_MACHINES kind near the core (the drills on seams), all forced to work
-//   &t=s       sim seconds run before the first frame (default 12); &dist, &yaw (degrees) frame the camera
-// Logs "MACHINES <line|gallery>: <n>/<m> drawn from .glb" with each machine's status; window.__machines.status()
-// gives the same (a machine the procedural MODELS geometry still draws is listed under `procedural`).
+//   &t=s       sim seconds run before the first frame (default 12); &dist, &yaw (degrees, default -60: the flow runs
+//              left to right) frame the camera; the subtitles are hidden (&subs keeps them)
+// Logs "MACHINES <line|gallery>: <n>/<m> drawn from .glb" (once all are, or after a minute) with each machine's status;
+// window.__machines.status() gives the same (a machine the procedural geometry still draws is listed under
+// `procedural`), .phases() each machine's work and part phase.
 import type { Engine } from '../app/engine';
 import type { Input } from '../app/input';
 import type { BiomeKey } from '../world/region';
@@ -96,7 +98,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   if (P.has('all')) {
     // the gallery: a 4-wide grid of every kind on free ground near the core, the drills over the nearest seams
     const kinds = Object.keys(GLB_MACHINES) as FKind[], grid = kinds.filter((k) => k !== 'burner_drill' && k !== 'miner1');
-    const S = 6, cols = 4, rows = Math.ceil(grid.length / cols);
+    const S = 5, cols = 4, rows = Math.ceil(grid.length / cols);
     let at: [number, number] | null = null;
     for (let rad = 8; rad <= 60 && !at; rad += 2) for (let a = 0; a < 24 && !at; a++) {
       const ox = Math.round(core.x + Math.cos(a / 24 * Math.PI * 2) * rad - (cols * S) / 2), oz = Math.round(core.z + Math.sin(a / 24 * Math.PI * 2) * rad - (rows * S) / 2);
@@ -118,7 +120,9 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   } else {
     if (!sys) { console.error('MACHINES line FAIL: the rooms system was not installed'); return; }
     // a site: a workshop over a seam (ore first, then copper), the drill's footprint on the seam, every piece placeable
-    const seams = [...f.seams].filter((s) => !s.drill && PLAN[s.item]).sort((p, q) => (p.item === 'ore' ? 0 : 40) + Math.hypot(p.x - core.x, p.z - core.z) - (q.item === 'ore' ? 0 : 40) - Math.hypot(q.x - core.x, q.z - core.z));
+    // (a seam the factory's survey found first: a region deposit stands its rock mound over the drill)
+    const cost = (s: { x: number; z: number; dep: number }) => (s.dep < 0 ? 0 : 60) + Math.hypot(s.x - core.x, s.z - core.z);
+    const seams = [...f.seams].filter((s) => !s.drill && PLAN[s.item]).sort((p, q) => cost(p) - cost(q));
     const why: Record<string, number> = {};
     let site: { x: number; z: number; item: string } | null = null;
     for (const s of seams) {
@@ -158,12 +162,21 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   const frame = () => {
     g.cam.followFn(null);
     g.cam.lookAt(mid.x, mid.z, true);
-    g.cam.distGoal = g.cam.dist = Number(P.get('dist') ?? (P.has('all') ? 34 : 19));
-    if (P.has('yaw')) g.cam.yaw = g.cam.yawGoal = (Number(P.get('yaw')) * Math.PI) / 180;
+    g.cam.distGoal = g.cam.dist = Number(P.get('dist') ?? (P.has('all') ? 30 : 19));
+    g.cam.yaw = g.cam.yawGoal = (Number(P.get('yaw') ?? -60) * Math.PI) / 180;
   };
+  if (!P.has('subs') && !document.getElementById('machines-qa-css')) { const st = document.createElement('style'); st.id = 'machines-qa-css'; st.textContent = '.sub7{display:none!important}'; document.head.append(st); }
   frame(); setTimeout(frame, 300); setTimeout(frame, 1500);
   const status = () => statusOf(f, list);
-  // the .glb files load on their own: report once they have had time to arrive
-  setTimeout(() => { const s = status(); console.log(`MACHINES ${P.has('all') ? 'gallery' : 'line'}: ${s.glb}/${s.of} drawn from .glb${s.procedural.length ? ' (procedural: ' + s.procedural.join(', ') + ')' : ''} status ${JSON.stringify(s.status)}`); }, Number(P.get('report') ?? 4000));
-  (window as unknown as { __machines: unknown }).__machines = { f, g, tags, room, list, status };
+  // the .glb files load on their own: report once every machine is drawn from one (or after a minute)
+  const t0 = performance.now();
+  const report = () => {
+    const s = status();
+    if (s.glb < s.of && performance.now() - t0 < 60000) { setTimeout(report, 500); return; }
+    console.log(`MACHINES ${P.has('all') ? 'gallery' : 'line'}: ${s.glb}/${s.of} drawn from .glb after ${((performance.now() - t0) / 1000).toFixed(1)} s${s.procedural.length ? ' (procedural: ' + s.procedural.join(', ') + ')' : ''} status ${JSON.stringify(s.status)}`);
+  };
+  report();
+  /** each machine's work (0..1) and part phase: the phase climbing while work is 1 is what moves the .glb parts */
+  const phases = () => list.filter((b) => GLB_MACHINES[b.kind]).map((b) => `${b.kind} ${b.work.toFixed(2)} ${b.phase.toFixed(2)}`).join('; ');
+  (window as unknown as { __machines: unknown }).__machines = { f, g, tags, room, list, status, phases };
 }
