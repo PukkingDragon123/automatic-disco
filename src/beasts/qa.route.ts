@@ -1,6 +1,8 @@
 // ?test=beasts: the beast model's checks (logged, ending "PASS n/n") and a pen of sculpted beasts on the stage renderer.
 //   (default)          Stiltwool x Mossback with an extra-rump vial on the Stiltwool: the parents behind, three of
-//                      their offspring in front (the first three distinct bodies of the seeded litter), the forecast
+//                      their offspring in front (the first three distinct bodies of the seeded litter), the forecast;
+//                      the offspring walk away from a camera over their left haunch, so the spliced rump shows beside
+//                      the beast's own (two butts side by side, each with its tail stub and stapled scar)
 //   &arch              the ten archetypes of V9 2.3, each built from its genome
 //   &cross=a,b&vial=sp:slot&seed=n   another cross (species ids; the vial's donor species and slot)
 //   &yaw &pitch &dist  the camera (degrees, metres); &kyaw the offspring's heading (degrees); &tests=0 skips the checks
@@ -82,7 +84,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     }
     pens.push({ g: A, title: `${speciesName(sa).toUpperCase()} (MOTHER)`, sub: describe(A), x: -1.2, z: -6.6, yaw: -1.0 });
     pens.push({ g: B, title: `${speciesName(sb).toUpperCase()} (FATHER)`, sub: describe(B), x: 3.4, z: -5.4, yaw: -1.0 });
-    const kyaw = P.has('kyaw') ? (Number(P.get('kyaw')) * Math.PI) / 180 : -1.25;
+    const kyaw = ((P.has('kyaw') ? Number(P.get('kyaw')) : -150) * Math.PI) / 180;
+    focus.set(1.0, 1.1, -0.8); dist = 15; yaw = 40; pitch = 20;
     kids.forEach((k, i) => pens.push({ g: k.g, title: `${lineageName(k.g).toUpperCase()} #${i + 1}`, sub: describe(k.g) + (k.log.mutated.length ? ` · MUTATED ${k.log.mutated.join(', ').toUpperCase()}` : ''), x: -4.4 + i * 4.4, z: 1.4, yaw: kyaw }));
     caption.textContent = `${speciesName(sa)} x ${speciesName(sb)}, ${vial ? `${speciesName(vsp)} ${vslot} vial on the ${speciesName(sa)}, splice ${Math.round((fc.slots.find((s) => s.spliceP > 0)?.spliceP ?? 0) * 100)}%` : 'no vial'}\n`
       + `forecast:\n  ${fc.lines.join('\n  ')}`;
