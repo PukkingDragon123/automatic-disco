@@ -380,13 +380,15 @@ export class Path {
     if (this.own.has(id)) return 'owned';
     const rs = this.reqs(id);
     if (rs.some((r) => !r.ok && r.k !== 'rp')) return 'locked';
+    // a table node opens with its row, in the table's turn: never by hand ahead of it
+    const n = NODE[id]; if (n && n.row >= 0 && !this.rows.has(n.row)) return 'locked';
     return rs.every((r) => r.ok) ? 'open' : 'poor';
   }
   why(id: string): string {
     const n = NODE[id]; if (!n) return 'UNKNOWN';
     if (this.own.has(id)) return 'OWNED';
     const r = this.reqs(id).find((x) => !x.ok);
-    if (!r) return '';
+    if (!r) return n.row >= 0 && !this.rows.has(n.row) ? (n.row > 0 && !this.rows.has(n.row - 1) ? 'AFTER ' + ROWS[n.row - 1].trigger.toUpperCase() : 'NEXT ON THE PATH') : '';
     if (r.k === 'need') return 'NEEDS ' + (NODE[r.id]?.name ?? r.id).toUpperCase();
     if (r.k === 'step') return STEP_TEXT[r.id].toUpperCase();
     if (r.k === 'ci') return `CI TIER ${r.need}`;
