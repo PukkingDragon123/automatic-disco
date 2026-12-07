@@ -337,6 +337,8 @@ export function scanReveal(R: Region, x: number, z: number, rad: number): number
 }
 
 // ------------------------------------------------------------------ V9: the claw's first seam
+/** how far out the fallback starter seam may lie (m from the pod): well inside the pod's 26 m drone control radius */
+export const FAR_MAX = 16;
 /** where the pod's manipulator is and how long its boom is (colony/podModel.ts and colony/arms.ts own the numbers) */
 export interface ClawReach {
   /** the hardpoint's radius from the pod's centre and its height over the pod's ground (m) */
@@ -345,36 +347,46 @@ export interface ClawReach {
   sy: number; sz: number; boom: number;
   /** the turret's yaw stop either side of the hardpoint (rad) */
   yawStop: number;
+  /** the claw's fingertips past the wrist joint: out along the boom and down (m), and how high over the ground they
+   *  are when they touch it (colony/arms.ts inReach); without these the wrist itself goes to 0.3 m over the ground */
+  toolH?: number; toolV?: number; touchY?: number;
 }
 /**
  * V9 (the pod lands alone with an empty hold): a small ferrite seam the claw can work from where it sits. Placed
  * beside the direction the manipulator's hardpoint faces (ax, az: a unit vector; the wreck lies straight along it, so
  * the seam sits off to one side), inside what the boom can touch with its wrist down at the ground (the same reach
  * colony/arms.ts canTouch solves), on dry, open, level ground. Nothing is added when a seam already lies within the
- * claw's reach. The ground under it is painted ore and the factory hears of it like a scanned deposit
- * (region.onDeposit); the caller flushes the terrain (world.terrain.flushDirty). Returns the deposit's index or -1.
- * Deterministic for a landing (the same seed, spot and heading give the same seam), so a resumed region finds it again.
+ * claw's reach. When the claw's ground has no room for one, the seam goes well inside the drones' signal edge
+ * (FAR_MAX), off the wreck's line, unless a soft ferrite seam already lies that close: there is always a first seam.
+ * The ground under it is painted ore and the factory hears of it like a scanned deposit (region.onDeposit); the
+ * caller flushes the terrain (world.terrain.flushDirty). Returns the deposit's index (-1 only on a map with no dry
+ * ground near the pod at all). Deterministic for a landing (the same seed, spot and heading give the same seam), so a
+ * resumed region finds it again.
  */
 export function starterSeam(R: Region, px: number, pz: number, ax: number, az: number, claw: ClawReach): number {
   const N = R.N, W = R.water, al = Math.hypot(ax, az) || 1; ax /= al; az /= al;
   const gy0 = R.heightAt(clamp(px, 0, N - 1), clamp(pz, 0, N - 1));
+  const tH = claw.toolH ?? 0, tV = claw.toolV ?? 0, tY = claw.touchY ?? 0.3;
   const touch = (x: number, z: number) => {
-    // the hardpoint's frame: forward along (ax, az), right across it
+    // the hardpoint's frame: forward along (ax, az), right across it; the wrist backed up the claw from its fingertips
     const fx = x - px, fz = z - pz, f = fx * ax + fz * az - claw.hpR, s = fx * az - fz * ax;
     if (Math.abs(Math.atan2(s, f)) > claw.yawStop - 0.15) return false;
-    const dH = Math.hypot(f, s) - claw.sz, dY = R.heightAt(clamp(x, 0, N - 1), clamp(z, 0, N - 1)) + 0.3 - (gy0 + claw.hpY + claw.sy);
+    const dH = Math.hypot(f, s) - tH - claw.sz, dY = R.heightAt(clamp(x, 0, N - 1), clamp(z, 0, N - 1)) + tY + tV - (gy0 + claw.hpY + claw.sy);
     return dH > 0.6 && Math.hypot(dH, dY) <= claw.boom - 0.35;
   };
   // already one in reach (an outcrop that happened to land there)
   const have = R.deposits.findIndex((d) => d.amount > 0 && d.kind === 'ore' && (touch(d.x, d.z) || [0, 1, 2, 3].some((k) => touch(d.x + Math.cos(k * 1.57) * d.r * 0.7, d.z + Math.sin(k * 1.57) * d.r * 0.7))));
   if (have >= 0) return have;
   const rad = 1.15;
+  // dry ground: first a good 0.4 m over the water line; a marsh or a delta (all of it a hand over the water) takes
+  // its low, dry ground when nothing stands higher
+  let dry = 0.4;
   const ok = (x: number, z: number) => {
     const X = Math.floor(x), Z = Math.floor(z);
     if (!R.inside(X - 2, Z - 2) || !R.inside(X + 2, Z + 2)) return false;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
       const i = (Z + dz) * N + X + dx;
-      if (R.h[i] < W + 0.4 || R.riverY[i] > 0 || R.solid[i] || R.isWater(X + dx, Z + dz)) return false;
+      if (R.h[i] < W + dry || R.riverY[i] > 0 || R.solid[i] || R.isWater(X + dx, Z + dz)) return false;
     }
     if (Math.abs(R.heightAt(x + 1.2, z) - R.heightAt(x - 1.2, z)) > 0.9 || Math.abs(R.heightAt(x, z + 1.2) - R.heightAt(x, z - 1.2)) > 0.9) return false;
     // the seam's whole near half within reach (the claw works it from its edge in)
@@ -382,23 +394,58 @@ export function starterSeam(R: Region, px: number, pz: number, ax: number, az: n
   };
   // off the wreck's line to either side (the side picked by the landing spot), nearest in first
   const r = new Rand(Math.floor(px) * 73856093 ^ Math.floor(pz) * 19349663 ^ R.seed), side = r.chance(0.5) ? 1 : -1;
-  let at: [number, number] | null = null;
-  for (const da of [0.75, 0.6, 0.9, 0.5, 1.05, 0.4]) {
-    for (const sg of [side, -side]) {
-      const a = Math.atan2(ax, az) + sg * da;
-      for (let d = 5.2; d >= 4.2 && !at; d -= 0.25) { const x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d; if (ok(x, z)) at = [x, z]; }
+  let at: [number, number] | null = null, seamR = rad;
+  for (const m of [0.4, 0.12]) {
+    dry = m;
+    for (const da of [0.75, 0.6, 0.9, 0.5, 1.05, 0.4]) {
+      for (const sg of [side, -side]) {
+        const a = Math.atan2(ax, az) + sg * da;
+        for (let d = 5.2; d >= 4.2 && !at; d -= 0.25) { const x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d; if (ok(x, z)) at = [x, z]; }
+        if (at) break;
+      }
       if (at) break;
     }
     if (at) break;
   }
+  if (!at) {
+    // GUARANTEED: no open ground in the claw's reach (water, rock, a slope, the crash furrow), so the first seam lies
+    // well inside the drones' signal edge instead (FAR_MAX of the 26 m control radius: a carrier drone works it).
+    // An exposed soft ore seam already that close does the job.
+    const near = R.deposits.findIndex((d) => d.amount > 0 && d.kind === 'ore' && !d.hidden && (d.tier ?? 0) === 0 && (d.item ?? ORES.iron.item) === ORES.iron.item && hyp(d.x - px, d.z - pz) - d.r <= FAR_MAX);
+    if (near >= 0) return near;
+    seamR = 1.6;
+    const okFar = (x: number, z: number) => {
+      const X = Math.floor(x), Z = Math.floor(z);
+      if (!R.inside(X - 3, Z - 3) || !R.inside(X + 3, Z + 3)) return false;
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
+        const i = (Z + dz) * N + X + dx;
+        if (R.h[i] < W + dry || R.riverY[i] > 0 || R.solid[i] || R.isWater(X + dx, Z + dz)) return false;
+      }
+      return Math.abs(R.heightAt(x + 1.6, z) - R.heightAt(x - 1.6, z)) <= 1.1 && Math.abs(R.heightAt(x, z + 1.6) - R.heightAt(x, z - 1.6)) <= 1.1;
+    };
+    // a ring at a time from just past the claw outward, off the wreck's line (it runs along the hardpoint's heading),
+    // the side away from the wreck first
+    const h0 = Math.atan2(ax, az);
+    for (const m of [0.4, 0.12]) {
+      dry = m;
+      for (let d = 7.5; d <= FAR_MAX && !at; d += 1.25) for (let k = 0; k < 32 && !at; k++) {
+        const off = Math.PI / 2 + (k % 2 ? -1 : 1) * Math.floor(k / 2) * (Math.PI / 16) * side, a = h0 + off;
+        const da = Math.abs(Math.atan2(Math.sin(a - h0), Math.cos(a - h0)));
+        if (da < 0.55) continue;
+        const x = px + Math.sin(a) * d, z = pz + Math.cos(a) * d;
+        if (okFar(x, z)) at = [x, z];
+      }
+      if (at) break;
+    }
+  }
   if (!at) return -1;
-  const amount = 700;
-  const d: Deposit = { x: at[0], z: at[1], kind: 'ore', amount, max: amount, r: rad, ore: 'iron', item: ORES.iron.item, style: 'outcrop', richness: 0.45, tier: ORES.iron.tier };
+  const amount = seamR > rad ? 900 : 700;
+  const d: Deposit = { x: at[0], z: at[1], kind: 'ore', amount, max: amount, r: seamR, ore: 'iron', item: ORES.iron.item, style: 'outcrop', richness: 0.45, tier: ORES.iron.tier };
   // the ground goes to ore (ragged edge, as the outcrops' seams), the geology map learns the ore kind
-  const g = R.geo, cx = Math.floor(d.x), cz = Math.floor(d.z), rr = Math.ceil(rad + 1);
+  const g = R.geo, cx = Math.floor(d.x), cz = Math.floor(d.z), rr = Math.ceil(seamR + 1);
   for (let dz = -rr; dz <= rr; dz++) for (let dx = -rr; dx <= rr; dx++) {
     const dd = hyp(cx + dx + 0.5 - d.x, cz + dz + 0.5 - d.z) + hash01(cx + dx, cz + dz, 5) * 0.6;
-    if (dd > rad || !R.inside(cx + dx, cz + dz)) continue;
+    if (dd > seamR || !R.inside(cx + dx, cz + dz)) continue;
     const i = (cz + dz) * N + cx + dx;
     R.b[i] = B.ORE; g[i * 4 + 1] = Math.max(g[i * 4 + 1], 200); g[i * 4 + 2] = ORES.iron.geo;
     R.dirty.add(i);

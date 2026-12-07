@@ -31,6 +31,9 @@ const ECO = new Set<string>(['sluice', 'sprinkler', 'spreader', 'sprayer', 'plan
 /** how far a plant's crown spreads from its stem (m): trees, big shrubs; ground cover only counts on the footprint */
 const CANOPY_MAX = 2.4;
 const canopyOf = (sp: { tree: boolean; hmax: number; arch: string } | undefined) => (!sp ? 0 : sp.tree ? CANOPY_MAX : sp.hmax > 0.9 || sp.arch === 'shrub' ? 1.1 : 0);
+/** the widest bush crown flatten() looks for round a footprint (m), and how tall a plant must stand to hang over a
+ *  crate (lower ground cover, moss and crust, stays round the footing) */
+const CROWN_SEARCH = 4, OVERHANG_H = 0.3;
 /** V9: each of the colony's robots draws this from the core's grid while it exists (MW) */
 export const ROBOT_UPKEEP_MW = 3;
 
@@ -435,16 +438,27 @@ export class Factory {
       if (R.b[k] !== B.ORE && R.b[k] !== B.CRYSTAL && this.seamAt[k] < 0) R.b[k] = B.GRAVEL;
       R.dirty.add(k);
     }
-    const mx = cx + w / 2, mz = cz + d / 2, rad = Math.hypot(w, d) / 2 + 0.6;
-    // the plants on the footprint, and any whose crown would hang over the machine (a tree's canopy reaches ~2.4 m
-    // from its trunk, a big shrub's ~1.1 m): a crate or a machine never stands under foliage
-    fl.near(mx, mz, rad + CANOPY_MAX, (i) => {
-      const x = fl.x[i], z = fl.z[i];
-      const ex = Math.max(cx - 0.2 - x, 0, x - (cx + w + 0.2)), ez = Math.max(cz - 0.2 - z, 0, z - (cz + d + 0.2));
-      if (Math.hypot(ex, ez) <= canopyOf(fl.species[fl.sp[i]])) { this.hive.ownerOf(i)?.ungraft(i); fl.remove(i); }
+    const mx = cx + w / 2, mz = cz + d / 2, rad = Math.hypot(w, d) / 2 + 0.6, look = Math.max(CANOPY_MAX, CROWN_SEARCH);
+    // the plants on the footprint, and every neighbour whose crown would hang over the crate or machine: a tree
+    // within ~2.4 m of its trunk, a bush, fern or tall herb by its OWN crown (the real mesh's spread at its size and
+    // growth, flora.crown): nothing stands under foliage. Each goes in a burst of its own leaves, not in a blink
+    let puffs = 0;
+    const cut: number[] = [];
+    fl.near(mx, mz, rad + look, (i) => {
+      if (fl.bio[i] <= 0) return;
+      const x = fl.x[i], z = fl.z[i], sp = fl.species[fl.sp[i]];
+      const ex = Math.max(cx - 0.2 - x, 0, x - (cx + w + 0.2)), ez = Math.max(cz - 0.2 - z, 0, z - (cz + d + 0.2)), gap = Math.hypot(ex, ez);
+      const cr = fl.crown ? fl.crown(i) : null;
+      const reach = !sp ? 0 : sp.tree ? Math.min(CANOPY_MAX, cr && cr.r > 0 ? Math.max(cr.r, 1.2) : CANOPY_MAX) : cr ? (cr.h >= OVERHANG_H ? cr.r : 0) : canopyOf(sp);
+      if (gap <= reach) cut.push(i);
     });
+    for (const i of cut) {
+      const sp = fl.species[fl.sp[i]], cr = fl.crown ? fl.crown(i) : { r: 0.5, h: 0.5 };
+      if (sp && cr.h >= OVERHANG_H && puffs++ < 14) { const x = fl.x[i], z = fl.z[i]; this.g.fx?.burst?.(x, R.heightAt(x, z) + Math.min(2.5, cr.h * 0.6), z, 8 + Math.min(10, Math.round(cr.r * 6)), sp.leaf, { speed: 1.6, up: 1.8, size: 3, life: 0.9, grav: 4, spread: Math.min(1.5, cr.r) }); }
+      this.hive.ownerOf(i)?.ungraft(i); fl.remove(i);
+    }
     this.g.world.terrain.flushDirty();
-    fl.reseat(mx, mz, rad + CANOPY_MAX + 1);
+    fl.reseat(mx, mz, rad + look + 1);
   }
   /** pull up the plants standing on a footprint */
   private clearFlora(cx: number, cz: number, w: number, d: number) {

@@ -29,7 +29,7 @@ const GLOBE = 84, KEY_W = 44, KEY_H = 30;
 
 type VitalK = 'power' | 'oxygen' | 'food' | 'hull' | 'morale' | 'crew';
 /** colony/vitals.ts podView(): what the pod AI watches when no one aboard eats or breathes (V9) */
-interface PodView { gen: number; draw: number; net: number; battery: number; batteryCap: number; charge: number; hull: number; stores: { fill: number; items: number; boxes: number; kinds: number }; beasts: { n: number; content: number } | null; crew: boolean }
+interface PodView { gen: number; draw: number; net: number; battery: number; batteryCap: number; charge: number; hull: number; stores: { fill: number; items: number; boxes: number; kinds: number }; beasts: { n: number; content: number; fed?: number; hungry?: number; starving?: number; fodder?: number; health?: number } | null; teo?: { well: number; o2: number | null; coughs: number; storm: boolean; state: string } | null; crew: boolean }
 interface Tile { k: VitalK; el: HTMLDivElement; ic: HTMLCanvasElement; val: Counter; unit: HTMLSpanElement; arrow: HTMLImageElement; delta: HTMLSpanElement; lvl: string; icKey: string }
 const TILE: Record<VitalK, [string, string, string]> = {
   power: ['POWER', 'battery', 'kWh'], oxygen: ['OXYGEN', 'o2', '%'], food: ['FOOD', 'meal', 'meals'],
@@ -239,13 +239,14 @@ export class Corner {
   private podTiles(): boolean {
     const pv = this.podView(), v = this.g.colony?.vitals;
     const on = !!pv && !pv.crew;
-    const key = on ? `pod|${!!pv!.beasts}` : 'crew';
+    const key = on ? `pod|${!!pv!.beasts}|${!!pv!.teo}` : 'crew';
     if (key !== this.podK) {
       this.podK = key;
       const lab = (k: VitalK, l: string, u: string) => { const t = this.tiles.get(k)!; const e = t.el.querySelector('.c8-lab'); if (e) e.textContent = l; t.unit.textContent = u; t.icKey = ''; };
-      if (on) { lab('power', 'POWER', 'kW'); lab('oxygen', 'BATTERY', '%'); lab('food', 'STORES', '%'); lab('crew', 'BEASTS', ''); }
-      else for (const k of ['power', 'oxygen', 'food', 'crew'] as VitalK[]) lab(k, TILE[k][0], TILE[k][2]);
-      this.tiles.get('morale')!.el.style.display = on ? 'none' : '';
+      if (on) { lab('power', 'POWER', 'kW'); lab('oxygen', 'BATTERY', '%'); lab('food', 'STORES', '%'); lab('crew', 'BEASTS', ''); lab('morale', 'TEO', '%'); }
+      else for (const k of ['power', 'oxygen', 'food', 'crew', 'morale'] as VitalK[]) lab(k, TILE[k][0], TILE[k][2]);
+      // V9: the morale well reads TEO (the only human) while he lives
+      this.tiles.get('morale')!.el.style.display = on && !pv!.teo ? 'none' : '';
       this.tiles.get('crew')!.el.style.display = on && !pv!.beasts ? 'none' : '';
     }
     if (!on || !pv || !v) return false;
@@ -259,7 +260,10 @@ export class Corner {
     this.setTile('food', sf * 100, { fill: sf, lvl: sf > 0.97 ? 'crit' : sf > 0.85 ? 'warn' : 'ok', dir: 0, delta: `${pv.stores.items} items`, icon: 'crate#' });
     const hr2 = this.trends.hull.perMin() * 100;
     this.setTile('hull', clamp01(pv.hull) * 100, { fill: pv.hull, lvl: L.integrity, dir: dir(hr2, 0.05), good: hr2 >= 0, delta: Math.abs(hr2) < 0.05 ? 'steady' : `${hr2 >= 0 ? '+' : ''}${hr2.toFixed(1)}/min` });
-    if (pv.beasts) this.setTile('crew', pv.beasts.n, { lvl: pv.beasts.content < pv.beasts.n ? 'warn' : 'ok', dir: 0, delta: `${pv.beasts.content} calm`, icon: 'heart#' });
+    const hb = pv.beasts;
+    if (hb) this.setTile('crew', hb.n, { lvl: L.food === 'crit' ? 'crit' : L.food === 'warn' || hb.content < hb.n ? 'warn' : 'ok', dir: 0, delta: !hb.n ? 'none yet' : hb.starving ? `${hb.starving} starving` : hb.hungry ? `${hb.hungry} hungry` : hb.fed !== undefined ? `${hb.fed} fed` : `${hb.content} calm`, icon: 'heart#' });
+    const te = pv.teo;
+    if (te) this.setTile('morale', te.well * 100, { fill: te.well, lvl: te.well < 0.35 ? 'crit' : te.well < 0.6 ? 'warn' : 'ok', dir: te.o2 !== null || te.coughs > 0 ? -1 : 0, good: false, delta: te.o2 !== null ? `O2 ${Math.round(te.o2)}%` : te.state, icon: 'worker#' });
     // the most urgent line, and the hood lamps
     const lines: [number, string, 'bad' | 'warn'][] = [];
     if (L.power === 'crit') lines.push([3, `Power failing${tm.power != null ? `: blackout in ${mmss(tm.power)}` : ''}. Build a generator or cut draw.`, 'bad']);
@@ -267,6 +271,10 @@ export class Corner {
     if (L.integrity !== 'ok') lines.push([2, 'Pod hull damaged: weld it.', L.integrity === 'crit' ? 'bad' : 'warn']);
     if (sf > 0.85) lines.push([1, sf > 0.97 ? 'Stores full: what comes in now has nowhere to go. Build a container.' : 'Stores nearly full: build a container.', 'warn']);
     if (pv.beasts && pv.beasts.content < pv.beasts.n) lines.push([0, `${pv.beasts.n - pv.beasts.content} beast${pv.beasts.n - pv.beasts.content > 1 ? 's' : ''} uneasy: check the ranch.`, 'warn']);
+    // food matters only to the herd (fodder in the troughs) and Teo (his own camp)
+    if (hb?.starving) lines.push([L.food === 'crit' ? 3 : 2, `${hb.starving} beast${hb.starving > 1 ? 's' : ''} starving${(hb.fodder ?? 0) < 1 ? ' and no fodder: mix some and fill the troughs.' : ': fill the troughs.'}`, L.food === 'crit' ? 'bad' : 'warn']);
+    else if (hb?.hungry && L.food === 'warn') lines.push([1, `Fodder short: ${hb.hungry} beast${hb.hungry > 1 ? 's' : ''} hungry, ${hb.fodder ?? 0} in store.`, 'warn']);
+    if (te && te.well < 0.6) lines.push([te.well < 0.35 ? 2 : 1, te.o2 !== null ? `Teo's filter is failing: his air reads ${Math.round(te.o2)}%.` : 'Teo is coughing badly.', te.well < 0.35 ? 'bad' : 'warn']);
     lines.sort((a, b) => b[0] - a[0]);
     if (lines.length) this.st.set(lines[0][1], lines[0][2]); else this.st.set('All systems holding.', 'ok');
     const worst = lines[0]?.[2] ?? 'ok';
@@ -281,7 +289,8 @@ export class Corner {
       case 'oxygen': return { title: 'BATTERY', sub: 'THE POD CELLS', desc: 'Stored charge between generation and draw. At zero the pod browns out and the arms stop.', rows: [['Charge', `${Math.round(pv.battery)} / ${pv.batteryCap}`, 'kWh'], ['Level', Math.round(pv.charge * 100), '%']], status: pv.charge < 0.12 ? ['Nearly flat', 'bad'] : pv.charge < 0.3 ? ['Low', 'warn'] : ['Holding', 'ok'] };
       case 'food': return { title: 'STORES', sub: 'THE HOLD AND THE CONTAINERS', desc: 'How full the pod\'s hold and every container are. What is gathered or made goes into them; when they are full it has nowhere to go.', rows: [['Full', Math.round(s.fill * 100), '%'], ['Items', s.items], ['Kinds', s.kinds], ['Containers', s.boxes]], status: s.fill > 0.97 ? ['Full', 'bad'] : s.fill > 0.85 ? ['Nearly full', 'warn'] : ['Room to spare', 'ok'] };
       case 'hull': return null;
-      case 'crew': return pv.beasts ? { title: 'BEASTS', sub: 'THE RANCH', desc: 'The beasts you caught or bred. A calm beast works; an uneasy one slows, sulks or turns rogue.', rows: [['Beasts', pv.beasts.n], ['Calm', pv.beasts.content]], status: pv.beasts.content < pv.beasts.n ? ['Some are uneasy', 'warn'] : ['All calm', 'ok'] } : null;
+      case 'morale': { const te = pv.teo; if (!te) return null; return { title: 'TEO BARRERA', sub: 'THE ONLY HUMAN', desc: 'Six years alone beside his own wreck. He eats from his camp and breathes through a suit filter that cracked in the crash; the pod reads his suit.', rows: [['Wellbeing', Math.round(te.well * 100), '%'], ['Suit air', te.o2 !== null ? Math.round(te.o2) : 'not reading', te.o2 !== null ? '%' : ''], ['Coughing fits', te.coughs], ['Food', 'his camp']], status: te.well < 0.35 ? ['Failing', 'bad'] : te.well < 0.6 ? [te.state === 'coughing' ? 'Coughing' : 'Short of air', 'warn'] : [te.coughs ? 'Coughing' : 'Well', te.coughs ? 'warn' : 'ok'] }; }
+      case 'crew': { const b = pv.beasts; if (!b) return null; return { title: 'BEASTS', sub: 'THE HERD', desc: 'The beasts you caught or bred. They eat fodder from the troughs; a calm, fed beast works, a hungry or uneasy one slows, sulks or turns rogue.', rows: [['Beasts', b.n], ['Calm', b.content], ...(b.fed !== undefined ? [['Fed', b.fed], ['Hungry', b.hungry ?? 0], ['Starving', b.starving ?? 0], ['Fodder', b.fodder ?? 0, 'bales'], ['Health', Math.round((b.health ?? 1) * 100), '%']] as [string, string | number, string?][] : [])], status: !b.n ? ['None caught yet', 'ok'] : b.starving ? ['Starving', 'bad'] : b.hungry ? ['Hungry', 'warn'] : b.content < b.n ? ['Some are uneasy', 'warn'] : ['Fed and calm', 'ok'] }; }
       default: return null;
     }
   }

@@ -671,11 +671,13 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     const m = new MG(); pad(m, 3, 3, 0.12);
     m.box([0, 0.3, 0], [2.6, 0.3, 2.6], L.BRICK);
     m.box([0, 0.47, 0], [2.4, 0.06, 2.4], L.MOSS);
+    // V9: the beds hold what the shed grows: the planet's own species, set in by factory/v9.ts (the live flora's
+    // meshes), not generic crops; here only the bed edging and the furrows between the rows
+    for (const z of [-0.6, 0.6]) { m.box([0, 0.53, z], [2.3, 0.06, 0.58], L.COAL); for (const e of [-0.31, 0.31]) m.box([0, 0.56, z + e], [2.34, 0.12, 0.04], L.WOOD, { sharp: true }); }
     for (const x of [-1.3, 1.3]) for (const z of [-1.3, 0, 1.3]) m.box([x, 0.95, z], [0.06, 1.0, 0.06], L.STEEL);
     m.box([-0.68, 1.62, 0], [1.5, 0.04, 2.66], L.PANE, { rz: 0.5 }); m.box([0.68, 1.62, 0], [1.5, 0.04, 2.66], L.PANE, { rz: -0.5 });
     m.box([0, 1.98, 0], [0.08, 0.08, 2.7], L.STEEL);
     for (const z of [-1.3, 1.3]) m.box([0, 0.95, z], [2.6, 0.9, 0.02], L.PANE);
-    for (let k = 0; k < 6; k++) { const x = -0.9 + (k % 3) * 0.9, z = -0.6 + Math.floor(k / 3) * 1.2; m.cyl([x, 0.75, z], 0.12, 0.5, L.MOSS, { n: 5, r1: 0.3 }); m.box([x + 0.1, 0.95, z], [0.08, 0.08, 0.08], L.RED); }
     m.label([1.0, 0.3, 1.31], 0.5, 0.26, 'GROW SHED');
     intake(m, 0, 0.2, 3);
     chute(m, -0.6, 0.35, 3);

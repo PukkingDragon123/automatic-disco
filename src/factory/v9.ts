@@ -1,6 +1,7 @@
 // V9 production (src/game/V9.md 2.5, 2.6): the cyberware parts as real items made at the Implant Fab, the grow shed's
-// recipes for THIS planet's own species (a species' locally harvested seed and water in, what that plant gives out),
-// and the looks the V9 machines borrow until their Blender models land (R3): the lowpix sawbench, kiln and feed vat.
+// recipes for THIS planet's own species (a species' locally harvested seed and water in, what that plant gives out)
+// with that species itself growing in its beds, and the looks the V9 machines borrow until their Blender models land
+// (R3): the lowpix sawbench, kiln and feed vat.
 import * as THREE from 'three';
 import { ITEMS, registerItem, type ItemId, type ItemDef } from './items';
 import { RA } from './paint';
@@ -13,6 +14,7 @@ import { lowpixModel } from '../ui/build/vignette';
 import { mergeStatic } from '../gfx/mergeStatic';
 import { seedOfArch } from '../inv/storage';
 import type { PlantSpecies } from '../world/plantArt';
+import { buildPlantObject } from '../world/floraObject';
 
 // ------------------------------------------------------------------ the cy_* parts (life/cyber/catalog.ts) as items
 const SLOT_SIDE: Record<Slot, number> = {
@@ -91,4 +93,42 @@ function lowpixHooks(glb: string): BuildingHooks {
   };
 }
 for (const [kind, glb] of [['sawbench', 'sawbench'], ['kiln', 'kiln'], ['feed_mixer', 'feedvat']] as const) if (FDEFS[kind]) FDEFS[kind].hooks = lowpixHooks(glb);
+
+// ------------------------------------------------------------------ the grow shed's beds: what it really grows
+/** the six bed spots (the shed's own frame, on the soil at 0.56 m) and the tallest a plant may stand under the glass */
+const BEDS: [number, number][] = [[-0.85, -0.6], [0, -0.6], [0.85, -0.6], [-0.85, 0.6], [0, 0.6], [0.85, 0.6]];
+const BED_Y = 0.56, UNDER_GLASS = 0.85;
+interface Beds { g: THREE.Group; sp: string; plants: { o: THREE.Object3D; s: number }[]; k: number }
+type ShedB = { x: number; y: number; z: number; r: number; id: number; dead: boolean; rise: number; running: boolean; prog: number; status: string; recipe: Recipe | null; __beds?: Beds };
+/** the shed's recipe (a species of THIS planet, factory/v9.ts registerGrowRecipes) grows in its beds as that plant:
+ *  the live flora's own meshes (world/floraObject.ts), six seedlings sized to the glass that grow with the cycle and
+ *  are cut back when it ends; an idle shed's beds lie bare */
+FDEFS.shed.hooks = {
+  placed: (b: ShedB, f: { render: { group: THREE.Object3D } }) => {
+    const g = new THREE.Group(); g.name = 'shed-beds';
+    g.position.set(b.x, b.y, b.z); g.rotation.y = -b.r * Math.PI / 2;
+    f.render.group.add(g);
+    b.__beds = { g, sp: '', plants: [], k: -1 };
+  },
+  tick: (b: ShedB) => {
+    const st = b.__beds; if (!st || b.dead) return;
+    const r = b.recipe, name = r && r.id.startsWith('grow:') && (b.running || b.status === 'working') ? r.name : st.sp && b.status === 'blocked' ? st.sp : '';
+    if (name !== st.sp) {
+      for (const p of st.plants) p.o.removeFromParent();
+      st.plants = []; st.sp = name; st.k = -1;
+      if (name) BEDS.forEach(([x, z], i) => {
+        let o: THREE.Object3D;
+        try { o = buildPlantObject(name, b.id * 7 + i, 'light'); } catch { return; }
+        const h = (o.userData.plant as { height?: number } | undefined)?.height ?? 1;
+        const s = Math.min(1, UNDER_GLASS / Math.max(0.05, h));
+        o.position.set(x + Math.sin(i * 2.3) * 0.08, BED_Y, z + Math.cos(i * 1.7) * 0.06); o.rotation.y = i * 1.9;
+        st.g.add(o); st.plants.push({ o, s });
+      });
+    }
+    // seedlings at the cycle's start, full grown at its end (a blocked shed's crop stands ripe, waiting)
+    const k = !st.plants.length ? 0 : b.running ? 0.25 + 0.75 * Math.min(1, b.prog) : 1;
+    if (Math.abs(k - st.k) > 0.01) { st.k = k; const rise = Math.min(1, b.rise); for (const p of st.plants) p.o.scale.setScalar(Math.max(0.001, p.s * k * rise)); }
+  },
+  removed: (b: ShedB) => { b.__beds?.g.removeFromParent(); },
+};
 registerCyberLine();

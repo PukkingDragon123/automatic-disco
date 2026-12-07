@@ -3,7 +3,8 @@
 //   sand → Smelter → glass ─────────────────────────────────────────┤   Refinery's coal + water)
 //   coal + water → Refinery → Bakelite ─────────────────────────────┘→ Assembler (vacuum tube)
 //   circuit + vacuum tube + 2 copper wire → Assembler → Cortex Chip (N2) → crate
-// The heads are crates holding EXACTLY the raw stuff one chip needs (3 copper ore, 3 sand, 2 coal, 1 water). The wire
+// The heads hold EXACTLY the raw stuff one chip needs: crates of 3 copper ore and 2 coal, an Ammo Bin of 3 sand (a
+// crate takes no bulk), and 1 can of water handed to the refinery (no crate takes a fluid). The wire
 // is dealt out by two splitters so no machine gets enough for a second cycle (6 wire: 3 to the circuit assembler,
 // 2 to the chip, 1 to the tube).
 //   &headless  run 10 min of sim synchronously (no drawing), then check the ledger: one Cortex Chip exists; every
@@ -35,7 +36,7 @@ const LINE: Piece[] = [
   { k: 'crate', x: 7, z: 3, r: 0, tag: 'coal' }, { k: 'refinery', x: 6, z: 4, r: 0, tag: 'R' },
   { k: 'belt1', x: 8, z: 7, r: 0 }, { k: 'belt1', x: 8, z: 8, r: 0 },
   // sand: crate → smelter → glass straight into the tube assembler
-  { k: 'crate', x: 13, z: 6, r: 0, tag: 'sand' }, { k: 'smelter', x: 13, z: 7, r: 0, tag: 'S2' },
+  { k: 'st_bin', x: 13, z: 6, r: 0, tag: 'sand' }, { k: 'smelter', x: 13, z: 7, r: 0, tag: 'S2' },
   // the assemblers
   { k: 'assembler', x: 8, z: 9, r: 0, tag: 'A1' }, { k: 'assembler', x: 12, z: 9, r: 0, tag: 'A2' },
   ...[12, 13, 14].map((z): Piece => ({ k: 'belt1', x: 10, z, r: 0 })), ...[12, 13, 14].map((z): Piece => ({ k: 'belt1', x: 12, z, r: 0 })),
@@ -46,6 +47,8 @@ const LINE: Piece[] = [
 const RECIPES_AT: Record<string, string> = { S1: 'copper_ingot', K1: 'copper_wire', S2: 'glass', R: 'plastic', A1: 'circuit', A2: 'vacuum_tube', A3: 'cortex_chip' };
 /** what the heads hold: the raw stuff for exactly one chip */
 const HEADS: Record<string, [ItemId, number][]> = { cu: [['copper_ore', 3]], sand: [['sand', 3]], coal: [['coal', 2], ['water', 1]] };
+/** the machine each head feeds */
+const FEEDS: Record<string, string> = { cu: 'S1', sand: 'S2', coal: 'R' };
 const W = 16, D = 20;
 
 /** the recipe tree for n of an item over the line's own recipes: cycles per recipe and the sums of their inputs */
@@ -130,8 +133,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   for (const [tag, list] of Object.entries(HEADS)) for (const [id, n] of list) {
     const b = tags[tag];
     let got = f.give(b, id, n);
-    // a crate that will not hold it (a fluid) hands it to the machine it feeds
-    if (got < n) { const next = tag === 'coal' ? tags.R : null; if (next) got += f.give(next, id, n - got); }
+    // a head that will not hold it (a fluid in a crate) hands it to the machine it feeds
+    if (got < n) { const next = FEEDS[tag] ? tags[FEEDS[tag]] : null; if (next) got += f.give(next, id, n - got); }
     placed[id] = (placed[id] ?? 0) + got;
   }
 

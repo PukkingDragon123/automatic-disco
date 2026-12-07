@@ -226,19 +226,34 @@ if (uGround < 0.5 && uDecid > 0.5 && (isK(vKind, 1.0) || massK) && vLeafR < uSea
 export interface FloraUniforms { [k: string]: THREE.IUniform }
 
 /** the 3D flora material (one per batch: uH, uFlex, uPushK, uGround differ) */
-export function plant3dMaterial(U: FloraUniforms, atlas: THREE.Texture, local: { uH: number; uFlex: number; uPushK: number; uGround?: boolean; uBob?: number; lod: THREE.IUniform; decid?: boolean; fungus?: boolean; small?: boolean }): { mat: THREE.MeshLambertMaterial; depth: THREE.MeshDepthMaterial } {
-  const LU = { ...U, uH: { value: local.uH }, uFlex: { value: local.uFlex }, uPushK: { value: local.uPushK }, uGround: { value: local.uGround ? 1 : 0 }, uBob: { value: local.uBob ?? 0 }, uLod3: local.lod, uDecid: { value: local.decid ? 1 : 0 }, uFungus: { value: local.fungus ? 1 : 0 }, uSmall: { value: local.small ? 1 : 0 } };
+/**
+ * A posed, cut plant (physics felling, src/world/fell.ts): `clip` = (lowest y, highest y, bark only if > 0.5, still if
+ * > 0.5), in the plant's own metres up its stem before the yaw (as grown: position * scale * growth). Fragments outside the slab are cut
+ * away (a stump keeps what is under the cut, the felled tree what is over it; a limbed trunk keeps only its bark), a
+ * still plant does not bend in the wind, and vWorld follows the object's pose (the canopy cutaway sees where the
+ * leaves really are once the tree lies on the ground).
+ */
+const clipVert = (s: string) => s
+  .replace('float bl = length(bend);', 'bend *= 1.0 - uClip.w;\nfloat bl = length(bend);')
+  .replace('vec3 transformed = base + p;\nvWorld = transformed;', 'vec3 transformed = base + p;\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvClip = position * sc * grow;');
+const CLIP_PARS = 'uniform vec4 uClip; varying vec3 vClip;\n';
+const CLIP_FRAG = 'if (vClip.y < uClip.x || vClip.y > uClip.y || (uClip.z > 0.5 && vKind > 0.5)) discard;\n';
+export function plant3dMaterial(U: FloraUniforms, atlas: THREE.Texture, local: { uH: number; uFlex: number; uPushK: number; uGround?: boolean; uBob?: number; lod: THREE.IUniform; decid?: boolean; fungus?: boolean; small?: boolean; clip?: THREE.IUniform<THREE.Vector4> }): { mat: THREE.MeshLambertMaterial; depth: THREE.MeshDepthMaterial } {
+  const LU: FloraUniforms = { ...U, uH: { value: local.uH }, uFlex: { value: local.uFlex }, uPushK: { value: local.uPushK }, uGround: { value: local.uGround ? 1 : 0 }, uBob: { value: local.uBob ?? 0 }, uLod3: local.lod, uDecid: { value: local.decid ? 1 : 0 }, uFungus: { value: local.fungus ? 1 : 0 }, uSmall: { value: local.small ? 1 : 0 } };
+  const clip = !!local.clip;
+  if (local.clip) LU.uClip = local.clip;
+  const VM = clip ? clipVert(VERT_MAIN_3D) : VERT_MAIN_3D, VP = clip ? VERT_PARS_3D + CLIP_PARS : VERT_PARS_3D, FP = clip ? FRAG_PARS_3D + CLIP_PARS : FRAG_PARS_3D, FC = clip ? CLIP_FRAG : '';
   const m = new THREE.MeshLambertMaterial({ map: atlas, side: THREE.DoubleSide, vertexColors: true });
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LU);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + VERT_PARS_3D)
+      .replace('#include <common>', '#include <common>\n' + VP)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = rotY(normal, iA.w);')
-      .replace('#include <begin_vertex>', VERT_MAIN_3D);
+      .replace('#include <begin_vertex>', VM);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + FRAG_PARS_3D)
+      .replace('#include <common>', '#include <common>\n' + FP)
       .replace('void main() {', GN_DECL + 'void main() {')
-      .replace('#include <map_fragment>', `${FRAG_TEX_3D}
+      .replace('#include <map_fragment>', `${FC}${FRAG_TEX_3D}
 if (distance(vWorld, uCamPos) < 1.5) discard;
 if (uGround < 0.5 && (isK(vKind, 1.0) || isK(vKind, 2.0) || isK(vKind, 7.0) || isK(vKind, 10.0) || massK) && stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5) discard;
 if (massK) {
@@ -295,24 +310,24 @@ float outl = (vKind < 0.5 || (vKind > 3.5 && vKind < 4.5)) ? 1.0 : 0.0;
 float emit = (isK(vKind, 3.0) || isK(vKind, 6.0) || ((isK(vKind, 10.0) || isK(vKind, 12.0)) && uDay < 0.5) || dot(graftE, graftE) > 0.04) ? 32.0 : 0.0;
 gNormal = vec4(inverseTransformDirection(normal, viewMatrix) * 0.5 + 0.5, outl + emit);`);
   };
-  m.customProgramCacheKey = () => 'oddworld-flora3d';
+  m.customProgramCacheKey = () => clip ? 'oddworld-flora3d-clip' : 'oddworld-flora3d';
   (m as any).__gb = true; // writes gNormal itself
 
   const d = new THREE.MeshDepthMaterial({ map: atlas, depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   d.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, LU);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\n' + VERT_PARS_3D)
-      .replace('#include <begin_vertex>', VERT_MAIN_3D);
+      .replace('#include <common>', '#include <common>\n' + VP)
+      .replace('#include <begin_vertex>', VM);
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + FRAG_PARS_3D)
-      .replace('#include <map_fragment>', `${FRAG_TEX_3D}
+      .replace('#include <common>', '#include <common>\n' + FP)
+      .replace('#include <map_fragment>', `${FC}${FRAG_TEX_3D}
 // foliage masses cast dappled shade: the light passes between their painted leaves
 if (massK && alM < 0.5) discard;
 if (vGraft.z > 0.0) { vec3 q = floor(vLocal * 46.0); if (h2(q.xy + q.z * 3.1 + 13.0) * 0.65 + vUp * 0.35 < vGraft.z * 1.05) discard; }`)
       .replace('#include <alphatest_fragment>', '');
   };
-  d.customProgramCacheKey = () => 'oddworld-flora3d-depth';
+  d.customProgramCacheKey = () => clip ? 'oddworld-flora3d-depth-clip' : 'oddworld-flora3d-depth';
   return { mat: m, depth: d };
 }
 

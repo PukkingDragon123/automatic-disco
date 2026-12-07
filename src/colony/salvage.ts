@@ -18,14 +18,14 @@
 // Nothing here makes anything from nothing: every item comes off a piece, a seam, a rock or a tree that is there.
 import * as THREE from 'three';
 import type { Colony } from './colony';
-import type { Arm } from './arms';
+import { TOUCH_Y, type Arm } from './arms';
 import type { Drone } from './drones';
 import { DISMANTLE_S, wreckIn, type Wreck, type WreckPiece } from '../models/debris';
 import { ITEMS } from '../factory/items';
 import { ORES } from '../world/geo/ores';
 import type { RockPiece } from '../world/region';
 import type { Container } from '../inv/container';
-import { ARM_REACH, type Storage } from '../inv/storage';
+import { ARM_REACH, clawCanReach, type Storage } from '../inv/storage';
 import { unitOf } from '../world/resources3d/piles';
 import { meshesOf } from '../world/resources3d/mats';
 import { gbuf } from '../gfx/gbuf';
@@ -43,7 +43,20 @@ export type ClawSource =
   | { k: 'piece'; p: WreckPiece; name: string }
   | { k: 'seam'; i: number; item: string; name: string }
   | { k: 'rock'; rock: RockPiece; item: string; name: string }
-  | { k: 'tree'; i: number; item: string; name: string };
+  | { k: 'tree'; i: number; item: string; name: string; ext?: ExtClaw }
+  | { k: 'ext'; ext: ExtClaw; item: string; name: string };
+/** a claw source another system provides (physics felling, src/world/fell.ts: a tree to fell, a felled trunk to buck,
+ *  a log to pick up, a crown to strip). One with `tree` stands for that flora plant (its source stays k 'tree'). */
+export interface ExtClaw {
+  name: string; item: string; tree?: number;
+  /** seconds per stroke (default HAND_MINE_S) */
+  stroke?: number;
+  /** the claw is on it for dt: effects; it may move the unit's job to where the work is */
+  work?(dt: number, tip: THREE.Vector3, by: Arm | Drone): void;
+  /** a stroke is done: how many lumps of `item` come off (0: the stroke only worked it) and the object that flies
+   *  with the first (the piece itself, e.g. a log) */
+  done(tip: THREE.Vector3, by: Arm | Drone): number | { n: number; obj?: THREE.Object3D };
+}
 
 // rock families (world/region RockMat order): granite, sandstone, basalt, limestone, wood, slate, tuff. The claw breaks
 // off broken stone (gravel, what the first Smelter is built of); a wood "rock" is a log
@@ -99,6 +112,8 @@ export class Salvage {
   private noArm = new Set<WreckPiece>();
   private label: HTMLDivElement;
   private announced = false;
+  /** other systems' claw sources, asked before trees and rocks (physics felling) */
+  readonly ext: ((x: number, z: number) => ExtClaw | null)[] = [];
   constructor(readonly c: Colony) {
     const R = c.g.region;
     this.nearRocks = R.rocks.filter((r) => r.kind !== 'floater' && r.kind !== 'cave' && Math.hypot(r.x - c.pod.x, r.z - c.pod.z) < 48);
@@ -123,6 +138,7 @@ export class Salvage {
         return { k: 'seam', i: di, item, name: `${itemName(item)} seam` };
       }
     }
+    for (const f of this.ext) { const e = f(x, z); if (e) return e.tree !== undefined ? { k: 'tree', i: e.tree, item: e.item, name: e.name, ext: e } : { k: 'ext', ext: e, item: e.item, name: e.name }; }
     const F = this.c.g.world.flora; let tree = -1, bd = 1.3 * 1.3;
     F.near(x, z, 1.3, (i, d2) => { if (d2 < bd && F.bio[i] > 0.35 && F.species[F.sp[i]]?.tree) { bd = d2; tree = i; } });
     if (tree >= 0 && ITEMS['wood']) return { k: 'tree', i: tree, item: 'wood', name: 'Tree' };
@@ -302,24 +318,36 @@ export class Salvage {
     vfx2d.play('dust', h.x, this.gy(h.x, h.z), h.z, { scale: 0.6, ramp: 'soil' as never }); sfx('hit', 0.8, 0.5);
   }
   private mine(a: Arm, s: Exclude<ClawSource, { k: 'piece' }>, dt: number, tip: THREE.Vector3) {
-    const g = this.c.g, gy = this.gy(tip.x, tip.z);
+    const g = this.c.g, gy = this.gy(tip.x, tip.z), e = s.k === 'tree' || s.k === 'ext' ? s.ext : undefined, wood = s.k === 'tree' || s.k === 'ext';
     a.clawAcc += dt;
-    if (Math.random() < dt * 9) vfx2d.play('dust', tip.x, gy + 0.1, tip.z, { scale: 0.45, ramp: (s.k === 'tree' ? 'soil' : s.k === 'seam' ? 'rust' : 'soil') as never });
-    if (Math.random() < dt * 3) sfx(s.k === 'tree' ? 'crack' : 'hit', s.k === 'tree' ? 0.9 : 1.7, 0.14);
-    if (s.k !== 'tree' && Math.random() < dt * 5) a.sparks(2);
-    if (a.clawAcc < HAND_MINE_S) return;
-    a.clawAcc -= HAND_MINE_S;
+    e?.work?.(dt, tip, a);
+    if (Math.random() < dt * 9) vfx2d.play('dust', tip.x, gy + 0.1, tip.z, { scale: 0.45, ramp: (wood ? 'soil' : s.k === 'seam' ? 'rust' : 'soil') as never });
+    if (Math.random() < dt * 3) sfx(wood ? 'crack' : 'hit', wood ? 0.9 : 1.7, 0.14);
+    if (!wood && Math.random() < dt * 5) a.sparks(2);
+    const stroke = e?.stroke ?? HAND_MINE_S;
+    if (a.clawAcc < stroke) return;
+    a.clawAcc -= stroke;
+    if (e) { this.extDone(e, tip, a, gy); return; }
     this.breakOff(s, gy);
     floatText(g, tip.x, gy + 1.3, tip.z, `+1 ${itemName(s.item).toUpperCase()}`, 'good' as never, { life: 1.4 });
     this.chunkTo(s.item, tip, a.name);
     g.emit('hand-mined', { item: s.item, source: s.k, x: tip.x, z: tip.z, by: a.name });
+  }
+  /** a stroke on another system's source is done: what comes off flies to the crate (the piece itself first) */
+  private extDone(e: ExtClaw, tip: THREE.Vector3, by: Arm | Drone, gy: number): number {
+    const r = e.done(tip, by), n = typeof r === 'number' ? r : r.n, obj = typeof r === 'number' ? undefined : r.obj;
+    if (n <= 0 || !('hpt' in by)) return n;
+    floatText(this.c.g, tip.x, gy + 1.3, tip.z, `+${n} ${itemName(e.item).toUpperCase()}`, 'good' as never, { life: 1.4 });
+    for (let k = 0; k < n; k++) this.chunkTo(e.item, tip, by.name, k === 0 ? obj : undefined);
+    this.c.g.emit('hand-mined', { item: e.item, source: e.name, n, x: tip.x, z: tip.z, by: by.name });
+    return n;
   }
   /** one lump comes off the source: the seam depletes, the rock loses a chip, the tree thins */
   private breakOff(s: Exclude<ClawSource, { k: 'piece' }>, gy: number) {
     const g = this.c.g, R = g.region;
     if (s.k === 'seam') { const d = R.deposits[s.i]; d.amount = Math.max(0, d.amount - 1); }
     else if (s.k === 'rock') this.rockChips.set(s.rock, (this.rockChips.get(s.rock) ?? 0) + 1);
-    else { const F = g.world.flora; F.eat(s.i, 0.3); g.fx.burst(F.x[s.i], gy + 0.8, F.z[s.i], 5, 0x6a8a3a, { speed: 1, up: 1.4, size: 2, life: 0.5, grav: 5 }); }
+    else if (s.k === 'tree') { const F = g.world.flora; F.eat(s.i, 0.3); g.fx.burst(F.x[s.i], gy + 0.8, F.z[s.i], 5, 0x6a8a3a, { speed: 1, up: 1.4, size: 2, life: 0.5, grav: 5 }); }
     sfx('crack', 1.1, 0.35);
   }
 
@@ -341,15 +369,20 @@ export class Salvage {
     }
     const tip = d.tip(_v), gy = this.gy(tip.x, tip.z);
     if (Math.random() < dt * 8) vfx2d.play('dust', tip.x, gy + 0.1, tip.z, { scale: 0.5, ramp: (s.k === 'seam' ? 'rust' : 'soil') as never });
-    if (Math.random() < dt * 3) sfx(s.k === 'tree' ? 'crack' : 'hit', s.k === 'tree' ? 0.9 : 1.6, 0.12);
-    if (s.k !== 'tree' && Math.random() < dt * 6) vfx2d.play('spark', tip.x, gy + 0.15, tip.z, { scale: 0.2, ramp: 'glowAmber' as never, emit: 2, speed: 2, vel: [0, 1, 0], grav: 7 });
+    const e = s.k === 'tree' || s.k === 'ext' ? s.ext : undefined, wood = s.k === 'tree' || s.k === 'ext';
+    if (Math.random() < dt * 3) sfx(wood ? 'crack' : 'hit', wood ? 0.9 : 1.6, 0.12);
+    if (!wood && Math.random() < dt * 6) vfx2d.play('spark', tip.x, gy + 0.15, tip.z, { scale: 0.2, ramp: 'glowAmber' as never, emit: 2, speed: 2, vel: [0, 1, 0], grav: 7 });
+    e?.work?.(dt, tip, d);
     d.mineAcc += dt;
-    if (d.mineAcc < HAND_MINE_S) return false;
-    d.mineAcc -= HAND_MINE_S;
-    this.breakOff(s, gy);
-    d.load = { item: s.item, n: (d.load?.n ?? 0) + 1 };
+    const stroke = e?.stroke ?? HAND_MINE_S;
+    if (d.mineAcc < stroke) return false;
+    d.mineAcc -= stroke;
+    let got = 1;
+    if (e) got = this.extDone(e, tip, d, gy); else this.breakOff(s, gy);
+    if (got <= 0) return false;
+    d.load = { item: s.item, n: (d.load?.n ?? 0) + got };
     this.loadModel(d);
-    floatText(g, tip.x, gy + 1.3, tip.z, `+1 ${itemName(s.item).toUpperCase()} · ${d.load.n}/${DRONE_LOAD}`, 'good' as never, { life: 1.4 });
+    floatText(g, tip.x, gy + 1.3, tip.z, `+${got} ${itemName(s.item).toUpperCase()} · ${d.load.n}/${DRONE_LOAD}`, 'good' as never, { life: 1.4 });
     g.emit('hand-mined', { item: s.item, source: s.k, x: tip.x, z: tip.z, by: d.name });
     if (d.load.n < DRONE_LOAD) return false;
     d.resume = { x: o.x, z: o.z };
@@ -395,7 +428,7 @@ export class Salvage {
   /** a container in the arms' reach of the pod that takes the item (a crate), else the hold */
   dest(item: string): Dest {
     const st = this.storage, pod = this.c.pod;
-    const ct = st && ITEMS[item] ? st.find(item as never, { x: pod.x, z: pod.z, reach: ARM_REACH }) : null;
+    const ct = st && ITEMS[item] ? st.find(item as never, { x: pod.x, z: pod.z, reach: ARM_REACH, touch: (q) => clawCanReach(this.c.g, q) }) : null;
     const b = ct?.b as unknown as { x: number; z: number; y?: number; def?: { h?: number } } | undefined;
     if (ct && b) return { c: ct, at: new THREE.Vector3(b.x, (b.y ?? this.gy(b.x, b.z)) + Math.max(0.5, b.def?.h ?? 0.8) + 0.15, b.z) };
     return { c: null, at: this.holdAt() };
@@ -415,8 +448,9 @@ export class Salvage {
   // ------------------------------------------------------------------ into the hold
   private holdAt(out = new THREE.Vector3()) { const pod = this.c.pod; return pod.toWorld(pod.model.door.clone(), out); }
   /** a lump of the item flies from the claw into the crate in reach (or the hold), then counts in the stores */
-  private chunkTo(item: string, from: THREE.Vector3, by: string) {
-    const o = this.proto(item).clone(), dst = this.dest(item); o.position.copy(from); this.c.g.world.scene.add(o);
+  private chunkTo(item: string, from: THREE.Vector3, by: string, obj?: THREE.Object3D) {
+    const o = obj ?? this.proto(item).clone(), dst = this.dest(item); if (obj) from = obj.getWorldPosition(new THREE.Vector3()); else o.position.copy(from);
+    if (o.parent !== this.c.g.world.scene) this.c.g.world.scene.attach(o);
     this.flights.push({ obj: o, from: from.clone(), to: dst.at, t: 0, dur: 0.7, spin: 6, done: () => { o.removeFromParent(); this.deliverTo(dst.c, { [item]: 1 }, by); } });
   }
   /** a stripped piece swings into the hold; its yield lands in the stores when it gets there */
@@ -460,7 +494,7 @@ export class Salvage {
         if (p.taken || p.held || (p.by && p.by !== a)) { this.armJob(a, null); continue; }
         if (!a.inReach(p.x, p.z)) { this.armJob(a, null); continue; }
         a.target = (a.target ?? new THREE.Vector3()).set(p.x, this.gy(p.x, p.z) + 0.3, p.z);
-      } else a.target = (a.target ?? new THREE.Vector3()).set(j.x, this.gy(j.x, j.z) + 0.25, j.z);
+      } else a.target = (a.target ?? new THREE.Vector3()).set(j.x, this.gy(j.x, j.z) + (a.working ? TOUCH_Y - 0.05 : TOUCH_Y + 0.2), j.z); // the fingertips down on the spot, biting in while they work
       const tip = a.tip(_v), tx = j.k === 'salvage' ? j.piece.x : j.x, tz = j.k === 'salvage' ? j.piece.z : j.z;
       const close = Math.hypot(tip.x - tx, tip.z - tz) < (j.k === 'salvage' ? j.piece.r : 0.3) + 0.35 && tip.y - this.gy(tip.x, tip.z) < 1.2;
       a.working = close && c.vitals.powerOk;

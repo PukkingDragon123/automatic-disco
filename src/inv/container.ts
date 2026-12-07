@@ -81,6 +81,9 @@ export class Container {
   }
   /** how many more of an item fit */
   room(item: ItemId): number {
+    // a kind it does not take has no room at all (insert refuses it): a belt, a crane or a stocking script that asked
+    // first must never hand it over only to have it vanish
+    if (!this.takesKind(item)) return 0;
     if (this.roomVer !== this.ver) { this.roomCache.clear(); this.roomVer = this.ver; }
     let r = this.roomCache.get(item);
     if (r !== undefined) return r;

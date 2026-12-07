@@ -12,8 +12,17 @@ import { KIND_INFO, isContainerKind, type ContainerKind } from './kinds';
 
 /** seconds per in-game day for shelf lives */
 export const DAY = 300;
-/** the arms reach this far from the pod to put the hold away */
+/** a coarse bound (m from the pod) on the containers the arms put the hold away into; what decides is whether a claw
+ *  can actually touch the container's top (clawCanReach: colony/arms.ts canTouch) */
 export const ARM_REACH = 13;
+/** a claw arm can put its fingertips on this container's top (the colony's clawTouches); true without a colony */
+export function clawCanReach(g: Game, c: Container): boolean {
+  const col = (g as unknown as { colony?: { clawTouches?(x: number, y: number, z: number): boolean } }).colony;
+  const b = c.b as unknown as { x: number; z: number; y?: number; def?: { h?: number } } | null | undefined;
+  if (!col?.clawTouches || !b) return true;
+  const top = (b.y ?? g.world.surfaceY(b.x, b.z)) + Math.max(0.5, b.def?.h ?? 0.8) + 0.15;
+  return col.clawTouches(b.x, top, b.z);
+}
 type Ev = 'stored' | 'removed' | 'full' | 'container' | 'change';
 interface FB { id: number; kind: string; x: number; z: number; cx: number; cz: number; dead: boolean; sat: number; on: boolean; plug?: unknown; store: Map<ItemId, number>; def: { power: number } }
 
@@ -39,7 +48,7 @@ function holdOf(run: Run): RunHold {
 export class GridStore extends Map<ItemId, number> {
   loading = false;
   constructor(readonly c: Container, private onChange: (c: Container) => void) { super(); }
-  room(item: ItemId) { return this.c.passes(item) ? this.c.room(item) : 0; }
+  room(item: ItemId) { return this.c.why(item) ? 0 : this.c.room(item); }
   override get(k: ItemId) { return this.c ? this.c.count(k) || undefined : undefined; }
   override has(k: ItemId) { return !!this.c && this.c.count(k) > 0; }
   override set(k: ItemId, v: number) {
@@ -96,7 +105,7 @@ const ROCKS: Record<string, Table> = {
 const CLASS_NAME: Record<MatClass, string> = { ore: 'Ferrite Ore', carbon: 'biomass (wood, leaves, fibre...)', water: 'Water', soil: 'earth (dirt, sand, clay, gravel...)' };
 
 // ------------------------------------------------------------------ the store
-export interface FindOpts { x?: number; z?: number; n?: number; take?: boolean; exclude?: Container | null; reach?: number }
+export interface FindOpts { x?: number; z?: number; n?: number; take?: boolean; exclude?: Container | null; reach?: number; /** only containers this passes (the claw's real touch) */ touch?: (c: Container) => boolean }
 export class Storage {
   readonly containers: Container[] = [];
   readonly hold: Container;
@@ -215,6 +224,7 @@ export class Storage {
     for (const c of this.containers) {
       if (!ok(c)) continue;
       const dist = d(c); if (o.reach !== undefined && dist > o.reach) continue;
+      if (o.touch && !o.touch(c)) continue;
       // filling: the highest priority first, a container already holding the item before an empty one, then the nearest
       // taking: the lowest priority first (drain the overflow), then the nearest
       const s = o.take ? -c.priority * 1000 - dist : c.priority * 1000 + (c.count(item) > 0 ? 50 : 0) - dist;
@@ -364,7 +374,7 @@ export class Storage {
     if (this.unloadT <= 0 && core && this.hold.stacks.length && this.containers.length) {
       this.unloadT = 1.2;
       for (const s of [...this.hold.stacks].sort((a, b) => b.n - a.n)) {
-        const to = this.find(s.item, { x: core.x, z: core.z, reach: ARM_REACH });
+        const to = this.find(s.item, { x: core.x, z: core.z, reach: ARM_REACH, touch: (c) => clawCanReach(this.g, c) });
         if (!to) continue;
         if (this.move(this.hold, to, s.item, Math.min(s.n, 12)) > 0) {
           if (to.b && Math.random() < 0.6) this.g.fx.mote(core.x, core.y + 1.4, core.z, to.b.x, (to.b as unknown as { y?: number }).y ?? core.y + 0.6, to.b.z, ITEMS[s.item]?.side ?? 0x888888, 3);

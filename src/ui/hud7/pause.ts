@@ -26,7 +26,15 @@ export function openPause(game: Game, h: PauseHooks) {
   const day = g.world?.day ?? 0, hh = Math.floor(((day + 0.25) % 1) * 24), mm = Math.floor(((((day + 0.25) % 1) * 24) % 1) * 60);
   p.section(h.region.toUpperCase(), `SOL ${c?.sol ?? 1} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
   p.text('The settlement waits while you are away from the controls. Orders still work while the game is paused (SPACE).', { dim: true });
-  if (v) {
+  // V9: what the pod AI watches (colony/vitals.ts podView) when no one aboard eats or breathes: no crew rows
+  const pv = v?.podView?.() as { net: number; stores: { fill: number; items: number }; beasts: { n: number; fed?: number; starving?: number } | null; teo?: { well: number; o2: number | null } | null; crew: boolean } | undefined;
+  if (v && pv && !pv.crew) {
+    p.kv('Battery', `${Math.round(v.battery)} / ${Math.round(v.batteryCap)}`, { unit: 'kWh', bar: v.battery / Math.max(1, v.batteryCap) });
+    p.kv('Power', `${pv.net >= 0 ? '+' : ''}${pv.net.toFixed(1)}`, { unit: 'kW' });
+    p.kv('Stores', `${Math.round(pv.stores.fill * 100)}% · ${pv.stores.items} items`, { bar: pv.stores.fill });
+    if (pv.beasts) p.kv('Beasts', `${pv.beasts.n}${pv.beasts.fed !== undefined && pv.beasts.n ? ` · ${pv.beasts.fed} fed` : ''}${pv.beasts.starving ? ` · ${pv.beasts.starving} starving` : ''}`);
+    if (pv.teo) p.kv('Teo', Math.round(pv.teo.well * 100), { unit: pv.teo.o2 !== null ? `% · O2 ${Math.round(pv.teo.o2)}%` : '%', bar: pv.teo.well });
+  } else if (v) {
     p.kv('Battery', `${Math.round(v.battery)} / ${Math.round(v.batteryCap)}`, { unit: 'kWh', bar: v.battery / Math.max(1, v.batteryCap) });
     p.kv('Oxygen', Math.round(v.o2), { unit: '%', bar: v.o2 / 100 });
     p.kv('Food', Math.round(v.food ?? v.rations ?? 0), { unit: 'meals' });

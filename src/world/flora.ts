@@ -191,6 +191,14 @@ export class Flora {
   /** the built mesh of species si, variant v, LOD lod (0 full, 1 light, 2 low; a coarser LOD that saved little is the
    *  finer one's mesh): shared with standalone plants (floraObject) */
   plantGeo(si: number, v: number, lod: number): PlantGeo | null { return this.pGeo[si]?.[v]?.[lod] ?? null; }
+  /** V9: plant i's crown as it stands: radius over the ground and height (m), from its variant's mesh at its instance
+   *  scale and growth (factory flatten clears the crowns that would hang over a placed crate or machine) */
+  crown(i: number): { r: number; h: number } {
+    const g = this.pGeo[this.sp[i]]?.[this.pvar[i]]?.[0];
+    if (!g || i < 0 || i >= this.n) return { r: 0, h: 0 };
+    const k = (0.9 + hash01(i, this.pseed[i], 43) * 0.2) * Math.max(0.3, this.state[i * 12 + 3] / 255);
+    return { r: g.R * k, h: g.H * k };
+  }
 
   // ---------------------------------------------------------------- placement (where everything grows)
   private place() {

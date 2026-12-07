@@ -1,20 +1,28 @@
 // Colony vitals: POWER (generation against draw, a battery between them), OXYGEN (the pod's tank: scrubbers fill it
-// on power, the crew and a leaking hull drain it), FOOD (rations plus anything edible in the stores), POD INTEGRITY,
-// WORKER HEALTH and MORALE. Each has a warning band and a critical band with alarms; a vital that stays failed runs a
-// collapse countdown, and when that reaches zero the colony is lost (colony.fail). Hard, but every failure is called
-// out well before it lands.
+// on power, a crew and a leaking hull drain it), FOOD, POD INTEGRITY, HEALTH and MORALE. Each has a warning band and a
+// critical band with alarms; a vital that stays failed runs a collapse countdown, and when that reaches zero the
+// colony is lost (colony.fail). Hard, but every failure is called out well before it lands.
 // V9: Unit 07 IS the pod and lands alone (no crew, an empty hold, no rations). What the HUD shows is what a pod AI
-// watches over (podView): the power its plant makes and draws, its battery, how full its stores are, its hull, and
-// its beasts once it has any. Crew rows (food, crew fitness, morale) only matter once someone who eats is aboard.
+// watches over (podView): the power its plant makes and draws, its battery, how full its stores are, its hull, TEO
+// (the only human: his air and his cough, while he lives) and its BEASTS once it has any. Food matters only to Teo
+// (he lives off his own camp) and the beasts (fodder in the troughs): the FOOD level is the herd's, never a crew's
+// meals, and losing the herd is a setback, not a collapse (the pod catches more).
 import type { Colony } from './colony';
 import type { Container } from '../inv/container';
 import type { Teammate } from './teammates';
 import { ITEMS } from '../factory/items';
+import { NEEDS } from '../beasts/needs';
 
 export type VitalId = 'power' | 'oxygen' | 'food' | 'integrity' | 'health' | 'morale';
 export type Level = 'ok' | 'warn' | 'crit';
 /** an extra producer or consumer other systems register (workers, habitats, farms): per second of sim time */
 export interface Flow { kw?: number; o2?: number; food?: number }
+/** the herd as the pod AI reads it: how many, how many calm, fed (food at or over the trough line), hungry (heading
+ *  for a trough), starving (in the red), and the fodder there is for them (stores plus what lies in the troughs) */
+export interface HerdView { n: number; content: number; fed: number; hungry: number; starving: number; fodder: number; health: number }
+/** Teo while he lives (story/teo.ts state): his suit's air once its gauge shows (the cracked filter), his cough, and
+ *  one 0..1 wellbeing the HUD reads (the dust in his chest, then the air his filter still gives) */
+export interface TeoView { well: number; o2: number | null; coughs: number; storm: boolean; state: 'well' | 'coughing' | 'short of air' | 'failing' }
 
 /** sim seconds a failed vital is allowed before the colony collapses */
 export const COLLAPSE_T: Record<'power' | 'oxygen' | 'food' | 'workers', number> = { power: 120, oxygen: 75, food: 180, workers: 20 };
@@ -86,25 +94,57 @@ export class Vitals {
     for (const c of all) { const n = c.W * c.H; cells += n; used += c.fill() * n; for (const s of c.stacks) { items += s.n; kinds.add(s.item); } }
     return { fill: cells ? used / cells : 0, items: Math.floor(items), boxes: all.length, kinds: kinds.size };
   }
-  /** the ranch's beasts (src/beasts): how many, and how many are content; null before the first is caught or bred */
-  beasts(): { n: number; content: number } | null {
-    const r = (this.c.g as unknown as { beasts?: { all(): { stress?: { phase?: string } }[] } }).beasts;
-    const all = r?.all?.() ?? [];
-    if (!all.length) return null;
-    return { n: all.length, content: all.filter((b) => (b.stress?.phase ?? 'calm') === 'calm').length };
+  /** the ranch's beasts (src/beasts): the herd's count, calm, fed, hungry and starving, and the fodder there is for
+   *  them; a herd of none before the first is caught or bred (the count is a vital from the landing); null only in a
+   *  run with no ranch */
+  beasts(): HerdView | null {
+    type B = { stress?: { phase?: string }; needs?: { food?: number }; c?: { hp?: number; maxHp?: number } };
+    const r = (this.c.g as unknown as { beasts?: { all(): B[] } }).beasts;
+    if (!r?.all) return null;
+    const all = r.all();
+    if (!all.length) return { n: 0, content: 0, fed: 0, hungry: 0, starving: 0, fodder: this.fodder(), health: 1 };
+    let content = 0, fed = 0, hungry = 0, starving = 0, hp = 0;
+    for (const b of all) {
+      if ((b.stress?.phase ?? 'calm') === 'calm') content++;
+      const food = b.needs?.food ?? 100;
+      if (food < NEEDS.red) starving++; else if (food < 55) hungry++; else fed++;
+      hp += b.c?.maxHp ? Math.max(0, b.c.hp ?? 0) / b.c.maxHp : 1;
+    }
+    return { n: all.length, content, fed, hungry, starving, fodder: this.fodder(), health: hp / all.length };
   }
-  /** someone aboard eats and breathes (teammates, cyborg workers, a flow that eats): only then do food and air count */
-  get eaters() { return this.c.teammates.some((t) => t.alive) || this.c.workers().length > 0 || [...this.flows.values()].some((f) => (f.food ?? 0) < 0); }
+  /** fodder for the herd: in the stores and lying in the troughs and traps */
+  private fodder() {
+    const f = this.c.g.factory; if (!f || !ITEMS.fodder) return 0;
+    let n = f.count('fodder') || 0;
+    for (const b of (f as unknown as { buildings?: { kind: string; inBuf: Map<string, number> }[] }).buildings ?? []) if (b.kind === 'trough' || b.kind === 'pen' || b.kind === 'trap') n += b.inBuf.get('fodder') ?? 0;
+    return Math.floor(n);
+  }
+  /** Teo while he lives (story/teo.ts): null once the storm has taken him, or with no Teo in this run */
+  teo(): TeoView | null {
+    const G = this.c.g as unknown as { guide?: { dead?: boolean }; teo?: { state?: { cough: number; o2: number; o2On: boolean; storm: number; dead: boolean } } };
+    const S = G.teo?.state, gd = G.guide;
+    if (!gd || gd.dead || !S || S.dead) return null;
+    // the dust in his chest: each cough a little worse; then the air his tired filter still gives (it read 41% when
+    // its gauge first showed)
+    const chest = S.cough > 0 ? Math.max(0.7, 0.95 - S.cough * 0.05) : 1;
+    const air = S.o2On ? Math.max(0, Math.min(1, S.o2 / 41)) : 1;
+    const well = Math.min(chest, 0.2 + 0.8 * air);
+    const state: TeoView['state'] = S.o2On ? (S.o2 < 20 ? 'failing' : 'short of air') : S.cough > 0 ? 'coughing' : 'well';
+    return { well, o2: S.o2On ? S.o2 : null, coughs: S.cough, storm: S.storm >= 0, state };
+  }
+  /** someone aboard eats and breathes the pod's air and rations (crew-era teammates): only then do the tank and meals
+   *  count. V9 lands no one: the beasts eat fodder from the troughs and Teo lives off his camp, so neither counts */
+  get eaters() { return this.c.teammates.some((t) => t.alive); }
   /** one read for the HUD: what the pod AI watches */
   podView() {
-    return { gen: this.gen, draw: this.draw, net: this.gen - this.draw, battery: this.battery, batteryCap: this.batteryCap, charge: this.battery / this.batteryCap, hull: this.integrity, stores: this.stores(), beasts: this.beasts(), crew: this.eaters };
+    return { gen: this.gen, draw: this.draw, net: this.gen - this.draw, battery: this.battery, batteryCap: this.batteryCap, charge: this.battery / this.batteryCap, hull: this.integrity, stores: this.stores(), beasts: this.beasts(), teo: this.teo(), crew: this.eaters };
   }
   /** a 0..1 reading for the strip */
   value(id: VitalId) {
     switch (id) {
       case 'power': return this.battery / this.batteryCap;
       case 'oxygen': return this.o2 / 100;
-      case 'food': return Math.min(1, this.food / 40);
+      case 'food': { if (this.eaters) return Math.min(1, this.food / 40); const h = this.beasts(); return h?.n ? h.fed / h.n : 1; }
       case 'integrity': return this.integrity;
       case 'health': return this.health;
       case 'morale': return this.morale / 100;
@@ -138,8 +178,10 @@ export class Vitals {
     this.levels.power = blackout ? 'crit' : lv(this.battery / this.batteryCap, 0.3, 0.12);
     // the tank matters to whoever breathes; the pod AI alone does not
     this.levels.oxygen = eaters ? lv(this.o2 / 100, 0.35, 0.15) : 'ok';
-    // food only runs low for someone who eats (V9: the pod lands with no crew; beasts and Teo bring their own needs)
-    this.levels.food = eaters ? lv(this.food / 40, 0.3, 0.1) : 'ok';
+    // food: a crew's meals (crew-era), else the herd's (V9): starving with nothing in the troughs or the stores is
+    // critical, starving or hungry with less fodder than beasts is low
+    const herd = eaters ? null : this.beasts();
+    this.levels.food = eaters ? lv(this.food / 40, 0.3, 0.1) : !herd ? 'ok' : herd.starving > 0 && herd.fodder < 1 ? 'crit' : herd.starving > 0 || (herd.hungry > 0 && herd.fodder < herd.n) ? 'warn' : 'ok';
     this.levels.integrity = lv(this.integrity, 0.45, 0.2);
     this.levels.health = lv(this.health, 0.5, 0.25);
     this.levels.morale = alive.length ? lv(this.morale / 100, 0.35, 0.15) : 'ok';
@@ -154,9 +196,10 @@ export class Vitals {
     tick('power', blackout);
     tick('oxygen', this.o2 <= 0 && eaters);
     tick('food', this.food <= 0 && c.teammates.some((t) => t.alive && t.hunger > 90));
-    // the workforce fails only when the colony HAD workers and lost every one (the teammates alone die by design)
-    const w = c.workers().length; if (w > 0) this.hadWorkers = true;
-    tick('workers', this.hadWorkers && !alive.length && !w);
+    // the workforce fails only when a crew colony HAD workers and lost every one (the teammates alone die by design).
+    // V9: the workers are the beasts, and a pod that loses its herd catches more: never a collapse
+    const w = eaters ? c.workers().length : 0; if (w > 0) this.hadWorkers = true;
+    tick('workers', eaters && this.hadWorkers && !alive.length && !w);
     if (c.pod.hp <= 0) c.fail('pod-destroyed');
     this.histT -= dt;
     if (this.histT <= 0) { this.histT = 2; for (const k of Object.keys(this.hist) as VitalId[]) { const h = this.hist[k]; h.push(this.value(k)); if (h.length > 60) h.shift(); } }

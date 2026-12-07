@@ -13,7 +13,7 @@
 import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { buildPod, POD_R, HP_ANG, type PodModel } from './podModel';
-import { Arm, ARM_DEF, type ArmKind } from './arms';
+import { Arm, ARM_DEF, TOUCH_Y, type ArmKind } from './arms';
 import { Drone, type DroneKind } from './drones';
 import { Structure, FIELD_R, type StructKind } from './structures';
 import type { Teammate, Job } from './teammates';
@@ -102,6 +102,19 @@ class PodTarget {
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _ray = new THREE.Raycaster();
 interface Thrown { c: Creature; vx: number; vy: number; vz: number; h: number }
 interface Lifted { c: Creature; h: number; by: object }
+
+/** how high over the ground a steered arm puts its tool's WORKING POINT (arms.ts: the claw's fingertips, the bit's
+ *  point, the nozzle; the projector's and the grabber's wrist): the claw closes on the ground and hovers half a metre
+ *  over it, the bit bites a hand into the ground, the torch works at a machine's flank, the lift field sits high */
+function armWorkY(tool: ToolId, working: boolean) {
+  switch (tool) {
+    case 'claw': return working ? TOUCH_Y - 0.04 : 0.55;
+    case 'drill': return working ? -0.1 : 0.35;
+    case 'weld': return 0.45;
+    case 'lift': return 3.2;
+    default: return 0.7;
+  }
+}
 
 export class Colony {
   readonly pod: PodBase;
@@ -314,6 +327,8 @@ export class Colony {
     return clamp(1 + best / 4, 0, 1);
   }
   get controlRadius() { return this.boom ? 34 : 26; }
+  /** a working claw arm can put its fingertips at world point (x, y, z) (colony/arms.ts canTouch: the real IK) */
+  clawTouches(x: number, y: number, z: number) { return this.arms.some((a) => a.kind === 'manipulator' && a.hp > 0 && a.canTouch(x, y, z)); }
   lamps() { return this.structures.filter((s) => s.kind === 'lamp' && s.done).length; }
   daylight() { return clamp((daylight.k - 0.16) / 0.84, 0, 1); }
   /** veyr workers in the field (the creature agent's cyborg workers are veyr creatures) */
@@ -330,7 +345,9 @@ export class Colony {
     return a;
   }
   vitalAlarm(k: VitalId, level: Level) {
-    const NAME: Record<VitalId, string> = { power: 'POWER', oxygen: 'OXYGEN', food: 'FOOD', integrity: 'POD INTEGRITY', health: 'CREW HEALTH', morale: 'MORALE' };
+    // V9: no crew aboard: FOOD and HEALTH are the herd's (colony/vitals.ts), never a crew's meals or fitness
+    const crew = this.vitals.eaters;
+    const NAME: Record<VitalId, string> = { power: 'POWER', oxygen: 'OXYGEN', food: crew ? 'FOOD' : 'HERD FODDER', integrity: 'POD INTEGRITY', health: crew ? 'CREW HEALTH' : 'HERD HEALTH', morale: 'MORALE' };
     this.alert(`${NAME[k]} ${level === 'crit' ? 'CRITICAL' : 'LOW'}`, level === 'crit' ? 'crit' : 'warn', undefined, 'vital-' + k);
     this.g.emit('alarm', { vital: k, level });
   }
@@ -998,7 +1015,7 @@ export class Colony {
     const c = this.ctl;
     if (c.k === 'arm') {
       const a = c.arm;
-      if (gp) { const p = a.clampReach(_v.set(gp.x, 0, gp.z)); p.y = g.world.surfaceY(p.x, p.z) + (c.tool === 'drill' ? 0.2 : c.tool === 'lift' ? 3.2 : c.tool === 'claw' ? (a.working ? 0.3 : 0.75) : 0.7); a.target = (a.target ?? new THREE.Vector3()).copy(p); }
+      if (gp) { const p = a.clampReach(_v.set(gp.x, 0, gp.z)); p.y = g.world.surfaceY(p.x, p.z) + armWorkY(c.tool, a.working); a.target = (a.target ?? new THREE.Vector3()).copy(p); }
       if (a.working && simDt > 0) this.armWork(a, c.tool, simDt);
       if (a.hp <= 0) this.release(`${a.name} is down`);
     }

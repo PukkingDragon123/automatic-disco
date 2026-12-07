@@ -27,19 +27,29 @@ export const ARM_DEF: Record<ArmKind, ArmDef> = {
   cannon: { name: 'Mass Driver Cannon', short: 'CANNON', l1: 0.7, l2: 3.4, paint: '#59604a', desc: 'A coil-gun turret on the band. Aimed from over the barrel. Long range, slow to recharge.', idleKW: 2, workKW: 40, hp: 420 },
   gravity: { name: 'Gravity Projector', short: 'G-PROJ', l1: 1.9, l2: 1.6, paint: '#4b4f78', desc: 'A field lens on a short boom that throws a lift field fourteen metres out.', idleKW: 3, workKW: 22, hp: 280 },
 };
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _r = new THREE.Vector3();
-/** the lowest the wrist goes over its work: the claw's grip and salvage set the wrist this far above the ground (the
- *  claw hangs below it), so a point counts as in reach only if the wrist gets there */
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _r = new THREE.Vector3(), _w = new THREE.Vector3();
+/** the grabber's and the projector's wrist over their work (they look along the boom at it) */
 const WORK_LIFT = 0.3;
+/** the claw, the drill and the torch point down at their work, this far below the horizontal; the IK puts their
+ *  WORKING POINT (the claw's fingertips, the bit's point, the nozzle: tip()) on the target, the wrist joint backed up
+ *  the tool from it */
+const TOOL_ANG = -Math.PI / 2 + 0.15;
+/** where the claw's fingertips are when they touch the ground at a spot (m over it): what inReach tests */
+export const TOUCH_Y = 0.04;
+/** how far each tool's working point sits past the wrist joint along the tool: the head's 0.22 m and tip()'s offset */
+const TOOL_LEN: Record<ArmKind, number> = { manipulator: 0.84, grabber: 0.82, drill: 1.57, welder: 1.17, cannon: 0, gravity: 0.82 };
+const pointsDown = (k: ArmKind) => k === 'manipulator' || k === 'drill' || k === 'welder';
+/** the claw's and the torch's wrist turns only this far either way (update() clamps it) */
+const WRIST_STOP = 1.6;
 /** the turret's yaw stop either side of its hardpoint (update() clamps to the same) */
 const YAW_STOP = 1.75;
 /** the shoulder pivot on the turret: up and out from the hardpoint flange */
 const SHOULDER_Y = 0.42, SHOULDER_Z = 0.3;
 /** the landed manipulator's geometry for placing the starter seam (world/geo/ores.ts starterSeam): the claw on
- *  hardpoint 01 at level 1 */
+ *  hardpoint 01 at level 1, its fingertips TOUCH_Y over the ground (the wrist backed up the claw from them) */
 export function clawReach(): ClawReach {
-  const d = ARM_DEF.manipulator;
-  return { hpR: POD_R + 0.16, hpY: BAND_Y, sy: SHOULDER_Y, sz: SHOULDER_Z, boom: d.l1 + d.l2, yawStop: YAW_STOP };
+  const d = ARM_DEF.manipulator, L = TOOL_LEN.manipulator;
+  return { hpR: POD_R + 0.16, hpY: BAND_Y, sy: SHOULDER_Y, sz: SHOULDER_Z, boom: d.l1 + d.l2, yawStop: YAW_STOP, toolH: Math.cos(TOOL_ANG) * L, toolV: -Math.sin(TOOL_ANG) * L, touchY: TOUCH_Y };
 }
 const UP = new THREE.Vector3(0, 1, 0);
 
@@ -105,9 +115,22 @@ export class Arm {
   get reach() {
     if (this.kind === 'cannon') return 70 * (1 + (this.level - 1) * 0.15);
     if (this.kind === 'gravity') return 14 * (1 + (this.level - 1) * 0.12);
-    // straight out from the hardpoint over level ground: the same boom the servos solve (canTouch)
-    const L = (this.def.l1 + this.def.l2) * (1 + (this.level - 1) * 0.08) - 0.05, drop = this.hpt.y + this.sy - WORK_LIFT;
+    // straight out from the hardpoint over level ground: the same boom the servos solve (canTouch). A claw, bit or
+    // torch touches the ground with its working point, the tool's length past the wrist
+    const L = (this.def.l1 + this.def.l2) * (1 + (this.level - 1) * 0.08) - 0.05;
+    if (pointsDown(this.kind)) {
+      const t = TOOL_LEN[this.kind], drop = this.hpt.y + this.sy - (TOUCH_Y - Math.sin(TOOL_ANG) * t);
+      return this.hpt.r + this.sz + Math.sqrt(Math.max(0, L * L - drop * drop)) + Math.cos(TOOL_ANG) * t;
+    }
+    const drop = this.hpt.y + this.sy - WORK_LIFT;
     return this.hpt.r + this.sz + Math.sqrt(Math.max(0, L * L - drop * drop));
+  }
+  /** the wrist joint's goal (root frame) for a working point T (root frame): for a tool that points down, backed up
+   *  the tool from T in the boom's plane (the turret's axis and T); the others work with the wrist itself */
+  private wristFor(T: THREE.Vector3, out: THREE.Vector3) {
+    if (!pointsDown(this.kind)) return out.copy(T);
+    const h = Math.hypot(T.x, T.z) || 1e-6, t = TOOL_LEN[this.kind], ch = Math.cos(TOOL_ANG) * t, cv = Math.sin(TOOL_ANG) * t;
+    return out.set(T.x - (T.x / h) * ch, T.y - cv, T.z - (T.z / h) * ch);
   }
   /** the boom's own reach (IK), for the projector and the grabber's hold distance */
   get boom() { return (this.def.l1 + this.def.l2) * (1 + (this.level - 1) * 0.08); }
@@ -261,19 +284,28 @@ export class Arm {
   }
   /** the shoulder pivot, world */
   pivot(out = new THREE.Vector3()) { return this.shoulder.getWorldPosition(out); }
-  /** can the wrist be put at world point (x, y, z): the very IK update() solves (the turret's yaw stop, the boom's
-   *  two lengths with the slot's level, the shoulder's height and offset on the turret) */
+  /** can the tool's working point (the claw's fingertips, the bit, the nozzle; the grabber's wrist) be put at world
+   *  point (x, y, z): the very IK update() solves (the turret's yaw stop, the boom's two lengths with the slot's level,
+   *  the shoulder's height and offset on the turret, the wrist turned so the tool points down within its stop) */
   canTouch(x: number, y: number, z: number) {
     if (this.kind === 'cannon' || this.kind === 'gravity') return this.inReach(x, z);
     this.root.updateWorldMatrix(true, false);
     const T = this.root.worldToLocal(_r.set(x, y, z));
     if (Math.abs(Math.atan2(T.x, T.z)) > YAW_STOP) return false;
+    const W = this.wristFor(T, _w);
     const k = 1 + (this.level - 1) * 0.08, l1 = this.def.l1 * k, l2 = this.def.l2 * k;
-    const dH = Math.hypot(T.x, T.z) - this.sz, dY = T.y - this.sy, D = Math.hypot(dH, dY);
-    return dH > 0.2 && D <= l1 + l2 - 0.05 && D >= Math.abs(l1 - l2) + 0.15;
+    const dH = Math.hypot(W.x, W.z) - this.sz, dY = W.y - this.sy, D = Math.hypot(dH, dY);
+    if (!(dH > 0.2 && D <= l1 + l2 - 0.05 && D >= Math.abs(l1 - l2) + 0.15)) return false;
+    if (this.kind === 'manipulator' || this.kind === 'welder') {
+      // the wrist must turn the tool down that far (update() clamps it at WRIST_STOP)
+      const cS = clamp((l1 * l1 + D * D - l2 * l2) / (2 * l1 * D), -1, 1), cE = clamp((l1 * l1 + l2 * l2 - D * D) / (2 * l1 * l2), -1, 1);
+      const a1 = Math.atan2(dY, dH) + Math.acos(cS), a2 = -(Math.PI - Math.acos(cE));
+      if (Math.abs(TOOL_ANG - (a1 + a2)) > WRIST_STOP) return false;
+    }
+    return true;
   }
-  /** can the claw (drill, torch) work the ground at (x, z): its wrist gets down to WORK_LIFT over the real ground
-   *  there, clear of the hull. The cannon and the projector aim over their own side of the pod instead */
+  /** can the claw (drill, torch) work the ground at (x, z): its working point gets down to TOUCH_Y over the real
+   *  ground there, clear of the hull. The cannon and the projector aim over their own side of the pod instead */
   inReach(x: number, z: number) {
     const pod = this.colony.pod, d = Math.hypot(x - pod.x, z - pod.z);
     if (this.kind === 'cannon' || this.kind === 'gravity') {
@@ -284,7 +316,7 @@ export class Arm {
     if (d < POD_R + 0.4 || d > this.reach + 2) return false;
     const R = this.colony.g.region, N = R.N - 0.01;
     const gy = this.colony.g.world.surfaceY(clamp(x, 0, N), clamp(z, 0, N));
-    return this.canTouch(x, gy + WORK_LIFT, z);
+    return this.canTouch(x, gy + (pointsDown(this.kind) ? TOUCH_Y : WORK_LIFT), z);
   }
   /** the nearest point to (x, z) the tip can reach */
   clampReach(p: THREE.Vector3) {
@@ -317,8 +349,10 @@ export class Arm {
     let yawG = 0, a1G = 1.25, a2G = -2.45, awG = 0.9;
     if (this.target) {
       const T = this.root.worldToLocal(_v.copy(this.target));
-      yawG = clamp(Math.atan2(T.x, T.z), -1.75, 1.75);
-      const dH = Math.hypot(T.x, T.z) - this.sz, dY = T.y - this.sy;
+      yawG = clamp(Math.atan2(T.x, T.z), -YAW_STOP, YAW_STOP);
+      // the claw, the bit and the torch put their working point on the target: the wrist goes the tool's length above
+      const Wt = this.kind === 'cannon' ? T : this.wristFor(T, _w);
+      const dH = Math.hypot(Wt.x, Wt.z) - this.sz, dY = Wt.y - this.sy;
       if (this.kind === 'cannon') { a1G = Math.atan2(dY, Math.max(0.5, dH)); a2G = 0; awG = 0; }
       else {
         let D = Math.hypot(dH, dY); const k = 1 + (this.level - 1) * 0.08, l1 = L1 * k, l2 = L2 * k;
@@ -329,7 +363,7 @@ export class Arm {
         // the tool points down at its work (the projector and the grabber look along the boom at their target)
         const toolAng = this.kind === 'gravity' || this.kind === 'grabber' ? phi - 0.2 : -Math.PI / 2 + 0.15;
         awG = toolAng - (a1G + a2G);
-        if (this.kind === 'manipulator' || this.kind === 'welder') awG = clamp(awG, -1.6, 1.6);
+        if (this.kind === 'manipulator' || this.kind === 'welder') awG = clamp(awG, -WRIST_STOP, WRIST_STOP);
       }
     } else {
       // parked: folded up against the hull, swaying a hair
