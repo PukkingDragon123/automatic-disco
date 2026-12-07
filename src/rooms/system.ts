@@ -1,15 +1,19 @@
 // The rooms system in the game (installed by game.ts's system loader): one RoomSet per region, its stage renderer in
 // the world scene, stage / enclosure events on the game's bus, and its own save (format v9) beside the colony's.
 //
-//   const R = roomsOf(game)                          { set, view, place, siteWhy, groundY, save } or null
+//   const R = roomsOf(game)                          { set, view, place, siteWhy, blockers, groundY, save } or null
 //   R.place(outline, 'plank', { openings })          a new room levelled on the ground (null where R.siteWhy says no)
+//   R.siteWhy(outline)                               water, slope, the pod, structures, the wreck, the chute, Teo's
+//                                                    camp, trees, other rooms, then R.blockers (other systems' checks)
 //   game.on('room-stage', ({ room, stage, prev }))   a shell moved to a new stage ('footings' .. 'finish', 'done')
 //   game.on('room-enclosed', room)                   walls, roof and door: it is a room now
 //   game.on('room-removed', { room, refund })        demolished; the refund items are for the caller to drop
 //   game.on('room-piece', { room, sub })             a member slid into place (sound / dust hook)
+import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { RoomSet, type Room, type RoomsSave } from './rooms';
 import { RoomsView } from './render/view';
+import { wreckIn } from '../models/debris';
 import { boundsOf, type Outline } from './grid';
 import type { ShellMatId, FloorId } from './materials';
 import type { Opening } from './shell';
@@ -19,8 +23,15 @@ export interface RoomsSystem {
   /** add a room levelled on the ground under it (the high side; the piers reach 0.45 m down to the low side).
    *  null when siteWhy(o) says no */
   place(o: Outline, mat: ShellMatId, opts?: { floor?: FloorId | null; openings?: Opening[] }): Room | null;
-  /** why a room cannot go on this ground (overlap, water, too steep), or null; the ROOM tool shows it while dragging */
+  /** why a room cannot go on this ground (water, too steep, the pod, a structure, the wreck or chute, Teo's camp,
+   *  trees, another room, the blockers), or null; the ROOM tool shows it while dragging. Placing clears the small
+   *  plants under the outline */
   siteWhy(o: Outline): string | null;
+  /** every reason siteWhy would give, not just the first (a tooltip; QA) */
+  siteReasons(o: Outline): string[];
+  /** more reasons a room cannot go somewhere, from other systems (a machine footprint, a field): push a check that
+   *  returns why, or null */
+  blockers: ((o: Outline) => string | null)[];
   /** the level a room on this outline would stand at */
   groundY(o: Outline): number;
   save(): void;
@@ -30,6 +41,18 @@ export const roomsOf = (g: Game): RoomsSystem | null => SYS.get(g) ?? null;
 const keyOf = (g: Game) => `oddworld.rooms.${g.opts.seed}`;
 /** the most the ground may fall across a room: the piers reach 0.45 m below the sill */
 const MAX_STEP = 0.4;
+/** plants cleared this far round the outline (the builders' yard: the batter boards, the stockpile, the eaves' drip
+ *  line); a tree trunk this close blocks it (its crown would sit in the roof) */
+const CLEAR_PAD = 1.4, TREE_PAD = 1.2;
+/** the pod (2.7 m hull), its ramp and its arms' swing keep this clear of any room */
+const POD_CLEAR = 5;
+/** the crash furrow behind the pod (models/debris.ts): from, to (metres along the skid) and its half width with the clods */
+const FURROW = [-1.5, -10.5, 2] as const;
+/** Teo's camp: its trampled floor, tent and fire keep this clear round the camp's centre */
+const CAMP_R = 4.8;
+/** the distance from a point to an outline's floor (0 inside) */
+const distTo = (o: Outline, x: number, z: number) =>
+  Math.min(...o.rects.map((r) => Math.hypot(Math.max(r.x - x, 0, x - r.x - r.w), Math.max(r.z - z, 0, z - r.z - r.d))));
 
 export function install(g: Game) {
   let set = new RoomSet();
@@ -46,16 +69,96 @@ export function install(g: Game) {
     return [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1], [b.cx, b.cz]];
   };
   const groundY = (o: Outline) => Math.max(...probes(o).map(([x, z]) => g.region.heightAt(x, z)));
-  const siteWhy = (o: Outline) => {
-    const hs = probes(o).map(([x, z]) => g.region.heightAt(x, z));
-    if (probes(o).some(([x, z]) => g.region.isWater(x, z))) return 'Not on water';
-    if (Math.max(...hs) - Math.min(...hs) > MAX_STEP) return 'Too steep here';
-    return set.why(o);
+  // the plants under (and right round) an outline: trees stand in the way until they are felled; the rest is cleared
+  // when the room is staked out, so nothing grows up through the floor or the walls
+  const plantsUnder = (o: Outline, pad: number, fn: (i: number, tree: boolean) => void) => {
+    const F = g.world.flora;
+    for (const r of o.rects) {
+      F.near(r.x + r.w / 2, r.z + r.d / 2, Math.hypot(r.w, r.d) / 2 + pad + 0.5, (i) => {
+        if (F.bio[i] <= 0.02 || distTo(o, F.x[i], F.z[i]) > pad) return;
+        fn(i, !!F.species[F.sp[i]]?.tree);
+      });
+    }
   };
+  // the parachute draped where it fell (game/podCore.ts 'pod-chute', world-space cloth): its ground points, read once
+  let chuteMesh: THREE.Mesh | null = null, chutePts: Float32Array | null = null;
+  const chute = () => {
+    if (chuteMesh && !chuteMesh.parent) chuteMesh = chutePts = null;
+    if (chutePts) return chutePts;
+    const m = g.world.scene.getObjectByName('pod-chute') as THREE.Mesh | undefined;
+    const pos = m?.geometry?.attributes.position as THREE.BufferAttribute | undefined;
+    if (!m || !pos) return null;
+    m.updateMatrixWorld();
+    const v = new THREE.Vector3(), out = new Float32Array(pos.count * 2);
+    for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld); out[i * 2] = v.x; out[i * 2 + 1] = v.z; }
+    chuteMesh = m;
+    return (chutePts = out);
+  };
+  const onChute = (o: Outline) => {
+    const pts = chute();
+    if (!pts) return false;
+    const b = boundsOf(o), pad = 0.4;
+    for (let i = 0; i < pts.length; i += 2) {
+      const x = pts[i], z = pts[i + 1];
+      if (x < b.x0 - pad || x > b.x1 + pad || z < b.z0 - pad || z > b.z1 + pad) continue;
+      if (distTo(o, x, z) < pad) return true;
+    }
+    return false;
+  };
+  // scene objects that own a patch of ground (cached by name): Teo's camp (social/camp.ts, a 4 m trampled floor)
+  const named = new Map<string, THREE.Object3D | null>();
+  const sceneObj = (name: string) => {
+    let o = named.get(name) ?? null;
+    if (!o || !o.parent) { o = g.world.scene.getObjectByName(name) ?? null; named.set(name, o); }
+    return o;
+  };
+  const clearPlants = (o: Outline) => {
+    // collected first: remove() takes the plant out of the cell list near() is walking
+    const cut: number[] = [];
+    plantsUnder(o, CLEAR_PAD, (i, tree) => { if (!tree) cut.push(i); });
+    for (const i of cut) g.world.flora.remove(i);
+  };
+  // every reason a room cannot go on this ground, cheapest first; `all` false stops at the first
+  const site = (o: Outline, all: boolean): string[] => {
+    const out: string[] = [];
+    const no = (why: string | null | false | undefined) => { if (why) out.push(why); return !all && out.length > 0; };
+    const hs = probes(o).map(([x, z]) => g.region.heightAt(x, z));
+    if (no(probes(o).some(([x, z]) => g.region.isWater(x, z)) && 'Not on water')) return out;
+    if (no(Math.max(...hs) - Math.min(...hs) > MAX_STEP && 'Too steep here')) return out;
+    const c = g.colony;
+    if (no(c && distTo(o, c.pod.x, c.pod.z) < POD_CLEAR && 'Too close to the pod')) return out;
+    if (no(c?.structures.some((s) => distTo(o, s.x, s.z) < s.radius + 0.4) && 'A structure is in the way')) return out;
+    // the crash site: salvage still lying there, and the furrow the pod ploughed (heaped clods either side)
+    const w = wreckIn(g.world.scene);
+    if (w) {
+      if (no(w.pieces.some((p) => !p.taken && !p.held && distTo(o, p.x, p.z) < p.r + 0.4) && 'Wreckage in the way: salvage it first')) return out;
+      const k = w.skid;
+      let furrow = false;
+      for (let a = FURROW[0]; a >= FURROW[1] && !furrow; a -= 0.5) furrow = distTo(o, k.x + k.dirX * a, k.z + k.dirZ * a) < FURROW[2];
+      if (no(furrow && 'On the crash furrow')) return out;
+    }
+    if (no(onChute(o) && 'The parachute is in the way')) return out;
+    const camp = sceneObj('guide-camp');
+    if (no(camp && distTo(o, camp.position.x, camp.position.z) < CAMP_R && "Too close to Teo's camp")) return out;
+    let tree = false;
+    plantsUnder(o, TREE_PAD, (_i, t) => { tree ||= t; });
+    if (no(tree && 'Trees in the way: fell them first')) return out;
+    if (no(set.why(o))) return out;
+    for (const f of sys.blockers) if (no(f(o))) return out;
+    return out;
+  };
+  const siteWhy = (o: Outline) => site(o, false)[0] ?? null;
+  for (const r of set.list) clearPlants(r.outline);
   const save = () => { try { localStorage.setItem(keyOf(g), JSON.stringify(set.snapshot())); } catch { /* storage off */ } };
   const sys: RoomsSystem = {
-    set, view, groundY, save, siteWhy,
-    place(o, mat, opts = {}) { return siteWhy(o) ? null : set.add(o, mat, { ...opts, y: groundY(o) }); },
+    set, view, groundY, save, siteWhy, blockers: [],
+    siteReasons: (o) => site(o, true),
+    place(o, mat, opts = {}) {
+      if (siteWhy(o)) return null;
+      const r = set.add(o, mat, { ...opts, y: groundY(o) });
+      if (r) clearPlants(r.outline);
+      return r;
+    },
   };
   SYS.set(g, sys);
   (g as unknown as { rooms: RoomsSystem }).rooms = sys;

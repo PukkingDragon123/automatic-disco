@@ -2,7 +2,7 @@
 // item: a plank, a brick, an iron plate (sheet iron), a concrete block, a reinforced plate (steel).
 //   SHELL_MATS[id]   from, item, wall HP per metre, insulation, beauty, seconds per unit (a builder beast at 1.0)
 //   FLOORS[id]       optional floors (0.5 unit/m² of their own item); dirt is free
-//   BUILDERS         seconds per unit-second of work: a builder beast lays 1 unit/s of plank, Unit 07 by hand is slower
+//   BUILDERS         seconds per unit-second of work: a builder beast lays 1 unit/s of plank, the pod's drones and arms (robot) are slower
 
 export type ShellMatId = 'plank' | 'brick' | 'sheet_iron' | 'concrete' | 'steel';
 export interface ShellMat {

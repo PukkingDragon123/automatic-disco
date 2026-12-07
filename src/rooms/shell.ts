@@ -3,7 +3,7 @@
 // COST: walls are 3 m high at 1 unit per metre of perimeter, the roof 0.5 unit/m², an optional floor 0.5 unit/m² of
 // its own item (dirt is free). Openings come on top: a door is 2 units + 1 iron rod, a window 1 unit + 1 glass, a wall
 // port (belts pass through) 1 unit. A 3 x 4 plank shed is 14 + 6 = 20 planks: 20 s for a builder beast (1 unit/s),
-// 30 s for Unit 07 by hand (1.5 s per unit).
+// 30 s for the pod's drones and arms (1.5 s per unit; V9: Unit 07 is the pod and works through them).
 //
 // STAGES, in order, each made of PIECES that need their share of the delivered units:
 //   1 footings   one per wall segment (0.15 unit each)
@@ -146,7 +146,7 @@ export interface Quote {
   size: string; area: number; perimeter: number;
   /** shell units (walls + roof) in the material's item, then the full bill */
   shellUnits: number; cost: Cost;
-  /** build time after delivery: a builder beast, Unit 07 by hand */
+  /** build time after delivery: a builder beast, the pod's drones and arms (robot) */
   seconds: Record<BuilderKind, number>;
   /** wall HP when finished */
   hp: number;

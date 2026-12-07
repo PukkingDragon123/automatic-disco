@@ -3,8 +3,8 @@
 //   &pct=50            one shed close up at that share delivered; &laid=30 lays less than was delivered (the stockpile)
 //   &mats              the five shell materials finished, each with a door and a window
 //   &shape=L|T         a merged room (two plank rects) at &pct (default 100)
-//   &live[&speed=4]    a shed going up: a unit delivered every 0.4 s, Unit 07 laying at 1.5 s per unit
-//   &game[&pct=60]     the real game (the rooms system installed by game.ts): a plank shed staked beside Unit 07
+//   &live[&speed=4]    a shed going up: a unit delivered every 0.4 s, the pod's drones laying at 1.5 s per unit
+//   &game[&pct=60]     the real game (the rooms system installed by game.ts): a plank shed staked beside the pod
 //   &yaw &pitch &dist  the camera (degrees, metres); &tests=0 skips the checks
 // window.__rooms: { set, view, tests, quote, ... } for {eval} steps.
 import * as THREE from 'three';
@@ -80,7 +80,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     const r = shed(-1.5, -2, pct, (P.get('mat') as ShellMatId) ?? 'plank', laid);
     const q = quote(r.outline, r.mat), qd = quote(r.outline, r.mat, { openings: r.openings });
     caption.textContent = `3 x 4 ${SHELL_MATS[r.mat].name.toLowerCase()} shed, ${Math.round(r.shell.deliveredFrac() * 100)}% delivered, ${Math.round(r.shell.builtFrac() * 100)}% laid\n`
-      + `stage: ${STAGE_LABEL[r.shell.stageName()]}\nshell: ${costText(q.cost)} (${q.seconds.robot} s by hand, ${q.seconds.beast} s by a builder)\nwith the door: ${costText(qd.cost)}`;
+      + `stage: ${STAGE_LABEL[r.shell.stageName()]}\nshell: ${costText(q.cost)} (${q.seconds.robot} s by the drones, ${q.seconds.beast} s by a builder beast)\nwith the door: ${costText(qd.cost)}`;
   } else {
     [0, 0.25, 0.5, 0.75, 1].forEach((f, i) => {
       const x = -11.5 + i * 4.6;
@@ -89,7 +89,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     });
     focus.set(-0.8, 1.0, 0.4); dist = 25; yaw = 10; pitch = 30;
     const q = quote(outline({ x: 0, z: 0, w: 3, d: 4 }), 'plank');
-    caption.textContent = `3 x 4 plank shed with a door, by share delivered\nshell ${costText(q.cost)}: ${q.seconds.robot} s by hand at 1.5 s/unit`;
+    caption.textContent = `3 x 4 plank shed with a door, by share delivered\nshell ${costText(q.cost)}: ${q.seconds.robot} s by the drones at 1.5 s/unit`;
   }
   if (P.has('yaw')) yaw = Number(P.get('yaw'));
   if (P.has('pitch')) pitch = Number(P.get('pitch'));
@@ -133,7 +133,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   };
 }
 
-/** the rooms system inside a real game: a shed beside Unit 07 on the region's own ground */
+/** the rooms system inside a real game: a shed beside the pod on the region's own ground */
 async function inGame(engine: Engine, input: Input, P: URLSearchParams, tests: unknown) {
   const { Game } = await import('../game/game');
   const { roomsOf } = await import('./system');
@@ -142,22 +142,53 @@ async function inGame(engine: Engine, input: Input, P: URLSearchParams, tests: u
   const sys = roomsOf(g);
   if (!sys) { console.error('rooms: the system was not installed'); return; }
   const f = P.has('pct') ? Number(P.get('pct')) / 100 : 1;
-  setTimeout(() => {
-    const p = g.player as unknown as { x?: number; z?: number } | null;
+  setTimeout(async () => {
+    const p = g.colony?.pod ?? (g.player as unknown as { x?: number; z?: number } | null);
     const px = Math.floor(p?.x ?? 0), pz = Math.floor(p?.z ?? 0);
-    // the first spot near Unit 07 that is flat enough for the footings, clear of the pod, on the camera's side
+    // the first spot near the pod that the rooms system takes (flat, dry, clear of the pod and trees), on the camera's side
     let r: Room | null = null;
-    for (let k = 0; k < 48 && !r; k++) {
+    const skipped: Record<string, number> = {};
+    for (let k = 0; k < 96 && !r; k++) {
       const x = px + 3 + Math.round(((k % 6) - 2.5) * 2.5), z = pz + 5 + Math.floor(k / 6) * 2;
-      const o = outline({ x, z, w: 3, d: 4 });
-      if (!sys.siteWhy(o)) r = sys.place(o, 'plank');
+      const o = outline({ x, z, w: 3, d: 4 }), why = sys.siteWhy(o);
+      if (why) skipped[why] = (skipped[why] ?? 0) + 1; else r = sys.place(o, 'plank');
     }
-    if (!r) { console.error('rooms: no flat ground near Unit 07'); return; }
+    console.log('rooms in game: spots turned down ' + JSON.stringify(skipped));
+    // the crash site turns a room down: a salvage piece, the draped chute, the pod, Teo's camp (each for its own reason)
+    const { wreckIn } = await import('../models/debris');
+    const piece = wreckIn(g.world.scene)?.left()[0], cm = g.world.scene.getObjectByName('pod-chute') as THREE.Mesh | undefined;
+    const on = (x: number, z: number) => sys.siteReasons(outline({ x: Math.floor(x) - 1, z: Math.floor(z) - 1, w: 3, d: 3 }));
+    const expect = (what: string, x: number, z: number, re: RegExp) => { const w = on(x, z); console.log(`${w.some((q) => re.test(q)) ? 'ok  ' : 'FAIL'} in game: a room on ${what}: ${w.join('; ')}`); };
+    if (piece) expect('the ' + piece.name, piece.x, piece.z, /Wreckage/);
+    if (cm) {
+      // every 3 x 3 outline over a point of the draped cloth is turned down for the chute
+      const pos = cm.geometry.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
+      let n = 0, hit = 0;
+      for (let i = 0; i < pos.count; i += Math.max(1, Math.floor(pos.count / 60))) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(cm.matrixWorld);
+        n++; if (on(v.x, v.z).includes('The parachute is in the way')) hit++;
+      }
+      console.log(`${hit === n ? 'ok  ' : 'FAIL'} in game: rooms over the chute turned down for it: ${hit}/${n}`);
+    }
+    if (p) expect('the pod', p.x ?? 0, p.z ?? 0, /the pod/);
+    const camp = g.world.scene.getObjectByName('guide-camp');
+    if (camp) expect("Teo's camp", camp.position.x + 2.5, camp.position.z + 1, /Teo's camp/);
+    if (!r) { console.error('rooms: no flat ground near the pod'); return; }
     r.addOpening('door', r.outline.rects[0].x + 1.5, r.outline.rects[0].z + 4);
     deliverFrac(r, f); layTo(r, f);
     const b = r.outline.rects[0];
     g.cam.lookAt(b.x + 1.5, b.z + 2, true); g.cam.distGoal = Number(P.get('dist') ?? 13);
-    console.log(`rooms in game: ${r.label()} at ${b.x},${b.z} y ${r.y.toFixed(2)}, ${r.shell.stageName()}, ${r.classify().text}`);
+    // nothing may still grow inside the walls (placing cleared it)
+    let left = 0;
+    const F = g.world.flora, room = r;
+    F.near(b.x + 1.5, b.z + 2, 3.5, (i) => { if (F.bio[i] > 0.02 && room.contains(F.x[i], F.z[i])) left++; });
+    let chuteD = Infinity;
+    if (cm) {
+      const pos = cm.geometry.attributes.position as THREE.BufferAttribute, v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) { v.fromBufferAttribute(pos, i).applyMatrix4(cm.matrixWorld); chuteD = Math.min(chuteD, Math.hypot(Math.max(b.x - v.x, 0, v.x - b.x - b.w), Math.max(b.z - v.z, 0, v.z - b.z - b.d))); }
+    }
+    const pod = g.colony?.pod;
+    console.log(`rooms in game: ${r.label()} at ${b.x},${b.z} y ${r.y.toFixed(2)}, ${r.shell.stageName()}, ${r.classify().text}; plants left inside: ${left}; chute ${chuteD.toFixed(2)} m away; pod at ${pod ? pod.x.toFixed(1) + ',' + pod.z.toFixed(1) : '-'}`);
   }, Number(P.get('after') ?? 2500));
   (window as unknown as { __rooms: unknown }).__rooms = { sys, tests, game: g };
 }
@@ -175,7 +206,7 @@ function deliverFrac(r: Room, f: number) {
 /** a builder lays up to a share of the plan (never past the deliveries) */
 function layTo(r: Room, f: number) { r.shell.laid = Math.min(r.shell.cap(), r.shell.plan.work * f + 1e-9); }
 
-/** the live build: a unit arrives every 0.4 s / speed; Unit 07 lays at its hand rate */
+/** the live build: a unit arrives every 0.4 s / speed; the drones lay at their rate */
 function live(r: Room, speed: number) {
   let t = 0;
   const step = () => {
@@ -199,7 +230,7 @@ function runTests() {
 
   // cost and time
   const q = quote(shed, 'plank');
-  console.log(`cost: 3 x 4 plank shed = ${q.shellUnits} units = ${costText(q.cost)}; build ${q.seconds.robot} s at 1.5 s/unit (Unit 07 by hand), ${q.seconds.beast} s at 1 unit/s (a builder beast)`);
+  console.log(`cost: 3 x 4 plank shed = ${q.shellUnits} units = ${costText(q.cost)}; build ${q.seconds.robot} s at 1.5 s/unit (the pod's drones), ${q.seconds.beast} s at 1 unit/s (a builder beast)`);
   check('3x4 plank shell costs 20 planks (14 wall + 6 roof)', q.shellUnits === 20 && near(q.cost.plank, 20) && Object.keys(q.cost).length === 1, q.cost);
   check('build time 30 s at 1.5 s/unit, 20 s for a builder beast', near(q.seconds.robot, 30) && near(q.seconds.beast, 20), q.seconds);
   const qd = quote(shed, 'plank', { openings: [{ kind: 'door', seg: doorSeg.key }] });
@@ -246,11 +277,11 @@ function runTests() {
   }
   console.log('stages by delivery: ' + stages.join(', '));
   check('25% frame, 50% cladding, 75% roof, 100% finished', /25%: frame/.test(stages[0]) && /50%: cladding/.test(stages[1]) && /75%: roof/.test(stages[2]) && /100%: done/.test(stages[3]), stages);
-  // the robot's hand time once everything is on site
+  // the drones' time once everything is on site
   const s3 = new Shell(shellPlan(shed, 'plank'));
   s3.deliver('plank', 20);
   let t = 0; while (!s3.done && t < 200) { s3.work(0.1, 'robot'); t += 0.1; }
-  check('Unit 07 lays the delivered shell in 30 s', near(t, 30, 0.11), `${t.toFixed(1)} s`);
+  check('the drones lay the delivered shell in 30 s', near(t, 30, 0.11), `${t.toFixed(1)} s`);
   const s4 = new Shell(shellPlan(shed, 'plank'));
   s4.deliver('plank', 19); s4.work(1000, 'beast');
   check('one plank short never finishes', !s4.done && s4.stageName() === 'roof', s4.stageName());
