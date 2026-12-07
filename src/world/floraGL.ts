@@ -241,6 +241,8 @@ const clipVert = (s: string) => s
   .replace('vec3 transformed = base + p;\nvWorld = transformed;', 'vec3 transformed = base + p;\nvWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvClip = position * sc * grow;');
 const CLIP_PARS = 'uniform vec4 uClip; varying vec3 vClip;\n';
 const CLIP_FRAG = 'if (vClip.y < uClip.x || vClip.y > uClip.y || (uClip.z > 0.5 && vKind > 0.5)) discard;\n';
+/** a still (felled: falling or down) plant is the thing being watched: the canopy cutaway leaves its crown alone */
+const clipCut = (s: string) => s.replace('&& stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5', '&& uClip.w < 0.5 && stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5');
 export function plant3dMaterial(U: FloraUniforms, atlas: THREE.Texture, local: { uH: number; uFlex: number; uPushK: number; uGround?: boolean; uBob?: number; lod: THREE.IUniform; decid?: boolean; fungus?: boolean; small?: boolean; clip?: THREE.IUniform<THREE.Vector4> }): { mat: THREE.MeshLambertMaterial; depth: THREE.MeshDepthMaterial } {
   const LU: FloraUniforms = { ...U, uH: { value: local.uH }, uFlex: { value: local.uFlex }, uPushK: { value: local.uPushK }, uGround: { value: local.uGround ? 1 : 0 }, uBob: { value: local.uBob ?? 0 }, uLod3: local.lod, uDecid: { value: local.decid ? 1 : 0 }, uFungus: { value: local.fungus ? 1 : 0 }, uSmall: { value: local.small ? 1 : 0 } };
   const clip = !!local.clip;
@@ -315,6 +317,7 @@ gl_FragColor.rgb = applyFow(gl_FragColor.rgb, vBase);
 float outl = (vKind < 0.5 || (vKind > 3.5 && vKind < 4.5)) ? 1.0 : 0.0;
 float emit = (isK(vKind, 3.0) || isK(vKind, 6.0) || ((isK(vKind, 10.0) || isK(vKind, 12.0) || isK(vKind, 14.0)) && uDay < 0.5) || dot(graftE, graftE) > 0.04) ? 32.0 : 0.0;
 gNormal = vec4(inverseTransformDirection(normal, viewMatrix) * 0.5 + 0.5, outl + emit);`);
+    if (clip) sh.fragmentShader = clipCut(sh.fragmentShader);
   };
   m.customProgramCacheKey = () => clip ? 'oddworld-flora3d-clip' : 'oddworld-flora3d';
   (m as any).__gb = true; // writes gNormal itself
