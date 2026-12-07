@@ -199,8 +199,8 @@ export class StarmapScreen implements Screen {
         elx('div', 'mr-st fl-d', t, `${CLASSES[m.cls].name} · ${CAPTAINS[m.captain]?.name ?? ''}`);
         bindTip(row, () => ({ title: m.name, sub: `${CLASSES[m.cls].name} · ${FACTIONS[m.faction].name}`, desc: CLASSES[m.cls].desc, rows: (Object.entries(m.cargo) as [GoodId, number][]).filter(([, v]) => v > 0).map(([g, v]) => [GOODS[g].name, v, GOODS[g].unit]) }));
         const ks = elx('div', 'ks', row);
-        const hail = pkey('HAIL', () => this.trade({ k: 'merchant', id: m.id }), { w: 64, h: 26, lamp: 'green', sound: 'select' }); hail.setDisabled(!here || !!s.contact); ks.append(hail);
-        const raid = pkey('RAID', () => { const why = s.raid(m.id); if (why) { uiSfx('error', 0.4); return; } this.contactShown = null; }, { w: 64, h: 26, lamp: 'red', tone: 'red', sound: 'switch' });
+        const hail = pkey('HAIL', () => this.trade({ k: 'merchant', id: m.id }), { h: 26, lamp: 'green', sound: 'select' }); hail.setDisabled(!here || !!s.contact); ks.append(hail);
+        const raid = pkey('RAID', () => { const why = s.raid(m.id); if (why) { uiSfx('error', 0.4); return; } this.contactShown = null; }, { h: 26, lamp: 'red', tone: 'red', sound: 'switch' });
         raid.setDisabled(!here || !!s.contact); bindTip(raid, () => ({ title: 'RAID', desc: `Jump ${m.name}: it runs for the edge. Its cargo spills when it breaks. ${FACTIONS[m.faction].name} will not forget it.` })); ks.append(raid);
       }
     }

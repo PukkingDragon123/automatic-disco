@@ -224,6 +224,7 @@ export function installFleetCSS() {
 .fl-node .tr > div, .fl-node .gar .s > div { min-width: 0; }
 .fl-node .tr .k7-t16, .fl-node .tr .mr-st, .fl-node .gar .s .k7-t16 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
 .fl-node .tr .ks { display: flex; gap: 4px; }
+.fl-node .tr .ks > * { flex-shrink: 0; }
 .fl-node .siege { color: #ff7a5a; animation: fl-blink 1s steps(2) infinite; }
 @keyframes fl-blink { 50% { opacity: .35; } }
 /* fleet panel (left) */

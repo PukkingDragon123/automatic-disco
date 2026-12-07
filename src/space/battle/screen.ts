@@ -45,7 +45,7 @@ export class BattleScreen implements Screen {
   private tags: HTMLDivElement;
   private tagEls = new Map<number, { e: HTMLDivElement; h: HTMLCanvasElement; s: HTMLCanvasElement; last: string }>();
   private cards = new Map<number, ShipCard>();
-  private eng!: { a: HTMLCanvasElement; b: HTMLCanvasElement; t: HTMLSpanElement; na: HTMLSpanElement; nb: HTMLSpanElement };
+  private eng!: { a: HTMLCanvasElement; b: HTMLCanvasElement; t: HTMLSpanElement; na: HTMLSpanElement; nb: HTMLSpanElement; ha: HTMLSpanElement; hb: HTMLSpanElement };
   private spdKeys: PKey[] = [];
   private salvoKey!: PKey;
   private modeKeys: Record<string, PKey> = {};
@@ -99,15 +99,15 @@ export class BattleScreen implements Screen {
     // engagement
     const e = panel({ title: 'ENGAGEMENT', tone: 'gun', lamps: ['red', 'amber'], cls: 'fl-eng', serial: 'TAC-1', stencil: this.o.place });
     const sa = elx('div', 'sd', e.body), mid = elx('div', 'mid', e.body), sb = elx('div', 'sd b', e.body);
-    const na = elx('span', 'k7-t16', sa, 'UNAA FLEET'); const a = elx('canvas', '', sa); elx('span', 'mr-st', sa, `${b.live(0).length} HULLS`);
+    const na = elx('span', 'k7-t16', sa, 'UNAA FLEET'); const a = elx('canvas', '', sa); const ha = elx('span', 'mr-st', sa, '');
     const t = elx('span', 'k7-t16', mid, '0:00'); elx('span', 'mr-st', mid, this.spec.kind === 'raid' ? 'RAID' : 'ACTION');
-    const nb = elx('span', 'k7-t16', sb, FACTIONS[foeFaction].short); const bb = elx('canvas', '', sb); elx('span', 'mr-st', sb, `${b.live(1).length} HULLS`);
+    const nb = elx('span', 'k7-t16', sb, FACTIONS[foeFaction].short); const bb = elx('canvas', '', sb); const hb = elx('span', 'mr-st', sb, '');
     bindTip(sa, () => ({ title: 'YOUR STRENGTH', desc: 'What is left of the fleet\'s fighting worth: hull, shields, guns and missiles together.' }));
     bindTip(sb, () => ({ title: 'ENEMY STRENGTH', desc: 'What is left of theirs.' }));
     const spd = elx('div', 'spd', e.body);
     elx('span', 'mr-st', spd, 'SPEED');
     ['II', '1x', '2x', '4x'].forEach((l, i) => { const k = pkey(l, () => this.setSpeed(i), { w: 46, h: 28, lamp: i === 0 ? 'red' : 'green', sound: 'toggle' }); this.spdKeys.push(k); spd.append(k); });
-    this.eng = { a, b: bb, t, na, nb };
+    this.eng = { a, b: bb, t, na, nb, ha, hb };
     R.append(e.el); this.panels.push(e);
     // own fleet
     const f = panel({ title: 'FLEET', tone: 'gun', lamps: ['green', 'amber'], cls: 'fl-own', serial: 'UNAA', head: 34 });
@@ -250,7 +250,7 @@ export class BattleScreen implements Screen {
     if (!this.view.ready) return;
     const b = this.b;
     // QA: fight a stretch blind before showing it (events still drive the pictures, silently)
-    if (this.ff > 0) { const n = Math.min(this.ff, 6); this.ff -= n; for (let t = 0; t < n; t += 1 / 30) { b.update(1 / 30); for (const e of b.events) this.view.onEvent(e); b.events.length = 0; this.view.sync(1 / 30, this.cam.target); } if (this.ff <= 0) this.frameAll(); this.cam.update(dt, this.input); this.hud(dt); return; }
+    if (this.ff > 0) { const n = Math.min(this.ff, 6); this.ff -= n; for (let t = 0; t < n; t += 1 / 30) { b.update(1 / 30); for (const e of b.events) this.view.onEvent(e); b.events.length = 0; this.view.sync(1 / 30, this.cam.target); } if (this.ff <= 0) this.frameAll(true); this.cam.update(dt, this.input); this.hud(dt); return; }
     const k = SPEEDS[this.speed];
     if (k > 0) {
       b.update(dt * k);
@@ -263,15 +263,29 @@ export class BattleScreen implements Screen {
     this.hud(dt);
     if (b.over && !this.end) { this.endT += dt; if (this.endT > 0.6) this.showEnd(); }
   }
-  /** swing the camera over every ship still in the fight (Z, and once a QA fast-forward ends) */
-  frameAll() {
+  /** swing the camera over every ship still in the fight (Z, and once a QA fast-forward ends): fits them, through the
+   *  real perspective, into the open middle of the screen between the side panels */
+  frameAll(snap = false) {
     const live = this.b.ships.filter((q) => q.alive && !q.escaped); if (!live.length) return;
-    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
-    for (const q of live) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
-    // the side panels eat ~45% of the width: fit the spread into the open middle
-    const span = Math.max((x1 - x0) / (this.cam.cam.aspect * 0.55), (z1 - z0) / 0.7, 120);
-    this.cam.distGoal = Math.min(this.cam.maxDist, Math.max(200, span / (2 * Math.tan(THREE.MathUtils.degToRad(this.cam.cam.fov / 2)))));
-    this.cam.lookAt((x0 + x1) / 2, (z0 + z1) / 2 + 20);
+    const C = this.cam, cam = C.cam.clone(), v = new THREE.Vector3();
+    // the open window in NDC: right of FLEET, left of CONTACTS, under ENGAGEMENT, over ORDERS
+    const W = { x0: -0.5, x1: 0.52, y0: -0.62, y1: 0.42 }, cx = (W.x0 + W.x1) / 2, cy = (W.y0 + W.y1) / 2;
+    let tx = live.reduce((a, q) => a + q.x, 0) / live.length, tz = live.reduce((a, q) => a + q.z, 0) / live.length, d = C.dist;
+    for (let it = 0; it < 24; it++) {
+      const p = C.pitch(d);
+      cam.position.set(tx + Math.sin(C.yaw) * Math.cos(p) * d, Math.sin(p) * d, tz + Math.cos(C.yaw) * Math.cos(p) * d);
+      cam.lookAt(tx, 0.5, tz); cam.updateMatrixWorld();
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (const q of live) { v.set(q.x, 0, q.z).project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+      // zoom so the spread (plus a ship's margin) fills ~80% of the window, then slide the middle of it to the window's middle
+      const fit = Math.max((x1 - x0 + 0.12) / ((W.x1 - W.x0) * 0.8), (y1 - y0 + 0.16) / ((W.y1 - W.y0) * 0.8));
+      d = THREE.MathUtils.clamp(d * Math.pow(fit, 0.7), 200, C.maxDist);
+      const ox = (x0 + x1) / 2 - cx, oy = (y0 + y1) / 2 - cy, hw = d * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+      const a = ox * hw * cam.aspect * 0.8, b = oy * hw * 0.9, sy = Math.sin(C.yaw), cy2 = Math.cos(C.yaw);
+      tx += cy2 * a - sy * b; tz += -sy * a - cy2 * b;
+    }
+    C.distGoal = d; C.lookAt(tx, tz, snap);
+    if (snap) C.dist = d;
   }
   private sound(e: BEvent) {
     const T = this.cam.target, d = (x: number, z: number) => Math.hypot(x - T.x, z - T.z) * 0.35 + this.cam.dist * 0.25;
@@ -303,6 +317,8 @@ export class BattleScreen implements Screen {
     ledBar(this.eng.a, 160, 10, wa, '#62e8d8', '#0f2e30', { segs: 20, blink: wa < 0.25 && wa > 0 });
     ledBar(this.eng.b, 160, 10, wb, '#ff6a4a', '#3a120c', { segs: 20, blink: wb < 0.25 && wb > 0 });
     this.eng.t.textContent = mmss(b.t);
+    const n0 = b.live(0).length, n1 = b.live(1).length;
+    this.eng.ha.textContent = `${n0} ${n0 === 1 ? 'HULL' : 'HULLS'}`; this.eng.hb.textContent = `${n1} ${n1 === 1 ? 'HULL' : 'HULLS'}`;
     // cards
     for (const s of b.ships) {
       const c = this.cards.get(s.i); if (!c) continue;
