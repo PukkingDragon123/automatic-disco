@@ -101,7 +101,7 @@ class Painter:
         elif shape == 'train':
             hw = np.where(L < 0.72, 0.16 + 0.1 * hash2(px // 2, py, 3), 0.95 * np.sqrt(np.clip(np.sin((L - 0.72) / 0.28 * math.pi), 0, 1)))
         elif shape == 'racket':
-            hw = np.where(L < 0.78, 0.12, 0.9 * np.sqrt(np.clip(np.sin((L - 0.78) / 0.22 * math.pi), 0, 1)))
+            hw = np.where(L < 0.78, 0.3, 0.9 * np.sqrt(np.clip(np.sin((L - 0.78) / 0.22 * math.pi), 0, 1)))
         else:
             hw = 0.8 * np.sin(np.clip(L, 0, 1) * math.pi) ** 0.5
         inside = (np.abs(x) <= hw) & (L >= 0.0) & (L <= 0.985)
@@ -168,9 +168,13 @@ class Painter:
         put((tt >= m['occiput'] + 0.01) & (s > 0.72), 'chin')
         # the eye stripe / mask through the eye
         es, et = m['eye']
-        if pl.get('mask'):
+        if pl.get('mask') and not pl.get('disc'):
             band = (np.abs(s - es) < 0.09 + 0.05 * (tt > et)) & (tt > m['occiput'] - 0.01)
             put(band, 'mask')
+        if pl.get('disc'):
+            # an owl's facial disc: the whole front of the head, ringed by a dark ruff
+            put((tt >= m['eye'][1] - 0.035) & (s > 0.2) & (s < 0.86), 'face')
+            put((np.abs(tt - (m['eye'][1] - 0.035)) < 0.008) & (s > 0.2) & (s < 0.86), 'mask')
         if pl.get('cap'):
             put((tt >= m['occiput'] - 0.02) & (s < 0.25), 'cap')
         if pl.get('collar'):
@@ -300,11 +304,22 @@ def build(bid):
     # tangents and ring frames
     T = np.gradient(pts, axis=0)
     T = nrm(T)
+    # rotation-minimising ring frames (parallel transport from the tail): the rings never flip where the neck turns
+    UPS = [nrm(Y - T[0] * np.dot(Y, T[0]))]
+    for i in range(1, R):
+        u = UPS[-1]
+        ax_ = np.cross(T[i - 1], T[i])
+        sn = float(np.linalg.norm(ax_))
+        if sn > 1e-9:
+            k_ = ax_ / sn
+            an = math.atan2(sn, float(np.dot(T[i - 1], T[i])))
+            u = u * math.cos(an) + np.cross(k_, u) * math.sin(an) + k_ * np.dot(k_, u) * (1 - math.cos(an))
+        UPS.append(nrm(u - T[i] * np.dot(u, T[i])))
     rings = []
     th = np.arange(N) / N * 2 * math.pi
     for i in range(R):
         t_ = T[i]
-        upv = nrm(Y - t_ * np.dot(Y, t_))
+        upv = UPS[i]
         side = nrm(np.cross(upv, t_))
         ring = []
         for a in th:
@@ -363,10 +378,17 @@ def build(bid):
     eye_fwd = head.get('eye_fwd', 0.0)    # 0 lateral (songbirds) .. 1 forward (owls)
     ea = math.pi / 2 - eye_up
     t_ = T[ei]
-    upv = nrm(Y - t_ * np.dot(Y, t_))
+    upv = UPS[ei]
     side = nrm(np.cross(upv, t_))
-    ec = pts[ei] + side * rr[ei, 0] * math.sin(ea) * 0.97 + upv * rr[ei, 1] * math.cos(ea) * 0.97
-    ec = ec + t_ * hr * 0.05
+    # the eye looks out along its axis (lateral in songbirds, forward in owls): set in the head where that ray meets
+    # the hide
+    eaxis_l = nrm(nrm(V(side[0], side[1] * 0.2 + math.cos(ea) * 0.6, side[2])) * (1 - eye_fwd) + nrm(hd) * eye_fwd)
+    hv = rings[(par >= 7.4) & (par <= 10.8)].reshape(-1, 3)
+    hv = hv[hv[:, 0] > 0]
+    c0 = pts[ei] + t_ * hr * 0.05
+    sc_ = nrm(hv - c0) @ eaxis_l
+    top = hv[np.argsort(-sc_)[:3]].mean(axis=0)
+    ec = c0 + (top - c0) * 0.9
     marks = dict(rump=tmark['rump'] + 0.02, chest=tmark['chest'], neck=tmark['neck'], occiput=tmark['neckt'] + 0.02,
                  eye=(ea / math.pi, eye_t), eye_r_t=(head['eye'] * S * 1.6) / arc[-1])
     A.paint(body_rect, lambda s, t, px, py: P_.body(s, 1 - t, px, py, marks))
@@ -387,14 +409,13 @@ def build(bid):
         rgb = np.where((r > 0.93)[..., None], np.array(tone('ink', 1), dtype=np.float64), rgb)
         return rgb, np.full(s.shape, 255)
     A.paint(eye_rect, paint_eye)
-    eaxis_l = nrm(nrm(V(side[0], side[1] * 0.2 + 0.05, side[2])) * (1 - eye_fwd) + nrm(hd) * eye_fwd)
     for sgn in (1, -1):
         ax = eaxis_l * V(sgn, 1, 1)
         cen = ec * V(sgn, 1, 1)
         u1 = nrm(np.cross(ax, Y))
         v1 = nrm(np.cross(u1, ax))
         rings_e, uv_e = [], []
-        for j, (h_, rr_) in enumerate(((-0.15, 1.0), (0.25, 0.92), (0.45, 0.62), (0.52, 0.2))):
+        for j, (h_, rr_) in enumerate(((-0.1, 1.0), (0.2, 0.92), (0.33, 0.62), (0.38, 0.2))):
             ring, ruv = [], []
             for k in range(10):
                 a = k / 10 * 2 * math.pi
@@ -406,7 +427,7 @@ def build(bid):
             rings_e = [r[::-1] for r in rings_e]
             uv_e = [r[::-1] for r in uv_e]
         b.loft(np.array(rings_e)[:, ::-1] if sgn > 0 else np.array(rings_e), np.array(uv_e)[:, ::-1] if sgn > 0 else np.array(uv_e),
-               [headb] * 4, cap1=(cen + ax * 0.55 * er, A.uv(eye_rect, 0.5, 0.5), headb))
+               [headb] * 4, cap1=(cen + ax * 0.4 * er, A.uv(eye_rect, 0.5, 0.5), headb))
         b.socket('eyeL' if sgn > 0 else 'eyeR', 'head', cen + ax * 0.5 * er)
 
     # bill ------------------------------------------------------------------------------------------------
@@ -494,6 +515,7 @@ def build(bid):
     def paint_panel(s, t, px, py):
         # covert rows over the arm and hand: lesser coverts at the leading edge (t 0) to median coverts (t 1)
         rows = 4
+        t = 1 - t  # the card's root (the leading edge, on the bones) is the rect's bottom
         r = np.minimum((t * rows).astype(np.int64), rows - 1)
         f = t * rows - r
         off = (r % 2) * 3
@@ -540,15 +562,39 @@ def build(bid):
         wplane_s = -wplane_s
     layer = bl * 0.005
 
-    def card2(sgn, root, along, side, length, widths, rect, W, froot, falong, fside, bend=0.0, fbend=0.0, flip=False):
+    # the folded wing lies on the body: each folded vertex is wrapped onto the body's surface at its own angle round
+    # the spine, a little out by its layer (primaries innermost, coverts outermost), the tips over the tail
+    frames = []
+    for i in range(R):
+        t_ = T[i]
+        uv_ = UPS[i]
+        frames.append((t_, uv_, nrm(np.cross(uv_, t_))))
+    body_end = int(np.searchsorted(par, 4.4))
+    axial = (pts[:body_end] - C) @ d
+
+    def wrap(q, m):
+        q = np.asarray(q, dtype=np.float64)
+        sq = float((q - C) @ d)
+        i = int(np.clip(np.searchsorted(axial, sq), 0, body_end - 1))
+        t_, uv_, sd_ = frames[i]
+        rel = q - pts[i]
+        ax_ = float(rel @ t_)
+        lx, ly = float(rel @ sd_), float(rel @ uv_)
+        th_ = math.atan2(lx, ly)
+        sa, ca = math.sin(th_), math.cos(th_)
+        ry = rr[i, 1] if ca > 0 else rr[i, 2]
+        cx = math.copysign(abs(sa) ** 0.85, sa)
+        cy = math.copysign(abs(ca) ** 0.85, ca)
+        return pts[i] + t_ * ax_ + (sd_ * cx * rr[i, 0] + uv_ * cy * ry) * (1 + m)
+
+    def card2(sgn, root, along, side, length, widths, rect, W, froot, falong, fside, bend=0.0, fbend=0.0, flip=False, lay=0.05, fw=1.0):
         """a card on the left wing, mirrored for the right, with its folded form as the 'fold' morph"""
         mv = V(sgn, 1, 1)
-        i0, n = b.card(root * mv, along * mv, side * mv, length, widths, rect, W, bend=bend * (1 if sgn > 0 else 1), flip=flip)
-        # folded positions
+        i0, n = b.card(root * mv, along * mv, side * mv, length, widths, rect, W, bend=bend, flip=flip)
         tmp = Build('tmp')
         tmp.atlas = b.atlas
-        j0, _ = tmp.card(froot * mv, falong * mv, fside * mv, length, widths, rect, {0: 1}, bend=fbend)
-        b.morph('fold', range(i0, i0 + n), tmp.P[j0:j0 + n])
+        j0, _ = tmp.card(froot * mv, falong * mv, fside * mv, length, [w * fw for w in widths], rect, {0: 1}, bend=fbend)
+        b.morph('fold', range(i0, i0 + n), [wrap(q, lay) for q in tmp.P[j0:j0 + n]])
         return i0
 
     npri = wing.get('n', 10)
@@ -572,7 +618,7 @@ def build(bid):
             side = np.cross(Y, along)
             fr = wf + back_dir * (sl_len * 0.08 + f * sl_len * 0.04) - wplane_s * (bh * 0.06 + f * bh * 0.04) + wplane_n * layer * (i * 0.25)
             card2(sgn, root, along, side, L, [wdt * 0.6, wdt, wdt * 0.95, wdt * 0.7], flight, {out_l[sgn][2]: 1.0},
-                  fr, nrm(back_dir - wplane_s * 0.04), wplane_s, bend=-L * 0.06)
+                  fr, nrm(back_dir - wplane_s * 0.04), wplane_s, bend=-L * 0.06, lay=0.03 + i * 0.002)
         # secondaries along the forearm, wrist -> elbow
         for i in range(nsec):
             f = i / max(1, nsec - 1)
@@ -584,7 +630,7 @@ def build(bid):
             side = np.cross(Y, along)
             fr = wf + back_dir * (f * bl * 0.22) + wplane_s * (bh * 0.05 - f * bh * 0.02) + wplane_n * layer * (4 + i * 0.25)
             w_ = {wbb: 1.0} if f > 0.12 else {wbb: 0.6, wbc: 0.4}
-            card2(sgn, root, along, side, L, [wdt * 0.8, wdt, wdt * 0.9], sec_r, w_, fr, back_dir, wplane_s, bend=-L * 0.03)
+            card2(sgn, root, along, side, L, [wdt * 0.8, wdt, wdt * 0.9], sec_r, w_, fr, back_dir, wplane_s, bend=-L * 0.03, lay=0.06 + i * 0.002)
         # tertials over the inner secondaries, on the humerus
         for i in range(3):
             f = (i + 1) / 3.5
@@ -594,7 +640,7 @@ def build(bid):
             wdt = sl_len * 0.4
             side = np.cross(Y, along)
             fr = wf + back_dir * (bl * 0.26 + i * bl * 0.04) + wplane_s * (bh * 0.1) + wplane_n * layer * (8 + i)
-            card2(sgn, root, along, side, L, [wdt * 0.8, wdt, wdt * 0.85], sec_r, {out_l[sgn][0]: 1.0}, fr, back_dir, wplane_s)
+            card2(sgn, root, along, side, L, [wdt * 0.8, wdt, wdt * 0.85], sec_r, {out_l[sgn][0]: 1.0}, fr, back_dir, wplane_s, lay=0.09 + i * 0.004)
         # greater coverts: a row over the flight feathers' bases
         ncv = 9
         for i in range(ncv):
@@ -606,7 +652,7 @@ def build(bid):
             wdt = L * 0.42
             side = np.cross(Y, along)
             fr = wf + back_dir * (f * bl * 0.2 + sl_len * 0.02) + wplane_s * (bh * 0.18) + wplane_n * layer * (12 + i * 0.2)
-            card2(sgn, root, along, side, L, [wdt * 0.8, wdt, wdt * 0.9], cov_r, {wbb: 1.0}, fr, back_dir, wplane_s)
+            card2(sgn, root, along, side, L, [wdt * 0.8, wdt, wdt * 0.9], cov_r, {wbb: 1.0}, fr, back_dir, wplane_s, lay=0.11)
         for i in range(4):
             f = i / 3
             root = wr + (ht - wr) * f * 0.9 + Y * layer * 3 + Z * sl_len * 0.02
@@ -615,7 +661,7 @@ def build(bid):
             wdt = L * 0.4
             side = np.cross(Y, along)
             fr = wf + back_dir * (sl_len * 0.04 + f * sl_len * 0.04) + wplane_s * (bh * 0.16) + wplane_n * layer * (11 + i * 0.2)
-            card2(sgn, root, along, side, L, [wdt * 0.8, wdt, wdt * 0.9], cov_r, {wbc: 1.0}, fr, back_dir, wplane_s)
+            card2(sgn, root, along, side, L, [wdt * 0.8, wdt, wdt * 0.9], cov_r, {wbc: 1.0}, fr, back_dir, wplane_s, lay=0.1)
         # covert panels: the arm's and the hand's upper surface, leading edge on the bones
         for (a_, b_, bone_a, bone_b, depth) in ((sh, el, 'a', 'b', 0.55), (el, wr, 'b', 'c', 0.55), (wr, ht, 'c', 'c', 0.4)):
             bi = dict(a=out_l[sgn][0], b=out_l[sgn][1], c=out_l[sgn][2])
@@ -629,10 +675,10 @@ def build(bid):
                 return {bi[bone_a]: 1.0}
             fr = wf + back_dir * (bl * 0.05 if bone_a != 'c' else sl_len * 0.02) + wplane_s * (bh * 0.22) + wplane_n * layer * 16
             # the panel's leading edge rounds over the bone (a slight down-bend at the front)
-            card2(sgn, root, along, side, L, [seglen * 1.04, seglen * 1.0, seglen * 0.9], panel, wfun, fr, back_dir, wplane_s, bend=-L * 0.05)
+            card2(sgn, root, along, side, L, [seglen * 1.04, seglen * 1.0, seglen * 0.9], panel, wfun, fr, back_dir, wplane_s, bend=-L * 0.05, lay=0.13, fw=0.45)
         # alula on the thumb
         card2(sgn, wr + Y * layer * 7, nrm(V(0.6, 0.05, 0.6)), V(0, 0, 1), pl_len * 0.22, [pl_len * 0.05, pl_len * 0.07, pl_len * 0.03], alula,
-              {out_l[sgn][2]: 1.0}, wf + wplane_n * layer * 17, back_dir, wplane_s)
+              {out_l[sgn][2]: 1.0}, wf + wplane_n * layer * 17, back_dir, wplane_s, lay=0.14)
     # the shoulder sockets of the wings: the leading edge (patagium) as a thin loft
     pat_r = A.alloc(8, 24)
     A.paint(pat_r, lambda s, t, px, py: (shade(wc[0], wc[1] - 0.3 + (s - 0.5) * 0.6, px, py), np.full(s.shape, 255)))
@@ -698,7 +744,7 @@ def build(bid):
         tmp = Build('tmp')
         tmp.atlas = A
         fa = nrm(rot_y(tdir, a * 0.12) - up * 0.05)
-        j0, _ = tmp.card(troot + X * (f - 0.5) * bw * 0.12 + up * layer * (o * 3), fa, nrm(np.cross(up, fa)), L, [wdt * 0.7, wdt, wdt * 0.95, wdt * 0.75], trect, {0: 1})
+        j0, _ = tmp.card(troot + X * (f - 0.5) * bw * 0.2 - up * o * wdt * 0.25 + up * layer * (1 - o) * 4, fa, nrm(np.cross(up, fa)), L, [wdt * 0.7, wdt, wdt * 0.95, wdt * 0.75], trect, {0: 1})
         b.morph('fold', range(i0, i0 + n_), tmp.P[j0:j0 + n_])
     b.socket('tailTip', 'tail0', troot + tdir * tl)
     # streamers: two long display feathers (central or outer), racket-tipped when the species has them
@@ -712,18 +758,17 @@ def build(bid):
             along = nrm(rot_y(tdir, sgn * math.radians(st.get('splay', 6))) - up * 0.04)
             L = st['len'] * S
             i0, n_ = b.card(troot + X * sgn * bw * 0.06 + up * layer * 2, along, nrm(np.cross(up, along)), L,
-                            [L * 0.02, L * 0.025, L * 0.025, L * 0.03, L * 0.08], srect, lambda t: {tail0: 1.0} if t < 0.3 else {tail0: 1.0},
-                            bend=-L * 0.15)
+                            [L * 0.03, L * 0.03, L * 0.03, L * 0.035, L * 0.08], srect, {tail0: 1.0}, bend=-L * 0.1)
             tmp = Build('tmp')
             tmp.atlas = A
             fa = nrm(rot_y(tdir, sgn * math.radians(2)) - up * 0.12)
-            j0, _ = tmp.card(troot + X * sgn * bw * 0.03 + up * layer * 4, fa, nrm(np.cross(up, fa)), L, [L * 0.02, L * 0.025, L * 0.025, L * 0.03, L * 0.08], srect, {0: 1}, bend=-L * 0.2)
+            j0, _ = tmp.card(troot + X * sgn * bw * 0.03 + up * layer * 4, fa, nrm(np.cross(up, fa)), L, [L * 0.03, L * 0.03, L * 0.03, L * 0.035, L * 0.08], srect, {0: 1}, bend=-L * 0.08)
             b.morph('fold', range(i0, i0 + n_), tmp.P[j0:j0 + n_])
             # display: the streamers lift and splay
             tmp2 = Build('tmp')
             tmp2.atlas = A
             da = nrm(rot_y(tdir, sgn * math.radians(25)) + up * 0.9)
-            j1, _ = tmp2.card(troot + X * sgn * bw * 0.06 + up * layer * 2, da, nrm(np.cross(up, da)), L, [L * 0.02, L * 0.025, L * 0.025, L * 0.03, L * 0.08], srect, {0: 1}, bend=-L * 0.25)
+            j1, _ = tmp2.card(troot + X * sgn * bw * 0.06 + up * layer * 2, da, nrm(np.cross(up, da)), L, [L * 0.03, L * 0.03, L * 0.03, L * 0.035, L * 0.08], srect, {0: 1}, bend=-L * 0.25)
             b.morph('flare', range(i0, i0 + n_), tmp2.P[j1:j1 + n_])
     # the train: long upper-tail coverts, eyespotted, trailing at rest; raised into a fan to display
     if sp.get('train'):
@@ -782,7 +827,7 @@ def build(bid):
                 along = nrm(-hd + Y * 0.35 + X * (f - 0.5) * 0.2)
                 fa = nrm(-hd * 0.3 + Y * 1.0 + X * (f - 0.5) * 0.5)
             L = L0 * (0.75 + 0.25 * math.sin(f * math.pi))
-            w = L * cr.get('w', 0.18)
+            w = L * cr.get('w', 0.3)
             i0, n_ = b.card(root, along, nrm(np.cross(Y if abs(along[1]) < 0.9 else Z, along)), L, [w * 0.5, w, w * 0.8], crect, {crest: 1.0}, bend=-L * 0.1)
             tmp = Build('tmp')
             tmp.atlas = A
@@ -810,15 +855,26 @@ def build(bid):
     tib = legs['tibia'] * S
     tar = legs['tarsus'] * S
     toe = legs['toe'] * S
-    lr = legs.get('r', 0.035) * tar + 0.002 * S
+    lr = legs.get('r', 0.07) * tar + 0.0006 * S
     for sgn in (1, -1):
         mv = V(sgn, 1, 1)
-        hip = (C - d * bl * 0.02 - up * bd * 0.35 + X * bw * 0.42)
-        knee = hip + Z * tib * 0.35 - Y * tib * 0.55
-        ank = V(bw * 0.38, tar * 0.92 + toe * 0.08, knee[2] - tar * 0.18)
-        if legs.get('kind') == 'wade':
-            ank = V(bw * 0.36, tar + toe * 0.05, knee[2] - tar * 0.08)
-        foot = V(bw * 0.4, toe * 0.12, ank[2] + tar * 0.08)
+        # the knee sits inside the belly feathers; the tibia and tarsus reach the ground (two-bone, the ankle
+        # bending back), the foot under the body's centre of mass
+        knee = V(bw * 0.42, C[1] - bd * 0.55, C[2] - bl * 0.05)
+        foot = V(bw * 0.4, toe * 0.12, C[2] + bl * 0.02)
+        Dv = foot - knee
+        D = float(np.linalg.norm(Dv))
+        dv = Dv / D
+        if D >= tib + tar - 1e-6:
+            ank = knee + dv * tib * D / (tib + tar)
+        else:
+            a_ = (tib * tib - tar * tar + D * D) / (2 * D)
+            h_ = math.sqrt(max(0.0, tib * tib - a_ * a_))
+            pp = nrm(np.cross(dv, X))
+            if pp[2] > 0:
+                pp = -pp
+            ank = knee + dv * a_ + pp * h_
+        hip = knee + Y * bd * 0.3
         lb = b.bone('leg%d' % sgn, hips, hip * mv)
         lbb = b.bone('legb%d' % sgn, lb, knee * mv)
         lbc = b.bone('legc%d' % sgn, lbb, ank * mv)
@@ -843,7 +899,7 @@ def build(bid):
         if feath:
             tube([knee * mv, ((knee + ank) / 2) * mv, ank * mv], [lr * 2.6, lr * 2.2, lr * 1.5], [{lbb: 1.0}, {lbb: 1.0}, {lbb: 0.5, lbc: 0.5}], body_rect, s0=0.55, s1=0.6)
         else:
-            tube([(knee + (ank - knee) * 0.2) * mv, ank * mv], [lr * 1.5, lr * 1.1], [{lbb: 1.0}, {lbb: 0.5, lbc: 0.5}], leg_r, s0=0, s1=0.3)
+            tube([knee * mv, (knee + (ank - knee) * 0.35) * mv, ank * mv], [lr * 2.2, lr * 1.4, lr * 1.1], [{lbb: 1.0}, {lbb: 1.0}, {lbb: 0.5, lbc: 0.5}], leg_r, s0=0, s1=0.3)
         tube([ank * mv, ((ank + foot) / 2) * mv, foot * mv], [lr * 1.05, lr * 0.95, lr * 0.9], [{lbc: 1.0}, {lbc: 1.0}, {fb: 1.0}],
              body_rect if legs.get('kind') == 'feathered' else leg_r, s0=0.3, s1=0.85)
         toes = [(-28, 1.0), (0, 1.15), (28, 0.95), (180, 0.6)] if legs.get('kind') != 'zygo' else [(-20, 1.0), (15, 1.05), (160, 0.8), (200, 0.75)]

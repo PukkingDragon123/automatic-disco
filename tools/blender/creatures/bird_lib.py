@@ -66,17 +66,20 @@ class Atlas:
     def __init__(self, w, h):
         self.w, self.h = w, h
         self.img = np.zeros((h, w, 4), dtype=np.uint8)
-        self.x = self.y = self.row = 0
+        self.sky = np.zeros(w, dtype=np.int64)   # skyline: the filled height of each texel column
 
     def alloc(self, w, h):
-        if self.x + w > self.w:
-            self.x, self.y, self.row = 0, self.y + self.row, 0
-        if self.y + h > self.h:
+        """bottom-left skyline packing (a texel of gutter right and below)"""
+        best = None
+        for x in range(0, self.w - w + 1, 2):
+            y = int(self.sky[x:x + w + 1].max()) if x + w < self.w else int(self.sky[x:x + w].max())
+            if y + h <= self.h and (best is None or y < best[1]):
+                best = (x, y)
+        if best is None:
             raise RuntimeError('atlas full (%dx%d wanted)' % (w, h))
-        r = (self.x, self.y, w, h)
-        self.x += w
-        self.row = max(self.row, h)
-        return r
+        x, y = best
+        self.sky[x:min(self.w, x + w + 1)] = y + h + 1
+        return (x, y, w, h)
 
     def uv(self, rect, s, t):
         """rect-local 0..1 (s across, t down) -> atlas uv (texel centres at the rect's edges)"""
@@ -297,7 +300,29 @@ def write_glb(path, P, N, UV, J, Wt, idx, png, bones, targets, tnames, extras=No
     attrs = dict(POSITION=push(P.astype(np.float32), 5126, 'VEC3', 34962, True), NORMAL=push(N.astype(np.float32), 5126, 'VEC3', 34962),
                  TEXCOORD_0=push(UV.astype(np.float32), 5126, 'VEC2', 34962), JOINTS_0=push(J.astype(np.uint16), 5123, 'VEC4', 34962),
                  WEIGHTS_0=push(Wt.astype(np.float32), 5126, 'VEC4', 34962))
-    tg = [dict(POSITION=push(dp.astype(np.float32), 5126, 'VEC3', 34962, True), NORMAL=push(dn.astype(np.float32), 5126, 'VEC3', 34962)) for dp, dn in targets]
+    def sparse(arr, minmax=False):
+        """a morph delta as a sparse accessor (only the moved vertices are stored)"""
+        nonlocal bin_
+        nz = np.nonzero(np.abs(arr).max(axis=1) > 1e-7)[0].astype(np.uint32)
+        if not len(nz):
+            nz = np.array([0], dtype=np.uint32)
+        vals = arr[nz].astype(np.float32)
+        while len(bin_) % 4:
+            bin_ += b'\0'
+        views.append(dict(buffer=0, byteOffset=len(bin_), byteLength=nz.nbytes))
+        bin_ += nz.tobytes()
+        iv = len(views) - 1
+        views.append(dict(buffer=0, byteOffset=len(bin_), byteLength=vals.nbytes))
+        bin_ += vals.tobytes()
+        a = dict(componentType=5126, count=int(arr.shape[0]), type='VEC3',
+                 sparse=dict(count=int(len(nz)), indices=dict(bufferView=iv, componentType=5125), values=dict(bufferView=len(views) - 1)))
+        if minmax:
+            a['min'] = [float(x) for x in arr.min(axis=0)]
+            a['max'] = [float(x) for x in arr.max(axis=0)]
+        accs.append(a)
+        return len(accs) - 1
+
+    tg = [dict(POSITION=sparse(dp, True), NORMAL=sparse(dn)) for dp, dn in targets]
     big = idx.max() >= 65535
     ind = push(idx.astype(np.uint32 if big else np.uint16), 5125 if big else 5123, 'SCALAR', 34963)
     while len(bin_) % 4:

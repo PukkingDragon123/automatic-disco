@@ -1,5 +1,5 @@
-"""The birds of ODDWORLD (fauna): each one's real anatomy in metres (as the real bird it is modelled on, then scaled by
-`size` to this world's larger birds), its plumage from the master palette ramps, and its display plumes. bird_make.py
+"""The birds of ODDWORLD (fauna): each one's real anatomy in metres (as the real bird it is modelled on), scaled by
+`size` to this world's larger birds, its plumage from the master palette ramps, and its display plumes. bird_make.py
 builds them; src/life/avian/species.ts gives them their lives (biomes, flocks, habits, calls, displays, genes).
 
 Plumage keys (each (ramp, tone)): back rump crown nape face throat chin breast belly flank undertail; optional mask cap
@@ -10,7 +10,7 @@ pattern: region -> (streak | spot | bar | scallop | sheen, ramp, tone); edge_k: 
 
 SPECIES = {
     # --- songbirds -----------------------------------------------------------------------------------------------
-    'emberfinch': dict(
+    'emberfinch': dict(  # rosefinches, red bishops: a seed-eating flock bird, the male's crest and breast ember-red
         name='Ember Finch', size=1.9,
         body=dict(len=0.075, w=0.02, h=0.018, keel=0.022, pitch=22),
         neck=dict(len=0.012, r=0.0115, angle=62),
@@ -19,11 +19,227 @@ SPECIES = {
         wing=dict(span=0.25, primary=0.052, secondary=0.036, shape='round', n=9, nsec=8),
         tail=dict(kind='notched', len=0.055, n=12, spread=40, width=0.24, lift=0.12),
         legs=dict(stand=0.03, tibia=0.022, tarsus=0.017, toe=0.012, kind='perch'),
-        crest=dict(kind='tuft', len=0.016, n=6, ramp=('coral', 4), tip=('rust', 6), at=0.3, w=0.22),
+        crest=dict(kind='tuft', len=0.016, n=8, ramp=('coral', 4), tip=('rust', 6), at=0.3, w=0.3),
         plumage=dict(
             back=('fur', 3), rump=('rust', 5), crown=('coral', 4), nape=('rust', 3), face=('rust', 4), throat=('coral', 5),
             breast=('rust', 5), belly=('straw', 4), flank=('sand', 3), undertail=('sand', 5),
-            wing=('fur', 2), wingbar=('sand', 5), flight=('fur', 1), flighttip=None, tail=('fur', 1),
+            wing=('fur', 2), wingbar=('sand', 5), flight=('fur', 1), tail=('fur', 1),
             iris=('fur', 1), bill=('bone', 3), billtip=('bone', 2), legs=('hide', 3), claw=('basalt', 1),
             pattern=dict(back=('streak', 'fur', 1), flank=('streak', 'fur', 2), belly=('streak', 'fur', 3)), edge_k=-0.5)),
+    'ribbonswallow': dict(  # barn swallows: aerial insect hunters, steel-blue, chestnut face, tail streamers
+        name='Ribbon Swallow', size=2.2,
+        body=dict(len=0.07, w=0.018, h=0.015, keel=0.018, pitch=8),
+        neck=dict(len=0.008, r=0.0105, angle=40),
+        head=dict(len=0.02, r=0.0118, eye=0.0034, eye_up=0.3, pitch=4),
+        beak=dict(kind='flat', len=0.007, depth=0.0045, w=0.011),
+        wing=dict(span=0.33, primary=0.085, secondary=0.03, shape='long', n=9, nsec=8, arm=(0.25, 0.3, 0.45)),
+        tail=dict(kind='fork', len=0.05, n=12, spread=46, width=0.2, streamers=dict(len=0.08, ramp=('ink', 2), splay=10)),
+        legs=dict(stand=0.014, tibia=0.011, tarsus=0.01, toe=0.01, kind='perch'),
+        plumage=dict(
+            back=('sapphire', 2), rump=('sapphire', 2), crown=('sapphire', 2), nape=('sapphire', 2), face=('rust', 4),
+            throat=('rust', 4), breast=('straw', 5), belly=('straw', 5), collar=('sapphire', 1),
+            wing=('sapphire', 1), flight=('ink', 2), tail=('ink', 2), tailband=('paper', 5, 0.55, 0.65),
+            iris=('fur', 0), bill=('ink', 0), legs=('basalt', 2),
+            pattern=dict(back=('sheen', 'sapphire', 4), crown=('sheen', 'sapphire', 4)), edge_k=-0.3)),
+    'prismsunbird': dict(  # sunbirds and birds-of-paradise: a nectar-sipper, iridescent gorget, racket-tipped wires
+        name='Prism Sunbird', size=2.4,
+        body=dict(len=0.06, w=0.016, h=0.015, keel=0.018, pitch=25),
+        neck=dict(len=0.012, r=0.009, angle=60),
+        head=dict(len=0.018, r=0.0105, eye=0.003, eye_up=0.3, pitch=10),
+        beak=dict(kind='probe', len=0.026, depth=0.004, w=0.0035, curve=0.18),
+        wing=dict(span=0.17, primary=0.04, secondary=0.026, shape='round', n=9, nsec=7),
+        tail=dict(kind='graduated', len=0.04, n=10, spread=36, width=0.26,
+                  streamers=dict(len=0.16, ramp=('ink', 1), racket=('amethyst', 4), splay=12)),
+        legs=dict(stand=0.014, tibia=0.01, tarsus=0.011, toe=0.009, kind='perch'),
+        crest=dict(kind='fan', len=0.014, n=7, ramp=('amethyst', 3), tip=('amethyst', 5), at=0.25, w=0.35),
+        plumage=dict(
+            back=('malachite', 3), rump=('malachite', 4), crown=('malachite', 4), nape=('malachite', 3), face=('ink', 2),
+            throat=('amethyst', 4), chin=('amethyst', 5), breast=('sapphire', 4), belly=('ink', 2), undertail=('ink', 1),
+            bib=('amethyst', 4), wing=('malachite', 2), flight=('ink', 2), tail=('ink', 1),
+            iris=('fur', 0), bill=('ink', 0), legs=('ink', 1),
+            pattern=dict(back=('sheen', 'malachite', 5), throat=('sheen', 'amethyst', 6), breast=('sheen', 'sapphire', 5)), edge_k=-0.3)),
+    'cragraven': dict(  # common ravens: a clever flocking scavenger, glossy black, the wedge tail
+        name='Crag Raven', size=1.15,
+        body=dict(len=0.26, w=0.065, h=0.06, keel=0.07, pitch=20),
+        neck=dict(len=0.06, r=0.034, angle=48),
+        head=dict(len=0.07, r=0.034, eye=0.0075, eye_up=0.3, pitch=6),
+        beak=dict(kind='dagger', len=0.065, depth=0.028, w=0.019, curve=0.1),
+        wing=dict(span=1.2, primary=0.26, secondary=0.17, shape='slotted', n=10, nsec=10),
+        tail=dict(kind='wedge', len=0.22, n=12, spread=44, width=0.22),
+        legs=dict(stand=0.12, tibia=0.08, tarsus=0.065, toe=0.045, kind='perch', r=0.09),
+        plumage=dict(
+            back=('ink', 1), rump=('ink', 1), crown=('ink', 1), nape=('ink', 1), face=('ink', 1), throat=('ink', 2),
+            breast=('ink', 1), belly=('basalt', 1), wing=('ink', 1), flight=('ink', 0), tail=('ink', 0),
+            iris=('fur', 0), bill=('basalt', 0), legs=('basalt', 1),
+            pattern=dict(back=('sheen', 'violet', 2), crown=('sheen', 'violet', 2), throat=('scallop', 'basalt', 2)), edge_k=0.4)),
+    # --- ground birds --------------------------------------------------------------------------------------------
+    'lyrestrider': dict(  # lyrebirds: a forest-floor scratcher, the male's lyre-shaped tail raised over his back
+        name='Lyre Strider', size=1.2,
+        body=dict(len=0.3, w=0.075, h=0.065, keel=0.08, pitch=14),
+        neck=dict(len=0.07, r=0.032, angle=50),
+        head=dict(len=0.06, r=0.03, eye=0.0075, eye_up=0.3, pitch=8),
+        beak=dict(kind='dagger', len=0.032, depth=0.013, w=0.011),
+        wing=dict(span=0.74, primary=0.14, secondary=0.12, shape='round', n=10, nsec=9),
+        tail=dict(kind='graduated', len=0.34, n=12, spread=30, width=0.18, droop=1.2,
+                  streamers=dict(len=0.6, ramp=('ochre', 3), splay=8)),
+        legs=dict(stand=0.17, tibia=0.12, tarsus=0.11, toe=0.065, kind='perch', r=0.09),
+        plumage=dict(
+            back=('fur', 3), rump=('fur', 3), crown=('fur', 2), nape=('fur', 3), face=('fur', 4), throat=('rust', 4),
+            breast=('fur', 4), belly=('sand', 3), wing=('fur', 3), flight=('fur', 2), tail=('fur', 2),
+            tailbars=('ochre', 4, 6), iris=('fur', 1), bill=('basalt', 1), legs=('basalt', 2), eyering=('slate', 3),
+            pattern=dict(breast=('scallop', 'fur', 2)), edge_k=-0.4)),
+    'frostgrouse': dict(  # ptarmigan in winter: a snow-white grouse, feathered feet, a red comb over the eye
+        name='Frost Grouse', size=1.35,
+        body=dict(len=0.22, w=0.072, h=0.062, keel=0.072, pitch=10),
+        neck=dict(len=0.035, r=0.034, angle=45),
+        head=dict(len=0.05, r=0.029, eye=0.0065, eye_up=0.35, pitch=8),
+        beak=dict(kind='cone', len=0.015, depth=0.014, w=0.012),
+        wing=dict(span=0.62, primary=0.14, secondary=0.1, shape='round', n=10, nsec=9),
+        tail=dict(kind='round', len=0.1, n=14, spread=60, width=0.22),
+        legs=dict(stand=0.06, tibia=0.05, tarsus=0.032, toe=0.033, kind='feathered'),
+        plumage=dict(
+            back=('snow', 5), rump=('snow', 5), crown=('snow', 4), nape=('snow', 5), face=('snow', 5), throat=('snow', 5),
+            breast=('snow', 5), belly=('snow', 5), wing=('snow', 5), flight=('snow', 4), tail=('ink', 1), tailtip=('snow', 5),
+            iris=('fur', 0), bill=('ink', 0), legs=('snow', 5), claw=('basalt', 1), eyering=('coral', 4), mask=('ink', 1),
+            pattern=dict(back=('scallop', 'snow', 2)), edge_k=-0.6)),
+    'haloplume': dict(  # peafowl: the cock's train of eyespots raised in a shivering fan; crest of racket plumes
+        name='Halo Peafowl', size=1.0,
+        body=dict(len=0.4, w=0.1, h=0.09, keel=0.1, pitch=16),
+        neck=dict(len=0.22, r=0.03, angle=66),
+        head=dict(len=0.06, r=0.028, eye=0.0075, eye_up=0.3, pitch=8),
+        beak=dict(kind='dagger', len=0.035, depth=0.016, w=0.013),
+        wing=dict(span=1.3, primary=0.25, secondary=0.2, shape='round', n=10, nsec=10),
+        tail=dict(kind='graduated', len=0.35, n=14, spread=26, width=0.2),
+        train=dict(len=1.25, n=27, ramp=('malachite', 3), rachis=('brass', 3),
+                   eyespot=[('brass', 4, 1.0), ('malachite', 5, 0.78), ('sapphire', 3, 0.55), ('ink', 0, 0.3)]),
+        legs=dict(stand=0.34, tibia=0.2, tarsus=0.14, toe=0.08, kind='perch', r=0.09),
+        crest=dict(kind='fan', len=0.06, n=9, ramp=('sapphire', 3), at=0.3, w=0.18, shape='racket'),
+        plumage=dict(
+            back=('malachite', 3), rump=('malachite', 4), crown=('sapphire', 4), nape=('sapphire', 4), face=('sapphire', 4),
+            throat=('sapphire', 4), breast=('sapphire', 4), belly=('ink', 1), mask=('paper', 5),
+            wing=('sand', 4), shoulder=('sapphire', 3), flight=('rust', 4), secondary=('fur', 1), tail=('fur', 2),
+            iris=('fur', 0), bill=('bone', 3), legs=('slate', 4),
+            pattern=dict(back=('scallop', 'brass', 4), nape=('sheen', 'sapphire', 6), breast=('sheen', 'sapphire', 6)), edge_k=-0.5)),
+    # --- waders --------------------------------------------------------------------------------------------------
+    'sickleheron': dict(  # grey and purple herons: stalks the shallows, S-necked, a dagger bill and nape plumes
+        name='Sickle Heron', size=1.0,
+        body=dict(len=0.3, w=0.068, h=0.06, keel=0.075, pitch=32),
+        neck=dict(len=0.4, r=0.019, angle=64, s=0.3),
+        head=dict(len=0.08, r=0.026, eye=0.0075, eye_up=0.22, pitch=4),
+        beak=dict(kind='dagger', len=0.13, depth=0.02, w=0.014),
+        wing=dict(span=1.6, primary=0.3, secondary=0.26, shape='round', n=10, nsec=12),
+        tail=dict(kind='square', len=0.13, n=12, spread=50, width=0.24),
+        legs=dict(stand=0.55, tibia=0.3, tarsus=0.25, toe=0.1, kind='wade', r=0.045),
+        crest=dict(kind='nape', len=0.16, n=3, ramp=('ink', 1), at=0.2, w=0.1),
+        plumage=dict(
+            back=('slate', 3), rump=('slate', 3), crown=('ink', 1), cap=('ink', 1), nape=('rust', 4), face=('paper', 5),
+            throat=('paper', 5), breast=('rust', 3), belly=('slate', 2), flank=('slate', 3),
+            wing=('slate', 4), shoulder=('slate', 2), flight=('slate', 1), tail=('slate', 2),
+            iris=('gold', 5), eyering=('glowTeal', 2), bill=('ochre', 5), billtip=('ochre', 4), legs=('ochre', 4),
+            pattern=dict(throat=('streak', 'ink', 1), breast=('streak', 'rust', 1)), edge_k=-0.3)),
+    'sunibis': dict(  # scarlet ibis: flocks probing the mud, the long decurved bill, black wingtips
+        name='Sun Ibis', size=1.0,
+        body=dict(len=0.24, w=0.058, h=0.052, keel=0.062, pitch=24),
+        neck=dict(len=0.2, r=0.019, angle=58, s=0.2),
+        head=dict(len=0.05, r=0.023, eye=0.006, eye_up=0.25, pitch=6),
+        beak=dict(kind='probe', len=0.16, depth=0.017, w=0.011, curve=0.26),
+        wing=dict(span=1.0, primary=0.2, secondary=0.16, shape='round', n=10, nsec=10),
+        tail=dict(kind='square', len=0.1, n=12, spread=46, width=0.24),
+        legs=dict(stand=0.34, tibia=0.18, tarsus=0.1, toe=0.07, kind='wade', r=0.06),
+        plumage=dict(
+            back=('coral', 4), rump=('coral', 5), crown=('coral', 4), nape=('coral', 4), face=('coral', 3), throat=('coral', 5),
+            breast=('coral', 5), belly=('coral', 4), wing=('coral', 4), flight=('coral', 4), flighttip=('ink', 1), tail=('coral', 4),
+            iris=('fur', 1), eyering=('coral', 2), bill=('coral', 2), billtip=('ink', 2), legs=('coral', 3),
+            pattern=dict(back=('scallop', 'coral', 5)), edge_k=-0.4)),
+    'crowncrane': dict(  # grey crowned cranes: a golden bristle crown, white wings, a red wattle; dances in pairs
+        name='Crown Crane', size=1.0,
+        body=dict(len=0.4, w=0.095, h=0.085, keel=0.1, pitch=24),
+        neck=dict(len=0.4, r=0.028, angle=74, s=0.15),
+        head=dict(len=0.08, r=0.033, eye=0.008, eye_up=0.25, pitch=6),
+        beak=dict(kind='dagger', len=0.06, depth=0.02, w=0.016),
+        wing=dict(span=2.0, primary=0.36, secondary=0.34, shape='slotted', n=10, nsec=12),
+        tail=dict(kind='round', len=0.18, n=12, spread=50, width=0.22),
+        legs=dict(stand=0.6, tibia=0.36, tarsus=0.25, toe=0.1, kind='wade', r=0.045),
+        crest=dict(kind='fan', len=0.11, n=18, ramp=('gold', 5), tip=('ochre', 4), at=0.45, w=0.12),
+        plumage=dict(
+            back=('slate', 3), rump=('slate', 3), crown=('ink', 1), nape=('sky', 3), face=('paper', 5), throat=('ink', 1),
+            breast=('slate', 4), belly=('slate', 3), bib=('coral', 3), mask=('paper', 5),
+            wing=('paper', 5), shoulder=('paper', 5), flight=('ink', 1), secondary=('rust', 3), tail=('slate', 2),
+            iris=('quartz', 5), bill=('ink', 1), legs=('basalt', 1),
+            pattern=dict(back=('scallop', 'slate', 2)), edge_k=-0.4)),
+    # --- raptors and night birds ---------------------------------------------------------------------------------
+    'galekite': dict(  # red kites: soars on slotted wings, steering by its forked tail; keen yellow eyes
+        name='Gale Kite', size=1.1,
+        body=dict(len=0.25, w=0.068, h=0.058, keel=0.072, pitch=24),
+        neck=dict(len=0.05, r=0.034, angle=55),
+        head=dict(len=0.06, r=0.034, eye=0.0095, eye_up=0.35, eye_fwd=0.3, pitch=10, brow=0.85),
+        beak=dict(kind='hook', len=0.034, depth=0.024, w=0.016, hook=0.4),
+        wing=dict(span=1.6, primary=0.3, secondary=0.22, shape='slotted', n=10, nsec=12),
+        tail=dict(kind='fork', len=0.3, n=12, spread=50, width=0.2),
+        legs=dict(stand=0.14, tibia=0.1, tarsus=0.06, toe=0.045, kind='raptor', trousers=True, r=0.11),
+        plumage=dict(
+            back=('rust', 3), rump=('rust', 4), crown=('paper', 4), nape=('sand', 4), face=('paper', 4), throat=('sand', 5),
+            breast=('rust', 4), belly=('rust', 5), wing=('fur', 3), shoulder=('rust', 3), flight=('ink', 1),
+            flightband=('paper', 4, 0.2, 0.5), tail=('rust', 5), tailtip=('ink', 1),
+            iris=('gold', 5), cere=('gold', 5), bill=('basalt', 1), billtip=('ink', 0), legs=('gold', 5), claw=('ink', 0),
+            pattern=dict(crown=('streak', 'ink', 1), nape=('streak', 'fur', 1), breast=('streak', 'fur', 1), belly=('streak', 'rust', 2)), edge_k=-0.5)),
+    'duskowl': dict(  # eagle owls: a night hunter, facial disc, forward orange eyes, ear tufts, soft barred plumage
+        name='Dusk Owl', size=1.0,
+        body=dict(len=0.24, w=0.085, h=0.075, keel=0.08, pitch=55),
+        neck=dict(len=0.025, r=0.046, angle=72),
+        head=dict(len=0.075, r=0.052, eye=0.0125, eye_up=0.08, eye_fwd=0.88, pupil=0.48, pitch=0, brow=1.1),
+        beak=dict(kind='hook', len=0.024, depth=0.02, w=0.014, hook=0.45),
+        wing=dict(span=1.3, primary=0.26, secondary=0.21, shape='round', n=10, nsec=12),
+        tail=dict(kind='round', len=0.13, n=12, spread=56, width=0.26),
+        legs=dict(stand=0.1, tibia=0.07, tarsus=0.05, toe=0.045, kind='raptor', trousers=True, r=0.12),
+        crest=dict(kind='ears', len=0.05, n=4, ramp=('fur', 2), tip=('ink', 1), at=0.4, w=0.2),
+        plumage=dict(
+            back=('fur', 3), rump=('fur', 4), crown=('fur', 3), nape=('fur', 3), face=('sand', 4), throat=('paper', 4),
+            breast=('ochre', 4), belly=('ochre', 5), mask=('fur', 1), disc=True, wing=('fur', 3), flight=('fur', 4),
+            flightbars=('fur', 1, 5), tail=('fur', 4), tailbars=('fur', 1, 6),
+            iris=('rust', 6), bill=('ink', 1), legs=('sand', 5), claw=('ink', 0),
+            pattern=dict(back=('spot', 'ink', 1), crown=('streak', 'ink', 1), breast=('streak', 'fur', 1), belly=('bar', 'fur', 2)), edge_k=-0.4)),
+    # --- seabirds ------------------------------------------------------------------------------------------------
+    'brinegull': dict(  # herring gulls: white with a grey mantle, black wingtips, the red spot on a yellow bill
+        name='Brine Gull', size=1.0,
+        body=dict(len=0.3, w=0.07, h=0.06, keel=0.07, pitch=10),
+        neck=dict(len=0.07, r=0.034, angle=45),
+        head=dict(len=0.07, r=0.032, eye=0.0065, eye_up=0.3, pitch=6),
+        beak=dict(kind='hook', len=0.058, depth=0.019, w=0.012, hook=0.12),
+        wing=dict(span=1.4, primary=0.3, secondary=0.2, shape='long', n=10, nsec=12),
+        tail=dict(kind='square', len=0.14, n=12, spread=50, width=0.24),
+        legs=dict(stand=0.1, tibia=0.07, tarsus=0.065, toe=0.06, kind='web', r=0.07),
+        plumage=dict(
+            back=('sky', 3), rump=('paper', 5), crown=('paper', 5), nape=('paper', 5), face=('paper', 5), throat=('paper', 5),
+            breast=('paper', 5), belly=('paper', 5), wing=('sky', 3), flight=('sky', 3), flighttip=('ink', 1), tail=('paper', 5),
+            iris=('straw', 5), eyering=('ochre', 4), bill=('ochre', 5), billtip=('coral', 3), legs=('coral', 5),
+            edge_k=-0.25)),
+    'azurebooby': dict(  # blue-footed boobies: a plunge-diver; the male parades his bright blue feet and sky-points
+        name='Azure-foot Booby', size=1.0,
+        body=dict(len=0.34, w=0.08, h=0.068, keel=0.078, pitch=20),
+        neck=dict(len=0.08, r=0.038, angle=50),
+        head=dict(len=0.08, r=0.034, eye=0.0075, eye_up=0.25, eye_fwd=0.35, pitch=6),
+        beak=dict(kind='dagger', len=0.1, depth=0.03, w=0.024),
+        wing=dict(span=1.55, primary=0.3, secondary=0.22, shape='long', n=10, nsec=12),
+        tail=dict(kind='wedge', len=0.18, n=12, spread=40, width=0.22),
+        legs=dict(stand=0.1, tibia=0.07, tarsus=0.05, toe=0.08, kind='web', r=0.11),
+        plumage=dict(
+            back=('fur', 2), rump=('paper', 4), crown=('paper', 4), nape=('paper', 3), face=('paper', 4), throat=('paper', 4),
+            breast=('paper', 5), belly=('paper', 5), wing=('fur', 2), flight=('fur', 1), tail=('fur', 1),
+            iris=('straw', 5), bill=('slate', 3), legs=('sapphire', 5), claw=('slate', 3),
+            pattern=dict(back=('scallop', 'paper', 4), crown=('streak', 'fur', 2), nape=('streak', 'fur', 2)), edge_k=-0.3)),
+    'wavealbatross': dict(  # wandering albatrosses: dynamic soaring on three-metre wings, a pink hooked bill
+        name='Wave Albatross', size=0.95,
+        body=dict(len=0.5, w=0.12, h=0.1, keel=0.115, pitch=8),
+        neck=dict(len=0.1, r=0.055, angle=42),
+        head=dict(len=0.11, r=0.05, eye=0.009, eye_up=0.3, pitch=6),
+        beak=dict(kind='hook', len=0.16, depth=0.04, w=0.03, hook=0.18),
+        wing=dict(span=3.1, primary=0.4, secondary=0.22, shape='long', n=10, nsec=18, arm=(0.3, 0.4, 0.3)),
+        tail=dict(kind='wedge', len=0.2, n=12, spread=36, width=0.24),
+        legs=dict(stand=0.13, tibia=0.08, tarsus=0.1, toe=0.11, kind='web', r=0.1),
+        plumage=dict(
+            back=('paper', 5), rump=('paper', 5), crown=('paper', 5), nape=('paper', 5), face=('paper', 5), throat=('paper', 5),
+            breast=('paper', 5), belly=('paper', 5), wing=('ink', 2), shoulder=('paper', 4), flight=('ink', 1), tail=('ink', 2),
+            iris=('fur', 0), bill=('coral', 5), billtip=('straw', 4), legs=('coral', 5),
+            pattern=dict(back=('bar', 'paper', 3)), edge_k=-0.25)),
 }
