@@ -15,7 +15,8 @@ import { P } from '../../../ui/kit/px';
 import { uiSfx } from '../../../ui/kit/sound';
 import { burst, floatUp, shake } from '../../../ui/kit/juice';
 import { ModelView, toon } from '../../../ui/kit/model3d';
-import { ITEMS, have, pay } from '../../compat';
+import { ITEMS } from '../../compat';
+import { have, pay } from '../../data/legacy';
 import { shipState, setPower, type ShipState } from '../../base/shipState';
 
 const KNOW: Record<string, string> = { bio: 'Bio knowledge', geo: 'Geo knowledge', energy: 'Energy knowledge', xeno: 'Xeno knowledge' };
