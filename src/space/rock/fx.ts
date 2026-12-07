@@ -90,8 +90,8 @@ export class Fx {
   dig(x: number, y: number, z: number, mat: string, toward?: { x: number; z: number }, k = 1) {
     const set = MAT_COL[mat] ?? MAT_COL.rock;
     const dx = toward ? toward.x - x : 0, dz = toward ? toward.z - z : 0, l = Math.hypot(dx, dz) || 1;
-    for (let i = 0; i < Math.round(5 * k); i++) this.soft.add(x + (Math.random() - 0.5) * 0.8, y + Math.random() * 0.6, z + (Math.random() - 0.5) * 0.8,
-      (Math.random() - 0.5) * 0.8 + (dx / l) * 0.5, 0.2 + Math.random() * 0.5, (Math.random() - 0.5) * 0.8 + (dz / l) * 0.5, this.col(set), 0.22 + Math.random() * 0.2, 1.0 + Math.random() * 0.6, 0.05, 1.3);
+    for (let i = 0; i < Math.round(3 * k); i++) this.soft.add(x + (Math.random() - 0.5) * 0.8, y + Math.random() * 0.6, z + (Math.random() - 0.5) * 0.8,
+      (Math.random() - 0.5) * 0.8 + (dx / l) * 0.5, 0.2 + Math.random() * 0.5, (Math.random() - 0.5) * 0.8 + (dz / l) * 0.5, this.col(set), 0.13 + Math.random() * 0.12, 0.9 + Math.random() * 0.5, 0.05, 1.0);
     for (let i = 0; i < Math.round(4 * k); i++) this.soft.add(x + (Math.random() - 0.5) * 0.5, y + 0.3 + Math.random() * 0.6, z + (Math.random() - 0.5) * 0.5,
       (Math.random() - 0.5) * 2 + (dx / l) * 1.5, 1.5 + Math.random() * 2, (Math.random() - 0.5) * 2 + (dz / l) * 1.5, this.col(set), 0.1 + Math.random() * 0.08, 0.9 + Math.random() * 0.5, 9);
   }

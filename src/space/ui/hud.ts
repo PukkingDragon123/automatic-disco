@@ -153,7 +153,7 @@ export class Hud {
     this.sun = el('canvas', '', ck); this.sun.style.gridColumn = '1 / -1'; this.sun.style.width = '132px'; this.sun.style.height = '8px';
     bindTip(ck, () => { const b = this.host.base; return { title: 'SOL AND SUN', desc: `A sol on the rock is ${DAY} s. Solar wings only work while the star is up; batteries carry the night.`, rows: [['SUN', Math.round(b.sun() * 100), '%'], ['MISSION TIME', `${Math.floor(b.t / 60)}:${String(Math.floor(b.t % 60)).padStart(2, '0')}`]] }; });
     const sg = el('div', 'mr-grp', p.body); el('span', 'mr-st', sg, 'SPEED');
-    ['||', '1x', '2x', '3x'].forEach((l, i) => { const k = pkey(l, () => this.host.setSpeed(i), { w: 40, h: 30, lamp: i === 0 ? 'red' : 'green', sound: 'switch' }); sg.append(k); this.speedKeys.push(k); bindTip(k, () => ({ title: i === 0 ? 'PAUSE' : `SPEED ${l}`, hint: [[i === 0 ? 'SPACE' : String(i), i === 0 ? 'pause / resume' : 'set speed']] })); });
+    ['||', '1x', '2x', '3x'].forEach((l, i) => { const k = pkey(l, () => this.host.setSpeed(i), { w: 48, h: 30, lamp: i === 0 ? 'red' : 'green', sound: 'switch' }); sg.append(k); this.speedKeys.push(k); bindTip(k, () => ({ title: i === 0 ? 'PAUSE' : `SPEED ${l}`, hint: [[i === 0 ? 'SPACE' : String(i), i === 0 ? 'pause / resume' : 'set speed']] })); });
     const og = el('div', 'mr-grp', p.body); el('span', 'mr-st', og, 'LAYER');
     const ovs: [Overlay, string, string, string][] = [['o2', 'O2', 'O', 'Oxygen: the tunnel floor tinted by its air (red none, amber thin, green good, teal rich).'], ['power', 'PWR', 'P', 'Power: every machine labelled with what it makes or draws (kW).'], ['water', 'H2O', 'H', 'Water: melters, tanks, electrolyzers and racks with their flows.']];
     for (const [o, l, key, d] of ovs) { const k = pkey(l, () => this.host.setOverlay(this.host.view.overlay === o ? 'none' : o), { w: 52, h: 30, lamp: 'teal', sound: 'toggle' }); og.append(k); this.ovKeys[o] = k; bindTip(k, () => ({ title: `${l} LAYER`, desc: d, hint: [[key, 'toggle']] })); }
@@ -273,8 +273,10 @@ export class Hud {
   private mkBuild() {
     const p = panel({ title: 'CONSTRUCTION', tone: 'gun', lamps: ['green', 'amber'], cls: 'mr-build', stencil: 'LMB PLACE · RMB CANCEL · R TURN', serial: 'FAB-2' });
     this.root.append(p.el); this.build = p;
-    this.roomRow = el('div', 'rooms', p.body);
-    this.hintEl = el('div', 'k7-t16 hint', p.body);
+    // rooms and the hint line share the foot row (the bar stays low on small screens)
+    const ft = el('div', 'ft', p.body);
+    this.roomRow = el('div', 'rooms', ft);
+    this.hintEl = el('div', 'k7-t16 hint', ft);
     this.buildRow();
   }
   private buildRow() {
@@ -290,7 +292,7 @@ export class Hud {
     const tools = el('div', 'cat', row); el('span', 'mr-st', tools, 'TOOLS');
     const tl = el('div', 'sl', tools);
     const tk = (id: string, label: string, hot: string, t: Tool, d: string) => {
-      const k = pkey(label, () => this.host.setTool(this.host.tool.k === t.k ? { k: 'select' } : t), { w: 66, h: 44, lamp: 'amber', sound: 'click', tone: id === 'cancel' ? 'red' : 'cream', hazard: id === 'cancel' });
+      const k = pkey(label, () => this.host.setTool(this.host.tool.k === t.k ? { k: 'select' } : t), { w: 66, h: 40, lamp: 'amber', sound: 'click', tone: id === 'cancel' ? 'red' : 'cream', hazard: id === 'cancel' });
       tl.append(k); this.toolKeys[id] = k; bindTip(k, () => ({ title: label, desc: d, hint: [[hot, 'tool'], ['DRAG', 'an area'], ['RMB', 'back']] }));
     };
     tk('dig', 'DIG', 'G', { k: 'dig' }, 'Mark rock, ore, ice or carbon to dig: drag over it. The crew (and miner drones) dig reachable marks; each tile leaves a heap to haul. Right-drag clears marks.');
@@ -304,8 +306,8 @@ export class Hud {
       const sl = el('div', 'sl', c);
       for (const id of ids) {
         const locked = !b.unlocked.has(id), hk = locked ? '' : String(n++ % 10);
-        const s = slot(52, { n: hk, onClick: () => { if (locked) { uiSfx('error', 0.4); return; } this.host.setTool({ k: 'build', id, rot: 0 }); } });
-        const ic = buildIcon(id, 40, locked); if (ic) s.set({ icon: px(ic, 1), state: locked ? 4 : 1 });
+        const s = slot(46, { n: hk, onClick: () => { if (locked) { uiSfx('error', 0.4); return; } this.host.setTool({ k: 'build', id, rot: 0 }); } });
+        const ic = buildIcon(id, 36, locked); if (ic) s.set({ icon: px(ic, 1), state: locked ? 4 : 1 });
         s.el.dataset.id = id; if (hk) s.el.dataset.hk = hk;
         sl.append(s.el); this.buildSlots.set(id, s);
         bindTip(s.el, () => this.buildTip(id, locked));
@@ -318,7 +320,7 @@ export class Hud {
       el('span', 'mr-st', this.roomRow, 'ROOMS');
       for (const r of rooms) {
         const d = ROOMS[r];
-        const k = pkey(d.name, () => this.host.setTool(this.host.tool.k === 'room' && this.host.tool.type === r ? { k: 'select' } : { k: 'room', type: r }), { h: 30, lamp: 'teal', sound: 'click' });
+        const k = pkey(d.name, () => this.host.setTool(this.host.tool.k === 'room' && this.host.tool.type === r ? { k: 'select' } : { k: 'room', type: r }), { h: 28, lamp: 'teal', sound: 'click' });
         this.roomRow.append(k); this.toolKeys['room:' + r] = k;
         bindTip(k, () => ({ title: `${d.name} ROOM`, desc: `${d.desc} Drag a rectangle (2 to 6 tiles a side) over dug floor; the crew lay deck plating (1 ore a tile). It works with ${d.needs.map((q) => `${q.n} ${BUILD[q.id].name}`).join(', ')} inside and every tunnel mouth closed by a bulkhead.`, rows: [['BONUS', d.bonus]] }));
       }

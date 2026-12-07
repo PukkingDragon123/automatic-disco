@@ -159,7 +159,7 @@ export function installMeridianCSS() {
 .mr-cc.sel { filter: drop-shadow(0 0 0 #62e8d8) drop-shadow(0 0 3px #62e8d8); }
 .mr-cc:hover { filter: brightness(1.12); }
 /* build bar */
-.mr-build { left: 50%; bottom: 10px; transform: translateX(-50%); }
+.mr-build { left: 300px; right: 14px; bottom: 10px; width: fit-content; margin: 0 auto; }
 .mr-build .kp-body { display: flex; flex-direction: column; gap: 6px; }
 .mr-build .row { display: flex; align-items: flex-end; gap: 6px; }
 .mr-build .cat { display: flex; flex-direction: column; gap: 3px; }
@@ -170,10 +170,11 @@ export function installMeridianCSS() {
 .mr-build .kslot.on .kslot-ic { transform: translate(0, -3px) scale(1.08); }
 .mr-build .kslot.on::after { content: ''; position: absolute; inset: -3px; box-shadow: 0 0 0 2px #62e8d8, 0 0 8px #62e8d8; pointer-events: none; }
 .mr-build .kslot.cant .kslot-ic { filter: saturate(.3) brightness(.7); }
+.mr-build .ft { display: flex; align-items: center; gap: 14px; min-height: 28px; }
 .mr-build .rooms { display: flex; gap: 6px; align-items: center; }
-.mr-build .hint { color: #9aa294; min-height: 18px; text-align: center; }
+.mr-build .hint { color: #9aa294; flex: 1; text-align: right; }
 /* info */
-.mr-info { right: 14px; bottom: 150px; width: 312px; }
+.mr-info { right: 14px; bottom: 176px; width: 312px; }
 .mr-info .rows { display: grid; gap: 1px; }
 .mr-info .keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .mr-info .parts { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; align-items: center; margin-top: 4px; }
@@ -196,8 +197,8 @@ export function installMeridianCSS() {
 .mr-screen > * { pointer-events: auto; }
 .mr-logo { position: absolute; left: 50%; top: 11%; transform: translateX(-50%); text-align: center; pointer-events: none; }
 .mr-logo .k7-t48 { font-size: 96px; line-height: 96px; letter-spacing: 6px; color: #f2c862; text-shadow: 0 0 0 #000, 4px 0 0 #08090c, -4px 0 0 #08090c, 0 4px 0 #08090c, 0 -4px 0 #08090c, 4px 8px 0 #5a3a10, 8px 12px 0 #08090c, 0 18px 24px rgba(0,0,0,.6); }
-.mr-logo .sub { margin-top: 18px; color: #c8c4ae; letter-spacing: 2px; }
-.mr-logo .mr-st { margin-top: 10px; color: #8e9190; letter-spacing: 3px; }
+.mr-logo .sub { margin: 18px auto 0; color: #e0dcc6; letter-spacing: 2px; display: table; padding: 3px 12px 4px; background: rgba(4, 5, 8, .78); box-shadow: 0 0 0 1px #050607, 0 0 12px rgba(4,5,8,.8); }
+.mr-logo .mr-st { margin: 8px auto 0; color: #b8b49e; letter-spacing: 3px; display: table; padding: 3px 10px; background: rgba(4, 5, 8, .7); }
 .mr-menu { position: absolute; left: 50%; top: 52%; transform: translateX(-50%); width: 340px; }
 .mr-menu .kp-body { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 4px 6px; }
 .mr-foot { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; color: #6c6862; pointer-events: none; }
