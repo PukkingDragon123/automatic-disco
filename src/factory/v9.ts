@@ -98,6 +98,20 @@ for (const [kind, glb] of [['sawbench', 'sawbench'], ['kiln', 'kiln'], ['feed_mi
 /** the six bed spots (the shed's own frame, on the soil at 0.56 m) and the tallest a plant may stand under the glass */
 const BEDS: [number, number][] = [[-0.85, -0.6], [0, -0.6], [0.85, -0.6], [-0.85, 0.6], [0, 0.6], [0.85, 0.6]];
 const BED_Y = 0.56, UNDER_GLASS = 0.85;
+/** the glasshouse's panes (the shed model keeps only their frame): the two roof slopes and the two gables, faintly
+ *  tinted and see-through, so the crop shows from the camera */
+const PANES: { p: [number, number, number]; s: [number, number, number]; rz: number }[] = [
+  { p: [-0.68, 1.62, 0], s: [1.5, 0.03, 2.66], rz: 0.5 }, { p: [0.68, 1.62, 0], s: [1.5, 0.03, 2.66], rz: -0.5 },
+  { p: [0, 0.95, -1.3], s: [2.6, 0.9, 0.02], rz: 0 }, { p: [0, 0.95, 1.3], s: [2.6, 0.9, 0.02], rz: 0 },
+];
+let glassMat: THREE.Material | null = null, paneGeo: THREE.BufferGeometry | null = null;
+function glazing(): THREE.Group {
+  glassMat ??= new THREE.MeshStandardMaterial({ color: 0xbfe6dc, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+  paneGeo ??= new THREE.BoxGeometry(1, 1, 1);
+  const g = new THREE.Group(); g.name = 'shed-glass';
+  for (const q of PANES) { const m = new THREE.Mesh(paneGeo, glassMat); m.position.set(...q.p); m.scale.set(...q.s); m.rotation.z = q.rz; m.renderOrder = 2; g.add(m); }
+  return g;
+}
 interface Beds { g: THREE.Group; sp: string; plants: { o: THREE.Object3D; s: number }[]; k: number }
 type ShedB = { x: number; y: number; z: number; r: number; id: number; dead: boolean; rise: number; running: boolean; prog: number; status: string; recipe: Recipe | null; __beds?: Beds };
 /** the shed's recipe (a species of THIS planet, factory/v9.ts registerGrowRecipes) grows in its beds as that plant:
@@ -107,6 +121,7 @@ FDEFS.shed.hooks = {
   placed: (b: ShedB, f: { render: { group: THREE.Object3D } }) => {
     const g = new THREE.Group(); g.name = 'shed-beds';
     g.position.set(b.x, b.y, b.z); g.rotation.y = -b.r * Math.PI / 2;
+    g.add(glazing());
     f.render.group.add(g);
     b.__beds = { g, sp: '', plants: [], k: -1 };
   },

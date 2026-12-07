@@ -22,7 +22,7 @@ import type { Factory, FBuilding } from './factory';
 import type { FKind } from './defs';
 import { RECIPE, type Recipe } from './recipes';
 import { ITEMS, type ItemId } from './items';
-import { floatText } from '../ui/floatText';
+import { floatText, floatLayer } from '../ui/floatText';
 
 type Piece = { k: FKind; x: number; z: number; r: number; tag?: string };
 /** the line in local cells (+z is the flow; r 0 faces +z, 1 faces -x) */
@@ -176,9 +176,12 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   const labels = (life = 60) => {
     const nm = (id: string) => (ITEMS[id as ItemId]?.name ?? id).toUpperCase();
     const o = { life, rise: 0 };
+    // the last set of tags goes (no stale counts), and so do the subtitles over the line
+    (floatLayer(g) as unknown as { pops: unknown[] }).pops.length = 0;
+    if (!document.getElementById('factory-qa-css')) { const st = document.createElement('style'); st.id = 'factory-qa-css'; st.textContent = '.sub7{display:none!important}'; document.head.append(st); }
     for (const [tag, rid] of Object.entries(RECIPES_AT)) {
-      const b = tags[tag], r = RECIPE[rid];
-      floatText(g, b.x, b.y + (b.def.h ?? 2) + 0.7, b.z, `${Object.keys(r.in).map(nm).join(' + ')} > ${nm(rid)} x${starts[rid] ?? 0}`, 'info', o);
+      const b = tags[tag];
+      floatText(g, b.x, b.y + (b.def.h ?? 2) + 0.7, b.z, `${b.def.name.toUpperCase()} > ${nm(rid)} x${starts[rid] ?? 0}`, rid === 'cortex_chip' ? 'good' : 'info', o);
     }
     for (const tag of ['cu', 'sand', 'coal', 'out']) {
       const b = tags[tag], m = onLine([b]);
@@ -202,6 +205,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   // frame the line: from the heads (back) looking up the flow to the chip
   const mid = { x: ox + W / 2, z: oz + D / 2 + 1 };
   const frame = () => {
+    // the game's camera follows the pod's core; the line is framed on its own
+    g.cam.followFn(null);
     g.cam.lookAt(mid.x, mid.z, true);
     g.cam.distGoal = g.cam.dist = Number(P.get('dist') ?? 24);
     if (P.has('yaw')) g.cam.yaw = g.cam.yawGoal = (Number(P.get('yaw')) * Math.PI) / 180;

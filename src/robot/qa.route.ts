@@ -9,10 +9,10 @@
 //   __robot.full()         salvage everything and check: the landing stock was 0 and the salvage added exactly 12 iron
 //                          plate, 8 copper wire, 1 burner engine and nothing else (logs "ROBOT SALVAGE PASS" or "FAIL")
 //   __robot.mine()         order the claw onto the seam/rock/tree in reach (with &mine the pod lands beside a seam)
-//   __robot.look(x, z, d, yawDeg)  frame the camera
+//   __robot.look(x, z, d, yawDeg)  frame the camera (off the pod: the game's camera follows its core)
 //   __robot.clean()        screenshot hygiene: drop the float slips left over from synchronous stepping, hide subtitles
 //   __robot.cutWood(n)     the claw cuts the tree in reach until the stores hold n Log Wood (returns the seconds)
-//   __robot.crate()        a Wooden Crate in the arms' reach, paid with the wood the claw cut (8 carbon-class items:
+//   __robot.crate(unpaid)  a Wooden Crate in the arms' reach, paid with the wood the claw cut (8 carbon-class items:
 //                          the BUILD menu is PATH-gated in R2, so the route places it with the real cost taken here)
 //   __robot.droneMine()    the nearest soft ore seam past the arms' reach: the carrier drone works it with its grab
 //   __robot.crateHas()     what the crate in reach holds
@@ -183,9 +183,11 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       arm.target = null; step(2);
       return out;
     },
-    crate: () => {
+    crate: (unpaid = false) => {
       const cost = KIND_INFO.crate.cost as Record<string, number>;
-      if (c.stock.lack(cost)) return 'crate: ' + c.stock.lack(cost);
+      // unpaid (QA scaffolding for the canopy check when the claw found too little wood): set down without its bill
+      const owe = !!c.stock.lack(cost);
+      if (owe && !unpaid) return 'crate: ' + c.stock.lack(cost);
       const pod = c.pod, w = c.salvage.wreck, f = g.factory;
       // the free spot in the arms' reach nearest the hatch, clear of the wreck pieces
       const door = pod.door, spots: [number, number][] = [];
@@ -199,11 +201,11 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       }
       spots.sort((p, q) => Math.hypot(p[0] + 1 - door.x, p[1] + 0.5 - door.z) - Math.hypot(q[0] + 1 - door.x, q[1] + 0.5 - door.z));
       for (const [cx, cz] of spots.slice(0, 1)) {
-        if (!c.stock.pay(cost)) return 'crate: could not pay';
+        if (!owe && !c.stock.pay(cost)) return 'crate: could not pay';
         const b = f.place('crate', cx, cz, 0, true);
         if (!b) return 'crate: place failed';
         const ct = (g as unknown as { storage?: Storage }).storage?.containerOf(b);
-        console.log(`ROBOT CRATE ${ct?.label ?? '?'} at ${b.x.toFixed(1)},${b.z.toFixed(1)} (${Math.hypot(b.x - pod.x, b.z - pod.z).toFixed(1)} m from the pod) paid ${JSON.stringify(cost)}; stores now ${JSON.stringify(stockOf(g).items)}`);
+        console.log(`ROBOT CRATE ${ct?.label ?? '?'} at ${b.x.toFixed(1)},${b.z.toFixed(1)} (${Math.hypot(b.x - pod.x, b.z - pod.z).toFixed(1)} m from the pod) ${owe ? 'QA: its bill not taken' : 'paid ' + JSON.stringify(cost)}; stores now ${JSON.stringify(stockOf(g).items)}`);
         if (R.spot && R.spot.cx === cx && R.spot.cz === cz) {
           // flatten() took every crown that hung over the footprint, with the plants standing on it
           const left = overhang(b.cx, b.cz, b.fw, b.fd);
@@ -234,7 +236,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       return why || { x: s.x, z: s.z, amount: s.d.amount };
     },
     flat: () => { const d = c.drones.find((q) => q.kind === 'carrier'); if (!d) return 'no carrier'; d.battery = 0.01; return d.name; },
-    look: (x: number, z: number, d = 14, yawDeg?: number) => { g.cam.lookAt(x, z, true); g.cam.dist = g.cam.distGoal = d; if (yawDeg !== undefined) g.cam.yaw = g.cam.yawGoal = (yawDeg * Math.PI) / 180; return [x, z]; },
+    look: (x: number, z: number, d = 14, yawDeg?: number) => { g.cam.followFn(null); g.cam.lookAt(x, z, true); g.cam.dist = g.cam.distGoal = d; if (yawDeg !== undefined) g.cam.yaw = g.cam.yawGoal = (yawDeg * Math.PI) / 180; return [x, z]; },
     reach: () => {
       // every arm whose tool points down at the ground (claw, drill, torch): its sector swept in 0.3 m rings from the
       // hull out past its reach, 0.24 rad apart and past the yaw stop either side. At each spot the arm's own servos
@@ -355,11 +357,13 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       fstep(s);
       const beds = (b as unknown as { __beds?: { sp: string; plants: unknown[]; k: number } }).__beds;
       const ok = !!r && learnt && !foreign.length && !otherRuns && b.running && beds?.sp === sp.name && beds.plants.length === 6;
-      R.look(b.x, b.z, 6, 35);
+      R.look(b.x, b.z, 9);
       const line = `ROBOT SHED ${ok ? 'PASS' : 'FAIL'}: ${sp.name} (${sp.arch}) · seed ${seed} sampled here ${c.stock.count(seed) + (shedIn[seed] ?? 0) - seeds0}, learnt ${learnt}; recipe ${r ? `${r.id} in ${JSON.stringify(r.in)} out ${JSON.stringify(r.out)} ${r.t} s` : 'MISSING'}; handed ${JSON.stringify(shedIn)}; ${b.status} running=${b.running} prog ${b.prog.toFixed(2)} power ${b.sat.toFixed(2)}; beds ${beds ? `${beds.plants.length} x ${beds.sp || '(bare)'} at ${beds.k.toFixed(2)}` : 'none'}; foreign shed recipes ${foreign.length}; a species not harvested here runs: ${otherRuns}`;
       console.log(line);
       return line;
     },
+    /** step the colony and the works together s sim seconds */
+    fstep: (s: number) => { fstep(s); return true; },
     shedDone: () => {
       const b = shedB; if (!b || !b.recipe) return 'no shed';
       let t = 0; while (b.running && t < 120) { fstep(1); t++; }

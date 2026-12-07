@@ -675,9 +675,9 @@ const MODELS: Partial<Record<string, (tier: number) => Model>> = {
     // meshes), not generic crops; here only the bed edging and the furrows between the rows
     for (const z of [-0.6, 0.6]) { m.box([0, 0.53, z], [2.3, 0.06, 0.58], L.COAL); for (const e of [-0.31, 0.31]) m.box([0, 0.56, z + e], [2.34, 0.12, 0.04], L.WOOD, { sharp: true }); }
     for (const x of [-1.3, 1.3]) for (const z of [-1.3, 0, 1.3]) m.box([x, 0.95, z], [0.06, 1.0, 0.06], L.STEEL);
-    m.box([-0.68, 1.62, 0], [1.5, 0.04, 2.66], L.PANE, { rz: 0.5 }); m.box([0.68, 1.62, 0], [1.5, 0.04, 2.66], L.PANE, { rz: -0.5 });
+    // V9: the roof and gable glass is real glass (factory/v9.ts sets it in with the beds, see-through, so what
+    // grows shows); here only the ridge and the frame
     m.box([0, 1.98, 0], [0.08, 0.08, 2.7], L.STEEL);
-    for (const z of [-1.3, 1.3]) m.box([0, 0.95, z], [2.6, 0.9, 0.02], L.PANE);
     m.label([1.0, 0.3, 1.31], 0.5, 0.26, 'GROW SHED');
     intake(m, 0, 0.2, 3);
     chute(m, -0.6, 0.35, 3);
