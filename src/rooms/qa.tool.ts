@@ -49,7 +49,9 @@ export async function inTool(engine: Engine, input: Input, P: URLSearchParams) {
     setup() {
       stock();
       // where a player stands at 0:04: landed, ten plates made by hand (the ROOM tool and the door are open)
-      const P = (g as unknown as { path?: { step(k: string, n?: number): boolean; has(f: string): boolean } }).path;
+      // (the PATH opens its rows one at a time, a banked one 120 s after the row above: the QA takes them at once)
+      const P = (g as unknown as { path?: { step(k: string, n?: number): boolean; has(f: string): boolean; gap: number } }).path;
+      if (P) P.gap = 0;
       P?.step('landing'); P?.step('plates', 10);
       // the stage shots set the deliveries themselves; the drones are let loose later (room2)
       R.supply.paused = true;
