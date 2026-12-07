@@ -22,6 +22,10 @@ import { ranchOf } from '../beasts/ranch';
 import type { Room } from '../rooms/rooms';
 
 export async function run(engine: Engine, input: Input, P: URLSearchParams) {
+  // the harness prints only the first 120 console lines: keep the QA's own lines and the errors (each text twice)
+  const seen = new Map<string, number>();
+  for (const k of ['log', 'info', 'debug', 'warn'] as const) { const f = console[k].bind(console); console[k] = (...a: unknown[]) => { if (typeof a[0] === 'string' && a[0].startsWith('[onboard]')) f(...a); }; }
+  { const f = console.error.bind(console); console.error = (...a: unknown[]) => { const key = String(a[0]).slice(0, 80), n = (seen.get(key) ?? 0) + 1; seen.set(key, n); if (n <= 2) f(...a); }; }
   const { Game } = await import('../game/game');
   const seed = Number(P.get('seed') ?? 11);
   try { localStorage.removeItem(`oddworld.colony.${seed}`); localStorage.removeItem(`oddworld.beasts.${seed}`); } catch { /* storage off */ }

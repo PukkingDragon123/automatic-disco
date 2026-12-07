@@ -66,23 +66,30 @@ function teoActor(st: EvCtx['st'], scene: THREE.Object3D, x0: number, z0: number
   return T;
 }
 
+/** SPACE or a mouse button held, for the forced carry. Listening from when this module loads puts these listeners
+ *  ahead of the cinema's own (game/cinema.ts swallows every key and click while a scene plays), so they still hear */
+const hold = { key: false, ptr: false };
+if (typeof addEventListener === 'function') {
+  addEventListener('keydown', (e) => { if (e.key === ' ') hold.key = true; }, true);
+  addEventListener('keyup', (e) => { if (e.key === ' ') hold.key = false; }, true);
+  addEventListener('pointerdown', () => { hold.ptr = true; }, true);
+  addEventListener('pointerup', () => { hold.ptr = false; }, true);
+  addEventListener('blur', () => { hold.key = hold.ptr = false; });
+}
+
 /** the forced carry's prompt (the cinema's own UI has no input prompt): a machined label with a fill bar */
 function carryPrompt() {
   const el = document.createElement('div');
   el.className = 'teo-carry';
   el.innerHTML = '<span class="k7-t16">HOLD [SPACE] · CARRY HIM IN</span><i><b></b></i>';
   const css = document.createElement('style');
-  css.textContent = '.teo-carry{position:fixed;left:50%;bottom:22vh;transform:translateX(-50%);z-index:9500;display:flex;flex-direction:column;align-items:center;gap:8px;color:#ffe9b8;text-shadow:0 2px 0 #000;pointer-events:none}.teo-carry i{display:block;width:260px;height:10px;background:#1a1612;border:2px solid #6a5a40;box-shadow:0 2px 0 #000}.teo-carry b{display:block;height:100%;width:0;background:#ffb02a}';
+  css.textContent = '.teo-carry{position:fixed;left:50%;bottom:22vh;transform:translateX(-50%);z-index:9500;display:flex;flex-direction:column;align-items:center;gap:8px;color:#ffe9b8;text-shadow:0 2px 0 #000;pointer-events:none}.teo-carry i{display:block;width:260px;height:10px;background:#1a1612;border:2px solid #6a5a40;box-shadow:0 2px 0 #000}.teo-carry b{display:block;height:100%;width:0;background:#ffb02a}.teo-carry.on b{background:#ffd27a}.teo-carry.on span{color:#fff6dc}';
   document.head.append(css); document.body.append(el);
-  let held = false;
-  const dn = (e: KeyboardEvent | PointerEvent) => { if (!('key' in e) || e.key === ' ') held = true; };
-  const up = (e: KeyboardEvent | PointerEvent) => { if (!('key' in e) || e.key === ' ') held = false; };
-  addEventListener('keydown', dn, true); addEventListener('keyup', up, true); addEventListener('pointerdown', dn, true); addEventListener('pointerup', up, true);
   const bar = el.querySelector('b') as HTMLElement;
   return {
-    get held() { return held; },
-    set(k: number) { bar.style.width = Math.round(Math.max(0, Math.min(1, k)) * 100) + '%'; },
-    dispose() { removeEventListener('keydown', dn, true); removeEventListener('keyup', up, true); removeEventListener('pointerdown', dn, true); removeEventListener('pointerup', up, true); el.remove(); css.remove(); },
+    get held() { return hold.key || hold.ptr; },
+    set(k: number) { bar.style.width = Math.round(Math.max(0, Math.min(1, k)) * 100) + '%'; el.classList.toggle('on', hold.key || hold.ptr); },
+    dispose() { el.remove(); css.remove(); },
   };
 }
 
