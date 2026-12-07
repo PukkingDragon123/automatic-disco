@@ -210,6 +210,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       const at = new THREE.Vector3(s.mx + s.nx * 0.9, room.y + 1.1, s.mz + s.nz * 0.9);
       chunks0 = Ph.shells.chunks.length;
       W.explode(at, 4.5, power);
+      sfx('blast', 1, Math.min(1, g.audible(at.x, at.z) * 1.2));
       // the charge going off (light, smoke, the shock ring on the ground, grit)
       Ph.chips.spray('stone', at, 16, { speed: 7, spread: 0.9, up: 1.5 });
       vfx2d.play('shock', at.x, gy(at.x, at.z) + 0.05, at.z, { scale: 2.2, flat: true });

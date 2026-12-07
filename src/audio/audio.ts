@@ -51,6 +51,8 @@ const D: Record<string, Def> = {
   // physics felling (src/world/fell.ts): the hinge wood creaking as a cut tree leans, the crash of it coming down
   'tree-creak': { f: vars(G + 'tree_creak_', 2), g: 0.8, e: 0.3, j: 0.06, w: 0.2 },
   'tree-crash': { f: vars(G + 'tree_crash_', 4), g: 1, e: 0.35, j: 0.08, w: 0.3 },
+  /** a charge going off (the cinematics' recorded booms) */
+  blast: { f: vars('sfx/cine/boom_', 3), g: 1, e: 0.4, j: 0.06, w: 0.45 },
   zap: { f: vars(G + 'zap_', 3), g: 0.48, w: 0.2 },
   pulse: { f: vars(G + 'pulse_', 2), g: 0.5, j: 0.06, w: 0.35 },
   tendril: { f: vars(G + 'tendril_', 2), g: 0.38, w: 0.15 },
