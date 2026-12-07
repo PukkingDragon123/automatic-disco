@@ -5,6 +5,9 @@
 import * as THREE from 'three';
 import { wildDesign, type Kind } from './design';
 import { BEASTS, beastDesign } from './bestiary';
+import { ARCHETYPE, archetypeGenome } from '../beasts/archetypes';
+import { designOf } from '../beasts/pheno';
+import { preloadCreatures } from './anatomy/real/load';
 import { buildSpeciesModel, makeInstance } from './creatureMesh';
 import { Animator } from './anim';
 import { buildFish, FISH_KINDS } from './fish';
@@ -26,8 +29,9 @@ const shots = (P.get('lineup') === '1' || P.get('group') === '1' || P.get('fish'
   const yaw = angles ? ANG[ci][0] : yaw0, pit = angles ? ANG[ci][1] : pitch;
   const [kind, seedS, genes] = spec.split(':');
   const seed = Number(seedS ?? 3);
-  // a bestiary species id (stiltwool, mossback...) builds that species; anything else a procedural kind
-  const d = BEASTS[kind] ? beastDesign(kind, seed) : wildDesign(kind as Kind, planetPalette(seed, 'amber'), seed * 100);
+  // a bestiary species id (stiltwool, mossback...) builds that species, an archetype id (dungbull, fourhand...) that
+  // bred beast; anything else a procedural kind
+  const d = ARCHETYPE[kind] ? designOf(archetypeGenome(ARCHETYPE[kind], seed)) : BEASTS[kind] ? beastDesign(kind, seed) : wildDesign(kind as Kind, planetPalette(seed, 'amber'), seed * 100);
   // cy_* entries are robotic parts (cyborg workers), everything else a gene
   if (genes) for (const g of genes.split('+')) { if (g.startsWith('cy_')) (d.fit ??= []).push(g); else if (!d.genes.includes(g)) d.genes.push(g); }
   const t0 = performance.now(), m = buildSpeciesModel(d), ms = performance.now() - t0;
@@ -129,9 +133,14 @@ if (P.get('lineup') === '1') {
   throw new Error('lineup drawn');
 }
 const W = innerWidth / cols, H = innerHeight / rows;
-shots.forEach((s, i) => {
-  const x = (i % cols) * W, y = innerHeight - (Math.floor(i / cols) + 1) * H;
-  s.cam.aspect = W / H; s.cam.updateProjectionMatrix();
-  R.setViewport(x, y, W, H); R.setScissor(x, y, W, H); R.render(s.scene, s.cam);
-});
-(window as any).__done = true;
+// the realistic species' models arrive asynchronously (instances are upgraded in place): draw once they are in
+const draw = () => {
+  shots.forEach((s, i) => {
+    const x = (i % cols) * W, y = innerHeight - (Math.floor(i / cols) + 1) * H;
+    s.cam.aspect = W / H; s.cam.updateProjectionMatrix();
+    R.setViewport(x, y, W, H); R.setScissor(x, y, W, H); R.render(s.scene, s.cam);
+  });
+  (window as any).__done = true;
+};
+draw();
+void preloadCreatures().then(() => setTimeout(draw, 60));

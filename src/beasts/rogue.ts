@@ -9,6 +9,7 @@
 // The rest (stampede, wreck, undermine, squeal, web, burst, eatCrates, hunt) come in R5; until then they run the
 // generic episode: the beast stops work and storms round its pen, the job's rogue line over its head.
 import * as THREE from 'three';
+import { FlySwarm } from '../life/anatomy/flies';
 import type { Creature } from '../game/creature';
 import type { FBuilding } from '../factory/factory';
 import { sfx } from '../audio/audio';
@@ -28,7 +29,7 @@ interface RogueDef {
   end(R: RogueRuns, run: RogueRun): void;
 }
 /** a fouled room: dung piles and flies until the drone has cleaned it */
-interface Foul { room: number; at: number; piles: THREE.Object3D; fxT: number; noteT: number; cleaning: boolean }
+interface Foul { room: number; at: number; piles: THREE.Object3D; fxT: number; noteT: number; cleaning: boolean; flies?: FlySwarm }
 
 const BROWN = 0x5a3f22, STINK = 0x8a9a3a;
 let VIG: HTMLDivElement | null = null;
@@ -168,10 +169,12 @@ export class RogueRuns {
       r.use.dirt = 1;
       f.fxT -= dt; f.noteT -= dt;
       const b = boundsOf(r.outline);
+      // flies over the heaps (small sprites, life/anatomy/flies.ts)
+      if (!f.flies) { f.flies = new FlySwarm(36); f.piles.add(f.flies.points); }
+      f.flies.update(dt, f.piles.children.filter((o) => o !== f.flies!.points));
       if (f.fxT <= 0) {
         f.fxT = 0.35;
         const x = b.x0 + Math.random() * b.w, z = b.z0 + Math.random() * b.d, y = this.ranch.g.world.surfaceY(x, z);
-        this.ranch.g.fx.burst(x, y + 0.5, z, 3, 0x101008, { speed: 0.9, up: 0.5, size: 1.2, life: 1.4, grav: -0.2 });
         this.ranch.g.fx.burst(x, y + 0.2, z, 2, STINK, { speed: 0.3, up: 0.8, size: 3, life: 1.6, grav: -0.6 });
       }
       if (f.noteT <= 0) {
@@ -239,6 +242,7 @@ export class RogueRuns {
     const f = this.fouls.get(roomId); if (!f) return;
     f.piles.parent?.remove(f.piles);
     f.piles.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { m.geometry.dispose(); (m.material as THREE.Material).dispose(); } });
+    f.flies?.dispose();
     this.fouls.delete(roomId);
     const r = this.roomById(roomId); if (r) { r.use.dirt = 0; toast(`The <b>${r.label()}</b> is clean: its machines are back to full speed`, 'good', 3200); }
     this.ranch.emit('room-cleaned', { room: roomId });
