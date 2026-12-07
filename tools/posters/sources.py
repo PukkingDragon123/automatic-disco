@@ -22,7 +22,6 @@ WPA = {
     '3f05214v': ('Elmhurst flag day, June 18, 1939 (Federal Art Project, Chicago)', 'https://www.loc.gov/item/98509015/', 'cph/3f00000/3f05000/3f05200/3f05214v.jpg'),
     '3f05367v': ('Defense! Long Island women: Home defense day (N.Y. State WPA Art Project, 1941)', 'https://www.loc.gov/item/98516347/', 'cph/3f00000/3f05000/3f05300/3f05367v.jpg'),
     '3f05676v': ('Save scrap for victory! (Philadelphia Salvage Committee, WPA, 1941-43)', 'https://www.loc.gov/item/98518704/', 'cph/3f00000/3f05000/3f05600/3f05676v.jpg'),
-    '3f05581v': ('I pledge allegiance and silence about the war (WPA War Services of LA, 1941-43)', 'https://www.loc.gov/item/98518287/', 'cph/3f00000/3f05000/3f05500/3f05581v.jpg'),
     '07248v': ('War industry needs water: Protect production, use it wisely (Philadelphia Council of Defense, WPA)', 'https://www.loc.gov/item/98518430/', 'ds/07200/07248v.jpg'),
     '17836v': ('Forging ahead (Works Progress Administration, 1936)', 'https://www.loc.gov/item/98518700/', 'ds/17800/17836v.jpg'),
     '3f03733v': ('American guide week, Nov. 10-16: Take pride in your country (WPA Writers Projects, 1941)', 'https://www.loc.gov/item/92500637/', 'cph/3f00000/3f03000/3f03700/3f03733v.jpg'),

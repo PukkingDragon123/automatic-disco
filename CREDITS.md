@@ -346,3 +346,37 @@ author is credited with thanks.
 | `game/bug_buzz_1` | Buzzing Insect Short.mp3 | FunWithSound | https://freesound.org/people/FunWithSound/sounds/390733/ | CC0 |
 | `game/bug_buzz_2` | Bumblebee | Breviceps | https://freesound.org/people/Breviceps/sounds/466795/ | CC0 |
 | `game/bug_wing_1`, `game/bug_wing_2` | Cicada Wings Closeup Buzzes Denoised | loganzsound | https://freesound.org/people/loganzsound/sounds/872856/ | CC0 |
+
+## Colony posters and the game's fonts (V9: tools/posters, public/posters, public/fonts)
+
+### Fonts
+The originals and their licences are in `public/fonts/<face>/`; the web faces beside them (`ow-*.woff2`, loaded by
+`src/art/fonts.css`) are derived by `tools/posters/fonts.py` (subset, a few symbols added on each face's own pixel
+grid) and renamed 'OW ...', as Pixeloid's Reserved Font Name asks of modified copies.
+
+| face | web face | author | licence | source |
+|---|---|---|---|---|
+| Jersey 25 | OW Head | Sarah Cadigan-Fried (The Soft Type Project Authors) | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/jersey25 |
+| Jersey 15 | OW Sub | Sarah Cadigan-Fried (The Soft Type Project Authors) | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/jersey15 |
+| Pixeloid Sans, Pixeloid Sans Bold | OW Text, OW Text Bold | GGBotNet | SIL Open Font License 1.1 (Reserved Font Name "Pixeloid") | https://ggbot.itch.io/pixeloid-font |
+| Departure Mono | OW Num | Helena Zhang | SIL Open Font License 1.1 | https://departuremono.com/ |
+
+### Posters
+The eight colony posters (`public/posters/<id>.png`, `public/posters/wall/<id>.png`) are built by
+`tools/posters/build.py` from the sources below (kept in `tools/posters/src/`); nothing in them is drawn by hand.
+Subjects are Blender renders of the game's own models (the Fourhand, the Dungbull, Unit 07's pod, the cy_* implant
+parts) and of the eagle listed here; stars, stripes, the eagle crest, the slab panel, the rule and the smith are cut
+by their ink colour from the Library of Congress scans; the type is set in the fonts above.
+
+| element | original | author | licence | source |
+|---|---|---|---|---|
+| stars, canton, waving stripes | Defense! Long Island women: Home defense day (1941) | N.Y. State WPA Art Project | Public domain (Library of Congress: no known restrictions on publication) | https://www.loc.gov/item/98516347/ |
+| fanned stripes | Elmhurst flag day, June 18, 1939 | Federal Art Project, Chicago | Public domain (Library of Congress: no known restrictions on publication) | https://www.loc.gov/item/98509015/ |
+| eagle crest | Save scrap for victory! (1941-43) | Philadelphia Salvage Committee, WPA | Public domain (Library of Congress: no known restrictions on publication) | https://www.loc.gov/item/98518704/ |
+| slab panel, sheet rule | War industry needs water: Protect production, use it wisely | Philadelphia Council of Defense, WPA | Public domain (Library of Congress: no known restrictions on publication) | https://www.loc.gov/item/98518430/ |
+| the smith (TEO BARRERA) | Forging ahead (1936) | Works Progress Administration | Public domain (Library of Congress: no known restrictions on publication) | https://www.loc.gov/item/98518700/ |
+| single star | American guide week, Nov. 10-16: Take pride in your country (1941) | WPA Writers Projects | Public domain (Library of Congress: no known restrictions on publication) | https://www.loc.gov/item/92500637/ |
+| ink wear (paper grain) | Paper006 | ambientCG (Lennart Demes) | CC0 1.0 | https://ambientcg.com/view?id=Paper006 |
+| the eagle (Eagle.blend) | Animated Animales Low Poly (Animal Pack Vol.2) | Quaternius | CC0 1.0 | https://opengameart.org/content/animated-animales-low-poly |
+
+The Poster Board they hang on (`tools/blender/models/poster_frame.py`) is original work for ODDWORLD.
