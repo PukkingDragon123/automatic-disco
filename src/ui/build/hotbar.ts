@@ -1,12 +1,14 @@
 // The HOTBAR: ten quick-slots under the view (keys 1-0 in build mode), filled by dragging tiles from the planner.
 // Each slot is a blueprint chit on a riveted steel rail with the building's painted illustration, its key, and a lamp: green when it
-// can be built now, red when the stores lack its materials, dark while it is still locked. Drag a slot off the bar to
+// can be built now, red when the stores lack its materials, dark on the next entry the PATH opens (a slot holding a
+// building further along shows empty until the PATH brings it: research/menu.ts). Drag a slot off the bar to
 // clear it, onto another slot to swap. The layout lives in V6.md (pod agent owns the HUD; it may move --hb-bottom).
 import './build.css';
 import type { Factory } from '../../factory/factory';
 import type { Build } from '../../factory/build';
 import { FDEFS, type FKind } from '../../factory/defs';
 import { buildingLock } from '../../logistics/unlocks';
+import { menuEntries, visibleKind } from '../../research/menu';
 import { registerColonyBuildings } from '../../logistics/catalog';
 import { art } from './art';
 import { el } from '../kit';
@@ -33,7 +35,7 @@ export class Hotbar {
       s.dataset.slot = String(i);
       s.addEventListener('pointerdown', (e) => { e.stopPropagation(); if (e.button === 2) { this.set(i, null); sfx('click', 0.8, 0.4); return; } if (e.button === 0) this.drag = { i, x: e.clientX, y: e.clientY, on: false, ghost: null }; });
       s.addEventListener('contextmenu', (e) => e.preventDefault());
-      s.addEventListener('pointerenter', () => { const k = this.slots[i]; this.name.textContent = k ? `${FDEFS[k].name.toUpperCase()}${buildingLock(f.g, k).ok ? '' : ' · LOCKED'}` : 'EMPTY: DRAG A BUILDING HERE'; this.name.classList.add('show'); });
+      s.addEventListener('pointerenter', () => { const k = this.shown(i); this.name.textContent = k ? `${FDEFS[k].name.toUpperCase()}${buildingLock(f.g, k).ok ? '' : ' · NEXT ON THE PATH'}` : 'EMPTY: DRAG A BUILDING HERE'; this.name.classList.add('show'); });
       s.addEventListener('pointerleave', () => this.name.classList.remove('show'));
       this.els.push(s);
     }
@@ -50,9 +52,15 @@ export class Hotbar {
     this.slots[i] = k;
     this.key = ''; this.render();
   }
+  /** the building a slot shows: a locked one stays out of sight until the PATH brings it (V9 1: the menu shows what
+   *  is open and the one next entry, research/menu.ts); the slot keeps it for then */
+  shown(i: number): FKind | null {
+    const k = this.slots[i]; if (!k || !FDEFS[k]) return null;
+    return visibleKind(this.f.g, k) ? k : null;
+  }
   /** a slot's key was pressed: take that building in hand */
   use(i: number) {
-    const k = this.slots[i];
+    const k = this.shown(i);
     if (!k) { sfx('deny'); return; }
     this.b.choose(k);
   }
@@ -81,8 +89,9 @@ export class Hotbar {
   render() {
     const f = this.f, g = f.g, b = this.b;
     const have = (id: string) => (f.sites ? f.sites.avail(id) : f.count(id));
+    const view = menuEntries(g);
     const st = this.slots.map((k) => {
-      if (!k || !FDEFS[k]) return 'e';
+      if (!k || !FDEFS[k] || !visibleKind(g, k, view)) return 'e';
       if (!buildingLock(g, k).ok) return 'l';
       const c = f.sites ? f.sites.costOf(FDEFS[k]) : FDEFS[k].cost;
       return Object.entries(c).every(([id, n]) => have(id) >= (n ?? 0)) ? 'y' : 'n';
@@ -92,7 +101,7 @@ export class Hotbar {
     if (key === this.key) return;
     this.key = key;
     this.els.forEach((e, i) => {
-      const k = this.slots[i];
+      const k = st[i] === 'e' ? null : this.slots[i];
       e.classList.toggle('empty', !k);
       e.classList.toggle('on', !!k && b.active && b.kind === k);
       e.innerHTML = `<span class="n cr-s">${(i + 1) % 10}</span>${k ? `<img src="${art(k, 'small')}" alt="" draggable="false"><span class="lamp ${st[i] === 'n' ? 'no' : st[i] === 'l' ? 'lk' : ''}"></span>` : ''}`;

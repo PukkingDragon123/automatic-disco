@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import type { Factory } from '../../factory/factory';
 import type { Build } from '../../factory/build';
 import { FDEFS, type FKind, type FDef } from '../../factory/defs';
+import { menuEntries, visibleKind } from '../../research/menu';
 import { ITEMS, itemIcon, type ItemId } from '../../factory/items';
 import { recipesAt, perMin, type Recipe } from '../../factory/recipes';
 import { BUILD_CATS, catOf, kindsIn, workOf, registerColonyBuildings, type BuildCat } from '../../logistics/catalog';
@@ -106,10 +107,11 @@ export class BuildMenu {
   select(k: FKind) { this.sel = k; this.detKey = ''; for (const e of this.grid.querySelectorAll<HTMLElement>('[data-kind]')) e.classList.toggle('sel', e.dataset.kind === k); this.renderDet(); }
 
   /** the kinds the board shows (a search spans every section) */
+  /** the cards a tab (or the search) shows: what is open, and the one next entry on the PATH (V9 1, research/menu.ts) */
   private visible(): FKind[] {
-    const q = this.q.value.trim().toLowerCase();
-    if (q) return BUILD_CATS.flatMap((c) => kindsIn(c.k)).filter((k) => FDEFS[k].name.toLowerCase().includes(q) || FDEFS[k].desc.toLowerCase().includes(q));
-    return kindsIn(this.tab);
+    const q = this.q.value.trim().toLowerCase(), view = menuEntries(this.f.g), seen = (k: FKind) => visibleKind(this.f.g, k, view);
+    if (q) return BUILD_CATS.flatMap((c) => kindsIn(c.k)).filter((k) => seen(k) && (FDEFS[k].name.toLowerCase().includes(q) || FDEFS[k].desc.toLowerCase().includes(q)));
+    return kindsIn(this.tab).filter(seen);
   }
   private have(id: ItemId) { return this.f.sites ? this.f.sites.avail(id) : this.f.count(id); }
   private cost(d: FDef) { return this.f.sites ? this.f.sites.costOf(d) : d.cost; }
@@ -118,7 +120,7 @@ export class BuildMenu {
   private renderTabs() {
     const g = this.f.g;
     this.tabs.innerHTML = BUILD_CATS.map((c) => {
-      const ks = kindsIn(c.k), open = ks.filter((k) => buildingLock(g, k).ok).length;
+      const view = menuEntries(g), ks = kindsIn(c.k).filter((k) => visibleKind(g, k, view)), open = ks.filter((k) => buildingLock(g, k).ok).length;
       const flag = FLAG[c.k].find((k) => FDEFS[k]) ?? ks[0];
       const img = flag ? art(flag, 'small') : '';
       return `<div class="bm-tab ${c.k === this.tab && !this.q.value ? 'on' : ''}" data-tab="${c.k}" title="${esc(c.name)}">${img ? `<img src="${img}" alt="">` : ''}<span class="nm">${SHORT[c.k]}</span><span class="ct">${open}/${ks.length}</span></div>`;
