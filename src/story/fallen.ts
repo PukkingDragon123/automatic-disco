@@ -250,9 +250,9 @@ export const FALLEN: EventDef = {
     T.carried = true;
     const prompt = carryPrompt(); c.onEnd(() => prompt.dispose());
     let k = 0;
-    const HU = hatch.clone().setY(hatch.y + 2), cv = view(HU, a + Math.PI / 2 + 0.6, 5.6, 2.8), vox = cv.x - hatch.x, voz = cv.z - hatch.z, voy = cv.y - hatch.y - 3.4;
+    const HU = hatch.clone().setY(hatch.y + 2), cv = view(HU, a + Math.PI / 2 + 0.6, 6.8, 2.8), vox = cv.x - hatch.x, voz = cv.z - hatch.z, voy = cv.y - hatch.y - 3.0;
     // side-on and a little under the drone: the drone and the body it carries stand against the sky, over the scrub
-    c.cam.track(() => ({ pos: new V3(drone.position.x + vox, drone.position.y + voy, drone.position.z + voz), look: drone.position.clone().setY(drone.position.y - 1) }), 2.5);
+    c.cam.track(() => ({ pos: new V3(drone.position.x + vox, drone.position.y + voy, drone.position.z + voz), look: drone.position.clone().setY(drone.position.y - 0.8) }), 2.5);
     c.task((dt) => {
       if (k >= 1) return true;
       const k0 = k; k = Math.min(1, k + dt * (prompt.held ? 0.16 : 0.07)); prompt.set(k);
