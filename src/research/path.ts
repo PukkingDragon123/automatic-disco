@@ -318,6 +318,8 @@ export class Path {
   /** the build menu's cap (V9 1: 6 entries to 0:30, 12 to 1:00, 20 at 2:00): false holds a row whose new entries would
    *  run the menu over the cap for the play clock until the cap rises (research/index.ts sets it from research/menu.ts) */
   capOk: ((row: number) => boolean) | null = null;
+  /** the menu cap for one node's grants (an RP node bought at the desk): research/index.ts sets it */
+  capFits: ((grants: string[]) => boolean) | null = null;
   /** play seconds when each row opened, and when each row trigger was met ('step:<key>' | 'ci:<tier>') */
   private rowAt = new Map<number, number>();
   private metAt = new Map<string, number>();
@@ -413,6 +415,8 @@ export class Path {
     const n = NODE[id]; if (!n) return 'UNKNOWN';
     if (this.own.has(id)) return 'OWNED';
     const r = this.reqs(id).find((x) => !x.ok);
+    // an RP node waits while the build menu is at its cap for the play clock (V9 1: 6 / 12 / 20 entries)
+    if (!r && n.row < 0 && this.capFits && !this.capFits(n.grants)) return 'THE BUILD MENU IS FULL FOR NOW';
     if (!r) return n.row >= 0 && !this.rows.has(n.row) ? (n.row > 0 && !this.rows.has(n.row - 1) ? 'AFTER ' + ROWS[n.row - 1].trigger.toUpperCase() : 'NEXT ON THE PATH') : '';
     if (r.k === 'need') return 'NEEDS ' + (NODE[r.id]?.name ?? r.id).toUpperCase();
     if (r.k === 'step') return STEP_TEXT[r.id].toUpperCase();

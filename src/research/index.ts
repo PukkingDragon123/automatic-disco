@@ -76,6 +76,7 @@ export function installProgression(game: Game) {
   path.quests = quests;
   // the build menu's cap holds a row whose new entries would run the menu over it (research/menu.ts)
   path.capOk = (row: number) => entryCountWith(game, rowGrants(ROWS[row].unlocks)) <= menuCap(path.played() / 60);
+  path.capFits = (grants: string[]) => entryCountWith(game, new Set(grants)) <= menuCap(path.played() / 60);
   const people = installSocial(game, quests);
   G.social = people.social; G.subs = people.subs;
   const home = installPodHome(game);
