@@ -712,7 +712,7 @@ export class Invert {
     // the legs' metachronal wave runs from the tail forward; the body undulates when it runs
     for (let i = 0; i < 21; i++) {
       for (const [sg, nm] of [[1, 'L'], [-1, 'R']] as [number, string][]) {
-        const ph = g.ph - i * 0.55 + (sg > 0 ? 0 : Math.PI);
+        const ph = g.ph + i * 0.55 + (sg > 0 ? 0 : Math.PI); // (retrograde, as scolopendrids walk)
         rot(B[`g${i}${nm}`], 0, sg * Math.sin(ph) * 0.42 * amp, sg * Math.max(0, -Math.cos(ph)) * 0.45 * amp);
       }
       const und = (amp * 0.08 + P.wave * 0.03) * Math.sin(g.ph * 0.5 - i * 0.45);
