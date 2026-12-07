@@ -108,7 +108,7 @@ export const EVENTS: EventDef[] = [
       const food = pick('fruit', 'berries', 'protein'), n = Math.max(10, E.workers(x.g).length * 4);
       return [
         { key: 'feed', label: `DOUBLE RATIONS`, plus: ['Morale +25'], minus: [`-${n} ${itemName(food)}`], need: () => (E.affords(x.g, { [food]: n }) ? null : `Needs ${n} ${itemName(food)}`), run: (f) => { E.spend(f, { [food]: n }); E.morale(f, 25); return 'Full rations tonight. They went back to the lines.'; } },
-        { key: 'sedate', label: 'SEDATE THE HERD', plus: ['No cost in food'], minus: ['Workers injured', 'Morale +5 only'], need: () => ((A(x.g).mastery?.level?.('bio') ?? 0) >= 2 ? null : 'Needs BIO ENGINEERING LV 2'), run: (f) => { E.hurtWorkers(f, 0.3); E.morale(f, 5); return 'The dart lines went out. They walked back slowly.'; } },
+        { key: 'sedate', label: 'SEDATE THE HERD', plus: ['No cost in food'], minus: ['Workers injured', 'Morale +5 only'], need: () => (A(x.g).path?.has?.('capture:large') ? null : 'Needs the SEDATIVE DART (PATH)'), run: (f) => { E.hurtWorkers(f, 0.3); E.morale(f, 5); return 'The dart lines went out. They walked back slowly.'; } },
         { key: 'cull', label: 'MAKE AN EXAMPLE', plus: ['Work resumes now'], minus: ['One worker killed', 'Morale -10'], run: (f) => { E.killWorkers(f, 1, 'culled'); E.morale(f, -10); return 'One of them did not get up. The rest went back to work.'; } },
       ];
     },
@@ -135,7 +135,8 @@ export const EVENTS: EventDef[] = [
     options: (x) => [
       { key: 'corridor', label: 'OPEN A CORRIDOR', plus: ['Nothing lost', 'You learn their route'], minus: ['Machines offline 90 s'], run: (f) => { E.shutdown(f, 90); return 'The lines stopped and the herd walked through. The scanners logged every animal.'; } },
       { key: 'turn', label: 'TURN THEM BACK', plus: ['No downtime', 'The carcasses stay out there'], minus: ['Machines trampled', 'A worker may be gored'], run: (f) => { const h = x.data.h; let k = 0; if (h) for (const cr of h.list.slice(0, 3)) { cr.dieCause = 'culled'; A(x.g).world?.kill?.(cr, null); k++; } if (k) f.out.push(`${k} carcass${k > 1 ? 'es' : ''} left on the flats`); E.damageBuildings(f, 2, 0.5); if (E.pct(0.4)) E.killWorkers(f, 1, 'gored'); return 'They broke and scattered, but not before they hit the works.'; } },
-      { key: 'capture', label: 'CAPTURE ONE', plus: ['A new worker joins'], minus: ['One machine trampled'], need: () => (A(x.g).run?.skills?.has?.('convert') ? null : 'Needs LABOUR HARNESS research'), run: (f) => { const h = x.data.h, cr = h?.list?.find((q: any) => !q.dead); if (cr) { cr.faction = 'veyr'; cr.order = null; f.out.push(`${cr.sp?.name ?? 'A creature'} joins the settlement`); } E.damageBuildings(f, 1, 0.5); return 'The harness took. One of them stayed.'; } },
+      // V9: nothing joins for free (beasts are trapped and penned); following them marks where the herd grazes
+      { key: 'follow', label: 'FOLLOW THEM', plus: ['Their grazing ground marked: set traps there'], minus: ['One machine trampled'], run: (f) => { const h = x.data.h; if (h) E.reveal(f, { x: h.x, z: h.z, name: `${String(h.sp?.name ?? 'Herd')} grazing ground` }); E.damageBuildings(f, 1, 0.5); return 'The drones tailed them to the flats. The traps know where to go.'; } },
     ],
   },
   {
@@ -165,7 +166,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: 'reactor', title: 'GENERATOR FAULT', kicker: 'POWER EMERGENCY',
-    weight: (g) => { const b = biggestGen(g); if (!b) return 0; return 0.9 * (A(g).mastery?.mod?.('reactor.fault') ?? 1); },
+    weight: (g) => { const b = biggestGen(g); if (!b) return 0; return 0.9; },
     setup: (x) => { x.data.b = biggestGen(x.g); },
     async cine(c, x) {
       const { st, g } = x, b = x.data.b, B = b ? st.at(b.x, b.z) : st.pod();
@@ -189,7 +190,7 @@ export const EVENTS: EventDef[] = [
   },
   {
     id: 'disease', title: 'OUTBREAK', kicker: 'BIOHAZARD',
-    weight: (g) => { const n = E.workers(g).length; return n >= 4 ? 0.6 + n * 0.08 * (2 - (A(g).mastery?.mod?.('disease.resist') ?? 1)) : 0; },
+    weight: (g) => { const n = E.workers(g).length; return n >= 4 ? 0.6 + n * 0.08 : 0; },
     async cine(c, x) {
       const { st, g } = x, ws = E.workers(g), w = ws[0], W = w ? st.at(w.x, w.z) : st.pod();
       c.cam.cut(spot(st, W, 2.2, 6, 1.4), look(W, 0.6), 34);
@@ -207,7 +208,7 @@ export const EVENTS: EventDef[] = [
       const food = pick('fruit', 'berries', 'protein');
       return [
         { key: 'treat', label: 'TREAT EVERYONE', plus: ['Everyone recovers'], minus: [`-10 ${itemName(food)}`], need: () => (E.affords(x.g, { [food]: 10 }) ? null : `Needs 10 ${itemName(food)}`), run: (f) => { E.spend(f, { [food]: 10 }); return 'The vats ran all night. Every worker pulled through.'; } },
-        { key: 'quarantine', label: 'QUARANTINE THE PENS', plus: ['Nobody dies'], minus: ['All workers weakened', 'Morale -8'], run: (f) => { E.hurtWorkers(f, (A(x.g).mastery?.has?.('med_quar') ? 0.2 : 0.4)); E.morale(f, -8); return 'The pens were sealed for a day. The infection burnt out.'; } },
+        { key: 'quarantine', label: 'QUARANTINE THE PENS', plus: ['Nobody dies'], minus: ['All workers weakened', 'Morale -8'], run: (f) => { E.hurtWorkers(f, 0.4); E.morale(f, -8); return 'The pens were sealed for a day. The infection burnt out.'; } },
         { key: 'cull', label: 'CULL THE SICK', plus: ['The outbreak ends now'], minus: ['Two workers killed', 'Morale -15'], run: (f) => { E.killWorkers(f, 2, 'culled'); E.morale(f, -15); return 'The sick were put down. The rest watched.'; } },
       ];
     },
