@@ -1,24 +1,15 @@
-// Shared pieces for the SHIP and LAB screens (v7): every element is a designed object painted with the UI kit at one
+// Shared 2D-around-3D UI pieces (V9 ui/kit3d, used by ODDWORLD's LAB and MERIDIAN's ship screens; was ship/screen/ui): every element is a designed object painted with the UI kit at one
 // art pixel = 2 screen px (materials from the MATERIAL LIBRARY through the kit's plates), Alagard text through the kit
 // classes, recorded CC0 sounds and the kit's juice on every interaction.
 //   keyCap(host, { label, icon, mat, onClick })   a physical push key: a chamfered cap in a sunk well, presses in
 //   chip(icon, text, o)                           an icon and a number on a small enamel tag
-//   reqChips(game, feature)                       what a locked function needs, as chips (knowledge, items, a face)
-//   iconOf(name, pal) / itemImg(id, px)           icon canvases
+//   chipRow(host, chips) / reqList(lines)         rows of chips; requirement lines (MERIDIAN's reqs.ts makes them)
 import { plate, skin, type Mat } from '../kit/mat';
 import { Px, P, INK, bevel, hex, rivet, mixHex } from '../kit/px';
 import { bitText, bitMeasure } from '../kit/bitfont';
 import { uiSfx, type UiSfx } from '../kit/sound';
 import { squash, pop, shake } from '../kit/juice';
 import { installKitStyle } from '../kit/style';
-import { iconCanvas, type PalKey } from '../../research/ui/icons';
-import { stepIcon, DATA_ICON } from '../../story/icons';
-import { portrait } from '../../social/portrait';
-import { PEOPLE } from '../../social/social';
-import { NODE } from '../../research/unlocks';
-import { QUEST } from '../../story/questData';
-import { itemIcon, ITEMS } from '../../factory/items';
-import type { Req } from '../../research/progress';
 
 export const S = 2;
 let css = false;
@@ -89,16 +80,6 @@ export function artCanvas(w: number, h: number, cls = 's7-abs'): HTMLCanvasEleme
 }
 export const clean = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\x20-\x7e]/g, '');
 
-const icons = new Map<string, HTMLCanvasElement>();
-export function iconOf(name: string, pal: PalKey = 'amber'): HTMLCanvasElement { const k = name + pal; let c = icons.get(k); if (!c) { c = iconCanvas(name, pal); icons.set(k, c); } return c; }
-const imgs = new Map<string, HTMLImageElement>();
-export function itemImg(id: string, px = 32): HTMLImageElement {
-  const k = id + px; let im = imgs.get(k);
-  if (!im) { im = new Image(); try { im.src = itemIcon(id as never, px); } catch { /* unknown item */ } imgs.set(k, im); }
-  return im;
-}
-
-// ------------------------------------------------------------------ the physical key
 export interface KeyOpts { label?: string; icon?: HTMLCanvasElement | HTMLImageElement | null; w?: number; h?: number; mat?: 'orange' | 'steel' | 'enamel' | 'olive' | 'red' | 'brass'; sound?: UiSfx; onClick?: () => void; off?: () => boolean | string }
 export interface Key { el: HTMLDivElement; set(o: Partial<KeyOpts>): void; refresh(): void; flash(): void }
 const KEY_RAMP = { orange: P.rust, steel: P.steel, enamel: P.bone, olive: P.olive, red: P.ruby, brass: P.brass };
@@ -165,40 +146,6 @@ export function chip(icon: CanvasImageSource | null, text: string, o: { ok?: boo
   return el;
 }
 
-/** the requirement chips of the node that grants a feature (knowledge, items, a quest, the bond with a face) */
-export function reqChips(game: any, feature: string): HTMLDivElement[] {
-  const U = game?.unlocks; if (!U) return [];
-  const n = U.nodeFor?.(feature); if (!n) return [];
-  const reqs: Req[] = U.reqs(n.id);
-  const out: HTMLDivElement[] = [];
-  for (const r of reqs) {
-    if (r.ok && r.k !== 'close') continue;
-    if (r.k === 'know') out.push(chip(stepIcon(DATA_ICON[r.kind]), `${r.have}/${r.need}`, { ok: r.ok }));
-    else if (r.k === 'item') out.push(chip(itemImg(r.id, 32), `${r.have}/${r.need}`, { ok: r.ok }));
-    else if (r.k === 'close') out.push(bondChip(r.npc, r.have, r.need));
-    else if (r.k === 'quest') { const q = (QUEST as Record<string, { icon?: string; giver?: string } | undefined>)[r.id]; out.push(chip(stepIcon(q?.icon ?? 'lens', q?.giver), `${r.n}/${r.of}`, { ok: r.ok })); }
-    else if (r.k === 'need') out.push(chip(iconOf(NODE[r.id]?.icon ?? 'gear', 'steel'), '', { ok: r.ok }));
-  }
-  return out;
-}
-/** a person's face and their bond pips (filled to what you have, the needed ones marked) */
-export function bondChip(npc: string, have: number, need: number): HTMLDivElement {
-  const el = div('s7-chip');
-  const W = 22 + 5 * 6 + 6, H = 22;
-  const cv = artCanvas(W, H, ''); const c = cv.getContext('2d')!;
-  c.putImageData(plate(W, H, { mat: 'enamel', seed: 3, chamfer: 2, wear: 0.3, lip: 1, grime: 0.2 }).image(), 0, 0);
-  const f = portrait(npc);
-  if (f) c.drawImage(f, 2, 2, 18, 18);
-  else { c.fillStyle = PEOPLE[npc]?.col ?? '#c8a060'; c.fillRect(4, 4, 14, 14); }
-  for (let i = 0; i < 5; i++) {
-    const x = 23 + i * 6, on = i < have, nd = i < need;
-    c.fillStyle = '#08090c'; c.fillRect(x - 1, 7, 6, 8);
-    c.fillStyle = on ? '#ffc040' : nd ? '#7a3a1a' : '#4a4a44'; c.fillRect(x, 8, 4, 6);
-    if (on) { c.fillStyle = '#fff0b0'; c.fillRect(x, 8, 2, 1); }
-  }
-  el.append(cv);
-  return el;
-}
 /** a row of chips laid out on an enamel strip (the hanging requirement tag) */
 export function chipRow(host: HTMLElement, chips: HTMLElement[], gap = 2) {
   host.style.display = 'flex'; host.style.gap = gap * S + 'px'; host.style.alignItems = 'center'; host.style.flexWrap = 'wrap';
@@ -240,28 +187,7 @@ export function ringSprite(R: number, rim: readonly number[], well = 0x14181c): 
   c = p.canvas(); rings.set(k, c); return c;
 }
 
-// ------------------------------------------------------------------ requirements in words
-const KNOW_NAME: Record<string, string> = { bio: 'Bio', geo: 'Geo', energy: 'Energy', xeno: 'Xeno' };
 export interface ReqLine { icon: CanvasImageSource | null; text: string; ok: boolean }
-/** the node that opens a feature and its requirements, each as a line of words ("4 Copper Wire (have 2)") */
-export function reqLines(game: any, feature: string): { node: string | null; lines: ReqLine[] } {
-  const U = game?.unlocks; if (!U) return { node: null, lines: [] };
-  const n = U.nodeFor?.(feature); if (!n) return { node: null, lines: [] };
-  const out: ReqLine[] = [];
-  for (const r of U.reqs(n.id) as Req[]) {
-    if (r.k === 'know') out.push({ icon: stepIcon(DATA_ICON[r.kind]), text: `${r.need} ${KNOW_NAME[r.kind] ?? r.kind} knowledge (have ${r.have})`, ok: r.ok });
-    else if (r.k === 'item') out.push({ icon: itemImg(r.id, 32), text: `${r.need} ${clean(ITEMS[r.id]?.name ?? r.id)} (have ${r.have})`, ok: r.ok });
-    else if (r.k === 'close') out.push({ icon: portrait(r.npc), text: `${clean(PEOPLE[r.npc]?.name ?? r.npc)}: bond ${r.need} (now ${r.have})`, ok: r.ok });
-    else if (r.k === 'quest') { const q = (QUEST as Record<string, { icon?: string; giver?: string; title?: string } | undefined>)[r.id]; out.push({ icon: stepIcon(q?.icon ?? 'lens', q?.giver), text: `Quest: ${clean(q?.title ?? r.id)} (${r.n}/${r.of})`, ok: r.ok }); }
-    else if (r.k === 'need') out.push({ icon: iconOf(NODE[r.id]?.icon ?? 'gear', 'steel'), text: `Learn ${clean(NODE[r.id]?.name ?? r.id)} first`, ok: r.ok });
-  }
-  return { node: clean(n.name), lines: out };
-}
-/** one sentence: "Needs 2 Geo knowledge, 4 Copper Wire, Teo Barrera bond 2" (only what is still missing) */
-export function reqSentence(game: any, feature: string): string {
-  const { lines } = reqLines(game, feature), miss = lines.filter((l) => !l.ok).map((l) => l.text.replace(/ \((have|now) .*\)$/, ''));
-  return miss.length ? 'Needs ' + miss.join(', ') : 'Ready to learn on the research tree';
-}
 /** a block of text in Alagard (wraps), cream with the ink outline on dark plates or ink on light ones */
 export function textEl(text: string, o: { size?: 16 | 32; color?: string; dark?: boolean; w?: number; cls?: string; wrap?: boolean } = {}): HTMLDivElement {
   const e = document.createElement('div'); e.className = `k7-t${o.size ?? 16}` + (o.cls ? ' ' + o.cls : ''); e.textContent = text;

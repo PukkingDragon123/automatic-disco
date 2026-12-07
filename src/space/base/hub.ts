@@ -22,9 +22,8 @@ import { gbuf, F_EMIT } from '../../gfx/gbuf';
 import type { HubPod } from './pod';
 import { csfx, cloop, type Loop } from '../../ui/cineAudio';
 import { makeSpace } from '../../ui/globe';
-import { planetHD, type PlanetHD } from '../../ui/title/planetHD';
+import { planetHD, makePlanet, type PlanetHD } from '../compat';
 import { settings } from '../../settings';
-import { makePlanet } from '../../world/planet';
 
 export interface HubRoom {
   id: RoomId; name: string; root: THREE.Group; bounds: THREE.Box3; cam: CamPreset;

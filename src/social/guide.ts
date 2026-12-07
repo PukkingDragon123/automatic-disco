@@ -1,20 +1,20 @@
 // THE GUIDE: Teo Barrera, survey lead of the UNAA PATHFINDER (RV-03), the program's earlier mission. Stranded six
 // years when the Pathfinder's lander broke up; he has lived beside its cargo pod ever since. He is already at the
 // crash site when UNIT 07 comes down, and he teaches through quests and lines on the subtitle strip.
-// Built on the Limbophobia human rig the crew uses (src/ship/crew/model.ts): weathered, sun-dark, a long grey beard,
+// Built on the shared human builder (src/limbo/human; V9: he is the only human): weathered, sun-dark, a long grey beard,
 // a scarred face, a patched leather jacket over a faded UNAA field shirt, goggles, a tool belt, knee pads, a pack.
 //   new Guide(game) -> { actor, model, camp, x, z, busy, update(dt), hitTest(mx, my), say(text) }
 import * as THREE from 'three';
 import type { Game } from '../game/game';
-import { ROSTER, type CrewDef, type CrewId } from '../space/crew/roster';
-import { buildCrewModel, type CrewModel } from '../limbo/human/model';
+import { buildHuman, type HumanModel } from '../limbo/human/model';
+import { registerHuman, type HumanDef } from '../limbo/human/types';
 import { Actor } from '../ui/cineCast';
 import { buildCamp, type Camp } from './camp';
 import { anyG } from '../research/util';
 
-export const GUIDE_ID = 'barrera' as CrewId;
+export const GUIDE_ID = 'barrera';
 const A = (a: Record<string, unknown>) => a as never;
-/** Teo's crew card (the rig reads app, outfit, ov and gear; the rest is for the sheets) */
+/** Teo's card (the builder reads app, outfit, ov and gear; the rest is for the sheets) */
 export const GUIDE_DEF = {
   id: GUIDE_ID, name: 'Teo Barrera', short: 'Teo', role: 'Survey Lead (UNAA Pathfinder, stranded)', job: 'Survey Lead', dept: 'Pathfinder Survey', rank: 'Survey Lead',
   age: 54, origin: 'Valparaíso, Chile', heightM: 1.78, body: 'Lean and stringy from six hungry years, sun-dark, a slight stoop',
@@ -31,18 +31,17 @@ export const GUIDE_DEF = {
   },
   ov: { hairVolume: 1.15 },
   gear: ['goggles', 'toolBelt', 'kneePads', 'wristComp', 'patchL'],
-  scale: 1, dept_col: [196, 120, 60], home: 'cargo',
-  routine: [], lines: { idle: [], click: [], grief: [], alarm: [] }, clickGesture: 'nod',
-} as unknown as CrewDef;
+  scale: 1, dept_col: [196, 120, 60],
+} as HumanDef & { role: string; job: string; dept: string; rank: string; age: number; origin: string; heightM: number; body: string; look: string; outfitNote: string; personality: string; voice: { pitch: number; rate: number; hint: string[]; female: boolean } };
 let registered = false;
-/** the rig builder reads the roster by id: Teo joins it (he is not crew; the hub never lists him) */
-export function registerGuide() { if (registered) return; registered = true; (ROSTER as Record<string, CrewDef>)[GUIDE_ID] = GUIDE_DEF; }
+/** Teo is known to the shared builder by id (portraits, his name tape) */
+export function registerGuide() { if (registered) return; registered = true; registerHuman(GUIDE_DEF); }
 
 type Mode = 'camp' | 'greet' | 'talk' | 'walk' | 'visit';
 const V = THREE.Vector3;
 export class Guide {
   readonly camp: Camp;
-  readonly model: CrewModel;
+  readonly model: HumanModel;
   readonly actor: Actor;
   mode: Mode = 'camp';
   /** set while a conversation holds him */
@@ -59,7 +58,7 @@ export class Guide {
     // MODELS v8: six years of living here: the camp's ground is cleared (nothing grows through the canvas or the fire)
     const F = G.world.flora as { near?(x: number, z: number, r: number, fn: (i: number) => void): void; remove?(i: number): void } | undefined;
     if (F?.near && F.remove) { const cut: number[] = []; F.near(at.x, at.z, 4.6, (i) => cut.push(i)); for (const i of cut) F.remove(i); }
-    this.model = buildCrewModel(GUIDE_ID, { scale: 1 });
+    this.model = buildHuman(GUIDE_DEF, { scale: 1 });
     this.model.rig.root.userData.guide = true;
     this.actor = new Actor(this.model.rig, ground, G.world.scene);
     const seat = this.camp.seat.clone().applyAxisAngle(new V(0, 1, 0), at.yaw).add(new V(at.x, 0, at.z));

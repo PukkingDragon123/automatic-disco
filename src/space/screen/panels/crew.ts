@@ -12,7 +12,7 @@ import { uiSfx } from '../../../ui/kit/sound';
 import { pop, squash, shake, burst, floatUp } from '../../../ui/kit/juice';
 import { crew, CREW_IDS, TEAMMATES } from '../../crew/index';
 import { shipState, saveShip } from '../../base/shipState';
-import { portrait } from '../../../social/portrait';
+import { portrait } from '../../../limbo/human/portrait';
 
 const ACT: Record<string, string> = {
   work: 'At work', eat: 'Eating', sleep: 'Asleep', chat: 'Talking', repair: 'Repairing kit', exercise: 'Exercising', read: 'Reading',

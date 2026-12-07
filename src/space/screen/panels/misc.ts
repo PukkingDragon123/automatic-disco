@@ -7,15 +7,15 @@
 //   UNIT 07 (AI core, ship:fn:link)    the core (a live 3D element): save the colony, the link's numbers
 import * as THREE from 'three';
 import type { PanelCtx, Panel } from './index';
-import { div, S, itemImg, clean } from '../../../ui/kit3d/ui';
+import { div, S, clean } from '../../../ui/kit3d/ui';
+import { itemImg } from '../reqs';
 import { icon3d, mPod } from '../../../ui/kit3d/icons3d';
 import { panel, pkey, slot, meter, section, para, kv, status, type Panel as KPanel } from '../../../ui/kit/panel';
 import { P } from '../../../ui/kit/px';
 import { uiSfx } from '../../../ui/kit/sound';
 import { burst, floatUp, shake } from '../../../ui/kit/juice';
 import { ModelView, toon } from '../../../ui/kit/model3d';
-import { ITEMS } from '../../../factory/items';
-import { have, pay } from '../../../research/util';
+import { ITEMS, have, pay } from '../../compat';
 import { shipState, setPower, type ShipState } from '../../base/shipState';
 
 const KNOW: Record<string, string> = { bio: 'Bio knowledge', geo: 'Geo knowledge', energy: 'Energy knowledge', xeno: 'Xeno knowledge' };

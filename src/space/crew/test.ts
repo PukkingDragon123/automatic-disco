@@ -8,7 +8,7 @@ import { gbuf } from '../../gfx/gbuf';
 import { Ink, INK, textW, idBadge } from './doodle';
 import { SpeechBubble } from '../../ui/cineBubble';
 import { crewState } from './state';
-import { buildCrewModel, type CrewModel } from '../../limbo/human/model';
+import { buildCrewModel, type CrewModel } from './model';
 import { ROSTER, CREW_IDS, SHIP_NAME, PROGRAM, type CrewId, type Act } from './roster';
 
 const DEFAULT_PROP: Partial<Record<CrewId, string>> = { quintero: 'mug', kowalczyk: 'wrench', araujo: 'ladle', mamani: 'jar' };

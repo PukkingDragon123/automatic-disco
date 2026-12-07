@@ -12,7 +12,7 @@ import { Unlocks } from '../../research/progress';
 import { Mission } from '../../research/mission';
 import { Quests } from '../../story/quests';
 import { Social } from '../../social/social';
-import { portraitRenderer } from '../../social/portrait';
+import { portraitRenderer } from '../../limbo/human/portrait';
 import { pick } from '../../research/util';
 import { bindTestHost } from '../../research/index';
 import { Run } from '../../game/run';

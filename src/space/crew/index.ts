@@ -9,7 +9,7 @@
 //   crew.life(hub)                         -> the CrewLife running on a ship hub (routines, bubbles, clicks)
 import * as THREE from 'three';
 import { ROSTER, CREW_IDS, TEAMMATES, SHIP_NAME, type CrewId, type CrewDef } from './roster';
-import { buildCrewModel, type CrewModel } from '../../limbo/human/model';
+import { buildCrewModel, type CrewModel } from './model';
 import { crewState, onCrew, emitCrew, resetCrew, moodShift, crewDay, setAway, isAway, type Death } from './state';
 import type { CrewLife, HubLike } from './life';
 

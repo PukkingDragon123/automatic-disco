@@ -9,7 +9,7 @@
 // Esc skips (everything lands in its end state); a save flag makes it play once. Dialogue is spoken (Web Speech, or
 // the murmur) in paper balloons over the speakers; UNIT 07's own readouts type into the corner of its vision.
 import * as THREE from 'three';
-import { Cinema } from '../../game/cinema';
+import { Cinema } from '../compat';
 import { csfx, cloop, hush, type Loop } from '../../ui/cineAudio';
 import { Kit } from '../../robots/kit';
 import { crewMats } from '../../limbo/human/paint';

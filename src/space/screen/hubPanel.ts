@@ -10,7 +10,7 @@ import { PANELS, type Panel } from './panels';
 import { panel, pkey, section, para, status, hideTip, type Panel as KPanel } from '../../ui/kit/panel';
 import { uiSfx } from '../../ui/kit/sound';
 import { onFrame, tween, ease, shake } from '../../ui/kit/juice';
-import { portraitRenderer } from '../../social/portrait';
+import { portraitRenderer } from '../../limbo/human/portrait';
 
 export class HubPanel {
   static current: HubPanel | null = null;

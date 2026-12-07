@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { REG } from '../../robots/atlas';
 import { atlasFor, kitMaterial, kitUniforms, livery, type Atlas } from '../../robots/atlas';
 import { gbuf } from '../../gfx/gbuf';
-import { ROSTER, CREW_IDS, type CrewId } from '../../space/crew/roster';
+import { onHuman, type HumanDef } from './types';
 
 export const CW = 1024;
 const R: Record<string, [number, number, number, number]> = {};
@@ -17,8 +17,10 @@ function reg(k: string, x: number, y: number, w: number, h: number) { R[k] = [x,
 reg('unaa', 0, 0, 256, 256); reg('austral', 256, 0, 256, 256);
 reg('med', 512, 0, 128, 128); reg('eng', 640, 0, 128, 128); reg('sci', 768, 0, 128, 128); reg('sec', 896, 0, 128, 128);
 reg('wings', 512, 128, 128, 128); reg('sparrow', 640, 128, 128, 128); reg('sup', 768, 128, 128, 128); reg('fl3', 896, 128, 128, 128);
-// name tapes (8 x 256 x 48) and small plates
-CREW_IDS.forEach((id, i) => reg('name:' + id, (i % 4) * 256, 256 + Math.floor(i / 4) * 48, 256, 48));
+// name tapes (8 slots of 256 x 48, handed out to people as they are registered: registerTape) and small plates
+const TAPE_SLOTS = 8;
+const tapes = new Map<string, HumanDef>();
+const tapeRect = (i: number): [number, number, number, number] => [(i % 4) * 256, 256 + Math.floor(i / 4) * 48, 256, 48];
 reg('rank', 0, 352, 128, 32); reg('rank2', 128, 352, 128, 32); reg('cmd', 256, 352, 128, 32); reg('capb', 384, 352, 64, 64);
 for (let i = 0; i < 4; i++) reg('part' + i, i * 160, 416, 160, 48);
 reg('flag', 448, 352, 96, 64); reg('id', 544, 352, 96, 64); reg('jar', 640, 352, 128, 128); reg('label', 768, 352, 128, 32);
@@ -143,8 +145,17 @@ function deptPatch(g: G, X: number, Y: number, band: number[], draw: (cx: number
   text(g, label, cx, cy + 36, 11, '#e8e4d8');
   merrowCircle(g, cx, cy, r, rgb(band.map((v) => v * 0.8)), 5);
 }
-function nameTape(g: G, id: CrewId) {
-  const [x, y, w, h] = R['name:' + id], d = ROSTER[id];
+/** give a person a name-tape slot on the page (the 'cw:name:<id>' region); people past the 8th share the last */
+export function registerTape(d: HumanDef) {
+  const had = tapes.has(d.id);
+  tapes.set(d.id, d);
+  if (!had) { const i = Math.min(TAPE_SLOTS - 1, tapes.size - 1); reg('name:' + d.id, ...tapeRect(i)); }
+  // a late arrival: the page is painted again (it is pixelated as a whole), the plaque's names with it
+  if (!had && ctx && tex) { paintAll(ctx); if (plaqueNames.length) paintPlaque(plaqueNames); tex.needsUpdate = true; }
+}
+function nameTape(g: G, id: string) {
+  const d = tapes.get(id), r = R['name:' + id]; if (!d || !r) return;
+  const [x, y, w, h] = r;
   twill(g, x, y, w, h, '#2a3646', 1.2);
   g.fillStyle = rgb(d.dept_col); g.fillRect(x + 6, y + 6, 10, h - 12);
   const label = (d.callsign ?? d.short).toUpperCase();
@@ -221,7 +232,7 @@ function paintAll(g: G) {
     g.strokeStyle = '#d9a43a'; g.lineWidth = 3; g.beginPath(); g.ellipse(cx, cy + 6, 36, 10, -0.3, 0, Math.PI * 2); g.stroke();
     text(g, 'FIRST', cx, cy - 32, 10, '#e8e4d8'); text(g, 'LANDING', cx, cy + 40, 9, '#e8e4d8');
     g.save(); g.lineWidth = 5; g.strokeStyle = '#d9a43a'; poly(g, [[64, 6], [122, 64], [64, 122], [6, 64]], x, y, 1); g.stroke(); g.restore(); }
-  for (const id of CREW_IDS) nameTape(g, id);
+  for (const id of tapes.keys()) nameTape(g, id);
   // rank boards: navy with gold bars (captain four, lieutenant two)
   const board = (k: string, bars: number) => { const [x, y, w, h] = R[k]; twill(g, x, y, w, h, '#1c2534', 1); for (let i = 0; i < bars; i++) { g.fillStyle = '#c9a464'; g.fillRect(x + 20 + i * 22, y + 6, 12, h - 12); g.fillStyle = 'rgba(255,255,255,0.3)'; g.fillRect(x + 20 + i * 22, y + 6, 12, 2); } g.fillStyle = '#c9a464'; g.beginPath(); g.arc(x + w - 14, y + h / 2, 6, 0, Math.PI * 2); g.fill(); };
   board('rank', 4); board('rank2', 2);
@@ -362,3 +373,5 @@ diffuseColor.rgb *= sampledDiffuseColor.rgb; diffuseColor.a = 1.0;`)
 }
 export function unaaAtlas() { return atlasFor(UNAA_LIVERY); }
 export { hex };
+// everyone registered with the builder gets a tape (registered before or after the page is painted)
+onHuman((d) => registerTape(d));

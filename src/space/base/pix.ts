@@ -12,7 +12,7 @@ import { nz, q } from '../../limbo/content/textures/kit';
 import { atlas } from '../../limbo/gfx/atlas';
 import { registerAllTextures } from '../../limbo/gfx/textures/index';
 import '../../limbo/content/textures/materials';
-import { Pix, text as text3 } from '../../ui/machine';
+import { Pix, machineText as text3 } from '../compat';
 import { Rng, hashStr } from '../../limbo/core/rng';
 
 export const PPM = 64;

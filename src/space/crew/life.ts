@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { Actor } from '../../ui/cineCast';
 import { SpeechBubble } from '../../ui/cineBubble';
 import { cspeak } from '../../ui/cineAudio';
-import { buildCrewModel, type CrewModel } from '../../limbo/human/model';
+import { buildCrewModel, type CrewModel } from './model';
 import { Unit07 } from './unit07';
 import { ROSTER, CREW_IDS, type CrewId, type Act, type RoomKey, type Block } from './roster';
 import { crewState, onCrew, isAway } from './state';

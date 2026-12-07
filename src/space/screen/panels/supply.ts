@@ -5,10 +5,11 @@
 // stores). One capsule at a time.
 import * as THREE from 'three';
 import type { PanelCtx, Panel } from './index';
-import { div, S, itemImg, clean } from '../../../ui/kit3d/ui';
+import { div, S, clean } from '../../../ui/kit3d/ui';
+import { itemImg } from '../reqs';
 import { icon3d } from '../../../ui/kit3d/icons3d';
 import { panel, pkey, slot, meter, section, para, kv, status, bindTip, type Panel as KPanel, type PKey } from '../../../ui/kit/panel';
-import { have } from '../../../research/util';
+import { have } from '../../compat';
 import { plate } from '../../../ui/kit/mat';
 import { Px, P, INK, hex, mixHex } from '../../../ui/kit/px';
 import { bitText } from '../../../ui/kit/bitfont';
@@ -16,8 +17,7 @@ import { uiSfx } from '../../../ui/kit/sound';
 import { tween, ease, placeDust, pop, Counter, floatUp, shake } from '../../../ui/kit/juice';
 import { ModelView, toon } from '../../../ui/kit/model3d';
 import { mCrate } from '../../../ui/kit/models';
-import { pick } from '../../../research/util';
-import { ITEMS } from '../../../factory/items';
+import { pick, ITEMS } from '../../compat';
 
 interface Req { name: string; icon: string; items: Record<string, number>; cost: number; tint: number }
 const REQS = (): Req[] => [

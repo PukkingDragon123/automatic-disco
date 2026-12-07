@@ -8,7 +8,7 @@ import type { PanelCtx, Panel } from './index';
 import { KitView, type KView } from '../../../ui/kit3d/kitview';
 import { div, artCanvas, S, clean, pxLine } from '../../../ui/kit3d/ui';
 import { panel, pkey, slot, kv, section, para, status } from '../../../ui/kit/panel';
-import { renderIcon } from '../../../tools/models/icon';
+import { renderIcon } from '../../compat';
 import { Px, P, INK, hex, hash, mixHex } from '../../../ui/kit/px';
 import { libColor } from '../../../ui/kit/libmat';
 import { toon, renderModel, fitRoot } from '../../../ui/kit/model3d';
@@ -16,7 +16,7 @@ import { bitText } from '../../../ui/kit/bitfont';
 import { uiSfx } from '../../../ui/kit/sound';
 import { Spring, pop, squash } from '../../../ui/kit/juice';
 import { systemWorlds, type World } from '../../base/monitor';
-import { BIOME_COL, type Planet, type PRegion } from '../../../world/planet';
+import { BIOME_COL, type Planet, type PRegion } from '../../compat';
 import { shipLander } from '../../base/index';
 
 const SEA = new Set(['ocean', 'reef', 'archipelago']);

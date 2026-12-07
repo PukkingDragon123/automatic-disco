@@ -24,7 +24,7 @@ import { crew } from '../crew/index';
 import { crewState } from '../crew/state';
 import { CREW_SKILLS, TRAIT, SKILL_NAME, SKILL_SHORT, TRAPPED_IN, type Skill } from '../crew/skills';
 import { frame8, deltaArrow, setArrow, installFrame8CSS, type Frame8 } from '../../ui/hud7/frame8';
-import { hudIcon } from '../../ui/hud7/icons3d';
+import { hudIcon } from '../compat';
 /** the UI's zoom: icons are rendered at their size x zoom so they stay sharp at 1920 and 2560 */
 let UZ = 1;
 const ic = (name: string, css: number, state = '', cls = '') => { const c = hudIcon(name, Math.round(css * UZ), state, cls); c.style.width = c.style.height = css + 'px'; return c; };

@@ -10,13 +10,14 @@ import * as THREE from 'three';
 import { shipMini, SHIP_CENTRE, type ShipMini, type MiniView } from './mini';
 import { ROOM_IDS, ROOMS, SHIP_NAME, type RoomId } from '../base/layout';
 import { ROOM_FNS, FN, FN_DESC, ROOM_NAME, ROOM_PURPOSE, roomOpen, fnOpen, ROOM_FEAT, type FnId } from './gates';
-import { shipCSS, div, S, clean, pxPoly, pxLine, reqLines, reqSentence } from '../../ui/kit3d/ui';
+import { shipCSS, div, S, clean, pxPoly, pxLine } from '../../ui/kit3d/ui';
+import { reqLines, reqSentence } from './reqs';
 import { icon3d } from '../../ui/kit3d/icons3d';
 import { PANELS, type Panel, type PanelCtx } from './panels';
 import { panel, pkey, meter, status, section, para, kv, showTip, hideTip, type Panel as KPanel, type PKey, type Meter, type Status } from '../../ui/kit/panel';
 import { hash, mixHex } from '../../ui/kit/px';
 import { uiRes } from '../../ui/kit/model3d';
-import { dockHotkey } from '../../ui/hud7/dock';
+import { dockHotkey } from '../compat';
 import { uiSfx } from '../../ui/kit/sound';
 import { onFrame, tween, ease, pop, Spring, shake } from '../../ui/kit/juice';
 

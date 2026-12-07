@@ -1,6 +1,6 @@
-// CODEX & CREDITS (MENU v8). CODEX: the programme, the ship, Unit 07, the people and the rival blocs, each with its
-// picture rendered from its own model (the crew from their rigs, the MERIDIAN from her hull, the blocs' landers as
-// they stand on the planet) and what the game knows of it. CREDITS: CREDITS.md itself, read at build time, set as
+// CODEX & CREDITS (MENU v8; V9: the planet's story only). CODEX: the programme, Unit 07, Teo Barrera, the beasts,
+// the wreck, the rival blocs and the worlds, each with its picture rendered from its own model (Teo from his rig,
+// a beast from its genome, Unit 07 and the blocs' landers as they stand on the planet) and what the game knows of it. CREDITS: CREDITS.md itself, read at build time, set as
 // sections and rows (every asset, its author and licence).
 import * as THREE from 'three';
 import type { PanelCtx, TitlePanel, PadBtn } from './title';
@@ -10,11 +10,11 @@ import { mkey } from './mkit';
 import { tpanel } from './housing';
 import { uiSfx } from '../kit/sound';
 import { portraitHD, stillHD, PlanetView } from './pview';
-import { ROSTER, CREW_IDS, type CrewId } from '../../space/crew/roster';
 import { GUIDE_ID, GUIDE_DEF, registerGuide } from '../../social/guide';
-import { Unit07 } from '../../space/crew/unit07';
-import { Bin, Mats } from '../../space/base/kit';
-import { buildExterior } from '../../space/base/exterior';
+import { buildModel } from '../../robots/models';
+import { wildDesign, type Role } from '../../life/design';
+import { buildSpeciesModel, makeInstance } from '../../life/creatureMesh';
+import { planetPalette } from '../../world/palette';
 import { desktop } from '../../desktop';
 import CREDITS from '../../../CREDITS.md?raw';
 
@@ -97,28 +97,26 @@ export function codexPanel(ctx: PanelCtx): TitlePanel {
   tabs.append(tCodex, tCred); const th = div('tt-tabhint', tabs); th.append(keyHint('LB / RB', 'tab'));
   const body = div('tt-col', P.body); body.style.flex = '1'; body.style.minHeight = '0';
   const views: { dispose(): void }[] = [];
-  const crewFace = (id: CrewId, css: number) => { if (id === GUIDE_ID) registerGuide(); return portraitHD(R, id, css); };
+  const teoFace = (css: number) => { registerGuide(); return portraitHD(R, GUIDE_ID, css); };
   const figStill = (key: string, build: () => THREE.Object3D, o: Parameters<typeof stillHD>[4] = {}) => (h: HTMLElement) => { const c = stillHD(R, key, build, 200, o); if (c) h.append(c); };
-  const C = (id: CrewId) => ROSTER[id];
+  /** a wild beast of the given body plan, from its genome (life/design + creatureMesh), standing */
+  const beast = (role: Role, seed: number) => () => { const d = wildDesign(role, planetPalette(seed, 'amber'), seed); const { mesh } = makeInstance(buildSpeciesModel(d)); return mesh; };
   const ENTRIES: Entry[] = [
     { id: 'unaa', name: 'THE UNAA', sub: 'United Nations of Antarctica and the Americas', fig: figStill('unaa-medal', unaaMedal, { yaw: 0, pitch: 0.05, zoom: 1.05 }),
-      text: ['The treaty bloc of the southern continent and the two Americas. Where the other blocs send machines to new worlds, the UNAA sends people, and the machines to keep them alive.', 'Its Colonisation Research Programme charts a world, lands a team, and proves that people can live there. Earth keeps score through its directives: the quotas of data and goods you transmit from the settlement.'],
-      facts: [['Programme', 'Colonisation Research'], ['Vessels', 'Pathfinder RV-03, Meridian RV-07'], ['Rivals', 'Eurasian Concord, Pacific Consortium']] },
-    { id: 'meridian', name: 'MERIDIAN RV-07', sub: 'The research vessel in orbit', fig: figStill('meridian', () => { const bin = new Bin(), M = new Mats(bin); return buildExterior(bin, M, R).root; }, { yaw: 0.95, pitch: 0.18, zoom: 1.9 }),
-      text: ['A UNAA research vessel about 55 metres long: the glazed bridge forward, nine rooms along her spine, a rotating hab ring and the engine block aft. Her white hull carries the programme\'s orange band and the UNAA roundel.', 'She holds orbit while the surface team works. Every function you unlock aboard is a room on her deck plan: the bridge monitor that picks the landing, the gene lab, the medbay, the hangar and its workshop, the stores, the galley, engineering and Unit 07\'s own core.'],
-      facts: [['Registry', 'UNAA RV-07'], ['Length', 'about 55 m, a rotating hab ring'], ['Crew', '8'], ['Rooms', '9 decks of rooms, cut away from above']] },
-    { id: 'unit07', name: 'UNIT 07', sub: 'The programme\'s AI. You.', fig: figStill('unit07', () => { const u = new Unit07(); u.root.scale.setScalar(5); return u.root; }, { yaw: 0.35, pitch: 0.12, zoom: 1.2 }),
-      text: ['The programme\'s artificial intelligence, in a floating ball 40 centimetres across: a glossy ceramic shell, one big sensor eye with an iris of aperture blades, two sensor pods with whip antennas, four vectoring thrusters and a gravity ring that lifts and carries what it points at.', 'Dr. Mira Solano built it. On the surface it is the settlement\'s mind: it builds, researches, commands the crew and the machines, trades and argues with the blocs, and answers to Earth.'],
-      facts: [['Builder', 'Dr. Mira Solano'], ['Diameter', '40 cm'], ['Reach', 'the gravity ring, the tool turret']] },
-    { id: 'solano', name: 'DR. MIRA SOLANO', sub: `${C('solano').role} · ${C('solano').dept}`, fig: (h) => { const f = crewFace('solano', 200); if (f) h.append(f); },
-      text: [C('solano').look, C('solano').personality, 'She made Unit 07 and talks to it like a proud parent and a strict teacher at once.'],
-      facts: [['Rank', C('solano').rank], ['Age', String(C('solano').age)], ['From', C('solano').origin]] },
-    { id: 'crew', name: 'THE CREW', sub: 'Eight aboard, two go down', fig: (h) => { const f = crewFace('quintero', 200); if (f) h.append(f); },
-      text: ['Eight people of the programme live aboard the MERIDIAN; two of them (the xenobiologist and the security chief) go down with the pod and work beside Unit 07 on the surface. Their morale, health and stores are yours to keep up from the ship.'],
-      extra: (host) => { const g = div('cx-crew', host); for (const id of CREW_IDS) { const c = C(id), r = div('cx-cm', g), ph = div('ph', r), t = div('', r); div('k7-t16', t, c.name); div('k7-t16 r', t, `${c.job}, ${c.age} · ${c.origin}`); setTimeout(() => { const f = crewFace(id, 48); if (f) ph.append(f); }, 60); } } },
-    { id: 'teo', name: 'TEO BARRERA', sub: 'Survey lead of the PATHFINDER, stranded', fig: (h) => { const f = crewFace(GUIDE_ID as CrewId, 200); if (f) h.append(f); },
-      text: ['Survey lead of the UNAA PATHFINDER (RV-03), the programme\'s earlier mission. Stranded six years when the Pathfinder\'s lander broke up, he has lived beside its cargo pod ever since, and he is already at the crash site when Unit 07 comes down.', GUIDE_DEF.personality, 'He teaches through quests. The closer you are to him, the more he shows you: closeness unlocks functions on the skill tree.'],
+      text: ['The treaty bloc of the southern continent and the two Americas. Where the other blocs send armies of machines to new worlds, the UNAA sends a single robot with a pod of parts, and expects a colony to grow out of it.', 'Its Colonisation Research Programme charts a world, drops a unit, and proves that the world can be worked: with what it can mine, and with the bodies of the beasts it can catch.'],
+      facts: [['Programme', 'Colonisation Research'], ['Earlier mission', 'Pathfinder RV-03, lost'], ['Rivals', 'Eurasian Concord, Pacific Consortium']] },
+    { id: 'unit07', name: 'UNIT 07', sub: 'A walking utility robot. You.', fig: figStill('unit07-worker', () => { const m = buildModel('worker', 'exp'); m.root.scale.setScalar(2); return m.root; }, { yaw: 0.6, pitch: 0.2, zoom: 1.15 }),
+      text: ['A 1.4 metre utility robot on a tracked base: a torso of bolted plate, two arms that mine, carry and build, and a battery that lasts four minutes away from the charger.', 'It came down with nothing but the wreck of its own drop pod: twelve iron plates, eight coils of copper wire and a burner engine. Everything else on this world it has to mine, smelt, build, or catch.'],
+      facts: [['Height', '1.4 m'], ['Battery', '240 s, 20 s to recharge'], ['Carries', 'one stack, one item in the arm']] },
+    { id: 'teo', name: 'TEO BARRERA', sub: 'Survey lead of the PATHFINDER, stranded', fig: (h) => { const f = teoFace(200); if (f) h.append(f); },
+      text: ['Survey lead of the UNAA PATHFINDER (RV-03), the programme\'s earlier mission. Stranded six years when the Pathfinder\'s lander broke up, he has lived beside its cargo pod ever since, and he is already at the crash site when Unit 07 comes down.', GUIDE_DEF.personality, 'He is the only other person on the planet. He knows the beasts, and he teaches you to catch them, pen them and put them to work.'],
       facts: [['Age', String(GUIDE_DEF.age)], ['From', GUIDE_DEF.origin], ['Years down', '6']] },
+    { id: 'beasts', name: 'THE BEASTS', sub: 'The workforce: caught, bred, spliced', fig: figStill('codex-grazer', beast('grazer', 4211), { yaw: 0.9, pitch: 0.22, zoom: 1.1 }),
+      text: ['Every worker in the colony is a beast you caught, bred and spliced. Its body decides its job: broad backs haul, quick hands sort, heavy shoulders mine. Robots are a late luxury.', 'Met needs make them shine. Neglect them and they go rogue, each species its own way.'],
+      facts: [['Herds near the camp', 'Stiltwool, Mossback'], ['Splice slots', '2, up to 4'], ['Rule', 'care or chaos']] },
+    { id: 'stalker', name: 'THE PREDATORS', sub: 'On the ridge after the first raids', fig: figStill('codex-stalker', beast('stalker', 5307), { yaw: 0.7, pitch: 0.18, zoom: 1.1 }),
+      text: ['Not everything on this world wants to be penned. The hunters keep to the ridges until the colony smells of food, then they come down in the dark.', 'A beast with the right body and a guard\'s training will stand between them and the pens.'],
+      facts: [['First seen', 'after the first year'], ['Answer', 'the Guard job, armour plating']] },
     { id: 'concord', name: 'EURASIAN CONCORD', sub: 'Rival bloc: works to a directive', fig: figStill('concord', concordLander, { yaw: 0.7, pitch: 0.22, zoom: 1.1 }),
       text: ['A disciplined bloc that works to a directive and says so on the radio. Its landers are riveted octagonal service drums on four splayed legs under a spherical descent module; its columns move slowly and hold the ground they take.', 'Relations run from a war footing to an alliance. From the EMPIRE overview: gifts, trade deals and pacts while it lasts; raids on your settlements if it comes to war.'],
       facts: [['Callsigns', 'Granite, Bastion, Anvil'], ['Style', 'armour, artillery, bunkers']] },
@@ -126,7 +124,7 @@ export function codexPanel(ctx: PanelCtx): TitlePanel {
       text: ['A corporate bloc that counts everything: it will trade stock for your survey data, and its compliance officers are on every channel. Its rockets stand slim on three legs with red bands; its scouts and raid groups strike fast at mining rigs.', 'Like the Concord it can be bought, bargained with or fought: its relations, deals and treaties live in the EMPIRE overview.'],
       facts: [['Callsigns', 'Tidewater, Reef, Lantern'], ['Style', 'scouts, raids, bucket-wheel miners']] },
     { id: 'worlds', name: 'THE WORLDS', sub: 'Five worlds to a system', fig: (h) => { const v = new PlanetView(200, 200); v.setWorld(ctx.title.bd.world); h.append(v.cv); views.push(v); },
-      text: ['Each expedition charts a star system of five worlds, fixed by its seed. A world is twelve regions, each with its own biome, danger and landing field; the rival blocs hold some of them.', 'You land in one region and grow from the pod into a settlement, then outposts and cities joined by road and rail. Hold enough regions and the world becomes yours.'],
+      text: ['Each colony charts a star system of five worlds, fixed by its seed. A world is twelve regions, each with its own biome, danger and landing field; the rival blocs hold some of them.', 'You pick the world and the site, the pod comes down, and the colony grows from its wreck: rooms drawn and raised from delivered material, machines inside, beasts at work.'],
       facts: [['Regions per world', '12'], ['Biomes', 'meadow to ash barrens, reefs and open ocean']] },
   ];
   let cur = 0;

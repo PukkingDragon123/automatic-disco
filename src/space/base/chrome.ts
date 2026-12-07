@@ -12,7 +12,7 @@ import { csfx } from '../../ui/cineAudio';
 import { ui } from '../../ui/kit';
 import { plate, railURL, buttonURL, toggleURL, lampURL, dialURL, ROOM_PLATE, K, type PlateKind } from './plates';
 import { desktop, quitGame } from '../../desktop';
-import { hudIconBitmap, ICON3D_STATE } from '../../ui/hud7/icons3d';
+import { hudIconBitmap, ICON3D_STATE } from '../compat';
 
 export interface RoomAction { id: string; label: string; key?: string; run: () => void; disabled?: () => string | false; primary?: boolean; hint?: string }
 

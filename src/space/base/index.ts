@@ -18,9 +18,9 @@ export interface ShipLander {
   /** the run's seed (the system's worlds come from it); starts a run when there is none */
   runSeed(): number;
   /** the world the run is on (null before the first landing) */
-  planet(): import('../../world/planet').Planet | null;
+  planet(): import('../compat').Planet | null;
   /** choose the world and land the pod in a region of it */
-  land(planetSeed: number, r: import('../../world/planet').PRegion): void;
+  land(planetSeed: number, r: import('../compat').PRegion): void;
   /** the region seeds on this world that already hold a settlement you have been to (a CONTINUE goes back down there) */
   homes?(): number[];
   /** MENU v8: the landing site picked on the title's NEW EXPEDITION (the monitor selects it on that world) */

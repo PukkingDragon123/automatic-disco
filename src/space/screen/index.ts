@@ -6,7 +6,7 @@
 //   openHubPanel(hub, id)      a room's functions over the ship hub itself (the hub's rooms use this)
 import type { Game } from '../../game/game';
 import { ShipScreen, type ShipScreenOpts } from './screen';
-import { portraitRenderer } from '../../social/portrait';
+import { portraitRenderer } from '../../limbo/human/portrait';
 import { onFrame } from '../../ui/kit/juice';
 import { uiSfx } from '../../ui/kit/sound';
 export { ShipScreen } from './screen';

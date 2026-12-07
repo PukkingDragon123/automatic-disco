@@ -5,9 +5,8 @@
 // enamel door plate in its colour (pinstripe, rolled rim, two screws, a glint). Also the hardware the UI is made of:
 // machined push-buttons for the room selector, a screwed steel rail, toggle switches for actions, dial faces for
 // gauges (their needles are separate elements, so they swing).
-import { Pix } from '../../ui/machine';
+import { Pix, screw, platePix, fontsReady } from '../compat';
 import { RAMPS as R } from '../../art/palette';
-import { screw, platePix, fontsReady } from '../../ui/desk/pxPanel';
 import type { RoomId } from './layout';
 
 export const K = 2;

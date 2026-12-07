@@ -15,7 +15,7 @@ import { tween, ease, placeDust, pop, burst, floatUp, Counter, shake } from '../
 import { ModelView, toon } from '../../../ui/kit/model3d';
 import { crew, TEAMMATES } from '../../crew/index';
 import { shipState, saveShip } from '../../base/shipState';
-import { portrait } from '../../../social/portrait';
+import { portrait } from '../../../limbo/human/portrait';
 
 function medkit(): THREE.Group {
   const g = new THREE.Group();

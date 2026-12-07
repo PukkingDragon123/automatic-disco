@@ -4,6 +4,7 @@
 // lines; the intro (src/ship/intro) casts Dr. Solano and Patch Kowalczyk; the planet takes the two `TEAMMATES`.
 import type { Appearance, Outfit } from '../../limbo/entities/humanRig';
 import type { SpecOverrides } from '../../limbo/entities/gg/spec';
+import { registerHuman, type Gear, type HumanDef } from '../../limbo/human/types';
 
 export const SHIP_NAME = 'UNAA MERIDIAN';
 export const PROGRAM = 'UNAA COLONISATION RESEARCH PROGRAM';
@@ -19,15 +20,11 @@ export type Act = 'work' | 'eat' | 'sleep' | 'chat' | 'repair' | 'exercise' | 'r
 export type RoomKey = 'bridge' | 'lab' | 'mess' | 'quarters' | 'medbay' | 'hydro' | 'engineering' | 'hangar' | 'cargo' | 'gym';
 export interface Block { from: number; to: number; room: RoomKey; act: Act; with?: CrewId }
 
-/** gear pieces built in 3D on the bones (model.ts) */
-export type Gear =
-  | 'patchL' | 'patchR' | 'nameTape' | 'lanyard' | 'tablet' | 'stylus' | 'earpiece' | 'rankBoards' | 'capBadge' | 'chrono' | 'mug'
-  | 'toolBelt' | 'goggles' | 'kneePads' | 'earDefenders' | 'wrench' | 'flightPatches' | 'aviators' | 'headsetNeck'
-  | 'stethoscope' | 'medScanner' | 'penlights' | 'wristComp' | 'fieldVest' | 'seedPouch' | 'specimenJar' | 'sprig'
-  | 'apron' | 'towel' | 'readers' | 'ladle' | 'tacVest' | 'holster' | 'shoulderRadio' | 'braidTie' | 'pencilEar' | 'clipboard';
+/** gear pieces built in 3D on the bones (the shared human builder, src/limbo/human) */
+export type { Gear };
 
 export interface Voice { pitch: number; rate: number; /** Web Speech voice name hints, tried in order */ hint: string[]; female: boolean }
-export interface CrewDef {
+export interface CrewDef extends HumanDef {
   id: CrewId; name: string; short: string; callsign?: string;
   role: string; /** a one- or two-word job title for tags */ job: string; dept: string; rank: string; age: number; origin: string;
   /** height in metres and the body in a few words (the sheet prints both) */
@@ -314,3 +311,5 @@ export const ROSTER: Record<CrewId, CrewDef> = {
   },
 };
 export const member = (id: CrewId) => ROSTER[id];
+// the crew are the shared builder's people (name tapes, portraits, buildHuman(id))
+for (const id of CREW_IDS) registerHuman(ROSTER[id]);

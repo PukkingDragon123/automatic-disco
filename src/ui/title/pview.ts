@@ -1,12 +1,11 @@
 // Small live 3D views for the title's panels, at full device resolution (no pixel grid):
 //   new PlanetView(w, h)   a world in its own little renderer (planetHD: relief, clouds, the air's halo), turning
 //                          slowly; setWorld(planet), setSel(region id) turns the picked region to face you and lights it
-//   portraitHD(renderer, id, css)   a crew member's head and shoulders rendered from their own rig (src/ship/crew)
+//   portraitHD(renderer, id, css)   a person's head and shoulders rendered from their own rig (src/limbo/human)
 import * as THREE from 'three';
 import type { Planet } from '../../world/planet';
 import { planetHD, bakePlanet, type PlanetHD } from './planetHD';
-import { buildCrewModel } from '../../limbo/human/model';
-import type { CrewId } from '../../space/crew/roster';
+import { buildHuman } from '../../limbo/human/model';
 import { onFrame } from '../kit/juice';
 
 let uiZoom = 1, lastDpr = 0;
@@ -109,11 +108,11 @@ export class PlanetView {
 
 const faces = new Map<string, HTMLCanvasElement>();
 /** a crew member's portrait at full resolution (css px square, drawn at the device ratio), cached */
-export function portraitHD(renderer: THREE.WebGLRenderer, id: CrewId, css = 64): HTMLCanvasElement | null {
+export function portraitHD(renderer: THREE.WebGLRenderer, id: string, css = 64): HTMLCanvasElement | null {
   const d = DPR(), S = Math.round(css * d), key = id + '|' + S;
   const hit = faces.get(key); if (hit) return copy(hit, css);
   let model;
-  try { model = buildCrewModel(id, { scale: 1 }); } catch (e) { console.warn('portrait', id, e); return null; }
+  try { model = buildHuman(id, { scale: 1 }); } catch (e) { console.warn('portrait', id, e); return null; }
   const scene = new THREE.Scene();
   scene.add(new THREE.HemisphereLight(0xe8f0ff, 0x3a3028, 1.9));
   const key1 = new THREE.DirectionalLight(0xfff0d8, 3.0); key1.position.set(-1.4, 2.0, 2.4); scene.add(key1);

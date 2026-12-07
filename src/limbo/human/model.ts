@@ -1,12 +1,13 @@
-// A crew member as a model: LIMBOPHOBIA's researcher rig (the low-poly people with painted faces, secondary
-// motion, gestures, a talking mouth and a ragdoll) built from the roster's appearance and outfit, with the job's
+// THE SHARED HUMAN BUILDER (V9: extracted from the old ship crew so both games use it). A person as a model:
+// LIMBOPHOBIA's researcher rig (the low-poly people with painted faces, secondary motion, gestures, a talking mouth
+// and a ragdoll) built from a HumanDef's appearance and outfit (types.ts), with the job's
 // gear made by hand in 3D on the bones: the UNAA crest on the left sleeve, a name tape over the right breast, tool
 // belts with real tools, goggles, knee pads, ear defenders, a stethoscope, a tablet, a field vest with sample
 // pockets, an apron and towel, a tactical vest with plates and pouches, a holster, a shoulder radio. The gear is
 // placed on the body's real surfaces (the people builder's own proportions, so a heavy body's belt sits on its
 // belly and a wiry one's on his hips) and drawn from two pages: the kit's UNAA livery hardware and the crew page.
 //
-//   const m = buildCrewModel('kowalczyk');  scene.add(m.root);  m.update(dt, { speed: 0 });
+//   registerHuman(def); const m = buildHuman(def.id);  scene.add(m.root);  m.update(dt, { speed: 0 });
 //   m.rig.gesture('wave'); m.rig.say(2, 'smile'); m.die('decompression', fromPoint)
 import * as THREE from 'three';
 import { Researcher } from '../entities/researcher';
@@ -17,16 +18,16 @@ import { specOf } from '../entities/gg/spec';
 import { ggProps } from '../entities/gg/body';
 import type { Props } from '../entities/gg/types';
 import { Kit, type V3 } from '../../robots/kit';
-import { crewMats } from './paint';
-import { ROSTER, type CrewId, type CrewDef, type Gear } from '../../space/crew/roster';
+import { crewMats, registerTape } from './paint';
+import { humanDef, type HumanDef, type Gear } from './types';
 
 let texReady = false;
 function ready() { if (!texReady) { registerAllTextures(); texReady = true; } }
 const wm = () => worldMaterial({ noVis: true, noFog: true, noGrid: true });
 const PI = Math.PI;
 
-export interface CrewModel {
-  id: CrewId; def: CrewDef; rig: Researcher; root: THREE.Object3D; P: Props;
+export interface HumanModel {
+  id: string; def: HumanDef; rig: Researcher; root: THREE.Object3D; P: Props;
   /** hand props by name (tablet, mug, wrench, ladle, jar): shown with showProp */
   props: Record<string, THREE.Object3D>;
   dead: boolean;
@@ -40,7 +41,7 @@ export interface CrewModel {
 
 // ------------------------------------------------------------------ body surfaces (body space, metres)
 interface Surf { P: Props; co: number; front(y: number): number; side(y: number): number; arm: number; outer: boolean }
-function surfaces(P: Props, d: CrewDef): Surf {
+function surfaces(P: Props, d: HumanDef): Surf {
   const outer = !!d.outfit.torsoOuter;
   const okind = d.outfit.torsoOuter?.tex ?? '';
   const co = 0.008 + (okind === 'c_labcoat' ? 0.02 : okind === 'c_jacket_leather' ? 0.018 : okind === 'c_jacket' ? 0.016 : okind === 'c_vest_hiviz' ? 0.01 : 0);
@@ -107,7 +108,7 @@ class GearKit {
 }
 
 // ------------------------------------------------------------------ every piece of gear
-type Builder = (g: GearKit, d: CrewDef) => void;
+type Builder = (g: GearKit, d: HumanDef) => void;
 const GEAR: Partial<Record<Gear, Builder>> = {
   patchL: (g) => { const { P, arm } = g.S; const p = g.pivot(g.bone('uarmL')); g.at('uarmL', 1).push(p.x + arm, p.y - 0.085 * P.s, p.z + 0.004, 0, PI / 2, 0).decal(0, 0, 0, 0.078 * P.s, 0.078 * P.s, 'cw:unaa').pop(); },
   patchR: (g) => { const { P, arm } = g.S; const p = g.pivot(g.bone('uarmR')); g.at('uarmR', 1).push(p.x - arm, p.y - 0.085 * P.s, p.z + 0.004, 0, -PI / 2, 0).decal(0, 0, 0, 0.076 * P.s, 0.076 * P.s, 'cw:austral').pop(); },
@@ -380,9 +381,13 @@ const GEAR: Partial<Record<Gear, Builder>> = {
 
 // ------------------------------------------------------------------ build
 const PROP_SIDE: Record<string, 'R' | 'L'> = { tablet: 'L', mug: 'R', wrench: 'R', ladle: 'R', jar: 'R' };
-export function buildCrewModel(id: CrewId, o: { scale?: number; material?: THREE.Material; noGear?: boolean } = {}): CrewModel {
+/** build a person from their def, or by the id they were registered under (registerHuman) */
+export function buildHuman(who: HumanDef | string, o: { scale?: number; material?: THREE.Material; noGear?: boolean } = {}): HumanModel {
   ready();
-  const d = ROSTER[id];
+  const d = typeof who === 'string' ? humanDef(who) : who;
+  if (!d) throw new Error(`buildHuman: nobody registered as '${String(who)}'`);
+  const id = d.id;
+  registerTape(d);
   const rig = new Researcher(d.app, o.material ?? wm());
   (rig as unknown as { ggOverrides: unknown }).ggOverrides = { ...d.ov, badge: d.gear.includes('lanyard') ? { col: d.dept_col, name: d.name } : undefined };
   rig.setOutfit(d.outfit);
@@ -400,7 +405,7 @@ export function buildCrewModel(id: CrewId, o: { scale?: number; material?: THREE
   rig.root.userData.crewId = id;
   const props = gk.props;
   let shown: Record<'R' | 'L', string | null> = { R: null, L: null };
-  const M: CrewModel = {
+  const M: HumanModel = {
     id, def: d, rig, root: rig.root, P, props, dead: false,
     update(dt, inp) {
       if (M.dead) { rig.update(dt, { speed: 0 } as never); return; }

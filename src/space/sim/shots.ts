@@ -4,7 +4,7 @@
 // left, an ink rim round the silhouette, cached per size). Both use the hub's renderer and restore its state.
 import * as THREE from 'three';
 import { ROOMS, roomCam, type RoomId } from '../base/layout';
-import { buildCrewModel } from '../../limbo/human/model';
+import { buildCrewModel } from '../crew/model';
 import type { CrewId } from '../crew/roster';
 import { secCentre } from './looks';
 import type { SecId } from './data';
