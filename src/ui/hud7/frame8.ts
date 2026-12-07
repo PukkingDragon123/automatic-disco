@@ -110,7 +110,7 @@ export function installFrame8CSS() {
 .k8-label { color: var(--k8-label); letter-spacing: .04em; text-transform: uppercase; }
 .k8-val { color: var(--k8-val); }
 .k8-cap { color: var(--k8-cap); }
-.k8-unit { color: var(--k8-cap); margin-left: 3px; }
+.k8-unit { color: var(--k8-cap); margin-left: 4px; }
 .k8-arrow { width: 18px; height: 16px; image-rendering: pixelated; display: inline-block; vertical-align: -2px; flex: none; }
 .k8-good { color: var(--k8-good) !important; } .k8-warn { color: var(--k8-warn) !important; } .k8-bad { color: var(--k8-bad) !important; }
 @keyframes k8-led { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }

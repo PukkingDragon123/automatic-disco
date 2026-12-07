@@ -1,0 +1,274 @@
+{
+ "barrel": {
+  "file": "models/v9/flora/barrel.glb",
+  "variants": 3,
+  "notes": "a ribbed barrel cactus with spine rows, a ring of flowers and pups at its foot",
+  "tris": {
+   "0/0": 736,
+   "0/1": 490,
+   "0/2": 166,
+   "1/0": 496,
+   "1/1": 330,
+   "1/2": 166,
+   "2/0": 976,
+   "2/1": 650,
+   "2/2": 166
+  }
+ },
+ "broadleaf": {
+  "file": "models/v9/flora/broadleaf.glb",
+  "variants": 3,
+  "notes": "forked trunk on buttress roots, domed crown of leaf clumps",
+  "tris": {
+   "0/0": 870,
+   "0/1": 605,
+   "0/2": 213,
+   "1/0": 1140,
+   "1/1": 797,
+   "1/2": 285,
+   "2/0": 942,
+   "2/1": 654,
+   "2/2": 225
+  }
+ },
+ "bulb": {
+  "file": "models/v9/flora/bulb.glb",
+  "variants": 3,
+  "notes": "lantern bulbs on nodding stalks over strap leaves; the lanterns glow at night",
+  "tris": {
+   "0/0": 537,
+   "0/1": 276,
+   "0/2": 95,
+   "1/0": 386,
+   "1/1": 276,
+   "1/2": 95,
+   "2/0": 688,
+   "2/1": 276,
+   "2/2": 95
+  }
+ },
+ "coral": {
+  "file": "models/v9/flora/coral.glb",
+  "variants": 3,
+  "notes": "land coral: forking scaly tubes with soft polyp tips that glow at night",
+  "tris": {
+   "0/0": 990,
+   "0/1": 792,
+   "0/2": 468,
+   "1/0": 660,
+   "1/1": 528,
+   "1/2": 312,
+   "2/0": 990,
+   "2/1": 792,
+   "2/2": 468
+  }
+ },
+ "crystalbloom": {
+  "file": "models/v9/flora/crystalbloom.glb",
+  "variants": 3,
+  "notes": "a bloom of six-sided crystal shards from a leafy foot; they glow",
+  "tris": {
+   "0/0": 166,
+   "0/1": 130,
+   "0/2": 54,
+   "1/0": 130,
+   "1/1": 130,
+   "1/2": 54,
+   "2/0": 202,
+   "2/1": 130,
+   "2/2": 54
+  }
+ },
+ "eyeflower": {
+  "file": "models/v9/flora/eyeflower.glb",
+  "variants": 3,
+  "notes": "tall nodding stalks, each a cup of petals round a glowing eye",
+  "tris": {
+   "0/0": 272,
+   "0/1": 180,
+   "0/2": 55,
+   "1/0": 141,
+   "1/1": 94,
+   "1/2": 55,
+   "2/0": 403,
+   "2/1": 180,
+   "2/2": 55
+  }
+ },
+ "fern": {
+  "file": "models/v9/flora/fern.glb",
+  "variants": 3,
+  "notes": "a crown of arching fronds round young fiddleheads that glow at night",
+  "tris": {
+   "0/0": 679,
+   "0/1": 296,
+   "0/2": 115,
+   "1/0": 631,
+   "1/1": 296,
+   "1/2": 115,
+   "2/0": 727,
+   "2/1": 296,
+   "2/2": 115
+  }
+ },
+ "fiddle": {
+  "file": "models/v9/flora/fiddle.glb",
+  "variants": 3,
+  "notes": "tall question-mark stalks ending in tight coils, a few leaflets unfurling",
+  "tris": {
+   "0/0": 764,
+   "0/1": 480,
+   "0/2": 177,
+   "1/0": 573,
+   "1/1": 360,
+   "1/2": 177,
+   "2/0": 955,
+   "2/1": 600,
+   "2/2": 177
+  }
+ },
+ "fungus": {
+  "file": "models/v9/flora/fungus.glb",
+  "variants": 3,
+  "notes": "a cluster of capped mushrooms on fibrous stalks; some gills glow at night",
+  "tris": {
+   "0/0": 912,
+   "0/1": 480,
+   "0/2": 120,
+   "1/0": 744,
+   "1/1": 480,
+   "1/2": 128,
+   "2/0": 1080,
+   "2/1": 460,
+   "2/2": 120
+  }
+ },
+ "palm": {
+  "file": "models/v9/flora/palm.glb",
+  "variants": 3,
+  "notes": "a leaning ringed trunk, a crown of arching pinnate fronds, a cluster of seed pods",
+  "tris": {
+   "0/0": 764,
+   "0/1": 434,
+   "0/2": 137,
+   "1/0": 764,
+   "1/1": 434,
+   "1/2": 137,
+   "2/0": 764,
+   "2/1": 434,
+   "2/2": 137
+  }
+ },
+ "reed": {
+  "file": "models/v9/flora/reed.glb",
+  "variants": 3,
+  "notes": "a dense clump of tall blades, stalks with velvet seed heads",
+  "tris": {
+   "0/0": 448,
+   "0/1": 224,
+   "0/2": 92,
+   "1/0": 320,
+   "1/1": 224,
+   "1/2": 92,
+   "2/0": 576,
+   "2/1": 224,
+   "2/2": 92
+  }
+ },
+ "rosette": {
+  "file": "models/v9/flora/rosette.glb",
+  "variants": 3,
+  "notes": "a succulent rosette: thick keeled leaves in whorls, red spine tips",
+  "tris": {
+   "0/0": 324,
+   "0/1": 136,
+   "0/2": 80,
+   "1/0": 324,
+   "1/1": 136,
+   "1/2": 80,
+   "2/0": 324,
+   "2/1": 136,
+   "2/2": 80
+  }
+ },
+ "shrub": {
+  "file": "models/v9/flora/shrub.glb",
+  "variants": 3,
+  "notes": "a flowering shrub: woody stems fanning from the root, a mound of leaf clumps, flower heads",
+  "tris": {
+   "0/0": 363,
+   "0/1": 276,
+   "0/2": 54,
+   "1/0": 298,
+   "1/1": 226,
+   "1/2": 46,
+   "2/0": 428,
+   "2/1": 326,
+   "2/2": 62
+  }
+ },
+ "spike": {
+  "file": "models/v9/flora/spike.glb",
+  "variants": 3,
+  "notes": "a torch plant: arching strap leaves round a tall stalk packed with florets",
+  "tris": {
+   "0/0": 290,
+   "0/1": 144,
+   "0/2": 65,
+   "1/0": 290,
+   "1/1": 144,
+   "1/2": 65,
+   "2/0": 290,
+   "2/1": 144,
+   "2/2": 65
+  }
+ },
+ "tuft": {
+  "file": "models/v9/flora/tuft.glb",
+  "variants": 3,
+  "notes": "bunchgrass: a fountain of blades and a few seed panicles",
+  "tris": {
+   "0/0": 222,
+   "0/1": 110,
+   "0/2": 48,
+   "1/0": 164,
+   "1/1": 100,
+   "1/2": 48,
+   "2/0": 246,
+   "2/1": 110,
+   "2/2": 48
+  }
+ },
+ "umbrella": {
+  "file": "models/v9/flora/umbrella.glb",
+  "variants": 3,
+  "notes": "flat-topped tree: a straight bole, long spreading limbs, layered flat crowns",
+  "tris": {
+   "0/0": 1020,
+   "0/1": 756,
+   "0/2": 240,
+   "1/0": 772,
+   "1/1": 567,
+   "1/2": 180,
+   "2/0": 1020,
+   "2/1": 756,
+   "2/2": 240
+  }
+ },
+ "weeper": {
+  "file": "models/v9/flora/weeper.glb",
+  "variants": 3,
+  "notes": "arching limbs curtained in hanging strands whose tips glow at night",
+  "tris": {
+   "0/0": 1282,
+   "0/1": 829,
+   "0/2": 265,
+   "1/0": 1163,
+   "1/1": 761,
+   "1/2": 251,
+   "2/0": 1282,
+   "2/1": 829,
+   "2/2": 265
+  }
+ }
+}

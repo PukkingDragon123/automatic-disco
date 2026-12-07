@@ -61,7 +61,7 @@ export class Terrain {
 
   constructor(readonly region: Region) {
     const N = region.N;
-    const { tex, avg, ms } = buildBlockTexture(region.pal, region.seed);
+    const { tex, avg, ms } = buildBlockTexture(region.pal, region.seed, region.biome.key);
     this.texMs = ms;
     this.avg = avg;
     const mk = (data: Uint8Array | Float32Array, type: THREE.TextureDataType, fmt: THREE.PixelFormat = THREE.RGBAFormat, nearest = false) => {

@@ -8,6 +8,7 @@ import type { BiomeKey } from './region';
 import { PAINT as STYLE, ANIM, GROW, FLAT, type Plant } from './plantStyle';
 import { paintGround, type GroundSprite } from './groundArt';
 import { HERO_FLAT } from './heroArt';
+import { RAMPS, type RampName } from '../art/palette';
 
 export type Arch = 'tuft' | 'reed' | 'fern' | 'shrub' | 'broadleaf' | 'umbrella' | 'palm' | 'weeper' | 'spike' | 'rosette' | 'coral' | 'fungus' | 'bulb' | 'barrel' | 'crystalbloom' | 'lily' | 'eyeflower' | 'fiddle' | 'snaptrap' | 'pitcher' | 'sundew' | 'sail' | 'lure' | 'bloom' | 'crust';
 export const PX = 32;
@@ -30,6 +31,8 @@ export interface PlantSpecies {
   sprites: Sprite[];
   /** per sprite variant: the grown 3D structure it was drawn from (null for the flat-painted kinds) and its height */
   forms?: (Plant | null)[]; heights?: number[];
+  /** the master ramp its bioluminescent tissue glows in (Blender families, floraGlb), and a second accent colour */
+  glowRamp?: string; accent2?: number;
 }
 
 type Painter = (sp: PlantSpecies, h: number, r: Rand, pal: Palette) => PixelCanvas;
@@ -93,21 +96,34 @@ export function makeFlora(pal: Palette, biome: BiomeKey, seed: number): PlantSpe
   const archs = r.shuffle([...pool, ...r.shuffle([...pool]).slice(0, 3)]).slice(0, want);
   if (!archs.includes('tuft')) archs[0] = 'tuft';
   const out: PlantSpecies[] = [];
-  // colours are dealt from shuffled decks so a world's species spread across the whole palette: lime and emerald
-  // canopies next to teal weepers, coral and magenta shrubs, golden puffballs, violet fronds
-  let fDeck: number[] = [], bDeck: number[] = [];
-  const nextF = () => { if (!fDeck.length) fDeck = r.shuffle([...pal.foliage]); return fDeck.pop()!; };
-  const nextB = () => { if (!bDeck.length) bDeck = r.shuffle([...pal.bloom]); return bDeck.pop()!; };
+  // colours: one harmonious scheme per world (schemeFor): most growth in the dominant foliage hue, some in its
+  // secondary, a little in a third; accents (flowers, fruit, caps) from two or three accent ramps; bioluminescence in
+  // one glow ramp. Variety comes from value (each species a step lighter or darker) and silhouette, not from dealing
+  // every hue at full strength.
+  const sc = schemeFor(pal, biome);
+  let fi = 0, ai = 0;
+  const pickLeaf = (a: Arch) => {
+    const k = fi++;
+    // trees and shrubs carry the dominant hue; herbs spread over dominant, secondary and third; the alien kinds
+    // (coral, fiddle, eyeflower) lean to the secondary
+    const alien = a === 'coral' || a === 'fiddle' || a === 'eyeflower' || a === 'lure' || a === 'sail';
+    const big = a === 'broadleaf' || a === 'umbrella' || a === 'palm' || a === 'weeper' || a === 'shrub';
+    const pool = alien ? [sc.sec, sc.sec, sc.third] : big ? [sc.dom, sc.dom, sc.sec, sc.dom] : [sc.dom, sc.sec, sc.dom, sc.third];
+    return pool[k % pool.length];
+  };
+  const nextF = () => RAMPS[sc.dom][3];
+  const nextB = () => RAMPS[sc.acc[ai++ % sc.acc.length]][4];
   archs.forEach((a, i) => {
     const s = ARCHS.find((x) => x.arch === a)!;
     const glow = a === 'crystalbloom' || a === 'lure' || (a === 'fungus' && r.chance(0.3)) || (a === 'bulb' && r.chance(0.04));
     // flowering kinds often carry their bloom colour into the leaf (coral and magenta shrubs, golden puffballs,
     // red-orange spikes), always rooted in a foliage hue so it reads as a plant rather than paint
-    const vivid = (a === 'shrub' || a === 'rosette' || a === 'coral' || a === 'bulb' || a === 'fiddle' || a === 'spike' || a === 'fern') && r.chance(0.45);
-    const foliage = nextF(), accent = nextB();
+    const leafR = pickLeaf(a), tone = r.pick([2, 3, 3, 4]);
+    const foliage = RAMPS[leafR][Math.min(RAMPS[leafR].length - 2, tone)], accent = nextB();
     out.push({
       id: i, name: binomial(r), arch: a, hmin: s.h[0], hmax: s.h[1],
-      leaf: a === 'lily' ? mixHex(foliage, 0x3e8a3a, 0.6) : vivid ? mixHex(foliage, accent, r.range(0.4, 0.62)) : foliage, accent: a === 'fungus' ? r.pick([...pal.fungus, ...pal.fungus, accent]) : a === 'crystalbloom' ? pal.crystal : accent, trunk: r.pick(pal.bark),
+      leaf: a === 'lily' ? RAMPS[sc.sec][3] : foliage, accent: a === 'fungus' ? r.pick([RAMPS.bone[4], RAMPS[sc.acc[0]][4], accent]) : a === 'crystalbloom' ? pal.crystal : accent, trunk: RAMPS[r.pick(sc.bark)][3],
+      glowRamp: sc.glow, accent2: RAMPS[sc.acc2][4],
       fert: s.fert, wetMin: s.wet[0], wetMax: s.wet[1], shore: !!s.shore, water: !!s.water,
       weight: s.weight, cluster: s.cluster, food: s.food, regrow: s.tree ? 240 : 60, glow, tree: !!s.tree, anim: ANIM[a] ?? 0, sprites: [],
     });
@@ -116,16 +132,39 @@ export function makeFlora(pal: Palette, biome: BiomeKey, seed: number): PlantSpe
   { const s = ARCHS.find((x) => x.arch === 'crust')!; out.push({ id: out.length, name: binomial(r), arch: 'crust', hmin: s.h[0], hmax: s.h[1], leaf: 0x7a9a3a, accent: 0xc8782a, trunk: 0xd8d0b8, fert: 0, wetMin: 0, wetMax: 1, shore: false, water: false, weight: 0, cluster: 0, food: s.food, regrow: 90, glow: false, tree: false, anim: 0, sprites: [] }); }
   if (!out.some((p) => p.tree) && biome !== 'desert') {
     const s = ARCHS.find((x) => x.arch === 'broadleaf')!;
-    out.push({ id: out.length, name: binomial(r), arch: 'broadleaf', hmin: s.h[0], hmax: s.h[1], leaf: r.pick(pal.foliage), accent: r.pick(pal.bloom), trunk: r.pick(pal.bark), fert: s.fert, wetMin: s.wet[0], wetMax: s.wet[1], shore: false, water: false, weight: s.weight, cluster: s.cluster, food: s.food, regrow: 240, glow: false, tree: true, anim: 0, sprites: [] });
+    out.push({ id: out.length, name: binomial(r), arch: 'broadleaf', hmin: s.h[0], hmax: s.h[1], leaf: nextF(), accent: nextB(), trunk: RAMPS[sc.bark[0]][3], glowRamp: sc.glow, fert: s.fert, wetMin: s.wet[0], wetMax: s.wet[1], shore: false, water: false, weight: s.weight, cluster: s.cluster, food: s.food, regrow: 240, glow: false, tree: true, anim: 0, sprites: [] });
   }
   return out;
+}
+
+/** a world's plant colours: dominant, secondary and third foliage ramps, accent ramps, a second accent, bark ramps and
+ *  the glow ramp (master palette names). The planet's palette sets the mood, the biome shifts it. */
+export interface FloraScheme { dom: RampName; sec: RampName; third: RampName; acc: RampName[]; acc2: RampName; bark: RampName[]; glow: RampName }
+const PLANET_SCHEME: Record<string, FloraScheme> = {
+  amber: { dom: 'moss', sec: 'sage', third: 'olive', acc: ['coral', 'ochre', 'rust'], acc2: 'ochre', bark: ['fur', 'soil', 'hide'], glow: 'glowTeal' },
+  violet: { dom: 'teal', sec: 'violet', third: 'sage', acc: ['ochre', 'coral', 'plum'], acc2: 'straw', bark: ['hide', 'soil', 'basalt'], glow: 'amethyst' },
+  cyan: { dom: 'sage', sec: 'teal', third: 'moss', acc: ['ochre', 'rust', 'coral'], acc2: 'straw', bark: ['stone', 'soil', 'fur'], glow: 'glowTeal' },
+  crimson: { dom: 'teal', sec: 'olive', third: 'sage', acc: ['rust', 'ochre', 'coral'], acc2: 'ochre', bark: ['hide', 'soil', 'clay'], glow: 'glowAmber' },
+  gold: { dom: 'olive', sec: 'sage', third: 'moss', acc: ['rust', 'coral', 'ochre'], acc2: 'straw', bark: ['fur', 'clay', 'soil'], glow: 'glowAmber' },
+};
+export function schemeFor(pal: Palette, biome: BiomeKey): FloraScheme {
+  const b = { ...(PLANET_SCHEME[pal.key] ?? PLANET_SCHEME.amber) };
+  // the biome's own light: steppe and desert growth dries toward olive and straw, the jungle deepens and glows more,
+  // marsh greens go grey-green, crystal fields cool, ashlands scorch
+  if (biome === 'savanna' || biome === 'desert') { b.third = b.dom; b.dom = 'olive'; b.sec = b.sec === 'olive' ? 'straw' : b.sec; }
+  else if (biome === 'jungle') { b.third = b.sec; b.sec = b.dom === 'moss' ? 'teal' : 'moss'; }
+  else if (biome === 'marsh') { b.third = b.dom; b.dom = 'sage'; b.sec = b.sec === 'sage' ? 'teal' : b.sec; }
+  else if (biome === 'tundra' || biome === 'highland') { b.third = b.dom; b.dom = 'sage'; b.sec = 'teal'; }
+  else if (biome === 'crystal') { b.dom = 'teal'; b.sec = 'violet'; b.glow = 'amethyst'; }
+  else if (biome === 'ashland') { b.dom = 'olive'; b.sec = 'rust'; b.glow = 'glowAmber'; }
+  return b;
 }
 
 // ---------------------------------------------------------------- atlas
 export interface FloraAtlas { tex: THREE.DataTexture; size: number; detail: Sprite[]; detailInfo: GroundSprite[] }
 
 /** paint every species' variants (plus ground-cover detail sprites) into one mipmapped atlas */
-export function buildFloraAtlas(species: PlantSpecies[], pal: Palette, seed: number, variants = 3): FloraAtlas {
+export function buildFloraAtlas(species: PlantSpecies[], pal: Palette, seed: number, variants = 3, biome?: string): FloraAtlas {
   const S = 2048;
   const data = new Uint8ClampedArray(S * S * 4);
   let sx = 1, sy = 1, rowH = 0;
@@ -152,7 +191,7 @@ export function buildFloraAtlas(species: PlantSpecies[], pal: Palette, seed: num
   }
   // ground cover: tussocks, clover, flowers, young ferns, mushrooms, sedges, pebbles, litter and twig decals
   const detail: Sprite[] = [], detailInfo: GroundSprite[] = [];
-  for (const g of paintGround(pal, seed)) { detail.push(place(g.pc, 0.2)); detailInfo.push(g); }
+  for (const g of paintGround(pal, seed, biome)) { detail.push(place(g.pc, 0.2)); detailInfo.push(g); }
   const tex = new THREE.DataTexture(new Uint8Array(data.buffer), S, S, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.mipmaps = mipChain(new Uint8Array(data.buffer), S);
   tex.generateMipmaps = false;

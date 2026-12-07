@@ -2,7 +2,7 @@
 // reads from it so a world is cohesive. The Veyr's own moss is constant: it is the player's signature colour.
 import { Rand } from '../core/rand';
 import { rgbToHsl, hslToHex, toRGB } from '../limbo/gfx/pixel';
-import { snap } from '../art/palette';
+import { snap, type RampName } from '../art/palette';
 
 export interface Palette {
   key: string; name: string;
@@ -117,4 +117,25 @@ export function planetPalette(seed: number, key?: string): Palette {
     else if (Array.isArray(v)) out[k] = v.map((c: number) => f(jitter(c, r, 0.025, 0.06, 0.045)));
   }
   return out as Palette;
+}
+
+/** a world's turf as master ramps: the floor between the tussocks, the tussocks, a heather that grows in drifts, and
+ *  the cured straw of poor ground. The planet sets it (one dominant hue, a secondary in drifts, an accent in flower),
+ *  the biome shifts it; the flora's colours (plantArt.schemeFor) are chosen to sit on it. Read by the ground tiles
+ *  (blockTex), the ground-cover sprites (groundArt) and the 3D ground cover (floraMesh). */
+export interface Turf { floor: RampName; tuft: RampName; heath: RampName; dry: RampName; dens?: number; tone?: number[] }
+const TURF: Record<string, Turf> = {
+  amber: { floor: 'olive', tuft: 'moss', heath: 'sage', dry: 'straw' },
+  violet: { floor: 'sage', tuft: 'teal', heath: 'violet', dry: 'straw' },
+  cyan: { floor: 'sage', tuft: 'sage', heath: 'teal', dry: 'straw' },
+  crimson: { floor: 'hide', tuft: 'clay', heath: 'olive', dry: 'ochre' },
+  gold: { floor: 'olive', tuft: 'straw', heath: 'moss', dry: 'ochre' },
+};
+export function turfFor(pal: Palette, biome?: string): Turf {
+  const t = { ...(TURF[pal.key] ?? TURF.amber) };
+  if (biome === 'savanna' || biome === 'desert') { t.heath = t.tuft; t.tuft = t.dry; t.floor = t.floor === 'olive' ? 'soil' : 'olive'; t.dens = 0.55; t.tone = [2, 2, 2, 3]; }
+  else if (biome === 'jungle') { t.heath = t.tuft === 'moss' ? 'teal' : 'moss'; t.dens = 0.8; t.tone = [1, 2, 1, 1]; }
+  else if (biome === 'marsh') { t.floor = 'sage'; t.tuft = 'olive'; t.tone = [1, 2, 1, 2]; }
+  else if (biome === 'tundra' || biome === 'highland') { t.floor = 'sage'; t.tuft = 'straw'; t.heath = 'sage'; }
+  return t;
 }

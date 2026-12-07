@@ -19,6 +19,7 @@ import { FloraTex } from './floraTex';
 import { meshPlant, meshBarrel, meshCrystal, type PlantGeo } from './floraMesh';
 import { HERO } from './floraHero';
 import { plant3dMaterial } from './floraGL';
+import { floraFamily, glbPlantGeo } from './floraGlb';
 import { daylight } from '../game/daylight';
 
 /** the live world flora registers itself here (flora.ts), so objects share its species, atlas and meshes */
@@ -87,11 +88,13 @@ export function buildPlantObject(species: number | string | PlantSpecies, seed: 
   if (!pg) {
     // grown and meshed here (the kit's own atlas fills as needed)
     const h = sp.hmin + (sp.hmax - sp.hmin) * (v / 3), r = new Rand(sp.id * 7919 + v * 104729 + 3), mseed = sp.id * 17 + v;
-    const grow = GROW[sp.arch];
-    if (grow) pg = meshPlant(grow(sp, h, r, k.pal).normalize(), sp, k.tex, mseed, undefined, L);
+    // the species' Blender model when its family has loaded (floraGlb), else grown here
+    const grow = GROW[sp.arch], fam = floraFamily(sp.arch), glb = fam ? glbPlantGeo(fam, sp, v, L, k.tex, h) : null;
+    if (glb) pg = glb;
+    else if (grow) pg = meshPlant(grow(sp, h, r, k.pal).normalize(), sp, k.tex, mseed, undefined, L);
     else if (HERO[sp.arch]) pg = HERO[sp.arch](sp, h, k.tex, mseed, L);
     else pg = sp.arch === 'barrel' ? meshBarrel(sp, h, k.tex, mseed, L) : meshCrystal(sp, h, k.tex, mseed, k.pal);
-    if (!k.live) k.tex.finish();
+    if (!k.live) k.tex.finish(); else k.tex.refresh();
   }
   geoCache.set(gkey, pg);
   pg.geo.computeBoundingSphere();

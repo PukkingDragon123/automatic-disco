@@ -185,7 +185,7 @@ float a0 = dot(p.xz, bd), cth = cos(th), sth = sin(th);
 float a1 = a0 * cth + p.y * sth, y1 = -a0 * sth + p.y * cth;
 p.xz += bd * (a1 - a0); p.y = y1;
 // leaves and petals flutter in the gusts
-if ((kind > 0.5 && kind < 3.5) || isK(kind, 7.0) || isK(kind, 10.0)) p += nW * sin(t * (7.0 + seed * 4.0) + aW.w * 37.0 + base.x * 1.3) * aW.z * (isK(kind, 10.0) ? 0.035 : 0.022) * (0.3 + wnd.z) * uWind * min(1.0, Hh);
+if ((kind > 0.5 && kind < 3.5) || isK(kind, 7.0) || isK(kind, 10.0) || isK(kind, 14.0)) p += nW * sin(t * (7.0 + seed * 4.0) + aW.w * 37.0 + base.x * 1.3) * aW.z * (isK(kind, 10.0) ? 0.035 : 0.022) * (0.3 + wnd.z) * uWind * min(1.0, Hh);
 p.y += sin(t * 1.2 + ph) * 0.02 * uBob;
 vec3 transformed = base + p;
 vWorld = transformed;
@@ -212,11 +212,14 @@ const FRAG_TEX_3D = /* glsl */`
 float bay = bayer4(gl_FragCoord.xy);
 if (bay >= vFade.x || bay < vFade.y) discard;
 bool barkK = vKind < 0.5 || (vKind > 4.5 && vKind < 5.5), massK = isK(vKind, 13.0);
+// Blender-built plants (floraGlb) carry u + 2: everything they wear, bark included, is on the flora atlas
+bool glbT = vMapUv.x > 1.5;
+vec2 uvA = glbT ? vMapUv - vec2(2.0, 0.0) : vMapUv;
 // (foliage masses keep their painted leaves a mip sharper: far crowns stay leafy instead of averaging to a flat tone)
-vec4 tB = texture2D(uBark, vMapUv), tA = texture2D(map, vMapUv, massK ? -1.0 : 0.0);
-vec4 texel = barkK ? tB : tA;
+vec4 tB = texture2D(uBark, vMapUv), tA = texture2D(map, uvA, massK ? -1.0 : 0.0);
+vec4 texel = (barkK && !glbT) ? tB : tA;
 // mip-safe coverage: thin leaflets stay a solid silhouette far away
-vec2 dd = fwidth(vMapUv) * vec2(1024.0, 2048.0);
+vec2 dd = fwidth(uvA) * vec2(1024.0, 2048.0);
 float alM = texel.a * (1.0 + max(0.0, log2(max(max(dd.x, dd.y), 1.0))) * 0.42);
 if (!barkK && !massK && !isK(vKind, 4.0) && !isK(vKind, 6.0) && !isK(vKind, 11.0) && !isK(vKind, 12.0) && alM < 0.5) discard;
 // ember drops the deciduous leaves, frost leaves the crowns bare
@@ -255,7 +258,7 @@ export function plant3dMaterial(U: FloraUniforms, atlas: THREE.Texture, local: {
       .replace('void main() {', GN_DECL + 'void main() {')
       .replace('#include <map_fragment>', `${FC}${FRAG_TEX_3D}
 if (distance(vWorld, uCamPos) < 1.5) discard;
-if (uGround < 0.5 && (isK(vKind, 1.0) || isK(vKind, 2.0) || isK(vKind, 7.0) || isK(vKind, 10.0) || massK) && stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5) discard;
+if (uGround < 0.5 && (isK(vKind, 1.0) || isK(vKind, 2.0) || isK(vKind, 7.0) || isK(vKind, 10.0) || isK(vKind, 14.0) || massK) && stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5) discard;
 if (massK) {
   // a foliage mass: between the painted leaves, the crown's deep shade; along the silhouette (the surface turning
   // away from the eye) the gaps are cut out, so the edge is leaves against the sky; inside faces are the deep shade
@@ -303,11 +306,14 @@ if (isK(vKind, 3.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.35 + 1
 if (isK(vKind, 6.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.4 + 0.4 * night);
 if (isK(vKind, 10.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.12 + 0.55 * night);
 if (isK(vKind, 11.0)) totalEmissiveRadiance += diffuseColor.rgb * 0.25;
-if (isK(vKind, 12.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.3 + 1.1 * night) * (0.85 + 0.3 * sin(uTime * 2.1 + vBase.z * 3.0));`)
+if (isK(vKind, 12.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.3 + 1.1 * night) * (0.85 + 0.3 * sin(uTime * 2.1 + vBase.z * 3.0));
+// bioluminescent tissue (Blender plants: weeper strand tips, fiddlehead hearts, gills, lantern bulbs, polyps, eyes):
+// pale by day, glowing at night with a slow breath
+if (isK(vKind, 14.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.05 + 1.7 * night * night) * (0.85 + 0.15 * sin(uTime * 1.3 + vBase.x * 1.7 + vBase.z)) * (1.0 - vWither);`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
 gl_FragColor.rgb = applyFow(gl_FragColor.rgb, vBase);
 float outl = (vKind < 0.5 || (vKind > 3.5 && vKind < 4.5)) ? 1.0 : 0.0;
-float emit = (isK(vKind, 3.0) || isK(vKind, 6.0) || ((isK(vKind, 10.0) || isK(vKind, 12.0)) && uDay < 0.5) || dot(graftE, graftE) > 0.04) ? 32.0 : 0.0;
+float emit = (isK(vKind, 3.0) || isK(vKind, 6.0) || ((isK(vKind, 10.0) || isK(vKind, 12.0) || isK(vKind, 14.0)) && uDay < 0.5) || dot(graftE, graftE) > 0.04) ? 32.0 : 0.0;
 gNormal = vec4(inverseTransformDirection(normal, viewMatrix) * 0.5 + 0.5, outl + emit);`);
   };
   m.customProgramCacheKey = () => clip ? 'oddworld-flora3d-clip' : 'oddworld-flora3d';

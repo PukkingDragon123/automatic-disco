@@ -21,13 +21,13 @@ import { mixHex } from '../limbo/gfx/pixel';
 import { K, PROF, type Plant, type Limb, type Leaf, type Ribbon, type V3, type Shape } from './plantStyle';
 import { FloraTex, BARK, barkU, type Rect, type SprayStyle } from './floraTex';
 import type { PlantSpecies } from './plantArt';
-import type { Palette } from './palette';
+import { turfFor, type Palette } from './palette';
 import { rampFor, rampNamed } from './pixelKit';
 import { trunkStyle, sculptTrunk, soilCollar, trunkLife, mushroom, flower } from './floraHero';
 
 export const PXM = 32;
 /** vertex kinds (aP.w) */
-export const KIND = { BARK: 0, LEAF: 1, PETAL: 2, GLOW: 3, SOLID: 4, STEM: 5, CRYSTAL: 6, TINT: 7, LOBE: 8, TENTACLE: 9, MEMBRANE: 10, LIQUID: 11, DEW: 12, MASS: 13 } as const;
+export const KIND = { BARK: 0, LEAF: 1, PETAL: 2, GLOW: 3, SOLID: 4, STEM: 5, CRYSTAL: 6, TINT: 7, LOBE: 8, TENTACLE: 9, MEMBRANE: 10, LIQUID: 11, DEW: 12, MASS: 13, LUM: 14 } as const;
 /** a crown fringe card's pivot y (a LEAF vertex with this pivot is dropped unless the fringe is on: high quality) */
 export const FRINGE_Y = -99;
 
@@ -705,11 +705,11 @@ export function meshCrystal(sp: PlantSpecies, h: number, tex: FloraTex, seed: nu
 export type GroundForm = 'grass' | 'tall' | 'dry' | 'sedge' | 'clover' | 'flower' | 'fern' | 'mush';
 
 /** a tussock: blades rising from a small crown, leaning out, arching over; seed heads on the tall ones */
-function tussock3d(g: Geo, r: Rand, tex: FloraTex, pal: Palette, kind: 'grass' | 'tall' | 'dry' | 'sedge', size: number) {
-  const g0 = kind === 'dry' ? mixHex(pal.grassDry, pal.grass, 0.25) : kind === 'sedge' ? mixHex(pal.grass, 0x3a6a4a, 0.45) : mixHex(pal.grass, 0x6e9a3a, 0.3);
-  const rp = (c: number) => rampFor(c, 7);
-  const ramps = [rp(g0), rp(mixHex(g0, 0x8ab040, 0.22)), rp(mixHex(g0, 0x2e5a34, 0.25)), rp(mixHex(g0, pal.grassDry, kind === 'dry' ? 0.6 : 0.3))];
-  const dry = rp(mixHex(pal.grassDry, 0xd8c890, 0.25));
+function tussock3d(g: Geo, r: Rand, tex: FloraTex, pal: Palette, kind: 'grass' | 'tall' | 'dry' | 'sedge', size: number, biome?: string) {
+  // the turf's own ramps (palette.turfFor): tussock and floor greens, the cured straw, so the blades sit on the ground
+  const rp = (c: number) => rampFor(c, 7), tf = turfFor(pal, biome), Tu = rampNamed(tf.tuft), Fl = rampNamed(tf.floor), Dr = rampNamed(tf.dry);
+  const ramps = kind === 'dry' ? [Dr, Dr, Tu, Fl] : kind === 'sedge' ? [Fl, Tu, Fl, Dr] : [Tu, Tu, Fl, Dr];
+  const dry = Dr;
   const cols = 8, rect = tex.blades(ramps, dry, cols, { dryP: kind === 'dry' ? 0.7 : kind === 'sedge' ? 0.25 : 0.22, var: kind === 'tall' ? 1 : 0 });
   const n = kind === 'tall' ? r.int(13, 18) : kind === 'sedge' ? r.int(10, 14) : r.int(9 + size * 3, 12 + size * 4);
   const Hh = kind === 'tall' ? r.range(0.6, 0.85) : kind === 'sedge' ? r.range(0.5, 0.7) : 0.28 + size * 0.1 + r.range(0, 0.06);
@@ -831,11 +831,11 @@ function mush3d(g: Geo, r: Rand, tex: FloraTex, pal: Palette, lod = 0) {
 
 /** ground cover variants: each form has a few, built once per planet; lod 2 is the low mesh of the forms that stay 3D
  *  out to the far range (flowers, clover, ferns, mushrooms) */
-export function meshGround(form: GroundForm, variant: number, tex: FloraTex, pal: Palette, seed: number, lod = 0): PlantGeo {
+export function meshGround(form: GroundForm, variant: number, tex: FloraTex, pal: Palette, seed: number, lod = 0, biome?: string): PlantGeo {
   const r = new Rand(seed * 977 + variant * 131 + form.length * 7);
   const H = form === 'tall' || form === 'sedge' ? 0.8 : form === 'grass' || form === 'dry' ? 0.45 : form === 'flower' ? 0.35 : form === 'fern' ? 0.3 : 0.12;
   const g = new Geo(H);
-  if (form === 'grass' || form === 'tall' || form === 'dry' || form === 'sedge') tussock3d(g, r, tex, pal, form, variant % 3);
+  if (form === 'grass' || form === 'tall' || form === 'dry' || form === 'sedge') tussock3d(g, r, tex, pal, form, variant % 3, biome);
   else if (form === 'flower') flower3d(g, r, tex, pal, variant % 4, lod);
   else if (form === 'clover') clover3d(g, r, tex, pal, lod);
   else if (form === 'fern') fern3d(g, r, tex, pal, lod);

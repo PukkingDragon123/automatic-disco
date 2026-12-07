@@ -68,6 +68,16 @@ export class Batch {
     }
   }
 
+  /** every stored instance (overflow included) as per-chunk flat lists: the input of a new Batch over the same
+   *  instances (a species moving onto another mesh) */
+  chunks(): number[][] {
+    const out: number[][] = [], S = this.stride;
+    for (let c = 0; c < this.start.length - 1; c++) {
+      const a = this.start[c], b = this.start[c + 1], e = this.extra.get(c);
+      if (b > a || (e && e.length)) { const l = Array.from(this.data.subarray(a * S, b * S)); if (e) for (const x of e) l.push(x); out[c] = l; }
+    }
+    return out;
+  }
   /** copy the listed chunks' instances into the draw buffer (keep > 1: only every keep-th instance, thinning) */
   rebuild(chunks: ArrayLike<number>, n: number, sig: number, keep = 1) {
     sig = (sig ^ (keep * 0x45d9f3b)) >>> 0;

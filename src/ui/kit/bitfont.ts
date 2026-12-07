@@ -34,8 +34,16 @@ let ready = false, readyP: Promise<void> | null = null;
 export function bitReady(): Promise<void> {
   if (readyP) return readyP;
   const fs = typeof document !== 'undefined' ? (document as Document & { fonts?: FontFaceSet }).fonts : undefined;
-  readyP = (fs?.load ? fs.load(`${FACE.size}px ${FACE.family}`).then(() => undefined).catch(() => undefined) : Promise.resolve())
-    .then(() => { ready = true; glyphs.clear(); cache.clear(); });
+  // the face's @font-face arrives with the stylesheet (src/art/fonts.css, @imported): until it is known, load()
+  // finds nothing and resolves at once, so ask again until it returns the face (glyphs cut before that are not kept)
+  const want = `${FACE.size}px ${FACE.family}`;
+  const tryLoad = async () => {
+    for (let i = 0; i < 60 && fs?.load; i++) {
+      try { if ((await fs.load(want)).length) return; } catch { /* retry */ }
+      await new Promise((r) => setTimeout(r, 250));
+    }
+  };
+  readyP = tryLoad().then(() => { ready = true; glyphs.clear(); cache.clear(); });
   return readyP;
 }
 export const bitIsReady = () => ready;

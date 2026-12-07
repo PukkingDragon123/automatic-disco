@@ -245,20 +245,48 @@ export class FloraTex {
     }
     t.mipmaps = levels; t.generateMipmaps = false; t.minFilter = THREE.NearestMipmapLinearFilter;
     t.needsUpdate = true;
+    this.done = true;
   }
+
+  /** a free w x h place on the atlas (shelves by height class, so tall fronds and small leaves never share and waste
+   *  a row), or null when it is full */
+  private alloc(w: number, h: number): { x: number; y: number } | null {
+    const S = this.S;
+    const bh = SHELF.find((b) => h <= b) ?? h;
+    let sh = this.shelves.get(bh);
+    if (!sh || sh.x + w + 2 > S) {
+      if (this.top + bh + 1 > this.SH) return null;
+      sh = { x: 1, y: this.top }; this.top += bh + 2; this.shelves.set(bh, sh);
+    }
+    const at = { x: sh.x, y: sh.y };
+    sh.x += w + 2; this.used += w * h;
+    return at;
+  }
+  /** whether finish() has uploaded the atlas (later blits upload again on refresh()) */
+  private done = false; private stale = false;
+  /** a ready-made image (a Blender flora family recoloured for one species, floraGlb.ts): put(x, y, r, g, b, a) for
+   *  every texel; cached by key */
+  blit(key: string, w: number, h: number, paint: (put: (x: number, y: number, r: number, g: number, b: number, a: number) => void) => void): Rect {
+    const hit = this.cache.get(key); if (hit) return hit;
+    const at = this.alloc(w, h);
+    if (!at) return this.fallback ?? { u0: 0, v0: 0, du: 1 / this.S, dv: 1 / this.SH };
+    const d = this.data, S = this.S;
+    paint((x, y, r, g, b, a) => { const i = ((at.y + y) * S + at.x + x) * 4; d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = a; });
+    const rc = { u0: at.x / S, v0: at.y / this.SH, du: w / S, dv: h / this.SH };
+    this.cache.set(key, rc);
+    if (this.done) this.stale = true;
+    return rc;
+  }
+  /** upload again if anything was painted after finish() */
+  refresh() { if (this.stale) { this.stale = false; this.finish(); } }
 
   private get(key: string, w: number, h: number, paint: (P: (ramps: number[][]) => Px) => Px): Rect {
     const hit = this.cache.get(key); if (hit) return hit;
     const S = this.S;
-    // shelves by height class, so tall fronds and small leaves never share (and waste) a row
-    const bh = SHELF.find((b) => h <= b) ?? h;
-    let sh = this.shelves.get(bh);
-    if (!sh || sh.x + w + 2 > S) {
-      if (this.top + bh + 1 > this.SH) return this.fallback ?? { u0: 0, v0: 0, du: 1 / S, dv: 1 / this.SH };
-      sh = { x: 1, y: this.top }; this.top += bh + 2; this.shelves.set(bh, sh);
-    }
-    const x0 = sh.x, y0 = sh.y;
-    sh.x += w + 2; this.used += w * h;
+    const at = this.alloc(w, h);
+    if (!at) return this.fallback ?? { u0: 0, v0: 0, du: 1 / S, dv: 1 / this.SH };
+    const x0 = at.x, y0 = at.y;
+    if (this.done) this.stale = true;
     const t0 = performance.now();
     const px = paint((ramps) => new Px(w, h, ramps));
     const d = this.data;

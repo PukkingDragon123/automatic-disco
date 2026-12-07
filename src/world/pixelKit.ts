@@ -89,7 +89,7 @@ export class Mask {
  * A faceted stone or pebble: an irregular 5-7 sided polygon, split by a diagonal into a lit upper-left plane and a
  * shaded lower-right plane, a top facet a step brighter, one highlight pixel, a contact shadow below and right.
  */
-export function stone(pc: PixelCanvas, cx: number, cy: number, w: number, h: number, ramp: number[], r: Rand, shadow?: number) {
+export function stone(pc: PixelCanvas, cx: number, cy: number, w: number, h: number, ramp: number[], r: Rand, shadow?: number, dark = 0) {
   const k = r.int(5, 7), a0 = r.range(0, Math.PI), pts: P2[] = [];
   for (let i = 0; i < k; i++) { const a = a0 + (i / k) * Math.PI * 2 + r.range(-0.25, 0.25), s = r.range(0.72, 1.05); pts.push([cx + Math.cos(a) * w * 0.5 * s, cy + Math.sin(a) * h * 0.5 * s]); }
   const M = new Mask(Math.floor(cx - w), Math.floor(cy - h), Math.ceil(w * 2) + 2, Math.ceil(h * 2) + 2);
@@ -102,7 +102,7 @@ export function stone(pc: PixelCanvas, cx: number, cy: number, w: number, h: num
   M.ink(pc, ramp, (x, y) => {
     const d = (x + 0.5 - cx) + (y + 0.5 - cy);
     return d < split ? (y + 0.5 < top ? n - 1 : n - 2) : n - 4;
-  }, { dark: 0, ring: 1 });
+  }, { dark, ring: 1 });
   // the lit edge where the top facet turns, and a tiny glint on hard stone
   if (w >= 3 && h >= 3) {
     const hx = Math.floor(cx - w * 0.18), hy = Math.floor(cy - h * 0.2);

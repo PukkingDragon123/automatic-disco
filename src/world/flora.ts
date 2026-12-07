@@ -27,7 +27,8 @@
 //                         (both routed to fruitSrc, the ecosystem, when it is attached)
 import * as THREE from 'three';
 import { Region } from './region';
-import { makeFlora, buildFloraAtlas, type PlantSpecies, type FloraAtlas } from './plantArt';
+import { makeFlora, buildFloraAtlas, schemeFor, type PlantSpecies, type FloraAtlas } from './plantArt';
+import { RAMPS } from '../art/palette';
 import type { GroundKind } from './groundArt';
 import { B } from './blockTex';
 import { Rand, hash01 } from '../core/rand';
@@ -44,6 +45,7 @@ import { daylight } from '../game/daylight';
 import { gbuf } from '../gfx/gbuf';
 import { rampFor, rampNamed } from './pixelKit';
 import { registerLiveFlora } from './floraObject';
+import { floraFamily, glbPlantGeo, onFloraFamily } from './floraGlb';
 
 /** spare instance slots for plants sown during play */
 const SPARE = 320;
@@ -131,7 +133,7 @@ export class Flora {
     const t0 = performance.now();
     const pal = region.pal, N = region.N;
     this.species = makeFlora(pal, region.biome.key, region.seed);
-    this.atlas = buildFloraAtlas(this.species, pal, region.seed, this.variants);
+    this.atlas = buildFloraAtlas(this.species, pal, region.seed, this.variants, region.biome.key);
     this.stats.tAtlas = performance.now() - t0;
     this.tex = new FloraTex(region.seed);
     this.field = new FloraField(N);
@@ -156,7 +158,8 @@ export class Flora {
       uAutumn: { value: [rampNamed('rust')[4], rampNamed('ochre')[5], rampNamed('coral')[4], rampNamed('plum')[3]].map((c) => new THREE.Color(c)) },
       uWindDir: { value: new THREE.Vector2(Math.cos(region.seed * 1.7), Math.sin(region.seed * 1.7)) }, uWind: { value: WIND[region.biome.key] ?? 1 },
       uGraftCol: { value: [VEYR.vein, ...RIVALS.map((r) => r.vein)].slice(0, 4).map((c) => new THREE.Color(c)) },
-      uBloom: { value: Array.from({ length: 8 }, (_, i) => new THREE.Color(pal.bloom[i % pal.bloom.length]).convertSRGBToLinear()) },
+      // meadow flower tints: the world's accent ramps and a pale one (not every bloom hue at full strength)
+      uBloom: { value: bloomTints(pal, region.biome.key).map((c) => new THREE.Color(c).convertSRGBToLinear()) },
     };
     let tq = performance.now();
     const { inst, det } = this.place();
@@ -187,6 +190,8 @@ export class Flora {
     this.offSettings = onSettings((st, ch) => { if (ch.includes('quality')) this.setQuality(st.quality); });
     this.stats.gen = performance.now() - t0;
     registerLiveFlora(this);
+    // species whose Blender family lands later swap onto it
+    this.offFam = onFloraFamily((name) => this.glbSwap(name));
   }
   /** the built mesh of species si, variant v, LOD lod (0 full, 1 light, 2 low; a coarser LOD that saved little is the
    *  finer one's mesh): shared with standalone plants (floraObject) */
@@ -329,6 +334,7 @@ export class Flora {
       }
       // plants: each species rolls with clustered noise, trees gather into woods, nothing tall by the rocks
       if (keep[i]) continue;
+      const glade = Math.min(1, Math.max(0, (nz.n2(x * 0.045 - 71.3, z * 0.045 + 19.7) - 0.05) * 2.6)) * (1 - Math.min(1, fo * 1.6));
       for (const p of sp) {
         if (p.water !== water) continue;
         if (water && (depth > 1.4 || depth < 0.2)) continue;
@@ -340,6 +346,8 @@ export class Flora {
         let mul = p.tree ? (bi.key === 'desert' || bi.key === 'savanna' ? 0.35 + fo * 2 : 0.1 + fo * 2.5) : under.has(p.arch) ? 0.75 + fo * 0.9 : edge.has(p.arch) ? 1 + 1.6 * fo * (1 - fo) - fo * fo * 0.55 : 1.15 - fo * 0.7;
         if (p.tree) mul *= 1 - rk; else if (p.hmax > 1.2) mul *= 1 - rk * 0.75;
         mul *= habitat(p, i, x, z);
+        // glades: open ground between the stands (only grass tufts and low herbs there), so clumps and clearings read
+        if (!water && glade > 0 && p.arch !== 'tuft') mul *= 1 - glade * (p.tree || p.hmax > 0.9 ? 0.92 : 0.75);
         const chance = (p.weight / totalW) * clusterK * (water ? 1.2 : (1.6 + f * 4.4)) * bi.flora * (p.tree ? 0.5 : 1) * mul;
         if (r.next() > chance) continue;
         const px = x + r.range(0.15, 0.85), pz = z + r.range(0.15, 0.85);
@@ -425,45 +433,79 @@ export class Flora {
       this.recCard(i, p[0], p[1], p[2], p[3], p[4], 1, (perCard[c] ??= []));
     });
     let tris = 0;
-    sp.forEach((s, si) => {
-      this.p3d[si] = []; this.pGeo[si] = [];
-      const bset = bladeSetOf(s.forms ?? []);
-      const [flex, pushK] = BENDS[s.arch] ?? [0.2, 0.5];
-      const shadow = s.tree || s.hmax > 1.05 || s.arch === 'shrub';
-      const small = this.isSmall(s), cat = small ? Cat.SMALL : Cat.BIG;
-      const decid = s.arch === 'broadleaf' || s.arch === 'umbrella' || s.arch === 'shrub' || s.arch === 'weeper' || s.arch === 'bloom';
-      for (let v = 0; v < V; v++) {
-        const form = s.forms?.[v], h = s.heights?.[v] ?? s.hmax, seed = this.region.seed * 131 + si * 17 + v;
-        const pgs: PlantGeo[] = [], tm = performance.now();
-        // full, light and low meshes
-        if (form) { for (let l = 0; l < 3; l++) pgs.push(meshPlant(form, s, this.tex, seed, bset, l)); s.forms![v] = null; }
-        else if (HERO[s.arch]) for (let l = 0; l < 3; l++) pgs.push(HERO[s.arch](s, h, this.tex, seed, l));
-        else if (s.arch === 'barrel') for (let l = 0; l < 3; l++) pgs.push(meshBarrel(s, h, this.tex, seed, l));
-        else { const pg = meshCrystal(s, h, this.tex, seed, this.region.pal); pgs.push(pg, pg, pg); }
-        // a coarser mesh that saves little is dropped: the finer one carries on over its range (one draw fewer)
-        if (pgs[1] !== pgs[0] && pgs[1].tris > pgs[0].tris * 0.85) pgs[1] = pgs[0];
-        if (pgs[2] !== pgs[1] && pgs[2].tris > pgs[1].tris * 0.8) pgs[2] = pgs[1];
-        this.stats.tMesh += performance.now() - tm;
-        this.pGeo[si][v] = pgs; this.p3d[si][v] = []; (this.anchors[si] ??= [])[v] = pgs[0].anchors ?? [];
-        for (let lo = 0; lo < 3;) {
-          let hi = lo; while (hi < 2 && pgs[hi + 1] === pgs[lo]) hi++;
-          const pg = pgs[lo];
-          tris += pg.tris;
-          const band = { value: new THREE.Vector4() };
-          const { mat, depth } = plant3dMaterial(this.U, this.tex.tex, { uH: pg.H, uFlex: flex, uPushK: pushK, uBob: s.arch === 'lily' ? 1 : 0, lod: band, decid, fungus: s.arch === 'fungus', small: small && !s.tree });
-          // far off, only trees and bushes still cast shadows (a herb's shadow is a few pixels there)
-          const cast = shadow && (lo < 2 || s.tree || s.arch === 'shrub');
-          const b = new Batch(`flora3d:${s.arch}:${v}:${lo}${hi > lo ? '-' + hi : ''}`, pg.geo, mat, cast ? depth : null, 8, I3D, per3d[si][v], nc2, 24);
-          this.p3d[si][v].push(b); this.all.push(b);
-          this.spans.push({ b, cat, lo, hi, band, ri: 0, keep: false });
-          lo = hi + 1;
-        }
-      }
-    });
+    sp.forEach((_, si) => { tris += this.buildSpecies(si, per3d[si]); });
     this.stats.tris3d = tris;
     const { mat, depth } = cardMaterial(this.U, this.atlas.tex, false, true);
     this.pCards = new Batch('flora-cards', cardGeo(4), mat, depth, 16, ICARD, perCard, nc2, SPARE);
     this.all.push(this.pCards);
+  }
+
+  /** species si's 3D draws (every variant at its LOD spans) over its instances (per[v][chunk]: flat records);
+   *  returns the triangles of one of each */
+  private buildSpecies(si: number, per: number[][][]): number {
+    const s = this.species[si], V = this.variants, nc2 = this.nc * this.nc;
+    let tris = 0;
+    this.p3d[si] = []; this.pGeo[si] = [];
+    const bset = bladeSetOf(s.forms ?? []);
+    const [flex, pushK] = BENDS[s.arch] ?? [0.2, 0.5];
+    const shadow = s.tree || s.hmax > 1.05 || s.arch === 'shrub';
+    const small = this.isSmall(s), cat = small ? Cat.SMALL : Cat.BIG;
+    const decid = s.arch === 'broadleaf' || s.arch === 'umbrella' || s.arch === 'shrub' || s.arch === 'weeper' || s.arch === 'bloom';
+    for (let v = 0; v < V; v++) {
+      const form = s.forms?.[v], h = s.heights?.[v] ?? s.hmax, seed = this.region.seed * 131 + si * 17 + v;
+      const pgs: PlantGeo[] = [], tm = performance.now();
+      // full, light and low meshes: the species' Blender model when its family has loaded (floraGlb), else grown here
+      const fam = floraFamily(s.arch);
+      if (fam) for (let l = 0; l < 3; l++) pgs.push(glbPlantGeo(fam, s, v, l, this.tex, h)!);
+      else if (form) { for (let l = 0; l < 3; l++) pgs.push(meshPlant(form, s, this.tex, seed, bset, l)); s.forms![v] = null; }
+      else if (HERO[s.arch]) for (let l = 0; l < 3; l++) pgs.push(HERO[s.arch](s, h, this.tex, seed, l));
+      else if (s.arch === 'barrel') for (let l = 0; l < 3; l++) pgs.push(meshBarrel(s, h, this.tex, seed, l));
+      else { const pg = meshCrystal(s, h, this.tex, seed, this.region.pal); pgs.push(pg, pg, pg); }
+      // a coarser mesh that saves little is dropped: the finer one carries on over its range (one draw fewer)
+      if (pgs[1] !== pgs[0] && pgs[1].tris > pgs[0].tris * 0.85) pgs[1] = pgs[0];
+      if (pgs[2] !== pgs[1] && pgs[2].tris > pgs[1].tris * 0.8) pgs[2] = pgs[1];
+      this.stats.tMesh += performance.now() - tm;
+      this.pGeo[si][v] = pgs; this.p3d[si][v] = []; (this.anchors[si] ??= [])[v] = pgs[0].anchors ?? [];
+      for (let lo = 0; lo < 3;) {
+        let hi = lo; while (hi < 2 && pgs[hi + 1] === pgs[lo]) hi++;
+        const pg = pgs[lo];
+        tris += pg.tris;
+        const band = { value: new THREE.Vector4() };
+        const { mat, depth } = plant3dMaterial(this.U, this.tex.tex, { uH: pg.H, uFlex: flex, uPushK: pushK, uBob: s.arch === 'lily' ? 1 : 0, lod: band, decid, fungus: s.arch === 'fungus', small: small && !s.tree });
+        // far off, only trees and bushes still cast shadows (a herb's shadow is a few pixels there)
+        const cast = shadow && (lo < 2 || s.tree || s.arch === 'shrub');
+        const b = new Batch(`flora3d:${s.arch}:${v}:${lo}${hi > lo ? '-' + hi : ''}`, pg.geo, mat, cast ? depth : null, 8, I3D, per[v], nc2, 24);
+        this.p3d[si][v].push(b); this.all.push(b);
+        this.spans.push({ b, cat, lo, hi, band, ri: 0, keep: false });
+        lo = hi + 1;
+      }
+    }
+    this.glbUsed[si] = !!floraFamily(s.arch);
+    this.spTris[si] = tris;
+    return tris;
+  }
+  /** which species wear their Blender model (the rest are grown until their family loads) */
+  private glbUsed: boolean[] = [];
+  private spTris: number[] = [];
+  private offFam: (() => void) | null = null;
+  /** a family loaded after the world was built: its species move onto the model (same instances, new draws) */
+  private glbSwap(arch: string) {
+    if (!floraFamily(arch)) return;
+    let any = false;
+    this.species.forEach((s, si) => {
+      if (s.arch !== arch || this.glbUsed[si] || !this.p3d[si]) return;
+      const per: number[][][] = [];
+      for (let v = 0; v < this.variants; v++) per[v] = this.p3d[si][v]?.[0]?.chunks() ?? [];
+      const old = new Set(this.p3d[si].flat());
+      for (const b of old) { this.group.remove(b.mesh); (b.mesh.material as THREE.Material).dispose(); (b.mesh.customDepthMaterial as THREE.Material | undefined)?.dispose(); b.mesh.geometry.dispose(); }
+      this.all = this.all.filter((b) => !old.has(b));
+      this.spans = this.spans.filter((sp) => !old.has(sp.b));
+      const was = this.spTris[si] ?? 0;
+      this.stats.tris3d += this.buildSpecies(si, per) - was;
+      for (const b of this.p3d[si].flat()) { this.group.add(b.mesh); }
+      any = true;
+    });
+    if (any) { this.tex.refresh(); this.stats.batches = this.all.length; this.setQuality(settings.quality); }
   }
 
   // ---------------------------------------------------------------- ground cover
@@ -493,7 +535,7 @@ export class Flora {
       // grass: full 3D near, cards beyond; flowers, clover, ferns and mushrooms: full near, their low mesh far
       const herb = GROUND_LOW.has(f.form), cat = herb ? Cat.HERB : Cat.GRASS;
       for (const lod of herb ? [0, 2] : [0]) {
-        const pg = meshGround(f.form, f.v, this.tex, pal, this.region.seed, lod), band = { value: new THREE.Vector4() };
+        const pg = meshGround(f.form, f.v, this.tex, pal, this.region.seed, lod, this.region.biome.key), band = { value: new THREE.Vector4() };
         const { mat } = plant3dMaterial(this.U, this.tex.tex, { uH: pg.H, uFlex: flex, uPushK: pushK, uGround: true, lod: band, fungus: f.form === 'mush', small: true });
         const b = new Batch(`ground3d:${f.key}${lod ? ':low' : ''}`, pg.geo, mat, null, 8, I3D, f.per, nc2);
         this.g3d.push(b); this.all.push(b);
@@ -535,7 +577,7 @@ export class Flora {
     for (const b of this.all) b.dirty = true;
   }
   /** stop following the settings (call when the world is thrown away) */
-  dispose() { this.offSettings?.(); this.offSettings = null; registerLiveFlora(null); }
+  dispose() { this.offSettings?.(); this.offSettings = null; this.offFam?.(); this.offFam = null; registerLiveFlora(null); }
 
   // ---------------------------------------------------------------- per frame
   /** camera basis for the cards, LOD chunk lists, physics field (call each frame before rendering) */
@@ -925,4 +967,10 @@ function cardGeo(seg: number) {
   g.setAttribute('uv', new THREE.Float32BufferAttribute(gu, 2));
   g.setIndex(gi);
   return g;
+}
+
+/** eight flower tints from the world's flora scheme: its accents at two lights, its second accent and pale bone */
+function bloomTints(pal: import('./palette').Palette, biome: import('./region').BiomeKey): number[] {
+  const sc = schemeFor(pal, biome), a = sc.acc;
+  return [RAMPS[a[0]][4], RAMPS[a[1 % a.length]][4], RAMPS.bone[5], RAMPS[a[0]][5], RAMPS[sc.acc2][5], RAMPS[a[2 % a.length]][4], RAMPS.bone[4], RAMPS[a[1 % a.length]][5]];
 }

@@ -13,7 +13,8 @@ import * as THREE from 'three';
 import { PixelCanvas } from '../limbo/gfx/pixel';
 import { Rand } from '../core/rand';
 import { rampFor, rampNamed, kinRamps, stone, nugget, prism, crackLine, leafStroke, fillPoly, Mask, toPalette, type P2 } from './pixelKit';
-import { VEYR, RIVALS, type Palette } from './palette';
+import { VEYR, RIVALS, turfFor, type Palette, type Turf } from './palette';
+import type { RampName } from '../art/palette';
 
 /** ground pixel density: pixels per metre (the terrain, water and rock shaders read it) */
 export const TS = 48;
@@ -67,6 +68,7 @@ export const BLOCKS: Record<number, { top: number[]; side: number; deep: number;
 };
 
 const RF = (c: number) => rampFor(c, 7);
+const lum = (c: number) => ((c >> 16) & 255) * 0.3 + ((c >> 8) & 255) * 0.59 + (c & 255) * 0.11;
 /** a pixel inside the tile, wrapping */
 const W = (v: number) => ((Math.floor(v) % T) + T) % T;
 const clampI = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -177,55 +179,78 @@ function blade1(pc: PixelCanvas, x: number, y: number, len: number, lean: number
   }
 }
 /**
- * Turf: a calm floor of broad plates in two neighbouring greens (bare earth showing where it is thin), short blade
- * marks scattered on it, then distinct tussocks spaced apart and drawn back to front: a fan of blades from a shaded
- * root, the sun side lit, the shadow side edged in the darkest step, a bright tip (sun-cured on some). Flower specks
- * and clover where it is lush, fallen straw where it is dry. lush 0..1: 0 thin and dry, 1 dense and in flower.
+ * Turf: a calm, mid-dark floor of broad plates (bare earth where it is thin), the heather in a few drifts with ragged
+ * drawn edges, then tussocks spaced apart and drawn back to front: a fan of blades from a shaded root, the sun side
+ * lit, the shadow side a step darker, a lit tip (sun-cured on some). Flowers grow in little colonies inside the
+ * drifts, never as speckle. The plants above carry the bright values; the ground stays below them.
+ * lush 0..1: 0 thin and dry, 1 dense and in flower. dry: the cured variant on poor soil.
  */
-function grassTop(pc: PixelCanvas, pal: Palette, base: number, seed: number, lush: number) {
-  const r = new Rand(seed), S = RF(pal.soil), kin = kinRamps(base), G = kin[0], D = RF(pal.grassDry);
-  // the floor: small plates, mostly one green with the next step down among them (a calm turf, not camouflage)
-  const P = plates(pc, r, 8, G, [3, 3, 3, 2]);
-  // bare earth in the thin places (whole plates, so the patches have drawn edges); a mixed hash per plate, since a
-  // plain multiplicative one lines the bare plates up in columns
-  const bare = (c: number) => { let h = Math.imul(c ^ Math.imul(seed, 0x9e3779b1), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
-  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const c = P.map[y * T + x]; if (bare(c) < 0.14 - lush * 0.12) pc.set(x, y, S[(c & 1) + 2]); }
-  // blade marks on the floor: two-pixel strokes, a lit one over a shaded one
-  for (let i = 0; i < Math.round((120 + lush * 70) * AREA); i++) { const x = r.int(0, T - 1), y = r.int(0, T - 1); pc.set(x, y, G[4]); pc.set(x, y + 1, G[1]); }
+function grassTop(pc: PixelCanvas, pal: Palette, tf: Turf, seed: number, lush: number, dry = false) {
+  const r = new Rand(seed), S = rampFor(pal.soil, 6), R6 = (n: RampName) => rampNamed(n, 6);
+  const F = dry ? rampNamed('soil', 6) : R6(tf.floor), Tu = R6(dry ? tf.dry : tf.tuft), He = R6(dry ? tf.tuft : tf.heath), D = R6(tf.dry);
+  // the floor: two neighbouring tones only (mid and the step under it), so it reads as one calm ground
+  // (the dry floor is earth at the planet soil's own value, a step either side, never lighter than the soil ramp's mid)
+  const SO = rampNamed('soil', 6), si = Math.max(1, Math.min(3, SO.reduce((b, c, i) => (Math.abs(lum(c) - lum(pal.soil)) < Math.abs(lum(SO[b]) - lum(pal.soil)) ? i : b), 0)));
+  const P = plates(pc, r, 11, F, dry ? [si, si, si, si + 1] : tf.tone ?? [2, 2, 2, 1]);
+  const hash = (c: number) => { let h = Math.imul(c ^ Math.imul(seed, 0x9e3779b1), 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16; return (h >>> 0) / 4294967296; };
+  // each plate's centre (a circular mean, since plates wrap round the tile)
+  let nc = 0; for (let i = 0; i < T * T; i++) nc = Math.max(nc, P.map[i] + 1);
+  const cs = new Float32Array(nc * 4), TW = (Math.PI * 2) / T;
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) { const c = P.map[y * T + x] * 4; cs[c] += Math.cos(x * TW); cs[c + 1] += Math.sin(x * TW); cs[c + 2] += Math.cos(y * TW); cs[c + 3] += Math.sin(y * TW); }
+  const cx = (c: number) => (Math.atan2(cs[c * 4 + 1], cs[c * 4]) / TW + T) % T, cy = (c: number) => (Math.atan2(cs[c * 4 + 3], cs[c * 4 + 2]) / TW + T) % T;
+  // drifts of heather: a few ragged patches made of whole plates (so their edges are the floor's own drawn facets)
+  const drifts = Array.from({ length: dry ? 0 : r.int(3, 5) }, () => ({ x: r.range(0, T), y: r.range(0, T), rad: r.range(14, 30) * (0.6 + lush * 0.5), ph: [r.range(0, 6.3), r.range(0, 6.3)], k: [r.int(2, 3), r.int(4, 6)] }));
+  const wrapD = (a: number) => { a = (a + T / 2) % T; return (a < 0 ? a + T : a) - T / 2; };
+  const inDrift = (x: number, y: number) => {
+    for (const d of drifts) {
+      const dx = wrapD(x - d.x), dy = wrapD(y - d.y), a = Math.atan2(dy, dx);
+      const rr = d.rad * (0.82 + 0.13 * Math.sin(a * d.k[0] + d.ph[0]) + 0.07 * Math.sin(a * d.k[1] + d.ph[1]));
+      if (dx * dx + dy * dy < rr * rr) return true;
+    }
+    return false;
+  };
+  const plateIn = new Uint8Array(nc);
+  for (let c = 0; c < nc; c++) plateIn[c] = inDrift(cx(c), cy(c)) ? 1 : 0;
+  const drift = new Uint8Array(T * T);
+  for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
+    const i = y * T + x, c = P.map[i], h = hash(c);
+    if (plateIn[c]) { drift[i] = 1; pc.set(x, y, He[h < 0.4 ? 1 : 2]); }
+    else if (h < (dry ? 0.26 : 0.1) - lush * 0.08) pc.set(x, y, S[dry ? 3 : (c & 1) + 1]);
+  }
+  // a little grain on the floor: short strokes one step up, few and soft
+  for (let i = 0; i < Math.round((22 + lush * 14) * AREA); i++) { const x = r.int(0, T - 1), y = r.int(0, T - 1), R = drift[y * T + x] ? He : F; pc.set(x, y, R[3]); pc.set(x, y + 1, R[2]); }
   // tussocks, kept apart, back (top) to front
   const tufts: { x: number; y: number; n: number; R: number[] }[] = [];
-  const want = Math.round((19 + lush * 14) * AREA);
-  for (let t = 0; tufts.length < want && t < want * 6; t++) {
+  const want = Math.round((dry ? 6 : 8 + lush * 8) * (tf.dens ?? 1) * AREA);
+  for (let t = 0; tufts.length < want && t < want * 8; t++) {
     const x = r.int(0, T - 1), y = r.int(0, T - 1);
-    if (tufts.some((q) => Math.abs(q.x - x) < 3 && Math.abs(q.y - y) < 3)) continue;
-    tufts.push({ x, y, n: r.int(3, 6), R: r.chance(0.15) ? kin[1] : r.chance(0.12 + (1 - lush) * 0.3) ? D : G });
+    if (tufts.some((q) => Math.abs(q.x - x) < 5 && Math.abs(q.y - y) < 4)) continue;
+    tufts.push({ x, y, n: r.int(4, 7), R: drift[y * T + x] ? He : r.chance(dry ? 0.25 : 0.03 + (1 - lush) * 0.08) ? (dry ? He : D) : Tu });
   }
   tufts.sort((a, b) => a.y - b.y);
   for (const t of tufts) {
     // the root's shadow, falling down and to the right
     pc.set(t.x, t.y + 1, t.R[0]); pc.set(t.x + 1, t.y + 1, t.R[0]); pc.set(t.x + 2, t.y + 1, t.R[1]);
-    const reach = r.int(4, 6);
+    const reach = r.int(5, 8);
     for (let b = 0; b < t.n; b++) {
       const fan = (b - (t.n - 1) / 2) * 1.1, len = Math.max(3, Math.round(reach - Math.abs(fan) * 0.7 + r.range(-0.5, 0.5)));
-      const sun = fan < 0, dry = r.chance(0.08 + (1 - lush) * 0.3);
-      blade1(pc, t.x + Math.round(fan), t.y, len, fan * 0.45, t.R, sun ? 4 : 2, dry ? D[5] : t.R[sun ? 6 : 5]);
+      const sun = fan < 0, cured = r.chance(dry ? 0.4 : 0.03 + (1 - lush) * 0.08);
+      blade1(pc, t.x + Math.round(fan), t.y, len, fan * 0.45, t.R, sun ? 3 : 2, cured ? D[4] : t.R[sun ? (r.chance(0.25) ? 5 : 4) : 4]);
     }
   }
-  // flower specks: a four-petal cross round an eye
-  if (lush > 0.4) for (let i = 0; i < Math.round(1.2 * AREA * lush); i++) {
-    const F = RF(r.pick(pal.bloom)), x = r.int(1, T - 2), y = r.int(1, T - 2), O = rampNamed('ochre');
-    pc.set(x, y - 1, F[5]); pc.set(x - 1, y, F[5]); pc.set(x + 1, y, F[4]); pc.set(x, y + 1, F[3]); pc.set(x, y, O[5]); pc.set(x + 1, y + 1, F[1]);
-  }
-  // clover: three leaflets round a dark heart
-  const Cl = rampNamed('sage');
-  for (let i = 0; i < Math.round(0.8 * AREA * lush); i++) {
-    const x = r.int(1, T - 2), y = r.int(1, T - 2);
-    pc.set(x, y - 1, Cl[4]); pc.set(x - 1, y, Cl[4]); pc.set(x + 1, y, Cl[3]); pc.set(x - 1, y - 1, Cl[5]); pc.set(x + 1, y - 1, Cl[3]); pc.set(x, y, Cl[1]); pc.set(x, y + 1, Cl[2]);
+  // flowers: a few colonies inside the drifts, one bloom colour each, a lit petal pixel over a shaded one
+  if (lush > 0.4 && !dry) for (const d of drifts) {
+    if (!r.chance(0.7)) continue;
+    const Fl = rampFor(r.pick(pal.bloom), 6), n = Math.round(r.range(5, 12) * lush);
+    for (let i = 0; i < n; i++) {
+      const a = r.range(0, 6.3), q = r.range(0, d.rad * 0.6), x = Math.round(d.x + Math.cos(a) * q), y = Math.round(d.y + Math.sin(a) * q);
+      pc.set(x, y - 1, Fl[4]); pc.set(x, y, Fl[3]); pc.set(x + 1, y, Fl[2]); pc.set(x, y + 1, He[0]);
+    }
   }
   // fallen straw where it is dry
-  for (let i = 0; i < Math.round(2 * AREA * (1.2 - lush)); i++) {
+  for (let i = 0; i < Math.round((dry ? 3 : 1) * AREA * (1.2 - lush)); i++) {
     let x = r.int(0, T - 1), y = r.int(0, T - 1); const dx = r.pick([-1, 1]), l = r.int(4, 7);
-    for (let j = 0; j < l; j++) { pc.set(x, y, D[5]); pc.set(x, y + 1, D[2]); x += dx; if (r.chance(0.3)) y += r.pick([-1, 1]); }
+    for (let j = 0; j < l; j++) { pc.set(x, y, D[4]); pc.set(x, y + 1, D[1]); x += dx; if (r.chance(0.3)) y += r.pick([-1, 1]); }
   }
   tidy(pc);
 }
@@ -249,17 +274,17 @@ function grassSide(pc: PixelCanvas, grass: number, soil: number, seed: number) {
  *  and a glint, pale root threads, a twig or two. stones 0..1 sets how stony it is (soilB is the stony variant) */
 function soilTop(pc: PixelCanvas, soil: number, seed: number, stones = 1) {
   const r = new Rand(seed), S = RF(soil), St = rampNamed('stone'), Tw = rampNamed('fur');
-  plates(pc, r, 10, S, [2, 3, 3, 4], { bevel: true });
-  for (let i = 0; i < 4 * AREA; i++) crackLine(pc, r.int(0, T - 1), r.int(0, T - 1), r.int(4, 10), S[0], S[5], r);
-  // clods: lumps of the soil itself, lit facet, dark rim, contact shadow
-  for (let i = 0; i < 9 * AREA; i++) stone(pc, r.int(0, T - 1), r.int(0, T - 1), r.range(3, 6), r.range(2.5, 4.5), S, r, S[0]);
+  plates(pc, r, 12, S, [2, 3, 3], { bevel: true });
+  for (let i = 0; i < 2 * AREA; i++) crackLine(pc, r.int(0, T - 1), r.int(0, T - 1), r.int(4, 10), S[1], S[4], r);
+  // clods: lumps of the soil itself, lit facet, a soft rim (never a black outline: from 30 m that is speckle)
+  for (let i = 0; i < 4 * AREA; i++) stone(pc, r.int(0, T - 1), r.int(0, T - 1), r.range(4, 7), r.range(3, 5), S, r, S[1], 1);
   // roots: pale threads with a shadow under
   for (let i = 0; i < 1.5 * AREA; i++) {
     let x = r.int(0, T - 1), y = r.int(0, T - 1); const dx = r.pick([-1, 1]);
     for (let j = 0; j < r.int(6, 14); j++) { pc.set(x, y, S[6]); pc.set(x, y + 1, S[1]); x += dx; if (r.chance(0.35)) y += r.pick([-1, 1]); }
   }
   // pebbles: faceted 3-6 px stones with an outline and a glint
-  for (let i = 0; i < Math.round((1.5 + stones * 4) * AREA); i++) stone(pc, r.int(0, T - 1), r.int(0, T - 1), r.range(3, 5.5), r.range(2.5, 4.5), r.chance(0.6) ? St : r.chance(0.5) ? rampNamed('slate') : rampNamed('sand'), r, S[0]);
+  for (let i = 0; i < Math.round((0.8 + stones * 2.2) * AREA); i++) stone(pc, r.int(0, T - 1), r.int(0, T - 1), r.range(3.5, 6), r.range(3, 4.5), r.chance(0.6) ? St : r.chance(0.5) ? rampNamed('slate') : rampNamed('sand'), r, S[1], 1);
   for (let i = 0; i < AREA; i++) { let x = r.int(0, T - 1), y = r.int(0, T - 1); const dx = r.pick([-1, 1]); for (let j = 0; j < r.int(5, 9); j++) { pc.set(x, y, Tw[4]); pc.set(x, y + 1, Tw[1]); x += dx; if (r.chance(0.25)) y += 1; } }
   tidy(pc);
 }
@@ -620,10 +645,14 @@ function litter(pc: PixelCanvas, soil: number, foliage: number[], seed: number) 
   soilTop(pc, soil, seed, 0.3);
   const r = new Rand(seed + 5), Tw = rampNamed('fur');
   for (let i = 0; i < AREA; i++) { let x = r.int(0, T - 1), y = r.int(0, T - 1); const dx = r.pick([-1, 1]); for (let j = 0; j < r.int(6, 12); j++) { pc.set(x, y, Tw[3]); pc.set(x, y + 1, Tw[1]); x += dx; if (r.chance(0.25)) y += 1; } }
-  const browns: number[][] = [rampNamed('rust'), rampNamed('ochre'), rampNamed('clay'), rampNamed('coral')];
-  for (let i = 0; i < 20 * AREA; i++) {
-    const R0 = r.chance(0.06) ? rampFor(r.pick(foliage)) : r.pick(browns);
-    leafStroke(pc, r.range(0, T), r.range(0, T), r.range(0, Math.PI * 2), r.range(3, 5.5), r.range(1.2, 2), R0, r, { midrib: false, notch: r.chance(0.2) });
+  // fallen leaves in the browns of the soil and the cured straw, a rare one still in the planet's leaf colour, and
+  // dropped in loose drifts rather than evenly, so the litter has places where it lies thick
+  const browns: number[][] = [rampNamed('fur'), rampNamed('ochre'), rampNamed('clay'), rampNamed('soil')];
+  const heaps = Array.from({ length: 5 }, () => [r.range(0, T), r.range(0, T)]);
+  for (let i = 0; i < 14 * AREA; i++) {
+    const R0 = r.chance(0.04) ? rampFor(r.pick(foliage)) : r.pick(browns), hp = r.chance(0.55) ? r.pick(heaps) : null;
+    const lx = hp ? hp[0] + r.range(-20, 20) : r.range(0, T), ly = hp ? hp[1] + r.range(-14, 14) : r.range(0, T);
+    leafStroke(pc, ((lx % T) + T) % T, ((ly % T) + T) % T, r.range(0, Math.PI * 2), r.range(3, 5.5), r.range(1.2, 2), R0, r, { midrib: false, notch: r.chance(0.2) });
   }
   tidy(pc);
 }
@@ -680,7 +709,7 @@ function crater(pc: PixelCanvas, seed: number) {
 
 // ================================================================================================ the array
 /** paint every layer for this palette into a mipmapped array texture (avg: each layer's mean colour, 0xRRGGBB) */
-export function buildBlockTexture(pal: Palette, seed: number): { tex: THREE.DataArrayTexture; avg: number[]; ms: number } {
+export function buildBlockTexture(pal: Palette, seed: number, biome?: string): { tex: THREE.DataArrayTexture; avg: number[]; ms: number } {
   const t0 = performance.now();
   const data = new Uint8Array(T * T * 4 * LAYERS);
   const avg: number[] = [];
@@ -699,8 +728,9 @@ export function buildBlockTexture(pal: Palette, seed: number): { tex: THREE.Data
   // the side and scatter layers are no longer drawn from (the terrain paints its cliffs and stones procedurally):
   // a flat fill keeps the array's layout for anything that still indexes them
   const flat = (c: number) => (p: PixelCanvas) => p.fill(c);
-  paint(L.grassA, (p) => grassTop(p, pal, pal.grass, s + 1, 0.55));
-  paint(L.grassB, (p) => grassTop(p, pal, pal.grass, s + 2, 1));
+  const tf = turfFor(pal, biome);
+  paint(L.grassA, (p) => grassTop(p, pal, tf, s + 1, 0.55));
+  paint(L.grassB, (p) => grassTop(p, pal, tf, s + 2, 1));
   paint(L.grassSide, flat(pal.soil));
   paint(L.soil, (p) => soilTop(p, pal.soil, s + 4));
   paint(L.rockA, (p) => rockTop(p, pal.rock, s + 5));
@@ -726,7 +756,7 @@ export function buildBlockTexture(pal: Palette, seed: number): { tex: THREE.Data
   paint(L.creep1, (p) => creep(p, 1, 802));
   paint(L.creep2, (p) => creep(p, 2, 803));
   paint(L.creepSide, flat(RIVALS[1].creep));
-  paint(L.dryA, (p) => grassTop(p, pal, pal.grassDry, s + 22, 0.1));
+  paint(L.dryA, (p) => grassTop(p, pal, tf, s + 22, 0.1, true));
   paint(L.drySide, flat(pal.soil));
   paint(L.mudSide, flat(pal.mud));
   paint(L.crater, (p) => crater(p, s + 25));

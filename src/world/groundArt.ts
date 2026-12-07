@@ -6,7 +6,7 @@
 import { PixelCanvas, mixHex } from '../limbo/gfx/pixel';
 import { rampFor, rampNamed, leafStroke, stone, fillPoly, Mask, tidy, toPalette, type P2 } from './pixelKit';
 import { Rand } from '../core/rand';
-import type { Palette } from './palette';
+import { turfFor, type Palette } from './palette';
 
 export type GroundKind = 'grass' | 'tall' | 'dry' | 'clover' | 'flower' | 'fern' | 'mush' | 'sedge' | 'pebble' | 'litter' | 'twig';
 export interface GroundSprite { kind: GroundKind; pc: PixelCanvas; flat: boolean; /** bloom colour index for flowers */ tint: number }
@@ -36,16 +36,13 @@ function blade(pc: PixelCanvas, x: number, y: number, len: number, lean: number,
   return [tipX, tipY];
 }
 
-function tussock(r: Rand, pal: Palette, kind: 'grass' | 'tall' | 'dry', size: number): PixelCanvas {
+function tussock(r: Rand, pal: Palette, kind: 'grass' | 'tall' | 'dry', size: number, biome?: string): PixelCanvas {
   const W = Math.round(14 + size * 8), H = Math.round(kind === 'tall' ? 18 + size * 8 : 10 + size * 7);
   const pc = canvas(W, H + 2);
-  // living blades lean green whatever the turf colour; the planet's hue still shows through
-  const g0 = kind === 'dry' ? mixHex(pal.grassDry, pal.grass, 0.25) : mixHex(pal.grass, 0x6e9a3a, 0.3);
-  const ramps = [
-    R(g0, 7, 0.62), R(mixHex(g0, 0x8ab040, 0.22), 7, 0.6), R(mixHex(g0, 0x2e5a34, 0.25), 7, 0.6),
-    R(mixHex(g0, pal.grassDry, kind === 'dry' ? 0.6 : 0.3), 7, 0.55),
-  ];
-  const dry = R(mixHex(pal.grassDry, 0xd8c890, 0.25), 6, 0.5);
+  // the turf's own ramps (palette.turfFor), so a tussock sits on the ground it grows from
+  const tf = turfFor(pal, biome), Tu = rampNamed(tf.tuft), Fl = rampNamed(tf.floor), Dr = rampNamed(tf.dry);
+  const ramps = kind === 'dry' ? [Dr, Tu, Fl, Dr] : [Tu, Tu, Fl, Dr];
+  const dry = rampNamed(tf.dry, 6);
   const n = kind === 'tall' ? r.int(16, 24) : r.int(14 + size * 6, 22 + size * 8);
   const cx = W / 2, by = H;
   // back layer then front layer
@@ -187,12 +184,12 @@ function litter(r: Rand, pal: Palette, twig: boolean): PixelCanvas {
 }
 
 /** the full ground-cover set for a planet */
-export function paintGround(pal: Palette, seed: number): GroundSprite[] {
+export function paintGround(pal: Palette, seed: number, biome?: string): GroundSprite[] {
   const r = new Rand(seed ^ 0x6a0d), out: GroundSprite[] = [];
   const add = (kind: GroundKind, pc: PixelCanvas, flat = false, tint = 0) => out.push({ kind, pc, flat, tint });
-  for (let i = 0; i < 8; i++) add('grass', tussock(r, pal, 'grass', i % 3));
-  for (let i = 0; i < 4; i++) add('tall', tussock(r, pal, 'tall', 1 + (i % 2)));
-  for (let i = 0; i < 5; i++) add('dry', tussock(r, pal, 'dry', i % 3));
+  for (let i = 0; i < 8; i++) add('grass', tussock(r, pal, 'grass', i % 3, biome));
+  for (let i = 0; i < 4; i++) add('tall', tussock(r, pal, 'tall', 1 + (i % 2), biome));
+  for (let i = 0; i < 5; i++) add('dry', tussock(r, pal, 'dry', i % 3, biome));
   for (let i = 0; i < 4; i++) add('clover', clover(r, pal));
   for (let i = 0; i < pal.bloom.length * 2; i++) add('flower', flower(r, pal, i % pal.bloom.length), false, i % pal.bloom.length);
   for (let i = 0; i < 4; i++) add('fern', youngFern(r, pal));
