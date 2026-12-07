@@ -245,6 +245,48 @@
   "screens": {},
   "notes": "salvage: a cable loom with a length of its ladder tray (4 copper_wire)"
  },
+ "wreck_panel": {
+  "name": "wreck_panel",
+  "file": "models/v9/wreck_panel.glb",
+  "bytes": 37860,
+  "tris": 1306,
+  "atlas": 128,
+  "density": 32,
+  "min": [
+   -0.625,
+   -0.0806,
+   -0.425
+  ],
+  "max": [
+   0.6393,
+   0.1958,
+   0.425
+  ],
+  "nodes": {},
+  "screens": {},
+  "notes": "salvage: a crumpled hull panel (2 iron_plate)"
+ },
+ "wreck_panel_band": {
+  "name": "wreck_panel_band",
+  "file": "models/v9/wreck_panel_band.glb",
+  "bytes": 42344,
+  "tris": 1480,
+  "atlas": 128,
+  "density": 32,
+  "min": [
+   -0.625,
+   -0.0759,
+   -0.425
+  ],
+  "max": [
+   0.6393,
+   0.2379,
+   0.425
+  ],
+  "nodes": {},
+  "screens": {},
+  "notes": "salvage: a crumpled hull panel (2 iron_plate)"
+ },
  "wreck_rcs": {
   "name": "wreck_rcs",
   "file": "models/v9/wreck_rcs.glb",
@@ -265,6 +307,48 @@
   "nodes": {},
   "screens": {},
   "notes": "salvage: an RCS thruster quad (2 copper_wire)"
+ },
+ "wreck_shield": {
+  "name": "wreck_shield",
+  "file": "models/v9/wreck_shield.glb",
+  "bytes": 24616,
+  "tris": 1074,
+  "atlas": 64,
+  "density": 32,
+  "min": [
+   -0.42,
+   0.0084,
+   -0.3
+  ],
+  "max": [
+   0.42,
+   0.1969,
+   0.3553
+  ],
+  "nodes": {},
+  "screens": {},
+  "notes": "salvage: a heat-shield segment (1 iron_plate)"
+ },
+ "wreck_shield_b": {
+  "name": "wreck_shield_b",
+  "file": "models/v9/wreck_shield_b.glb",
+  "bytes": 26944,
+  "tris": 1126,
+  "atlas": 64,
+  "density": 32,
+  "min": [
+   -0.4325,
+   0.0293,
+   -0.3
+  ],
+  "max": [
+   0.42,
+   0.1992,
+   0.3628
+  ],
+  "nodes": {},
+  "screens": {},
+  "notes": "salvage: a heat-shield segment (1 iron_plate)"
  },
  "wreck_strut": {
   "name": "wreck_strut",

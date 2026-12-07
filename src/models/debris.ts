@@ -151,7 +151,8 @@ function panelPiece(seed: number, banded: boolean): THREE.Group {
   const f = new THREE.Mesh(crumpled(0.12, d * 0.9, 0.05, seed + 3, 0.04), dark); f.position.set(-w * 0.46, -0.03, 0); g.add(f);
   return g;
 }
-// procedural stand-ins for the Blender pieces (shown only if the .glb is missing from this build)
+// procedural stand-ins for the Blender pieces (shown only if the .glb is missing from this build; shieldPiece and
+// panelPiece above are the sheet pieces' stand-ins)
 function strutFallback(): THREE.Group {
   const g = new THREE.Group(), hull = M('panel_hull_white', 0xd2ccbc), chrome = M('metal_machined'), steel = M('metal_machined');
   const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.9, 12), hull); cyl.rotation.z = Math.PI / 2; g.add(cyl);
@@ -186,13 +187,18 @@ export function crashDebris(scene: THREE.Object3D, x: number, z: number, dirX: n
     const K = KIND[kind], id = i + 1;
     const holder = new THREE.Group(); holder.name = 'wreck:' + kind;
     let model: THREE.Object3D;
-    if (kind === 'shield') model = shieldPiece(seed * 7 + i);
+    // the sheet pieces come in two Blender variants each (tools/blender/models/wreck_sheet.py): shields from two rings
+    // of the heat shield, and the one panel from the pod's orange waist band
+    const glb = kind === 'shield' ? (i % 2 ? 'wreck_shield_b' : 'wreck_shield') : kind === 'panel' ? (i === 7 ? 'wreck_panel_band' : 'wreck_panel') : K.glb;
+    const isGlb = !!glb && !!glbInfo(glb);
+    if (glb && isGlb) { model = placeGlb(holder, glb); (model.userData.ready as Promise<THREE.Object3D | null>).then((c) => c?.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.receiveShadow = true; } })); }
+    else if (kind === 'shield') model = shieldPiece(seed * 7 + i);
     else if (kind === 'panel') model = panelPiece(seed * 5 + i, i === 7);
-    else if (K.glb && glbInfo(K.glb)) { model = placeGlb(holder, K.glb); (model.userData.ready as Promise<THREE.Object3D | null>).then((c) => c?.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.receiveShadow = true; } })); }
     else model = kind === 'strut' ? strutFallback() : kind === 'engine' ? boxFallback(0.7, 0.55, 0.5, 0x8a5a3a) : boxFallback(0.5, 0.3, 0.45, 0x5c5650);
     if (model.parent !== holder) holder.add(model);
-    // sheet metal lies with its own lift (it is bent up); machined pieces stand on their base
-    model.position.y += kind === 'shield' || kind === 'panel' ? 0.05 : 0;
+    // sheet metal lies with its own lift (it is bent up; the Blender panel's stringers hang 8 cm under its origin);
+    // machined pieces stand on their base
+    model.position.y += kind === 'panel' ? (isGlb ? 0.06 : 0.05) : kind === 'shield' && !isGlb ? 0.05 : 0;
     // the tilt goes on the model inside the holder, so the holder's position is the piece's ground point
     model.rotation.set(tx, 0, tz);
     put(holder, -along, side, 0, yaw, [0, 0], layer);
