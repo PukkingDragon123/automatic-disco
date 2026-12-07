@@ -201,6 +201,8 @@ def build(check_only=False):
         sub.subset(f)
         dst = os.path.join(FONTS, out)
         f.flavor = 'woff2'
+        # the source's own dates, so a rebuild with the same UI strings writes the same bytes
+        f.recalcTimestamp = False
         f.save(dst)
         print('wrote', os.path.relpath(dst, REPO), os.path.getsize(dst), 'bytes')
     print('UI characters (non-ASCII):', len(need))

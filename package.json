@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit -p .",
     "models:build": "tools/blender/.venv/bin/python tools/blender/build.py",
     "models:preview": "tools/blender/.venv/bin/python tools/blender/preview.py",
+    "posters:build": "python3 tools/posters/build.py",
     "desktop:dev": "node electron/dev.mjs",
     "desktop:build": "vite build && electron-builder --config electron/electron-builder.yml --dir",
     "desktop:win": "vite build && electron-builder --config electron/electron-builder.yml --win zip --x64",
