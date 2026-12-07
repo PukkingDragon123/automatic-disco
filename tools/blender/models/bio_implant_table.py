@@ -56,7 +56,7 @@ stencil(m, b, 'IMPLANT', (-0.1, PY + 0.11, 0.051), (0, 0, 1), size=(0.7, 0.1), f
 deco(m, b, 'hazard', (-0.92, PY + 0.11, 0.052), (0, 0, 1), size=(0.36, 0.1))
 deco(m, b, 'hazard', (0.72, PY + 0.11, 0.052), (0, 0, 1), size=(0.36, 0.1))
 # ---- the restraint hoops: padded steel bows hinged on the back side, latched on the front
-HR, HH = CW + 0.04, 1.06
+HR, HH = CW + 0.1, 1.72        # tall bows: they arch over a lying beast's back
 for k, x in enumerate((-0.82, -0.12, 0.56)):
     bow = [(x, SY + 0.08, -HR)] + [(x, SY + 0.08 + math.sin(t) * (HH - SY - 0.08), -math.cos(t) * HR) for t in [PI * j / 10 for j in range(1, 10)]] + [(x, SY + 0.08, HR)]
     b.tube(bow, 0.028, zone='steel', sides=6)
@@ -71,8 +71,8 @@ for k, x in enumerate((-0.82, -0.12, 0.56)):
     b.box((0.12, 0.12, 0.06), at=(x, SY + 0.06, HR + 0.01), zone='paint_red', bevel=0.008)
     lever(b, (x + 0.07, SY + 0.1, HR + 0.05), length=0.26, tilt=0.5, axis='x', zone='steel', grip='rubber')
     # a leather tie-down under each hoop, buckled
-    strap(b, [(x + 0.1, SY + 0.12, -HR + 0.05), (x + 0.1, 0.72, -0.3), (x + 0.1, 0.84, 0.0), (x + 0.1, 0.72, 0.3), (x + 0.1, SY + 0.12, HR - 0.05)], w=0.07, t=0.008, zone='leather', across=(1, 0, 0))
-    buckle(b, (x + 0.1, 0.74, 0.3), normal=(0, 0.6, 0.8), up=(0, -0.8, 0.6), w=0.09, h=0.06)
+    strap(b, [(x + 0.1, SY + 0.12, -HR + 0.05), (x + 0.1, 1.2, -0.42), (x + 0.1, 1.42, 0.0), (x + 0.1, 1.2, 0.42), (x + 0.1, SY + 0.12, HR - 0.05)], w=0.07, t=0.008, zone='leather', across=(1, 0, 0))
+    buckle(b, (x + 0.1, 1.24, 0.4), normal=(0, 0.6, 0.8), up=(0, -0.8, 0.6), w=0.09, h=0.06)
 # ---- the neck yoke at the head end: two padded uprights, a pivot, a top bar, a chin rest
 YX = X1 - 0.06
 for s in (-1, 1):

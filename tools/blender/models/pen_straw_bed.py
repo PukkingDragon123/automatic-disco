@@ -47,13 +47,13 @@ b.box((0.02, 0.2, 0.44), at=(XL - 0.066, 0.96, ZF - 0.36), zone='wood', bevel=0.
 stencil(m, b, 'BED', (XL - 0.077, 0.96, ZF - 0.36), (-1, 0, 0), size=(0.4, 0.17), fg=0xe8e2cc)
 
 # ---- the straw: a deep bed pressed into a hollow where the beast lies, a fresh heap at the back, loose stalks
-mound(b, (-0.02, -0.05), 0.9, 1.4, 0.3, 'straw', seed=3, n=14, rings=5, lump=0.1, top=0.55, sag=0.12)
-mound(b, (0.35, -1.05), 0.48, 0.32, 0.42, 'straw', seed=5, n=10, rings=3, lump=0.18, top=0.25)
-mound(b, (-0.55, 0.9), 0.38, 0.45, 0.34, 'straw', seed=6, n=10, rings=3, lump=0.16, top=0.3)
+mound(b, (-0.02, -0.05), 0.9, 1.4, 0.3, 'bedding', seed=3, n=14, rings=5, lump=0.1, top=0.55, sag=0.12)
+mound(b, (0.35, -1.05), 0.48, 0.32, 0.42, 'bedding', seed=5, n=10, rings=3, lump=0.18, top=0.25)
+mound(b, (-0.55, 0.9), 0.38, 0.45, 0.34, 'bedding', seed=6, n=10, rings=3, lump=0.16, top=0.3)
 stalks(b, (-0.02, -0.05), 0.9, 1.4, 0.24, 120, seed=9, zone='straw', spill=1.12)
 stalks(b, (0.0, ZF + 0.12), 0.8, 0.1, 0.0, 16, seed=10, zone='straw', spill=1.0)
 # the bale against the back board, and a forkful of hay on it
-bale(b, (-0.42, 0.18, ZB + 0.32), size=(0.82, 0.4, 0.44), yaw=0.04)
+bale(b, (-0.42, 0.18, ZB + 0.32), size=(0.82, 0.4, 0.44), yaw=0.04, zone='bedding')
 mound(b, (-0.42, ZB + 0.32), 0.3, 0.18, 0.12, 'hay', seed=12, n=8, rings=2, y0=0.56, top=0.3)
 
 # ---- the blanket over the top rail (two stripes), the halter on a hook, the bucket, the fork

@@ -33,13 +33,13 @@ b.box((2 * X0 - 0.1, 0.04, 0.12), at=(0, 0.225, Z0 - 0.05), zone='wood_worn', be
 stencil(m, b, 'NEST', (0.35, 0.11, Z0 - 0.028), (0, 0, 1), size=(0.6, 0.17), fg=0xe8e2cc)
 
 # ---- the bedding: deep straw, the bowl of twisted straw rope (four rings) lined with fleece
-mound(b, (0, 0), 0.84, 0.84, 0.2, 'straw', seed=2, n=14, rings=3, lump=0.08, top=0.6)
+mound(b, (0, 0), 0.84, 0.84, 0.2, 'bedding', seed=2, n=14, rings=3, lump=0.08, top=0.6)
 CX, CZ = -0.05, 0.05
 for k in range(4):
     r = 0.62 - k * 0.07
     y = 0.2 + k * 0.055
     ring = [(CX + math.cos(TAU * i / 14) * r, y + 0.012 * math.sin(i * 2.7 + k), CZ - math.sin(TAU * i / 14) * r) for i in range(14)]
-    b.tube(ring, 0.06 - k * 0.006, zone='straw', sides=5, closed=True, caps=False)
+    b.tube(ring, 0.06 - k * 0.006, zone='bedding' if k % 2 else 'rope', sides=5, closed=True, caps=False)
 mound(b, (CX, CZ), 0.48, 0.48, 0.06, 'wool', seed=7, n=12, rings=2, lump=0.12, y0=0.2, top=0.5)
 stalks(b, (0, 0), 0.84, 0.84, 0.2, 70, seed=3, zone='straw', spill=1.05)
 for k in range(8):

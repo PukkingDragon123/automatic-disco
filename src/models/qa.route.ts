@@ -23,7 +23,7 @@ import type { GlbMachineBatch } from '../factory/glbMachines';
 import { GLB_MACHINES } from '../factory/glbMachines';
 import { outline, segments, boundsOf } from '../rooms/grid';
 import { PROPS9, placeProp, preloadProps } from './props9';
-import type * as THREE from 'three';
+import * as THREE from 'three';
 
 type FX = { step(dt: number): void; render: { glb: Map<string, GlbMachineBatch>; group: THREE.Object3D } };
 type Piece = { k: string; x: number; z: number; r?: number };
@@ -100,8 +100,13 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     const S0 = SCENES[scene] ?? SCENES.lab;
     // a site near the core the rooms system takes (its step rule), plants felled
     let site: [number, number] | null = null;
-    for (let r = 8; r < 70 && !site; r += 1) for (let k = 0, n = Math.max(1, Math.round(r * 3)); k < n && !site; k++) {
+    // keep clear of the landed pod and its draped chute (the cloth's box, padded), so the shots show only the room
+    const cm = g.world.scene.getObjectByName('pod-chute'), cb = cm ? new THREE.Box3().setFromObject(cm).expandByScalar(1.5) : null;
+    const clear = (x: number, z: number) => Math.hypot(x + S0.w / 2 - core.x, z + S0.d / 2 - core.z) > 12
+      && (!cb || x + S0.w < cb.min.x || x > cb.max.x || z + S0.d < cb.min.z || z > cb.max.z);
+    for (let r = 12; r < 70 && !site; r += 1) for (let k = 0, n = Math.max(1, Math.round(r * 3)); k < n && !site; k++) {
       const a = (k / n) * Math.PI * 2, x = Math.round(core.x + Math.cos(a) * r), z = Math.round(core.z + Math.sin(a) * r);
+      if (!clear(x, z)) continue;
       const why = sys.siteReasons(outline({ x, z, w: S0.w, d: S0.d })).filter((q) => !/tree|plant/i.test(q));
       if (!why.length) site = [x, z];
     }
@@ -163,7 +168,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     g.cam.followFn(null);
     g.cam.lookAt(mid.x, mid.z, true);
     g.cam.distGoal = g.cam.dist = Number(P.get('dist') ?? (scene === 'all' ? 30 : 15));
-    g.cam.yaw = g.cam.yawGoal = (Number(P.get('yaw') ?? 200) * Math.PI) / 180;
+    g.cam.yaw = g.cam.yawGoal = (Number(P.get('yaw') ?? 20) * Math.PI) / 180;
     if (P.has('pitch')) { const c = g.cam as unknown as { pitch: number; pitchGoal?: number }; c.pitch = Number(P.get('pitch')); if ('pitchGoal' in c) c.pitchGoal = c.pitch; }
   };
   if (!document.getElementById('models-qa-css')) { const st = document.createElement('style'); st.id = 'models-qa-css'; st.textContent = '.sub7{display:none!important}'; document.head.append(st); }
@@ -186,7 +191,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     console.log(`MODELS ${scene}: ${s.glb}/${s.of} drawn from .glb, props ${s.props} after ${((performance.now() - t0) / 1000).toFixed(1)} s${s.procedural.length ? ' (procedural: ' + s.procedural.join(', ') + ')' : ''} room ${s.room} [${s.check}] status ${JSON.stringify(s.status)}${s.booked ? ' booked ' + s.booked : ''}`);
   };
   report();
-  const look = (kind: string, d = 8, yaw = 200) => {
+  const look = (kind: string, d = 8, yaw = 20) => {
     const b = list.find((q) => q.kind === kind);
     if (b) mid = { x: b.x, z: b.z }; else return false;
     frame(); g.cam.distGoal = g.cam.dist = d; g.cam.yaw = g.cam.yawGoal = (yaw * Math.PI) / 180; return true;

@@ -78,8 +78,8 @@
  "bio_implant_table": {
   "name": "bio_implant_table",
   "file": "models/v9/bio_implant_table.glb",
-  "bytes": 224844,
-  "tris": 6153,
+  "bytes": 224104,
+  "tris": 6109,
   "atlas": 256,
   "density": 32,
   "min": [
@@ -136,7 +136,7 @@
  "bio_nest": {
   "name": "bio_nest",
   "file": "models/v9/bio_nest.glb",
-  "bytes": 173376,
+  "bytes": 172760,
   "tris": 4526,
   "atlas": 256,
   "density": 32,
@@ -1766,7 +1766,7 @@
  "pen_straw_bed": {
   "name": "pen_straw_bed",
   "file": "models/v9/pen_straw_bed.glb",
-  "bytes": 178352,
+  "bytes": 177672,
   "tris": 4334,
   "atlas": 256,
   "density": 28.88,
