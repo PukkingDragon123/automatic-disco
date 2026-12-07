@@ -328,12 +328,14 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
         const ux = ax.x / al, uz = ax.z / al, ox = uz * 0.94 - ux * 0.34, oz = -ux * 0.94 - uz * 0.34;
         return look(p.x, p.z, d, (Math.atan2(ox, oz) * 180) / Math.PI, 30, 0.2);
       },
-      // the claw's tree (the last one cut) and the arm: side-on to the line from the pod to the stump
-      lookClaw: (d = 12) => {
+      // the claw's tree (the last one cut) seen from over the pod's side, looking out along the arm: the stump, what
+      // is left of the trunk and the arm reaching in from below (the hull stays behind the camera)
+      lookClaw: (d = 10) => {
         const T = fell.trees, t = T[T.length - 1]; if (!t) return null;
-        const mx = (t.base.x + pod.x) / 2, mz = (t.base.z + pod.z) / 2, ux = t.base.x - pod.x, uz = t.base.z - pod.z, ul = Math.hypot(ux, uz) || 1;
-        const ox = (uz / ul) * 0.9 + (ux / ul) * 0.45, oz = (-ux / ul) * 0.9 + (uz / ul) * 0.45;
-        look(mx * 0.35 + t.base.x * 0.65, mz * 0.35 + t.base.z * 0.65, d, (Math.atan2(ox, oz) * 180) / Math.PI, 34, 0.3);
+        const ux = t.base.x - pod.x, uz = t.base.z - pod.z, ul = Math.hypot(ux, uz) || 1;
+        const e = t.body ? t.body.toWorld(t.axisAt(t.sh.boleTop), new THREE.Vector3()) : t.base;
+        const cx = (t.base.x + e.x) / 2 + (ux / ul) * 0.8, cz = (t.base.z + e.z) / 2 + (uz / ul) * 0.8;
+        look(cx, cz, d, (Math.atan2(-ux / ul + uz / ul * 0.3, -uz / ul - ux / ul * 0.3) * 180) / Math.PI, 52, 0.2);
         return [t.phase, t.logs.length, t.limbed, t.stripped];
       },
       clean: () => { if (!document.getElementById('phys-qa-css')) { const st = document.createElement('style'); st.id = 'phys-qa-css'; st.textContent = '.sub7{display:none!important}'; document.head.append(st); } return true; },
