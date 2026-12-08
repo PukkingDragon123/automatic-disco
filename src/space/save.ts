@@ -1,9 +1,7 @@
 // MERIDIAN's save (V9 section 3): one slot in localStorage under 'meridian.save1', apart from ODDWORLD's saves.
 // It holds the mission: the seed, when it began, and the run's flags (the asteroid base rides in flags['base'],
-// src/space/rock/sim.ts Base.save; later rounds add their own flags beside it). The ship-hub QA route
-// (shipFlow.ts) keeps its run in a slot of its own, SHIP_KEY.
+// src/space/rock/sim.ts Base.save; the fleet's sector rides in flags['sector'], src/space/fleet/system.ts).
 export const SAVE_KEY = 'meridian.save1';
-export const SHIP_KEY = 'meridian.ship1';
 export const SAVE_V = 1;
 
 export interface SpaceSave { v: number; seed: number; created: number; saved: number; flags: Record<string, unknown> }

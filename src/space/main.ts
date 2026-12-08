@@ -6,7 +6,7 @@
 // &end=lose (the crew dies: the lose screen), &fleet=win (the campaign auto-resolved: the win screen), &set=1 (SETTINGS);
 // ?screen=continue (&ff, &go=1: a saved mission, then the title's CONTINUE); ?eval=save (save -> reload -> compare,
 // src/space/evalSave.ts).
-// Older QA routes: ?test=ship (the ship-hub front end, shipFlow.ts), ?test=crew (&sheet=<id>|all, &room),
+// Older QA routes (they alone load src/space/compat.ts): ?test=crew (&sheet=<id>|all, &room),
 // ?test=unit07, ?test=intro (&from=<beat>, &auto, &stub), ?test=shipext (&hub=over).
 // Nothing outside src/space imports this tree; ODDWORLD modules come through src/space/compat.ts only.
 import '../art/fonts.css';
@@ -29,7 +29,6 @@ const test = P.get('test');
 if (test === 'crew' || test === 'unit07') void import('./crew/test').then((m) => { m.testCrew(engine, input, P); engine.start(); });
 else if (test === 'intro') void import('./intro/test').then((m) => { void m.testIntro(engine, input, P); engine.start(); });
 else if (test === 'shipext') void import('./base/extTest').then((m) => m.testShipExt(engine, P));
-else if (test === 'ship') void import('./shipFlow').then(({ SpaceFlow }) => { const f = new SpaceFlow(engine, input); W.__flow = f; f.title(); engine.start(); });
 else void import('./flow').then(({ SpaceFlow }) => {
   const f = new SpaceFlow(engine, input);
   W.__meridian = f;
