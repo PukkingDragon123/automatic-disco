@@ -264,7 +264,7 @@ function rogueEval(g: Game, R: Ranch, look: (x: number, z: number, d?: number, y
   const alert = async (id: string) => {
     const rt = by[id]; if (!rt?.c) return 'no beast';
     calm(); const T = thresholds(body(rt.b).temper);
-    rt.b.stress.v = T.brk + 12; rt.b.needs.rest = 5; rt.b.stress.immuneUntil = 0;
+    rt.b.stress.v = T.rogue - 3; rt.b.needs.rest = 5; rt.b.stress.immuneUntil = 0;   // the top a minute off at the climb (4/min a red need)
     focus(rt);
     const ok = await until(() => rt.b.stress.alertAt !== null, 8);
     return ok ? `alert ${rt.b.name}` : 'no alert';
