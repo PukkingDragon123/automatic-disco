@@ -51,6 +51,8 @@ export class BattleScreen implements Screen {
   private modeKeys: Record<string, PKey> = {};
   private hint!: HTMLSpanElement;
   private salEl!: HTMLDivElement;
+  /** the SALVAGE housing: shown only while there is wreckage adrift or hauled in (an empty plate said nothing) */
+  private salP!: HTMLElement;
   private salLast = '';
   private panels: Panel[] = [];
   private end: Panel | null = null;
@@ -76,7 +78,7 @@ export class BattleScreen implements Screen {
     this.cam = new RtsCam(engine.w / engine.h);
     this.cam.minDist = 70; this.cam.maxDist = 560;
     this.cam.bounds = { x0: -ARENA.w - 200, z0: -ARENA.h - 160, x1: ARENA.w + 200, z1: ARENA.h + 160 };
-    this.cam.dist = this.cam.distGoal = 330; this.cam.yaw = this.cam.yawGoal = 0;
+    this.cam.dist = this.cam.distGoal = 250; this.cam.yaw = this.cam.yawGoal = 0;
     this.cam.cam.far = 5000; this.cam.cam.updateProjectionMatrix();
     this.cam.lookAt(-30, 0, true);
     this.root = elx('div', 'fl-hud', document.body);
@@ -140,7 +142,7 @@ export class BattleScreen implements Screen {
     R.append(ord.el); this.panels.push(ord);
     // salvage
     const sal = panel({ title: 'SALVAGE', tone: 'gun', lamps: ['teal'], cls: 'fl-sal', head: 30 });
-    this.salEl = sal.body as HTMLDivElement;
+    this.salEl = sal.body as HTMLDivElement; this.salP = sal.el;
     bindTip(sal.el, () => ({ title: 'SALVAGE', desc: 'Wreckage, torn plates and cargo pods your ships have reeled in. A ship holding still tractors what drifts near it; once the enemy is gone everything in reach is hauled in.' }));
     R.append(sal.el); this.panels.push(sal);
     this.setSpeed(this.speed);
@@ -283,7 +285,7 @@ export class BattleScreen implements Screen {
         // zoom so the spread (plus a ship's margin) fills ~80% of the window, then slide the middle of it to the window's middle
         fit = Math.max((x1 - x0 + 0.12) / ((W.x1 - W.x0) * 0.8), (y1 - y0 + 0.16) / ((W.y1 - W.y0) * 0.8));
         if (bad) fit = Math.max(fit, 3);
-        d = THREE.MathUtils.clamp(d * Math.pow(fit, 0.7), 200, dMax);
+        d = THREE.MathUtils.clamp(d * Math.pow(fit, 0.7), 150, dMax);
         const ox = THREE.MathUtils.clamp((x0 + x1) / 2 - cx, -1, 1), oy = THREE.MathUtils.clamp((y0 + y1) / 2 - cy, -1, 1), hw = d * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
         const a = ox * hw * cam.aspect * 0.8, b = oy * hw * 0.9, sy = Math.sin(C.yaw), cy2 = Math.cos(C.yaw);
         tx += cy2 * a - sy * b; tz += -sy * a - cy2 * b;
@@ -354,6 +356,7 @@ export class BattleScreen implements Screen {
     }
     // salvage tally
     const key = Object.entries(b.taken).map(([g, v]) => `${g}${v}`).join('|');
+    this.salP.style.display = key || b.debris.some((dd) => !dd.taken) ? '' : 'none';
     if (key !== this.salLast) {
       this.salLast = key; this.salEl.textContent = '';
       const list = Object.entries(b.taken).filter(([, v]) => (v ?? 0) > 0) as [GoodId, number][];
@@ -367,7 +370,7 @@ export class BattleScreen implements Screen {
     for (const s of b.ships) {
       let t = this.tagEls.get(s.i);
       if (!t) {
-        const e = elx('div', 'fl-tag ship ' + (s.side === 0 ? 'me' : 'foe'), this.tags);
+        const e = elx('div', 'fl-tag ship bt ' + (s.side === 0 ? 'me' : 'foe'), this.tags);
         elx('span', 'mr-st', e, s.name);
         const hb = elx('div', 'hb', e), h = elx('canvas', '', hb), sh = elx('canvas', '', hb);
         t = { e, h, s: sh, last: '' }; this.tagEls.set(s.i, t);
@@ -390,7 +393,7 @@ export class BattleScreen implements Screen {
     const goods: Partial<Record<GoodId, number>> = { ...b.taken };
     if (won) for (const d of b.debris) if (!d.taken) for (const [g, v] of Object.entries(d.loot)) goods[g as GoodId] = (goods[g as GoodId] ?? 0) + (v ?? 0);
     const title = won ? (r.reason === 'escaped' ? 'THEY RAN' : 'VICTORY') : r.reason === 'retreat' ? 'WITHDRAWN' : r.winner === -1 ? 'STALEMATE' : 'FLEET LOST';
-    const p = panel({ title, tone: won ? 'gun' : 'red', lamps: won ? ['green', 'green'] : ['red', 'red'], cls: 'fl-loot', hazard: !won, serial: 'AAR', stencil: this.o.place });
+    const p = panel({ title, tone: won ? 'gun' : 'red', lamps: won ? ['green', 'green'] : ['red', 'red'], cls: 'fl-loot fl-aar', hazard: !won, serial: 'AAR', stencil: this.o.place });
     const big = elx('div', 'big', p.body);
     const line = won ? (r.reason === 'escaped' ? 'The trader jumped out with what was left of its hold.' : `${this.o.place} is quiet. The field is yours.`) : r.reason === 'retreat' ? 'The fleet jumped clear. The enemy holds the field.' : r.winner === -1 ? 'Neither side could finish it. The fleet pulls back.' : 'The fleet is gone.';
     elx('span', 'k7-t32' + (won ? '' : ' bad'), big, won ? 'THE FIELD IS YOURS' : r.reason === 'retreat' ? 'FLEET WITHDRAWN' : 'DEFEAT');
@@ -411,7 +414,8 @@ export class BattleScreen implements Screen {
     }
     const keys = elx('div', 'keys', p.body); keys.style.cssText = 'display:flex;gap:10px;justify-content:center;margin-top:4px';
     keys.append(pkey(won ? 'CLAIM' : 'CONTINUE', () => this.finish(), { h: 38, w: 150, lamp: won ? 'green' : 'amber', sound: 'confirm' }));
-    const m = elx('div', 'fl-modal', document.body); m.append(p.el);
+    // docked at the side: the battlefield (the wrecks, the salvage drifting) stays in view behind the report
+    const m = elx('div', 'fl-modal fl-side', document.body); m.append(p.el);
     this.end = p; (this.end as Panel & { modal?: HTMLDivElement }).modal = m;
     pop(p.el, 0.6);
     fsfx(won ? 'sting' : 'dark', { vol: 0.7 });

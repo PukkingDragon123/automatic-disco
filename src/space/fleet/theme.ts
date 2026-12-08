@@ -261,6 +261,7 @@ export function installFleetCSS() {
 .fl-tag.ship.mini .mr-st { display: none; }
 .fl-tag.ship.mini { padding: 1px; }
 .fl-tag .hb { display: grid; gap: 1px; }
+.fl-tag.ship.bt { flex-direction: column; align-items: center; gap: 2px; padding: 1px 3px 2px; }
 .fl-tag .hb canvas { width: 34px; height: 4px; }
 /* modal panels (contact, trade, after action, the win) */
 .fl-modal { position: fixed; inset: 0; z-index: 48; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(2,3,8,.35), rgba(2,3,8,.72)); font-family: 'OW Text', monospace; }
@@ -322,6 +323,10 @@ export function installFleetCSS() {
 .fl-trade .ft .msg.bad { color: #ff7a5a; }
 /* after action / loot */
 .fl-loot { width: 600px; }
+.fl-modal.fl-side { place-items: center end; padding-right: 16px; background: linear-gradient(90deg, transparent 50%, rgba(2,3,8,.6)); pointer-events: none; }
+.fl-modal.fl-side > .kp { pointer-events: auto; }
+.fl-loot.fl-aar { width: 400px; max-height: calc(100vh - 32px); }
+.fl-loot.fl-aar .stats { grid-template-columns: 1fr 1fr; }
 .fl-loot .kp-body { display: grid; gap: 8px; }
 .fl-loot .big { text-align: center; }
 .fl-loot .big .k7-t32 { color: #7ee08a; display: block; }

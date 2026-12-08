@@ -9,8 +9,14 @@ import { GN_DECL, gbuf, F_EMIT } from '../../gfx/gbuf';
 const V = `attribute vec3 aCol; attribute float aSize; attribute float aA; uniform float uScale; varying vec3 vCol; varying float vA;
 void main(){ vCol = aCol; vA = aA; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(aSize * uScale / max(1.0, -mv.z), 1.0, 72.0); gl_Position = projectionMatrix * mv; }`;
 const F_ALPHA = `varying vec3 vCol; varying float vA;
-void main(){ vec2 q = (floor(gl_PointCoord * 8.0) + 0.5) / 8.0 - 0.5; float r = length(q) * 2.0; if (r > 1.0) discard;
-  float a = floor(vA * (1.0 - r * r * 0.7) * 4.0 + 0.5) / 4.0; if (a <= 0.0) discard; gl_FragColor = vec4(vCol * (1.08 - r * 0.25), a * 0.62); gNormal = vec4(0.0); }`;
+// smoke and dust as pixel art: a round puff whose cover is dithered on the SCREEN's pixels (4 x 4 Bayer), so a big
+// near puff frays at its edge pixel by pixel instead of breaking into a sprite-sized 8 x 8 grid of blocks
+float b2(vec2 v) { return mod(2.0 * v.x + 3.0 * v.y, 4.0); }
+float bayer4(vec2 p) { vec2 q = mod(floor(p), 4.0); return (4.0 * b2(mod(q, 2.0)) + b2(floor(q / 2.0)) + 0.5) / 16.0; }
+void main(){ vec2 q = gl_PointCoord - 0.5; float r = length(q) * 2.0; if (r > 1.0) discard;
+  float a = vA * (1.0 - r * r * 0.85); if (a < bayer4(gl_FragCoord.xy) * 0.95) discard;
+  float sh = floor((1.08 - r * 0.3 - q.y * 0.25) * 4.0 + 0.5) / 4.0;
+  gl_FragColor = vec4(vCol * sh, 0.62); gNormal = vec4(0.0); }`;
 const F_ADD = `varying vec3 vCol; varying float vA;
 void main(){ vec2 d = abs(gl_PointCoord - 0.5); float r = max(d.x, d.y); if (r > 0.5) discard; float a = floor(vA * 4.0 + 0.5) / 4.0 * (r < 0.25 ? 1.0 : 0.45); gl_FragColor = vec4(vCol * a * 2.0, 0.0); gNormal = vec4(0.0); }`;
 
