@@ -73,6 +73,24 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   // ---------------------------------------------------------------- the headless clock
   let running = false, target = 0, steps = 0, wall = 0;
   const caps: { min: number; open: number; teaser: string | null; cap: number }[] = [];
+  // the clock stands still while something waits on the player (a decision card, a paused game, a scene): the
+  // player acts as a player would (the first open option, CONTINUE, unpause) and the log says what it was
+  const blocker = () => {
+    const evc = document.querySelector('.evc'), body = document.body.className;
+    return evc ? `decision: ${(evc.querySelector('.evc-title')?.textContent ?? '?')}` : G.paused ? `paused (${body})` : /cine-on/.test(body) ? 'a scene' : `clock still (${body})`;
+  };
+  const unblock = () => {
+    const evc = document.querySelector('.evc');
+    if (evc) {
+      const go = evc.querySelector('.evc-go') as HTMLElement | null; if (go) { go.click(); return 'continue'; }
+      const cards = [...evc.querySelectorAll('.evc-card, .evc-opt, [class*="evc-o"]')].filter((c) => !c.querySelector('.evc-lock')) as HTMLElement[];
+      const c = cards.find((e) => e.querySelector('.evc-num')) ?? cards[0]; if (c) { c.click(); return 'picked ' + (c.querySelector('.evc-label')?.textContent ?? '?'); }
+      return 'no option';
+    }
+    if (G.paused) { G.paused = false; return 'unpaused'; }
+    return 'waited';
+  };
+  let stillP = -1, stillN = 0;
   const pump = () => new Promise<void>((done) => {
     const t0 = now();
     const go = () => {
@@ -80,8 +98,11 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       while (path().played() < target && now() - s0 < 120) {
         engine.step(STEP, false); steps++;
         try { bot.tick(STEP); } catch (e) { console.error('bot', e); }
+        const p = path().played();
+        if (p === stillP) { if (++stillN % 200 === 0) { const why = blocker(); log(`CLOCK STILL ${stillN} steps: ${why} -> ${unblock()}`); } }
+        else { stillP = p; stillN = 0; }
       }
-      if (path().played() < target) { setTimeout(go, 0); return; }
+      if (path().played() < target) { setTimeout(go, stillN > 0 ? 16 : 0); return; }
       wall += now() - t0; done();
     };
     go();
