@@ -19,7 +19,7 @@ def load():
     """every capture sheet: under.png + names.json, then any under_<tag>.png + names_<tag>.json (a partial recapture
     made with pxcap.html?only=...), later sheets overriding earlier keys"""
     out = {}
-    tags = [''] + sorted(f[6:-5] for f in os.listdir(UNDER) if f.startswith('names_') and f.endswith('.json'))
+    tags = [''] + sorted(f[5:-5] for f in os.listdir(UNDER) if f.startswith('names_') and f.endswith('.json'))
     for t in tags:
         nj, up = os.path.join(UNDER, 'names%s.json' % t), os.path.join(UNDER, 'under%s.png' % t)
         if not (os.path.exists(nj) and os.path.exists(up)):
