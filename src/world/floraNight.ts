@@ -90,8 +90,8 @@ export class FloraNight {
     this.pool = this.makePool(N, plants);
     L.uGlowPool.value = this.pool;
     this.U = { uTime: { value: 0 }, uNightK: L.uNightK, uN: { value: N }, uVis: { value: vis } };
-    // motes: about one per 2 units of glow, up to 900, drawn from the glowing plants by their glow
-    const tot = plants.reduce((s, p) => s + p.k, 0), M = Math.min(900, Math.round(tot * 0.5));
+    // motes: about one per unit of glow, up to 2400 (a few dozen in view at play range), drawn from the glowing plants
+    const tot = plants.reduce((s, p) => s + p.k, 0), M = Math.min(2400, Math.round(tot));
     if (M > 0) {
       const B = new Float32Array(M * 4), C = new Float32Array(M * 4), col = new THREE.Color();
       let acc = 0, j = 0;
