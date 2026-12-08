@@ -97,7 +97,7 @@ const SWATCH: Record<string, string> = {
   mossback: '#6a9a4a', stiltwool: '#e0d2a8', lancehorn: '#c06a3a', scaleback: '#7a8a9a', gallowneck: '#b89a6a', shellhunter: '#9a5a5a', fanfin: '#4ab0c0',
   gillnewt: '#8ac0a0', woolpuff: '#f2ece0', spiracle: '#5a9a8a', ribbon: '#d890b0', reedneck: '#a8b060', knuckler: '#8a6a4a', duskwing: '#8a6ab0', gapejaw: '#a89a4a',
 };
-const swatch = (sp: string) => SWATCH[sp] ?? '#9a9a8a';
+export const swatch = (sp: string) => SWATCH[sp] ?? '#9a9a8a';
 const SLOT_TIP: Record<Slot, string> = {
   head: 'Skull, eyes and ears: horns (mine, guard), keen eyes and big ears (scout). The head carries the temper: Docile shifts the rogue ticks up 15, Volatile down 15.',
   jaw: 'The bite: a crushing jaw (crusher, guard), fangs (guard, scout). A hunter\'s jaw eats meat.',
@@ -443,13 +443,15 @@ export function vialLabel(v: Vial): string {
 }
 const sampleLabel = (s: Sample) => (s.fauna ? `${s.name} specimen` : s.from ? `${s.name} (${speciesName(s.sp)})` : `${speciesName(s.sp)} carcass`);
 /** a genome of each slot's most likely outcome (the forecast's sculpt) */
-function likely(slots: ReturnType<typeof forecast>['slots'], seed: number): Genome {
+export function likely(slots: ReturnType<typeof forecast>['slots'], seed: number): Genome {
   const g = { seed: seed >>> 0, slots: {} as Genome['slots'] };
   for (const so of slots) { const a = so.out[0].allele; g.slots[so.slot] = [{ ...a }, { ...a }]; }
   return g;
 }
-export async function openRig(game: Game, o: RigOpts = {}): Promise<SpliceRig | null> {
+/** the Splice Lab: the 3D scene (scenes/lab.ts) over the running game; `console` (or no engine) opens this table */
+export async function openRig(game: Game, o: RigOpts & { console?: boolean } = {}): Promise<SpliceRig | import('../../scenes/lab').SpliceLab | null> {
   if (SpliceRig.current) return SpliceRig.current;
   const R = ranchOf(game); if (!R) { await o.close?.(() => undefined); return null; }
+  if (!o.console) { const { openLab } = await import('../../scenes/lab'); const L = openLab(game, o); if (L) return L; }
   return new SpliceRig(game, R, o);
 }
