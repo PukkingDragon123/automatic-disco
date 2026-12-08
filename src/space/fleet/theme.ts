@@ -180,7 +180,7 @@ export function installFleetCSS() {
 .fl-card .st { color: #b8b49e; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fl-card .st.ok { color: #7ee08a; } .fl-card .st.warn { color: #f2c862; } .fl-card .st.bad { color: #ff7a5a; } .fl-card .st.dim { color: #6c6862; }
 /* star map: sector status (top left) */
-.fl-sec { left: 14px; top: 12px; width: 300px; }
+.fl-sec { left: 14px; top: 12px; width: 336px; }
 .fl-sec .kp-body { display: grid; gap: 6px; }
 .fl-held { display: flex; align-items: center; gap: 8px; }
 .fl-held .k7-t32 { color: #f2c862; line-height: 30px; }

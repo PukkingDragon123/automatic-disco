@@ -361,7 +361,7 @@ export class BattleScreen implements Screen {
     if (key !== this.salLast) {
       this.salLast = key; this.salEl.textContent = '';
       const list = Object.entries(b.taken).filter(([, v]) => (v ?? 0) > 0) as [GoodId, number][];
-      if (!list.length) { const it = elx('span', 'it', this.salEl); const ic = px(goodIcon('salvage'), 1); ic.style.opacity = '0.45'; it.append(ic); elx('span', 'mr-st', it, `${adrift} ADRIFT · HOLD STILL TO TRACTOR`).style.color = '#8e9190'; }
+      if (!list.length) { const it = elx('span', 'it', this.salEl); const ic = px(goodIcon('salvage'), 1); ic.style.opacity = '0.45'; it.append(ic); elx('span', 'mr-st', it, `${adrift} ADRIFT`).style.color = '#8e9190'; }
       for (const [g, v] of list) { const it = elx('span', 'it', this.salEl); it.append(px(goodIcon(g), 1)); elx('span', 'k7-t16', it, String(v)); bindTip(it, () => ({ title: GOODS[g].name, desc: GOODS[g].desc })); pop(it, 0.6); }
     }
     // hint
