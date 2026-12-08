@@ -122,7 +122,9 @@ export class RoomSupply {
       const t = (this.idle.get(d.id) ?? 0) + dt; this.idle.set(d.id, t);
       if (t < 0.8) continue;
       const fl = this.plan(d);
-      if (fl) { this.idle.delete(d.id); this.flights.push(fl); this.fly(fl); }
+      // (a carrier on a mining run, charging between trips, drops the run: salvage.ts would order it home again the
+      // moment the flight leaves it orderless over the site, and that took every room flight back)
+      if (fl) { this.idle.delete(d.id); (d as { resume?: unknown }).resume = null; this.flights.push(fl); this.fly(fl); }
     }
   }
   /** the next job for an idle carrier: a room's material, a run's tiles, laying stock already on site, a field's crop */

@@ -133,7 +133,10 @@ export class Bot {
         if (!l.length) continue;
         const p = this.c.pod; l.sort((q, r) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(r.x - p.x, r.z - p.z));
         let ok = false;
-        for (const s of l.slice(0, 4)) { const why = S.mineAt(a, s.x, s.z); if (!why) { used.push(s); ok = true; this.once('claw-' + item, `${a.name}: claw on ${item}`); break; } }
+        // (the nearest spots can all refuse, a trunk under the pod's own skirt: try further out, and say why once)
+        let last = '';
+        for (const s of l.slice(0, 40)) { const why = S.mineAt(a, s.x, s.z); if (!why) { used.push(s); ok = true; this.once('claw-' + item, `${a.name}: claw on ${item}`); break; } last = why; }
+        if (!ok && last) this.once(`claw-no-${item}-${last}`, `${a.name}: no ${item} in reach (${last})`);
         if (ok) break;
       }
     }
