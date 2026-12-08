@@ -169,7 +169,6 @@ const DEF: Record<RogueKind, RogueDef> = {
       const name = m.def.name;
       R.chips('metal', m.x, m.y + 0.6, m.z, 30, 0, 0, 5);
       kickDust(R.ranch.g, m.x, m.y + 0.1, m.z, 18, { rx: 0.9, speed: 2.2, up: 1.1, size: 4, life: 1.2 });
-      physicsOf(R.ranch.g)?.world.explode({ x: m.x, y: m.y + 0.5, z: m.z }, 3, 4);
       sfx('thunk-metal', 0.9, R.vol(c)); sfx('crack', 0.7, R.vol(c));
       const bill = Object.entries(m.def.cost ?? {}).filter(([, n]) => (n as number) > 0).slice(0, 3).map(([id, n]) => `${n} ${(ITEMS[id as ItemId]?.name ?? id).toLowerCase()}`).join(', ');
       R.ranch.f?.remove(m, true);
@@ -818,7 +817,6 @@ export class RogueRuns {
     kickDust(g, c.x, c.y + 0.05, c.z, 16, { rx: c.size * 0.45, speed: 2.4, up: 0.5, size: 3.4, life: 1.1 });
     if (H) { cloud(H, at.x, at.y - 0.2, at.z, 2.4, 40, WOOL, 0xe0d8c0); ring(H, c.x, g.world.surfaceY(c.x, c.z), c.z, 4, WOOL, 56, false, 3.4); }
     for (let i = 0; i < 10; i++) this.gore()?.splat(c.x + rnd(-2, 2), c.z + rnd(-2, 2), rnd(0.25, 0.6), 0xe8e2d2, { cell: 2 + (i % 4), rot: Math.random() * 6, life: 240 });
-    physicsOf(g)?.world.explode({ x: at.x, y: at.y, z: at.z }, 3.5, 4);
     H?.shake?.(0.05, 0.3);
     // the blast knocks the nearest flat; the wool and glue sticks to them
     const A = faunaOf(g)?.abilities;
