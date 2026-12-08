@@ -46,8 +46,9 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       return !!L.run;
     },
     install: () => { const k = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim().includes('INSTALL') && !b.disabled) as HTMLButtonElement | undefined; k?.click(); return !!k; },
+    L: () => L,
     ready: () => !!L && L.room.cradle.every((c) => c.jaws.length > 0) && !!L.room.lever && !!L.room.glass,
-    state: () => ({ station: L?.station, booked: L?.booked, err: L?.err, run: !!L?.run, mother: L?.mother, father: L?.father, vials: L?.vials.length }),
+    state: () => ({ station: L?.station, booked: L?.booked, err: L?.err, run: !!L?.run, mother: L?.mother, father: L?.father, vials: L?.vials.length, kid: L?.kid ? L.kid.bounds().max.toArray().concat(L.kid.bounds().min.toArray()).map((v) => +v.toFixed(2)) : null }),
   };
   W.__sc = sc;
   if (P.get('open') !== '0') { await new Promise((r) => setTimeout(r, Number(P.get('delay') ?? 1500))); await sc.lab(); }

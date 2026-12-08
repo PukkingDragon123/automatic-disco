@@ -185,7 +185,7 @@ export class SpliceLab {
       B.pos.copy(AT.cradle[i]); B.floor = c.bedY; B.yaw = i ? -Math.PI / 2 : Math.PI / 2;
       this.st.scene.add(B.root); this.parents[i] = B;
       const geo = B.geometry(); if (geo) this.scans[i] = new Scan(geo);
-      if (!quiet) { c.set(false); this.room.shake(AT.cradle[i], 1.2); this.st.fx.dust(AT.cradle[i].x, 0.45, AT.cradle[i].z, 14, 0x8a8a80, { rx: 0.8, rz: 0.4, speed: 0.6, up: 0.4, size: 2.4, life: 0.8 }); scSfx('thunk', 0.7); }
+      if (!quiet) { c.set(false); this.room.shake(AT.cradle[i], 1.2); this.st.fx.burst(AT.cradle[i].x, 0.45, AT.cradle[i].z, 12, 0x8a8a80, { speed: 0.6, up: 0.4, size: 1.3, life: 0.5, spread: 1 }); scSfx('thunk', 0.7); }
     }
     this.refresh(true);
     this.mon[i ? 'b' : 'a']?.show(0);

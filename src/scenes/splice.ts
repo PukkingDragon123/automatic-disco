@@ -55,7 +55,7 @@ export function runSplice(L: SpliceLab) {
       if (lever) lever.rotation.x = t < 0.35 ? -sm(seg(t, 0, 0.25)) * 1.1 : -1.1 * (1 - sm(seg(t, 1.6, 2.2)));
       // ---- 0.7: clamps
       at('clamp', 0.7, () => {
-        for (let i = 0; i < 2; i++) { room.cradle[i].set(true); room.shake(AT.cradle[i], 2.5); st.fx.dust(AT.cradle[i].x, 0.42, AT.cradle[i].z, 22, 0x9a968a, { rx: 1.0, rz: 0.6, speed: 0.9, up: 0.5, size: 2.6, life: 0.9 }); }
+        for (let i = 0; i < 2; i++) { room.cradle[i].set(true); room.shake(AT.cradle[i], 2.5); st.fx.burst(AT.cradle[i].x, 0.42, AT.cradle[i].z, 18, 0x9a968a, { speed: 0.9, up: 0.5, size: 1.4, life: 0.6, spread: 1 }); }
         scSfx('slam', 1); st.kick(0.45);
         for (const b of L.parents) if (b) b.squash = [0.9, 1.06];
       });
@@ -123,7 +123,7 @@ export function runSplice(L: SpliceLab) {
       at('land', 13.25, () => {
         scSfx('puff', 1); scSfx('birth', 0.9); uiSfx('thudLight', 0.6);
         const p = new THREE.Vector3(AT.nest.x, 0.4, AT.nest.z);
-        st.fx.dust(p.x, p.y, p.z, 30, 0xd8c890, { rx: 0.7, rz: 0.7, speed: 1.2, up: 0.8, size: 3.2, life: 1.2 });
+        st.fx.burst(p.x, p.y, p.z, 26, 0xd8c890, { speed: 1.3, up: 0.9, size: 1.6, life: 0.9, spread: 1 });
         st.fx.burst(p.x, p.y + 0.4, p.z, 18, 0xfff0c0, { glow: true, speed: 1.2, up: 1.4, size: 2, life: 0.9 });
         st.kick(0.25);
       });

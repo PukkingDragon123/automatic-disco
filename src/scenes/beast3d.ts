@@ -39,8 +39,11 @@ export class Beast3D {
     mesh.position.set(0, 0, 0); mesh.rotation.set(0, 0, 0); mesh.scale.setScalar(1);
     for (let i = 0; i < 3; i++) this.an.update(0.016, this.inp());
     mesh.updateMatrixWorld(true);
+    // the posed box, and the bind-pose box as a floor (a skinned box can come back empty before the bones settle)
     const box = new THREE.Box3().setFromObject(mesh), s = box.getSize(_v);
-    const big = Math.max(s.x, s.z, s.y * 0.9);
+    const geo = mesh.geometry; if (!geo.boundingBox) geo.computeBoundingBox();
+    const gs = geo.boundingBox ? geo.boundingBox.getSize(new THREE.Vector3()) : s;
+    const big = Math.max(s.x, s.z, s.y * 0.9, gs.x, gs.z, gs.y * 0.9);
     this.base = big > this.fit ? this.fit / big : 1;
     this.len = Math.max(s.x, s.z) * this.base; this.height = s.y * this.base;
     this.waiting = !!(sp.model as unknown as { live?: Set<unknown> }).live;
