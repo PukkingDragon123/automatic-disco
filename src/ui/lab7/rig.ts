@@ -330,7 +330,7 @@ export class SpliceRig {
   private paintBank() {
     const R = this.R, P = this.bank.body; P.replaceChildren();
     const tabs = document.createElement('div'); tabs.className = 'rg-tabs';
-    const tab = (id: Tab, label: string, icon: string, n: number, tip: string) => { const k = key(label, () => { this.tab = id; this.paint(true); }, { icon, w: 90, h: 28, tip: () => ({ title: `${label} · ${n}`, desc: tip }) }); k.setOn(this.tab === id); tabs.append(k); };
+    const tab = (id: Tab, label: string, icon: string, n: number, tip: string) => { const k = key(label, () => { this.tab = id; this.paint(true); }, { icon, w: Math.max(84, 36 + label.length * 10), h: 28, tip: () => ({ title: `${label} · ${n}`, desc: tip }) }); k.setOn(this.tab === id); tabs.append(k); };
     tab('vials', 'VIALS', 'flask', R.bank.vials.length, 'The sequenced gene vials: click one to load it into the rig.');
     tab('samples', 'TISSUE', 'helix', R.bank.samples.length, 'Tissue samples: queue a slot (or a bird\'s or bug\'s gene) at the Sequencer.');
     tab('field', 'FIELD', 'swarm', R.fauna.targets().length, 'Birds, swarms and giant bugs near the pod: their genes splice too.');

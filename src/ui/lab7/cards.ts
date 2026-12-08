@@ -97,12 +97,14 @@ export function cardCSS() {
 .bz-pic { display: block; image-rendering: pixelated; background: radial-gradient(#3e4a3a, #12160f 75%); }
 .bz-pic.wait { background: radial-gradient(#3e4a3a, #12160f 75%), repeating-linear-gradient(90deg, rgba(255,255,255,.04) 0 2px, transparent 2px 4px); animation: bz-scan 1s steps(4) infinite; }
 @keyframes bz-scan { 50% { filter: brightness(1.25); } }
-.bz-stamp { position: absolute; left: 4px; right: 4px; bottom: 3px; text-align: center; font: 11px 'OW Num', monospace; color: #1a1408; background: #d8ceb0; box-shadow: inset 0 -2px 0 #8a8068, 0 0 0 1px #08090c; padding: 0 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* the name plate under the portrait: centred and as wide as its name (BURROWSNOUT, CROSSBRED run past a 64 px
+   portrait's edge onto the well's rim rather than being cut off) */
+.bz-stamp { position: absolute; left: 50%; bottom: 3px; transform: translateX(-50%); min-width: calc(100% - 8px); box-sizing: border-box; text-align: center; font: 11px 'OW Num', monospace; color: #1a1408; background: #d8ceb0; box-shadow: inset 0 -2px 0 #8a8068, 0 0 0 1px #08090c; padding: 0 3px; white-space: nowrap; }
 .bz-hd { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .bz-name { display: flex; align-items: center; gap: 6px; }
 .bz-name .k7-t16 { overflow: hidden; text-overflow: ellipsis; }
 .bz-lamp { width: 10px; height: 10px; flex: none; border-radius: 50%; border: 2px solid #08090c; background: var(--c, #9fe08a); box-shadow: 0 0 6px var(--c, #9fe08a), inset 1px 1px 0 rgba(255,255,255,.6); margin-left: auto; }
-.bz-sub { color: var(--k7-dim) !important; }
+.bz-sub { color: var(--k7-dim) !important; white-space: normal; overflow-wrap: anywhere; }
 .bz-life { position: relative; height: 8px; background: #08090c; box-shadow: inset 0 0 0 1px #3a3a30; margin: 2px 0 1px; }
 .bz-life i { position: absolute; top: 1px; bottom: 1px; }
 .bz-life b { position: absolute; top: -3px; bottom: -3px; width: 3px; background: #f2ead2; box-shadow: 0 0 0 1px #08090c; }
@@ -117,7 +119,9 @@ export function cardCSS() {
 .bz-ico { flex: none; image-rendering: pixelated; }
 .bz-needs { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; }
 .bz-need { display: flex; align-items: center; gap: 4px; cursor: help; min-width: 0; }
-.bz-need .kmeter { flex: 1; min-width: 0; }
+.bz-need .kmeter { flex: 1; min-width: 0; grid-template-columns: minmax(0, auto) auto; gap: 4px; }
+.bz-need .kmeter-cv { max-width: 100%; min-width: 0; }
+.bz-need .kmeter-v { min-width: 0; white-space: nowrap; }
 .bz-need .kmeter-l { display: none; }
 .bz-rogue { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 1px; cursor: help; }
 .bz-rlab { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; overflow: hidden; }
@@ -271,7 +275,7 @@ export function beastCard(R: Ranch, b: Beast, o: { pic?: number; acts?: boolean;
   el.append(hd);
   // needs: four segmented meters with their icons
   const nd = document.createElement('div'); nd.className = 'bz-needs';
-  const exv = expect(b), cap = capacity(b), mw = Math.max(64, Math.round(((o.w ?? 300) - 60) / 2));
+  const exv = expect(b), cap = capacity(b), mw = Math.max(56, Math.round(((o.w ?? 300) - 10) / 2 - 70));
   const need = (icon: string, label: string, f: number, col: 'red' | 'green' | 'teal' | 'amber' | 'white', value: string | number, tip: () => TipContent) => {
     const e = document.createElement('div'); e.className = 'bz-need';
     e.append(ico(icon, 18), meter(label, f, { w: mw, segs: 8, col, value }).el);
