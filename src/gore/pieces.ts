@@ -100,12 +100,16 @@ export function cutPiece(c: Creature, f: Fluid, cut: { bones: Set<number> } | { 
   // the pose now: skin the vertices it uses
   sm.updateMatrixWorld(true);
   const remap = new Map<number, number>(), P: number[] = [], UV: number[] = [], K: number[] = [], RP: number[] = [];
-  for (const i of tri) {
-    if (remap.has(i)) continue;
-    remap.set(i, remap.size);
-    sm.getVertexPosition(i, _v); _v.applyMatrix4(sm.matrixWorld);
-    P.push(_v.x, _v.y, _v.z); UV.push(uv.getX(i), uv.getY(i)); K.push(bones ? keep[i] : 1); RP.push(pos.getX(i), pos.getY(i), pos.getZ(i));
-  }
+  // (skinned against the near model even while the far level of detail is drawn: the indices are the near model's)
+  const g0 = sm.geometry; sm.geometry = geo;
+  try {
+    for (const i of tri) {
+      if (remap.has(i)) continue;
+      remap.set(i, remap.size);
+      sm.getVertexPosition(i, _v); _v.applyMatrix4(sm.matrixWorld);
+      P.push(_v.x, _v.y, _v.z); UV.push(uv.getX(i), uv.getY(i)); K.push(bones ? keep[i] : 1); RP.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+    }
+  } finally { sm.geometry = g0; }
   const n = remap.size;
   // its origin: the cut joint for a limb, else the middle of what it keeps
   const at = new THREE.Vector3();

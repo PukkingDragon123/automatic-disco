@@ -387,6 +387,12 @@ CC0 needs no attribution; every author is credited with thanks.
 
 The room completion's bell reuses `cine/chime_1` and the beast birth `game/birth_1-2`, both credited above.
 
+## Combat and gore (V9: src/gore/sounds.ts, src/combat)
+
+No new files: the blows, splatter, rips, bone cracks, drips, body thuds, the quill and the spit reuse recordings credited
+above (`cine/splat_1-2`, `cine/crunch_1`, `game/squelch_1-4`, `game/crack_1-2`, `game/hit_1-4`, `game/thunk_1-4`,
+`game/ab_thud_1-3`, `game/ab_snap_1-2`, `game/ab_quill_1`, `game/ab_spit_1`).
+
 ## Colony posters and the game's fonts (V9: tools/posters, public/posters, public/fonts)
 
 ### Fonts

@@ -168,7 +168,7 @@ export class Combat {
     const body = P.addBody({ kind: 'projectile', pos: from, rot: obj ? { x: obj.quaternion.x, y: obj.quaternion.y, z: obj.quaternion.z, w: obj.quaternion.w } : undefined, vel, shapes: [{ shape: { t: 'ball', r: kind === 'quill' ? 0.03 : 0.05 } }], density: 600, group: G.PROJECTILE, collide: G.TERRAIN | G.STATIC | G.TRUNK | G.DEBRIS, ccd: true, obj, expire: 'remove', damping: [0, 0.2] });
     this.shots.push({ body, kind, from: a, dmg: dmg ?? a.st.attack * (kind === 'quill' ? 0.55 : 0.4), prev: from.clone(), t: 0, obj, stuck: null, done: false });
     this.stats.shots++;
-    goreSfx(kind === 'quill' ? 'ab-quill' : 'ab-spit', 1, this.g.audible(a.x, a.z));
+    goreSfx(kind === 'quill' ? 'shot-quill' : 'shot-spit', 1, this.g.audible(a.x, a.z));
     if (a.atkAnim < 0) a.atkAnim = 0.3;
   }
   private tickShots(dt: number) {
