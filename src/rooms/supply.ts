@@ -41,10 +41,12 @@ interface DroneLike {
   battery: number; def: { battery: number }; order: { k: string; x?: number; z?: number } | null;
   cargo: unknown; load: unknown; carrying: unknown; loadObj: THREE.Object3D | null; hook: THREE.Object3D;
 }
-type StopK = 'room' | 'site' | 'cut' | 'pick';
+type StopK = 'room' | 'site' | 'cut' | 'pick' | 'mach';
 /** items lying on the ground (a demolished room's refund): a pile the drones lift and fly to the stores */
 export interface Litter { id: string; n: number; x: number; y: number; z: number; obj: THREE.Object3D | null; taken: boolean }
-interface Stop { k: StopK; room?: Room; site?: Site; field?: { x: number; y: number; z: number; dead: boolean }; lit?: Litter; x: number; z: number; give: number; landed?: boolean }
+/** a built machine as the supply reads it (factory.ts FBuilding) */
+interface MachLike { x: number; z: number; dead?: boolean; status?: string; recipe?: { in: Record<string, number | undefined> } | null; inBuf: Map<string, number> }
+interface Stop { k: StopK; room?: Room; site?: Site; mach?: MachLike; field?: { x: number; y: number; z: number; dead: boolean }; lit?: Litter; x: number; z: number; give: number; landed?: boolean }
 export interface Flight {
   drone: DroneLike; item: string | null; n: number; stops: Stop[]; i: number;
   phase: 'out' | 'work' | 'home'; cargo: THREE.Object3D | null; crop: Record<string, number>; t: number; laid: number;
@@ -178,6 +180,18 @@ export class RoomSupply {
         if (stops.length && (!item || n === 0 || f.take(item, n))) return mk(item, item ? n : 0, stops);
       }
     }
+    // 3b. a built machine with a recipe, starved of an input the stores hold (the Field Bench's ingots, the
+    // smelter's ore before any belt or hauler): a load into its input buffer
+    for (const b of (f.buildings ?? []) as unknown as MachLike[]) {
+      if (b.dead || !b.recipe || b.status !== 'starved' || this.flights.some((fl) => fl.stops.some((q) => q.mach === b))) continue;
+      for (const [id, need] of Object.entries(b.recipe.in)) {
+        const short = (need ?? 0) * 3 - (b.inBuf.get(id) ?? 0), have = f.count(id);
+        if (short <= 0 || have < 1 || !(ITEMS as Record<string, unknown>)[id]) continue;
+        const n = Math.min(CAP[id] ?? CAP_DEFAULT, Math.ceil(short), have);
+        if (!f.take(id, n)) continue;
+        return mk(id, n, [{ k: 'mach', mach: b, x: b.x, z: b.z, give: n }]);
+      }
+    }
     // 4. stock on a site with nobody laying it (haulers delivered it)
     for (const r of this.set.list) if (!r.done && r.shell.cap() > r.shell.laid + 1e-3) { const p = pileAt(r); return mk(null, 0, [{ k: 'room', room: r, x: p.x, z: p.z, give: 0 }]); }
     // 5. ripe field tiles: up to six near each other, cut and flown home
@@ -259,6 +273,9 @@ export class RoomSupply {
       // done when nothing more can be laid (everything delivered is in, or the shell is finished); a load still
       // falling onto the stockpile is waited for
       if (did <= 1e-6 && fl.t > 0.4 && (s.landed !== false || fl.t > 4)) this.next(fl);
+    } else if (s.k === 'mach') {
+      // the load is in the machine's hopper once it lands
+      if ((s.landed !== false && fl.t > 0.4) || fl.t > 4) this.next(fl);
     } else if (s.k === 'site' && s.site) {
       const site = s.site;
       if (site.stage !== 'build') { if (fl.t > 2) this.next(fl); return; }
@@ -301,6 +318,7 @@ export class RoomSupply {
       s.landed = true;
       if (s.room) { const k = this.drop(s.room, id, n); if (k < n) this.f.put(id, n - k, s.x, s.z); }
       else if (s.site) { const k = this.f.sites.list.includes(s.site) ? this.f.sites.deliver(s.site, id, n) : 0; if (k < n) this.f.put(id, n - k, s.x, s.z); }
+      else if (s.mach) { if (s.mach.dead) this.f.put(id, n, s.x, s.z); else s.mach.inBuf.set(id, (s.mach.inBuf.get(id) ?? 0) + n); }
     };
     if (fl.n <= 0 && fl.cargo) { fl.cargo.removeFromParent(); if (d.loadObj === fl.cargo) d.loadObj = null; fl.cargo = null; }
     const res = (this.g as unknown as { inventory?: { resources?: { drop(id: string, n: number, from: THREE.Vector3, to: THREE.Vector3, o?: { onLand?: () => void; scale?: number }): void } } }).inventory?.resources;
