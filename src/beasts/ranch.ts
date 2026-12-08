@@ -94,7 +94,7 @@ export interface Bank { samples: Sample[]; vials: Vial[]; queue: { sample: numbe
 /** the Splice Rig's loaded pairing: mother, father, the vials (the rig's slot count) */
 export interface Pairing { mother: number; father: number; vials: Vial[] }
 
-interface CX { __job?: number; __beast?: Rt; __lure?: number; __speedMul?: number; __armour?: number; __dmgMul?: number }
+interface CX { __job?: number; __beast?: Rt; __lure?: number; __lureT?: number; __lureNo?: number; __speedMul?: number; __armour?: number; __dmgMul?: number }
 const X = (c: Creature) => c as unknown as CX;
 export { LARGE };
 const GUARD_R = 14, TRAP_RANGE = 14, SAMPLE_S = 10, SEQ_S = 40, SURGERY_S = 30, RECOVER_S = 60;
@@ -669,16 +669,21 @@ export class Ranch {
       if (!lured) {
         let best = 1e9;
         this.g.world.near(t.x, t.z, TRAP_RANGE, (c) => {
-          if (c.dead || c.faction !== 'wild' || X(c).__lure || !this.catchable(c)) return;
+          if (c.dead || c.faction !== 'wild' || X(c).__lure || (X(c).__lureNo ?? 0) > this.now || !this.catchable(c)) return;
           const d = Math.hypot(c.x - t.x, c.z - t.z); if (d < best) { best = d; lured = c; }
         });
-        if (lured) { X(lured).__lure = t.id; X(lured).__job = 1; this.emote(lured, 10, 3); }
+        if (lured) { X(lured).__lure = t.id; X(lured).__lureT = this.now; X(lured).__job = 1; this.emote(lured, 10, 3); }
         // no beast comes: a giant bug of trap size may (specimens.ts, the same size rule)
         else this.fauna.lureGiant(t);
         continue;
       }
       const c = lured as Creature;
-      if (c.mind === 'flee') { X(c).__lure = 0; X(c).__job = 0; continue; }
+      // one that bolts, or cannot reach the bait in 45 s (water, a wall, a herd in the way), is let go and left alone
+      // a while: a beast stuck far off would otherwise hold the trap for good while others graze beside it
+      if (c.mind === 'flee' || this.now - (X(c).__lureT ?? this.now) > 45) {
+        if (c.mind !== 'flee') { c.mind = 'idle'; c.goalX = c.x; c.goalZ = c.z; }
+        X(c).__lure = 0; X(c).__job = 0; X(c).__lureNo = this.now + 120; continue;
+      }
       if (this.walk(c, t.x, t.z, 0.3)) this.shut(t, c);
     }
   }

@@ -100,7 +100,7 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
   });
   cardCSS();
   // the gallery is a line-up: the corner gauges and the minimap step aside so every label reads (the bar stays)
-  if (!document.getElementById('aq-gal-css')) { const st = document.createElement('style'); st.id = 'aq-gal-css'; st.textContent = '.h7-corner,.h7-mini{display:none!important}'; document.head.append(st); }
+  if (!document.getElementById('aq-gal-css')) { const st = document.createElement('style'); st.id = 'aq-gal-css'; st.textContent = '.h7-corner,.h7-mini,.h7-tcard{display:none!important}'; document.head.append(st); }
   if (!document.getElementById('aq-lab-css')) {
     const st = document.createElement('style'); st.id = 'aq-lab-css';
     st.textContent = `
@@ -124,9 +124,16 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
   });
   const v = new THREE.Vector3();
   // the back row's labels over their heads, the front row's under their feet (between the rows and the camera)
-  const cs = Math.cos((Number(new URLSearchParams(location.search).get('yaw') ?? 188) * Math.PI) / 180), sn = Math.sin((Number(new URLSearchParams(location.search).get('yaw') ?? 188) * Math.PI) / 180);
-  // a label that would overlap its left-hand neighbour's in the same row steps a tier further out (up over the back
-  // row, down under the front row), as many tiers as the row needs, so no two labels ever cover each other
+  const QP = new URLSearchParams(location.search), yaw = Number(QP.get('yaw') ?? 188);
+  const cs = Math.cos((yaw * Math.PI) / 180), sn = Math.sin((yaw * Math.PI) / 180);
+  /** a label's screen box at tier t (0: against its beast; each tier a label's height further out) */
+  const box = (L: (typeof labs)[number], t: number): [number, number, number, number] => {
+    const w = L.el.offsetWidth, h = L.el.offsetHeight, step = h + 6, x0 = L.x - w / 2;
+    const y0 = L.front ? L.y + 8 + t * step : L.y - h - t * step;
+    return [x0, y0, x0 + w, y0 + h];
+  };
+  // each label takes the nearest tier whose screen box is clear of every label already placed (up over the back row,
+  // down under the front row; the anchors sit at different depths, so a tier is a box, not a line)
   onFrame(() => {
     for (const L of labs) {
       const c = L.rt.c; if (!c) { L.vis = false; continue; }
@@ -134,14 +141,14 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
       v.project(g.cam.cam);
       L.vis = v.z < 1; L.x = Math.round((v.x + 1) / 2 * innerWidth); L.y = Math.round((1 - v.y) / 2 * innerHeight);
     }
-    for (const front of [false, true]) {
-      const ends: number[] = [];
-      for (const L of labs.filter((q) => q.front === front && q.vis).sort((p, q) => p.x - q.x)) {
-        const w = L.el.offsetWidth; let t = 0;
-        while (t < ends.length && ends[t] > L.x - w / 2 - 6) t++;
-        ends[t] = L.x + w / 2; L.tier = t;
-      }
+    const placed: [number, number, number, number][] = [];
+    for (const front of [false, true]) for (const L of labs.filter((q) => q.front === front && q.vis).sort((p, q) => p.x - q.x)) {
+      let t = 0, b = box(L, 0);
+      while (t < 5 && placed.some((q) => b[0] < q[2] + 6 && b[2] > q[0] - 6 && b[1] < q[3] + 4 && b[3] > q[1] - 4)) b = box(L, ++t);
+      L.tier = t; placed.push(b);
     }
+    // the grass trodden down where each one stands, so the small ones are not lost in it
+    for (const { rt } of rows) { const c = rt.c; if (c) F.field.push(c.x, c.z, c.size * 0.7 + 0.9, 1); }
     for (const L of labs) {
       const el = L.el, step = el.offsetHeight + 6;
       el.style.display = L.vis ? '' : 'none';
@@ -150,37 +157,44 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
     }
     return true;
   });
-  const QP = new URLSearchParams(location.search), yaw = Number(QP.get('yaw') ?? 188);
   look(ax + 13, az + 8, Number(QP.get('dist') ?? 26), yaw);
   /** every body's full model has landed (the real models build after load; until then a 3-vertex stand-in) */
   const ready = () => rows.every(({ rt }) => (rt.c!.mesh.geometry.index?.count ?? 0) > 3);
-  /** frame the line-up: the camera's focus and distance moved until every body and label fills the view inside the
-   *  margins, clear of the bar (a few frames a step; resolves with the distance) */
+  /** frame the line-up: the aim (within 8 m of the line-up's middle) and the distance (9-60 m) moved until every body
+   *  and label fills the view inside the margins, clear of the bar; a point behind the lens is not framed (it projects
+   *  mirrored), so a run of bad frames cannot walk the camera off the yard. Resolves with the distance. */
   const fit = () => new Promise<number>((res) => {
     const f = { x: -sn, z: -cs }, rt0 = { x: cs, z: -sn };   // forward on the ground, and screen-right
-    let d = 22, tx = ax + 13, tz = az + 8, wait = 0, n = 0;
+    const cx = ax + 13, cz = az + 8;
+    let d = 22, ox = 0, oz = 0, wait = 0, n = 0;
     const bar = (document.querySelector('.b8') as HTMLElement | null)?.getBoundingClientRect().top ?? innerHeight - 130;
-    const X0 = 36, X1 = innerWidth - 36, Y0 = 36, Y1 = bar - 12;
-    look(tx, tz, d, yaw);
+    // the labels are framed at their first tier with a tier's room above and below (framing the stepped-out boxes
+    // would feed back: further out, more labels overlap, more tiers, further out again)
+    const step = Math.max(...labs.map((L) => L.el.offsetHeight)) + 6;
+    const X0 = 36, X1 = innerWidth - 36, Y0 = 36 + step, Y1 = bar - 12 - step;
+    look(cx, cz, d, yaw);
     onFrame(() => {
       if (++wait < 4) return true;
       wait = 0;
-      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, seen = 0, all = 0;
       const add = (x: number, y: number) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
-      for (const { el } of labs) { const r = el.getBoundingClientRect(); add(r.left, r.top); add(r.right, r.bottom); }
+      for (const L of labs) { if (!L.vis) continue; const r = box(L, 0); add(r[0], r[1]); add(r[2], r[3]); }
       for (const { rt } of rows) {
         const c = rt.c!, r = c.size * 0.8 + 0.3;
         for (const [px, py, pz] of [[c.x - r, c.y, c.z], [c.x + r, c.y, c.z], [c.x, c.y, c.z - r], [c.x, c.y, c.z + r], [c.x, c.y + c.size, c.z]]) {
-          v.set(px, py, pz).project(g.cam.cam); add((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);
+          all++; v.set(px, py, pz).project(g.cam.cam); if (v.z >= 1) continue;
+          seen++; add((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);
         }
       }
+      if (++n > 30) { res(Math.round(d * 10) / 10); return false; }
+      if (seen < all) { ox *= 0.5; oz *= 0.5; d = Math.min(60, d * 1.15); look(cx + ox, cz + oz, d, yaw); return true; }
       const uw = X1 - X0, uh = Y1 - Y0, fill = Math.max((x1 - x0) / uw, (y1 - y0) / uh);
-      const inside = x0 >= X0 && x1 <= X1 && y0 >= Y0 && y1 <= Y1;
-      if ((inside && fill > 0.86) || ++n > 24) { res(Math.round(d * 10) / 10); return false; }
+      if (x0 >= X0 && x1 <= X1 && y0 >= Y0 && y1 <= Y1 && fill > 0.86) { res(Math.round(d * 10) / 10); return false; }
       const k = d * 0.0016, dx = (x0 + x1) / 2 - (X0 + X1) / 2, dy = (y0 + y1) / 2 - (Y0 + Y1) / 2;
-      tx += rt0.x * dx * k - f.x * dy * k * 1.3; tz += rt0.z * dx * k - f.z * dy * k * 1.3;
-      d = Math.max(9, d * Math.min(1.25, Math.max(0.85, fill / 0.92)));
-      look(tx, tz, d, yaw);
+      ox += rt0.x * dx * k - f.x * dy * k * 1.3; oz += rt0.z * dx * k - f.z * dy * k * 1.3;
+      const o = Math.hypot(ox, oz); if (o > 8) { ox *= 8 / o; oz *= 8 / o; }
+      d = Math.min(60, Math.max(9, d * Math.min(1.25, Math.max(0.85, fill / 0.92))));
+      look(cx + ox, cz + oz, d, yaw);
       return true;
     });
   });
@@ -188,7 +202,7 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
   console.log(`AQ gallery ${rows.length}/10 ${jobs.join(' ')}`);
   /** what each body draws now: its near model or the far level of detail (index counts), and if it is on screen */
   const lod = () => rows.map(({ a, rt }) => { const c = rt.c!, m = (c.sp as unknown as { model?: { geo: THREE.BufferGeometry; far?: { geo: THREE.BufferGeometry } } }).model; const gi = c.mesh.geometry.index?.count ?? 0; return `${a.id}:${c.mesh.visible ? 'vis' : 'hid'} ${m?.far && c.mesh.geometry === m.far.geo ? 'FAR' : 'near'} ${gi}/${m?.geo.index?.count ?? 0}`; }).join(' ');
-  return { jobs: () => jobs, all: rows.length, ok: rows.every(({ a, rt }) => rt.b.jobs[0] === a.job), lod, ready, fit };
+  return { jobs: () => jobs, all: rows.length, ok: rows.every(({ a, rt }) => rt.b.jobs[0] === a.job), lod, ready, fit, mid: [ax + 13, az + 8] };
 }
 
 // ------------------------------------------------------------------------------------------------ the splice paths

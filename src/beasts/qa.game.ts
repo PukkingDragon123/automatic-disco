@@ -221,12 +221,21 @@ export function ranchScene(g: Game) {
     /** a baited trap with a Woolpuff walking up to it (and the drone's lead once it is shut) */
     /** the drone's lead task on the caught beast (its phase), the camera on it */
     leadView: () => { const L = (g as unknown as { lead?: { tasks: { k: string; phase: string; drone: { x: number; z: number } | null }[] } }).lead; const t = L?.tasks.find((q) => q.k === 'lead'); if (t?.drone) look(t.drone.x, t.drone.z, 9, 215); return t ? t.phase : 'none'; },
-    capture: (kind = 'woolpuff') => {
+    capture: (kind = 'woolpuff', near = false) => {
       if (!trap) return 'no trap';
       trap.inBuf.set(FODDER() as ItemId, 2);
       const d = (Object.values(g.run.reg.list) as { design: { beast?: string } }[]).find((s) => s.design?.beast === kind);
       const sp = d ?? g.run.reg.add(designOf(wildGenome(kind, 5)), 'wild', null, 'grazer' as never, g.world.time);
-      const c = g.world.spawn(sp as never, 'wild', trap.x + 6, trap.z + 3, false);
+      // near: it starts a step from the bait (the walk in is slow under the headless frame rate), the door's drop is
+      // the shot; else six metres out
+      const c = g.world.spawn(sp as never, 'wild', trap.x + (near ? 0.6 : 6), trap.z + (near ? 0.2 : 3), false);
+      // the bait is its: whatever wild beast the trap had already called in (from across the river, a slow walk) is
+      // let go, so the shot is this one's catch
+      const L = (q: unknown) => q as { __lure?: number; __lureT?: number; __job?: number };
+      if (c) {
+        for (const o of g.world.creatures) if (o !== c && L(o).__lure === trap.id) { L(o).__lure = 0; L(o).__job = 0; }
+        Object.assign(L(c), { __lure: trap.id, __lureT: g.world.time, __job: 1 });
+      }
       look(trap.x + 3, trap.z, 16, 200);
       return c ? 'lured' : 'no spawn';
     },
