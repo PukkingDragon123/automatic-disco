@@ -9,6 +9,7 @@ import parts as PT
 import coat as CT
 from paint import ZONES as Z, worley, vnoise
 from topo import M, RINGS
+from species import cervid as CV
 from sdf import nrm
 
 ZONE_COLORS = dict(glow=('amethyst', 5), skin=('hide', 3), keratin=('bone', 3), nose=('hide', 2), mouth=('flesh', 2), inner=('hide', 4),
@@ -137,6 +138,12 @@ def paint(T, C):
     tone[vein] = 1
     glow[vein] = 3
     glow[vein & (np.abs(np.sin(ang * 9 + np.linalg.norm(d, axis=1) * 40)) < 0.08)] = 5
+    # at night two rows of violet lights wink through the fleece along each flank, the upper row the brighter
+    sNB, sTR = CV.station(C, RINGS['NB']), CV.station(C, RINGS['TR'])
+    side = body & ~head & (T.lf < 0)
+    for th, n, core in ((0.42, 13, 7), (0.54, 11, 5)):
+        pts = CT.row_points(T, side, sTR + 0.05, sNB + 0.01, th, n, th + 0.02)
+        CT.glow_marks(T, C, zone, tone, glow, side, pts, radius=0.004, core=core)
     # a rim of dark fur round each fan
     return zone, tone, glow
 

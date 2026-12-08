@@ -11,6 +11,7 @@ import parts as PT
 import coat as CT
 from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
+from species import cervid as CV
 from sdf import nrm
 
 ZONE_COLORS = dict(glow=('sapphire', 5), skin=('basalt', 1), keratin=('bone', 3), nose=('basalt', 0), mouth=('flesh', 1), inner=('hide', 2),
@@ -162,6 +163,11 @@ def paint(T, C):
     tone[rg] = 1
     glow[rg & (rs_ > 0.88)] = 5
     glow[rg & (rs_ <= 0.88)] = 2
+    # at night a blue bead row of photophores runs from behind the jaw along the flank to the haunch
+    sPO, sTR = CV.station(C, RINGS['PO']), CV.station(C, RINGS['TR'])
+    side = body & ~head & (T.lf < 0)
+    pts = CT.row_points(T, side, sTR + 0.06, sPO - 0.04, 0.56, 15, 0.47)
+    CT.glow_marks(T, C, zone, tone, glow, side, pts, core=7)
     zone[ln & (T.vt > 0.9)] = Z['keratin']
     return zone, tone, glow
 

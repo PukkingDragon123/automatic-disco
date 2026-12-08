@@ -73,6 +73,7 @@ import numpy as np  # noqa: E402
 
 import topo  # noqa: E402
 from topo import M, RINGS, NL  # noqa: E402
+from species import cervid as CV  # noqa: E402
 import parts as PT  # noqa: E402
 import coat as CT  # noqa: E402
 from paint import ZONES as Z, worley, vnoise, fbm  # noqa: E402
@@ -185,6 +186,13 @@ def paint(T, C):
             ang = np.radians(-60 + 30 * i)
             arc.append(c - hd['up'] * e['r'] * 1.9 * np.cos(ang) + hd['f'] * e['r'] * 1.9 * np.sin(ang) + np.array([0.012 * s, 0, 0]))
         CT.glow_marks(T, C, zone, tone, glow, body & head & (zone != Z['rim']), arc, radius=0.003, core=5)
+    # at night a row of cyan lights runs up each side of the neck and a second back along the flank to the haunch
+    sNB, sPO, sTR = CV.station(C, RINGS['NB']), CV.station(C, RINGS['PO']), CV.station(C, RINGS['TR'])
+    side = body & ~head & (T.lf < 0)
+    pts = CT.row_points(T, side, sNB, sPO - 0.02, 0.45, 9)
+    CT.glow_marks(T, C, zone, tone, glow, side, pts, radius=0.011, core=7)
+    pts = CT.row_points(T, side, sTR + 0.03, sNB - 0.03, 0.5, 10, 0.47)
+    CT.glow_marks(T, C, zone, tone, glow, side, pts, radius=0.011, core=5)
     return zone, tone, glow
 
 
