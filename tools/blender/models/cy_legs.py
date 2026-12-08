@@ -13,6 +13,7 @@ import math
 
 from lib import Model, PI, TAU
 import _cyber as K
+import _diy as D
 
 MODELS = ['cy_hydfore', 'cy_hydhind', 'cy_digclaw']
 FOOT_Y = 0.12
@@ -48,7 +49,7 @@ def hydraulic(name, hind):
 
 
 def digclaw():
-    m = Model('cy_digclaw', density=56, max_atlas=256, ground=False, ao_dist=0.12, notes='digging claws (wrist cuff, cup, powered housing, scoop claws)')
+    m = Model('cy_digclaw', density=32, max_atlas=256, ground=False, ao_dist=0.12, notes='digging claws (wrist cuff, cup, powered housing, scoop claws)')
     b = m.body
     K.plate(b, K.rrect(0.05, 0.06, 0.3, 1), 0.004, at=(0, 0.026, 0.0), zone='cy_steel', rings=1, step=0.04)
     # the powered wrist: a motor housing down the cannon with its gear hub
@@ -64,19 +65,21 @@ def digclaw():
     h.hose([(X + 0.05, L * 0.1, 0.05), (X + 0.07, L * 0.4, 0.06), (X + 0.05, L * 0.7, 0.05)], 0.012, 'cy_rubber')
     m.decal('stencil', (X + 0.051, L * 0.4, 0.0), normal=(1, 0, 0), up=(0, 1, 0), size=(0.14, 0.1), text='DC', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
     m.decal('hazard', (X, L * 0.08, 0.056), normal=(0, 0, 1), size=(0.09, 0.03), zones=['cy_paint'])
-    # the claws: a palm on the ankle pin and three scoop blades raking forward and down to the ground
+    # the claws (V9.md 4.1, scrap-built): a palm cut from a tin on the ankle pin, three scoop blades of bent shovel
+    # steel and a beast's chitin talon lashed to each with wire
     X = 2.2
     c = m.part('claws', pivot=(X, 0, 0))
     for sg in (-1, 1):
         c.box((0.016, 0.1, 0.08), (X + sg * 0.05, FOOT_Y - 0.01, 0.0), zone='cy_frame', bevel=0.004)
-    c.cyl(0.018, 0.13, (X, FOOT_Y, 0.0), (0, 0, PI / 2), 'cy_steel', sides=6)
-    c.box((0.16, 0.05, 0.12), (X, FOOT_Y - 0.05, 0.03), zone='cy_paint', bevel=0.01)
+    c.cyl(0.018, 0.13, (X, FOOT_Y, 0.0), (0, 0, PI / 2), 'pipe_rust', sides=6)
+    c.box((0.16, 0.05, 0.12), (X, FOOT_Y - 0.05, 0.03), zone='scrap_green', bevel=0.006)
+    D.bolts(c, [(X - 0.06, FOOT_Y - 0.024, 0.06), (X + 0.05, FOOT_Y - 0.024, 0.0)], (0, 1, 0), seed=4, size=0.012)
     for k in (-1, 0, 1):
         x = X + k * 0.055
-        # a blade: three tapering hardened segments curling forward and down, its edge bright
         pts = [(x, FOOT_Y - 0.06, 0.07), (x + k * 0.01, FOOT_Y - 0.06, 0.16), (x + k * 0.015, 0.05, 0.23), (x + k * 0.016, 0.0, 0.25)]
-        c.sweep([(-0.022, -0.01), (0.022, -0.01), (0.016, 0.012), (-0.016, 0.012)], pts, 'cy_steel', scale=[1.0, 0.9, 0.7, 0.3], up=(0, 1, 0))
-        c.box((0.03, 0.012, 0.04), (x, FOOT_Y - 0.04, 0.11), zone='cy_frame')
+        c.sweep([(-0.022, -0.01), (0.022, -0.01), (0.016, 0.012), (-0.016, 0.012)], pts, 'pipe' if k else 'steel', scale=[1.0, 0.9, 0.7, 0.3], up=(0, 1, 0))
+        D.claw(c, (x + k * 0.012, FOOT_Y - 0.05, 0.15), (x + k * 0.02, 0.03, 0.27), r=0.012, bend=(0, -0.01, 0.02))
+        D.lash(c, (x + k * 0.01, FOOT_Y - 0.055, 0.14), 'z', r=0.02, turns=2)
     m.decal('hazard', (X, FOOT_Y - 0.02, 0.091), normal=(0, 0, 1), size=(0.14, 0.025), zones=['cy_paint'])
     m.export()
 

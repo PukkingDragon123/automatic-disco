@@ -1,0 +1,935 @@
+{
+"cols": 32,
+"cell": 64,
+"rows": 8,
+"subs": [
+{
+"key": "item:ore",
+"kind": "model"
+},
+{
+"key": "item:carbon",
+"kind": "model"
+},
+{
+"key": "item:water",
+"kind": "model"
+},
+{
+"key": "item:soil",
+"kind": "model"
+},
+{
+"key": "item:copper_ore",
+"kind": "model"
+},
+{
+"key": "item:coal",
+"kind": "model"
+},
+{
+"key": "item:crystal",
+"kind": "model"
+},
+{
+"key": "item:fruit",
+"kind": "model"
+},
+{
+"key": "item:iron_ingot",
+"kind": "model"
+},
+{
+"key": "item:copper_ingot",
+"kind": "model"
+},
+{
+"key": "item:steel_ingot",
+"kind": "model"
+},
+{
+"key": "item:glass",
+"kind": "model"
+},
+{
+"key": "item:concrete",
+"kind": "model"
+},
+{
+"key": "item:rubber",
+"kind": "model"
+},
+{
+"key": "item:plastic",
+"kind": "model"
+},
+{
+"key": "item:iron_plate",
+"kind": "model"
+},
+{
+"key": "item:iron_rod",
+"kind": "model"
+},
+{
+"key": "item:screw",
+"kind": "model"
+},
+{
+"key": "item:copper_wire",
+"kind": "model"
+},
+{
+"key": "item:cable",
+"kind": "model"
+},
+{
+"key": "item:steel_beam",
+"kind": "model"
+},
+{
+"key": "item:gear",
+"kind": "model"
+},
+{
+"key": "item:reinforced_plate",
+"kind": "model"
+},
+{
+"key": "item:rotor",
+"kind": "model"
+},
+{
+"key": "item:frame",
+"kind": "model"
+},
+{
+"key": "item:circuit",
+"kind": "model"
+},
+{
+"key": "item:vacuum_tube",
+"kind": "model"
+},
+{
+"key": "item:motor",
+"kind": "model"
+},
+{
+"key": "item:ammo",
+"kind": "model"
+},
+{
+"key": "item:servo",
+"kind": "model"
+},
+{
+"key": "item:control_unit",
+"kind": "model"
+},
+{
+"key": "item:heavy_frame",
+"kind": "model"
+},
+{
+"key": "item:reactor_core",
+"kind": "model"
+},
+{
+"key": "item:report",
+"kind": "model"
+},
+{
+"key": "item:tape",
+"kind": "model"
+},
+{
+"key": "item:steam",
+"kind": "model"
+},
+{
+"key": "item:iron_pellet",
+"kind": "model"
+},
+{
+"key": "item:silk",
+"kind": "model"
+},
+{
+"key": "item:resin",
+"kind": "model"
+},
+{
+"key": "item:bio_oil",
+"kind": "model"
+},
+{
+"key": "item:glass_bead",
+"kind": "model"
+},
+{
+"key": "item:protein",
+"kind": "model"
+},
+{
+"key": "item:algae_fuel",
+"kind": "model"
+},
+{
+"key": "item:dung",
+"kind": "model"
+},
+{
+"key": "item:herbicide",
+"kind": "model"
+},
+{
+"key": "item:wood",
+"kind": "model"
+},
+{
+"key": "item:bark",
+"kind": "model"
+},
+{
+"key": "item:leaves",
+"kind": "model"
+},
+{
+"key": "item:fibre",
+"kind": "model"
+},
+{
+"key": "item:berries",
+"kind": "model"
+},
+{
+"key": "item:tuber",
+"kind": "model"
+},
+{
+"key": "item:kelp",
+"kind": "model"
+},
+{
+"key": "item:mushroom",
+"kind": "model"
+},
+{
+"key": "item:meat",
+"kind": "model"
+},
+{
+"key": "item:hide",
+"kind": "model"
+},
+{
+"key": "item:bone",
+"kind": "model"
+},
+{
+"key": "item:seed_grass",
+"kind": "model"
+},
+{
+"key": "item:seed_reed",
+"kind": "model"
+},
+{
+"key": "item:spore_fern",
+"kind": "model"
+},
+{
+"key": "item:seed_shrub",
+"kind": "model"
+},
+{
+"key": "item:seed_tree",
+"kind": "model"
+},
+{
+"key": "item:seed_cone",
+"kind": "model"
+},
+{
+"key": "item:seed_palm",
+"kind": "model"
+},
+{
+"key": "item:spore_fungus",
+"kind": "model"
+},
+{
+"key": "item:seed_bulb",
+"kind": "model"
+},
+{
+"key": "item:seed_cactus",
+"kind": "model"
+},
+{
+"key": "item:seed_crystal",
+"kind": "model"
+},
+{
+"key": "item:seed_flower",
+"kind": "model"
+},
+{
+"key": "item:seed_trap",
+"kind": "model"
+},
+{
+"key": "item:tissue",
+"kind": "model"
+},
+{
+"key": "item:blood_sample",
+"kind": "model"
+},
+{
+"key": "item:egg",
+"kind": "model"
+},
+{
+"key": "item:embryo",
+"kind": "model"
+},
+{
+"key": "item:plant_cutting",
+"kind": "model"
+},
+{
+"key": "item:venom_gland",
+"kind": "model"
+},
+{
+"key": "item:topsoil",
+"kind": "model"
+},
+{
+"key": "item:clay",
+"kind": "model"
+},
+{
+"key": "item:sand",
+"kind": "model"
+},
+{
+"key": "item:gravel",
+"kind": "model"
+},
+{
+"key": "item:peat",
+"kind": "model"
+},
+{
+"key": "item:compost",
+"kind": "model"
+},
+{
+"key": "item:ash",
+"kind": "model"
+},
+{
+"key": "item:rock_granite",
+"kind": "model"
+},
+{
+"key": "item:rock_basalt",
+"kind": "model"
+},
+{
+"key": "item:rock_limestone",
+"kind": "model"
+},
+{
+"key": "item:rock_sandstone",
+"kind": "model"
+},
+{
+"key": "item:rock_slate",
+"kind": "model"
+},
+{
+"key": "item:rock_obsidian",
+"kind": "model"
+},
+{
+"key": "item:malachite",
+"kind": "model"
+},
+{
+"key": "item:amethyst",
+"kind": "model"
+},
+{
+"key": "item:ruby",
+"kind": "model"
+},
+{
+"key": "item:salt",
+"kind": "model"
+},
+{
+"key": "item:saltpetre",
+"kind": "model"
+},
+{
+"key": "item:brine",
+"kind": "model"
+},
+{
+"key": "item:sap",
+"kind": "model"
+},
+{
+"key": "item:plank",
+"kind": "model"
+},
+{
+"key": "item:charcoal",
+"kind": "model"
+},
+{
+"key": "item:brick",
+"kind": "model"
+},
+{
+"key": "item:feed",
+"kind": "model"
+},
+{
+"key": "item:crushed_ore",
+"kind": "model"
+},
+{
+"key": "item:burner_engine",
+"kind": "model"
+},
+{
+"key": "item:neural_tab",
+"kind": "model"
+},
+{
+"key": "item:cortex_chip",
+"kind": "model"
+},
+{
+"key": "item:cortex_lattice",
+"kind": "model"
+},
+{
+"key": "item:mind_crown",
+"kind": "model"
+},
+{
+"key": "item:fodder",
+"kind": "model"
+},
+{
+"key": "item:grass",
+"kind": "model"
+},
+{
+"key": "item:wool",
+"kind": "model"
+},
+{
+"key": "item:oil",
+"kind": "model"
+},
+{
+"key": "item:fertilizer",
+"kind": "model"
+},
+{
+"key": "item:cloth",
+"kind": "model"
+},
+{
+"key": "item:paper",
+"kind": "model"
+},
+{
+"key": "item:ink",
+"kind": "model"
+},
+{
+"key": "item:tissue_sample",
+"kind": "model"
+},
+{
+"key": "item:reagent",
+"kind": "model"
+},
+{
+"key": "item:gene_vial",
+"kind": "model"
+},
+{
+"key": "item:cy_visor",
+"kind": "model"
+},
+{
+"key": "item:cy_sensor",
+"kind": "model"
+},
+{
+"key": "item:cy_collar",
+"kind": "model"
+},
+{
+"key": "item:cy_cargo",
+"kind": "model"
+},
+{
+"key": "item:cy_hopper",
+"kind": "model"
+},
+{
+"key": "item:cy_power",
+"kind": "model"
+},
+{
+"key": "item:cy_hydfore",
+"kind": "model"
+},
+{
+"key": "item:cy_digclaw",
+"kind": "model"
+},
+{
+"key": "item:cy_hydhind",
+"kind": "model"
+},
+{
+"key": "item:cy_drill",
+"kind": "model"
+},
+{
+"key": "item:cy_saw",
+"kind": "model"
+},
+{
+"key": "item:cy_welder",
+"kind": "model"
+},
+{
+"key": "item:cy_gripper",
+"kind": "model"
+},
+{
+"key": "item:cy_plating",
+"kind": "model"
+},
+{
+"key": "item:gold_ore",
+"kind": "model"
+},
+{
+"key": "item:sulphur",
+"kind": "model"
+},
+{
+"key": "item:lumen_crystal",
+"kind": "model"
+},
+{
+"key": "item:gravium",
+"kind": "model"
+},
+{
+"key": "item:gold_ingot",
+"kind": "model"
+},
+{
+"key": "item:acid",
+"kind": "model"
+},
+{
+"key": "item:powder",
+"kind": "model"
+},
+{
+"key": "item:gold_leaf",
+"kind": "model"
+},
+{
+"key": "item:lumen_lens",
+"kind": "model"
+},
+{
+"key": "item:grav_plate",
+"kind": "model"
+},
+{
+"key": "item:precision_circuit",
+"kind": "model"
+},
+{
+"key": "item:lumen_cell",
+"kind": "model"
+},
+{
+"key": "item:grav_coil",
+"kind": "model"
+},
+{
+"key": "tool:scanner",
+"kind": "model"
+},
+{
+"key": "tool:sampler",
+"kind": "model"
+},
+{
+"key": "tool:seeder",
+"kind": "model"
+},
+{
+"key": "tool:grab",
+"kind": "model"
+},
+{
+"key": "tool:drill",
+"kind": "model"
+},
+{
+"key": "tool:weld",
+"kind": "model"
+},
+{
+"key": "tool:lift",
+"kind": "model"
+},
+{
+"key": "tool:cannon",
+"kind": "model"
+},
+{
+"key": "tool:carry",
+"kind": "model"
+},
+{
+"key": "colony:drone_carrier",
+"kind": "image"
+},
+{
+"key": "colony:drone_repair",
+"kind": "image"
+},
+{
+"key": "colony:drone_scout",
+"kind": "image"
+},
+{
+"key": "colony:pod",
+"kind": "image"
+},
+{
+"key": "colony:st_gravpole",
+"kind": "image"
+},
+{
+"key": "colony:st_lamp",
+"kind": "image"
+},
+{
+"key": "colony:st_relay",
+"kind": "image"
+},
+{
+"key": "colony:st_sensor",
+"kind": "image"
+},
+{
+"key": "hud:pick",
+"kind": "model"
+},
+{
+"key": "hud:wrench",
+"kind": "model"
+},
+{
+"key": "hud:flask",
+"kind": "model"
+},
+{
+"key": "hud:meal",
+"kind": "model"
+},
+{
+"key": "hud:crate",
+"kind": "model"
+},
+{
+"key": "hud:medkit",
+"kind": "model"
+},
+{
+"key": "hud:gear",
+"kind": "model"
+},
+{
+"key": "hud:bolt",
+"kind": "model"
+},
+{
+"key": "hud:coins",
+"kind": "model"
+},
+{
+"key": "hud:gift",
+"kind": "model"
+},
+{
+"key": "hud:helix",
+"kind": "model"
+},
+{
+"key": "hud:scroll",
+"kind": "model"
+},
+{
+"key": "hud:core",
+"kind": "model"
+},
+{
+"key": "hud:drone",
+"kind": "model"
+},
+{
+"key": "hud:lock",
+"kind": "model"
+},
+{
+"key": "hud:compass",
+"kind": "model"
+},
+{
+"key": "hud:dish",
+"kind": "model"
+},
+{
+"key": "hud:film",
+"kind": "model"
+},
+{
+"key": "hud:badge",
+"kind": "model"
+},
+{
+"key": "hud:stores",
+"kind": "model"
+},
+{
+"key": "machine:depot",
+"kind": "model"
+},
+{
+"key": "machine:miner1",
+"kind": "model"
+},
+{
+"key": "machine:miner2",
+"kind": "model"
+},
+{
+"key": "machine:miner3",
+"kind": "model"
+},
+{
+"key": "machine:pump",
+"kind": "model"
+},
+{
+"key": "machine:excavator",
+"kind": "model"
+},
+{
+"key": "machine:belt1",
+"kind": "model"
+},
+{
+"key": "machine:belt2",
+"kind": "model"
+},
+{
+"key": "machine:belt3",
+"kind": "model"
+},
+{
+"key": "machine:splitter",
+"kind": "model"
+},
+{
+"key": "machine:merger",
+"kind": "model"
+},
+{
+"key": "machine:lift",
+"kind": "model"
+},
+{
+"key": "machine:smelter",
+"kind": "model"
+},
+{
+"key": "machine:foundry",
+"kind": "model"
+},
+{
+"key": "machine:constructor",
+"kind": "model"
+},
+{
+"key": "machine:assembler",
+"kind": "model"
+},
+{
+"key": "machine:manufacturer",
+"kind": "model"
+},
+{
+"key": "machine:refinery",
+"kind": "model"
+},
+{
+"key": "machine:shed",
+"kind": "model"
+},
+{
+"key": "machine:crate",
+"kind": "model"
+},
+{
+"key": "machine:silo",
+"kind": "model"
+},
+{
+"key": "machine:boiler",
+"kind": "model"
+},
+{
+"key": "machine:steamgen",
+"kind": "model"
+},
+{
+"key": "machine:reactor",
+"kind": "model"
+},
+{
+"key": "machine:pole",
+"kind": "model"
+},
+{
+"key": "machine:lab",
+"kind": "model"
+},
+{
+"key": "machine:robotfab",
+"kind": "model"
+},
+{
+"key": "machine:barracks",
+"kind": "model"
+},
+{
+"key": "machine:turret",
+"kind": "model"
+},
+{
+"key": "machine:wall",
+"kind": "model"
+},
+{
+"key": "machine:found",
+"kind": "model"
+},
+{
+"key": "machine:pipe",
+"kind": "model"
+},
+{
+"key": "machine:dam",
+"kind": "model"
+},
+{
+"key": "machine:sluice",
+"kind": "model"
+},
+{
+"key": "machine:sprinkler",
+"kind": "model"
+},
+{
+"key": "machine:spreader",
+"kind": "model"
+},
+{
+"key": "machine:sprayer",
+"kind": "model"
+},
+{
+"key": "machine:planter",
+"kind": "model"
+},
+{
+"key": "machine:trough",
+"kind": "model"
+},
+{
+"key": "machine:pen",
+"kind": "model"
+},
+{
+"key": "machine:campfire_forge",
+"kind": "model"
+},
+{
+"key": "machine:field_bench",
+"kind": "model"
+},
+{
+"key": "machine:burner_drill",
+"kind": "model"
+},
+{
+"key": "machine:sawbench",
+"kind": "model"
+},
+{
+"key": "machine:kiln",
+"kind": "model"
+},
+{
+"key": "machine:composter",
+"kind": "model"
+},
+{
+"key": "machine:feed_mixer",
+"kind": "model"
+},
+{
+"key": "machine:loom",
+"kind": "model"
+},
+{
+"key": "machine:sampler",
+"kind": "model"
+},
+{
+"key": "machine:sequencer",
+"kind": "model"
+},
+{
+"key": "machine:implant_fab",
+"kind": "model"
+},
+{
+"key": "machine:breeder",
+"kind": "model"
+}
+]
+}

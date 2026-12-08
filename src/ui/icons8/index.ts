@@ -12,6 +12,7 @@ import { bake, pbrify, type BakeOpts } from './studio';
 import { freeModel } from './kit';
 import { MODELS8 } from './models8';
 import { itemModel } from './items';
+import { pxCanvas, pxKey } from './px';
 
 export { bake, pbrify, IconLive, studio, type BakeOpts } from './studio';
 export const ICONS8_NAMES = Object.keys(MODELS8);
@@ -33,6 +34,9 @@ export function iconBitmap(name: string, px: number, state = '', o: BakeOpts = {
   px = Math.max(8, Math.round(px));
   const key = `${name}|${state}|${px}|${JSON.stringify(o)}`;
   const hit = cache.get(key); if (hit) return hit;
+  // V9 4.1: a name with a pixel sprite (items, HUD objects, tools, cyber parts) is the sprite at a whole scale
+  const pk = state ? null : pxKey(name);
+  if (pk) { const cv = pxCanvas(pk, px); if (cv) { cache.set(key, cv); return cv; } }
   const root = iconModel(name, state); if (!root) return null;
   const cv = bake(root, px, px, o);
   freeModel(root);

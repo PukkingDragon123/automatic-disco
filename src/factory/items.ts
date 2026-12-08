@@ -666,6 +666,8 @@ export function setItemPicture(f: ((id: string, natural: number) => string | nul
 /** a data URL of an item's icon at a whole multiple of its 32 or 64 px rendering, whichever lands nearer px (show it
  *  at that size with image-rendering: pixelated); else the painted icon at px */
 export function itemIcon(id: ItemId, px = chipPx()): string {
+  // V9 4.1: the registered picture provider (icons8: the 32 x 32 pixel sprites) first, at the nearest whole multiple of 32
+  const pic = itemPicture?.(id, Math.max(1, Math.round(px / S)) * S); if (pic) return pic;
   const sp = sprite(id);
   if (sp) {
     const k32 = Math.max(1, Math.round(px / S)), k64 = Math.max(1, Math.round(px / 64));

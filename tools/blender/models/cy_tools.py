@@ -6,13 +6,15 @@
             y = 0, x the wrist pin's axis, z the tool's 'up').
   LIMB      in place of a forearm (a spliced extra arm, a biped's arm): the cy_stump cuff and cup at the elbow, fore
             STRETCH from the cup to the wrist, tool at the wrist.
-Tools: a fluted rock drill; a guarded circular saw; an arc welder with its gas bottles and shield; a three-finger
-gripper (two fingers and an opposed thumb, curled: a walking arm knuckles on them).
+Tools (V9.md 4.1, DIY and weird, the _diy scrap kit): a tin-motor drill with a rebar bit and a tooth point; a scavenged
+blade under half a hubcap; an arc welder of odd gas bottles in twine with a pipe torch; a three-finger gripper of
+bone and pipe with chitin nails and wire-lashed knuckles (curled: a walking arm knuckles on them).
 """
 import math
 
 from lib import Model, PI, TAU
 import _cyber as K
+import _diy as D
 
 MODELS = ['cy_drill', 'cy_saw', 'cy_welder', 'cy_gripper']
 
@@ -35,88 +37,95 @@ def turret(m, top):
 
 
 def wrist(p, x0):
-    p.cyl(0.05, 0.05, (x0, 0.025, 0.0), zone='cy_frame', sides=10)
-    p.cyl(0.055, 0.01, (x0, 0.055, 0.0), zone='cy_steel', sides=10)
+    p.cyl(0.05, 0.05, (x0, 0.025, 0.0), zone='cy_frame', sides=8)
+    p.cyl(0.056, 0.012, (x0, 0.055, 0.0), zone='pipe_rust', sides=6)
 
 
 def drill(p, m, x0):
+    """a hand-drill motor in a bean tin, taped on, a twisted rebar bit with a tooth lashed to its point"""
     wrist(p, x0)
-    p.cyl(0.07, 0.16, (x0, 0.14, 0.0), zone='cy_paint', sides=10)
-    for i in range(4):
-        p.cyl(0.074, 0.01, (x0, 0.08 + i * 0.03, 0.0), zone='cy_frame', sides=10)
-    p.cyl(0.05, 0.05, (x0, 0.245, 0.0), zone='cy_frame', sides=8, r2=0.04)
-    # the fluted bit: twisted square steps tapering to the point
-    for k in range(5):
-        r0, r1 = 0.032 - k * 0.006, 0.032 - (k + 1) * 0.006
-        p.cyl(r0, 0.06, (x0, 0.3 + k * 0.06, 0.0), zone='cy_steel', sides=4, r2=max(0.004, r1), phase=k * 0.5)
-    p.led((x0 + 0.05, 0.16, 0.05), 0.012, 'red', (0.7, 0, 0.7))
-    m.decal('stencil', (x0 + 0.0, 0.14, 0.0701), normal=(0, 0, 1), up=(0, 1, 0), size=(0.13, 0.1), text='RD', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
+    D.can(p, (x0, 0.15, 0.0), 'y', r=0.072, h=0.17, seed=3)
+    D.tape(p, (x0, 0.09, 0.0), 'y', r=0.072, w=0.04, seed=4)
+    D.lash(p, (x0, 0.215, 0.0), 'y', r=0.05, turns=3)
+    p.cyl(0.05, 0.05, (x0, 0.255, 0.0), zone='pipe_rust', sides=6, r2=0.035)
+    pts = []
+    for i in range(17):
+        t = i / 16
+        a = t * TAU * 3
+        r = 0.035 * (1 - t * 0.5)
+        pts.append((x0 + math.cos(a) * r, 0.28 + t * 0.24, math.sin(a) * r))
+    p.tube(pts, 0.01, 'steel', sides=4)
+    p.cyl(0.012, 0.26, (x0, 0.4, 0.0), zone='pipe', sides=5)
+    D.claw(p, (x0, 0.5, 0.0), (x0 + 0.01, 0.6, 0.0), r=0.024, bend=(0.015, 0, 0), zone='bone')
+    p.hose([(x0 + 0.07, 0.1, 0.03), (x0 + 0.1, 0.05, 0.06), (x0 + 0.05, 0.0, 0.07)], 0.007, 'cable_red')
 
 
 def saw(p, m, x0):
+    """a scavenged blade on a pipe arbor, a guard cut from a hubcap, the motor a taped tin, a bone grip"""
     wrist(p, x0)
-    p.box((0.1, 0.16, 0.12), (x0, 0.14, 0.0), zone='cy_paint', bevel=0.012)
-    p.cyl(0.03, 0.08, (x0, 0.24, 0.0), (0, 0, PI / 2), 'cy_frame', sides=8)
-    # the blade: a toothed steel disc on the arbor (its axis along x)
-    n = 24
+    D.can(p, (x0, 0.14, 0.0), 'y', r=0.06, h=0.14, label=False, seed=5)
+    D.tape(p, (x0, 0.14, 0.0), 'y', r=0.06, w=0.05, zone='tape_red', seed=6)
+    p.cyl(0.022, 0.1, (x0, 0.24, 0.0), (0, 0, PI / 2), 'pipe', sides=6)
+    n = 16
     pts = []
     for i in range(n * 2):
         a = TAU * i / (n * 2)
-        r = 0.2 if i % 2 == 0 else 0.185
+        r = 0.19 if i % 2 == 0 else 0.165
         pts.append((math.cos(a) * r, math.sin(a) * r))
-    p.prism(pts, 0.006, at=(x0 + 0.03, 0.3, 0.0), rot=(0, PI / 2, 0), zone='cy_steel')
-    p.cyl(0.05, 0.012, (x0 + 0.03, 0.3, 0.0), (0, 0, PI / 2), 'cy_frame', sides=8)
-    # the guard over the top half and the riving knife
-    p.lathe([(0.0, -0.035), (0.215, -0.035), (0.225, -0.03), (0.225, 0.03), (0.215, 0.035), (0.0, 0.035)], at=(x0 + 0.03, 0.3, 0.0), rot=(0, 0, PI / 2), zone='cy_paint', sides=12, angle=PI, phase=PI / 2)
-    m.decal('hazard', (x0 + 0.03, 0.3, 0.226), normal=(0, 0, 1), size=(0.06, 0.12), zones=['cy_paint'])
+    p.prism(pts, 0.008, at=(x0 + 0.035, 0.3, 0.0), rot=(0, PI / 2, 0), zone='steel')
+    D.bolts(p, [(x0 + 0.045, 0.3, 0.0)], (1, 0, 0), seed=2, size=0.02)
+    # the guard: half a hubcap, wired on, not quite straight
+    p.lathe([(0.0, -0.03), (0.2, -0.03), (0.215, -0.02), (0.215, 0.025), (0.0, 0.025)], at=(x0 + 0.035, 0.31, 0.0), rot=(0.08, 0, PI / 2), zone='scrap_yellow', sides=10, angle=PI * 0.9, phase=PI / 2)
+    D.lash(p, (x0 + 0.03, 0.2, 0.05), 'z', r=0.02, turns=3)
+    D.bone(p, (x0 - 0.04, 0.1, -0.07), (x0 - 0.06, 0.28, -0.12), r=0.016)
     m.decal('warn', (x0 + 0.066, 0.36, 0.1), normal=(1, 0, 0), size=(0.07, 0.07))
 
 
 def welder(p, m, x0):
+    """an arc welder: two odd gas bottles strapped with twine, a bent pipe torch, a jar-lid shield"""
     wrist(p, x0)
-    p.box((0.1, 0.1, 0.1), (x0, 0.11, 0.0), zone='cy_paint', bevel=0.01)
-    # two gas bottles strapped along the head
-    for sg, z in ((-1, 'cy_paint'), (1, 'cy_brass')):
-        p.cyl(0.032, 0.22, (x0 + sg * 0.075, 0.16, -0.04), zone=z, sides=8)
-        p.cyl(0.012, 0.03, (x0 + sg * 0.075, 0.285, -0.04), zone='cy_steel', sides=6)
-        p.box((0.2, 0.012, 0.075), (x0, 0.12, -0.04), zone='cy_frame')
-    # the torch neck, its nozzle, the arc's glow
-    p.tube([(x0, 0.16, 0.0), (x0, 0.28, 0.02), (x0, 0.36, 0.07)], 0.016, 'cy_frame', sides=6, bend=0.04)
-    p.cyl(0.018, 0.05, (x0, 0.38, 0.085), (0.75, 0, 0), 'cy_brass', sides=8, r2=0.012)
+    p.box((0.1, 0.1, 0.1), (x0, 0.11, 0.0), zone='scrap_teal', bevel=0.006)
+    for sg, z, rr in ((-1, 'scrap_yellow', 0.03), (1, 'tin', 0.036)):
+        p.cyl(rr, 0.22, (x0 + sg * 0.075, 0.16, -0.04), zone=z, sides=7)
+        p.cyl(0.012, 0.03, (x0 + sg * 0.075, 0.285, -0.04), zone='brass', sides=5)
+    for y in (0.1, 0.22):
+        p.box((0.2, 0.014, 0.085), (x0, y, -0.04), zone='twine')
+    D.pipe(p, [(x0, 0.16, 0.0), (x0, 0.28, 0.02), (x0, 0.36, 0.07)], r=0.014, collar=False)
+    D.tape(p, (x0, 0.27, 0.02), 'y', r=0.016, w=0.03, zone='tape_black', seed=7)
+    p.cyl(0.018, 0.05, (x0, 0.38, 0.085), (0.75, 0, 0), 'brass', sides=6, r2=0.012)
     p.cyl(0.009, 0.014, (x0, 0.402, 0.105), (0.75, 0, 0), 'cy_led_cyan', sides=6)
-    # the blast shield
-    p.box((0.14, 0.09, 0.006), (x0, 0.27, 0.075), rot=(0.4, 0, 0), zone='cy_lens')
-    p.box((0.15, 0.1, 0.004), (x0, 0.27, 0.07), rot=(0.4, 0, 0), zone='cy_frame', open=('pz', 'nz'))
+    p.cyl(0.07, 0.008, (x0, 0.27, 0.075), (0.4 + PI / 2, 0, 0), 'cy_lens', sides=8)
+    p.cyl(0.075, 0.006, (x0, 0.27, 0.07), (0.4 + PI / 2, 0, 0), 'tin', sides=8)
     p.hose([(x0 - 0.075, 0.27, -0.04), (x0 - 0.03, 0.3, 0.0), (x0, 0.29, 0.02)], 0.007, 'cable_red')
-    m.decal('stencil', (x0 + 0.0501, 0.11, 0.0), normal=(1, 0, 0), up=(0, 1, 0), size=(0.2, 0.1), text='ARC', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
+    m.decal('stencil', (x0 + 0.0501, 0.11, 0.0), normal=(1, 0, 0), up=(0, 1, 0), size=(0.2, 0.1), text='ARC', fg=0x1e232c, worn=0.5, zones=['scrap_teal'])
 
 
 def gripper(p, m, x0):
-    """a heavy three-finger grab, sized like a great ape's hand: a slab palm on the wrist bearing, two fingers and an
-    opposed thumb of boxed phalanges curled in (knuckles out: a walking arm knuckles on them), pin joints, a hose to
-    the palm cylinder"""
+    """a heavy three-finger grab, sized like a great ape's hand: a tin palm on the wrist, two bone-and-pipe fingers and
+    an opposed thumb curled in (knuckles out: a walking arm knuckles on them), chitin nails, wire-lashed knuckles"""
     wrist(p, x0)
-    p.cyl(0.078, 0.09, (x0, 0.1, 0.0), zone='cy_paint', sides=12)
-    p.box((0.18, 0.055, 0.14), (x0, 0.165, 0.0), zone='cy_frame', bevel=0.01)
-    p.cyl(0.03, 0.12, (x0 + 0.07, 0.11, -0.04), (0, 0, 0), 'cy_steel', sides=8)
-    def finger(x, sg):
+    D.can(p, (x0, 0.1, 0.0), 'y', r=0.075, h=0.09, label=True, seed=8)
+    p.box((0.18, 0.05, 0.14), (x0, 0.165, 0.0), zone='scrap_green')
+    D.bolts(p, [(x0 - 0.06, 0.165, 0.071), (x0 + 0.05, 0.165, 0.071), (x0, 0.165, -0.071)], (0, 0, 1), seed=3, size=0.012)
+
+    def finger(x, sg, k):
         a0 = (x, 0.185, sg * 0.05)
         a1 = (x, 0.28, sg * 0.068)
         a2 = (x, 0.34, sg * 0.03)
         a3 = (x, 0.35, -sg * 0.03)
-        for (a, b, r, z) in ((a0, a1, 0.03, 'cy_paint'), (a1, a2, 0.026, 'cy_frame'), (a2, a3, 0.022, 'cy_steel')):
-            p.square_tube(a, b, s=r * 1.6, zone=z, up=(1, 0, 0))
-        for q in (a1, a2):
-            p.cyl(0.026, 0.062, q, (0, 0, PI / 2), 'cy_steel', sides=6)
-    finger(x0 - 0.05, 1)
-    finger(x0 + 0.05, 1)
-    finger(x0, -1)
+        p.square_tube(a0, a1, s=0.045, zone='cy_paint', up=(1, 0, 0))
+        D.bone(p, a1, a2, r=0.018)
+        D.claw(p, a2, a3, r=0.02, bend=(0, 0.02, 0))
+        if k == 2:
+            D.lash(p, a1, 'x', r=0.028, turns=2)
+    finger(x0 - 0.05, 1, 0)
+    finger(x0 + 0.05, 1, 1)
+    finger(x0, -1, 2)
     p.led((x0 + 0.08, 0.12, 0.05), 0.012, 'green', (0.7, 0, 0.7))
-    m.decal('stencil', (x0 + 0.0, 0.1, 0.0781), normal=(0, 0, 1), up=(0, 1, 0), size=(0.2, 0.09), text='GR3', fg=0x1e232c, worn=0.3, zones=['cy_paint'])
 
 
 def build(name, head):
-    m = Model(name, density=56, max_atlas=256, ground=False, ao_dist=0.12, notes='tool arm: shoulder plate, turret, booms, elbow ram, cuff and cup for a limb, ' + head.__name__)
+    m = Model(name, density=32, max_atlas=256, ground=False, ao_dist=0.12, notes='tool arm: shoulder plate, turret, booms, elbow ram, cuff and cup for a limb, ' + head.__name__)
     b = m.body
     o, top = K.mount_plate(b, m, 0.26, 0.3, t=0.014, bolts=8, scar=0.03, staples=2, bandages=2, seed=len(name))
     turret(m, top)

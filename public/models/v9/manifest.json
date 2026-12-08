@@ -1230,19 +1230,19 @@
  "cy_digclaw": {
   "name": "cy_digclaw",
   "file": "models/v9/cy_digclaw.glb",
-  "bytes": 24336,
-  "tris": 510,
-  "atlas": 128,
-  "density": 56,
+  "bytes": 34056,
+  "tris": 836,
+  "atlas": 64,
+  "density": 32,
   "min": [
    -0.025,
    -0.0012,
    -0.07
   ],
   "max": [
-   2.2849,
+   2.2894,
    0.475,
-   0.2537
+   0.2704
   ],
   "nodes": {
    "housing": {
@@ -1270,18 +1270,18 @@
  "cy_drill": {
   "name": "cy_drill",
   "file": "models/v9/cy_drill.glb",
-  "bytes": 70840,
-  "tris": 1672,
+  "bytes": 77560,
+  "tris": 1967,
   "atlas": 128,
-  "density": 56,
+  "density": 32,
   "min": [
    -0.1684,
    -0.0523,
    -0.2169
   ],
   "max": [
-   3.8704,
-   0.57,
+   3.9072,
+   0.6005,
    0.2169
   ],
   "nodes": {
@@ -1373,17 +1373,17 @@
  "cy_gripper": {
   "name": "cy_gripper",
   "file": "models/v9/cy_gripper.glb",
-  "bytes": 79816,
-  "tris": 1924,
+  "bytes": 82444,
+  "tris": 2035,
   "atlas": 128,
-  "density": 56,
+  "density": 32,
   "min": [
    -0.1654,
    -0.0523,
    -0.2118
   ],
   "max": [
-   3.8977,
+   3.89,
    0.5092,
    0.2118
   ],
@@ -1757,19 +1757,19 @@
  "cy_saw": {
   "name": "cy_saw",
   "file": "models/v9/cy_saw.glb",
-  "bytes": 69996,
-  "tris": 1688,
+  "bytes": 74732,
+  "tris": 1871,
   "atlas": 128,
-  "density": 56,
+  "density": 32,
   "min": [
    -0.1693,
    -0.0523,
-   -0.225
+   -0.216
   ],
   "max": [
-   3.865,
+   3.8914,
    0.5092,
-   0.225
+   0.216
   ],
   "nodes": {
    "m_turret": {
@@ -2065,17 +2065,17 @@
  "cy_welder": {
   "name": "cy_welder",
   "file": "models/v9/cy_welder.glb",
-  "bytes": 73248,
-  "tris": 1762,
+  "bytes": 73584,
+  "tris": 1817,
   "atlas": 128,
-  "density": 56,
+  "density": 32,
   "min": [
    -0.198,
    -0.0523,
    -0.188
   ],
   "max": [
-   3.9046,
+   3.9074,
    0.5092,
    0.1908
   ],
@@ -9074,6 +9074,161 @@
   "nodes": {},
   "screens": {},
   "notes": "vertical water tank on legs, ladder, sight tube"
+ },
+ "tool_cannon": {
+  "name": "tool_cannon",
+  "file": "models/v9/tool_cannon.glb",
+  "bytes": 33616,
+  "tris": 827,
+  "atlas": 128,
+  "density": 28,
+  "min": [
+   -0.0,
+   -0.2166,
+   -0.1201
+  ],
+  "max": [
+   1.57,
+   0.2053,
+   0.1201
+  ],
+  "nodes": {
+   "barrel": {
+    "at": [
+     0.3,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "scrap coilgun: mismatched pipes, hand-wound coils, gas bottle, bone stock"
+ },
+ "tool_carry": {
+  "name": "tool_carry",
+  "file": "models/v9/tool_carry.glb",
+  "bytes": 26964,
+  "tris": 678,
+  "atlas": 64,
+  "density": 28,
+  "min": [
+   -0.0,
+   -0.7506,
+   -0.1683
+  ],
+  "max": [
+   0.9036,
+   0.182,
+   0.37
+  ],
+  "nodes": {
+   "spool": {
+    "at": [
+     0.48,
+     0.03,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "scrap winch: plate cheeks, tin spool, pipe crank, chitin hook"
+ },
+ "tool_drill": {
+  "name": "tool_drill",
+  "file": "models/v9/tool_drill.glb",
+  "bytes": 51644,
+  "tris": 1552,
+  "atlas": 128,
+  "density": 28,
+  "min": [
+   -0.0,
+   -0.1827,
+   -0.154
+  ],
+  "max": [
+   1.8609,
+   0.3364,
+   0.275
+  ],
+  "nodes": {
+   "bit": {
+    "at": [
+     0.68,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "scrap drill: tin motor, pipe handle, rebar auger, tooth tip"
+ },
+ "tool_grab": {
+  "name": "tool_grab",
+  "file": "models/v9/tool_grab.glb",
+  "bytes": 38468,
+  "tris": 1037,
+  "atlas": 64,
+  "density": 28,
+  "min": [
+   -0.0,
+   -0.1636,
+   -0.1992
+  ],
+  "max": [
+   1.3829,
+   0.1914,
+   0.1438
+  ],
+  "nodes": {
+   "claw": {
+    "at": [
+     0.88,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "scrap grabber: pipe arm, tin palm, bone fingers, chitin hooks"
+ },
+ "tool_lift": {
+  "name": "tool_lift",
+  "file": "models/v9/tool_lift.glb",
+  "bytes": 28672,
+  "tris": 722,
+  "atlas": 64,
+  "density": 28,
+  "min": [
+   -0.0,
+   -0.2948,
+   -0.31
+  ],
+  "max": [
+   0.74,
+   0.2948,
+   0.31
+  ],
+  "nodes": {
+   "ring": {
+    "at": [
+     0.5,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "scrap tractor emitter: hubcap dish, coil ring on bottle insulators, taped crystal"
  },
  "unit07_arm": {
   "name": "unit07_arm",

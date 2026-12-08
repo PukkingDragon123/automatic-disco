@@ -4,6 +4,15 @@
 // LEVEL (1..3) shows the parts each level adds. `userData.update(dt)` lets the kit's views drive it with no wiring.
 import * as THREE from 'three';
 import { Kit, type Callout, type Livery, type Lod, smooth, clamp01 } from './kit';
+import { cloneGlb, glbInfo, glbReady, loadGlb } from '../../models/glb';
+
+/** V9 4.1 "tools are DIY and weird": the scrap-built Blender heads (tools/blender/models/tool_diy.py) that replace the
+ *  code-built look of these tools once their .glb is loaded. The code-built parts stay (hidden) for callouts and
+ *  framing; the .glb is fitted onto their bounds and its named part moves with the tool's drives. */
+const DIY: Record<string, { node: string; spin?: 'x' | 'z'; speed?: number; recoil?: boolean; flex?: boolean }> = {
+  drill: { node: 'bit', spin: 'x', speed: 26 }, grab: { node: 'claw', flex: true }, cannon: { node: 'barrel', recoil: true },
+  carry: { node: 'spool', spin: 'z', speed: 5 }, lift: { node: 'ring', spin: 'x', speed: 4 },
+};
 
 export type ToolMode = 'idle' | 'active' | 'charging';
 /** what the model shows: idle, working, charging (charge 0..1 when the caller knows it), and the upgrade level 1..3 */
@@ -49,10 +58,41 @@ export class ToolModel extends THREE.Group {
     // a still pose (and the first frame of a live one)
     const ps = spec.pose ?? {};
     const still = { ...this.a, act: ps.act ?? 0.6, chg: ps.chg ?? 0.5, heat: ps.heat ?? 0.5, t: ps.t ?? 1.37, dt: 1 / 30 };
-    if (!this.animated) this.anim(still); else { this.anim({ ...this.a, dt: 0 }); }
+    if (!this.animated) { this.anim(still); Object.assign(this.a, still); } else { this.anim({ ...this.a, dt: 0 }); }
     this.userData.update = (dt: number) => this.update(dt);
     this.userData.toolModel = true;
     this.userData.iconPose = spec.icon ?? {};
+    const diy = DIY[spec.id], gn = 'tool_' + spec.id;
+    if (diy && glbInfo(gn)) { if (glbReady(gn)) this.dress(gn); else void loadGlb(gn).then((a) => { if (a) this.dress(gn); }); }
+  }
+  private diyPart: THREE.Object3D | null = null;
+  private diyBase = new THREE.Vector3();
+  /** swap the code-built look for the scrap-built .glb, fitted along the tool's long axis onto the same bounds */
+  private dress(gn: string) {
+    const g = cloneGlb(gn), body = this.getObjectByName('body'); if (!g || !body || this.getObjectByName('glb:' + gn)) return;
+    this.updateMatrixWorld(true);
+    const inv = this.matrixWorld.clone().invert(), box = new THREE.Box3().setFromObject(body).applyMatrix4(inv);
+    if (box.isEmpty()) return;
+    const sz = box.getSize(new THREE.Vector3()), ax = sz.x >= sz.y && sz.x >= sz.z ? 'x' : sz.y >= sz.z ? 'y' : 'z';
+    const holder = new THREE.Group(); holder.name = 'diy';
+    if (ax === 'y') holder.rotation.z = Math.PI / 2; else if (ax === 'z') holder.rotation.y = -Math.PI / 2;
+    holder.add(g); holder.updateMatrixWorld(true);
+    const gb = new THREE.Box3().setFromObject(holder), gs = gb.getSize(new THREE.Vector3());
+    const k = (ax === 'x' ? sz.x / gs.x : ax === 'y' ? sz.y / gs.y : sz.z / gs.z) || 1;
+    holder.scale.setScalar(k); holder.updateMatrixWorld(true);
+    const c0 = new THREE.Box3().setFromObject(holder).getCenter(new THREE.Vector3()), c1 = box.getCenter(new THREE.Vector3());
+    holder.position.copy(c1.sub(c0));
+    body.traverse((n) => { if ((n as THREE.Mesh).isMesh || (n as THREE.Line).isLine || (n as THREE.Points).isPoints || (n as THREE.Sprite).isSprite) n.visible = false; });
+    this.add(holder);
+    const d = DIY[this.toolId]; this.diyPart = d ? g.getObjectByName(d.node) ?? null : null;
+    if (this.diyPart) this.diyBase.copy(this.diyPart.position);
+    this.diyTick(this.a);
+  }
+  private diyTick(a: AnimIn) {
+    const p = this.diyPart, d = DIY[this.toolId]; if (!p || !d) return;
+    if (d.spin) p.rotation[d.spin] = (a.t * (d.speed ?? 10) * (0.15 + a.act * 0.85)) % (Math.PI * 2);
+    if (d.recoil) p.position.x = this.diyBase.x - Math.max(0, Math.sin(a.t * 9)) * 0.06 * a.act;
+    if (d.flex) { const q = 1 - 0.14 * a.act - 0.05 * Math.sin(a.t * 3) * a.act; p.scale.set(1, q, q); }
   }
   get root(): THREE.Group { return this; }
   setState(s: ToolState | ToolMode | number) {
@@ -78,5 +118,6 @@ export class ToolModel extends THREE.Group {
     a.chg = smooth(a.chg, cg, dt, s.mode === 'charging' && s.charge == null ? 0.9 : 6, 0.8);
     a.heat = smooth(a.heat, Math.max(a.act, a.chg * 0.4), dt, 0.55, 0.22);
     this.anim(a);
+    this.diyTick(a);
   }
 }

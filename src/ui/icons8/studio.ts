@@ -7,12 +7,17 @@
 // cool rim along the upper-right silhouette, a THIN anti-aliased ink outline (about 1 CSS px) and a soft drop shadow,
 // box-filtered down to the final size. Baked once per key and cached (canvas + data URL); `IconLive` re-shoots a model
 // at ~20 fps only while it is hovered (a turntable), then settles back on the baked still.
+// V9 4.1 (pixel look): flatter light (a soft key from the top-left, a strong sky fill, the rim and reflections turned
+// well down), textures nearest-filtered so their texels show, a hard TRUE-BLACK ink outline and black inner contours,
+// the finished colour snapped to the master palette, and frames of 96 px and up shot at half size then doubled with
+// nearest neighbour (`pix`), so previews sit with the 32 x 32 pixel sprites.
 //   bake(root, w, h?, o?) -> HTMLCanvasElement        (any Object3D; materials are used as they are)
 //   pbrify(root)                                     (kit toon / Lambert / Phong materials -> MeshStandard, cached)
 //   new IconLive(build, css, o) .cv .hot(on) .press() .poke() .point(x, y) .dispose()
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { onFrame } from '../kit/juice';
+import { snapRGBA } from '../../art/palette';
 
 export interface BakeOpts {
   /** model turn about its up axis (rad; 0 = its front faces the camera) */
@@ -47,6 +52,8 @@ export interface BakeOpts {
   ink?: number;
   /** saturation and contrast of the finished colour */
   sat?: number; con?: number;
+  /** pixel size: shoot at w/pix x h/pix and scale up by whole pixels (default 2 from 96 px up, 1 below) */
+  pix?: number;
   /** a cheaper finish for live views (no AO / contour / 2D rim; the outline and shadow stay) */
   fast?: boolean;
   /** keep one framing across frames (a live view: the model moves inside a still camera) */
@@ -67,18 +74,18 @@ export function studio(): THREE.WebGLRenderer | null {
   try {
     const cv = document.createElement('canvas'); cv.width = cv.height = 64;
     R = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, premultipliedAlpha: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
-    R.setPixelRatio(1); R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0;
+    R.setPixelRatio(1); R.outputColorSpace = THREE.SRGBColorSpace; R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.0;
     R.setClearColor(0x000000, 0);
     cv.addEventListener('webglcontextlost', (e) => e.preventDefault());
     const pm = new THREE.PMREMGenerator(R); ENV = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose();
-    scene.environment = ENV; scene.environmentIntensity = 0.6;
+    scene.environment = ENV; scene.environmentIntensity = 0.25;
     // the rig: fixed to the camera (the model turns, the light stays where it is in every icon)
-    lights.key = new THREE.DirectionalLight(0xfff0dc, 2.6); lights.key.position.set(-3.2, 4.6, 4.2);
-    lights.fill = new THREE.DirectionalLight(0xa8c4ff, 0.55); lights.fill.position.set(4.5, 0.6, 3.2);
+    lights.key = new THREE.DirectionalLight(0xfff0dc, 2.1); lights.key.position.set(-3.2, 4.6, 4.2);
+    lights.fill = new THREE.DirectionalLight(0xa8c4ff, 0.7); lights.fill.position.set(4.5, 0.6, 3.2);
     lights.rim = new THREE.DirectionalLight(0xcfe6ff, 4.6); lights.rim.position.set(3.6, 3.0, -4.4);
-    lights.kick = new THREE.DirectionalLight(0xffc890, 1.9); lights.kick.position.set(-4.2, 1.2, -3.4);
+    lights.kick = new THREE.DirectionalLight(0xffc890, 0.5); lights.kick.position.set(-4.2, 1.2, -3.4);
     lights.top = new THREE.DirectionalLight(0xffffff, 0.45); lights.top.position.set(0.2, 6, 0.4);
-    lights.hemi = new THREE.HemisphereLight(0xb8c8e0, 0x30261c, 0.25);
+    lights.hemi = new THREE.HemisphereLight(0xd8e0e8, 0x4a3e30, 1.1);
     for (const l of Object.values(lights)) scene.add(l);
     scene.add(rollG); rollG.add(pivot);
     depthMat = new THREE.ShaderMaterial({
@@ -171,9 +178,16 @@ function edt(seed: Uint8Array, w: number, h: number): Float32Array {
 // ------------------------------------------------------------------ bake
 let rt: THREE.WebGLRenderTarget | null = null;
 /** photograph a model as a finished icon, w x h device px (h defaults to w). The model is put back where it was. */
+const pixBuf = typeof document !== 'undefined' ? document.createElement('canvas') : (undefined as unknown as HTMLCanvasElement);
 export function bake(root: THREE.Object3D, w: number, h = w, o: BakeOpts = {}, out?: HTMLCanvasElement): HTMLCanvasElement {
   w = Math.max(8, Math.round(w)); h = Math.max(8, Math.round(h));
   const cv = out ?? document.createElement('canvas'); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const pix = Math.max(1, Math.round(o.pix ?? (Math.min(w, h) >= 96 ? 2 : 1)));
+  if (pix > 1) {
+    const lo = bake(root, Math.round(w / pix), Math.round(h / pix), { ...o, pix: 1, outline: o.outline !== undefined ? Math.max(1, o.outline / pix) : 1 }, pixBuf);
+    const g = cv.getContext('2d')!; g.imageSmoothingEnabled = false; g.clearRect(0, 0, w, h); g.drawImage(lo, 0, 0, lo.width, lo.height, 0, 0, lo.width * pix, lo.height * pix);
+    return cv;
+  }
   const r = studio(); if (!r || !depthMat) return cv;
   const pose = { ...DEF_POSE, ...((root.userData.iconPose ?? {}) as BakeOpts), ...o };
   const fast = !!pose.fast, ss = pose.ss ?? (fast ? (w * h > 200000 ? 1 : 2) : w * h <= 160 * 160 ? 4 : 2), SW = w * ss, SH = h * ss, HW = w * 2, HH = h * 2, f = ss / 2;
@@ -193,7 +207,7 @@ export function bake(root: THREE.Object3D, w: number, h = w, o: BakeOpts = {}, o
     if (pose.roll) { rollG.rotation.z = pose.roll; frame(rollG, w, h, pose); }
     if (lk) { lk.pos = cam.position.clone(); lk.quat = cam.quaternion.clone(); lk.proj = cam.projectionMatrix.clone(); lk.near = cam.near; lk.far = cam.far; lk.ready = true; }
   }
-  lights.key.intensity = 2.6 * (pose.key ?? 1); lights.rim.intensity = 4.6 * (pose.rimLight ?? 1); scene.environmentIntensity = 0.6 * (pose.env ?? 1);
+  lights.key.intensity = 2.1 * (pose.key ?? 1); lights.rim.intensity = 1.1 * (pose.rimLight ?? 1); scene.environmentIntensity = 0.25 * (pose.env ?? 1);
   r.toneMappingExposure = pose.exposure ?? 1.0;
   // depth (no MSAA) at twice the final size
   if (!rt || rt.width !== HW || rt.height !== HH) { rt?.dispose(); rt = new THREE.WebGLRenderTarget(HW, HH, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, depthBuffer: true }); }
@@ -227,7 +241,7 @@ function finishFast(col: Uint8Array, SW: number, ss: number, w: number, h: numbe
   const ow = o.outline ?? Math.min(2.5, Math.max(1, w / 46)), inkC = o.ink ?? INK_DEF, ir = ((inkC >> 16) & 255) / 255, ig = ((inkC >> 8) & 255) / 255, ib = (inkC & 255) / 255;
   const mask = new Uint8Array(n); for (let p = 0; p < n; p++) mask[p] = A2[p] >= 0.5 ? 1 : 0;
   const dout = edt(mask, w, h);
-  for (let p = 0; p < n; p++) { const oa = Math.max(0, Math.min(1, ow + 0.5 - dout[p])); if (oa <= 0) continue; const u = oa * (1 - A2[p]); R2[p] += ir * u; G2[p] += ig * u; B2[p] += ib * u; A2[p] += u; }
+  for (let p = 0; p < n; p++) { const oa = dout[p] <= ow + 0.25 ? 1 : 0; if (oa <= 0) continue; const u = oa * (1 - A2[p]); R2[p] += ir * u; G2[p] += ig * u; B2[p] += ib * u; A2[p] += u; }
   const sh = o.shadow ?? 0.42;
   if (sh > 0) {
     const S = new Float32Array(n), oy = Math.max(1, Math.round(h * 0.035));
@@ -242,10 +256,11 @@ function finishFast(col: Uint8Array, SW: number, ss: number, w: number, h: numbe
     r = (l + (r - l) * sat - 0.5) * con + 0.5; gg = (l + (gg - l) * sat - 0.5) * con + 0.5; b = (l + (b - l) * sat - 0.5) * con + 0.5;
     d[p * 4] = Math.max(0, Math.min(255, r * 255)); d[p * 4 + 1] = Math.max(0, Math.min(255, gg * 255)); d[p * 4 + 2] = Math.max(0, Math.min(255, b * 255)); d[p * 4 + 3] = a * 255;
   }
+  snapRGBA(d);
   g.putImageData(img, 0, 0);
 }
 
-const INK_DEF = 0x07090d;
+const INK_DEF = 0x000000;
 /** the 2D pass: resolve to 2x, AO, contours, rim, outline, down to 1x, drop shadow */
 function finish(col: Uint8Array, dep: Uint8Array, SW: number, _SH: number, HW: number, HH: number, f: number, w: number, h: number, o: BakeOpts, cv: HTMLCanvasElement) {
   const N = HW * HH, Cr = new Float32Array(N), Cg = new Float32Array(N), Cb = new Float32Array(N), A = new Float32Array(N), D = new Float32Array(N);
@@ -261,7 +276,7 @@ function finish(col: Uint8Array, dep: Uint8Array, SW: number, _SH: number, HW: n
     D[p] = dep[kd + 3] > 0 ? dep[kd] / 255 + dep[kd + 1] / 65025 + dep[kd + 2] / 16581375 : 1;
   }
   // ambient occlusion by unsharp-masking the depth (a wide and a tight radius): a pixel behind its surroundings is shaded
-  const ao = o.ao ?? 0.55, contour = o.contour ?? 0.5, rimK = o.rim ?? 0.6;
+  const ao = o.ao ?? 0.3, contour = o.contour ?? 0.85, rimK = o.rim ?? 0.15;
   if (ao > 0) {
     const big = blur(D.slice(), HW, HH, Math.max(2, Math.round(HW * 0.045)), 2), small = blur(D.slice(), HW, HH, Math.max(1, Math.round(HW * 0.012)), 2);
     for (let p = 0; p < N; p++) {
@@ -273,7 +288,7 @@ function finish(col: Uint8Array, dep: Uint8Array, SW: number, _SH: number, HW: n
   }
   // contour lines on the far side of a depth step
   if (contour > 0) {
-    const thr = 0.035, ink = 0.12;
+    const thr = 0.03, ink = 0;
     const L = new Float32Array(N);
     for (let y = 1; y < HH - 1; y++) for (let x = 1; x < HW - 1; x++) {
       const p = y * HW + x; if (A[p] < 0.5 || D[p] >= 1) continue;
@@ -302,7 +317,7 @@ function finish(col: Uint8Array, dep: Uint8Array, SW: number, _SH: number, HW: n
   if (ow > 0) {
     const dout = edt(mask, HW, HH);
     for (let p = 0; p < N; p++) {
-      const oa = Math.max(0, Math.min(1, ow + 0.5 - dout[p])); if (oa <= 0) continue;
+      const oa = dout[p] <= ow + 0.25 ? 1 : 0; if (oa <= 0) continue;
       const u = oa * (1 - A[p]); Cr[p] += ir * u; Cg[p] += ig * u; Cb[p] += ib * u; A[p] += u;
     }
   }
@@ -329,6 +344,7 @@ function finish(col: Uint8Array, dep: Uint8Array, SW: number, _SH: number, HW: n
     r = (l + (r - l) * sat - 0.5) * con + 0.5; gg = (l + (gg - l) * sat - 0.5) * con + 0.5; b = (l + (b - l) * sat - 0.5) * con + 0.5;
     d[p * 4] = Math.max(0, Math.min(255, r * 255)); d[p * 4 + 1] = Math.max(0, Math.min(255, gg * 255)); d[p * 4 + 2] = Math.max(0, Math.min(255, b * 255)); d[p * 4 + 3] = a * 255;
   }
+  snapRGBA(d);
   g.putImageData(img, 0, 0);
 }
 
@@ -338,7 +354,7 @@ const texConv = new Map<string, THREE.Texture>();
 function smoothTex(t: THREE.Texture | null): THREE.Texture | null {
   if (!t) return null;
   let c = texConv.get(t.uuid);
-  if (!c) { c = t.clone(); c.magFilter = THREE.LinearFilter; c.minFilter = THREE.LinearMipmapLinearFilter; c.generateMipmaps = true; c.anisotropy = 4; c.colorSpace = THREE.SRGBColorSpace; c.needsUpdate = true; texConv.set(t.uuid, c); }
+  if (!c) { c = t.clone(); c.magFilter = THREE.NearestFilter; c.minFilter = THREE.NearestFilter; c.generateMipmaps = false; c.anisotropy = 1; c.colorSpace = THREE.SRGBColorSpace; c.needsUpdate = true; texConv.set(t.uuid, c); }
   return c;
 }
 /** a physically based stand-in for a kit toon / Lambert / Phong / Basic material (cached per source material) */
@@ -350,9 +366,9 @@ export function pbrMat(src: THREE.Material): THREE.Material {
   if (u && u.uColor) {
     const c = u.uColor.value as THREE.Vector3, e = u.uEmissive?.value as THREE.Vector3 | undefined, metal = u.uMetal?.value ?? 0, gloss = u.uGloss?.value ?? 0.2, op = u.uOpacity?.value ?? 1;
     out = new THREE.MeshPhysicalMaterial({
-      color: new THREE.Color(c.x, c.y, c.z), map: smoothTex(u.uMap?.value ?? null), metalness: Math.min(1, metal * 1.05), roughness: Math.max(0.12, 0.78 - gloss * 0.62),
+      color: new THREE.Color(c.x, c.y, c.z), map: smoothTex(u.uMap?.value ?? null), metalness: Math.min(0.55, metal * 0.6), roughness: Math.max(0.5, 0.82 - gloss * 0.4),
       emissive: e ? new THREE.Color(e.x, e.y, e.z).multiplyScalar(3.2) : new THREE.Color(0), transparent: op < 1, opacity: op, side: src.side,
-      clearcoat: metal < 0.3 && gloss > 0.35 ? 0.5 : 0, clearcoatRoughness: 0.3,
+      clearcoat: 0,
     });
   } else {
     const s = src as THREE.MeshPhongMaterial;

@@ -18,7 +18,7 @@ export function libTex(name: string, hd: 1 | 2 | 4 = 2): THREE.Texture | null {
   const data = new Uint8Array(p.w * p.h * 4); data.set(p.data as ArrayLike<number>);
   const t = new THREE.DataTexture(data, p.w, p.h, THREE.RGBAFormat);
   t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4;
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; // V9 4.1: the texels show
   t.needsUpdate = true;
   texes.set(k, t); return t;
 }
@@ -37,13 +37,13 @@ export function mat(o: MatOpts): THREE.MeshStandardMaterial {
     if (base) { map = base.clone(); const s = o.scale ?? 1; if (Array.isArray(s)) map.repeat.set(s[0], s[1]); else map.repeat.set(s, s); map.needsUpdate = true; }
   }
   const P = {
-    map, color: new THREE.Color(o.color ?? 0xffffff), metalness: o.metal ?? 0, roughness: o.rough ?? 0.5,
+    map, color: new THREE.Color(o.color ?? 0xffffff), metalness: Math.min(0.55, (o.metal ?? 0) * 0.65), roughness: Math.max(0.45, o.rough ?? 0.5), // V9 4.1: flatter, less PBR
     emissive: new THREE.Color(o.emissive ?? 0x000000), emissiveIntensity: o.emissiveK ?? 1, envMapIntensity: o.env ?? 1,
     transparent: (o.opacity ?? 1) < 1, opacity: o.opacity ?? 1, side: o.side ?? THREE.FrontSide, flatShading: !!o.flat,
     depthWrite: o.depthWrite ?? (o.opacity ?? 1) >= 0.6,
   };
   const m = o.clear || o.sheen
-    ? new THREE.MeshPhysicalMaterial({ ...P, clearcoat: o.clear ?? 0, clearcoatRoughness: o.clearRough ?? 0.22, sheen: o.sheen ?? 0, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffffff) })
+    ? new THREE.MeshPhysicalMaterial({ ...P, clearcoat: (o.clear ?? 0) * 0.3, clearcoatRoughness: o.clearRough ?? 0.22, sheen: o.sheen ?? 0, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffffff) })
     : new THREE.MeshStandardMaterial(P);
   mats.set(key, m); return m;
 }

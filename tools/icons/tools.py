@@ -1,0 +1,357 @@
+"""PIXEL ICONS · the hand-drawn tools (V9.md 4.1: "Tools are DIY and weird"). Each sprite is drawn by its own function,
+stroke by stroke, along the tool's axis (butt at the bottom-left, working end at the top-right, the Minecraft tool
+diagonal): tins, tape bands, wire lashings, mismatched bolts, bent pipe, bone and chitin, matching the scrap-built
+Blender heads (tools/blender/models/tool_diy.py, cy_tools.py, cy_legs.py digclaw)."""
+import math
+
+import px
+from gen import G
+
+
+class T(G):
+    """a canvas with a tool axis: u 0 (butt) .. 1 (tip) from A to B, v across it in px (+v to the lower right)"""
+
+    def __init__(self, A=(4, 28), B=(28, 4), seed=1):
+        super().__init__(seed)
+        self.A, self.B = A, B
+        dx, dy = B[0] - A[0], B[1] - A[1]
+        self.L = math.hypot(dx, dy)
+        self.ux, self.uy = dx / self.L, dy / self.L
+        self.vx, self.vy = -self.uy, self.ux
+
+    def at(self, u, v=0.0):
+        return (self.A[0] + self.ux * u * self.L + self.vx * v, self.A[1] + self.uy * u * self.L + self.vy * v)
+
+    def seg(self, u0, u1, w0, w1=None, ramp='steel', lv=3.0, v=0.0, **k):
+        w1 = w0 if w1 is None else w1
+        return self.poly([self.at(u0, v - w0), self.at(u1, v - w1), self.at(u1, v + w1), self.at(u0, v + w0)], ramp, lv, **k)
+
+    def band(self, u, w, half, ramp, lv, v=0.0, **k):
+        return self.seg(u - w / self.L / 2, u + w / self.L / 2, half, half, ramp, lv, v=v, **k)
+
+    def stroke(self, uvs, ramp, lv, w=1, **k):
+        return self.line([self.at(u, v) for u, v in uvs], ramp, lv, w=w, **k)
+
+    def pix(self, u, v, ramp, lv, part=None):
+        x, y = self.at(u, v)
+        self.dot(int(round(x)), int(round(y)), ramp, lv, part=part)
+
+    def bolts(self, pts, ramps=('steel', 'brass', 'rust')):
+        for i, (u, v) in enumerate(pts):
+            self.pix(u, v, ramps[i % len(ramps)], 5 if ramps[i % len(ramps)] != 'rust' else 4)
+
+    def done(self):
+        px.shrink_to_fit(self.p)
+        return self.p
+
+
+def tape(t, u, half, ramp='steel', lv=4.6, v=0.0):
+    pid = t.band(u, 2.2, half + 0.6, ramp, lv, v=v)
+    t.pix(u, v + half + 1.4, ramp, lv - 1, part=pid)       # the loose tail
+
+
+def lash(t, u, half, v=0.0):
+    pid = t.band(u, 2.6, half + 0.5, 'copper', 3.6, v=v)
+    for k in (-1, 0, 1):
+        t.pix(u + k * 0.025, v - half * 0.3 + k, 'copper', 5.5, part=pid)
+
+
+# ------------------------------------------------------------------ Unit 07's arm tools
+def drill():
+    t = T((3, 29), (29, 3), seed=1)
+    t.seg(0.0, 0.06, 6.5, ramp='olive', lv=3.0)
+    t.bolts([(0.03, -4), (0.03, 4), (0.03, 0)])
+    pid = t.seg(0.06, 0.4, 5.5, ramp='quartz', lv=3.2)
+    t.seg(0.2, 0.28, 5.6, ramp='coral', lv=3.4)
+    t.stroke([(0.13, -3), (0.18, -3)], 'quartz', 5, part=pid)
+    t.pix(0.24, 0, 'paper', 5)
+    tape(t, 0.09, 5.6)
+    tape(t, 0.37, 5.6)
+    t.stroke([(0.1, -6.5), (0.13, -9), (0.33, -9), (0.36, -6.5)], 'iron', 3.4, w=2)      # the bent-pipe handle
+    lash(t, 0.115, 1.3, v=-7.2)
+    t.seg(0.4, 0.48, 4.4, 2.6, ramp='iron', lv=2.8)                                     # the reducer chuck
+    t.pix(0.42, 2, 'rust', 3)
+    t.pix(0.44, -3, 'steel', 5)
+    t.seg(0.48, 0.88, 1.0, 1.0, ramp='iron', lv=3.4)                                    # the rebar shaft
+    for i in range(5):                                                                   # welded flights
+        u = 0.5 + i * 0.08
+        r = 3.8 - i * 0.4
+        t.stroke([(u, -r), (u + 0.05, r)], 'steel', 4.6)
+        t.pix(u, -r, 'steel', 6)
+    lash(t, 0.87, 1.4)
+    t.seg(0.88, 1.0, 2.4, 0.2, ramp='bone', lv=4.4)                                     # a beast's tooth for a point
+    t.stroke([(0.9, -1.4), (0.97, -0.3)], 'bone', 5.6)
+    return t.done()
+
+
+def grab():
+    t = T((3, 29), (27, 5), seed=2)
+    t.seg(0.0, 0.06, 6, ramp='olive', lv=3.0)
+    t.bolts([(0.03, -3), (0.03, 3)])
+    t.seg(0.06, 0.5, 1.8, ramp='iron', lv=3.2)
+    tape(t, 0.28, 1.8)
+    t.stroke([(0.3, 2.5), (0.48, 4.5)], 'basalt', 2.2)                                   # tendon
+    t.stroke([(0.25, -2.5), (0.36, -5), (0.42, -4.5)], 'steel', 4.2)                     # the brake lever
+    pid = t.seg(0.5, 0.66, 6.2, ramp='quartz', lv=3.2)                                   # the coffee-tin palm
+    t.seg(0.54, 0.61, 6.3, ramp='coral', lv=3.0, part=pid)
+    t.bolts([(0.64, -4), (0.64, 3)])
+    for side in (-1, 1):
+        t.stroke([(0.66, side * 5), (0.8, side * 8)], 'bone', 4.2, w=2)
+        lash(t, 0.68, 1.2, v=side * 5.3)
+        t.stroke([(0.8, side * 8), (0.92, side * 6.5), (0.99, side * 2.5)], 'plum', 3.4, w=2)
+        t.pix(0.86, side * 7.6 - 0.6, 'plum', 5.2)
+    t.stroke([(0.66, 0), (0.86, 0.5)], 'bone', 3.4, w=2)
+    t.stroke([(0.86, 0.5), (0.96, 1.5)], 'plum', 2.8, w=1)
+    return t.done()
+
+
+def cannon():
+    t = T((3, 26), (30, 6), seed=3)
+    t.seg(0.0, 0.2, 2.2, 3.0, ramp='bone', lv=4.0, v=-3.0)                               # the bone stock
+    t.stroke([(0.02, -4.5), (0.15, -4.8)], 'bone', 5.4)
+    t.seg(0.1, 0.42, 3.4, ramp='ochre', lv=3.6, v=5.2)                                  # gas-bottle accumulator
+    for u in (0.18, 0.34):
+        t.band(u, 1.6, 3.8, 'straw', 3.0, v=5.2)
+    t.seg(0.42, 0.47, 2.4, 1.2, ramp='ochre', lv=3.0, v=5.2)
+    t.pix(0.48, 5.2, 'brass', 4.6)
+    t.seg(0.16, 0.34, 4.6, ramp='iron', lv=3.0)                                         # the breech
+    lash(t, 0.2, 3.4, v=-3.4)
+    t.seg(0.34, 0.66, 3.0, ramp='rust', lv=3.0)                                         # mismatched barrel
+    t.seg(0.66, 0.86, 3.6, ramp='iron', lv=3.2)
+    for i, u in enumerate((0.38, 0.44, 0.5, 0.56, 0.7, 0.78)):
+        t.band(u, 2.0, 4.3 + (i % 2) * 0.6, 'copper', 3.8 + (i % 2) * 0.6)
+    tape(t, 0.63, 3.4, ramp='basalt', lv=2.6)
+    t.seg(0.86, 0.99, 3.6, 5.6, ramp='quartz', lv=3.4)                                  # a funnel for a muzzle
+    t.stroke([(0.88, -4.4), (0.97, -5.6)], 'quartz', 5.4)
+    t.stroke([(0.38, -4.6), (0.55, -6), (0.78, -4.6)], 'stampRed', 3.2)                 # the coil lead
+    t.pix(0.8, -4.8, 'steel', 5)                                                         # the nail sight
+    t.pix(0.8, -5.8, 'steel', 4)
+    return t.done()
+
+
+def carry():
+    t = T((3, 26), (24, 5), seed=4)
+    t.seg(0.0, 0.06, 6, ramp='olive', lv=3.0)
+    t.seg(0.06, 0.4, 1.8, ramp='iron', lv=3.2)
+    t.seg(0.34, 0.86, 8.0, 7.0, ramp='teal', lv=3.0)                                     # the scrap-plate cheek
+    t.bolts([(0.4, -6), (0.8, 5), (0.82, -5)])
+    c = t.at(0.6, 0)
+    sp = t.ell(c[0], c[1], 5.2, 5.2, 'quartz', 3.2)                                     # the tin spool
+    t.ell(c[0], c[1], 3.6, 3.6, 'basalt', 2.6, part=sp + 100)
+    t.ell(c[0], c[1], 1.4, 1.4, 'steel', 4.6, part=sp + 101)
+    t.line([c, (c[0] + 7, c[1] - 4), (c[0] + 8, c[1] - 7)], 'iron', 3.6, w=1)           # the crank
+    t.dot(int(c[0] + 8), int(c[1] - 8), 'fur', 4)
+    t.dot(int(c[0] + 8), int(c[1] - 9), 'fur', 5)
+    t.line([(c[0] + 3, c[1] + 4), (c[0] + 7, c[1] + 10), (c[0] + 8, c[1] + 13)], 'basalt', 2.4, w=1)   # the cable
+    hx, hy = c[0] + 8, c[1] + 14
+    t.line([(hx, hy), (hx + 1, hy + 3), (hx + 4, hy + 4), (hx + 6, hy + 2)], 'plum', 3.4, w=2)          # chitin hook
+    t.dot(int(hx + 6), int(hy + 1), 'plum', 5)
+    t.dot(int(hx), int(hy - 1), 'copper', 4.4)
+    return t.done()
+
+
+def lift():
+    t = T((3, 27), (29, 6), seed=5)
+    t.seg(0.0, 0.24, 4.4, ramp='basalt', lv=2.6)                                        # the battery pack
+    for u in (0.06, 0.18):
+        t.band(u, 1.4, 4.8, 'straw', 3.2)
+    t.pix(0.12, -5, 'brass', 4.6)
+    t.seg(0.24, 0.3, 2.0, ramp='iron', lv=3.0)
+    t.seg(0.3, 0.42, 6.5, 10.5, ramp='quartz', lv=3.4)                                  # the hubcap dish
+    t.stroke([(0.31, -6.4), (0.41, -10.4)], 'quartz', 5.2)
+    t.bolts([(0.36, -4), (0.36, 4), (0.39, 0)])
+    for side in (-1, 1):                                                                 # the coil ring + insulators
+        t.stroke([(0.42, side * 10.5), (0.52, side * 10.5), (0.58, side * 7.0)], 'copper', 3.8, w=2)
+        t.pix(0.47, side * 11.5, 'sky', 4.2)
+        t.pix(0.47, side * 12.3, 'sky', 3.0)
+    t.seg(0.42, 0.62, 1.0, 1.0, ramp='iron', lv=3.0)                                    # the bent stalk
+    tape(t, 0.6, 1.6)
+    t.seg(0.62, 0.96, 2.8, 0.2, ramp='glowTeal', lv=2.8, flat=True)                     # the crystal
+    t.stroke([(0.64, -1.6), (0.88, -0.4)], 'glowTeal', 4.2, flat=True)
+    return t.done()
+
+
+def scanner():
+    t = T((4, 29), (26, 7), seed=6)
+    t.seg(0.0, 0.07, 6, ramp='olive', lv=3.0)
+    t.seg(0.07, 0.45, 1.8, ramp='iron', lv=3.2)
+    lash(t, 0.3, 1.8)
+    t.seg(0.3, 0.52, 3.6, ramp='basalt', lv=2.4, v=4.4)                                 # a pocket screen
+    t.seg(0.33, 0.49, 2.4, ramp='glowTeal', lv=1.8, v=4.4, flat=True)
+    t.pix(0.37, 3.8, 'glowTeal', 4)
+    t.pix(0.42, 4.6, 'glowTeal', 4)
+    t.seg(0.45, 0.62, 9.5, 11.5, ramp='quartz', lv=3.2)                                 # the pan-lid dish
+    t.seg(0.55, 0.62, 11.0, 11.5, ramp='quartz', lv=2.0)
+    t.stroke([(0.47, -8.8), (0.56, -10.8)], 'quartz', 5.2)
+    t.seg(0.6, 0.72, 1.0, ramp='brass', lv=3.4)                                         # the feed horn
+    t.pix(0.73, 0, 'stampRed', 3.4)
+    t.stroke([(0.62, -2), (0.9, -8), (1.0, -9)], 'steel', 4, w=1)                        # rabbit ears
+    t.stroke([(0.62, 2), (0.95, 3), (1.0, 6)], 'steel', 4, w=1)
+    t.pix(1.0, -9, 'stampRed', 3.6)
+    t.pix(1.0, 6, 'stampRed', 3.6)
+    tape(t, 0.64, 1.2, ramp='stampRed', lv=3.2)
+    return t.done()
+
+
+def sampler():
+    t = T((4, 28), (29, 3), seed=7)
+    t.ell(*t.at(0.08, 0), 4.2, 4.2, 'basalt', 2.8)                                     # the rubber squeeze bulb
+    t.pix(0.04, -2, 'basalt', 4.4)
+    t.seg(0.14, 0.2, 2.2, ramp='steel', lv=3.4)
+    pid = t.seg(0.2, 0.62, 4.2, ramp='sky', lv=3.4)                                     # a bottle for a barrel
+    t.seg(0.24, 0.5, 3.2, ramp='blood', lv=3.0, flat=True)                              # a sample in it
+    t.stroke([(0.24, -3.6), (0.58, -3.6)], 'snow', 5, part=pid)
+    for u in (0.3, 0.4, 0.5):
+        t.pix(u, 3.6, 'stampRed', 3.6)
+    tape(t, 0.6, 4.2)
+    t.seg(0.62, 0.7, 2.6, 1.4, ramp='sky', lv=3.0)
+    lash(t, 0.7, 1.2)
+    t.seg(0.72, 0.98, 1.2, 0.2, ramp='bone', lv=4.4)                                    # a bone needle
+    t.pix(0.8, -0.8, 'bone', 5.6)
+    return t.done()
+
+
+def seeder():
+    t = T((4, 29), (27, 5), seed=8)
+    t.seg(0.0, 0.07, 6, ramp='olive', lv=3.0)
+    t.seg(0.07, 0.4, 1.8, ramp='iron', lv=3.2)
+    t.poly([t.at(0.36, -11), t.at(0.62, -11), t.at(0.56, -3), t.at(0.42, -3)], 'ochre', 3.6)   # the bucket hopper
+    t.stroke([(0.36, -11), (0.62, -11)], 'ochre', 5)
+    for (u, v) in ((0.42, -10), (0.46, -10.4), (0.5, -10), (0.55, -10.4), (0.48, -9.6)):
+        t.pix(u, v, 'moss', 4.2)
+    t.seg(0.42, 0.58, 3.4, ramp='steel', lv=3.0)                                        # the meter box
+    t.stroke([(0.46, 0), (0.46, 5), (0.52, 6)], 'iron', 3.4, w=1)                       # the crank
+    t.pix(0.53, 6, 'fur', 4.6)
+    t.seg(0.58, 0.94, 1.6, 2.4, ramp='rust', lv=3.0)                                    # the chute pipe
+    tape(t, 0.74, 1.8)
+    for k, u in enumerate((1.0, 1.06)):
+        t.pix(u, 1 + k * 2, 'moss', 4.4)
+        t.pix(u - 0.02, -2 + k * 2, 'ochre', 4.4)
+    return t.done()
+
+
+def weld():
+    t = T((4, 28), (28, 4), seed=9)
+    t.seg(0.0, 0.07, 6, ramp='olive', lv=3.0)
+    t.seg(0.06, 0.44, 4.0, ramp='stampRed', lv=3.0, v=-1.0)                             # a gas canister
+    t.seg(0.06, 0.12, 3.0, ramp='stampRed', lv=4.0, v=-1.0)
+    t.band(0.2, 1.8, 4.5, 'straw', 3.0, v=-1.0)
+    t.band(0.36, 1.8, 4.5, 'straw', 3.0, v=-1.0)
+    t.seg(0.44, 0.5, 1.6, ramp='brass', lv=3.6, v=-1.0)
+    t.stroke([(0.5, -1), (0.58, -3), (0.62, -1)], 'basalt', 2.4, w=1)                   # hose loop
+    t.seg(0.5, 0.82, 1.3, ramp='iron', lv=3.2, v=1.0)                                  # the pipe torch
+    tape(t, 0.6, 1.4, ramp='basalt', lv=2.6, v=1.0)
+    t.seg(0.82, 0.9, 1.6, 1.0, ramp='brass', lv=3.6, v=1.0)
+    t.seg(0.62, 0.7, 4.6, ramp='slate', lv=2.6, v=5.0)                                 # a jar-lid shield lens
+    t.stroke([(0.63, 2.8), (0.69, 3.4)], 'sky', 5)
+    for (u, v) in ((0.95, 1), (0.98, -1), (0.97, 3), (1.02, 1)):                       # sparks
+        t.pix(u, v, 'glowAmber', 4)
+    t.pix(0.92, 1, 'glowTeal', 4)
+    return t.done()
+
+
+# ------------------------------------------------------------------ the beasts' tool arms (cy_*)
+def boom(t, paint=True):
+    """the arm stub every cyber tool hangs from: a scrap mount plate, an ochre-painted boom, a lashed wrist"""
+    t.seg(0.0, 0.08, 5.6, ramp='steel', lv=2.6)
+    t.bolts([(0.04, -3.5), (0.04, 3.5)], ('steel', 'brass'))
+    t.seg(0.08, 0.4, 2.4, ramp='ochre', lv=3.6)
+    t.stroke([(0.1, -1.6), (0.38, -1.6)], 'ochre', 5)
+    t.pix(0.24, 1.0, 'basalt', 2.2)
+    t.pix(0.26, 1.0, 'basalt', 2.2)
+    lash(t, 0.4, 2.4)
+
+
+def cy_saw():
+    t = T((3, 29), (16, 16), seed=11)
+    boom(t)
+    cx, cy = 19, 13
+    t.seg(0.4, 0.62, 3.4, ramp='quartz', lv=3.2)                                        # the tin motor
+    tape(t, 0.52, 3.4, ramp='stampRed', lv=3.2)
+    bl = t.ell(cx, cy, 10.5, 10.5, 'steel', 3.4)                                        # the blade
+    for i in range(16):
+        a = i / 16 * math.tau
+        t.dot(int(round(cx + math.cos(a) * 11)), int(round(cy + math.sin(a) * 11)), 'steel', 4.6, part=bl)
+    t.ell(cx, cy, 7, 7, 'steel', 2.6, part=bl + 1)
+    t.poly([(cx - 12, cy), (cx - 10, cy - 7), (cx - 5, cy - 11), (cx + 2, cy - 12), (cx + 2, cy - 9), (cx - 4, cy - 8), (cx - 8, cy - 4), (cx - 9, cy)], 'ochre', 3.8)   # half-hubcap guard
+    t.line([(cx - 11, cy - 1), (cx - 9, cy - 7), (cx - 4, cy - 10)], 'ochre', 5.2, part=t.nid)
+    t.ell(cx, cy, 2, 2, 'brass', 4.2)
+    t.dot(cx, cy, 'basalt', 2)
+    t.dot(cx + 6, cy + 4, 'steel', 5.6)
+    return t.done()
+
+
+def cy_drill():
+    t = T((3, 29), (29, 3), seed=12)
+    boom(t)
+    t.seg(0.4, 0.6, 4.6, ramp='quartz', lv=3.2)
+    t.seg(0.46, 0.55, 4.7, ramp='coral', lv=3.2)
+    tape(t, 0.42, 4.6)
+    lash(t, 0.6, 3.4)
+    t.seg(0.6, 0.86, 0.8, ramp='iron', lv=2.6)
+    for i in range(5):
+        u = 0.62 + i * 0.05
+        t.stroke([(u, -2.8 + i * 0.3), (u + 0.035, 2.8 - i * 0.3)], 'steel', 4.2 if i % 2 else 3.4)
+    t.seg(0.86, 1.0, 2.2, 0.2, ramp='bone', lv=4.4)
+    t.stroke([(0.88, -1.2), (0.96, -0.3)], 'bone', 5.6)
+    return t.done()
+
+
+def cy_gripper():
+    t = T((3, 29), (24, 8), seed=13)
+    boom(t)
+    pid = t.seg(0.4, 0.58, 5.4, ramp='quartz', lv=3.2)                                   # the tin palm
+    t.seg(0.44, 0.53, 5.5, ramp='coral', lv=3.2, part=pid)
+    t.seg(0.58, 0.66, 6.4, ramp='olive', lv=3.2)                                        # the scrap knuckle plate
+    t.bolts([(0.62, -4), (0.62, 3), (0.6, 0)])
+    for side, off in ((-1, -4.5), (0, 0.0), (1, 4.5)):
+        a0 = (0.66, off)
+        a1 = (0.84, off * 1.25)
+        a2 = (0.98, off * 0.9 + 2.5)
+        t.stroke([a0, a1], 'ochre', 3.8, w=2)
+        t.stroke([a1, (0.94, off * 1.2 + 1.2)], 'bone', 4.2, w=2)
+        t.stroke([(0.94, off * 1.2 + 1.2), a2], 'plum', 3.4, w=1)
+        t.pix(0.84, off * 1.25 - 0.8, 'copper', 4.6)
+    return t.done()
+
+
+def cy_welder():
+    t = T((3, 29), (26, 6), seed=14)
+    boom(t)
+    t.seg(0.4, 0.62, 4.0, ramp='teal', lv=3.2)                                          # the scrap-teal box
+    t.seg(0.42, 0.84, 2.6, ramp='ochre', lv=3.8, v=-5.6)                                # odd gas bottles
+    t.seg(0.42, 0.8, 3.0, ramp='quartz', lv=3.2, v=5.8)
+    t.band(0.5, 1.6, 8.8, 'straw', 3.0)
+    t.band(0.72, 1.6, 8.8, 'straw', 3.0)
+    t.seg(0.84, 0.88, 1.2, ramp='brass', lv=4, v=-5.6)
+    t.seg(0.62, 0.9, 1.1, ramp='iron', lv=3.0)                                          # the pipe torch
+    tape(t, 0.72, 1.2, ramp='basalt', lv=2.6)
+    t.seg(0.9, 0.97, 1.4, 0.8, ramp='brass', lv=3.8)
+    t.pix(1.0, 0, 'glowTeal', 4)
+    t.pix(1.03, -1, 'glowTeal', 3)
+    t.pix(1.02, 1.2, 'glowAmber', 4)
+    return t.done()
+
+
+def cy_digclaw():
+    t = T((3, 24), (19, 12), seed=15)
+    boom(t)
+    t.seg(0.4, 0.66, 6.4, 5.4, ramp='olive', lv=3.2)                                    # the tin-scrap palm
+    t.bolts([(0.46, -4), (0.58, 3)])
+    t.band(0.62, 1.6, 6.0, 'rust', 3.0)
+    for k in (-1, 0, 1):                                                                 # scoop blades + talons
+        x0, y0 = t.at(0.66, k * 5.0)
+        x0, y0 = int(round(x0)), int(round(y0))
+        pts = [(x0, y0), (x0 + 4, y0 + 3), (x0 + 5, y0 + 7)]
+        t.line(pts, 'steel' if k == 0 else 'iron', 3.6, w=2)
+        t.line([(x0 + 1, y0), (x0 + 5, y0 + 3)], 'steel', 5.6, part=t.nid)
+        t.line([(x0 + 5, y0 + 8), (x0 + 4, y0 + 11)], 'plum', 3.6, w=2)
+        t.dot(x0 + 3, y0 + 3, 'copper', 4.8)
+    return t.done()
+
+
+TOOLS = {
+    'tool:drill': drill, 'tool:grab': grab, 'tool:cannon': cannon, 'tool:carry': carry, 'tool:lift': lift,
+    'tool:scanner': scanner, 'tool:sampler': sampler, 'tool:seeder': seeder, 'tool:weld': weld,
+    'item:cy_saw': cy_saw, 'item:cy_drill': cy_drill, 'item:cy_gripper': cy_gripper, 'item:cy_welder': cy_welder, 'item:cy_digclaw': cy_digclaw,
+}

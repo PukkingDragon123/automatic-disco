@@ -13,17 +13,19 @@ import { colorOf, cFlags, F_EMIT, F_GLOSS, F_METAL, F_GLASS } from '../../world/
 import { setItemPicture } from '../../factory/items';
 import { bake, dpr } from './studio';
 import { freeModel } from './kit';
+import { pxURL } from './px';
+import { PX } from './px.gen';
 
 const mats = new Map<string, THREE.Material>();
 function itemMat(k: string): THREE.Material {
   let m = mats.get(k); if (m) return m;
   const c = keyCode(k), fl = cFlags(c), metal = !!(fl & F_METAL), glass = !!(fl & F_GLASS), gloss = !!(fl & F_GLOSS);
   let map: THREE.Texture | null = null, emap: THREE.Texture | null = null;
-  if (hasMat(k)) { const t = colorTex(k, 160); map = t.clone(); map.magFilter = THREE.LinearFilter; map.minFilter = THREE.LinearMipmapLinearFilter; map.needsUpdate = true; const e = emitTex(k, 160); if (e) { emap = e.clone(); emap.needsUpdate = true; } }
+  if (hasMat(k)) { const t = colorTex(k, 160); map = t.clone(); map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestFilter; map.generateMipmaps = false; map.needsUpdate = true; const e = emitTex(k, 160); if (e) { emap = e.clone(); emap.needsUpdate = true; } }
   m = new THREE.MeshPhysicalMaterial({
     map, color: map ? 0xffffff : colorOf(c), flatShading: true,
-    metalness: metal ? 0.85 : 0, roughness: metal ? 0.34 : glass ? 0.06 : gloss ? 0.32 : 0.82, envMapIntensity: metal ? 1.5 : 1,
-    clearcoat: glass || gloss ? 0.7 : 0, clearcoatRoughness: 0.18, transparent: glass, opacity: glass ? 0.82 : 1,
+    metalness: metal ? 0.45 : 0, roughness: metal ? 0.5 : glass ? 0.2 : gloss ? 0.45 : 0.85, envMapIntensity: metal ? 0.8 : 0.6,
+    clearcoat: 0, clearcoatRoughness: 0.18, transparent: glass, opacity: glass ? 0.82 : 1,
     emissive: emap ? new THREE.Color(0xffffff) : fl & F_EMIT ? new THREE.Color(colorOf(c)) : new THREE.Color(0), emissiveMap: emap, emissiveIntensity: emap || fl & F_EMIT ? 1.6 : 0,
   });
   mats.set(k, m); return m;
@@ -57,6 +59,8 @@ const pow2 = (v: number) => Math.min(256, Math.max(32, 2 ** Math.ceil(Math.log2(
 /** an <img>-ready URL whose natural size is `natural` css px but whose pixels are the device's (an SVG holding a
  *  studio PNG at the next power of two), so callers that size by the natural size, and canvases, keep working */
 export function itemPictureURL(id: string, natural: number): string | null {
+  // V9 4.1: items are 32 x 32 pixel sprites (tools/icons), shown at a whole multiple; the studio photo is the fallback
+  const sp = pxURL('item:' + id, natural); if (sp) return sp;
   if (!FORMS[id]) return null;
   const m = pow2(natural * dprI()), k = id + '|' + natural + '|' + m;
   let u = pics.get(k); if (u) return u;
@@ -69,7 +73,7 @@ setItemPicture(itemPictureURL);
 // the two common sizes are baked in idle time after boot (a stores window full of items opens without a stall)
 setTimeout(() => {
   const ric = (globalThis as unknown as { requestIdleCallback?: (f: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number }).requestIdleCallback;
-  const todo: [string, number][] = []; for (const id of Object.keys(FORMS)) for (const n of [32, 64]) todo.push([id, pow2(n * dprI())]);
+  const todo: [string, number][] = []; for (const id of Object.keys(FORMS)) if (!PX['item:' + id]) for (const n of [32, 64]) todo.push([id, pow2(n * dprI())]);
   const step = (d?: { timeRemaining(): number }) => { do { const [id, m] = todo.shift()!; master(id, m); } while (todo.length && d && d.timeRemaining() > 10); if (todo.length) { if (ric) ric(step, { timeout: 3000 }); else setTimeout(step, 80); } };
   if (ric) ric(step, { timeout: 3000 }); else setTimeout(step, 80);
 }, 15000);
