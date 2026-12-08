@@ -223,7 +223,8 @@ export class Bot {
     const p = this.path, pod = this.c.pod, at = (dx: number, dz: number) => ({ x: pod.x + dx, z: pod.z + dz });
     for (const k of ['shed', 'work', 'lab', 'pen', 'bpen', 'store', 'mess', 'memorial', 'bunk', 'study', 'barn'] as const) this[k] = this.alive(this[k]);
     if (!p.has('room')) return;
-    if (!this.shed && this.has('plank') >= 20) this.shed = this.room(4, 4, at(9, 6), 'shed');
+    // (staked as soon as a first load of planks is in: the drones lay what comes in after)
+    if (!this.shed && this.has('plank') >= 12) this.shed = this.room(4, 4, at(9, 6), 'shed');
     if (!this.shed?.done) return;
     // the shed is a workshop: the Field Bench stands in it
     if (p.has('field_bench')) this.furnish(this.shed, ['field_bench']);
