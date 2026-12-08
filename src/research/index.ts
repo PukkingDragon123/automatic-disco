@@ -71,8 +71,10 @@ export function installProgression(game: Game) {
   G.path = path; G.unlocks = path; G.research = research; G.upgrades = upgrades; G.director = director; G.quests = quests; G.notes = notes;
   // V9 1 "No threats before 1:45": the rival programmes' first wave waits for the director's calm too (their own
   // timer sent the first raid at the pod about four minutes in, and every two minutes after)
-  const F = G.factions as { test?: boolean; programmes?: { waveT: number }[] } | undefined;
-  if (F && !F.test) for (const p of F.programmes ?? []) p.waveT = Math.max(p.waveT, CALM_UNTIL);
+  // (and their scouts: a scout drone circled the pod within two minutes, and a wild apex that fought it turned on the
+  // pod next; a pod with no defences yet is gone in a minute)
+  const F = G.factions as { test?: boolean; programmes?: { waveT: number; scoutT: number }[] } | undefined;
+  if (F && !F.test) for (const p of F.programmes ?? []) { p.waveT = Math.max(p.waveT, CALM_UNTIL); p.scoutT = Math.max(p.scoutT, CALM_UNTIL); }
   G.mastery = undefined; G.mission = undefined;
   // game/skills.ts: every id the PATH names follows the PATH, and so do the old skills it replaced (SKILL_FEATURE:
   // 'works' no longer says "Needs Field Works" where a placement skips the PATH's own check)

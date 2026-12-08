@@ -141,7 +141,8 @@ export class Bot {
     const woodLow = this.has('wood') + this.has('plank') / 4;
     const armsWood = (this.spots.get('wood') ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)));
     // (only while the carrier is free: a new order restarts its winch stroke, and a tree takes more than one)
-    const carrierBusy = (this.c.drones as Any[]).some((d) => d.kind === 'carrier' && (d.order?.k === 'mine' || d.order?.k === 'salvage' || d.resume || d.load));
+    // (and a room's supply flight, rooms/supply.ts, is a move order with the load on the winch: any new order takes it back)
+    const carrierBusy = !(this.c.drones as Any[]).some((d) => d.kind === 'carrier' && d.hp > 0 && d.docked && !d.order && !d.steering && !d.cargo && !d.load && !d.loadObj && !d.carrying && !d.resume);
     if (!armsWood && !carrierBusy && (woodLow < 6 || (woodLow < 12 && !(this.f?.sites?.list?.length)))) {
       const t = this.treeFar(); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-wood' + why + t.log, why ? `carrier: no ${t.log ? 'log' : 'tree'} (${why})` : `carrier: winch on a ${t.log ? 'felled log' : 'tree'} past the arms`); }
     }
