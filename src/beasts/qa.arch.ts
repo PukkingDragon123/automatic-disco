@@ -61,9 +61,10 @@ export async function runArchetypes(engine: Engine, input: Input, P: URLSearchPa
   let dt0 = 0;
   let wx = false, st = false;
   onFrame(() => {
-    const G = g as unknown as { director?: { done?: Set<string> }; climate?: { force?(s: null, w: 'clear'): void } };
+    // the climate is the details' (details.ts): the weather forced clear, and the passing showers held off
+    const G = g as unknown as { director?: { done?: Set<string> }; details?: { climate?: { force(s: null, w: 'clear'): void }; setRain(a: number | null): void } };
     if (!st && G.director?.done) { G.director.done.add('fallen'); st = true; }
-    if (!wx && G.climate?.force) { G.climate.force(null, 'clear'); wx = true; }
+    if (!wx && G.details?.climate) { G.details.climate.force(null, 'clear'); G.details.setRain(0); wx = true; }
     return !(st && wx) && ++dt0 < 600;
   });
   const ev = P.get('eval');
