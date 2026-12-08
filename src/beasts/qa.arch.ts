@@ -119,21 +119,34 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
     const rg = document.createElement('span'); rg.className = 'rg'; rg.textContent = `ROGUE: ${rogueLabel(JOB[a.job].rogue.kind)}`;
     el.append(t16(a.name.toUpperCase(), 'nm'), jb, rg);
     document.body.append(el);
-    const front = rows.find((q) => q.rt === rt)!.front, k = rows.filter((q) => q.front === front).findIndex((q) => q.rt === rt);
-    // neighbours' labels staggered (every other one a line further out) so a tight row never overlaps them
-    return { el, rt, front, alt: k % 2 === 1 };
+    const front = rows.find((q) => q.rt === rt)!.front;
+    return { el, rt, front, x: 0, y: 0, vis: false, tier: 0 };
   });
   const v = new THREE.Vector3();
   // the back row's labels over their heads, the front row's under their feet (between the rows and the camera)
   const cs = Math.cos((Number(new URLSearchParams(location.search).get('yaw') ?? 188) * Math.PI) / 180), sn = Math.sin((Number(new URLSearchParams(location.search).get('yaw') ?? 188) * Math.PI) / 180);
+  // a label that would overlap its left-hand neighbour's in the same row steps a tier further out (up over the back
+  // row, down under the front row), as many tiers as the row needs, so no two labels ever cover each other
   onFrame(() => {
-    for (const { el, rt, front, alt } of labs) {
-      const c = rt.c; if (!c) continue;
-      if (front) v.set(c.x + sn * c.size * 0.7, c.y, c.z + cs * c.size * 0.7); else v.set(c.x, c.y + c.size * 1.05 + 0.5, c.z);
+    for (const L of labs) {
+      const c = L.rt.c; if (!c) { L.vis = false; continue; }
+      if (L.front) v.set(c.x + sn * c.size * 0.7, c.y, c.z + cs * c.size * 0.7); else v.set(c.x, c.y + c.size * 1.05 + 0.5, c.z);
       v.project(g.cam.cam);
-      el.style.display = v.z < 1 ? '' : 'none';
-      el.style.transform = front ? `translate(-50%, ${alt ? 66 : 8}px)` : `translate(-50%, calc(-100% - ${alt ? 58 : 0}px))`;
-      el.style.left = `${Math.round((v.x + 1) / 2 * innerWidth)}px`; el.style.top = `${Math.round((1 - v.y) / 2 * innerHeight)}px`;
+      L.vis = v.z < 1; L.x = Math.round((v.x + 1) / 2 * innerWidth); L.y = Math.round((1 - v.y) / 2 * innerHeight);
+    }
+    for (const front of [false, true]) {
+      const ends: number[] = [];
+      for (const L of labs.filter((q) => q.front === front && q.vis).sort((p, q) => p.x - q.x)) {
+        const w = L.el.offsetWidth; let t = 0;
+        while (t < ends.length && ends[t] > L.x - w / 2 - 6) t++;
+        ends[t] = L.x + w / 2; L.tier = t;
+      }
+    }
+    for (const L of labs) {
+      const el = L.el, step = el.offsetHeight + 6;
+      el.style.display = L.vis ? '' : 'none';
+      el.style.transform = L.front ? `translate(-50%, ${8 + L.tier * step}px)` : `translate(-50%, calc(-100% - ${L.tier * step}px))`;
+      el.style.left = `${L.x}px`; el.style.top = `${L.y}px`;
     }
     return true;
   });
