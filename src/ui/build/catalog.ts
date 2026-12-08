@@ -192,10 +192,12 @@ class Card {
     this.lock = buildingLock(this.cat.f.g, kind);
     this.el.classList.toggle('locked', !this.lock.ok);
     this.el.dataset.kind = kind;
-    const pw = d.power > 0 ? `${fmt(d.power)} MW` : d.power < 0 ? `+${fmt(-d.power)} MW` : 'no power';
+    // (the facts line fits the card at 18 px: "2x1 m · 0 MW"; the name takes a second line when it must)
+    const pw = d.power < 0 ? `+${fmt(-d.power)} MW` : `${fmt(Math.max(0, d.power))} MW`;
     this.tierEl.textContent = this.teaser ? 'NEXT' : `TIER ${ROMAN[tierOf(kind)]}`;
     this.nameEl.textContent = d.name;
-    this.factsEl.textContent = this.teaser ? 'NEXT ON THE PATH' : `${footW(d, 0)}x${footD(d, 0)} m  ·  ${pw}`;
+    this.factsEl.textContent = this.teaser ? 'ON THE PATH' : `${footW(d, 0)}x${footD(d, 0)} m · ${pw}`;
+    requestAnimationFrame(() => this.fit());
     if (this.stepN) this.stepN.textContent = `${this.vi + 1} / ${this.variants.length}`;
     this.lockEl?.remove(); this.lockEl = null;
     if (!this.lock.ok && !this.teaser) { const l = document.createElement('span'); l.className = 'bk-lock'; l.innerHTML = `<img src="${bpIcon('lock')}" alt="">`; this.el.querySelector('.bk-pic')!.append(l); this.lockEl = l; }
@@ -204,6 +206,11 @@ class Card {
     this.varKeys.forEach((k, j) => k.setOn(j === this.vi));
     this.key = '';
     this.refresh();
+  }
+  /** a name too long for one line wraps to two over the facts line (never an ellipsis) */
+  private fit() {
+    const n = this.nameEl; this.el.classList.remove('two');
+    if (n.isConnected && n.scrollWidth > n.clientWidth + 1) this.el.classList.add('two');
   }
   /** pick one of the card's variants (the openings' DOOR / WINDOW / PORT) */
   choose(j: number, take = false) {
@@ -338,7 +345,7 @@ export class BuildCatalog {
     const p = (this.pan = panel({ title: 'BUILD CATALOGUE', tone: 'gun', seed: 23, serial: 'SETTLEMENT WORKS', lamps: ['green', 'amber'], glands: 2, stencil: 'DRAG A CARD ONTO THE MAP', cls: 'bk' }));
     this.root = p.el;
     const body = p.body;
-    body.innerHTML = `<div class="bk-tabs"></div><div class="bk-main"><div class="bk-bar"><label class="bk-q"><img src="${bpIcon('info')}" alt=""><input class="k7-t16" type="text" spellcheck="false" placeholder="Search buildings, materials..." aria-label="search the catalogue"></label><span class="bk-lbl k7-t16">SHOW</span><span class="bk-show"></span><span class="bk-lbl k7-t16">SORT</span><span class="bk-sort"></span></div>`
+    body.innerHTML = `<div class="bk-tabs"></div><div class="bk-main"><div class="bk-bar"><label class="bk-q"><img src="${bpIcon('info')}" alt=""><input class="k7-t16" type="text" spellcheck="false" placeholder="${innerWidth < 1440 ? 'Search...' : 'Search buildings, materials...'}" aria-label="search the catalogue"></label><span class="bk-lbl k7-t16">SHOW</span><span class="bk-show"></span><span class="bk-lbl k7-t16">SORT</span><span class="bk-sort"></span></div>`
       + `<div class="bk-head"></div><div class="bk-sub k7-t16"></div><div class="bk-strip"></div><div class="bk-track"><div class="bk-thumb"></div></div></div>`;
     // FOLD: the catalogue sinks to its title band (more of the map to build on), SHOW brings it back
     const fold = pkey('FOLD', () => { const f = this.root.classList.toggle('fold'); fold.querySelector('.kkey-t')!.textContent = f ? 'SHOW' : 'FOLD'; fold.setOn(f); }, { w: 76, h: 24, tone: 'cream', lamp: 'amber', sound: 'switch' });
@@ -364,7 +371,7 @@ export class BuildCatalog {
     for (const [s, l, tip] of SHOW) { const k = pkey(l, () => this.setShow(s), { h: 28, tone: 'cream', lamp: 'amber', sound: 'switch' }); sh.appendChild(k); this.showKeys.set(s, k); bindTip(k, () => ({ title: `SHOW: ${l}`, desc: tip })); }
     for (const [s, l, tip] of SORT) { const k = pkey(l, () => this.setSort(s), { h: 28, tone: 'cream', lamp: 'amber', sound: 'switch' }); so.appendChild(k); this.sortKeys.set(s, k); bindTip(k, () => ({ title: `SORT: ${l}`, desc: tip })); }
     // HUD v8: narrow screens sort with ONE key that steps through the orders (the five keys ran off the panel)
-    const cyc = pkey('SORT: ' + SORT.find((x) => x[0] === this.sort)![1], () => { const i = SORT.findIndex((x) => x[0] === this.sort), n = SORT[(i + 1) % SORT.length]; this.setSort(n[0]); cyc.querySelector('.kkey-t')!.textContent = 'SORT: ' + n[1]; }, { w: 160, h: 28, tone: 'cream', lamp: false, sound: 'switch' });
+    const cyc = pkey('SORT: ' + SORT.find((x) => x[0] === this.sort)![1], () => { const i = SORT.findIndex((x) => x[0] === this.sort), n = SORT[(i + 1) % SORT.length]; this.setSort(n[0]); cyc.querySelector('.kkey-t')!.textContent = 'SORT: ' + n[1]; }, { w: 150, h: 28, tone: 'cream', lamp: false, sound: 'switch' });
     cyc.classList.add('bk-sortc'); so.parentElement!.appendChild(cyc);
     bindTip(cyc, () => ({ title: 'SORT ORDER', desc: SORT.find((x) => x[0] === this.sort)![2], status: ['Click for the next order', 'info'] }));
     // the search well: a sunk dark housing of its own

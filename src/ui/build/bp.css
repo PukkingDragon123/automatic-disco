@@ -268,6 +268,8 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
   box-shadow: inset -1px -2px 0 #8a8068, inset 1px 1px 0 #fff4d8, 0 0 0 1px #0a0b0c, 1px 2px 0 #0a0b0c; }
 .bk-built.k7-t16 { position: absolute; right: 11px; top: 86px; z-index: 2; font-weight: normal; color: #9fe08a; pointer-events: none; }
 .bk-name.k7-t16 { position: absolute; left: 6px; right: 6px; top: 108px; text-align: center; overflow: hidden; text-overflow: ellipsis; color: #f2ecd4; pointer-events: none; }
+.bk-card.two .bk-name.k7-t16 { white-space: normal; top: 102px; line-height: 18px; text-overflow: clip; }
+.bk-card.two .bk-facts.k7-t16 { display: none; }
 .bk-facts.k7-t16 { position: absolute; left: 6px; right: 6px; top: 127px; text-align: center; overflow: hidden; color: #a8b0a0; pointer-events: none; }
 .bk-cost { position: absolute; left: 4px; right: 4px; top: 146px; height: 42px; display: flex; justify-content: center; align-items: center; gap: 4px; }
 .bk-slot.kslot { cursor: inherit; }
@@ -352,7 +354,7 @@ body.bp-view-normal .bp-card .bc-facts, body.bp-view-normal .bp-card .bc-keys { 
   .bd { width: 384px; }
   .bk { width: calc(100vw - 32px - 384px - 12px); }
   .bk > .kp-body { grid-template-columns: 184px 1fr; }
-  .bk-q { width: 140px; }
+  .bk-q { width: 124px; }
   .bk-sort { display: none; }
   .bk-sortc { display: block; }
   .bk-lbl { display: none; }

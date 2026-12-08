@@ -89,6 +89,8 @@ const rowKey = (i: number) => { const g = ROWS[i].gate; return 'step' in g ? 'st
  *  beacon on the ridge marks it) */
 export const CI_WORLD = ['', 'memorial-poster', 'fields-green', 'power-poles', 'survey-beacon', 'weather-mast'];
 export const CI_POINTS = { room: 5, worker: 3, lineage: 5, perItems: 100 } as const;
+/** the ranch's own Colony Index calls the herd poll already pays (addCI drops them) */
+const RANCH_DUP = new Set(['a working beast', 'a new lineage']);
 export const RP_GAIN = { newSpecies: 20, sample: 2, notes: 5 } as const;
 
 // ------------------------------------------------------------------------------------------------ the nodes
@@ -168,7 +170,7 @@ export const NODES: PathNode[] = [
   T(10, 'barn', 'Barn', 'rooms', ['room:barn', 'lamp'], { pic: 'b:floodlight', words: 'A pen with a window, a lamp and a bed each.' }, 'room_barn', 'shield', 1),
   T(10, 'field_zone', 'Field', 'beasts', ['field', 'item:grass', 'planter'], { pic: 'i:grass', words: 'Fertilize a field and the grass comes back thicker.' }, 'b:planter', 'sprout', 2),
   // 1:05 CI 3
-  T(11, 'research_desk', 'Research Desk', 'lab', ['research_desk', 'room:research_room', 'sys:rp'], { pic: 'b:research_desk', words: 'Samples and notes on a desk. Read them, learn more.' }, 'station', 'lens'),
+  T(11, 'research_desk', 'Research Desk', 'lab', ['research_desk', 'shelf', 'room:research_room', 'sys:rp'], { pic: 'b:research_desk', words: 'A desk and a shelf of samples. Read them, learn more.' }, 'station', 'lens'),
   T(11, 'refinery', 'Refinery', 'works', ['refinery', 'pole', 'item:plastic', 'item:rubber', 'belt2', 'lift'], { pic: 'b:refinery', words: 'Oil and water into plastic and rubber.' }, 'b:refinery', 'drop', 1),
   T(11, 'cortex_chip', 'Cortex Chip (N2)', 'lab', ['item:cortex_chip'], { pic: 'i:cortex_chip', words: 'Two jobs, machines, a fight. A smarter beast.' }, 'logic', 'nodes', 2),
   // 1:20 an N2 beast runs a machine
@@ -246,7 +248,7 @@ export const SKILL_FEATURE: Record<string, string> = {
  *  the ROOM tool and its openings are one entry, and so are the two hand benches (Campfire Forge, Field Bench: the pod
  *  fabricator works their recipes by hand; the buildings let an operator run them) */
 export const MENU_ENTRY: Record<string, string> = {
-  crate: 'fittings', trough: 'fittings', straw_bed: 'fittings', nest: 'fittings', lamp: 'fittings', cage_trap: 'fittings',
+  crate: 'fittings', shelf: 'fittings', trough: 'fittings', straw_bed: 'fittings', nest: 'fittings', lamp: 'fittings', cage_trap: 'fittings',
   burner_drill: 'machines', smelter: 'machines',
   // the Water Pump (with the Feed Mixer, 0:55: wet fodder; the Refinery's plastic and reagent) stands with the drills
   pump: 'machines',
@@ -369,6 +371,9 @@ export class Path {
   get toNext() { const t = this.tier; return t >= CI_TIERS.length ? 0 : CI_TIERS[t] - this.ci; }
   addCI(n: number, why: string) {
     if (!(n > 0)) return;
+    // the ranch's own calls for a working beast and a new lineage (beasts/ranch.ts) are paid by research/index.ts's
+    // herd poll instead: once a beast, once a lineage born in the colony (not a wild catch), only after Teo
+    if (RANCH_DUP.has(why)) return;
     const was = this.tier;
     this.ci += n; this.ciLog.push({ n, why, t: this.now() }); if (this.ciLog.length > 60) this.ciLog.shift();
     this.emit('ci', { n, total: this.ci, why }); this.G()?.emit?.('ci', { n, total: this.ci, why });

@@ -139,6 +139,8 @@ export function installProgression(game: Game) {
     const herd = herdOf(game); if (!herd.length) return;
     if (!path.done('capture')) path.step('capture');
     const species = new Set<string>();
+    // a lineage born in the colony: one no wild-caught beast carries (a pure-bred calf is its parents' lineage)
+    const wild = new Set(herd.filter((b) => !(b.gen ?? 0)).map((b) => b.lineage));
     for (const b of herd) {
       const sp = speciesOf(b); if (sp) species.add(sp);
       const implanted = (b.implants?.length ?? 0) > 0, jobs = b.jobs ?? [];
@@ -149,7 +151,7 @@ export function installProgression(game: Game) {
       if (b.implants?.some((i) => i.id === 'cortex_chip') && jobs.includes('assembler') && !path.done('n2_machine')) path.step('n2_machine');
       // CI: a working beast (+3 once), a new lineage born in the colony (+5 once)
       if (jobs.length && !path.paid.workers.has(b.id)) { path.paid.workers.add(b.id); if (ciOn()) path.addCI(CI_POINTS.worker, 'A working beast'); }
-      if ((b.gen ?? 0) > 0 && b.lineage && !path.paid.lineages.has(b.lineage)) { path.paid.lineages.add(b.lineage); if (ciOn()) path.addCI(CI_POINTS.lineage, 'A new lineage'); }
+      if ((b.gen ?? 0) > 0 && b.lineage && !wild.has(b.lineage) && !path.paid.lineages.has(b.lineage)) { path.paid.lineages.add(b.lineage); if (ciOn()) path.addCI(CI_POINTS.lineage, 'A new lineage'); }
     }
     if (species.size >= 2 && !path.done('second_species')) path.step('second_species');
   };

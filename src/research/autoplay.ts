@@ -21,6 +21,7 @@ import { ranchOf } from '../beasts/ranch';
 import { Bot } from './autobot';
 import { boundsOf } from '../rooms/grid';
 import { fmtTime } from './util';
+import { settings } from '../settings';
 
 type Any = Record<string, any>;
 const now = () => performance.now();
@@ -41,6 +42,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   engine.setScreen(g);
   const G = g as unknown as Any;
   g.speed = 1;
+  // the milestone shots jump the camera across the map: no motion blur smears the first frames (this page only, unsaved)
+  settings.motionBlur = 0;
   // the page's own frame loop stays off (main.ts starts it after the route): the bot steps the sim itself
   (engine as unknown as { ticking: boolean }).ticking = true;
   if (!G.colony?.ready) g.beginStory();
@@ -88,7 +91,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     const c = G.colony?.pod ?? { x: 64, z: 64 };
     const focus = bot.focus(min) ?? [c.x, c.z, 24];
     g.cam.lookAt(focus[0], focus[1], true); g.cam.dist = g.cam.distGoal = focus[2];
-    for (let i = 0; i < 4; i++) engine.step(1 / 60, true);
+    for (let i = 0; i < 24; i++) engine.step(1 / 60, true);
   };
   const AP = {
     g, log: lines, table, caps,

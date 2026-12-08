@@ -23,7 +23,7 @@ const CSS = `
   padding: 14px 16px 14px 100px; display: flex; flex-direction: column; gap: 4px; color: #2a2118;
   filter: drop-shadow(0 4px 0 rgba(10,8,6,.55)) drop-shadow(0 10px 14px rgba(0,0,0,.35)); transform: translateX(calc(100% + 40px)); transition: transform .42s cubic-bezier(.2,.85,.3,1.05); pointer-events: none; }
 .tn9.on { transform: translateX(0); }
-.tn9.big { left: 50%; right: auto; top: 22%; bottom: auto; width: 456px; min-height: 148px; padding: 16px 20px 16px 148px; transform: translate(-50%, -32px); opacity: 0; transition: transform .5s cubic-bezier(.2,.85,.3,1.05), opacity .35s; }
+.tn9.big { left: max(50%, 700px); right: auto; top: 22%; bottom: auto; width: 456px; min-height: 148px; padding: 16px 20px 16px 148px; transform: translate(-50%, -32px); opacity: 0; transition: transform .5s cubic-bezier(.2,.85,.3,1.05), opacity .35s; }
 .tn9.big.on { transform: translate(-50%, 0); opacity: 1; }
 .tn9 > * { position: relative; z-index: 1; }
 .tn9 .pic { position: absolute; left: ${WELL.s.x * 2 + 4}px; top: ${WELL.s.y * 2 + 4}px; width: ${WELL.s.w * 2 - 8}px; height: ${WELL.s.h * 2 - 8}px; display: grid; place-items: center; }

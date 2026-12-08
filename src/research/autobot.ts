@@ -3,10 +3,13 @@
 //   hands     idle claw arms work the nearest source of what the colony is short of (a wreck piece first, then trees,
 //             a felled tree's logs and crown, ore and copper seams, loose rock for gravel); the fabricator works by
 //             hand (ingots, plates, planks, rods, gears, wire, leaf fodder and fibre, the Neural Tab)
-//   rooms     a plank shed, a pen (trough, straw bed), a breeding pen (nest, trough, 2 beds), a storeroom (2 crates),
-//             a mess hall (2 troughs, a crate) and the Memorial round Teo's grave, each once its PATH row is open
-//   machines  the Field Bench (hammered plates: the first machine plate), a burner drill on an ore seam, the smelter,
-//             the lab benches by the pod (they need its power)
+//   rooms     a plank shed, a work room by the pod (plank floor), a pen (trough, straw bed), a breeding pen (nest,
+//             trough, 2 beds), a gene lab by the pod, a storeroom (2 crates), a mess hall (2 troughs, a crate), the
+//             Memorial round Teo's grave, a bunkhouse, a research room (desk, shelf) and a barn, each once its row opens
+//   machines  the inside rule holds as for the player's clicks (rooms/rooms.ts placeClass): the Field Bench in the
+//             shed (hammered plates: the first machine plate), the smelter and the Implant Table in the work room (a
+//             lamp there later makes it a Clinic), the Sampler, Sequencer and Splice Rig in the gene lab (the two rooms
+//             stand in the pod's power reach); outdoors a burner drill on an ore seam and the Cage Traps
 //   beasts    a Cage Trap by the nearest herd of a species the colony lacks (bait: leaf fodder), the catch led to the
 //             pen and tamed, then a Neural Tab on the Implant Table and the hauler job; samples, vials and pairings
 //             at the lab once it stands
@@ -16,6 +19,7 @@ import type { Path } from './path';
 import { NODES } from './path';
 import { roomsOf } from '../rooms/system';
 import { outline, segments, boundsOf, type Outline } from '../rooms/grid';
+import { placeClass } from '../rooms/rooms';
 import { ranchOf } from '../beasts/ranch';
 import { setJob } from '../beasts/beast';
 import { bodyOf } from '../beasts/pheno';
@@ -27,10 +31,12 @@ type Any = Record<string, any>;
 export interface Spot { x: number; z: number }
 /** the pod's own power reaches a building this far from it (factory.ts PLUG_REACH + a little) */
 const POWER_R = 8.5;
+/** a room by the pod: every corner this close to it, so the machines inside are on its power */
+const NEAR_POD = 11.5;
 
 export class Bot {
   private G: Any; private thinkT = 0; private said = new Set<string>();
-  shed: Any = null; pen: Any = null; bpen: Any = null; store: Any = null; mess: Any = null; memorial: Any = null; bunk: Any = null;
+  shed: Any = null; work: Any = null; lab: Any = null; pen: Any = null; bpen: Any = null; store: Any = null; mess: Any = null; memorial: Any = null; bunk: Any = null; study: Any = null; barn: Any = null;
   grave: Spot | null = null;
   private spots = new Map<string, Spot[]>(); private scanT = -1e9;
   constructor(readonly g: Game, readonly log: (s: string) => void) {
@@ -105,14 +111,23 @@ export class Bot {
   }
   private claw() {
     const S = this.c.salvage; if (!S) return;
-    const idle = (this.c.arms as Any[]).filter((a) => a.kind === 'manipulator' && !a.job && !a.controlled && a.hp > 0);
-    if (!idle.length) return;
     this.scan();
+    // an arm works its source until it runs out (an ore seam holds thousands): it is called off when the colony has
+    // enough of what it digs, or when something wanted more lies in its reach
+    const want = this.wants();
+    for (const a of this.c.arms as Any[]) {
+      if (a.kind !== 'manipulator' || a.job?.k !== 'mine' || a.controlled) continue;
+      const src = S.sourceAt(a.job.x, a.job.z), item = typeof src === 'string' ? null : src.item as string;
+      const rank = item ? want.indexOf(item) : -1;
+      const better = want.findIndex((w) => (this.spots.get(w) ?? []).some((s) => a.inReach(s.x, s.z)));
+      if (rank < 0 || (better >= 0 && better < rank)) { S.cancel(a); this.once(`calloff-${a.name}-${item}`, `${a.name}: off the ${item ?? 'spent source'} (${rank < 0 ? 'enough' : want[better] + ' wanted more'})`); }
+    }
+    const idle = (this.c.arms as Any[]).filter((a) => a.kind === 'manipulator' && !a.job && !a.controlled && a.hp > 0);
     const used: Spot[] = [];
     for (const a of idle) {
       // the wreck first: an arm with a queued piece in its reach takes that (the queue hands it out)
       if ((S.queue as Any[]).some((q) => !q.taken && !q.held && a.inReach(q.x, q.z))) continue;
-      for (const item of this.wants()) {
+      for (const item of want) {
         const l = (this.spots.get(item) ?? []).filter((s) => a.inReach(s.x, s.z) && !used.some((u) => Math.hypot(u.x - s.x, u.z - s.z) < 1.2));
         if (!l.length) continue;
         const p = this.c.pod; l.sort((q, r) => Math.hypot(q.x - p.x, q.z - p.z) - Math.hypot(r.x - p.x, r.z - p.z));
@@ -124,7 +139,7 @@ export class Bot {
     // a tree past the arms' reach: the carrier's winch (only when no site waits on the drones)
     const woodLow = this.has('wood') + this.has('plank') / 4;
     if (!this.spots.get('wood')?.length && (woodLow < 4 || (woodLow < 8 && !(this.f?.sites?.list?.length)))) {
-      const t = this.treeFar(); if (t) { const why = S.mineFar(t.x, t.z); if (!why) this.once('far-wood', 'carrier: winch on a tree past the arms'); }
+      const t = this.treeFar(); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-wood' + why, why ? `carrier: no tree (${why})` : 'carrier: winch on a tree past the arms'); }
     }
   }
   private treeFar(): Spot | null {
@@ -139,7 +154,8 @@ export class Bot {
   private hand() {
     const fab = this.c.fab; if (!fab) return;
     if ((fab.queue?.length ?? 0) + (fab.cur ? 1 : 0) >= 2) return;
-    const p = this.path, needTab = this.herd().some((b) => b.tamed) && !this.tameWith('neural_tab') && this.has('neural_tab') < 1;
+    // a Neural Tab for each tame beast with no job (the first to haul; the rest take their own best job)
+    const p = this.path, needTab = this.herd().some((b) => b.tamed && !b.jobs?.length && !b.implants.some((i: Any) => i.id === 'neural_tab')) && this.has('neural_tab') < 1;
     const want: [string, () => boolean][] = [
       ['neural_tab', () => needTab && this.has('copper_wire') >= 2 && this.has('iron_plate') >= 1],
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 8 && this.has('leaves') >= 4],
@@ -165,7 +181,7 @@ export class Bot {
 
   // ---------------------------------------------------------------- rooms
   /** a plank room w x d about (dx, dz) from `at` (the pod), the door on the wall facing the pod */
-  private room(w: number, d: number, at: Spot, tag: string, must?: (o: Outline) => boolean): Any {
+  private room(w: number, d: number, at: Spot, tag: string, must?: ((o: Outline) => boolean) | null, opt: { floor?: boolean; window?: boolean } = {}): Any {
     const R = roomsOf(this.g); if (!R) return null;
     const p = this.c.pod;
     let lastWhy = '';
@@ -178,8 +194,11 @@ export class Bot {
       const segs = segments(o).filter((s: Any) => s.along > 0 && s.along < s.sideLen - 1);
       let seg: Any = null, bd = 1e9;
       for (const s of segs) { const dd = Math.hypot(s.mx + s.nx - p.x, s.mz + s.nz - p.z); if (dd < bd) { bd = dd; seg = s; } }
-      const r2 = R.place(o, 'plank', { openings: seg && R.openingOk('door') ? [{ kind: 'door', seg: seg.key }] as never : [] });
-      if (r2) { this.log(`ROOM ${tag}: ${w}x${d} plank room staked out at ${x},${z}`); return r2; }
+      const openings: { kind: string; seg: string }[] = seg && R.openingOk('door') ? [{ kind: 'door', seg: seg.key }] : [];
+      // a window on the wall across from the door (the Barn's)
+      if (opt.window && seg && R.openingOk('window')) { const far = segs.filter((q: Any) => q.key !== seg.key).sort((q: Any, r: Any) => Math.hypot(r.mx - seg.mx, r.mz - seg.mz) - Math.hypot(q.mx - seg.mx, q.mz - seg.mz))[0]; if (far) openings.push({ kind: 'window', seg: far.key }); }
+      const r2 = R.place(o, 'plank', { openings: openings as never, floor: opt.floor ? 'plank' : null });
+      if (r2) { this.log(`ROOM ${tag}: ${w}x${d} plank room${opt.floor ? ' (plank floor)' : ''} staked out at ${x},${z}`); return r2; }
     }
     this.once('room-fail-' + tag + lastWhy, `no site for the ${tag} (${lastWhy})`);
     return null;
@@ -187,14 +206,21 @@ export class Bot {
   private alive(r: Any) { return r && (roomsOf(this.g)?.set.list as unknown[] | undefined)?.includes(r) ? r : null; }
   private rooms() {
     const p = this.path, pod = this.c.pod, at = (dx: number, dz: number) => ({ x: pod.x + dx, z: pod.z + dz });
-    this.shed = this.alive(this.shed); this.pen = this.alive(this.pen); this.bpen = this.alive(this.bpen);
+    for (const k of ['shed', 'work', 'lab', 'pen', 'bpen', 'store', 'mess', 'memorial', 'bunk', 'study', 'barn'] as const) this[k] = this.alive(this[k]);
     if (!p.has('room')) return;
     if (!this.shed && this.has('plank') >= 20) this.shed = this.room(4, 4, at(9, 6), 'shed');
     if (!this.shed?.done) return;
     // the shed is a workshop: the Field Bench stands in it
     if (p.has('field_bench')) this.furnish(this.shed, ['field_bench']);
+    // the work room by the pod (its power): the smelter, then the Implant Table; a plank floor (a lamp makes it a Clinic)
+    const nearPod = (o: Outline) => { const b = boundsOf(o); return [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]].every(([x, z]) => Math.hypot(x - pod.x, z - pod.z) <= NEAR_POD); };
+    if (p.has('smelter') && !this.work && this.pen && this.has('plank') >= 24) this.work = this.room(8, 5, at(-7, 0), 'work room', nearPod, { floor: true });
+    if (this.work?.done) this.furnish(this.work, [...(p.has('implant_table') ? ['implant_table'] : []), ...(this.glassNeed() > 0 || p.has('implant_table') ? ['smelter'] : []), ...(p.has('lamp') ? ['lamp'] : [])]);
     if (p.has('room:pen') && !this.pen && this.has('plank') >= 24) this.pen = this.room(7, 6, at(-11, 8), 'pen');
     if (this.pen?.done) this.furnish(this.pen, ['trough', 'straw_bed', 'straw_bed']);
+    // the gene lab by the pod: Sampler, Sequencer, Splice Rig
+    if (p.has('sampler') && !this.lab && this.herd().length && this.has('plank') >= 24) this.lab = this.room(7, 5, at(0, -7), 'gene lab', nearPod);
+    if (this.lab?.done) this.furnish(this.lab, ['sampler', 'sequencer', ...(p.has('splice_rig') ? ['splice_rig'] : [])]);
     // after Teo: the breeding pen, a storeroom, a mess hall, the Memorial round his grave
     if (!p.done('teo_dies')) return;
     if (p.has('room:breeding_pen') && !this.bpen && this.has('plank') >= 30) this.bpen = this.room(8, 7, at(-11, -10), 'breeding pen');
@@ -211,6 +237,12 @@ export class Bot {
     // the lamps (0:55): a bunkhouse of three beds
     if (p.has('lamp') && !this.bunk && this.mess && this.has('plank') >= 30) this.bunk = this.room(6, 7, at(14, 6), 'bunkhouse');
     if (this.bunk?.done) this.furnish(this.bunk, ['straw_bed', 'straw_bed', 'straw_bed', 'lamp']);
+    // the Research Desk (CI 3): a research room of a desk and a shelf
+    if (p.has('research_desk') && !this.study && this.has('plank') >= 24) this.study = this.room(6, 4, at(12, -4), 'research room');
+    if (this.study?.done) this.furnish(this.study, ['research_desk', 'shelf']);
+    // the Barn: a pen with a window, a lamp and a bed each
+    if (p.has('room:barn') && p.has('opening:window') && !this.barn && this.bunk && this.has('plank') >= 36) this.barn = this.room(8, 6, at(-14, 18), 'barn', null, { window: true });
+    if (this.barn?.done) this.furnish(this.barn, ['trough', 'straw_bed', 'straw_bed', 'lamp']);
   }
   /** the kinds standing (or staked) in a room */
   private inRoom(r: Any, kind: string): number {
@@ -231,13 +263,13 @@ export class Bot {
       for (const rot of [0, 1]) {
         const w = footW(def, rot), d = footD(def, rot);
         for (let z = b.z0 + 1; z + d <= b.z1 - 1 && !last.startsWith('ok'); z++) for (let x = b.x0 + 1; x + w <= b.x1 - 1; x++) {
-          const why = this.f.sites.why(k, x, z, rot); if (why) { last = why; continue; }
+          const why = this.f.sites.why(k, x, z, rot) ?? this.f.build?.insideWhy?.(k, x, z, rot); if (why) { last = why; continue; }
           if (this.f.sites.place(k, x, z, rot)) { this.log(`FURNISH ${k} in the ${r.label()}`); last = 'ok'; break; }
         }
         if (last === 'ok') break;
       }
-      if (last !== 'ok') this.once('furn-' + k + last, `no spot for a ${k} in the ${r.label()}: ${last}`);
-      return;
+      if (last === 'ok') return;
+      this.once('furn-' + k + last, `no spot for a ${k} in the ${r.label()}: ${last}`);
     }
   }
 
@@ -246,6 +278,8 @@ export class Bot {
   site(kind: string, near: Spot, opts: { seam?: boolean; power?: boolean; n?: number } = {}): Any | string | null {
     const f = this.f, S = f?.sites; if (!S || !FDEFS[kind as FKind] || !this.path.has(kind)) return null;
     if (this.count(kind) >= (opts.n ?? 1)) return 'have';
+    // (an indoor machine goes in a room: furnish's)
+    if (placeClass(kind) === 'indoor') return null;
     const def = FDEFS[kind as FKind], w = footW(def, 0), d = footD(def, 0), pod = this.c.pod, R = roomsOf(this.g);
     let last = '';
     for (let k = 0; k < 240; k++) {
@@ -255,7 +289,7 @@ export class Bot {
       if (opts.power && Math.hypot(cx + w / 2 - pod.x, cz + d / 2 - pod.z) > POWER_R) continue;
       // machines stay clear of the rooms (a room's own furniture is furnish's)
       if (R && R.set.list.some((rm: Any) => { const b = boundsOf(rm.outline); return cx < b.x1 + 1 && cx + w > b.x0 - 1 && cz < b.z1 + 1 && cz + d > b.z0 - 1; })) continue;
-      const why = S.why(kind, cx, cz, 0); if (why) { last = why; continue; }
+      const why = S.why(kind, cx, cz, 0) ?? f.build?.insideWhy?.(kind, cx, cz, 0); if (why) { last = why; continue; }
       const s = S.place(kind, cx, cz, 0);
       if (s) { this.log(`SITE ${kind} staked at ${cx},${cz}`); return s; }
     }
@@ -270,17 +304,12 @@ export class Bot {
       const seam = (this.f.seams as Any[])?.filter((s) => s.kind === 'ore' && !s.drill).sort((a, b) => Math.hypot(a.x - pod.x, a.z - pod.z) - Math.hypot(b.x - pod.x, b.z - pod.z))[0];
       if (seam && Math.hypot(seam.x - pod.x, seam.z - pod.z) < 40) this.site('burner_drill', { x: seam.x, z: seam.z }, { seam: true });
     }
-    if (p.has('smelter') && this.shed?.done) this.site('smelter', { x: pod.x - 6, z: pod.z + 6 }, { power: true });
     // the smelter: glass while the lab waits on it, else ingots
     for (const b of this.f.buildings as Any[]) {
       if (b.kind !== 'smelter' || b.dead) continue;
       const want = this.glassNeed() > this.has('glass') && this.has('sand') + (b.inBuf.get('sand') ?? 0) >= 3 ? 'glass' : 'iron_ingot';
       if (b.recipe?.id !== want && RECIPE[want]) { this.f.setRecipe(b, RECIPE[want]); this.log(`SMELTER: ${want}`); }
     }
-    // the lab: by the pod, on its power
-    if (p.has('implant_table') && this.pen) this.site('implant_table', { x: pod.x + 5, z: pod.z - 5 }, { power: true });
-    if (p.has('sampler') && this.herd().length) { this.site('sampler', { x: pod.x - 5, z: pod.z - 5 }, { power: true }); this.site('sequencer', { x: pod.x - 6, z: pod.z - 3 }, { power: true }); }
-    if (p.has('splice_rig') && this.count('sequencer')) this.site('splice_rig', { x: pod.x + 6, z: pod.z + 3 }, { power: true });
   }
 
   /** glass the lab benches still standing to be built want */
@@ -346,7 +375,27 @@ export class Bot {
       }
       if (tab && !hauler) { const ok = setJob(first as never, 'hauler', true); this.once('job-' + first.id + ok, ok ? `JOB: ${first.name} hauls` : `${first.name} cannot haul`); }
     }
+    // the others: a Neural Tab each for a tame beast with no job (one at the table at a time)
+    if (hauler && this.has('neural_tab') >= 1 && !herd.some((b) => R.rtOf(b)?.op)) {
+      const b = herd.find((o) => o !== hauler && o.tamed && !o.jobs?.length && !o.implants.some((i: Any) => i.id === 'neural_tab') && !o.pregnancy);
+      if (b) { const why = R.operate(b.id, 'neural_tab', 'install'); this.once('op-' + b.id + (why ?? ''), why ? `no implant for ${b.name}: ${why}` : `IMPLANT: ${b.name} to the table for a Neural Tab`); }
+    }
     this.dungbull();
+    this.cross();
+  }
+  /** new lineages (the Colony Index): a cross of two species, or a hybrid with anything, while the rig is free; before
+   *  the Dungbull the Mossbacks are its own */
+  private cross() {
+    const R = this.ranch, p = this.path; if (!R || R.rig || this.bpen?.type !== 'breeding_pen' || !p.done('second_species')) return;
+    const now = R.now ?? 0, dung = p.done('dungbull');
+    const ok = this.herd().filter((b) => b.tamed && !b.pregnancy && (b.cooldownUntil ?? 0) <= now && !R.rtOf(b)?.op && (dung || this.spB(b) !== 'mossback'));
+    for (let i = 0; i < ok.length; i++) for (let j = 0; j < ok.length; j++) {
+      const m = ok[i], f = ok[j]; if (m === f) continue;
+      if (this.spB(m) === this.spB(f) && !(m.gen ?? 0) && !(f.gen ?? 0)) continue;
+      const why = R.pair(m.id, f.id, []);
+      if (!why) { this.log(`CROSS: ${m.name} (${m.lineageName}) x ${f.name} (${f.lineageName})`); return; }
+      this.once(`cross-${m.id}-${f.id}-${why}`, `no cross ${m.name} x ${f.name}: ${why}`);
+    }
   }
   private tameWith(imp: string) { return this.herd().some((b) => b.tamed && b.implants.some((i: Any) => i.id === imp)); }
   /** the Dungbull (V9 table 0:55): a Mossback mother and father, a Gapejaw TORSO vial and a Mossback EXTRA (rump) vial
