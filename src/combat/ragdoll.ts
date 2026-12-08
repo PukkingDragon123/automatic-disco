@@ -24,6 +24,8 @@ export interface RagRec {
   /** bones in parent-first order, and their world rotations this frame */
   order: number[]; wq: THREE.Quaternion[];
   t: number; settled: boolean; quietT: number;
+  /** the torso's fall speed last step (a hard landing makes a thud and dust) and when it last landed */
+  vy: number; landT: number;
   /** frozen pose (after settling): each bone's local rotation, the root's local position */
   pose: THREE.Quaternion[] | null; rootPos: THREE.Vector3 | null;
 }
@@ -34,6 +36,8 @@ const vOf = (v: THREE.Vector3): V3 => ({ x: v.x, y: v.y, z: v.z });
 export class Ragdolls {
   readonly list: RagRec[] = [];
   readonly stats = { made: 0, active: 0, bodies: 0, frozen: 0 };
+  /** a ragdoll's torso hit the ground hard (combat.ts: the thud, the dust, a heavy one shakes the view) */
+  onLand: ((c: Creature, y: number, speed: number) => void) | null = null;
   constructor(readonly g: Game, readonly P: PhysicsWorld) {}
   of(c: Creature) { return this.list.find((r) => r.c === c) ?? null; }
 
@@ -112,7 +116,7 @@ export class Ragdolls {
     const order: number[] = [], seen = new Set<number>(), Bd = rig.bones;
     const visit = (i: number) => { if (seen.has(i)) return; const p = Bd[i].parent; if (p >= 0) visit(p); seen.add(i); order.push(i); };
     for (let i = 0; i < Bd.length; i++) visit(i);
-    const rec: RagRec = { c, rd, drives: Ds, rootOff, order, wq: Bd.map(() => new THREE.Quaternion()), t: 0, settled: false, quietT: 0, pose: null, rootPos: null };
+    const rec: RagRec = { c, rd, drives: Ds, rootOff, order, wq: Bd.map(() => new THREE.Quaternion()), t: 0, settled: false, quietT: 0, vy: 0, landT: -9, pose: null, rootPos: null };
     this.list.push(rec);
     // the corpse's pose is the ragdoll's from here on
     const an = c.anim as unknown as { update: (...a: unknown[]) => void };
@@ -182,6 +186,10 @@ export class Ragdolls {
       if (!r.rd) continue;
       this.drive(r);
       const parts = Object.values(r.rd.parts); bodies += parts.length;
+      // the landing: the torso was falling and has stopped
+      const tv = (r.rd.parts.chest ?? r.rd.parts.hips).rb.linvel().y;
+      if (r.vy < -2 && tv > r.vy * 0.4 && r.t - r.landT > 0.5) { r.landT = r.t; this.onLand?.(r.c, r.c.y, -r.vy); }
+      r.vy = tv;
       const quiet = parts.every((p) => p.sleeping || p.speed() < 0.12);
       r.quietT = quiet ? r.quietT + dt : 0;
       if (r.quietT > 0.8 || r.t > SETTLE_MAX) this.settle(r);

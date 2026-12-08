@@ -6,6 +6,8 @@
 //   game.gore                      the gore layer (story.ts and the old pod gore route their splats to it)
 // The old 2D gore (game/gore.ts on the player: hand-drawn blood sprites, flat discs) and the details layer's
 // hand-drawn hit stars and blood puffs stand down: their calls come here.
+// Juice (src/juice): impacts and landings kick dust in the ground's colour and heavy ones shake the view; a blast's
+// scorch is the details layer's groundMark; blood keeps its own decal path (gore/decals.ts).
 // Frame order: world.update (AI, the bodies' sync) -> combat.update (knockbacks slide, the stagger leans, the shots
 // fly) -> gore.update -> corpses -> [physics advance] -> ragdolls.update (the dead bodies' bones follow the physics)
 import type { Game } from '../game/game';
@@ -18,6 +20,9 @@ import { whenPhysics } from '../physics/system';
 import { BEAST_HIT } from '../beasts/rogue';
 import { Combat, type AttackKind } from './combat';
 import { Ragdolls } from './ragdoll';
+import { groundMark } from '../game/details';
+import { kickDust } from '../juice/dust';
+import { shakeExplosion, shakeStomp } from '../juice/shake';
 
 export interface CombatApi {
   combat: Combat; gore: Gore; corpses: Corpses; ragdolls: Ragdolls | null;
@@ -81,6 +86,19 @@ export function install(g: Game) {
     gore.setPhysics(P.world);
     combat.P = P.world;
     ragdolls = combat.rag = new Ragdolls(g, P.world);
+    ragdolls.onLand = (c, y, speed) => combat.landed(c, y, speed);
+    // blasts: the living are thrown; a real charge (power 12+) scorches the ground and shakes the view, a beast
+    // bursting a wall only kicks the dust (juice: groundMark, shake, dust in the ground's colour)
+    P.world.onExplode((at, r, power) => {
+      if (gone) return;
+      try {
+        combat.blast(at, r, power);
+        const d = Math.hypot(at.x - g.cam.target.x, at.z - g.cam.target.z), gy = W.surfaceY(at.x, at.z);
+        kickDust(g, at.x, gy + 0.15, at.z, Math.round(6 + r * 3), { rx: r * 0.45, rz: r * 0.45, speed: 1.5 + Math.min(4, power * 0.12), up: 1.2, size: 1.6 + r * 0.3 });
+        if (power >= 12) { groundMark('scorch', at.x, at.z, Math.max(0.8, r * 0.7)); shakeExplosion(Math.min(1, power / 40), d); }
+        else shakeStomp(Math.min(1, power / 8), d);
+      } catch (e) { err('blast', e); }
+    });
     g.update$.push((dt: number) => {
       if (gone || !ragdolls) return;
       const t0 = performance.now();

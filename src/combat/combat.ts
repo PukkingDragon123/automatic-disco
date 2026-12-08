@@ -23,6 +23,8 @@ import { G, type PBody, type PhysicsWorld } from '../physics/world';
 import type { Gore } from '../gore/gore';
 import { goreSfx } from '../gore/sounds';
 import type { Ragdolls } from './ragdoll';
+import { kickDust } from '../juice/dust';
+import { shakeStomp } from '../juice/shake';
 
 export type AttackKind = 'bite' | 'claw' | 'horn' | 'ram' | 'kick' | 'stomp' | 'tail' | 'quill' | 'spit';
 export const MELEE: Record<Exclude<AttackKind, 'quill' | 'spit'>, { dmg: number; knock: number; up: number; blunt: boolean; part: 'hips' | 'chest' | 'neck' }> = {
@@ -121,6 +123,26 @@ export class Combat {
     this.last.set(c, { dir: dir.clone(), dv, kind, t: this.g.world.time, over, part: M.part });
     if (c.mesh.visible || c.mesh.position.distanceToSquared(this.g.cam.cam.position) < 120 * 120) this.gore.hit(c, dir, dealt, { blunt: M.blunt });
     if (c.hp > 0) this.knock(c, { x: dir.x * dv * c.mass, y: M.up * dv * c.mass, z: dir.z * dv * c.mass });
+    // a heavy blow: the feet skid and the ground's own dust flies (juice/dust.ts)
+    if ((M.blunt || dv > 2) && c.mesh.visible) kickDust(this.g, c.x, c.y + 0.08, c.z, Math.round(3 + Math.min(8, dv * 2)), { rx: c.radius * 0.6, rz: c.radius * 0.6, speed: 0.8 + dv * 0.35, up: 0.7, size: 1 + c.size * 0.4 });
+  }
+  /** a body comes down hard (a knocked beast landing, a ragdoll hitting the ground): a thud, the dust, a heavy one
+   *  shakes the view */
+  landed(c: { x: number; z: number; size: number; mass: number }, y: number, speed: number) {
+    const g = this.g, v = g.audible(c.x, c.z) * Math.min(1, speed / 5);
+    goreSfx('body-thud', Math.max(0.6, c.size), v);
+    kickDust(g, c.x, y + 0.05, c.z, Math.round(4 + Math.min(10, speed * 1.5 + c.size * 2)), { rx: c.size * 0.4, rz: c.size * 0.4, speed: 0.9 + speed * 0.25, up: 0.6, size: 1.2 + c.size * 0.5 });
+    if (c.mass > 250) shakeStomp(Math.min(1, (c.mass / 1500) * (speed / 4)), Math.hypot(c.x - g.cam.target.x, c.z - g.cam.target.z));
+  }
+  /** a blast (physics explode: a charge, a wall burst): the living bodies in it are thrown (the ragdolls and the
+   *  pieces are physics bodies and get it from the blast itself) */
+  blast(at: { x: number; z: number }, r: number, power: number) {
+    this.g.world.near(at.x, at.z, r, (c) => {
+      if (c.dead) return;
+      const dx = c.x - at.x, dz = c.z - at.z, d = Math.hypot(dx, dz) || 0.01, k = Math.max(0, 1 - d / r), m = Math.max(1, c.mass);
+      if (k <= 0) return;
+      this.knock(c, { x: (dx / d) * power * k * m * 0.6, y: power * k * m * 0.3, z: (dz / d) * power * k * m * 0.6 });
+    });
   }
   /** a death: the gore first (what it severs gets no bodies), then the ragdoll with the killing blow in it */
   onDeath(c: Creature, by: Creature | null) {
@@ -242,7 +264,7 @@ export class Combat {
         const a = Math.floor(c.z) * R.N + Math.floor(c.x), b = Math.floor(nz) * R.N + Math.floor(nx);
         if (a === b || W.pather.canStep(a, b, c.walker)) { c.x = nx; c.z = nz; } else { k.vx *= -0.2; k.vz *= -0.2; }
         // in the air: no grip; on the ground: the feet dig in
-        if (k.h > 0 || k.vy > 0) { k.vy -= 9.81 * dt; k.h = Math.max(0, k.h + k.vy * dt); if (k.h <= 0 && k.vy < 0) { if (k.vy < -2.2) goreSfx('body-thud', Math.max(0.6, c.size), this.g.audible(c.x, c.z) * Math.min(1, -k.vy / 5)); k.vy = 0; } }
+        if (k.h > 0 || k.vy > 0) { k.vy -= 9.81 * dt; k.h = Math.max(0, k.h + k.vy * dt); if (k.h <= 0 && k.vy < 0) { if (k.vy < -2.2) this.landed(c, W.surfaceY(c.x, c.z), -k.vy); k.vy = 0; } }
         const fr = Math.exp(-dt * (k.h > 0 ? 0.6 : 5.5));
         k.vx *= fr; k.vz *= fr;
         k.lean *= Math.exp(-dt * 3.2);
