@@ -5,7 +5,7 @@ tools/icons/capture.sh). Each paint is finished by px.finish. Writes:
   public/icons/px/<key>.png         one sprite per key (':' -> '_')
   public/icons/px/atlas.png/.json   all sprites, 16 per row; json: key -> [x, y]
   src/ui/icons8/px.gen.ts           the sprites as palette + run-length base64 (decoded synchronously by icons8/px.ts)
-  public/icons/colony/<k>.png, <k>_s.png   the desk HUD's tool / drone / structure pictures (1x and 2x)
+  public/icons/colony/<k>.png, <k>_s.png   the desk HUD's tool pictures (3x and 2x: shown unscaled, objectFit none)
   DIR/sheet_<family>.png            contact sheets at 4x for review (with --sheet)
 """
 import base64
@@ -115,8 +115,8 @@ def main():
         fam, name = k.split(':', 1)
         if fam == 'tool' and (k in maps or k in drawn.TOOLS) and os.path.exists(os.path.join(COLONY, name + '.png')):
             im = Image.fromarray(img, 'RGBA')
-            im.save(os.path.join(COLONY, name + '.png'))
-            im.resize((64, 64), Image.NEAREST).save(os.path.join(COLONY, name + '_s.png'))
+            im.resize((96, 96), Image.NEAREST).save(os.path.join(COLONY, name + '.png'))       # the ~90 px box: 3x
+            im.resize((64, 64), Image.NEAREST).save(os.path.join(COLONY, name + '_s.png'))     # the ~58 px box: 2x
     if sheet_dir:
         os.makedirs(sheet_dir, exist_ok=True)
         fams = {}
