@@ -22,7 +22,7 @@ const SCHEME = 'app', HOST = SHELL.host, ORIGIN = `${SCHEME}://${HOST}`;
 const DEV_URL = process.env.ODD_DEV_URL || '';
 const DEV = !app.isPackaged;
 const DIST = path.join(__dirname, '..', SHELL.dist);
-const ICON = path.join(__dirname, 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+const ICON = path.join(__dirname, SHELL.iconDir || 'build', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
 const MODES = ['windowed', 'borderless', 'fullscreen'];
 const BASE_W = 1920, BASE_H = 1080, MIN_W = 1024, MIN_H = 600;
 const LOG = !!process.env.ODD_LOG || !!process.env.ELECTRON_ENABLE_LOGGING || !!process.env.ODD_SMOKE;

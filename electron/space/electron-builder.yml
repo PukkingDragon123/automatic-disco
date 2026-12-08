@@ -19,8 +19,8 @@ files:
   - electron/main.cjs
   - electron/preload.cjs
   - electron/space/main.cjs
-  - electron/build/icon.png
-  - electron/build/icon.ico
+  - electron/space/icon.png
+  - electron/space/icon.ico
   - dist-space/**/*
   - "!node_modules/**/*"
 asar: true
@@ -28,12 +28,12 @@ compression: normal
 electronLanguages: [en-US]
 artifactName: ${productName}-${version}-${os}-${arch}.${ext}
 win:
-  icon: electron/build/icon.ico
+  icon: electron/space/icon.ico
   target:
     - target: zip
       arch: [x64]
   signAndEditExecutable: true
 linux:
-  icon: electron/build/icon.png
+  icon: electron/space/icon.png
   target: [dir]
   category: Game
