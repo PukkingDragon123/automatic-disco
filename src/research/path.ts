@@ -159,7 +159,7 @@ export const NODES: PathNode[] = [
   T(7, 'breeding_pen', 'Breeding Pen', 'rooms', ['room:breeding_pen', 'nest'], { pic: 'b:nest', words: 'A nest, a full trough, two beds. They do the rest.' }, 'room_nest', 'sapling', 2),
   // 0:35 CI 1
   T(8, 'constructor', 'Constructor', 'works', ['constructor'], { pic: 'b:constructor', words: 'Plates, rods, screws, wire. A press that never tires.' }, 'b:constructor', 'factory'),
-  T(8, 'brick_kiln', 'Brick + Kiln', 'rooms', ['kiln', 'room:brick', 'item:brick'], { pic: 'b:kiln', words: 'Clay in the kiln. Brick walls keep the cold out.' }, 'b:kiln', 'furnace', 1),
+  T(8, 'brick_kiln', 'Brick + Kiln', 'rooms', ['kiln', 'room:brick', 'item:brick', 'excavator'], { pic: 'b:kiln', words: 'Clay in the kiln. Brick walls keep the cold out.' }, 'b:kiln', 'furnace', 1),
   T(8, 'window', 'Window', 'rooms', ['opening:window'], { pic: 'i:glass', words: 'Light in a room makes a happier beast.' }, 'st_lamp', 'lens', 2),
   // 0:45 CI 2
   T(9, 'foundry', 'Foundry', 'works', ['foundry', 'item:steel_ingot'], { pic: 'b:foundry', words: 'Ore and coal together. Steel, for what has to last.' }, 'b:foundry', 'furnace'),
@@ -252,6 +252,8 @@ export const MENU_ENTRY: Record<string, string> = {
   burner_drill: 'machines', smelter: 'machines',
   // the Water Pump (with the Feed Mixer, 0:55: wet fodder; the Refinery's plastic and reagent) stands with the drills
   pump: 'machines',
+  // the Soil Excavator (with the Kiln, CI 1: Dirt for its concrete, the Foundry's and the Refinery's bill) too
+  excavator: 'machines',
   implant_table: 'lab', sampler: 'lab', sequencer: 'lab', splice_rig: 'lab', research_desk: 'lab',
   campfire_forge: 'benches', field_bench: 'benches',
   room: 'room', door: 'room', window: 'room', 'opening:door': 'room', 'opening:window': 'room',
