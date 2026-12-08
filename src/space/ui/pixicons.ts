@@ -178,6 +178,130 @@ const ART: Record<string, (p: P) => void> = {
     p.poly([[16, 10], [21, 16], [16, 22], [11, 16]], coin);
     p.dot(9, 11, '#fff4c8'); p.dot(10, 10, '#fff4c8');
   },
+
+  // ---- machines (the build menu): the same painter, read as a front three-quarter view
+  electrolyzer: (p) => {
+    const tank = p.mat('#c8ccd2', { bevel: 1.1, tex: 'grain' }), cell = p.mat('#3f86d6', { bevel: 1, tex: 'smooth' }), base = p.mat('#4a5058', { bevel: 0.8 }), fan = p.mat('#2a2e34'), pipe = p.mat('#d8b040', { bevel: 0.7 });
+    p.rect(4, 25, 28, 30, base); p.rrect(6, 9, 16, 26, 3, tank); p.rrect(18, 13, 27, 26, 2, cell);
+    p.ell(11, 15, 3.5, 3.5, fan); p.line(16, 12, 22, 12, 2, pipe); p.line(22, 12, 22, 14, 2, pipe); p.rect(9, 5, 13, 10, pipe);
+    p.dot(11, 13, '#8a9098'); p.dot(9, 15, '#8a9098'); p.dot(13, 16, '#8a9098'); p.dot(11, 17, '#8a9098');
+    p.dot(20, 17, '#a8d4ff'); p.dot(20, 18, '#a8d4ff'); p.dot(24, 21, '#d8f0ff'); p.dot(7, 11, '#ffffff');
+  },
+  ice_melter: (p) => {
+    const box = p.mat('#7a8088', { bevel: 1, tex: 'grain' }), hop = p.mat('#9ad8f4', { bevel: 1, tex: 'crack', lift: 0.05 }), heat = p.mat('#e86a2a', { bevel: 0.6, lift: 0.1 }), tap = p.mat('#2f9ae8', { bevel: 0.8 });
+    p.poly([[5, 6], [27, 6], [23, 14], [9, 14]], hop); p.rrect(7, 13, 25, 29, 2, box); p.rect(9, 18, 23, 21, heat); p.rect(22, 24, 28, 27, tap);
+    for (const [x, y] of [[10, 8], [15, 7], [20, 9], [13, 10]] as const) p.dot(x, y, '#ffffff');
+    p.dot(26, 28, '#a8e0ff'); p.dot(26, 29, '#2f9ae8'); p.dot(11, 19, '#ffd84a'); p.dot(16, 19, '#ffd84a'); p.dot(21, 19, '#ffd84a');
+  },
+  solar: (p) => {
+    const cell = p.mat('#2a4a8a', { bevel: 0.7, tex: 'smooth' }), frame = p.mat('#b8bcc4', { bevel: 0.9 }), mast = p.mat('#5a6068', { bevel: 0.8 });
+    p.rect(14, 18, 18, 30, mast); p.rect(9, 27, 23, 30, mast);
+    p.poly([[3, 6], [29, 3], [29, 19], [3, 21]], frame); p.poly([[5, 7.5], [27.5, 5], [27.5, 17.5], [5, 19.5]], cell);
+    p.fill((x, y) => x > 5 && x < 27.5 && y > 4 && y < 20 && (Math.floor(x) % 6 === 4), frame);
+    p.fill((x, y) => x > 5 && x < 27.5 && Math.abs(y - (13.3 - (x - 5) * 0.11)) < 0.5, frame);
+    p.dot(7, 9, '#a8c8ff'); p.dot(8, 9, '#a8c8ff'); p.dot(13, 8, '#6a9ae8'); p.dot(19, 7, '#6a9ae8');
+  },
+  rtg: (p) => {
+    const core = p.mat('#4a4e56', { bevel: 1.2, tex: 'grain' }), fin = p.mat('#8a9098', { bevel: 0.8 }), band = p.mat('#e8c040', { bevel: 0.7 }), glow = p.mat('#ff7a3a', { lift: 0.2, bevel: 0.4 });
+    for (let i = 0; i < 4; i++) { const x = 6 + i * 6.7; p.rect(x, 7, x + 2.4, 28, fin); }
+    p.rrect(10, 5, 22, 30, 3, core); p.rect(10, 11, 22, 14, band); p.rect(10, 22, 22, 25, band); p.rect(14, 16, 18, 20, glow);
+    p.dot(15, 17, '#ffd8a8'); p.dot(12, 7, '#9aa0a8'); p.dot(12, 12, '#2a2622'); p.dot(14, 12, '#2a2622'); p.dot(16, 12, '#2a2622');
+  },
+  battery: (p) => {
+    const shell = p.mat('#4a5058', { bevel: 1, tex: 'grain' }), cellm = p.mat('#5cc44a', { bevel: 0.6, lift: 0.08 }), term = p.mat('#b8bcc4', { bevel: 0.8 });
+    p.rrect(4, 10, 28, 29, 2, shell);
+    for (let i = 0; i < 3; i++) { const x = 7 + i * 7; p.rect(x, 13, x + 5, 26, cellm); p.rect(x + 1, 7, x + 4, 11, term); }
+    p.fill((x, y) => x > 6 && x < 26 && y > 13 && y < 18, shell);
+    p.dot(8, 20, '#c8ff98'); p.dot(15, 20, '#c8ff98'); p.dot(22, 20, '#c8ff98'); p.dot(5, 11, '#8a9098');
+  },
+  water_tank: (p) => {
+    const tank = p.mat('#2f86c8', { bevel: 1.3, tex: 'smooth' }), hoop = p.mat('#b8bcc4', { bevel: 0.8 }), leg = p.mat('#4a5058'), gauge = p.mat('#e8e4d4', { bevel: 0.5 });
+    p.rect(8, 26, 11, 30, leg); p.rect(21, 26, 24, 30, leg); p.rrect(6, 4, 26, 28, 8, tank);
+    p.rect(6, 9, 26, 11, hoop); p.rect(6, 21, 26, 23, hoop); p.rect(19, 12, 22, 20, gauge); p.rect(20, 15, 21, 20, tank);
+    p.dot(9, 13, '#d8f0ff'); p.dot(9, 14, '#d8f0ff'); p.dot(10, 6, '#a8d4ff'); p.dot(9, 17, '#a8d4ff');
+  },
+  hydroponics: (p) => {
+    const rack = p.mat('#8a9098', { bevel: 0.9, tex: 'grain' }), tray = p.mat('#2a4a3a'), leaf = p.mat('#5cc44a', { bevel: 1.1 }), leaf2 = p.mat('#3e9a3a', { bevel: 1 }), lamp = p.mat('#e8a0ff', { lift: 0.2, bevel: 0.4 });
+    p.rect(3, 5, 29, 7, rack); p.rect(5, 7, 27, 8, lamp); p.rect(3, 5, 5, 30, rack); p.rect(27, 5, 29, 30, rack);
+    for (const y of [17, 28]) {
+      p.rect(5, y - 2, 27, y, tray);
+      for (let x = 7; x < 26; x += 5) { p.ell(x + 1, y - 4.5, 2.6, 2.6, (x / 5) % 2 < 1 ? leaf : leaf2); p.line(x + 1, y - 4, x + 1, y - 1, 1, leaf2); }
+    }
+    p.dot(7, 10, '#c8ff98'); p.dot(17, 10, '#c8ff98'); p.dot(12, 21, '#c8ff98'); p.dot(22, 21, '#c8ff98');
+  },
+  drone_bay: (p) => {
+    const frame = p.mat('#6a7078', { bevel: 1, tex: 'grain' }), pad = p.mat('#3a3e44'), haz = p.mat('#e8c040', { bevel: 0.5 }), arm = p.mat('#b8bcc4', { bevel: 0.8 }), dr = p.mat('#e07a28', { bevel: 1 });
+    p.rect(2, 24, 30, 30, frame); p.fill((x, y) => x >= 2 && x < 30 && y >= 24 && y < 26 && ((Math.floor(x) + 64) % 4) < 2, haz);
+    p.rect(4, 26, 28, 28, pad); p.rect(4, 4, 7, 24, frame); p.line(6, 6, 18, 9, 2, arm); p.line(18, 9, 18, 13, 1.5, arm);
+    p.rrect(11, 14, 25, 22, 3, dr); p.rect(9, 16, 11, 18, arm); p.rect(25, 16, 27, 18, arm);
+    p.dot(14, 17, '#ffd84a'); p.dot(15, 17, '#ffd84a'); p.dot(13, 15, '#ffd8a8');
+  },
+  bunk: (p) => {
+    const frame = p.mat('#6a7078', { bevel: 0.9, tex: 'grain' }), mat = p.mat('#4472ad', { bevel: 1 }), pil = p.mat('#e8e4d4', { bevel: 0.8 }), lock = p.mat('#5a6270', { bevel: 1 });
+    p.rect(2, 4, 4, 30, frame); p.rect(20, 4, 22, 30, frame);
+    p.rect(4, 11, 20, 14, mat); p.rect(4, 24, 20, 27, mat); p.rect(4, 14, 20, 15, frame); p.rect(4, 27, 20, 28, frame);
+    p.rect(5, 9, 10, 12, pil); p.rect(5, 22, 10, 25, pil); p.rrect(23, 6, 30, 30, 1, lock); p.rect(28, 15, 29, 19, frame);
+    p.dot(6, 10, '#ffffff'); p.dot(6, 23, '#ffffff'); p.dot(24, 8, '#8a9098');
+  },
+  mess_table: (p) => {
+    const top = p.mat('#c19e3b', { bevel: 1, tex: 'grain' }), leg = p.mat('#5a6068', { bevel: 0.7 }), tray = p.mat('#b8bcc4', { bevel: 0.8 }), food = p.mat('#5cc44a', { bevel: 1 }), cup = p.mat('#e04a3a', { bevel: 0.9 });
+    p.poly([[3, 15], [29, 15], [26, 21], [6, 21]], top); p.rect(7, 21, 9, 30, leg); p.rect(23, 21, 25, 30, leg); p.rect(4, 24, 9, 26, leg); p.rect(23, 24, 28, 26, leg);
+    p.rrect(8, 10, 18, 15, 1, tray); p.ell(13, 11.5, 3, 2, food); p.rrect(21, 8, 25, 15, 1, cup);
+    p.dot(12, 10, '#c8ff98'); p.dot(22, 9, '#ffb0a0'); p.dot(5, 16, '#fff4c8');
+  },
+  lab_bench: (p) => {
+    const bench = p.mat('#62a88f', { bevel: 1, tex: 'grain' }), top = p.mat('#e8e4d4', { bevel: 0.7 }), glass = p.mat('#9ad8f4', { bevel: 1, lift: 0.08 }), liq = p.mat('#c060e0', { bevel: 0.8, lift: 0.1 }), scope = p.mat('#4a5058', { bevel: 1 });
+    p.rect(3, 17, 29, 19, top); p.rect(4, 19, 28, 30, bench); p.rect(15, 21, 17, 30, top);
+    p.poly([[7, 5], [10, 5], [10, 9], [13, 16], [4, 16], [7, 9]], glass); p.poly([[5.5, 12], [11.5, 12], [13, 16], [4, 16]], liq);
+    p.rect(20, 14, 26, 17, scope); p.line(22, 14, 24, 6, 2.5, scope); p.rect(19, 4, 23, 7, scope);
+    p.dot(6, 13, '#f0c0ff'); p.dot(8, 7, '#ffffff'); p.dot(6, 22, '#a8e8d0'); p.dot(19, 22, '#a8e8d0');
+  },
+  med_bed: (p) => {
+    const frame = p.mat('#b8bcc4', { bevel: 0.9 }), sheet = p.mat('#e8e4d4', { bevel: 1 }), red = p.mat('#e04a3a', { bevel: 0.6 }), mon = p.mat('#3a3e44', { bevel: 0.8 }), scr = p.mat('#5cc44a', { lift: 0.15, bevel: 0.3 });
+    p.rect(3, 18, 29, 22, frame); p.rect(5, 22, 7, 30, frame); p.rect(25, 22, 27, 30, frame); p.rect(3, 14, 25, 18, sheet); p.rect(3, 12, 9, 15, sheet);
+    p.rect(14, 15, 20, 17, red); p.rect(16, 13, 18, 19, red); p.rect(27, 6, 29, 18, frame); p.rrect(21, 2, 31, 10, 1, mon); p.rect(22, 3, 30, 8, scr);
+    p.dot(23, 5, '#1a3a1a'); p.dot(24, 4, '#1a3a1a'); p.dot(25, 6, '#1a3a1a'); p.dot(26, 5, '#1a3a1a'); p.dot(4, 13, '#ffffff');
+  },
+  storage_rack: (p) => {
+    const rack = p.mat('#6a7078', { bevel: 0.9, tex: 'grain' }), crate = p.mat('#c19e3b', { bevel: 1, tex: 'grain' }), ice = p.mat('#9ad8f4', { bevel: 1, lift: 0.05 }), ore = p.mat('#8a5c48', { bevel: 1, tex: 'speck' });
+    p.rect(3, 2, 5, 30, rack); p.rect(27, 2, 29, 30, rack); p.rect(3, 12, 29, 14, rack); p.rect(3, 23, 29, 25, rack); p.rect(3, 28, 29, 30, rack);
+    p.rect(6, 5, 14, 12, crate); p.ell(20, 9, 5, 3.5, ore); p.rect(7, 16, 13, 23, ice); p.rect(15, 17, 26, 23, crate);
+    p.dot(9, 8, '#2a2622'); p.dot(10, 8, '#2a2622'); p.dot(9, 18, '#ffffff'); p.dot(18, 8, '#f0c088');
+  },
+  fabricator: (p) => {
+    const body = p.mat('#5a6270', { bevel: 1, tex: 'grain' }), win = p.mat('#2a3a4a'), head = p.mat('#e07a28', { bevel: 0.9 }), part = p.mat('#9aa2ac', { bevel: 1 }), lamp = p.mat('#ffd84a', { lift: 0.2, bevel: 0.3 });
+    p.rrect(3, 4, 29, 30, 2, body); p.rect(6, 9, 26, 24, win); p.rect(6, 10, 26, 11, part);
+    p.rect(14, 11, 19, 15, head); p.line(16.5, 15, 16.5, 18, 1, head); p.rect(11, 20, 22, 24, part); p.rect(22, 5, 26, 7, lamp);
+    p.dot(15, 12, '#ffd8a8'); p.dot(16, 19, '#ffd84a'); p.dot(12, 21, '#f0f4f8'); p.dot(5, 6, '#8a9098');
+  },
+  door: (p) => {
+    const frame = p.mat('#5a6068', { bevel: 1, tex: 'grain' }), leaf = p.mat('#9aa2ac', { bevel: 0.9, tex: 'grain' }), haz = p.mat('#e8c040', { bevel: 0.5 }), lamp = p.mat('#5cc44a', { lift: 0.2, bevel: 0.3 });
+    p.rect(4, 2, 28, 30, frame); p.rect(7, 6, 16, 30, leaf); p.rect(16, 6, 25, 30, leaf);
+    p.fill((x, y) => x >= 7 && x < 25 && y >= 22 && y < 26 && ((Math.floor(x) + Math.floor(y) + 64) % 4) < 2, haz);
+    p.rect(14, 3, 18, 5, lamp); p.line(16, 6, 16, 30, 1, frame);
+    p.dot(13, 14, '#2a2e34'); p.dot(19, 14, '#2a2e34'); p.dot(8, 7, '#e0e4e8');
+  },
+  // ---- drones and the lander pod
+  drone_miner: (p) => {
+    const body = p.mat('#e07a28', { bevel: 1.1, tex: 'grain' }), drill = p.mat('#b8bcc4', { bevel: 1, tex: 'grain' }), track = p.mat('#2a2e34'), eye = p.mat('#7ae8ff', { lift: 0.2, bevel: 0.3 });
+    p.rrect(4, 22, 22, 29, 3, track); p.rrect(5, 11, 21, 23, 2, body); p.rect(8, 14, 13, 17, eye);
+    p.poly([[21, 14], [30, 17.5], [21, 21]], drill); p.line(22, 15, 24, 20, 1, track); p.line(25, 16, 27, 19, 1, track);
+    for (const x of [7, 12, 17]) p.ell(x + 0.5, 25.5, 1.6, 1.6, drill);
+    p.dot(9, 15, '#e8fbff'); p.dot(7, 12, '#ffd8a8');
+  },
+  drone_hauler: (p) => {
+    const body = p.mat('#3f86d6', { bevel: 1.1, tex: 'grain' }), bed = p.mat('#6a7078', { bevel: 0.9, tex: 'grain' }), track = p.mat('#2a2e34'), load = p.mat('#8a5c48', { bevel: 1, tex: 'speck' }), eye = p.mat('#ffd84a', { lift: 0.2, bevel: 0.3 });
+    p.rrect(3, 22, 29, 29, 3, track); p.rrect(20, 12, 28, 23, 2, body); p.rect(22, 14, 26, 17, eye);
+    p.poly([[3, 14], [20, 14], [20, 22], [5, 22]], bed); p.ell(11, 14, 7, 4, load);
+    for (const x of [7, 13, 19, 25]) p.ell(x + 0.5, 25.5, 1.6, 1.6, bed);
+    p.dot(9, 12, '#f0c088'); p.dot(23, 15, '#fff4c8');
+  },
+  pod: (p) => {
+    const hull = p.mat('#d8d8d0', { bevel: 1.2, tex: 'grain' }), band = p.mat('#e04a3a', { bevel: 0.7 }), win = p.mat('#2a4a8a', { bevel: 0.8, lift: 0.05 }), leg = p.mat('#5a6068', { bevel: 0.8 });
+    p.line(9, 22, 4, 30, 2, leg); p.line(23, 22, 28, 30, 2, leg); p.poly([[16, 2], [26, 14], [25, 25], [7, 25], [6, 14]], hull);
+    p.rect(6, 17, 26, 20, band); p.ell(16, 11, 3.5, 3.5, win);
+    p.dot(15, 10, '#a8c8ff'); p.dot(10, 8, '#ffffff'); p.dot(14, 29, '#ff9a3a'); p.dot(18, 29, '#ff9a3a');
+  },
 };
 export const PIX_NAMES = Object.keys(ART);
 const cache = new Map<string, HTMLCanvasElement>();
@@ -187,5 +311,16 @@ export function pixIcon(name: string): HTMLCanvasElement | null {
   const f = ART[name]; if (!f) return null;
   const p = new P(PIX_NAMES.indexOf(name) + 1); f(p);
   const cv = p.paint(); cache.set(name, cv);
+  return cv;
+}
+/** a sprite as a flat dark silhouette (a locked machine: its shape known, the thing not yet built), its ink kept */
+export function pixSilhouette(name: string): HTMLCanvasElement | null {
+  const k = '#sil:' + name, hit = cache.get(k); if (hit) return hit;
+  const src = pixIcon(name); if (!src) return null;
+  const cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const g = cv.getContext('2d')!; g.drawImage(src, 0, 0);
+  const img = g.getImageData(0, 0, N, N), d = img.data;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3]) { const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11, dark = l < 40; d[i] = dark ? 6 : 34 + (l > 150 ? 10 : 0); d[i + 1] = dark ? 5 : 38 + (l > 150 ? 10 : 0); d[i + 2] = dark ? 8 : 44 + (l > 150 ? 10 : 0); }
+  g.putImageData(img, 0, 0); cache.set(k, cv);
   return cv;
 }

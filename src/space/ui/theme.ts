@@ -6,7 +6,7 @@
 // few pixel glyphs drawn in code (trend arrows, pips).
 import * as THREE from 'three';
 import { cloneGlb, preloadGlb, glbReady } from '../../models/glb';
-import { pixIcon } from './pixicons';
+import { pixIcon, pixSilhouette } from './pixicons';
 import { snapshot, toon, fitRoot } from '../../ui/kit/model3d';
 import { installKitStyle } from '../../ui/kit/style';
 import type { ResK } from '../data/res';
@@ -36,7 +36,10 @@ export function glbIcon(name: string, w = 24, h = 24, o: { yaw?: number; pitch?:
 export const RES_MODEL: Record<ResK, string> = { o2: 'space/item_o2', water: 'space/item_water', power: 'space/item_power', food: 'space/item_food', ore: 'space/pile_ore', ice: 'space/pile_ice', carbon: 'space/pile_carbon' };
 /** a resource's 32 x 32 pixel sprite (src/space/ui/pixicons.ts; V9 4.1: drawn, not rendered); `_s` is the old studio size */
 export function resIcon(k: ResK, _s = 32) { return pixIcon(k); }
-export function buildIcon(id: BuildId, s = 30, silhouette = false) { return glbIcon(BUILD[id].model, s, s, { yaw: 0.7, pitch: 0.55, zoom: 1.05, silhouette }); }
+/** a machine's 32 x 32 pixel sprite (pixicons.ts; V9 4.1: drawn, not rendered), a dark silhouette while locked; `_s` is the old studio size */
+export function buildIcon(id: BuildId, _s = 30, silhouette = false) { return silhouette ? pixSilhouette(id) : pixIcon(id); }
+/** a drone's or the pod's 32 x 32 pixel sprite by its model name ('space/drone_miner' -> drone_miner) */
+export function modelIcon(model: string) { return pixIcon(model.replace(/^space\//, '')); }
 export function preloadIcons() { return preloadGlb([...Object.values(RES_MODEL), ...Object.values(BUILD).map((d) => d.model), 'space/drone_miner', 'space/drone_hauler', 'space/pod']); }
 /** show a canvas at k x its art size, crisp */
 export function px(cv: HTMLCanvasElement | null, k = 2, cls = ''): HTMLCanvasElement {

@@ -25,7 +25,7 @@ import { DAY, type Base, type Building, type Crew } from '../rock/sim';
 import { taskLabel } from '../rock/agents';
 import { TILE } from '../rock/grid';
 import type { BaseView, Overlay } from '../rock/view';
-import { installMeridianCSS, resIcon, buildIcon, glbIcon, px, trendArrow, ledBar, pips } from './theme';
+import { installMeridianCSS, resIcon, buildIcon, modelIcon, px, trendArrow, ledBar, pips } from './theme';
 import { hooks } from '../hooks';
 
 export type Tool = { k: 'select' } | { k: 'dig' } | { k: 'cancel' } | { k: 'build'; id: BuildId; rot: number } | { k: 'room'; type: RoomType };
@@ -206,7 +206,7 @@ export class Hud {
         el('span', 'mr-st', this.goalU, 'UNLOCKS');
         for (const u of g.unlock) {
           if (u.startsWith('room:')) { const r = ROOMS[u.slice(5) as RoomType]; const s = el('span', 'mr-chip', this.goalU); const i = el('i', '', s); i.style.background = r.tint; i.style.color = r.tint; el('span', 'k7-t16', s, r.name); }
-          else if (u.startsWith('drone:')) { const d = DRONES[u.slice(6) as DroneKind]; const ic = glbIcon(d.model, 40, 40); if (ic) { const c = px(ic, 1); this.goalU.append(c); bindTip(c, () => ({ title: d.name, desc: d.desc })); } }
+          else if (u.startsWith('drone:')) { const d = DRONES[u.slice(6) as DroneKind]; const ic = modelIcon(d.model); if (ic) { const c = px(ic, 1); this.goalU.append(c); bindTip(c, () => ({ title: d.name, desc: d.desc })); } }
           else { const ic = buildIcon(u as BuildId, 40); if (ic) { const c = px(ic, 1); this.goalU.append(c); bindTip(c, () => ({ title: BUILD[u as BuildId].name, desc: BUILD[u as BuildId].desc })); } }
         }
       }
@@ -383,7 +383,7 @@ export class Hud {
   private infoBuilding(q: Building) {
     const b = this.host.base, d = q.def === 'pod' ? null : BUILD[q.def];
     const p = this.infoPanel(d ? d.name : 'LANDER');
-    const ic = glbIcon(d ? d.model : 'space/pod', 64, 64); if (ic) { const c = px(ic, 1, 'pic'); p.body.append(c); }
+    const ic = modelIcon(d ? d.model : 'space/pod'); if (ic) { const c = px(ic, 2, 'pic'); p.body.append(c); }
     const st = p.status('', 'info');
     p.text(d ? d.desc : 'The lander: rations, the O2 bottle (its regulator bleeds air into the cave when it thins), a small cell (0.6 kW) and storage. The crew sleep on its floor until there are bunks.', { dim: true });
     const rows = el('div', 'rows', p.body);
@@ -406,7 +406,7 @@ export class Hud {
       parts = el('div', 'parts', p.body);
       for (const kind of ['miner', 'hauler'] as DroneKind[]) {
         const dd = DRONES[kind], cost = b.droneCost(kind);
-        const k = pkey(`BUILD ${dd.tag}`, () => { const r = b.orderDrone(q.id, kind); if (r) { uiSfx('error', 0.5); this.host.hint = r; } else uiSfx('confirm', 0.6); }, { h: 30, lamp: 'green', sound: 'click', icon: (() => { const i = glbIcon(dd.model, 22, 22); return i ? px(i, 1) : undefined; })() });
+        const k = pkey(`BUILD ${dd.tag}`, () => { const r = b.orderDrone(q.id, kind); if (r) { uiSfx('error', 0.5); this.host.hint = r; } else uiSfx('confirm', 0.6); }, { h: 36, lamp: 'green', sound: 'click', icon: (() => { const i = modelIcon(dd.model); return i ? px(i, 1) : undefined; })() });
         keys.prepend(k);
         bindTip(k, () => ({ title: dd.name, desc: dd.desc, rows: [...dd.parts.map((pp) => [PARTS[pp].name, `${PARTS[pp].print}s`] as [string, string]), ['COST', Object.entries(cost).map(([m, v]) => `${v} ${m.toUpperCase()}`).join(' ')], ['ASSEMBLY', `${dd.assemble}s crew work`]], status: b.unlocked.has('drone:' + kind) ? (b.canAfford(cost) ? ['READY', 'ok'] : ['NOT ENOUGH MATERIAL', 'warn']) : ['LOCKED', 'warn'] }));
       }
@@ -462,7 +462,7 @@ export class Hud {
     const b = this.host.base, dr = b.drones.find((q) => q.id === id); if (!dr) return;
     const dd = DRONES[dr.kind];
     const p = this.infoPanel(`${dd.name} ${dd.tag}`, ['teal']);
-    const ic = glbIcon(dd.model, 64, 64); if (ic) p.body.append(px(ic, 1, 'pic'));
+    const ic = modelIcon(dd.model); if (ic) p.body.append(px(ic, 2, 'pic'));
     const st = p.status('', 'info'); p.text(dd.desc, { dim: true });
     const bat = p.kv('BATTERY', '');
     this.infoUpd = () => { const q = b.drones.find((x) => x.id === id); if (!q) return; st.set(q.task ? q.task.k.toUpperCase() + (q.carry ? ` (${q.carry.n} ${q.carry.mat.toUpperCase()})` : '') : 'PARKED', q.battery < 0.2 ? 'warn' : 'ok'); bat.set(Math.round(q.battery * 100), { unit: '%', bar: q.battery, color: q.battery < 0.2 ? '#ff8a70' : undefined }); };
