@@ -685,6 +685,19 @@ export class FloraTex {
         if (!crown && ring < 19.4 && Math.abs(fp - Math.round(fp)) < 0.04) i--;
         P.set(x, y, i);
       }
+      // the cap's skin: radial fibrils from the crown to the rim a step down, and flecks (lit ones on the sun side,
+      // dark ones in the shade), so a big cap reads as a drawn surface rather than a smooth shaded dome
+      for (let f = 0; f < 26; f++) {
+        const a = (f / 26) * Math.PI * 2 + r.range(-0.08, 0.08), r0 = 10 * k + r.range(0, 3) * k, r1 = 18.6 * k - r.range(0, 4) * k;
+        for (let t = r0; t < r1; t += 0.8) { const x = Math.floor(c + off + Math.cos(a) * t), y = Math.floor(c + Math.sin(a) * t), v = P.get(x, y); if (v > 2) P.set(x, y, v - 1); }
+      }
+      for (let f = 0; f < 22; f++) {
+        const x = Math.floor(r.range(S * 0.14, S * 0.86)), y = Math.floor(r.range(S * 0.14, S * 0.86)), v = P.get(x, y);
+        if (v < 2) continue;
+        const lit = x + y < S;
+        P.set(x, y, lit ? Math.min(n, v + 1) : Math.max(1, v - 2));
+        if (r.chance(0.4)) P.set(x + 1, y, lit ? Math.min(n, v + 1) : Math.max(1, v - 1));
+      }
       for (let s = 0; s < spots; s++) {
         const x = Math.floor(r.range(S * 0.2, S * 0.76)), y = Math.floor(r.range(S * 0.2, S * 0.76));
         P.set(x, y, 2, 1); P.set(x + 1, y, 3, 1); P.set(x, y + 1, 1, 1); if (r.chance(0.5)) P.set(x + 1, y + 1, 2, 1);

@@ -260,7 +260,7 @@ export interface MushOpts { ramp: number[]; gill: number[]; stem: number[]; spot
 /** a mushroom: (optionally) a stem swelling at the foot, a ragged volva, a skirt-like ring; a cap with a thick rim
  *  curling under, raised warts, the gill chamber's roof and radial gill fins beneath. A button is a closed egg. */
 export function mushroom(g: Geo, tex: FloraTex, base: V3, c: V3, r: number, hr: number, o: MushOpts, rr: Rand, lod: number, drawStem = true) {
-  const seg = lod > 1 ? 6 : lod ? 8 : r > 0.06 ? 14 : 10, stemR = Math.max(0.005, r * (o.button ? 0.42 : 0.2)), ao = o.ao ?? 1, kind0 = g.kind, spk = tex.speckle();
+  const seg = lod > 1 ? 6 : lod ? 7 : r > 0.06 ? 11 : 8, stemR = Math.max(0.005, r * (o.button ? 0.42 : 0.2)), ao = o.ao ?? 1, kind0 = g.kind, spk = tex.speckle();
   g.pivot = [0, 0, 0]; g.phase = rr.next();
   if (drawStem) {
     g.kind = KIND.STEM; g.col = linHex(o.stem[4] ?? o.stem[3], SLOT_GAIN[BARK.FIBRE] * ao);
