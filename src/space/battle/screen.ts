@@ -75,7 +75,7 @@ export class BattleScreen implements Screen {
     this.view = new BattleView(this.b, o.where, spec.seed);
     this.cam = new RtsCam(engine.w / engine.h);
     this.cam.minDist = 70; this.cam.maxDist = 560;
-    this.cam.bounds = { x0: -ARENA.w, z0: -ARENA.h, x1: ARENA.w, z1: ARENA.h };
+    this.cam.bounds = { x0: -ARENA.w - 200, z0: -ARENA.h - 160, x1: ARENA.w + 200, z1: ARENA.h + 160 };
     this.cam.dist = this.cam.distGoal = 330; this.cam.yaw = this.cam.yawGoal = 0;
     this.cam.cam.far = 5000; this.cam.cam.updateProjectionMatrix();
     this.cam.lookAt(-30, 0, true);
@@ -266,11 +266,14 @@ export class BattleScreen implements Screen {
   /** swing the camera over every ship still in the fight (Z, and once a QA fast-forward ends): fits them, through the
    *  real perspective, into the open middle of the screen between the side panels */
   frameAll(snap = false) {
-    const live = this.b.ships.filter((q) => q.alive && !q.escaped); if (!live.length) return;
-    const C = this.cam, cam = C.cam.clone(), v = new THREE.Vector3();
+    let live = this.b.ships.filter((q) => q.alive && !q.escaped); if (!live.length) return;
+    const C = this.cam, cam = C.cam.clone(), v = new THREE.Vector3(), dMax = Math.min(C.maxDist, 470);
     // the open window in NDC: right of FLEET, left of CONTACTS, under ENGAGEMENT, over ORDERS
     const W = { x0: -0.5, x1: 0.52, y0: -0.62, y1: 0.42 }, cx = (W.x0 + W.x1) / 2, cy = (W.y0 + W.y1) / 2;
-    let tx = live.reduce((a, q) => a + q.x, 0) / live.length, tz = live.reduce((a, q) => a + q.z, 0) / live.length, d = C.dist;
+    let tx = 0, tz = 0, d = C.dist, fit = 1;
+    // too spread to fit close enough to read? drop the straggler farthest from the rest and frame the main knot
+    for (;;) {
+    tx = live.reduce((a, q) => a + q.x, 0) / live.length; tz = live.reduce((a, q) => a + q.z, 0) / live.length; d = C.dist;
     for (let it = 0; it < 24; it++) {
       const p = C.pitch(d);
       cam.position.set(tx + Math.sin(C.yaw) * Math.cos(p) * d, Math.sin(p) * d, tz + Math.cos(C.yaw) * Math.cos(p) * d);
@@ -278,11 +281,14 @@ export class BattleScreen implements Screen {
       let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
       for (const q of live) { v.set(q.x, 0, q.z).project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
       // zoom so the spread (plus a ship's margin) fills ~80% of the window, then slide the middle of it to the window's middle
-      const fit = Math.max((x1 - x0 + 0.12) / ((W.x1 - W.x0) * 0.8), (y1 - y0 + 0.16) / ((W.y1 - W.y0) * 0.8));
-      d = THREE.MathUtils.clamp(d * Math.pow(fit, 0.7), 200, C.maxDist);
+      fit = Math.max((x1 - x0 + 0.12) / ((W.x1 - W.x0) * 0.8), (y1 - y0 + 0.16) / ((W.y1 - W.y0) * 0.8));
+      d = THREE.MathUtils.clamp(d * Math.pow(fit, 0.7), 200, dMax);
       const ox = (x0 + x1) / 2 - cx, oy = (y0 + y1) / 2 - cy, hw = d * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
       const a = ox * hw * cam.aspect * 0.8, b = oy * hw * 0.9, sy = Math.sin(C.yaw), cy2 = Math.cos(C.yaw);
       tx += cy2 * a - sy * b; tz += -sy * a - cy2 * b;
+    }
+    if (fit < 1.08 || live.length <= 2) break;
+    const mx = tx, mz = tz; live = [...live].sort((p, q) => Math.hypot(p.x - mx, p.z - mz) - Math.hypot(q.x - mx, q.z - mz)).slice(0, -1);
     }
     C.distGoal = d; C.lookAt(tx, tz, snap);
     if (snap) C.dist = d;
@@ -367,7 +373,7 @@ export class BattleScreen implements Screen {
 
   // ---------------------------------------------------------------- the end
   private showEnd() {
-    const b = this.b, r = b.over!; hideTip();
+    const b = this.b, r = b.over!; hideTip(); this.frameAll();
     const won = r.winner === 0;
     // what CLAIM would bring in: hauled plus everything still drifting
     const goods: Partial<Record<GoodId, number>> = { ...b.taken };
