@@ -288,6 +288,11 @@ export class Abilities {
           this.regrow.push({ c, bone: bi, at: this.now + 90 });
         }
         const back = new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw));
+        // the tail comes off at the rump: a socket or bone that resolves off the body (a model still loading, a rig
+        // whose bones are not yet posed) would drop it in mid-air, even against the camera, so it falls back there
+        const rumpY = c.y + c.air + Math.max(0.12, c.sp.pheno.height * c.growth * 0.45);
+        if (!Number.isFinite(at.x + at.y + at.z) || Math.hypot(at.x - c.x, at.z - c.z) > c.radius + c.size * 0.9 + 0.5 || Math.abs(at.y - rumpY) > c.size + 0.6)
+          at.set(c.x - back.x * (c.radius + 0.05), rumpY, c.z - back.z * (c.radius + 0.05));
         const d = makeTail(H, c, at, back);
         this.decoys.push(d);
         fx.spray(at.x, at.y, at.z, -back.x, 0.6, -back.z, 18, col, { speed: 2, cone: 0.5, size: 2, life: 0.6, grav: 9 });
