@@ -73,13 +73,21 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
   F.near(ax + 12, az + 8, 20, (i) => { if (F.x[i] >= ax - 3 && F.x[i] <= ax + 28 && F.z[i] >= az - 3 && F.z[i] <= az + 19) cut.push(i); });
   for (const i of cut) F.remove(i);
   const rows: { a: Archetype; rt: Rt }[] = [];
-  ARCHETYPES.forEach((a, i) => {
-    const x = ax + 3 + (i % 5) * 5, z = az + 4 + Math.floor(i / 5) * 7;
-    const rt = R.addBeast(archetypeGenome(a, 3 + i), x, z, { implants: a.implants });
-    if (!rt?.c) return;
-    // stood for the camera: the ranch leaves a 'led' beast alone (no wander, no work)
-    R.setAct(rt, 'led'); rt.c.yaw = -0.9; rt.c.mind = 'idle'; rt.c.order = { kind: 'hold', x, z };
-    rows.push({ a, rt });
+  // two rows by body size (the five big ones behind, the five small in front), each spaced by its neighbours' sizes
+  // so no body overlaps the next and every label has its own room; all ten turned three-quarters to the camera
+  const made = ARCHETYPES.map((a, i) => ({ a, rt: R.addBeast(archetypeGenome(a, 3 + i), ax + 3, az + 4, { implants: a.implants }) }))
+    .filter((q): q is { a: Archetype; rt: Rt } => !!q.rt?.c).sort((p, q) => q.rt.c!.size - p.rt.c!.size);
+  [made.slice(0, 5), made.slice(5)].forEach((row, ri) => {
+    const xs: number[] = [0];
+    for (let i = 1; i < row.length; i++) xs.push(xs[i - 1] + Math.max(4.6, 0.6 * (row[i - 1].rt.c!.size + row[i].rt.c!.size) + 2));
+    const w = xs[xs.length - 1];
+    row.forEach(({ a, rt }, i) => {
+      const c = rt.c!, x = ax + 13 - w / 2 + xs[i], z = az + (ri ? 12 : 4);
+      c.x = x; c.z = z; c.y = g.world.surfaceY(x, z); c.mesh.position.set(c.x, c.y, c.z);
+      // stood for the camera: the ranch leaves a 'led' beast alone (no wander, no work)
+      R.setAct(rt, 'led'); c.yaw = -2.0; c.mind = 'idle'; c.order = { kind: 'hold', x, z };
+      rows.push({ a, rt });
+    });
   });
   cardCSS();
   // the gallery is a line-up: the corner gauges and the minimap step aside so every label reads (the bar stays)
@@ -114,12 +122,37 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
     }
     return true;
   });
-  look(ax + 13, az + 7.5, Number(new URLSearchParams(location.search).get('dist') ?? 22), Number(new URLSearchParams(location.search).get('yaw') ?? 200));
+  const QP = new URLSearchParams(location.search), yaw = Number(QP.get('yaw') ?? 188);
+  look(ax + 13, az + 8, Number(QP.get('dist') ?? 26), yaw);
+  /** every body's full model has landed (the real models build after load; until then a 3-vertex stand-in) */
+  const ready = () => rows.every(({ rt }) => (rt.c!.mesh.geometry.index?.count ?? 0) > 3);
+  /** pull the camera back until every body and label sits inside the frame, clear of the bar (frames between steps) */
+  const fit = () => new Promise<number>((res) => {
+    let d = 18, wait = 0;
+    const bar = (document.querySelector('.b8') as HTMLElement | null)?.getBoundingClientRect().top ?? innerHeight - 130;
+    look(ax + 13, az + 8, d, yaw);
+    onFrame(() => {
+      if (++wait < 3) return true;
+      wait = 0;
+      const out = rows.some(({ rt }) => {
+        const c = rt.c!, r = c.size * 0.9 + 0.4;
+        for (const [px, py, pz] of [[c.x - r, c.y, c.z], [c.x + r, c.y, c.z], [c.x, c.y + c.size * 1.05 + 0.5, c.z], [c.x, c.y, c.z - r]]) {
+          v.set(px, py, pz).project(g.cam.cam);
+          const sx = (v.x + 1) / 2 * innerWidth, sy = (1 - v.y) / 2 * innerHeight;
+          if (sx < 90 || sx > innerWidth - 90 || sy < 70 || sy > bar - 8) return true;
+        }
+        return false;
+      });
+      if (!out || d >= 44) { res(d); return false; }
+      d += 1.5; look(ax + 13, az + 8, d, yaw);
+      return true;
+    });
+  });
   const jobs = rows.map(({ a, rt }) => `${a.id}:${rt.b.jobs[0] ?? 'none'}${rt.b.jobs[0] === a.job ? '' : ` (table ${a.job})`}`);
   console.log(`AQ gallery ${rows.length}/10 ${jobs.join(' ')}`);
   /** what each body draws now: its near model or the far level of detail (index counts), and if it is on screen */
   const lod = () => rows.map(({ a, rt }) => { const c = rt.c!, m = (c.sp as unknown as { model?: { geo: THREE.BufferGeometry; far?: { geo: THREE.BufferGeometry } } }).model; const gi = c.mesh.geometry.index?.count ?? 0; return `${a.id}:${c.mesh.visible ? 'vis' : 'hid'} ${m?.far && c.mesh.geometry === m.far.geo ? 'FAR' : 'near'} ${gi}/${m?.geo.index?.count ?? 0}`; }).join(' ');
-  return { jobs: () => jobs, all: rows.length, ok: rows.every(({ a, rt }) => rt.b.jobs[0] === a.job), lod };
+  return { jobs: () => jobs, all: rows.length, ok: rows.every(({ a, rt }) => rt.b.jobs[0] === a.job), lod, ready, fit };
 }
 
 // ------------------------------------------------------------------------------------------------ the splice paths
