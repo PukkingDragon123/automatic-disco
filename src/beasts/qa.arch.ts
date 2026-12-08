@@ -79,7 +79,7 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
     .filter((q): q is { a: Archetype; rt: Rt } => !!q.rt?.c).sort((p, q) => q.rt.c!.size - p.rt.c!.size);
   [made.slice(0, 5), made.slice(5)].forEach((row, ri) => {
     const xs: number[] = [0];
-    for (let i = 1; i < row.length; i++) xs.push(xs[i - 1] + Math.max(4.6, 0.6 * (row[i - 1].rt.c!.size + row[i].rt.c!.size) + 2));
+    for (let i = 1; i < row.length; i++) xs.push(xs[i - 1] + Math.max(4, 0.6 * (row[i - 1].rt.c!.size + row[i].rt.c!.size) + 2));
     const w = xs[xs.length - 1];
     row.forEach(({ a, rt }, i) => {
       const c = rt.c!, x = ax + 13 - w / 2 + xs[i], z = az + (ri ? 4 : 12);
@@ -110,18 +110,20 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
     const rg = document.createElement('span'); rg.className = 'rg'; rg.textContent = `ROGUE: ${rogueLabel(JOB[a.job].rogue.kind)}`;
     el.append(t16(a.name.toUpperCase(), 'nm'), jb, rg);
     document.body.append(el);
-    return { el, rt, front: rows.find((q) => q.rt === rt)!.front };
+    const front = rows.find((q) => q.rt === rt)!.front, k = rows.filter((q) => q.front === front).findIndex((q) => q.rt === rt);
+    // neighbours' labels staggered (every other one a line further out) so a tight row never overlaps them
+    return { el, rt, front, alt: k % 2 === 1 };
   });
   const v = new THREE.Vector3();
   // the back row's labels over their heads, the front row's under their feet (between the rows and the camera)
   const cs = Math.cos((Number(new URLSearchParams(location.search).get('yaw') ?? 188) * Math.PI) / 180), sn = Math.sin((Number(new URLSearchParams(location.search).get('yaw') ?? 188) * Math.PI) / 180);
   onFrame(() => {
-    for (const { el, rt, front } of labs) {
+    for (const { el, rt, front, alt } of labs) {
       const c = rt.c; if (!c) continue;
       if (front) v.set(c.x + sn * c.size * 0.7, c.y, c.z + cs * c.size * 0.7); else v.set(c.x, c.y + c.size * 1.05 + 0.5, c.z);
       v.project(g.cam.cam);
       el.style.display = v.z < 1 ? '' : 'none';
-      el.style.transform = front ? 'translate(-50%, 8px)' : '';
+      el.style.transform = front ? `translate(-50%, ${alt ? 66 : 8}px)` : `translate(-50%, calc(-100% - ${alt ? 58 : 0}px))`;
       el.style.left = `${Math.round((v.x + 1) / 2 * innerWidth)}px`; el.style.top = `${Math.round((1 - v.y) / 2 * innerHeight)}px`;
     }
     return true;
