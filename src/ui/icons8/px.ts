@@ -24,7 +24,8 @@ function decode(key: string): ImageData | null {
 /** the sprite key an icon name draws with (null: no sprite, use the studio) */
 export function pxKey(name: string): string | null {
   if (PX[name]) return name;
-  for (const f of ['hud:', 'item:', 'tool:', 'machine:']) if (PX[f + name]) return f + name;
+  // machines are asked for by their full key ('machine:smelter'): bare names like 'lift' or 'pump' mean other things
+  for (const f of ['hud:', 'item:', 'tool:']) if (PX[f + name]) return f + name;
   return null;
 }
 export const hasPx = (name: string) => pxKey(name) !== null;
