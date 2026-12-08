@@ -254,5 +254,18 @@ function rogueEval(g: Game, R: Ranch, look: (x: number, z: number, d?: number, y
   };
   const rogueAll = async () => { for (const id of ORDER) await rogue(id); return table(); };
   look(S.mid[0], S.mid[1], 26);
-  return { S, by, crates, episode, finish, rogue, rogueAll, alert, table, results, calm, order: ORDER };
+  /** a low camera (the pitch eased down) on a point: a beast on its lead, the cage's door, the shearing */
+  const cam = g.cam as unknown as { pitch: (d?: number) => number };
+  const low = (on = true, p = 0.5) => { if (on) cam.pitch = () => p; else delete (cam as { pitch?: unknown }).pitch; return on; };
+  /** the caught beast on the carrier's lead: the camera low on the beast and the drone above it (phase, beast, drone) */
+  const leadCam = (d = 7) => {
+    const L = (g as unknown as { lead?: { tasks: { k: string; id: number; phase: string; drone: { x: number; z: number; name: string } | null }[] } }).lead;
+    const t = L?.tasks.find((q) => q.k === 'lead'); if (!t) return 'no lead';
+    const c = R.rtOf(t.id)?.c; if (!c) return 'no beast';
+    low(true, 0.42);
+    const mx = t.drone ? (c.x * 2 + t.drone.x) / 3 : c.x, mz = t.drone ? (c.z * 2 + t.drone.z) / 3 : c.z;
+    look(mx, mz, d, 200);
+    return `${t.phase} ${R.rtOf(t.id)?.b.name} size ${c.size.toFixed(2)} drone ${t.drone ? Math.hypot(t.drone.x - c.x, t.drone.z - c.z).toFixed(1) + ' m' : 'none'}`;
+  };
+  return { S, by, crates, episode, finish, rogue, rogueAll, alert, table, results, calm, order: ORDER, low, leadCam };
 }
