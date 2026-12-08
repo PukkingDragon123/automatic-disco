@@ -211,21 +211,77 @@ export class EcoView {
   }
 
   // ---------------------------------------------------------------- bubbles
+  // V9 "not overwhelming": a calm view. A beast under the pointer or selected shows its state (asleep, drinking, on
+  // watch, a passing mood); otherwise only a passing event near the view's centre shows (an alarm, a courtship: one
+  // bubble a herd, at most MAX_EVENTS), fading out with distance, and the one actionable mark: a "?" over the nearest
+  // beast of each species not sampled yet (at most MAX_NEW). Everything else stays quiet.
+  private sampled = new Set<string>();
+  private sampledOn = false;
+  private noteSamples() {
+    if (this.sampledOn) return; this.sampledOn = true;
+    const add = (sp?: unknown) => { if (typeof sp === 'string' && sp) this.sampled.add(sp.toLowerCase()); };
+    this.game.on('sample', (d: { kind?: string; species?: string }) => { if (d?.kind === 'creature') add(d.species); });
+    for (const ev of ['beast-sample', 'beast-caught']) this.game.on(ev as never, ((d: { sp?: string; species?: string }) => { add(d?.sp); add(d?.species); }) as never);
+  }
+  private isSampled(c: Creature) {
+    const sp = c.sp as unknown as { name?: string; design?: { beast?: string } };
+    return this.sampled.has(String(sp.name ?? '').toLowerCase()) || this.sampled.has(String(sp.design?.beast ?? '').toLowerCase());
+  }
   private drawEmotes(dt: number) {
     const g = this.game, w = g.world, ctx = this.g, px = Math.max(1, Math.min(3, Math.round(S)));
-    const tx = g.cam.target.x, tz = g.cam.target.z, R = Math.max(30, g.cam.dist * 1.1);
-    const list: { c: Creature; d: number }[] = [];
+    this.noteSamples();
+    const MAX_EVENTS = 3, MAX_NEW = 2;
+    const tx = g.cam.target.x, tz = g.cam.target.z, R = Math.max(30, g.cam.dist * 1.1), near = R * 0.45;
+    const sel = (g as unknown as { colony?: { sel?: { kind: string; ref?: unknown } | null } }).colony?.sel;
+    const focus = (c: Creature) => c.hovered || c.selected || (sel?.kind === 'creature' && sel.ref === c);
+    const list: { c: Creature; d: number; f: boolean; k: number }[] = [];
+    const newSp = new Map<string, { c: Creature; d: number }>();
     for (const c of w.creatures) {
-      if (c.dead || !c.mesh.visible || c.faction !== 'wild' && c.emote === Emote.NONE) continue;
-      // asleep, drinking and keeping watch show for as long as they last; the rest pop up and go
-      if (c.emote === Emote.NONE && c.mind !== 'sleep' && c.mind !== 'drink' && c.mind !== 'watch') continue;
+      if (c.dead || !c.mesh.visible) continue;
       const d = (c.x - tx) ** 2 + (c.z - tz) ** 2;
       if (d > R * R) continue;
-      list.push({ c, d });
+      const f = focus(c);
+      // a wild species nobody has sampled: the nearest one of it gets the "?" (one mark a species)
+      if (!f && c.faction === 'wild' && !this.isSampled(c) && d < near * near) {
+        const key = String((c.sp as unknown as { name?: string }).name ?? ''); const o = newSp.get(key);
+        if (!o || d < o.d) newSp.set(key, { c, d });
+      }
+      if (c.faction !== 'wild' && c.emote === Emote.NONE && !f) continue;
+      // asleep, drinking and keeping watch show only on the beast in focus; a passing mood pops up and goes
+      if (c.emote === Emote.NONE && (!f || (c.mind !== 'sleep' && c.mind !== 'drink' && c.mind !== 'watch'))) continue;
+      if (!f && (c.emote === Emote.SLEEP || d > near * near)) continue;
+      list.push({ c, d, f, k: 1 });
     }
-    list.sort((a, b) => a.d - b.d);
+    list.sort((a, b) => Number(b.f) - Number(a.f) || a.d - b.d);
+    // one bubble a herd: an alarm runs through a whole herd at once
+    const shown: Creature[] = [];
+    let events = 0;
+    const pick: typeof list = [];
+    for (const e of list) {
+      if (!e.f) {
+        if (events >= MAX_EVENTS || shown.some((o) => o.emote === e.c.emote && (o.x - e.c.x) ** 2 + (o.z - e.c.z) ** 2 < 100)) continue;
+        events++;
+        // fades out over the outer half of the near ring
+        e.k = Math.max(0, Math.min(1, (near - Math.sqrt(e.d)) / (near * 0.5)));
+      }
+      shown.push(e.c); pick.push(e);
+    }
+    // the actionable marks: the nearest few species not sampled yet
+    const fresh = [...newSp.values()].sort((a, b) => a.d - b.d).slice(0, MAX_NEW);
+    for (const { c, d } of fresh) {
+      if (shown.includes(c)) continue;
+      const top = c.y + c.air + c.sp.pheno.height * c.growth + 0.25;
+      const [sx, sy, ok] = g.screenOf(c.x, top, c.z);
+      const b = this.bubble(Emote.SEARCH, px);
+      if (!ok || !b) continue;
+      ctx.globalAlpha = Math.max(0, Math.min(1, (near - Math.sqrt(d)) / (near * 0.5))) * 0.9;
+      ctx.drawImage(b, Math.round(sx - 2 * px), Math.round(sy - b.height - Math.floor((w.time * 1.2 + c.id) % 2) * px));
+      ctx.globalAlpha = 1;
+    }
     const t = w.time;
-    for (const { c } of list.slice(0, 18)) {
+    for (const { c, k } of pick) {
+      if (k <= 0.02) continue;
+      ctx.globalAlpha = k;
       const top = c.y + c.air + c.sp.pheno.height * c.growth * (1 - c.rest * 0.3) + 0.25;
       const [sx, sy, ok] = g.screenOf(c.x, top, c.z);
       if (!ok || sx < -40 || sy < -40 || sx > innerWidth + 40 || sy > innerHeight + 40) continue;
@@ -251,10 +307,11 @@ export class EcoView {
       const age = Math.max(0, 2.6 - c.emoteT), pop = age < 0.06 ? 0.5 : age < 0.12 ? 0.8 : 1;
       const bob = Math.floor((t * 2 + c.id) % 2) * px;
       const wd = Math.round(b.width * pop), ht = Math.round(b.height * pop);
-      ctx.globalAlpha = c.emoteT < 0.3 ? 0.5 : 1;
+      ctx.globalAlpha = (c.emoteT < 0.3 ? 0.5 : 1) * k;
       ctx.drawImage(b, Math.round(sx - 2 * px), Math.round(sy - ht - bob), wd, ht);
       ctx.globalAlpha = 1;
     }
+    ctx.globalAlpha = 1;
   }
   private bubble(e: Emote, px: number) {
     if (!ICON[e]) return null;
