@@ -136,10 +136,12 @@ if (!gl_FrontFacing) {
     return best;
   }
   /** a wound at a rest-space point, r in rest units */
-  wound(p: THREE.Vector3, r: number, now: number) {
+  wound(p: THREE.Vector3, r0: number, now: number) {
+    // never wider than half the trunk's girth, however often it is struck: a wound, not a body painted raw
+    const max = Math.max(0.04, this.c.anim.rig.width * 0.45), r = Math.min(r0, max * 0.8);
     // a new one near an old one deepens it instead of stacking
     const W = this.U.uWound.value;
-    for (let i = 0; i < MAXW; i++) if (W[i].w > 0 && _v.set(W[i].x, W[i].y, W[i].z).distanceTo(p) < Math.max(W[i].w, r) * 0.6) { W[i].w = Math.min(W[i].w * 1.25, Math.max(W[i].w, r) * 1.6); this.U.uWoundT.value[i] = now; return; }
+    for (let i = 0; i < MAXW; i++) if (W[i].w > 0 && _v.set(W[i].x, W[i].y, W[i].z).distanceTo(p) < Math.max(W[i].w, r) * 0.6) { W[i].w = Math.min(W[i].w * 1.25, Math.max(W[i].w, r) * 1.6, max); this.U.uWoundT.value[i] = now; return; }
     const i = this.nw++ % MAXW;
     W[i].set(p.x, p.y, p.z, r); this.U.uWoundT.value[i] = now;
   }

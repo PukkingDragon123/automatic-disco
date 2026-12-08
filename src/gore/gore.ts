@@ -117,7 +117,7 @@ export class Gore implements GoreApi {
     const hs = Math.hypot(l.v.x, l.v.z), rot = Math.atan2(-l.v.z, l.v.x);
     if (l.size < 0.009) { if (Math.random() < 0.35) this.mark(l.p.x, l.p.z, rnd(0.08, 0.16), l.f, Cell.SPECKS); return; }
     if (l.size > 0.032) { this.mark(l.p.x, l.p.z, l.size * rnd(8, 12), l.f, Math.random() < 0.5 ? Cell.POOL_A : Cell.POOL_B, undefined, 1, 1.2); return; }
-    this.mark(l.p.x, l.p.z, l.size * rnd(10, 15) * (1 + Math.min(1, hs / 6)), l.f, hs > 1.2 ? Cell.SPATTER_A + Math.floor(Math.random() * 3) : Cell.SPECKS, rot, 1 + Math.min(1.4, hs / 4));
+    this.mark(l.p.x, l.p.z, l.size * rnd(10, 15) * (1 + Math.min(1, hs / 6)), l.f, hs > 1.2 ? Cell.SPATTER_A + Math.floor(Math.random() * 3) : Cell.SPECKS, rot, 1 + Math.min(0.6, hs / 8));
   }
   private clearBlood() {
     this.decals.clear(); this.spray.clear(); this.bleeders.length = 0; this.fountains.length = 0;
@@ -262,21 +262,22 @@ export class Gore implements GoreApi {
 
   // ------------------------------------------------------------------ severing
   /** what can still come off c: legs (upper or lower), the tail, the head */
-  private severable(c: Creature, which: 'any' | 'head') {
+  private severable(c: Creature, which: 'any' | 'head' | 'leg') {
     const rig = c.anim.rig, s = this.skins.get(c), gone = (b: number) => !!s?.cut.has(b);
     const out: { bone: number; kind: 'head' | 'leg' | 'tail'; thick: number }[] = [];
     const W = Math.max(0.04, rig.width);
-    if (rig.head > 0 && rig.plan !== 'serpent' && rig.plan !== 'gastropod') {
+    if (which !== 'leg' && rig.head > 0 && rig.plan !== 'serpent' && rig.plan !== 'gastropod') {
       const b = rig.neck.length ? rig.neck[Math.min(rig.neck.length - 1, 1)] : rig.head;
       if (!gone(b)) out.push({ bone: b, kind: 'head', thick: W * 0.35 });
     }
     if (which === 'head' && out.length) return out;
     for (const lg of rig.legs) { const b = lg.bones[Math.random() < 0.6 ? 0 : 1]; if (b !== undefined && !gone(lg.bones[0]) && !gone(b)) out.push({ bone: b, kind: 'leg', thick: W * 0.16 }); }
+    if (which === 'leg') return out;
     if (rig.tail.length) { const b = rig.tail[Math.min(rig.tail.length - 1, 1)]; if (!gone(rig.tail[0]) && !gone(b)) out.push({ bone: b, kind: 'tail', thick: W * 0.14 }); }
     return which === 'head' ? out : out.filter((x) => x.kind !== 'head' || Math.random() < 0.3);
   }
   /** GoreApi: cut something off c, thrown along dir; false when nothing is left to cut (or gore is not full) */
-  sever(c: Creature, dir: THREE.Vector3, which: 'any' | 'head' = 'any'): boolean {
+  sever(c: Creature, dir: THREE.Vector3, which: 'any' | 'head' | 'leg' = 'any'): boolean {
     if (goreLevel() !== 'on') return false;
     const s = this.skinOf(c); if (!s) return false;
     const cands = this.severable(c, which); if (!cands.length) return false;

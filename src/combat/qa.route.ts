@@ -175,11 +175,11 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
   };
   let victim: Creature | null = null;
   const ragdoll = () => {
-    const v = pick(raid, 'Scaleback'); if (!v) return log('COMBAT RAGDOLL SKIP: no raider standing');
-    const a = squad.find((c) => !c.dead && !taken.has(c) && R.of(c)?.b.jobs[0] === 'guard') ?? nearestOf(v, squad);
     const sx = ax + 8, sz = az + 21;
+    const v = fresh('Gallowneck', sx, sz); if (!v) return log('COMBAT RAGDOLL SKIP: no spawn');
+    const a = squad.find((c) => !c.dead && !taken.has(c) && R.of(c)?.b.jobs[0] === 'guard') ?? nearestOf(v, squad);
     aside(v, a, sx, sz);
-    look(sx + 0.5, sz, 11, 200, 34, 0.6);
+    look(sx + 1.5, sz, 13, 180, 30, 1.2);
     const dealt = C.combat.attack(a!, v, 'ram', { dmg: v.hp / (1 - v.st.armor) + v.maxHp * 0.2 });
     victim = v;
     const r = C.ragdolls?.of(v);
@@ -190,25 +190,28 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
   const ragCheck = (s = 3) => {
     step(s);
     const v = victim, r = v ? C.ragdolls?.of(v) : null; if (!v || !r) return log('COMBAT RAGDOLL CHECK: none');
-    look(v.x, v.z, 9, 200, 36, 0.4);
+    look(v.x, v.z, 10, 180, 38, 0.4);
     say('THE RAGDOLL AT REST: THE POSE IT FELL IN IS KEPT');
     return log(`COMBAT RAGDOLL after ${s} s: ${r.settled ? 'settled, pose kept' : `${Object.keys(r.rd?.parts ?? {}).length} live bodies`}; the body lies at ${v.x.toFixed(1)},${v.z.toFixed(1)}, corpse kept ${C.corpses.has(v)}`);
   };
   const sever = () => {
-    const v = pick(raid, 'Reedneck'); if (!v) return log('COMBAT SEVER SKIP: no raider standing');
     const sx = ax + 36, sz = az + 21;
+    const v = fresh('Gallowneck', sx, sz); if (!v) return log('COMBAT SEVER SKIP: no spawn');
     aside(v, null, sx, sz);
     step(1 / 30);
     const d = new THREE.Vector3(1, 0, 0.3).normalize();
-    // gored first (blood on the ground and on its hide), then the leg goes
-    for (let k = 0; k < 3; k++) { C.gore.hit(v, d.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (k - 1) * 0.5), v.maxHp * 0.3); step(0.25); }
-    const n0 = C.gore.pieces.length, ok = C.gore.sever(v, d, 'any');
+    // gored first (blood on the ground and on its hide), then a leg goes
+    for (let k = 0; k < 2; k++) { C.gore.hit(v, d.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), (k - 0.5) * 0.6), v.maxHp * 0.2); step(0.25); }
+    const n0 = C.gore.pieces.length, ok = C.gore.sever(v, d, 'leg');
     const lp = C.gore.pieces.length > n0 ? C.gore.pieces[C.gore.pieces.length - 1] : null;
     v.stunT = 4;
     step(1.6);
     const p = lp ? (lp.body?.pos ?? lp.p.mesh.position) : null;
     const cx = p ? (p.x + v.x) / 2 : v.x, cz = p ? (p.z + v.z) / 2 : v.z;
-    look(cx, cz, 7.5, 210, 42, 0.2);
+    // the camera side-on to the line from the body to the limb, on the side nearer the usual view
+    const ux = p ? p.x - v.x : 1, uz = p ? p.z - v.z : 0, y1 = Math.atan2(-uz, ux), y2 = y1 + Math.PI, pref = (200 * Math.PI) / 180;
+    const dy = (y: number) => Math.abs(Math.atan2(Math.sin(y - pref), Math.cos(y - pref)));
+    look(cx, cz, Math.max(9, Math.hypot(ux, uz) * 1.5 + 5), ((dy(y1) < dy(y2) ? y1 : y2) * 180) / Math.PI, 36, 0.8);
     say(`A RIVAL ${v.sp.name.toUpperCase()} LOSES A LIMB: CUT FROM ITS OWN MESH, THE STUMP PUMPING`);
     return log(`COMBAT SEVER ${v.sp.name}: ${ok && lp ? `a ${lp.limb ? 'limb' : 'piece'} cut off its own mesh (${(lp.p.mesh.geometry.index?.count ?? 0) / 3} triangles, ${lp.p.mass.toFixed(1)} kg, ${lp.body ? 'a physics body' : 'no body'}), lying ${p ? Math.hypot(p.x - v.x, p.z - v.z).toFixed(1) : '?'} m from it` : 'nothing to cut'}; decals ${C.gore.decals.count}, drops in the air ${C.gore.spray.live}`);
   };
@@ -225,7 +228,7 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
     }
     if (!at) return log('COMBAT CORPSE FAIL: no open ground in the claw\'s reach');
     const cl: number[] = []; F.near(at[0], at[1], 5, (i) => { cl.push(i); }); for (const i of cl) F.remove(i);
-    const c = W.spawn(spp.find((q) => q.name === 'Scaleback') ?? spp[0], 'rival', at[0], at[1], false); if (!c) return log('COMBAT CORPSE FAIL: spawn');
+    const c = W.spawn(spp.find((q) => q.name === 'Gallowneck') ?? spp[0], 'rival', at[0], at[1], false); if (!c) return log('COMBAT CORPSE FAIL: spawn');
     step(1 / 30);
     const a = squad.find((s) => !s.dead) ?? null;
     W.damage(c, c.hp / (1 - c.st.armor) + 1, a);
@@ -249,7 +252,7 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
   const goreOff = () => {
     setSettings({ gore: 'off' });
     const sx = ax + 22, sz = az + 21;
-    const v = fresh('Scaleback', sx, sz); if (!v) return log('COMBAT GORE OFF: no spawn');
+    const v = fresh('Gallowneck', sx, sz); if (!v) return log('COMBAT GORE OFF: no spawn');
     const a = squad.find((c) => !c.dead && !taken.has(c)) ?? nearestOf(v, squad);
     aside(v, a, sx, sz);
     look(sx + 0.5, sz, 12, 200, 40, 0.5);
