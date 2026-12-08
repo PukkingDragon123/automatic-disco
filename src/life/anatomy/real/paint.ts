@@ -143,10 +143,12 @@ function mipChain(d0: Uint8Array, w0: number, h0: number): { data: Uint8Array; w
       let a = 255;
       if (gn) {
         gr /= gn; gg /= gn; gb /= gn;
-        // the block leans to the glow's colour, and its light is the marks' total over the block
-        r = (r + gr) / 2; g = (g + gg) / 2; b = (b + gb) / 2;
+        // the block leans to the glow's colour, and its light is the marks' total over the block, lifted a little at
+        // each level (a photophore is a point of light: at the strategy camera it still reads under the bloom, not
+        // spread thin over the hide round it)
+        r = r * 0.35 + gr * 0.65; g = g * 0.35 + gg * 0.65; b = b * 0.35 + gb * 0.65;
         const k = Math.min(4, lum(gr, gg, gb) / Math.max(12, lum(r, g, b)));
-        const I = Math.min(1.85, (gI / tot) * k);
+        const I = Math.min(1.85, (gI / tot) * k * 1.5);
         a = Math.max(129, Math.min(246, Math.round(128 + I * 64)));
       } else if (c253 * 2 >= n) a = 253; else if (c252 * 2 >= n) a = 252;
       dst[o] = r; dst[o + 1] = g; dst[o + 2] = b; dst[o + 3] = a;
