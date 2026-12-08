@@ -7,6 +7,7 @@ import { PixelCanvas, mixHex } from '../limbo/gfx/pixel';
 import { rampFor, rampNamed, leafStroke, stone, fillPoly, Mask, tidy, toPalette, type P2 } from './pixelKit';
 import { Rand } from '../core/rand';
 import { turfFor, type Palette } from './palette';
+import { floorLeaves } from './blockTex';
 
 export type GroundKind = 'grass' | 'tall' | 'dry' | 'clover' | 'flower' | 'fern' | 'mush' | 'sedge' | 'pebble' | 'litter' | 'twig';
 export interface GroundSprite { kind: GroundKind; pc: PixelCanvas; flat: boolean; /** bloom colour index for flowers */ tint: number }
@@ -161,8 +162,8 @@ function pebbles(r: Rand, pal: Palette): PixelCanvas {
 }
 
 /** flat decal seen from above: fallen leaves drawn at every angle, browned with a few still bright, and the odd twig */
-function litter(r: Rand, pal: Palette, twig: boolean): PixelCanvas {
-  const W = twig ? 20 : 18, H = twig ? 12 : 16, pc = canvas(W, H);
+function litter(r: Rand, pal: Palette, twig: boolean, biome?: string): PixelCanvas {
+  const W = twig ? 20 : 22, H = twig ? 12 : 18, pc = canvas(W, H);
   if (twig) {
     const T = rampNamed('fur');
     let x = 2, y = Math.floor(r.range(4, H - 4)), run = 0;
@@ -174,13 +175,15 @@ function litter(r: Rand, pal: Palette, twig: boolean): PixelCanvas {
     tidy(pc); toPalette(pc);
     return pc;
   }
-  // fallen leaves in the earth browns a step under their mid tones (a forest floor is dark: the bright greens and
-  // flowers stand on it), the odd one still green from the turf
+  // a drift of fallen leaves in the forest floor's own hues (blockTex.floorLeaves), the ones underneath a step
+  // darker, the odd one still green from the turf; drawn leaves, big enough to show their shape and midrib
   const dk = (R: number[]) => R.map((_, i) => R[Math.max(0, i - 1)]);
-  const browns = [rampNamed('fur'), rampNamed('clay'), rampNamed('hide'), rampNamed('soil'), rampNamed('olive')].map(dk);
-  for (let k = r.int(5, 8); k > 0; k--) {
-    const fresh = r.chance(0.08), F = fresh ? dk(rampNamed(turfFor(pal).tuft)) : r.pick(browns);
-    leafStroke(pc, r.range(3, W - 3), r.range(3, H - 3), r.range(0, Math.PI * 2), r.range(2.6, 4), r.range(1, 1.5), F, r, { notch: r.chance(0.3) });
+  const hues = floorLeaves(biome).map((n) => rampNamed(n)), n = r.int(7, 11);
+  for (let k = 0; k < n; k++) {
+    let F = r.chance(0.06) ? dk(rampNamed(turfFor(pal, biome).tuft)) : hues[r.chance(0.5) ? 0 : r.chance(0.6) ? 1 : hues.length - 1];
+    if (k < n / 2) F = dk(F);
+    const a = r.range(0, Math.PI * 2), d = r.range(0, 0.36) * Math.min(W, H);
+    leafStroke(pc, W / 2 + Math.cos(a) * d * 1.2, H / 2 + Math.sin(a) * d, r.range(0, Math.PI * 2), r.range(3.4, 5.4), r.range(1.3, 1.9), F, r, { notch: r.chance(0.25) });
   }
   tidy(pc); toPalette(pc);
   return pc;
@@ -199,7 +202,7 @@ export function paintGround(pal: Palette, seed: number, biome?: string): GroundS
   for (let i = 0; i < 4; i++) add('mush', mushrooms(r, pal));
   for (let i = 0; i < 3; i++) add('sedge', sedge(r, pal));
   for (let i = 0; i < 3; i++) add('pebble', pebbles(r, pal));
-  for (let i = 0; i < 5; i++) add('litter', litter(r, pal, false), true);
-  for (let i = 0; i < 2; i++) add('twig', litter(r, pal, true), true);
+  for (let i = 0; i < 5; i++) add('litter', litter(r, pal, false, biome), true);
+  for (let i = 0; i < 2; i++) add('twig', litter(r, pal, true, biome), true);
   return out;
 }

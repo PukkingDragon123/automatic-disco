@@ -656,11 +656,13 @@ const FLOOR: Record<string, Floor> = {
   savanna: { leaves: ['straw', 'ochre', 'sand'], needles: 0.1, moss: 0.25, roots: 0.6, leaf: [3.6, 5], dens: 0.7 },
   marsh: { leaves: ['olive', 'fur', 'soil'], needles: 0.15, moss: 1.7, roots: 1.3, leaf: [4.4, 6.6], dens: 0.95 },
   highland: { leaves: ['rust', 'ochre', 'fur'], needles: 1, moss: 1.2, roots: 1.2, leaf: [3.6, 5], dens: 0.6 },
-  tundra: { leaves: ['rust', 'straw', 'slate'], needles: 1.2, moss: 0.9, roots: 0.8, leaf: [3.2, 4.6], dens: 0.45 },
+  tundra: { leaves: ['rust', 'straw', 'fur'], needles: 1.2, moss: 0.9, roots: 0.8, leaf: [3.2, 4.6], dens: 0.45 },
   desert: { leaves: ['straw', 'soil', 'ochre'], needles: 0.3, moss: 0.1, roots: 0.7, leaf: [3.2, 4.6], dens: 0.5 },
-  crystal: { leaves: ['straw', 'slate', 'ochre'], needles: 0.3, moss: 0.4, roots: 0.7, leaf: [3.6, 5], dens: 0.6 },
+  crystal: { leaves: ['straw', 'fur', 'ochre'], needles: 0.3, moss: 0.4, roots: 0.7, leaf: [3.6, 5], dens: 0.6 },
   ashland: { leaves: ['soil', 'fur', 'rust'], needles: 0.4, moss: 0.15, roots: 0.9, leaf: [3.6, 5], dens: 0.6 },
 };
+/** the fallen leaves' hues of a biome's forest floor, most common first (groundArt's leaf drifts match them) */
+export const floorLeaves = (biome?: string): RampName[] => (FLOOR[biome ?? 'meadow'] ?? FLOOR.meadow).leaves;
 const pickW = <T>(r: Rand, list: T[]) => list[r.chance(0.5) ? 0 : r.chance(0.6) ? 1 : Math.min(2, list.length - 1)];
 /** a mask's contact shadow: texels just below and right of it, outside it, take the shade colour */
 function castShadow(pc: PixelCanvas, M: Mask, col: number) {
@@ -736,7 +738,7 @@ function litter(pc: PixelCanvas, pal: Palette, tf: Turf, biome: string | undefin
   // (the humus is the neutral dark soil ramp, the planet's own soil only in its crumbs, so a red or violet soil
   // still reads as a brown forest floor under the leaves)
   plates(pc, r, k(9), H, alt ? [0, 1] : [1, 1, 2]);
-  for (let i = 0; i < 0.4 * AREA; i++) polyFill(pc, blobPts(r.range(0, T), r.range(0, T), k(r.range(4, 9)), k(r.range(3, 6)), 7, r), alt ? H[0] : S[1]);
+  for (let i = 0; i < 0.4 * AREA; i++) polyFill(pc, blobPts(r.range(0, T), r.range(0, T), k(r.range(4, 9)), k(r.range(3, 6)), 7, r), H[0]);
   for (let i = 0; i < 10 * AREA; i++) { const x = r.int(0, T - 1), y = r.int(0, T - 1); pc.set(x, y, S[3]); pc.set(x + 1, y, S[2]); pc.set(x, y + 1, H[0]); pc.set(x + 1, y + 1, H[0]); }
   // needle mats: drifts of fine needles, two or three browns, some crossing
   const drifts = Array.from({ length: 6 }, () => [r.range(0, T), r.range(0, T), k(r.range(10, 22))]);
@@ -761,7 +763,7 @@ function litter(pc: PixelCanvas, pal: Palette, tf: Turf, biome: string | undefin
   const ramps = F.leaves.map((n) => rampNamed(n)), green = pal.foliage.length ? rampFor(r.pick(pal.foliage)) : ramps[0];
   const nL = Math.round((alt ? 13 : 38) * AREA * F.dens);
   for (let i = 0; i < nL; i++) {
-    let R0 = r.chance(0.05) ? green : pickW(r, ramps);
+    let R0 = r.chance(0.03) ? green : pickW(r, ramps);
     // an older leaf a step darker (lying under the drift), a fresh one a step lighter on top
     if (i < nL * 0.4 && r.chance(0.5)) R0 = [R0[0], ...R0.slice(0, R0.length - 1)];
     const hp = r.chance(0.6) ? r.pick(heaps) : null;
