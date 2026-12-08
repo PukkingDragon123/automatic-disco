@@ -34,6 +34,8 @@ const vOf = (v: THREE.Vector3): V3 => ({ x: v.x, y: v.y, z: v.z });
 export class Ragdolls {
   readonly list: RagRec[] = [];
   readonly stats = { made: 0, active: 0, bodies: 0, frozen: 0, torn: 0 };
+  /** the neck welded to the chest instead of hinged (QA comparison) */
+  neckFixed = false;
   /** why the last make() gave none (QA) */
   why = '';
   /** a ragdoll's torso hit the ground hard (combat.ts: the thud, the dust, a heavy one shakes the view) */
@@ -92,7 +94,7 @@ export class Ragdolls {
       const n0 = wp(nb), hd = wp(rig.head), dir = hd.clone().sub(n0); const hl = dir.length() || Lb * 0.2;
       const tip = hd.clone().addScaledVector(dir.normalize(), Math.max(W * 0.3, Lb * 0.12));
       parts.push(this.cap('neck', n0, tip, Math.max(0.04, W * 0.2), 900)); drives.push({ part: 'neck', bone: nb });
-      joints.push({ a: 'chest', b: 'neck', at: vOf(n0), type: 'hinge', axis: vOf(lat), limits: [-0.6, 0.9] });
+      joints.push(this.neckFixed ? { a: 'chest', b: 'neck', at: vOf(n0), type: 'fixed' } : { a: 'chest', b: 'neck', at: vOf(n0), type: 'hinge', axis: vOf(lat), limits: [-0.6, 0.9] });
       void hl;
     }
     // the legs

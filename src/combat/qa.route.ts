@@ -174,6 +174,26 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
     hold(v, x, z, -Math.PI / 2);
     if (a) { taken.add(a); const d = a.radius + v.radius + 0.25; hold(a, x - d, z, Math.PI / 2); const rt = R.of(a); if (rt) R.setAct(rt, 'led'); }
   };
+  /** QA: is the neck still joined to the trunk in the skinned mesh? the nearest neck vertex to a body vertex (m) */
+  const neckGap = (c: Creature) => {
+    const rig = c.anim.rig, nb = rig.neck.length ? rig.neck[0] : rig.head; if (nb < 0) return 'no neck';
+    const sub = new Set<number>(), kids = (i: number) => { sub.add(i); rig.bones.forEach((b, j) => { if (b.parent === i) kids(j); }); }; kids(nb);
+    const sm = c.mesh as unknown as THREE.SkinnedMesh, geo = c.sp.model.geo;
+    const si = geo.getAttribute('skinIndex'), sw = geo.getAttribute('skinWeight'); if (!si || !sw) return 'no skin';
+    sm.updateMatrixWorld(true); sm.skeleton?.update();
+    const A: THREE.Vector3[] = [], B: THREE.Vector3[] = [], g0 = sm.geometry; sm.geometry = geo;
+    try {
+      for (let i = 0; i < si.count; i++) {
+        let w = 0; for (let k = 0; k < 4; k++) if (sub.has(si.getComponent(i, k))) w += sw.getComponent(i, k);
+        if (w > 0.95 || w < 0.05) (w > 0.95 ? A : B).push(sm.getVertexPosition(i, new THREE.Vector3()).applyMatrix4(sm.matrixWorld));
+      }
+    } finally { sm.geometry = g0; }
+    let gap = Infinity; const sa = Math.max(1, Math.floor(A.length / 300)), sb = Math.max(1, Math.floor(B.length / 1500));
+    for (let i = 0; i < A.length; i += sa) for (let j = 0; j < B.length; j += sb) gap = Math.min(gap, A[i].distanceTo(B[j]));
+    const wp = (i: number) => c.anim.bones[i].getWorldPosition(new THREE.Vector3());
+    const chain: number[] = []; for (let i = nb; i >= 0 && chain.length < 12; i = rig.bones[i].parent) chain.push(i);
+    return `neck bone ${nb} chain to the top ${chain.join('<')} (root ${rig.root}, spine ${rig.spine.join(',')}); neck verts ${A.length}, body verts ${B.length}, gap ${gap.toFixed(2)} m; neck bone ${wp(nb).distanceTo(wp(rig.spine[rig.spine.length - 1] ?? rig.root)).toFixed(2)} m from the chest bone, mesh scale ${c.mesh.scale.x.toFixed(2)}, far LOD ${sm.geometry !== geo}`;
+  };
   let victim: Creature | null = null;
   const ragdoll = () => {
     const sx = ax + 8, sz = az + 21;
@@ -181,17 +201,34 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
     const a = squad.find((c) => !c.dead && !taken.has(c) && R.of(c)?.b.jobs[0] === 'guard') ?? nearestOf(v, squad);
     aside(v, a, sx, sz);
     look(sx + 1.5, sz, 13, 180, 30, 1.2);
+    log(`COMBAT NECK before: ${neckGap(v)}`);
     const dealt = C.combat.attack(a!, v, 'ram', { dmg: v.hp / (1 - v.st.armor) + v.maxHp * 0.2 });
     victim = v;
     const r = C.ragdolls?.of(v);
     step(0.3);
+    log(`COMBAT NECK mid-fall: ${neckGap(v)}`);
     say(`A ${a!.sp.name.toUpperCase()} RAMS A RIVAL ${v.sp.name.toUpperCase()}: RAGDOLL MID-FALL`);
     return log(`COMBAT RAGDOLL a ${a!.sp.name} (${a!.mass.toFixed(0)} kg) rams a ${v.sp.name} (${v.mass.toFixed(0)} kg) for ${dealt.toFixed(0)}: dead ${v.dead}, ragdoll ${r ? `${Object.keys(r.rd?.parts ?? {}).length} bodies` : `none (${C.ragdolls ? C.ragdolls.why : 'no physics'})`}`);
+  };
+  /** the same blow on a second fresh Gallowneck with its neck welded to the chest (QA comparison) */
+  const ragdollFixed = () => {
+    const sx = ax + 30, sz = az + 21;
+    const v = fresh('Gallowneck', sx, sz); if (!v) return log('COMBAT RAGDOLL2 SKIP');
+    const a = squad.find((c) => !c.dead && !taken.has(c)) ?? nearestOf(v, squad);
+    aside(v, a, sx, sz);
+    look(sx + 1.5, sz, 13, 180, 30, 1.2);
+    if (C.ragdolls) C.ragdolls.neckFixed = true;
+    C.combat.attack(a!, v, 'ram', { dmg: v.hp / (1 - v.st.armor) + v.maxHp * 0.2 });
+    if (C.ragdolls) C.ragdolls.neckFixed = false;
+    step(0.3);
+    say('THE SAME RAM, THE NECK WELDED TO THE CHEST (QA COMPARISON)');
+    return log(`COMBAT NECK welded, mid-fall: ${neckGap(v)}`);
   };
   const ragCheck = (s = 3) => {
     step(s);
     const v = victim, r = v ? C.ragdolls?.of(v) : null; if (!v || !r) return log('COMBAT RAGDOLL CHECK: none');
     look(v.x, v.z, 10, 180, 38, 0.4);
+    log(`COMBAT NECK at rest: ${neckGap(v)}`);
     say('THE RAGDOLL AT REST: THE POSE IT FELL IN IS KEPT');
     return log(`COMBAT RAGDOLL after ${s} s: ${r.settled ? 'settled, pose kept' : `${Object.keys(r.rd?.parts ?? {}).length} live bodies`}; the body lies at ${v.x.toFixed(1)},${v.z.toFixed(1)}, corpse kept ${C.corpses.has(v)}`);
   };
@@ -233,7 +270,7 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
     const A = arm(); if (!A) return log('COMBAT CORPSE FAIL: no manipulator arm');
     let at: [number, number] | null = null;
     for (let k = 0; k < 240 && !at; k++) {
-      const a = (k / 24) * Math.PI * 2, r = 7 - (Math.floor(k / 24) % 5) * 0.5, x = pod.x + Math.sin(a) * r, z = pod.z + Math.cos(a) * r;
+      const a = (k / 24) * Math.PI * 2, r = [5.5, 6, 5, 6.5, 4.5][Math.floor(k / 24) % 5], x = pod.x + Math.sin(a) * r, z = pod.z + Math.cos(a) * r;
       if (!A.inReach(x, z) || g.region.isSolid(x, z) || g.region.isWater(x, z)) continue;
       const s = col.salvage.sourceAt(x, z); if (typeof s === 'string') at = [x, z];
     }
@@ -274,7 +311,7 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
     return log(`COMBAT GORE OFF settings.gore=off: a ${v.sp.name} killed with overkill; drops ${C.gore.spray.live}, blood decals ${C.gore.decals.count}, wounds shown ${C.gore.skinOf(v, false)?.U.uWound.value.filter((w) => w.w > 0).length ?? 0}, severed ${v.severed.length}, ragdoll ${C.ragdolls?.of(v) ? 'yes' : 'no'}`);
   };
   Object.assign(Q, {
-    g, C, squad, raid, step, fight, odd, cost, renderCost, ragdoll, ragCheck, sever, corpse, butcher, goreOff, look, say,
+    g, C, squad, raid, step, fight, odd, ragdollFixed, cost, renderCost, ragdoll, ragCheck, sever, corpse, butcher, goreOff, look, say,
     stock: () => log(`COMBAT CORPSE now: ${stock()}`),
     goreOn: () => { setSettings({ gore: 'on' }); return 'on'; },
     lookFight: () => {
