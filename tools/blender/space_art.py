@@ -6,8 +6,11 @@
   lose  public/space/art/lose.png  640 x 360: the lander on the cold crust, one red lamp still burning
   icon  public/space/icon-{32,64,128,256}.png, electron/space/icon.png (256) and icon.ico: the rock and a cutter
 
-Each frame renders in Cycles at half size with nearest-filtered textures and Freestyle ink (1 px, black), then is
-scaled up 2x without smoothing, so the texels and the outline read as pixels at the size the game shows them.
+Each frame renders in Cycles at half size with nearest-filtered textures, then gets its black ink (1 px) from a
+second flat-ID render of the same frame: every pixel of a model whose 4-neighbour belongs to another model or to the
+sky turns black (silhouettes and the contour where one model crosses another; Freestyle draws nothing in the bpy
+module), and is scaled up 2x without smoothing, so the texels and the outline read as pixels at the size the game
+shows them. Big foreground rock gets a box-projected pixel rock texture (`pixel_rock`) at about one texel per pixel.
 """
 import math
 import os
@@ -137,15 +140,200 @@ def stars(n, r, seed, tint=(1, 1, 1)):
         o.location = (r * math.sin(ph) * math.cos(th), r * math.sin(ph) * math.sin(th), r * math.cos(ph))
         o.scale = (1, 1, 1) if rnd.random() < 0.85 else (2, 2, 2)
         o.visible_shadow = False
+        o['noink'] = 1
     proto.hide_render = True
+
+
+def pixel_tile(seed, n=48, ramp=((34, 32, 34), (52, 49, 50), (74, 69, 66), (98, 91, 84), (128, 118, 104), (156, 146, 128))):
+    """a tiling pixel-art rock face (n x n): value-noise strata in a hue-shifted grey-brown ramp, ordered dither between
+    steps, dark cracks and pits with a lit lip on their upper left, pale flecks"""
+    from PIL import Image
+    rnd = random.Random(seed)
+    g = [[rnd.random() for _ in range(8)] for _ in range(8)]
+
+    def vn(x, y, f):
+        x, y = x * f / n, y * f / n
+        x0, y0 = int(math.floor(x)), int(math.floor(y))
+        tx, ty = x - x0, y - y0
+        tx, ty = tx * tx * (3 - 2 * tx), ty * ty * (3 - 2 * ty)
+        a, b = g[y0 % f % 8][x0 % f % 8], g[y0 % f % 8][(x0 + 1) % f % 8]
+        c, d = g[(y0 + 1) % f % 8][x0 % f % 8], g[(y0 + 1) % f % 8][(x0 + 1) % f % 8]
+        return (a + (b - a) * tx) * (1 - ty) + (c + (d - c) * tx) * ty
+    bay = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+    v = [[0.0] * n for _ in range(n)]
+    for y in range(n):
+        for x in range(n):
+            v[y][x] = 0.55 * vn(x, y, 4) + 0.3 * vn(x + 7, y + 3, 8) + 0.15 * rnd.random()
+    k = len(ramp) - 1
+    idx = [[min(k, max(0, int(v[y][x] * k * 1.15 - 0.2 + bay[y % 4][x % 4] / 16.0))) for x in range(n)] for y in range(n)]
+    # cracks: short random walks a step darkest, a lit pixel above-left of each
+    for _ in range(9):
+        x, y = rnd.randrange(n), rnd.randrange(n)
+        for _ in range(rnd.randint(5, 14)):
+            idx[y % n][x % n] = 0
+            if idx[(y - 1) % n][(x - 1) % n] > 0:
+                idx[(y - 1) % n][(x - 1) % n] = min(k, idx[(y - 1) % n][(x - 1) % n] + 1)
+            x += rnd.choice((1, 1, 0, -1)); y += rnd.choice((1, 0, 0, 1))
+    # pits and flecks
+    for _ in range(30):
+        x, y = rnd.randrange(n), rnd.randrange(n)
+        idx[y][x] = 1; idx[(y + 1) % n][x] = max(0, idx[(y + 1) % n][x] - 1); idx[(y - 1) % n][(x - 1) % n] = k
+    for _ in range(18):
+        idx[rnd.randrange(n)][rnd.randrange(n)] = k
+    im = Image.new('RGB', (n, n))
+    im.putdata([ramp[idx[y][x]] for y in range(n) for x in range(n)])
+    return im
+
+
+def pixel_rock(root, texel_m, seed=5):
+    """the meshes under root get a box-projected pixel rock texture (texel_m metres per texel, Closest), multiplied
+    with the model's own atlas so its ice and ore patches keep their colour"""
+    import tempfile
+    im = pixel_tile(seed)
+    f = os.path.join(tempfile.gettempdir(), f'ow_rock_{seed}.png')
+    im.save(f)
+    img = bpy.data.images.load(f)
+    n = im.width
+    bpy.context.view_layer.update()
+    for o in [root, *root.children_recursive]:
+        if o.type != 'MESH':
+            continue
+        for si, m in enumerate(o.data.materials):
+            if not m or not m.use_nodes:
+                continue
+            # a copy of its own: the importer shares materials by name across models (the ships' hulls)
+            m = m.copy()
+            o.data.materials[si] = m
+            nt = m.node_tree
+            bsdf = next((nd for nd in nt.nodes if nd.type == 'BSDF_PRINCIPLED'), None)
+            if not bsdf:
+                continue
+            src = bsdf.inputs['Base Color'].links[0].from_socket if bsdf.inputs['Base Color'].links else None
+            # world-space position (the glTF parts carry odd local scales), one texel per texel_m metres
+            tc = nt.nodes.new('ShaderNodeNewGeometry')
+            mp = nt.nodes.new('ShaderNodeMapping')
+            mp.inputs['Scale'].default_value = (1.0 / (texel_m * n),) * 3
+            tx = nt.nodes.new('ShaderNodeTexImage')
+            tx.image = img
+            tx.interpolation = 'Closest'
+            tx.projection = 'BOX'
+            tx.projection_blend = 0.0
+            nt.links.new(tc.outputs['Position'], mp.inputs['Vector'])
+            nt.links.new(mp.outputs['Vector'], tx.inputs['Vector'])
+            mix = nt.nodes.new('ShaderNodeMix')
+            mix.data_type = 'RGBA'
+            mix.blend_type = 'MULTIPLY'
+            mix.inputs['Factor'].default_value = 1.0
+            # the colour sockets (the Mix node also carries float and vector A / B under the same names)
+            ca, cb = [i for i in mix.inputs if i.type == 'RGBA'][:2]
+            co = next(o2 for o2 in mix.outputs if o2.type == 'RGBA')
+            nt.links.new(tx.outputs['Color'], ca)
+            if src:
+                nt.links.new(src, cb)
+            else:
+                cb.default_value = (*bsdf.inputs['Base Color'].default_value[:3], 1)
+            # the ramp's mid grey is ~0.35: lift so the rock keeps the atlas's brightness
+            hs = nt.nodes.new('ShaderNodeHueSaturation')
+            hs.inputs['Value'].default_value = 2.5
+            nt.links.new(co, hs.inputs['Color'])
+            nt.links.new(hs.outputs['Color'], bsdf.inputs['Base Color'])
+
+
+def ink_pass(sc):
+    """render the frame again as flat per-model IDs (1 sample, no filter) and return the ID image"""
+    from PIL import Image
+    saved = {}
+    flat = {}
+    rnd = random.Random(1)
+    for o in bpy.context.scene.objects:
+        if o.type != 'MESH' or o.hide_render:
+            continue
+        top = o
+        while top.parent:
+            top = top.parent
+        key = top.name
+        if o.get('noink'):
+            col = (0, 0, 0)
+        else:
+            if key not in flat:
+                flat[key] = (rnd.random() * 0.8 + 0.2, rnd.random() * 0.8 + 0.2, rnd.random() * 0.8 + 0.2)
+            col = flat[key]
+        m = bpy.data.materials.new('id_' + o.name)
+        m.use_nodes = True
+        nt = m.node_tree
+        for nd in list(nt.nodes):
+            nt.nodes.remove(nd)
+        em = nt.nodes.new('ShaderNodeEmission')
+        em.inputs[0].default_value = (*col, 1)
+        out = nt.nodes.new('ShaderNodeOutputMaterial')
+        nt.links.new(em.outputs[0], out.inputs[0])
+        saved[o.name] = [s.material for s in o.material_slots]
+        for s in o.material_slots:
+            s.material = m
+        if not o.material_slots:
+            o.data.materials.append(m)
+            saved[o.name] = None
+    keep = (sc.cycles.samples, sc.cycles.pixel_filter_type, sc.cycles.filter_width, sc.view_settings.view_transform, sc.render.film_transparent, sc.render.dither_intensity)
+    # no output dither: it would flip ID pixels between neighbouring levels and ink the inside of a model
+    sc.render.dither_intensity = 0.0
+    sc.cycles.samples = 1
+    sc.cycles.pixel_filter_type = 'BOX'
+    sc.cycles.filter_width = 0.01
+    sc.render.film_transparent = True
+    w = sc.world.node_tree.nodes['Background'].inputs[1]
+    wk = w.default_value
+    w.default_value = 0.0
+    tmp = os.path.join(HERE, 'out', '_id.png')
+    os.makedirs(os.path.dirname(tmp), exist_ok=True)
+    sc.render.filepath = tmp
+    bpy.ops.render.render(write_still=True)
+    sc.cycles.samples, sc.cycles.pixel_filter_type, sc.cycles.filter_width, sc.view_settings.view_transform, sc.render.film_transparent, sc.render.dither_intensity = keep
+    w.default_value = wk
+    for o in bpy.context.scene.objects:
+        if o.name in saved:
+            if saved[o.name] is None:
+                o.data.materials.clear()
+            else:
+                for s, m in zip(o.material_slots, saved[o.name]):
+                    s.material = m
+    im = Image.open(tmp).convert('RGBA')
+    os.remove(tmp)
+    return im
+
+
+def ink(im, ids):
+    """black on every model pixel whose 4-neighbour is another model or the sky (alpha 0 or the noink black)"""
+    W, H = im.size
+    px, ip = im.load(), ids.load()
+
+    def key(x, y):
+        r, g, b, a = ip[x, y]
+        return None if a < 128 or (r < 8 and g < 8 and b < 8) else (r, g, b)
+    K = [[key(x, y) for x in range(W)] for y in range(H)]
+
+    def diff(p, q):
+        return (p is None) != (q is None) or (p is not None and max(abs(p[0] - q[0]), abs(p[1] - q[1]), abs(p[2] - q[2])) > 12)
+    for y in range(H):
+        for x in range(W):
+            k = K[y][x]
+            if k is None:
+                continue
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                nx, ny = x + dx, y + dy
+                if 0 <= nx < W and 0 <= ny < H and diff(K[ny][nx], k):
+                    px[x, y] = (0, 0, 0, 255)
+                    break
+    return im
 
 
 def save(sc, path, scale=2):
     from PIL import Image
     tmp = path + '.tmp.png'
     sc.render.filepath = tmp
+    sc.render.use_freestyle = False
     bpy.ops.render.render(write_still=True)
     im = Image.open(tmp).convert('RGBA')
+    im = ink(im, ink_pass(sc))
     if scale != 1:
         im = im.resize((im.width * scale, im.height * scale), Image.NEAREST)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -174,7 +362,8 @@ def win():
     stars(260, 900, 7)
     cam, tgt, lens = (0, 0, 0), (40, 100, 6), 34
     at, head = frame(cam, tgt, lens, 320 / 180)
-    model('asteroid', at(-0.72, -0.95, 120), 120, (8, 0, 30))
+    rock = model('asteroid', at(-0.72, -0.95, 120), 120, (8, 0, 30))
+    pixel_rock(rock, 0.9)
     model('station', at(0.62, 0.42, 190), 34, (0, 0, -20))
     # the fleet outbound, engines to the camera, noses on the station
     model('ship_frigate', at(-0.08, -0.22, 34), 13, (6, 0, head - 14))
@@ -190,7 +379,7 @@ def win():
 def lose():
     sc = reset(320, 180)
     stars(160, 900, 13, tint=(0.7, 0.8, 1))
-    model('asteroid', (0, 30, -58), 150, (4, 0, 70))
+    pixel_rock(model('asteroid', (0, 30, -58), 150, (4, 0, 70)), 0.4, seed=9)
     model('pod', (-6, 0, 6), 16, (0, 0, 30))
     model('debris', (14, -10, 2), 7, (0, 0, 80))
     model('solar', (-22, 8, 4), 9, (0, 12, 10))
