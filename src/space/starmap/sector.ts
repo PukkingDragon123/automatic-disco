@@ -54,7 +54,7 @@ export interface SectorStats { battles: number; won: number; kills: number; hull
 
 export const WIN_NODES = 5;
 /** how long a claim beacon holds out under siege before the field falls (s) */
-export const SIEGE_T = 120;
+export const SIEGE_T = 180;
 const TEMPLATE: { name: string; kind: NodeKind; x: number; z: number; faction?: Faction; yard?: boolean; yield?: Yield; desc: string }[] = [
   { name: 'MERIDIAN ROCK', kind: 'home', x: 110, z: 330, faction: 'unaa', desc: 'Home: asteroid 2031-RQ, the base dug into it. Load and unload cargo, refine fuel from ice, print parts, repair and lay down new hulls.' },
   { name: 'CINDER FIELD', kind: 'field', x: 255, z: 165, yield: { ore: 10, carbon: 2 }, desc: 'Iron-rich rubble. A claim beacon here ships ore home every minute.' },
@@ -301,7 +301,7 @@ export class Sector {
           const mine = this.nodes.filter((n) => n.owner === 'player' && n.kind !== 'home');
           const merch = this.merchants.filter((m) => m.alive).map((m) => this.nodes[m.to >= 0 ? m.to : m.at]).filter((n) => n.kind === 'field' || n.kind === 'derelict');
           const free = this.nodes.filter((n) => n.kind === 'field' && n.owner === 'neutral');
-          const pool = mine.length && this.rnd() < 0.45 ? mine : merch.length && this.rnd() < 0.6 ? merch : free.length ? free : [rock];
+          const pool = mine.length && this.rnd() < 0.35 ? mine : merch.length && this.rnd() < 0.6 ? merch : free.length ? free : [rock];
           const tgt = pool[Math.floor(this.rnd() * pool.length)];
           p.target = tgt.id; p.path = this.path(p.at, tgt.id);
           if (!p.path.length) { p.wait = 15; continue; }

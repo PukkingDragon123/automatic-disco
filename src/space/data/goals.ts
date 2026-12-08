@@ -38,6 +38,6 @@ export const GOALS: Goal[] = [
   { id: 'trade', title: 'FIRST CARGO', log: 'Load ore or ice into the cutter at the rock and sell it at a station. Credits buy parts.', check: { k: 'fleet', what: 'trades', n: 1 }, unlock: [] },
   { id: 'claim', title: 'STAKE A CLAIM', log: 'Clear a field of pirates and light a claim beacon there (3 parts). Held ground ships its yield home.', check: { k: 'fleet', what: 'claims', n: 1 }, unlock: [] },
   { id: 'hull', title: 'A SECOND HULL', log: 'Lay down a frigate at a yard: more guns for the garrisons, more hold for the cargo.', check: { k: 'fleet', what: 'ships', n: 2 }, unlock: [] },
-  { id: 'three', title: 'THREE NODES', log: 'Three nodes held. The pirates will lay siege to them: relieve every siege inside two minutes.', check: { k: 'fleet', what: 'held', n: 3 }, unlock: [] },
+  { id: 'three', title: 'THREE NODES', log: 'Three nodes held. The pirates will lay siege to them: relieve every siege inside three minutes.', check: { k: 'fleet', what: 'held', n: 3 }, unlock: [] },
   { id: 'five', title: 'HOLD FIVE', log: 'Five nodes held and the sector answers to the rock. Break Corsair Rock if the fields will not do.', check: { k: 'fleet', what: 'held', n: 5 }, unlock: [] },
 ];
