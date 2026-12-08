@@ -36,9 +36,11 @@ export class Backdrop {
   update(dt: number) {
     this.t += dt; this.k += (this.pose - this.k) * Math.min(1, dt * 1.5);
     const c = new THREE.Vector3(N * TILE / 2, 0, N * TILE * 0.46), a = this.t * 0.035 + 0.6, k = this.k;
-    const r = 150 - k * 60, h = 118 - k * 58;
+    // the title's orbit skims the crust (the dug top a thin horizon of machines, the rock's lumpy, cratered belly
+    // filling the frame under it); the pick's pass is closer and higher
+    const r = 215 - k * 120, h = 30 + k * 36;
     this.cam.position.set(c.x + Math.sin(a) * r, h, c.z + Math.cos(a) * r);
-    this.cam.lookAt(c.x, -6 + k * 4, c.z);
+    this.cam.lookAt(c.x, -24 + k * 20, c.z);
     this.base.t += dt * 6; // the star wheels round a little faster than in play (the light moves)
     this.view.sync(dt);
     this.view.focus(c.x, c.z);

@@ -25,7 +25,7 @@ import { meridianSettings } from '../ui/settings';
 export const CREST = 1.45;
 const M = (n: string) => 'space/' + n;
 const TILE_MODELS = ['rock_a', 'rock_b', 'rock_top', 'ore', 'ore_top', 'ice', 'ice_top', 'carbon', 'carbon_top', 'crust', 'floor_dug_a', 'floor_dug_b', 'floor_deck', 'lamp_post', 'pile_ore', 'pile_ice', 'pile_carbon'].map(M);
-export const BASE_MODELS = [...TILE_MODELS, M('pod'), ...Object.values(BUILD).map((d) => d.model), ...Object.values(DRONES).map((d) => d.model)];
+export const BASE_MODELS = [...TILE_MODELS, M('pod'), M('asteroid'), ...Object.values(BUILD).map((d) => d.model), ...Object.values(DRONES).map((d) => d.model)];
 export type Overlay = 'none' | 'o2' | 'power' | 'water';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _y = new THREE.Vector3(0, 1, 0);
@@ -163,6 +163,15 @@ export class BaseView {
   async load() {
     await preloadGlb(BASE_MODELS);
     for (const n of TILE_MODELS) { const a = glbReady(n); if (a) this.sets.set(n, new GlbInstances(a, this.root, 64)); }
+    // the rock's belly: the asteroid model squashed under the dug disc (its top hides below the crust cliffs), so a
+    // low orbit (the title, the crew pick) sees a lumpy, cratered body under the base and not a flat plate
+    const belly = cloneGlb(M('asteroid'));
+    if (belly) {
+      const bb = new THREE.Box3().setFromObject(belly), sz = bb.getSize(new THREE.Vector3()), W = N * TILE;
+      belly.scale.set((W * 0.92) / sz.x, (W * 0.62) / sz.y, (W * 0.92) / sz.z);
+      belly.position.set(W / 2 - ((bb.min.x + bb.max.x) / 2) * belly.scale.x, -5 - bb.max.y * belly.scale.y, W / 2 - ((bb.min.z + bb.max.z) / 2) * belly.scale.z);
+      this.root.add(belly);
+    }
     this.ready = true;
     this.sync(0);
   }

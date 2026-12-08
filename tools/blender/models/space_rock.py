@@ -155,7 +155,7 @@ m.export()
 
 # ---------------------------------------------------------------------------------------------- dug floors
 def floor_dug(name, seed):
-    m = Model(name, density=20, notes='a dug tunnel floor tile')
+    m = Model(name, density=20, ground=False, notes='a dug tunnel floor tile (no ground AO: it blotched the tiles dark)')
     b = m.body
     n = 4
     h = TILE / 2 + 0.03
@@ -197,7 +197,7 @@ def floor_dug(name, seed):
         nugget(b, (x, 0.02, z), 0.03 + 0.04 * ((k * 7) % 5) / 5, seed + k, 'rockface' if k % 3 else 'regolith', 0.6, 4)
     for k in range(5):
         x = -0.6 + k * 0.08
-        b.box((0.05, 0.02, 0.3), at=(x, 0.0, 0.5 - k * 0.06), rot=(0, 0.4, 0), zone='rockdark')
+        b.box((0.05, 0.02, 0.3), at=(x, 0.0, 0.5 - k * 0.06), rot=(0, 0.4, 0), zone='rockface')
     m.export()
 
 
