@@ -209,7 +209,7 @@ export class TradePanel {
       if (this.t.k === 'merchant') this.merchant()!.credits += p;
     }
     if (!got) { this.err(m.goods[g].stock < 1 ? 'NONE LEFT' : f.credits < buyPrice(m, g, this.standing()) ? 'NOT ENOUGH CREDITS' : 'THE HOLD IS FULL', k); return; }
-    this.sync(g);
+    this.sync(g); s.stats.trades++;
     this.ok(`Bought ${got} ${GOODS[g].name} for ${paid} CR.`, k, `-${paid} CR`);
   }
   private sell(g: GoodId, n: number, k: HTMLElement) {
@@ -222,7 +222,7 @@ export class TradePanel {
       if (mc) mc.credits -= p;
     }
     if (!sold) { this.err(f.hold[g] < 1 ? 'NOTHING TO SELL' : mc ? 'THEIR PURSE IS EMPTY' : 'THEY WILL NOT BUY', k); return; }
-    this.sync(g);
+    this.sync(g); s.stats.trades++;
     this.ok(`Sold ${sold} ${GOODS[g].name} for ${got} CR.`, k, `+${got} CR`);
   }
   private merchant() { return this.t.k === 'merchant' ? this.sys.sector!.merchants.find((q) => q.id === (this.t as { id: number }).id) ?? null : null; }

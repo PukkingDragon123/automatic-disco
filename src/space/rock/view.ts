@@ -20,6 +20,7 @@ import { BUILD, DRONES } from '../data/build';
 import type { Base, Building, Crew, Drone } from './sim';
 import type { CrewId } from '../crew/roster';
 import { Fx } from './fx';
+import { meridianSettings } from '../ui/settings';
 
 export const CREST = 1.45;
 const M = (n: string) => 'space/' + n;
@@ -90,7 +91,7 @@ function bracketTex(col: string) {
 }
 
 interface BView { b: Building; root: THREE.Group; model: THREE.Group | null; done: boolean; holo: THREE.ShaderMaterial; orig: Map<THREE.Mesh, THREE.Material | THREE.Material[]>; nodes: Record<string, THREE.Object3D | undefined>; lamp: THREE.MeshBasicMaterial[]; h: number; bounce: number; spin: number }
-interface CView { c: Crew; m: CrewModel; x: number; z: number; yaw: number; carry: THREE.Object3D | null; carryMat: string; dead: boolean; actT: number; lastAct: string; tag: string }
+interface CView { c: Crew; m: CrewModel; x: number; z: number; yaw: number; carry: THREE.Object3D | null; carryMat: string; dead: boolean; deadT: number; actT: number; lastAct: string; tag: string }
 interface DView { d: Drone; root: THREE.Group; x: number; z: number; yaw: number; nodes: Record<string, THREE.Object3D | undefined>; spin: number; tub: number; load: THREE.Object3D | null }
 
 export class BaseView {
@@ -350,13 +351,18 @@ export class BaseView {
       const m = buildCrewModel(c.id);
       m.root.traverse((o) => { const me = o as THREE.Mesh; if (me.isMesh) { me.castShadow = true; } });
       this.root.add(m.root);
-      cv = { c, m, x: c.x * TILE, z: c.y * TILE, yaw: c.facing, carry: null, carryMat: '', dead: false, actT: 0, lastAct: '', tag: '' };
+      cv = { c, m, x: c.x * TILE, z: c.y * TILE, yaw: c.facing, carry: null, carryMat: '', dead: false, deadT: 0, actT: 0, lastAct: '', tag: '' };
       this.cviews.set(c.id, cv);
     }
     cv.c = c;
     if (!c.alive) {
       if (!cv.dead) { cv.dead = true; cv.m.die(c.cause === 'SUFFOCATED' ? 'suffocate' : 'collapse', new THREE.Vector3(cv.x + 0.3, 1, cv.z + 0.3), 1.5); }
-      cv.m.update(dt);
+      // the GORE setting: ON leaves the fallen where they fell; REDUCED carries them off after a while; OFF at once
+      const g = meridianSettings.gore, keep = g === 'off' ? 2.2 : g === 'reduced' ? 12 : Infinity;
+      cv.deadT += dt;
+      if (cv.m.root.visible && cv.deadT > keep) { cv.m.root.visible = false; this.fx.puff(cv.x, cv.z, 'rock'); }
+      else if (!cv.m.root.visible && cv.deadT <= keep) cv.m.root.visible = true;
+      if (cv.m.root.visible) cv.m.update(dt);
       return;
     }
     const t = c.task, b = this.base;

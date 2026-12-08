@@ -18,6 +18,7 @@ import { ROSTER, CREW_IDS, SHIP_NAME, PROGRAM, type CrewId } from '../crew/roste
 import { CREW_SHEET, TRAIT, STATS, STAT_NAME, STAT_SHORT, STAT_DESC } from '../data/crew';
 import { installMeridianCSS, pips, px } from './theme';
 import { sfx, preloadSfx } from '../rock/audio';
+import { openSettings } from './settings';
 
 // ------------------------------------------------------------------ the rock under the stars
 export class Backdrop {
@@ -56,7 +57,7 @@ const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', parent?: HT
 export class TitleScreen implements Screen {
   private root: HTMLDivElement;
   private fade = 1;
-  constructor(readonly engine: Engine, readonly bd: Backdrop, o: { hasSave: boolean; onNew: () => void; onContinue: () => void }) {
+  constructor(readonly engine: Engine, readonly bd: Backdrop, o: { hasSave: boolean; saveInfo?: string; onNew: () => void; onContinue: () => void }) {
     installMeridianCSS(); preloadSfx();
     bd.pose = 0;
     this.root = el('div', 'mr-screen', document.body);
@@ -66,10 +67,16 @@ export class TitleScreen implements Screen {
     el('div', 'mr-st x2', logo, 'ASTEROID 2031-RQ · FIRST LANDING');
     const m = panel({ title: SHIP_NAME, tone: 'gun', lamps: ['green', 'amber'], cls: 'mr-menu', serial: 'MISSION 01', stencil: 'LANDER BAY 2', knobs: 2 });
     this.root.append(m.el);
-    if (o.hasSave) { const k = pkey('CONTINUE', () => { this.out(); o.onContinue(); }, { w: 284, h: 40, lamp: 'green', sound: 'confirm' }); m.body.append(k); bindTip(k, () => ({ title: 'CONTINUE', desc: 'Back to the base where you left it (saved as you play).' })); }
+    if (o.hasSave) {
+      const k = pkey('CONTINUE', () => { this.out(); o.onContinue(); }, { w: 284, h: 40, lamp: 'green', sound: 'confirm' }); m.body.append(k);
+      bindTip(k, () => ({ title: 'CONTINUE', desc: 'Back to the base where you left it (saved as you play, every 20 s and at each objective).' }));
+      if (o.saveInfo) el('div', 'mr-st mr-save', m.body, o.saveInfo);
+    }
     const n = pkey('NEW MISSION', () => { this.out(); o.onNew(); }, { w: 284, h: 40, lamp: o.hasSave ? 'amber' : 'green', sound: 'confirm', hazard: o.hasSave });
     m.body.append(n);
     bindTip(n, () => ({ title: 'NEW MISSION', desc: o.hasSave ? 'A fresh rock and a fresh landing party. The saved base is replaced when you launch.' : 'Pick a landing party of three and dig in.' }));
+    const st = pkey('SETTINGS', () => openSettings(), { w: 284, h: 34, lamp: false, sound: 'switch' });
+    m.body.append(st); bindTip(st, () => ({ title: 'SETTINGS', desc: 'Sound, UI scale, fullscreen, screen shake and gore.', hint: [['F10', 'anywhere']] }));
     const f = el('div', 'mr-foot', this.root); el('span', 'mr-st x2', f, 'WASD PAN · Q E TURN · WHEEL ZOOM · G DIG · 1-9 BUILD · O P H LAYERS');
     requestAnimationFrame(() => pop(logo, 0.6));
   }

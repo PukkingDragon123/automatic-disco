@@ -48,9 +48,13 @@ export type SectorEvent =
   | { k: 'contact'; c: Contact } | { k: 'siege'; node: number } | { k: 'lost'; node: number } | { k: 'claimed'; node: number }
   | { k: 'income'; node: number; y: Yield } | { k: 'merchantLost'; id: number; node: number } | { k: 'patrol'; id: number }
   | { k: 'built'; name: string; cls: ClassId } | { k: 'won' } | { k: 'nofuel'; node: number } | { k: 'baseFallen' };
-export interface SectorSave { v: 1; seed: number; t: number; nid: number; nodes: SNode[]; lanes: Lane[]; merchants: Merchant[]; patrols: Patrol[]; fleet: FleetState; standing: Record<Faction, number>; contact: Contact | null; won: boolean; spawnT: number; incomeT: number; log: string[] }
+export interface SectorSave { v: 1; seed: number; t: number; nid: number; nodes: SNode[]; lanes: Lane[]; merchants: Merchant[]; patrols: Patrol[]; fleet: FleetState; standing: Record<Faction, number>; contact: Contact | null; won: boolean; spawnT: number; incomeT: number; log: string[]; stats?: SectorStats; heat?: number }
+/** the campaign's tallies (the ending's MISSION REPORT, the fleet goals) */
+export interface SectorStats { battles: number; won: number; kills: number; hullsLost: number; claims: number; trades: number; seen: number }
 
 export const WIN_NODES = 5;
+/** how long a claim beacon holds out under siege before the field falls (s) */
+export const SIEGE_T = 120;
 const TEMPLATE: { name: string; kind: NodeKind; x: number; z: number; faction?: Faction; yard?: boolean; yield?: Yield; desc: string }[] = [
   { name: 'MERIDIAN ROCK', kind: 'home', x: 110, z: 330, faction: 'unaa', desc: 'Home: asteroid 2031-RQ, the base dug into it. Load and unload cargo, refine fuel from ice, print parts, repair and lay down new hulls.' },
   { name: 'CINDER FIELD', kind: 'field', x: 255, z: 165, yield: { ore: 10, carbon: 2 }, desc: 'Iron-rich rubble. A claim beacon here ships ore home every minute.' },
@@ -75,12 +79,17 @@ export class Sector {
   seed = 1; t = 0; nid = 1;
   nodes: SNode[] = []; lanes: Lane[] = []; merchants: Merchant[] = []; patrols: Patrol[] = [];
   fleet!: FleetState;
+  stats: SectorStats = { battles: 0, won: 0, kills: 0, hullsLost: 0, claims: 0, trades: 0, seen: 0 };
   standing: Record<Faction, number> = { unaa: 100, kessler: 10, halcyon: 10, guild: 10, pirate: -100 };
   contact: Contact | null = null;
   won = false;
   events: SectorEvent[] = [];
   log: string[] = [];
   private spawnT = 140; private incomeT = 0;
+  /** the Red Thirteen's attention (s): it runs only once the fleet is in the sector (the star map opened or the fleet
+   *  away from the rock), so the rock's first hour of digging does not wake six-hull patrols; patrol count and size
+   *  grow with it (balance runs: a lone cutter beats one raider 12/12 and loses to two 0/12) */
+  heat = 0;
   private rnd: () => number = Math.random;
 
   static create(seed: number): Sector {
@@ -106,12 +115,13 @@ export class Sector {
   static load(d: SectorSave): Sector {
     const s = new Sector();
     Object.assign(s, { seed: d.seed, t: d.t, nid: d.nid, nodes: d.nodes, lanes: d.lanes, merchants: d.merchants, patrols: d.patrols, fleet: d.fleet, standing: d.standing, contact: d.contact, won: d.won, log: d.log ?? [] });
-    s.spawnT = d.spawnT; s.incomeT = d.incomeT;
+    if (d.stats) s.stats = { ...s.stats, ...d.stats };
+    s.spawnT = d.spawnT; s.incomeT = d.incomeT; s.heat = d.heat ?? d.t;
     s.rnd = mulberry((d.seed ^ Math.floor(d.t * 10)) >>> 0);
     return s;
   }
   save(): SectorSave {
-    return { v: 1, seed: this.seed, t: this.t, nid: this.nid, nodes: this.nodes, lanes: this.lanes, merchants: this.merchants, patrols: this.patrols, fleet: this.fleet, standing: this.standing, contact: this.contact, won: this.won, spawnT: this.spawnT, incomeT: this.incomeT, log: this.log.slice(-30) };
+    return { v: 1, seed: this.seed, t: this.t, nid: this.nid, nodes: this.nodes, lanes: this.lanes, merchants: this.merchants, patrols: this.patrols, fleet: this.fleet, standing: this.standing, contact: this.contact, won: this.won, spawnT: this.spawnT, incomeT: this.incomeT, log: this.log.slice(-30), stats: { ...this.stats }, heat: this.heat };
   }
   private say(t: string) { this.log.push(t); if (this.log.length > 40) this.log.shift(); }
 
@@ -260,14 +270,17 @@ export class Sector {
   private movePatrols(dt: number) {
     const rock = this.nodes.find((n) => n.kind === 'pirate')!;
     if (rock.owner === 'pirate') {
-      this.spawnT -= dt;
-      const cap = 1 + Math.min(2, Math.floor(this.t / 600));
+      if (this.stats.seen > 0 || this.fleet.at !== 0 || this.fleet.to >= 0) this.heat += dt;
+      if (this.heat > 0) this.spawnT -= dt;
+      const cap = 1 + Math.min(2, Math.floor(this.heat / 900));
       if (this.spawnT <= 0 && this.patrols.length < cap) {
         this.spawnT = 170 + this.rnd() * 60;
-        const lvl = Math.min(4, Math.floor(this.t / 420));
-        const ships: ClassId[] = ['raider', 'raider'];
-        if (lvl >= 1) ships.push(this.rnd() < 0.5 ? 'raider' : 'marauder');
-        if (lvl >= 3) ships.push('marauder');
+        // one raider at first (a cutter's fight), two from 8 min, a third hull from 16, a marauder on top from 32
+        // (each node held brings it on sooner); a second patrol from 15 min, a third from 30
+        const lvl = Math.min(4, Math.floor(this.heat / 480 + Math.max(0, this.held() - 1) * 0.3));
+        const ships: ClassId[] = lvl >= 1 ? ['raider', 'raider'] : ['raider'];
+        if (lvl >= 2) ships.push(this.rnd() < 0.5 ? 'raider' : 'marauder');
+        if (lvl >= 4) ships.push('marauder');
         const p: Patrol = { id: this.nid++, ships: ships.map((c) => this.pirateSpec(c)), at: rock.id, to: -1, prog: 0, path: [], target: -1, wait: 3, home: false };
         this.patrols.push(p);
         this.events.push({ k: 'patrol', id: p.id });
@@ -281,14 +294,14 @@ export class Sector {
         // (a station's guns cover the traders docked there; out on the fields they are prey)
         const safe = here.kind === 'station' || here.kind === 'home';
         for (const m of this.merchants) if (!safe && m.alive && m.at === p.at && m.to < 0 && !(this.fleet.at === p.at && this.fleet.to < 0)) { m.alive = false; m.respawn = 150; this.events.push({ k: 'merchantLost', id: m.id, node: p.at }); this.say(`Pirates gut ${m.name} at ${here.name}.`); }
-        if (here.owner === 'player' && here.kind !== 'home' && here.siege <= 0 && !(this.fleet.at === p.at && this.fleet.to < 0)) { here.siege = 75; here.siegeBy = p.id; this.events.push({ k: 'siege', node: here.id }); this.say(`Pirates besiege ${here.name}! 75 s to relieve it.`); }
+        if (here.owner === 'player' && here.kind !== 'home' && here.siege <= 0 && !(this.fleet.at === p.at && this.fleet.to < 0)) { here.siege = SIEGE_T; here.siegeBy = p.id; this.events.push({ k: 'siege', node: here.id }); this.say(`Pirates besiege ${here.name}! ${SIEGE_T} s to relieve it.`); }
         if (here.siegeBy === p.id && here.siege > 0) continue;
         p.wait -= dt; if (p.wait > 0) continue;
         if (!p.path.length) {
           const mine = this.nodes.filter((n) => n.owner === 'player' && n.kind !== 'home');
           const merch = this.merchants.filter((m) => m.alive).map((m) => this.nodes[m.to >= 0 ? m.to : m.at]).filter((n) => n.kind === 'field' || n.kind === 'derelict');
           const free = this.nodes.filter((n) => n.kind === 'field' && n.owner === 'neutral');
-          const pool = mine.length && this.rnd() < 0.6 ? mine : merch.length && this.rnd() < 0.6 ? merch : free.length ? free : [rock];
+          const pool = mine.length && this.rnd() < 0.45 ? mine : merch.length && this.rnd() < 0.6 ? merch : free.length ? free : [rock];
           const tgt = pool[Math.floor(this.rnd() * pool.length)];
           p.target = tgt.id; p.path = this.path(p.at, tgt.id);
           if (!p.path.length) { p.wait = 15; continue; }
@@ -344,6 +357,8 @@ export class Sector {
   applyBattle(c: Contact, r: BattleResult): string[] {
     const notes: string[] = [];
     const f = this.fleet;
+    this.stats.battles++; if (r.winner === 0) this.stats.won++;
+    this.stats.kills += r.kills; this.stats.hullsLost += r.lost;
     // our hulls: damage, the dead, the missiles left
     const used = this.fleetSpecs().reduce((t, s) => t + (s.missiles ?? 0), 0) - r.ships.filter((s) => s.side === 0).reduce((t, s) => t + s.missiles, 0);
     f.hold.missiles = Math.max(0, f.hold.missiles - used);
@@ -408,7 +423,7 @@ export class Sector {
     const nd = this.nodes[n];
     this.fleet.hold.parts -= 3; nd.owner = 'player'; nd.siege = 0;
     if (nd.kind === 'derelict') { this.fleet.hold.salvage += Math.min(30, Math.floor(this.room())); this.fleet.hold.parts += 4; }
-    this.events.push({ k: 'claimed', node: n }); this.say(`A claim beacon is lit at ${nd.name}.`);
+    this.events.push({ k: 'claimed', node: n }); this.say(`A claim beacon is lit at ${nd.name}.`); this.stats.claims++;
     return null;
   }
   held() { return this.nodes.filter((n) => n.owner === 'player').length; }

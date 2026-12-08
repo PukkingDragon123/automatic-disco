@@ -1,11 +1,11 @@
 // MERIDIAN's interface look (V9: an extremely detailed, handmade UI). The housings, keys, slots, meters and tooltips are
 // the shared UI kit's (src/ui/kit: 3D-rendered machine panels with bevels, bolts, rivets, nameplates, lamps); the text is
-// the project's pixel font (Alagard, the kit's k7-t16/32/48) with Silkscreen (OFL, public/fonts) for the small stencilled
+// the project's pixel font (OW Text, the kit's k7-t16/32/48) with Silkscreen (OFL, public/fonts) for the small stencilled
 // labels. Icons are the Blender models themselves (the item props, the machines, the heaps) rendered through the kit's
 // ink pass into outlined pixel art, cached. This module holds the CSS for every MERIDIAN screen, the icon makers and the
 // few pixel glyphs drawn in code (trend arrows, pips).
 import * as THREE from 'three';
-import { cloneGlb, preloadGlb } from '../../models/glb';
+import { cloneGlb, preloadGlb, glbReady } from '../../models/glb';
 import { snapshot, toon, fitRoot } from '../../ui/kit/model3d';
 import { installKitStyle } from '../../ui/kit/style';
 import type { ResK } from '../data/res';
@@ -18,6 +18,8 @@ const BASE = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BA
 /** an outlined pixel-art still of a GLB (loaded first with preloadGlb); silhouette: black cut-out (a locked entry) */
 export function glbIcon(name: string, w = 24, h = 24, o: { yaw?: number; pitch?: number; zoom?: number; silhouette?: boolean } = {}): HTMLCanvasElement | null {
   const key = `mer|${name}|${w}x${h}|${o.yaw ?? 0.6}|${o.pitch ?? 0.5}|${o.zoom ?? 1}|${o.silhouette ? 's' : ''}`;
+  // (a model still loading gives no icon rather than a blank one cached for good)
+  if (!glbReady(name)) return null;
   return snapshot(key, () => {
     const g = cloneGlb(name);
     if (!g) return new THREE.Group();
@@ -95,13 +97,11 @@ export function installMeridianCSS() {
   installKitStyle();
   const s = document.createElement('style'); s.id = 'meridian-css';
   s.textContent = `
-@font-face { font-family: 'MerStencil'; src: url('${BASE}fonts/silkscreen-400.woff2') format('woff2'); font-display: block; }
-@font-face { font-family: 'MerStencilB'; src: url('${BASE}fonts/silkscreen-700.woff2') format('woff2'); font-display: block; }
 :root { --mr-amber: #f2c862; --mr-cream: #e8e2c8; --mr-dim: #9aa294; --mr-teal: #62e8d8; --mr-red: #ff5a3a; --mr-green: #5cff7a; --mr-ink: #08090c; }
-.mr-st { font-family: 'MerStencil', monospace; font-size: 8px; line-height: 8px; letter-spacing: 0; color: #d8c890; text-transform: uppercase; -webkit-font-smoothing: none; text-shadow: 1px 1px 0 #08090c; white-space: nowrap; }
-.mr-st.b { font-family: 'MerStencilB', monospace; }
-.mr-st.x2 { font-size: 16px; line-height: 16px; text-shadow: 2px 2px 0 #08090c; }
-.mr-hud { position: fixed; inset: 0; pointer-events: none; z-index: 40; font-family: 'Alagard', monospace; user-select: none; }
+.mr-st { font-family: 'OW Num', monospace; font-size: 11px; line-height: 11px; letter-spacing: 0; color: #d8c890; text-transform: uppercase; -webkit-font-smoothing: none; text-shadow: 1px 1px 0 #08090c; white-space: nowrap; }
+.mr-st.b { font-family: 'OW Num', monospace; text-shadow: 1px 0 0 currentColor; }
+.mr-st.x2 { font-size: 22px; line-height: 22px; text-shadow: 2px 2px 0 #08090c; }
+.mr-hud { position: fixed; inset: 0; pointer-events: none; z-index: 40; font-family: 'OW Text', monospace; user-select: none; }
 .mr-hud > * { pointer-events: auto; position: absolute; }
 .mr-hud canvas { image-rendering: pixelated; }
 /* resources */
@@ -126,11 +126,14 @@ export function installMeridianCSS() {
 @keyframes mr-bad { 50% { box-shadow: inset 0 0 0 1px #050607, 0 0 0 2px #ff5a3a; } }
 .mr-sep { grid-column: 1 / -1; height: 0; box-shadow: 0 1px 0 #060708, 0 2px 0 rgba(150,160,150,.2); margin: 1px 0 2px; }
 /* top strip */
-.mr-top { left: 50%; top: 12px; transform: translateX(-50%); }
-.mr-top .kp-body { display: flex; align-items: center; gap: 10px; }
-.mr-clock { display: grid; grid-template-columns: auto auto; align-items: center; gap: 2px 8px; min-width: 132px; }
+.mr-top { left: calc(50% + 24px); top: 12px; transform: translateX(-50%); }
+/* (centred in the gap between LIFE SUPPORT and OBJECTIVE, which is a little right of the middle) */
+.mr-top .kp-body { display: grid; grid-template-columns: auto auto auto; grid-template-areas: "clk spd cfg" "clk lay flt"; align-items: center; gap: 4px 6px; }
+.mr-top .mr-clock { grid-area: clk; align-self: stretch; align-content: center; padding-right: 4px; }
+.mr-top .g-spd { grid-area: spd; } .mr-top .g-lay { grid-area: lay; } .mr-top .g-flt { grid-area: flt; } .mr-top .g-cfg { grid-area: cfg; }
+.mr-clock { display: grid; grid-template-columns: auto auto; align-items: center; gap: 2px 8px; min-width: 104px; }
 .mr-clock .k7-t16 { color: #f2c862; }
-.mr-grp { display: flex; gap: 6px; align-items: center; padding: 2px 6px 2px 8px; box-shadow: inset 1px 0 0 #060708, inset 2px 0 0 rgba(150,160,150,.2); }
+.mr-grp { display: flex; gap: 4px; align-items: center; padding: 2px 2px 2px 6px; box-shadow: inset 1px 0 0 #060708, inset 2px 0 0 rgba(150,160,150,.2); }
 .mr-grp > .mr-st { writing-mode: vertical-rl; transform: rotate(180deg); color: #8e9190; }
 /* objective */
 .mr-goal { right: 14px; top: 12px; width: 300px; }
@@ -192,8 +195,8 @@ export function installMeridianCSS() {
 .mr-tag.ov.gen .k7-t16 { color: #5cff7a; } .mr-tag.ov.use .k7-t16 { color: #ffb02a; } .mr-tag.ov.off .k7-t16 { color: #8e9190; } .mr-tag.ov.bad .k7-t16 { color: #ff5a3a; }
 .mr-tag .bar { width: 26px; height: 4px; }
 /* full screens: title, pick, game over */
-.mr-screen .kkey-t.k7-t16, .mr-hud .kkey-t.k7-t16, .kp-tip .k7-t16 { font-family: 'Alagard', monospace !important; }
-.mr-screen { position: fixed; inset: 0; z-index: 50; pointer-events: none; font-family: 'Alagard', monospace; }
+.mr-screen .kkey-t.k7-t16, .mr-hud .kkey-t.k7-t16, .kp-tip .k7-t16 { font-family: 'OW Text', monospace !important; }
+.mr-screen { position: fixed; inset: 0; z-index: 50; pointer-events: none; font-family: 'OW Text', monospace; }
 .mr-screen > * { pointer-events: auto; }
 .mr-logo { position: absolute; left: 50%; top: 11%; transform: translateX(-50%); text-align: center; pointer-events: none; }
 .mr-logo .k7-t48 { font-size: 96px; line-height: 96px; letter-spacing: 6px; color: #f2c862; text-shadow: 0 0 0 #000, 4px 0 0 #08090c, -4px 0 0 #08090c, 0 4px 0 #08090c, 0 -4px 0 #08090c, 4px 8px 0 #5a3a10, 8px 12px 0 #08090c, 0 18px 24px rgba(0,0,0,.6); }
@@ -201,6 +204,7 @@ export function installMeridianCSS() {
 .mr-logo .mr-st { margin: 8px auto 0; color: #b8b49e; letter-spacing: 3px; display: table; padding: 3px 10px; background: rgba(4, 5, 8, .7); }
 .mr-menu { position: absolute; left: 50%; top: 52%; transform: translateX(-50%); width: 340px; }
 .mr-menu .kp-body { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 4px 6px; }
+.mr-menu .mr-save { text-align: center; color: #a8a890; white-space: normal; line-height: 13px; margin: -4px 4px 2px; }
 .mr-foot { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; color: #6c6862; pointer-events: none; }
 .mr-pick { position: absolute; inset: 12px 20px; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
 .mr-pick .head .kp-body { display: flex; align-items: center; gap: 16px; }

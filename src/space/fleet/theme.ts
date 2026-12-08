@@ -145,10 +145,10 @@ export function installFleetCSS() {
   if (css) return; css = true;
   const s = document.createElement('style'); s.id = 'fleet-css';
   s.textContent = `
-.fl-hud { position: fixed; inset: 0; pointer-events: none; z-index: 40; font-family: 'Alagard', monospace; user-select: none; }
+.fl-hud { position: fixed; inset: 0; pointer-events: none; z-index: 40; font-family: 'OW Text', monospace; user-select: none; }
 .fl-hud > * { pointer-events: auto; position: absolute; }
 .fl-hud canvas, .fl-modal canvas { image-rendering: pixelated; }
-.fl-hud .kkey-t.k7-t16, .fl-modal .kkey-t.k7-t16 { font-family: 'Alagard', monospace !important; }
+.fl-hud .kkey-t.k7-t16, .fl-modal .kkey-t.k7-t16 { font-family: 'OW Text', monospace !important; }
 .fl-badge { vertical-align: middle; flex: none; }
 .fl-well { background: #0a0c0e; box-shadow: inset 0 0 0 1px #050607, inset 2px 2px 0 #000, inset -1px -1px 0 #2c3238; }
 .fl-y { color: #f2c862; } .fl-c { color: #e8e2c8; } .fl-d { color: #9aa294; } .fl-g { color: #5cff7a; } .fl-r { color: #ff7a5a; } .fl-t { color: #62e8d8; }
@@ -259,7 +259,7 @@ export function installFleetCSS() {
 .fl-tag .hb { display: grid; gap: 1px; }
 .fl-tag .hb canvas { width: 34px; height: 4px; }
 /* modal panels (contact, trade, after action, the win) */
-.fl-modal { position: fixed; inset: 0; z-index: 48; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(2,3,8,.35), rgba(2,3,8,.72)); font-family: 'Alagard', monospace; }
+.fl-modal { position: fixed; inset: 0; z-index: 48; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgba(2,3,8,.35), rgba(2,3,8,.72)); font-family: 'OW Text', monospace; }
 .fl-modal > .kp { position: relative; }
 .fl-contact { width: 640px; }
 .fl-contact .kp-body { display: grid; grid-template-columns: 116px 1fr; gap: 8px 12px; }

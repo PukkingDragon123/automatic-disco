@@ -1,5 +1,5 @@
 // SHIP TYCOON v8 · the management UI over the cutaway, in the HUD's frame language (frame8 housings: machined plates,
-// bolts, wells, lamps; Alagard 16 / 32; 3D-rendered icons; recorded CC0 sounds). References: Fallout Shelter's room
+// bolts, wells, lamps; OW Text 16 / 32; 3D-rendered icons; recorded CC0 sounds). References: Fallout Shelter's room
 // cards and drag-to-assign, Two Point's room panels, Space Haven's power bars, ONI's resource strip with rates,
 // FTL's ship view.
 //   TOP BAR      the ship's name and clock, every stock with its rate per minute (air, food, data, parts, power bars,
@@ -811,7 +811,7 @@ function css() {
   if (styled) return; styled = true;
   const s = document.createElement('style'); s.id = 'ty8-css';
   s.textContent = `
-.ty8 { position: fixed; inset: 0; pointer-events: none; font-family: 'Alagard', monospace; color: #f4eed8; z-index: 3; }
+.ty8 { position: fixed; inset: 0; pointer-events: none; font-family: 'OW Text', monospace; color: #f4eed8; z-index: 3; }
 .ty8 .pe { pointer-events: auto; }
 .ty8 canvas { display: block; }
 .ty8 .k8-cap, .ty8 .k8-val, .ty8 .k8-label { text-shadow: 1px 1px 0 #08090c; }

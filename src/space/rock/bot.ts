@@ -50,7 +50,10 @@ export class Bot {
   private build() {
     const b = this.b;
     // keep a few spare marks so the diggers never run dry (more ore and carbon as the base grows)
-    if (b.t > 60 && this.marks() < 4 && b.piles.size < 10) { this.moreDigs(); this.moreDigs(); }
+    // (heaps of a full store wait on the floor for good: they do not count, or a full ore store stopped all digging
+    // and the carbon the lab needed was never cut)
+    const cap = b.caps(), waiting = [...b.piles.values()].filter((p) => b.res[p.mat] < cap[p.mat] - 1).length;
+    if (b.t > 60 && this.marks() < 4 && waiting < 10) { this.moreDigs(); this.moreDigs(); }
     const step = this.plan[0]; if (!step) return;
     if (step.startsWith('room:')) {
       const type = step.slice(5) as RoomType;
@@ -80,7 +83,8 @@ export class Bot {
   /** mark the nearest unmarked ore / carbon / ice face (whichever stock is lowest) */
   private moreDigs() {
     const b = this.b, g = b.grid;
-    const want = b.res.carbon < b.res.ore * 0.4 ? K.CARBON : b.res.ice < 20 ? K.ICE : K.ORE;
+    const cap = b.caps(), full = (m: 'ore' | 'carbon' | 'ice') => b.res[m] >= cap[m] - 1;
+    const want = (b.res.carbon < b.res.ore * 0.4 || full('ore')) && !full('carbon') ? K.CARBON : b.res.ice < 20 && !full('ice') ? K.ICE : full('ore') ? K.ICE : K.ORE;
     let best = -1, bd = 1e9;
     for (let i = 0; i < N * N; i++) {
       if (g.mark[i] || this.reserved.has(i) || !DIGGABLE(g.kind[i])) continue;

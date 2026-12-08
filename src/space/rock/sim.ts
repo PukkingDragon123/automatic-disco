@@ -17,7 +17,7 @@
 // Events (this.events) tell the view what to animate (dust, sparks, placement bounce, deaths, toasts).
 import { Grid, generate, N, K, HARD, YIELD, DIGGABLE, rng } from './grid';
 import { BUILD, ROOMS, DRONES, PARTS, type BuildId, type RoomType, type DroneKind, type PartId } from '../data/build';
-import { GOALS, START_UNLOCKS, type Goal } from '../data/goals';
+import { GOALS, START_UNLOCKS, FLEET_PROGRESS, type Goal } from '../data/goals';
 import { CREW_SHEET, TRAIT, type TraitK } from '../data/crew';
 import type { CrewId } from '../crew/roster';
 import type { Mat, Cost } from '../data/res';
@@ -181,6 +181,7 @@ export class Base {
     if (c.k === 'room') return [this.rooms.some((r) => r.type === c.id && this.roomWorks(r)) ? 1 : 0, 1];
     if (c.k === 'drone') return [this.drones.some((d) => d.kind === c.kind) ? 1 : 0, 1];
     if (c.k === 'research') return [Math.min(c.n, Math.floor(this.res.data)), c.n];
+    if (c.k === 'fleet') return [Math.min(c.n, FLEET_PROGRESS.get(c.what)), c.n];
     return [Math.min(c.n, Math.floor(this.res[c.res])), c.n];
   }
 

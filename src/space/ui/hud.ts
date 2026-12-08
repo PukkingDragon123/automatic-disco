@@ -1,7 +1,8 @@
 // The asteroid base HUD (V9: detailed and handmade, readable, not overwhelming). Kit housings throughout:
 //   LIFE SUPPORT (top left)  O2, water, power, food gauges: a model icon, the value, an LED bar, a trend arrow (per
 //                            minute, from the sim's history), a tooltip with what makes and uses it; ore, ice, carbon below
-//   CLOCK (top centre)       sol and sun, pause / 1x / 2x / 3x keys, the O2 / power / water overlay keys (ONI layers)
+//   CLOCK (top centre)       sol and sun beside two rows: pause / 1x / 2x / 3x and SETTINGS; the O2 / power / water
+//                            overlay keys (ONI layers) and the star MAP
 //   OBJECTIVE (top right)    the goal in the mission's voice, its progress, the builds it unlocks; alerts under it
 //   CREW (left)              a card each: portrait, name, job, what they are doing, five need bars (air, food, rest,
 //                            health, morale); click to select and follow
@@ -38,6 +39,8 @@ export interface HudHost {
   project(v: THREE.Vector3): { x: number; y: number; on: boolean };
   camDist(): number;
   hint: string;
+  /** the SETTINGS screen (src/space/ui/settings.ts), paused under it */
+  settings?(): void;
 }
 
 const CATS: [Cat, string][] = [['life', 'LIFE'], ['power', 'POWER'], ['crew', 'CREW'], ['robots', 'ROBOTS']];
@@ -151,20 +154,21 @@ export class Hud {
     const ck = el('div', 'mr-clock', p.body);
     this.day = el('span', 'k7-t16', ck, 'SOL 1');
     this.clockT = el('span', 'mr-st', ck, '06:00');
-    this.sun = el('canvas', '', ck); this.sun.style.gridColumn = '1 / -1'; this.sun.style.width = '132px'; this.sun.style.height = '8px';
+    this.sun = el('canvas', '', ck); this.sun.style.gridColumn = '1 / -1'; this.sun.style.width = '104px'; this.sun.style.height = '8px';
     bindTip(ck, () => { const b = this.host.base; return { title: 'SOL AND SUN', desc: `A sol on the rock is ${DAY} s. Solar wings only work while the star is up; batteries carry the night.`, rows: [['SUN', Math.round(b.sun() * 100), '%'], ['MISSION TIME', `${Math.floor(b.t / 60)}:${String(Math.floor(b.t % 60)).padStart(2, '0')}`]] }; });
-    const sg = el('div', 'mr-grp', p.body); el('span', 'mr-st', sg, 'SPEED');
+    const sg = el('div', 'mr-grp g-spd', p.body); el('span', 'mr-st', sg, 'SPEED');
     ['||', '1x', '2x', '3x'].forEach((l, i) => { const k = pkey(l, () => this.host.setSpeed(i), { w: 48, h: 30, lamp: i === 0 ? 'red' : 'green', sound: 'switch' }); sg.append(k); this.speedKeys.push(k); bindTip(k, () => ({ title: i === 0 ? 'PAUSE' : `SPEED ${l}`, hint: [[i === 0 ? 'SPACE' : String(i), i === 0 ? 'pause / resume' : 'set speed']] })); });
-    const og = el('div', 'mr-grp', p.body); el('span', 'mr-st', og, 'LAYER');
+    const og = el('div', 'mr-grp g-lay', p.body); el('span', 'mr-st', og, 'LAYER');
     const ovs: [Overlay, string, string, string][] = [['o2', 'O2', 'O', 'Oxygen: the tunnel floor tinted by its air (red none, amber thin, green good, teal rich).'], ['power', 'PWR', 'P', 'Power: every machine labelled with what it makes or draws (kW).'], ['water', 'H2O', 'H', 'Water: melters, tanks, electrolyzers and racks with their flows.']];
-    for (const [o, l, key, d] of ovs) { const k = pkey(l, () => this.host.setOverlay(this.host.view.overlay === o ? 'none' : o), { w: 64, h: 30, lamp: 'teal', sound: 'toggle' }); og.append(k); this.ovKeys[o] = k; bindTip(k, () => ({ title: `${l} LAYER`, desc: d, hint: [[key, 'toggle']] })); }
+    for (const [o, l, key, d] of ovs) { const k = pkey(l, () => this.host.setOverlay(this.host.view.overlay === o ? 'none' : o), { w: 62, h: 30, lamp: 'teal', sound: 'toggle' }); og.append(k); this.ovKeys[o] = k; bindTip(k, () => ({ title: `${l} LAYER`, desc: d, hint: [[key, 'toggle']] })); }
     // the fleet's star map (src/space/starmap, through hooks.starmap)
-    if (hooks.starmap?.open) { const fg = el('div', 'mr-grp', p.body); el('span', 'mr-st', fg, 'FLEET'); const k = pkey('MAP', () => hooks.starmap?.open?.(), { w: 64, h: 30, lamp: 'amber', sound: 'confirm' }); fg.append(k); bindTip(k, () => ({ title: 'STAR MAP', desc: 'The sector: your ships, the stations and lanes, merchants and pirates. Trade, raid, claim fields: hold five nodes.', hint: [['M', 'open']] })); }
+    if (hooks.starmap?.open) { const fg = el('div', 'mr-grp g-flt', p.body); el('span', 'mr-st', fg, 'FLEET'); const k = pkey('MAP', () => hooks.starmap?.open?.(), { w: 64, h: 30, lamp: 'amber', sound: 'confirm' }); fg.append(k); bindTip(k, () => ({ title: 'STAR MAP', desc: 'The sector: your ships, the stations and lanes, merchants and pirates. Trade, raid, claim fields: hold five nodes.', hint: [['M', 'open']] })); }
+    if (this.host.settings) { const cg = el('div', 'mr-grp g-cfg', p.body); el('span', 'mr-st', cg, 'MENU'); const k = pkey('CFG', () => this.host.settings?.(), { w: 64, h: 30, lamp: 'amber', sound: 'switch' }); cg.append(k); bindTip(k, () => ({ title: 'SETTINGS', desc: 'Sound, UI scale, fullscreen, screen shake and gore; SAVE & TITLE. The base waits while it is open.', hint: [['ESC', 'with nothing selected'], ['F10', 'anywhere']] })); }
   }
   private updTop() {
     const b = this.host.base, sol = Math.floor(b.t / DAY) + 1, f = (b.t % DAY) / DAY, hh = Math.floor(f * 24), mm = Math.floor((f * 24 - hh) * 60);
     this.day.textContent = `SOL ${sol}`; this.clockT.textContent = `${String((hh + 6) % 24).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-    ledBar(this.sun, 132, 8, b.sun(), '#eecc8e', '#2a2210', { segs: 22 });
+    ledBar(this.sun, 104, 8, b.sun(), '#eecc8e', '#2a2210', { segs: 18 });
     this.speedKeys.forEach((k, i) => k.setOn(this.host.speed === i));
     for (const [o, k] of Object.entries(this.ovKeys)) k.setOn(this.host.view.overlay === o);
   }
@@ -520,6 +524,13 @@ export class Hud {
       }
     }
     for (const [k, e] of this.tagEls) if (!live.has(k)) { e.remove(); this.tagEls.delete(k); }
+    // a tag never slides under a panel (it would show clipped at the panel's edge): it hides until clear
+    const obs = [...this.root.children].filter((c) => (c as HTMLElement).offsetParent !== null).map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0);
+    for (const e of this.tagEls.values()) {
+      const x = parseFloat(e.style.left), y = parseFloat(e.style.top), w = e.offsetWidth, h = e.offsetHeight;
+      const l = x - w / 2, t = y - h, hit = obs.some((r) => l < r.right + 4 && l + w > r.left - 4 && t < r.bottom + 4 && y > r.top - 4);
+      e.style.visibility = hit ? 'hidden' : '';
+    }
   }
 
   // ---------------------------------------------------------------- tick

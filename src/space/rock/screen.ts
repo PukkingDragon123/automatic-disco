@@ -25,13 +25,18 @@ import { Bot } from './bot';
 import { taskLabel } from './agents';
 import { Hud, type HudHost, type Tool, type Sel } from '../ui/hud';
 import { sfx, preloadSfx, ambience } from './audio';
-import { installMeridianCSS } from '../ui/theme';
+import { installMeridianCSS, preloadIcons } from '../ui/theme';
 import { hooks } from '../hooks';
+import { settingsOpen } from '../ui/settings';
 
 export interface BaseScreenOpts {
   save?: (s: BaseSave) => void;
   /** the mission is lost: NEW MISSION / TITLE from the game-over panel */
   onNew?: () => void; onTitle?: () => void;
+  /** the mission is lost: the composed lose screen (src/space/ui/ending.ts) instead of the plain panel */
+  onLose?: (why: string) => void;
+  /** the SETTINGS screen (the HUD's CFG key, Esc with nothing selected) */
+  onSettings?: () => void;
   /** QA: the autopilot plays */
   auto?: boolean;
 }
@@ -68,7 +73,8 @@ export class BaseScreen implements Screen, HudHost {
     this.view = new BaseView(base);
     if (o.auto) this.bot = new Bot(base);
     preloadSfx();
-    void this.view.load().then(() => { this.hud = new Hud(this); ambience(true); });
+    // the HUD's icons are snapshots of the item models: load them first (a snapshot of a model still loading is blank)
+    void Promise.all([this.view.load(), preloadIcons()]).then(() => { this.hud = new Hud(this); ambience(true); });
     this.bindInput();
     hooks.base = this.api();
   }
@@ -88,6 +94,7 @@ export class BaseScreen implements Screen, HudHost {
       // the fleet's screens sit on top of this one (engine.push): they keep the rock's clock running through here
       tick: (dt: number) => { if (b.lost) return; this.bot?.update(dt); b.update(dt); this.events(); this.saveT += dt; if (this.saveT > 20) { this.saveT = 0; this.o.save?.(b.save()); } },
       lost: () => b.lost ?? null,
+      settings: () => this.settings(),
     };
   }
 
@@ -99,6 +106,9 @@ export class BaseScreen implements Screen, HudHost {
     if (t.k !== 'build') this.view.hideGhost();
     uiSfx(t.k === 'select' ? 'back' : 'select', 0.4);
   }
+  settings() { this.o.onSettings?.(); }
+  /** save the base now (SAVE & TITLE) */
+  saveNow() { if (!this.base.lost) this.o.save?.(this.base.save()); }
   select(s: Sel | null, follow = false) {
     this.view.selected = s;
     if (follow && s?.kind === 'c') { const id = s.id as string; this.cam.followFn(() => this.view.crewWorld(id as never)); }
@@ -183,7 +193,7 @@ export class BaseScreen implements Screen, HudHost {
     this.off.push(this.input.onKey((e) => this.key(e)));
   }
   private key(e: KeyboardEvent) {
-    if (this.base.lost || this.engine.screen !== this) return;
+    if (this.base.lost || this.engine.screen !== this || settingsOpen()) return;
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     if (k === ' ') { this.speed = this.speed ? 0 : 1; uiSfx('switch', 0.4); e.preventDefault(); }
     else if (k === '[') this.setSpeed(this.speed - 1);
@@ -196,7 +206,7 @@ export class BaseScreen implements Screen, HudHost {
     else if (k === 'h') this.setOverlay(this.view.overlay === 'water' ? 'none' : 'water');
     else if (k === 'f' && this.view.selected) this.select(this.view.selected, true);
     else if (k === 'm' && hooks.starmap?.open) hooks.starmap.open();
-    else if (k === 'Escape') { if (this.tool.k !== 'select') this.setTool({ k: 'select' }); else this.select(null); }
+    else if (k === 'Escape') { if (this.tool.k !== 'select') this.setTool({ k: 'select' }); else if (this.view.selected) this.select(null); else this.settings(); }
     else if (/^[0-9]$/.test(k)) { const id = this.hud?.hotkey(k); if (id) this.setTool({ k: 'build', id, rot: 0 }); }
   }
   private fail(why: string) { this.err = why; this.errT = 2.5; uiSfx('error', 0.45); }
@@ -329,6 +339,7 @@ export class BaseScreen implements Screen, HudHost {
   // ---------------------------------------------------------------- lose
   private gameOver() {
     const b = this.base;
+    if (this.o.onLose) { this.o.save?.(b.save()); this.o.onLose(b.lost ?? 'THE MISSION IS LOST'); return; }
     const p = panel({ title: 'MISSION LOST', tone: 'red', lamps: ['red', 'red'], cls: 'mr-over', hazard: true, stencil: 'UNAA MERIDIAN · CASUALTY REPORT' });
     p.el.style.position = 'fixed'; p.el.style.zIndex = '70';
     const h = document.createElement('span'); h.className = 'k7-t32'; h.textContent = b.lost ?? ''; p.body.append(h);

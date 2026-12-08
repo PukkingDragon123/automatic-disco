@@ -209,7 +209,9 @@ export function thinkCrew(b: Base, c: Crew) {
     } else if (q.def === 'lab_bench') {
       const key = 'l:' + q.id; if (b.claims.has(key)) continue;
       const a = bestAccess(b, q); if (a < 0) continue;
-      consider(mk('research', q.y * N + q.x, a, q.id, key), 1.6 + 0.3 * lvl(c, 'tech') - dist(a) * 0.04);
+      // a spare-hands job, but the work in front when the objective is research (else digging and hauling, which never
+      // run out, kept every bench empty: balance runs stalled at SURVEY for an hour)
+      consider(mk('research', q.y * N + q.x, a, q.id, key), (b.goalNow()?.check.k === 'research' ? 4.7 : 1.6) + 0.3 * lvl(c, 'tech') - dist(a) * 0.04);
     }
   }
   for (const r of b.rooms) {

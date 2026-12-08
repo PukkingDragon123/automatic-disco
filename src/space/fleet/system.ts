@@ -15,11 +15,12 @@ import type { Input } from '../../app/input';
 import { toast } from '../../ui/kit';
 import { hooks, useHook, type BaseApi, type StarBody, type TradeOffer } from '../hooks';
 import { readSave, writeSave } from '../save';
-import { Sector, type Contact, type SectorEvent, type SectorSave, type SNode } from '../starmap/sector';
+import { Sector, WIN_NODES, SIEGE_T, type Contact, type SectorEvent, type SectorSave, type SNode } from '../starmap/sector';
 import { autoResolve, type BattleResult, type BattleSpec, type ShipSpec } from '../battle/sim';
 import { evalBattles } from '../battle/eval';
 import { CLASSES, GOODS, type ClassId, type GoodId } from './data';
 import { registerCaptains } from './captains';
+import { FLEET_PROGRESS } from '../data/goals';
 import { fsfx } from './audio';
 import type { Backdrop } from '../battle/view';
 
@@ -44,6 +45,8 @@ export class FleetSystem {
     registerCaptains();
     const loop = () => { requestAnimationFrame(loop); try { this.frame(); } catch (e) { console.error('fleet', e); } };
     requestAnimationFrame(loop);
+    // the progression's sector goals (data/goals.ts) read the bound sector
+    FLEET_PROGRESS.get = (w) => { const s = this.sector; if (!s) return 0; return w === 'held' ? s.held() : w === 'ships' ? s.fleet.ships.length : s.stats[w] ?? 0; };
     useHook('fleet', {
       ships: () => (this.sector?.fleet.ships ?? []).map((s) => ({ id: s.id, name: s.name, hull: s.hull, crew: [] })),
       build: (kind) => {
@@ -124,7 +127,7 @@ export class FleetSystem {
         fsfx('klaxon', { vol: 0.45, gap: 2 }); fsfx('radio', { vol: 0.4 });
         break;
       }
-      case 'siege': if (!mapUp) toast(`<b>${N(e.node)}</b> is under siege: 75 s to relieve it.`, 'warn', 6000); fsfx('klaxon', { vol: 0.3, gap: 2 }); break;
+      case 'siege': if (!mapUp) toast(`<b>${N(e.node)}</b> is under siege: ${SIEGE_T} s to relieve it.`, 'warn', 6000); fsfx('klaxon', { vol: 0.3, gap: 2 }); break;
       case 'lost': if (!mapUp) toast(`<b>${N(e.node)}</b> fell to the pirates.`, 'warn', 6000); fsfx('dark', { vol: 0.5, gap: 1 }); break;
       case 'claimed': if (!mapUp) toast(`A claim beacon burns at <b>${N(e.node)}</b>. Held: ${s.held()} / 5.`, 'good', 5000); this.persist(); break;
       case 'built': if (!mapUp) toast(`<b>${e.name}</b> (${CLASSES[e.cls].name}) launches from the rock's slip.`, 'good', 5000); fsfx('built', { vol: 0.5 }); this.persist(); break;
@@ -152,6 +155,7 @@ export class FleetSystem {
   private mapScreen: { trade(t: TradeWith): void; after(r: BattleResult, notes: string[], auto: boolean): void } | null = null;
   open() {
     const s = this.bind(); if (!s || this.onTop() || this.base?.lost?.()) return;
+    s.stats.seen = (s.stats.seen ?? 0) + 1;
     void import('../starmap/screen').then(({ StarmapScreen }) => {
       if (this.onTop()) return;
       const m = new StarmapScreen(this.engine, this.input, this);
@@ -245,6 +249,19 @@ export class FleetSystem {
       s.contact = { k: 'garrison', node: n.id };
       this.open();
       this.whenMap(() => this.fight(true, { ff: Number(P.get('bt') ?? (want === 'loot' ? 240 : 20)), auto: true }));
+      return;
+    }
+    // the campaign played out by auto-resolve: the nearest fields cleared and claimed until five nodes are held (the
+    // sector then wins on its own clock and the flow opens the win screen)
+    if (want === 'win') {
+      const order = s.nodes.filter((n) => (n.kind === 'field' || n.kind === 'derelict') && n.owner !== 'player').sort((a, b) => s.path(0, a.id).length - s.path(0, b.id).length);
+      for (const n of order) {
+        if (s.held() >= WIN_NODES) break;
+        for (let k = 0; k < 3 && n.garrison.length; k++) { three(); f.at = n.id; f.to = -1; f.path = []; const c: Contact = { k: 'garrison', node: n.id }; s.contact = c; s.applyBattle(c, autoResolve(this.spec(c))); }
+        three(); f.at = n.id; f.to = -1; f.path = []; if (f.hold.parts < 3) give('parts', 9);
+        s.claim(n.id);
+      }
+      f.at = 0; f.to = -1; f.path = []; this.persist();
       return;
     }
     if (want === 'eval') { const r = evalBattles(20); (window as unknown as Record<string, unknown>).__eval = r; console.log('fleet eval', JSON.stringify(r.summary)); console.table(r.rows); }

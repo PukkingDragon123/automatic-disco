@@ -1,0 +1,13 @@
+/* MERIDIAN's page sheet (space.html loads no ODDWORLD style.css): the page, the canvas and the UI layer, at whole
+   pixels with smoothing off. The faces come from src/art/fonts.css only (imported beside this in main.ts); MERIDIAN's
+   housings are the kit's (src/ui/kit) plus src/space/ui/theme.ts. --mz is the SETTINGS screen's UI SCALE. */
+:root { --ink: #d9d2bf; --hot: #f2c862; --dim: #8a8f86; --glow: #62e8d8; --steel: #8d8f8a; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #050607; color: var(--ink); font-family: 'OW Text', monospace; cursor: var(--cur-point); user-select: none; -webkit-font-smoothing: none; font-smooth: never; }
+#view { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+#ui { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
+#ui > * { pointer-events: auto; }
+#ui .ghost { pointer-events: none; }
+img, canvas { image-rendering: pixelated; }
+b { color: var(--hot); font-weight: normal; }
+i { font-style: normal; color: var(--dim); }
+.mr-hud, .mr-screen, .fl-hud, .fl-modal, .mr-end, .mr-set { zoom: var(--mz, 1); }
