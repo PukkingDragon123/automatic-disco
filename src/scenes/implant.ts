@@ -178,7 +178,7 @@ export function openImplant(L: SpliceLab, beastId: number | null, part0?: string
         L.showBanner(`${partName(part).toUpperCase()} FITTED`, `${b.name.toUpperCase()} · BOOKED AT THE IMPLANT TABLE`, false, 4200);
       });
       if (t > 4.8 && t < 5.2) B3.squash = [1.06 - 0.06 * seg(t, 4.8, 5.2), 0.96 + 0.04 * seg(t, 4.8, 5.2)];
-      if (t > 4.9 && t < 5.9) for (const e of B3.eyes()) st.fx.glowPuff(e.x, e.y, e.z, 0x8ff4ff, 1.8 * (1 - seg(t, 5.5, 5.9)), 0.07, 1);
+      B3.eyeGlow(st.camera, 0x8ff4ff, t > 4.9 && t < 5.9 ? 1 - seg(t, 5.5, 5.9) : 0, 0.42);
       if (t > 5.0) arm.reach(new THREE.Vector3(AT.table.x + 0.6, 1.9, AT.table.z + 0.4));
       if (t > 6.2) { busy = false; inst?.setDisabled(false); b = R.byId(b.id) ?? b; list(); showPart(part); for (const m of mons) m.redraw(); void why; }
       return true;

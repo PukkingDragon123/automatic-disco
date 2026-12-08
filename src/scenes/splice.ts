@@ -45,7 +45,7 @@ export function runSplice(L: SpliceLab) {
   const fired = new Set<string>();
   const at = (k: string, when: number, fn: () => void) => { if (t >= when && !fired.has(k)) { fired.add(k); fn(); } };
   const backs = [0, 1].map((i) => { const b = L.parents[i]; const bx = b?.bounds(); return new THREE.Vector3(AT.cradle[i].x, bx ? bx.max.y + 0.05 : 1.4, AT.cradle[i].z); });
-  const eyeGlow = (b: Beast3D, col: number, k: number) => { for (const e of b.eyes()) st.fx.glowPuff(e.x, e.y, e.z, col, 1.6 * k, 0.07, k); };
+  const eyeGlow = (b: Beast3D, col: number, k: number) => b.eyeGlow(st.camera, col, k, 0.3);
   L.spliceProg = 0; L.growK = 0;
   return {
     update(dt: number): boolean {
@@ -128,7 +128,7 @@ export function runSplice(L: SpliceLab) {
         st.kick(0.25);
       });
       if (kid && t >= 13.25) { kid.squash = curve(BIRTH, t - 13.25); kid.look.yaw = 0.6 * sm(seg(t, 13.9, 14.4)); kid.look.pitch = 0.3 * sm(seg(t, 13.9, 14.4)); }
-      if (kid && t > 13.9 && t < 14.9) eyeGlow(kid, 0xfff2a0, 1 - seg(t, 13.9, 14.9));
+      if (kid) eyeGlow(kid, 0xfff2a0, t > 13.9 && t < 14.9 ? 1 - seg(t, 14.3, 14.9) : 0);
       at('eyes', 13.9, () => {
         scSfx('pulse', 0.5);
         const arch = kidG ? archetypeOf(kidG) : null;

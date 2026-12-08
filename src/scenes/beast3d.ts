@@ -7,6 +7,14 @@ import type { Design } from '../life/design';
 import { Species } from '../game/species';
 import { makeInstance, type CreatureFx } from '../life/creatureMesh';
 import { Animator, type AnimIn, type AnimState } from '../life/anim';
+import { GN_DECL } from '../gfx/gbuf';
+
+// the eye glow: soft additive cards at the eye bones, turned to the camera (no outline, no G-buffer normal)
+const GLOW_G = new THREE.PlaneGeometry(1, 1);
+const GLOW_V = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }';
+const GLOW_F = GN_DECL + `uniform vec3 uCol; uniform float uK; varying vec2 vUv;
+void main(){ float r = length(vUv - 0.5) * 2.0; float a = 1.0 - smoothstep(0.0, 1.0, r); a = a * a * uK;
+  gl_FragColor = vec4(uCol * a * (1.0 + 1.4 * step(r, 0.18)), a); gNormal = vec4(0.0); }`;
 
 let nextId = -20000;
 const _v = new THREE.Vector3();
@@ -73,8 +81,21 @@ export class Beast3D {
     if (!out.length) { const box = new THREE.Box3().setFromObject(m); out.push(new THREE.Vector3(box.max.x, box.max.y * 0.9, (box.min.z + box.max.z) / 2)); }
     return out;
   }
+  private glows: THREE.Mesh[] = []; private glowM: THREE.ShaderMaterial | null = null;
+  /** light the eyes (k 0..1; 0 puts them out): a soft card per eye, size metres across, facing cam */
+  eyeGlow(cam: THREE.Camera, col: number, k: number, size = 0.3) {
+    if (k <= 0.01 && !this.glows.length) return;
+    this.glowM ??= new THREE.ShaderMaterial({ uniforms: { uCol: { value: new THREE.Color() }, uK: { value: 0 } }, vertexShader: GLOW_V, fragmentShader: GLOW_F, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+    const E = k > 0.01 ? this.eyes() : [];
+    while (this.glows.length < E.length) { const m = new THREE.Mesh(GLOW_G, this.glowM); m.renderOrder = 6; m.frustumCulled = false; this.root.add(m); this.glows.push(m); }
+    (this.glowM.uniforms.uCol.value as THREE.Color).set(col); this.glowM.uniforms.uK.value = Math.min(1, k);
+    this.glows.forEach((m, i) => {
+      const p = E[i]; m.visible = !!p; if (!p) return;
+      m.position.copy(p); this.root.worldToLocal(m.position); m.quaternion.copy(cam.quaternion); m.scale.setScalar(size * (0.7 + 0.5 * k));
+    });
+  }
   /** the beast's world bounds now */
   bounds() { return this.mesh ? new THREE.Box3().setFromObject(this.mesh) : new THREE.Box3(this.pos.clone(), this.pos.clone()); }
   geometry() { return this.sp ? this.sp.model.geo : null; }
-  dispose() { if (this.mesh) { this.root.remove(this.mesh); (this.mesh.material as THREE.Material).dispose(); } this.mesh = null; }
+  dispose() { this.glowM?.dispose(); if (this.mesh) { this.root.remove(this.mesh); (this.mesh.material as THREE.Material).dispose(); } this.mesh = null; }
 }
