@@ -65,6 +65,10 @@ export class StarmapScreen implements Screen {
   private tagEls = new Map<string, HTMLDivElement>();
   private hoverTip = -1;
   private contactShown: Contact | null = null;
+  /** HAIL pressed far off: trade with this merchant once the fleet docks at its node */
+  private hailOnArrival: { node: number; id: number } | null = null;
+  /** where each tag sat last frame (the layout prefers it: tags do not hop) */
+  private tagSlot = new Map<string, number>();
   private V = new THREE.Vector3();
   ready = false;
 
@@ -200,7 +204,10 @@ export class StarmapScreen implements Screen {
         elx('div', 'mr-st fl-d', t, `${CLASSES[m.cls].name} · ${CAPTAINS[m.captain]?.name ?? ''}`);
         bindTip(row, () => ({ title: m.name, sub: `${CLASSES[m.cls].name} · ${FACTIONS[m.faction].name}`, desc: CLASSES[m.cls].desc, rows: (Object.entries(m.cargo) as [GoodId, number][]).filter(([, v]) => v > 0).map(([g, v]) => [GOODS[g].name, v, GOODS[g].unit]) }));
         const ks = elx('div', 'ks', row);
-        const hail = pkey('HAIL', () => this.trade({ k: 'merchant', id: m.id }), { h: 26, lamp: 'green', sound: 'select' }); hail.setDisabled(!here || !!s.contact); ks.append(hail);
+        // HAIL from afar: the fleet flies there and hails on arrival (a dimmed key read as "cannot", not "not yet")
+        const hail = pkey(here ? 'HAIL' : 'FLY + HAIL', () => { if (here) { this.trade({ k: 'merchant', id: m.id }); return; } const why = s.travel(n.id); if (why) { uiSfx('error', 0.4); return; } this.hailOnArrival = { node: n.id, id: m.id }; }, { h: 26, lamp: 'green', sound: 'select' });
+        hail.setDisabled(!!s.contact); ks.append(hail);
+        bindTip(hail, () => ({ title: 'HAIL', desc: here ? `Open a channel to ${m.name} and trade.` : `Fly to ${n.name} and hail ${m.name} on arrival.`, rows: r ? [['ROUTE', mmss(r.time)], ['FUEL', r.fuel, 'cells']] : undefined }));
         const raid = pkey('RAID', () => { const why = s.raid(m.id); if (why) { uiSfx('error', 0.4); return; } this.contactShown = null; }, { h: 26, lamp: 'red', tone: 'red', sound: 'switch' });
         raid.setDisabled(!here || !!s.contact); bindTip(raid, () => ({ title: 'RAID', desc: `Jump ${m.name}: it runs for the edge. Its cargo spills when it breaks. ${FACTIONS[m.faction].name} will not forget it.` })); ks.append(raid);
       }
@@ -419,6 +426,11 @@ export class StarmapScreen implements Screen {
     this.hudT += dt;
     if (this.hudT > 0.2) { this.hudT = 0; this.refresh(); }
     this.tagsTick();
+    const h = this.hailOnArrival;
+    if (h && s.fleet.to < 0 && s.fleet.at === h.node && !s.contact && !this.modal) {
+      this.hailOnArrival = null;
+      if (s.merchantAt(h.node).some((m) => m.id === h.id)) this.trade({ k: 'merchant', id: h.id });
+    } else if (h && s.fleet.to < 0 && s.fleet.at !== h.node) this.hailOnArrival = null;
   }
   private tagsTick() {
     const s = this.s, seen = new Set<string>();
@@ -459,6 +471,33 @@ export class StarmapScreen implements Screen {
       tag('m' + m.id, 'ship', at, (e) => { e.append(badgeEl(m.faction, 1)); elx('span', 'mr-st', e, m.name.split(' ').slice(-2).join(' ')); }, m.name);
     }
     for (const [k, e] of this.tagEls) if (!seen.has(k)) { e.remove(); this.tagEls.delete(k); }
+    this.layoutTags();
+  }
+  /** tags never overlap each other, the panels or the window's edge: each tries its anchor, then above, below,
+   *  left and right of it (the slot it held last frame first); a merchant's tag that fits nowhere shrinks to its
+   *  badge, and when zoomed far out merchants show the badge only */
+  private layoutTags() {
+    const W = innerWidth, H = innerHeight, placed: DOMRect[] = [];
+    const hit = (a: { l: number; t: number; r: number; b: number }) => a.l < 4 || a.t < 4 || a.r > W - 4 || a.b > H - 4 || placed.some((q) => a.l < q.right + 2 && a.r > q.left - 2 && a.t < q.bottom + 1 && a.b > q.top - 1);
+    for (const p of document.querySelectorAll('.fl-hud .kp, .mr-hud .kp, .fl-modal')) { const r = (p as HTMLElement).getBoundingClientRect(); if (r.width && r.height) placed.push(r); }
+    const order = [...this.tagEls.entries()].filter(([, e]) => e.style.display !== 'none').sort(([a], [b]) => 'nfpm'.indexOf(a[0]) - 'nfpm'.indexOf(b[0]));
+    const far = this.cam.dist > 92;
+    for (const [k, e] of order) {
+      e.classList.toggle('mini', k[0] === 'm' && far);
+      e.style.transform = 'none';
+      const x0 = parseFloat(e.style.left), y0 = parseFloat(e.style.top), w = e.offsetWidth, h = e.offsetHeight, ship = e.classList.contains('ship');
+      const bx = x0 - w / 2, by = ship ? y0 - h : y0;
+      const cands = [[0, 0], [0, -h - 3], [0, h + 3], [w / 2 + 8, 0], [-w / 2 - 8, 0], [0, -2 * h - 6], [0, 2 * h + 6]];
+      const prev = this.tagSlot.get(k) ?? 0, tryOrder = [prev, ...cands.keys()].filter((v, i, a) => a.indexOf(v) === i);
+      let pick = -1;
+      for (const i of tryOrder) { const [dx, dy] = cands[i]; const l = bx + dx, t = by + dy; if (!hit({ l, t, r: l + w, b: t + h })) { pick = i; break; } }
+      if (pick < 0 && k[0] === 'm' && !e.classList.contains('mini')) { e.classList.add('mini'); pick = 0; }
+      if (pick < 0) pick = 0;
+      this.tagSlot.set(k, pick);
+      const [dx, dy] = cands[pick], l = Math.round(Math.max(4, Math.min(W - w - 4, bx + dx))), t = Math.round(Math.max(4, Math.min(H - h - 4, by + dy)));
+      e.style.left = l + 'px'; e.style.top = t + 'px';
+      placed.push(new DOMRect(l, t, w, h));
+    }
   }
 
   render(post: Post, t: number) {

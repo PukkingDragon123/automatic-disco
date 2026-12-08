@@ -224,7 +224,7 @@ export function installMeridianCSS() {
 .mr-pc .face .no { position: absolute; left: 4px; top: 4px; }
 .mr-pc .who .k7-t16.nm { color: #f2c862; display: block; white-space: normal; }
 .mr-pc .who .role { color: #ddd8c2; display: block; white-space: normal; }
-.mr-pc .who .mr-st { display: block; margin-top: 4px; color: #8e9190; }
+.mr-pc .who .mr-st { display: block; margin-top: 4px; color: #8e9190; white-space: normal; line-height: 13px; }
 .mr-pc .stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, auto 44px); gap: 5px 8px; justify-content: space-between; align-items: center; padding: 3px 7px; background: #0a0c0e; box-shadow: inset 0 0 0 1px #050607, inset 2px 2px 0 #000, inset -1px -1px 0 #2c3238; }
 .mr-pc .stats .mr-st { cursor: help; color: #c8c4ae; }
 .mr-pc .stats canvas { width: 44px; height: 8px; image-rendering: pixelated; cursor: help; }

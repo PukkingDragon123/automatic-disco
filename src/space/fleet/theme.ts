@@ -258,6 +258,8 @@ export function installFleetCSS() {
 .fl-tag.ship .mr-st { color: #c8c4ae; }
 .fl-tag.ship.foe .mr-st { color: #ff8a70; }
 .fl-tag.ship.me .mr-st { color: #62e8d8; }
+.fl-tag.ship.mini .mr-st { display: none; }
+.fl-tag.ship.mini { padding: 1px; }
 .fl-tag .hb { display: grid; gap: 1px; }
 .fl-tag .hb canvas { width: 34px; height: 4px; }
 /* modal panels (contact, trade, after action, the win) */

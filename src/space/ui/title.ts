@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import type { Engine, Screen } from '../../app/engine';
 import { type Post, resetGrade } from '../../gfx/post';
-import { panel, pkey, bindTip, type Panel, type PKey } from '../../ui/kit/panel';
+import { panel, pkey, bindTip, showTip, hideTip, type Panel, type PKey, type TipContent } from '../../ui/kit/panel';
 import { uiSfx } from '../../ui/kit/sound';
 import { pop, shake } from '../../ui/kit/juice';
 import { portrait, portraitRenderer } from '../../limbo/human/portrait';
@@ -118,6 +118,8 @@ export class PickScreen implements Screen {
     this.refresh();
   }
   private card(id: CrewId, i: number) {
+    // a card's tooltips stand beside the card (anchored to the chip they covered the card's own stats)
+    const cardTip = (e: Element, card: Element, f: () => TipContent) => { e.addEventListener('pointerenter', () => showTip(f(), card)); e.addEventListener('pointerleave', () => hideTip()); };
     const d = ROSTER[id], s = CREW_SHEET[id];
     const p = panel({ tone: 'gun', head: 10, foot: 12, side: 8, lamps: ['green'], hazard: false, glands: 1, vents: false, guards: false, cls: 'mr-pc', seed: i * 7 + 3 });
     this.cards.set(id, p);
@@ -131,11 +133,11 @@ export class PickScreen implements Screen {
     el('span', 'k7-t16 role', who, d.role);
     el('span', 'mr-st', who, `${d.origin} · AGE ${d.age}`);
     const tr = el('div', 'traits', p.body);
-    for (const t of s.traits) { const c = el('span', 'mr-chip ' + (TRAIT[t].good ? 'good' : 'bad'), tr); el('i', '', c); el('span', 'k7-t16', c, TRAIT[t].name); bindTip(c, () => ({ title: TRAIT[t].name, desc: TRAIT[t].desc, status: [TRAIT[t].good ? 'A STRENGTH' : 'A FLAW', TRAIT[t].good ? 'ok' : 'warn'] })); }
+    for (const t of s.traits) { const c = el('span', 'mr-chip ' + (TRAIT[t].good ? 'good' : 'bad'), tr); el('i', '', c); el('span', 'k7-t16', c, TRAIT[t].name); cardTip(c, p.el, () => ({ title: TRAIT[t].name, desc: TRAIT[t].desc, status: [TRAIT[t].good ? 'A STRENGTH' : 'A FLAW', TRAIT[t].good ? 'ok' : 'warn'] })); }
     const st = el('div', 'stats', p.body);
     for (const k of STATS) {
       const l = el('span', 'mr-st b', st, STAT_SHORT[k]); const cv = el('canvas', '', st); pips(cv, s.stats[k], s.stats[k] >= 4 ? '#5cff7a' : '#f2c862');
-      bindTip(l, () => ({ title: STAT_NAME[k], desc: STAT_DESC[k], rows: [['LEVEL', s.stats[k], '/ 5']] })); bindTip(cv, () => ({ title: STAT_NAME[k], desc: STAT_DESC[k], rows: [['LEVEL', s.stats[k], '/ 5']] }));
+      cardTip(l, p.el, () => ({ title: STAT_NAME[k], desc: STAT_DESC[k], rows: [['LEVEL', s.stats[k], '/ 5']] })); cardTip(cv, p.el, () => ({ title: STAT_NAME[k], desc: STAT_DESC[k], rows: [['LEVEL', s.stats[k], '/ 5']] }));
     }
     el('div', 'k7-t16 pitch', p.body, s.pitch);
     p.el.addEventListener('click', () => this.toggle(id));
