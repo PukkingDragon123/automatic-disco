@@ -58,9 +58,14 @@ export async function runArchetypes(engine: Engine, input: Input, P: URLSearchPa
   g.vision.revealAll = true; g.vision.update(0, true);
   // the afternoon held and the sky clear (a long run at 6x would otherwise reach dusk, in the rain)
   g.world.dayLen = 1e9;
-  (g as unknown as { climate?: { force?(s: null, w: 'clear'): void } }).climate?.force?.(null, 'clear');
   let dt0 = 0;
-  onFrame(() => { const d = (g as unknown as { director?: { done?: Set<string> } }).director; if (d?.done) { d.done.add('fallen'); return false; } return ++dt0 < 600; });
+  let wx = false, st = false;
+  onFrame(() => {
+    const G = g as unknown as { director?: { done?: Set<string> }; climate?: { force?(s: null, w: 'clear'): void } };
+    if (!st && G.director?.done) { G.director.done.add('fallen'); st = true; }
+    if (!wx && G.climate?.force) { G.climate.force(null, 'clear'); wx = true; }
+    return !(st && wx) && ++dt0 < 600;
+  });
   const ev = P.get('eval');
   const Q: Record<string, unknown> = { g, R, look };
   (window as unknown as { __aq: typeof Q }).__aq = Q;
