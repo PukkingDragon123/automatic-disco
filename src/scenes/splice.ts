@@ -117,8 +117,8 @@ export function runSplice(L: SpliceLab) {
       at('lift', 12.4, () => { scSfx('chain', 0.8); scSfx('creak', 0.6); });
       if (kid && t > 12.6) {
         const k = seg(t, 12.6, 13.25), a = new THREE.Vector3(AT.incubator.x, 0.55, AT.incubator.z), b = new THREE.Vector3(AT.nest.x, 0.3, AT.nest.z);
-        if (k < 1) { kid.pos.lerpVectors(a, b, sm(k)); kid.floor = a.y + (b.y - a.y) * k + Math.sin(k * Math.PI) * 0.7; kid.yaw = -0.4 + k * 0.4; }
-        else { kid.pos.copy(b); kid.floor = b.y; kid.yaw = 0.05; }
+        if (k < 1) { kid.pos.lerpVectors(a, b, sm(k)); kid.floor = a.y + (b.y - a.y) * k + Math.sin(k * Math.PI) * 0.7; kid.yaw = -0.4 + k * 0.1; }
+        else { kid.pos.copy(b); kid.floor = b.y; kid.yaw = -0.3; }
       }
       at('land', 13.25, () => {
         scSfx('puff', 1); scSfx('birth', 0.9); uiSfx('thudLight', 0.6);

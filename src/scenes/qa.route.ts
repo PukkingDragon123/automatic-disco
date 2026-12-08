@@ -41,7 +41,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       const f = (bq.g as unknown as { factory?: { put(id: string, n: number): void } }).factory;
       try { f?.put('neural_tab', 2); f?.put('cortex_chip', 1); } catch { /* no stores */ }
       if (L.run) steps(16);
-      L.implant(four.b.id, part ?? 'cortex_chip');
+      L.implant(four.b.id, part ?? 'neural_tab');
       steps(1.4);
       return !!L.run;
     },

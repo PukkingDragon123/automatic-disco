@@ -48,7 +48,7 @@ export const SHOTS: Record<Station, Shot> = {
   splice: { at: V3(0, 1.7, -0.2), yaw: 0.12, pitch: 0.24, dist: 8.2, fov: 38 },
   incubate: { at: V3(6.3, 1.75, -0.5), yaw: -0.38, pitch: 0.12, dist: 5.6, fov: 38 },
   birth: { at: V3(6.4, 0.8, 2.3), yaw: -0.55, pitch: 0.42, dist: 4.2, fov: 36 },
-  implant: { at: V3(-6.8, 1.35, 0.3), yaw: 0.35, pitch: 0.28, dist: 4.8, fov: 38 },
+  implant: { at: V3(-7.4, 1.3, 0.5), yaw: 0.35, pitch: 0.3, dist: 6.4, fov: 38 },
 };
 /** the screens that would stand between a station's camera and its subject */
 const HIDE: Partial<Record<Station, string[]>> = { incubate: ['bs'], birth: ['bs', 'kid'], implant: ['as', 'a'] };
@@ -104,6 +104,7 @@ export class SpliceLab {
   kid: Beast3D | null = null; kidGenome: Genome | null = null; kidScan: Scan | null = null; fc: Forecast | null = null;
   readonly mon: Record<string, Monitor> = {};
   private hid = new Set<string>();
+  private stepsEl = document.createElement('div'); private lastSt = '';
   private vobj: VialObj[] = []; private vmat = new Map<string, THREE.Material>();
   private glassM: THREE.Material; private capM: THREE.Material; private vg: THREE.BufferGeometry; private fg: THREE.BufferGeometry; private cg: THREE.BufferGeometry;
   private keys = new Map<Station, PKey>(); private say: HTMLSpanElement; private tip: HTMLDivElement; private banner: HTMLDivElement;
@@ -131,7 +132,7 @@ export class SpliceLab {
     const top = document.createElement('div'); top.className = 'sl-top';
     const ttl = document.createElement('div'); ttl.className = 'sl-ttl';
     ttl.append(ico('helix', 30), t16('SPLICE LAB', 'k7-t32'));
-    const steps = document.createElement('div'); steps.className = 'sl-steps';
+    const steps = this.stepsEl; steps.className = 'sl-steps';
     STEPS.forEach(([s, l], i) => { const k = pkey(l, () => this.go(s), { h: 28, tone: 'steel', lamp: 'green', sound: 'tab' }); this.keys.set(s, k); if (i) steps.append(Object.assign(document.createElement('span'), { className: 'ar', textContent: '>>' })); steps.append(k); });
     top.append(ttl, Object.assign(document.createElement('span'), { className: 'sp' }),
       pkey('CONSOLE', () => this.console(), { h: 30, tone: 'cream', icon: ico('flask', 18) as HTMLCanvasElement }),
@@ -356,6 +357,7 @@ export class SpliceLab {
     this.room.update(dt);
     for (const b of this.parents) b?.update(dt);
     this.kid?.update(dt);
+    if (this.station !== this.lastSt) { this.lastSt = this.station; this.lightKeys(); this.stepsEl.style.display = this.station === 'implant' ? 'none' : ''; }
     for (const [k, m] of Object.entries(this.mon)) {
       const h = !!HIDE[this.station]?.includes(k);
       if (h !== this.hid.has(k)) { if (h) { m.hide(); this.hid.add(k); } else { m.show(0); this.hid.delete(k); } }
