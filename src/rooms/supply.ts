@@ -256,7 +256,8 @@ export class RoomSupply {
     if (fl.phase === 'out') {
       if (d.order === null) {
         // over the stop: the load (this stop's share of it) is lowered onto the stockpile
-        if (fl.item && s.give > 0) this.unload(fl, s);
+        // (a machine taken down meanwhile: the load flies home with the rest)
+        if (fl.item && s.give > 0 && !s.mach?.dead) this.unload(fl, s);
         fl.phase = 'work'; fl.t = 0; fl.laid = 0;
         d.working = true; fl.want = null;
       }
@@ -318,7 +319,7 @@ export class RoomSupply {
       s.landed = true;
       if (s.room) { const k = this.drop(s.room, id, n); if (k < n) this.f.put(id, n - k, s.x, s.z); }
       else if (s.site) { const k = this.f.sites.list.includes(s.site) ? this.f.sites.deliver(s.site, id, n) : 0; if (k < n) this.f.put(id, n - k, s.x, s.z); }
-      else if (s.mach) { if (s.mach.dead) this.f.put(id, n, s.x, s.z); else s.mach.inBuf.set(id, (s.mach.inBuf.get(id) ?? 0) + n); }
+      else if (s.mach) s.mach.inBuf.set(id, (s.mach.inBuf.get(id) ?? 0) + n);
     };
     if (fl.n <= 0 && fl.cargo) { fl.cargo.removeFromParent(); if (d.loadObj === fl.cargo) d.loadObj = null; fl.cargo = null; }
     const res = (this.g as unknown as { inventory?: { resources?: { drop(id: string, n: number, from: THREE.Vector3, to: THREE.Vector3, o?: { onLand?: () => void; scale?: number }): void } } }).inventory?.resources;
