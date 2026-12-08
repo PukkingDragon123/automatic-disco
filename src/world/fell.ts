@@ -55,8 +55,9 @@ import type { RampName } from '../art/palette';
 
 /** bucked log length (m) and the most Log Wood one log can be */
 const LOG_LEN = 1.3, LOG_MAX = 4;
-/** the volume (m3) of one Log Wood (the item's own log model) */
-const UNIT_VOL = 0.05;
+/** the volume (m3) of one Log Wood (the item's own log model is drawn bigger: the thin trunks round here would give one
+ *  Log Wood a log at true volume, too little for the first plank rooms) */
+const UNIT_VOL = 0.015;
 /** seconds of claw work per cut stroke, per bucking cut, per log picked up, per armful of crown stripped */
 const STROKE = 2, BUCK_S = 2, PICK_S = 0.9, STRIP_S = 1.5;
 /** a crown left lying rots away after this long (s) */

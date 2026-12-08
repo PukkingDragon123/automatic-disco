@@ -115,7 +115,8 @@ export function installProgression(game: Game) {
   const ciOn = () => path.has('sys:colony_index');
   const plates = (out: Record<string, number> | undefined) => { const n = Number(out?.iron_plate ?? 0); if (n > 0) path.step('plates', n); };
   game.on('hand-crafted', (d: { id: string; out?: Record<string, number> }) => { plates(d?.out); quests.hit('hand:' + d?.id); });
-  game.on('salvaged', (d: { yield?: Record<string, number> }) => { plates(d?.yield); quests.hit('salvage'); });
+  // (the wreck's own 12 plates are salvage, not plates by hand: the step counts the fabricator's)
+  game.on('salvaged', () => quests.hit('salvage'));
   game.on('hand-mined', () => quests.hit('mine'));
   game.on('room-enclosed', () => { path.step('shed'); quests.hit('room'); });
   game.on('produced', (d: { item: string; n: number }) => {

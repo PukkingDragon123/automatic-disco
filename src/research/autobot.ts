@@ -146,19 +146,24 @@ export class Bot {
     // (only while the carrier is free: a new order restarts its winch stroke, and a tree takes more than one)
     // (and a room's supply flight, rooms/supply.ts, is a move order with the load on the winch: any new order takes it back)
     const carrierBusy = !(this.c.drones as Any[]).some((d) => d.kind === 'carrier' && d.hp > 0 && d.docked && !d.order && !d.steering && !d.cargo && !d.load && !d.loadObj && !d.carrying && !d.resume);
-    if (!armsWood && !carrierBusy && (woodLow < 6 || (woodLow < 12 && !(this.f?.sites?.list?.length)))) {
+    // (the bait: a cage trap waits on leaf fodder, so a felled crown comes first while the leaves are short)
+    const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead).length + (this.f.sites.list as Any[]).filter((s) => s.kind === 'cage_trap').length;
+    const leafLow = this.path.has('hand:fodder') && traps > 0 && this.has('leaves') + this.has('fodder') * 4 < 12;
+    if (!carrierBusy && leafLow) {
+      const t = this.treeFar('leaves'); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-leaves' + why + t.log, why ? `carrier: no crown (${why})` : `carrier: winch on a ${t.log ? 'crown' : 'tree'} for leaves`); }
+    } else if (!armsWood && !carrierBusy && (woodLow < 16 || (woodLow < 30 && !(this.f?.sites?.list?.length)))) {
       const t = this.treeFar(); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-wood' + why + t.log, why ? `carrier: no ${t.log ? 'log' : 'tree'} (${why})` : `carrier: winch on a ${t.log ? 'felled log' : 'tree'} past the arms`); }
     }
   }
   /** wood past the arms: a felled log or trunk lying near the pod first (the trees the carrier already cut), else the
    *  nearest standing tree */
-  private treeFar(): (Spot & { log: boolean }) | null {
+  private treeFar(item = 'wood'): (Spot & { log: boolean }) | null {
     const S = this.c.salvage, p = this.c.pod;
     let best: (Spot & { log: boolean }) | null = null, bd = 1e9;
     for (let x = -20; x <= 20; x += 1.2) for (let z = -20; z <= 20; z += 1.2) {
       const d = Math.hypot(x, z); if (d > 20 || d >= bd) continue;
       const s = S.sourceAt(p.x + x, p.z + z);
-      if (typeof s !== 'string' && s.k !== 'tree' && s.k !== 'piece' && s.item === 'wood') { bd = d; best = { x: p.x + x, z: p.z + z, log: true }; }
+      if (typeof s !== 'string' && s.k !== 'tree' && s.k !== 'piece' && s.item === item) { bd = d; best = { x: p.x + x, z: p.z + z, log: true }; }
     }
     if (best) return best;
     const F = this.g.world.flora as unknown as Any;
@@ -179,12 +184,14 @@ export class Bot {
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 8 && this.has('leaves') >= 4],
       ['planks', () => this.has('plank') < 40 && this.has('wood') >= 2],
       // (wood is for planks first: the forge burns it only once the planks are stocked or the colony has plenty)
-      ['iron_ingot', () => this.has('iron_ingot') < 12 && this.has('ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && this.has('plank') >= 24))],
+      ['iron_ingot', () => this.has('iron_ingot') < 12 && this.has('ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && (this.has('plank') >= 24 || !p.done('machine_plate'))))],
       ['copper_ingot', () => this.has('copper_ingot') < 4 && this.has('copper_ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && this.has('plank') >= 24))],
       ['copper_wire', () => this.has('copper_wire') < 8 && this.has('copper_ingot') >= 1],
-      ['iron_plate', () => this.has('iron_plate') < 16 && this.has('iron_ingot') >= 3],
+      // (the 0:04 lesson is ten plates by hand: the fabricator hammers them before anything else of iron)
+      ['iron_plate', () => (this.has('iron_plate') < 16 || !p.done('plates')) && this.has('iron_ingot') >= 3],
       ['iron_rod', () => this.has('iron_rod') < 8 && this.has('iron_ingot') >= 1],
-      ['fibre', () => p.has('hand:fibre') && this.has('fibre') < 12 && this.has('leaves') >= 2],
+      // (fibre for the beds only once the traps' bait is in hand)
+      ['fibre', () => p.has('hand:fibre') && this.has('fibre') < 12 && this.has('leaves') >= 2 && (this.has('fodder') >= 4 || !p.has('cage_trap') || p.done('capture'))],
       ['sand', () => p.has('hand:sand') && this.glassNeed() > this.has('glass') && this.has('sand') < 9 && this.has('gravel') >= 2],
       ['charcoal', () => p.has('hand:reagent') && this.has('charcoal') < 2 && this.has('wood') >= 2],
       ['reagent', () => p.has('hand:reagent') && this.has('reagent') < 2 && this.has('charcoal') >= 1 && this.has('leaves') >= 3],

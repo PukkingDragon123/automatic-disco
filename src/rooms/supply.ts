@@ -185,8 +185,11 @@ export class RoomSupply {
     // 3b. a built machine with a recipe, starved of an input the stores hold (the Field Bench's ingots, the
     // smelter's ore before any belt or hauler): a load into its input buffer
     // (and the beasts' fodder: a Cage Trap's bait, a trough running low; nothing else filled them before a hauler)
+    // (the bait first: an empty trough waits for a beast to eat from it)
     const fod = (ITEMS as Record<string, unknown>).fodder ? 'fodder' : 'feed';
-    for (const b of (f.buildings ?? []) as unknown as MachLike[]) {
+    const herd = (this.g as unknown as { beasts?: { all?: () => unknown[] } }).beasts?.all?.().length ?? 0;
+    const order = ((f.buildings ?? []) as unknown as MachLike[]).filter((b) => herd || b.kind !== 'trough').sort((p, q) => Number(q.kind === 'cage_trap') - Number(p.kind === 'cage_trap'));
+    for (const b of order) {
       if (b.dead || this.flights.some((fl) => fl.stops.some((q) => q.mach === b))) continue;
       const food = FEED[b.kind ?? ''];
       if (food ? (b.inBuf.get(fod) ?? 0) >= food[0] : !b.recipe || b.status !== 'starved') continue;
