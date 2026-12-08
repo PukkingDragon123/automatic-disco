@@ -1,0 +1,192 @@
+// COMBAT · RAGDOLLS. A beast that dies in view goes limp for real: its skeleton (life/anatomy: hips, chest, neck and
+// head, each leg's upper and lower segment, the tail) becomes a chain of capsules on limited hinges (the spine bends
+// up and down, the knees fold, the head drops) and a ball at the tail root, posed exactly as the body stood when the
+// blow landed and kicked by it. Each frame the bodies drive the bones they stand for (rest rotations are identity in
+// both rig standards, so a bone's world rotation is its body's rotation since the start applied to its own) and the
+// creature (its x, z and mesh) follows the hips, so the corpse lies where it came down. Once it is still the bodies
+// go and the pose is kept as it fell (the animator stands down for that corpse).
+// Budget: at most MAX_ACTIVE moving ragdolls (the oldest is frozen where it is to make room), only within RANGE of
+// the camera and in view; a far or unseen death keeps the animator's own fall. A severed region gets no bodies.
+import * as THREE from 'three';
+import type { Game } from '../game/game';
+import type { Creature } from '../game/creature';
+import { G, type PhysicsWorld, type Ragdoll, type RagdollPart, type RagdollJoint, type V3 } from '../physics/world';
+
+export const MAX_ACTIVE = 10, RANGE = 75, SETTLE_MAX = 7;
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4();
+const Y = new THREE.Vector3(0, 1, 0);
+
+interface Drive { part: string; bone: number; qb0i: THREE.Quaternion; qw0: THREE.Quaternion }
+export interface RagRec {
+  c: Creature; rd: Ragdoll | null; drives: Drive[];
+  /** the root bone's offset in the hips body's frame */
+  rootOff: THREE.Vector3;
+  /** bones in parent-first order, and their world rotations this frame */
+  order: number[]; wq: THREE.Quaternion[];
+  t: number; settled: boolean; quietT: number;
+  /** frozen pose (after settling): each bone's local rotation, the root's local position */
+  pose: THREE.Quaternion[] | null; rootPos: THREE.Vector3 | null;
+}
+
+const qOf = (q: THREE.Quaternion) => ({ x: q.x, y: q.y, z: q.z, w: q.w });
+const vOf = (v: THREE.Vector3): V3 => ({ x: v.x, y: v.y, z: v.z });
+
+export class Ragdolls {
+  readonly list: RagRec[] = [];
+  readonly stats = { made: 0, active: 0, bodies: 0, frozen: 0 };
+  constructor(readonly g: Game, readonly P: PhysicsWorld) {}
+  of(c: Creature) { return this.list.find((r) => r.c === c) ?? null; }
+
+  /** a capsule part from a to b (world) of radius r */
+  private cap(name: string, a: THREE.Vector3, b: THREE.Vector3, r: number, density = 950): RagdollPart {
+    const d = _c.copy(b).sub(a), L = Math.max(0.02, d.length());
+    const q = new THREE.Quaternion().setFromUnitVectors(Y, d.multiplyScalar(1 / L));
+    const mid = a.clone().add(b).multiplyScalar(0.5);
+    return { name, shape: { t: 'capsule', hh: Math.max(0.01, L / 2 - r * 0.5), r }, pos: vOf(mid), rot: qOf(q), density, friction: 0.9 };
+  }
+
+  /** make c a ragdoll now; vel the body's velocity with the blow's kick in it; cut: bones already gone */
+  make(c: Creature, vel: THREE.Vector3, kick: { part: 'hips' | 'chest' | 'neck'; imp: THREE.Vector3 } | null, cut: Set<number>): RagRec | null {
+    if (this.of(c)) return null;
+    const cam = this.g.cam.cam.position;
+    if (!c.mesh.visible || Math.hypot(c.x - cam.x, c.z - cam.z) > RANGE) return null;
+    const rig = c.anim.rig, bones = c.anim.bones;
+    if (!bones.length || rig.plan === 'serpent' || rig.plan === 'gastropod' || c.canFly) return null;
+    // room for it: the oldest moving one freezes where it is
+    const act = this.list.filter((r) => !r.settled);
+    if (act.length >= MAX_ACTIVE) this.settle(act[0]);
+    c.mesh.updateMatrixWorld(true);
+    const s = c.mesh.scale.x, W = Math.max(0.08, rig.width * s), Lb = Math.max(0.2, rig.length * s);
+    const wp = (i: number) => bones[i].getWorldPosition(new THREE.Vector3());
+    const yaw = c.yaw, fwd = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw)), lat = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const root = rig.root, chestB = rig.spine.length > 1 ? rig.spine[rig.spine.length - 1] : -1;
+    const hipsP = wp(root), chestP = chestB >= 0 ? wp(chestB) : hipsP.clone().addScaledVector(fwd, Lb * 0.45);
+    const mid = hipsP.clone().lerp(chestP, 0.5);
+    const tr = W * 0.42;
+    const parts: RagdollPart[] = [], joints: RagdollJoint[] = [], drives: { part: string; bone: number }[] = [];
+    parts.push(this.cap('hips', hipsP.clone().addScaledVector(fwd, -tr * 0.4), mid, tr)); drives.push({ part: 'hips', bone: root });
+    parts.push(this.cap('chest', mid, chestP.clone().addScaledVector(fwd, tr * 0.5), tr * 1.05)); if (chestB >= 0) drives.push({ part: 'chest', bone: chestB });
+    joints.push({ a: 'hips', b: 'chest', at: vOf(mid), type: 'hinge', axis: vOf(lat), limits: [-0.35, 0.35] });
+    // the neck and head
+    const nb = rig.neck.length ? rig.neck[0] : rig.head;
+    if (nb > 0 && rig.head > 0 && !cut.has(nb) && !cut.has(rig.head)) {
+      const n0 = wp(nb), hd = wp(rig.head), dir = hd.clone().sub(n0); const hl = dir.length() || Lb * 0.2;
+      const tip = hd.clone().addScaledVector(dir.normalize(), Math.max(W * 0.3, Lb * 0.12));
+      parts.push(this.cap('neck', n0, tip, Math.max(0.04, W * 0.2), 900)); drives.push({ part: 'neck', bone: nb });
+      joints.push({ a: 'chest', b: 'neck', at: vOf(n0), type: 'hinge', axis: vOf(lat), limits: [-0.6, 0.9] });
+      void hl;
+    }
+    // the legs
+    rig.legs.forEach((lg, k) => {
+      const b0 = lg.bones[0], b1 = lg.bones[1], bl = lg.bones[lg.bones.length - 1];
+      if (b0 === undefined || b1 === undefined || cut.has(b0)) return;
+      const p0 = wp(b0), p1 = wp(b1), pe = wp(bl);
+      // the foot: the last bone's end, one segment on
+      const pf = bl === b1 ? p1.clone().addScaledVector(p1.clone().sub(p0).normalize(), lg.lens[1] ?? 0.2) : pe;
+      const r = Math.max(0.025, W * 0.09);
+      const torso = p0.distanceTo(chestP) < p0.distanceTo(hipsP) ? 'chest' : 'hips';
+      parts.push(this.cap(`u${k}`, p0, p1, r, 1000)); drives.push({ part: `u${k}`, bone: b0 });
+      joints.push({ a: torso, b: `u${k}`, at: vOf(p0), type: 'hinge', axis: vOf(lat), limits: [-1.1, 1.1] });
+      if (!cut.has(b1)) {
+        parts.push(this.cap(`l${k}`, p1, pf, r * 0.8, 1000)); drives.push({ part: `l${k}`, bone: b1 });
+        joints.push({ a: `u${k}`, b: `l${k}`, at: vOf(p1), type: 'hinge', axis: vOf(lat), limits: [-1.5, 1.5] });
+      }
+    });
+    // the tail
+    if (rig.tail.length && !cut.has(rig.tail[0])) {
+      const t0 = wp(rig.tail[0]), te = wp(rig.tail[rig.tail.length - 1]);
+      if (t0.distanceTo(te) > 0.08) { parts.push(this.cap('tail', t0, te, Math.max(0.025, W * 0.08), 900)); drives.push({ part: 'tail', bone: rig.tail[0] }); joints.push({ a: 'hips', b: 'tail', at: vOf(t0), type: 'ball' }); }
+    }
+    // the body on the ground: capsules that start below it are lifted clear (a lying corpse, a crouch)
+    const gy = (p: V3) => this.P.groundAt(p.x, p.z);
+    let lift = 0;
+    for (const p of parts) { const r = (p.shape as { r: number }).r; lift = Math.max(lift, gy(p.pos) + r * 0.9 - p.pos.y); }
+    if (lift > 0) for (const p of parts) p.pos.y += Math.min(lift, 0.6);
+    const rd = this.P.addRagdoll({ kind: 'ragdoll', parts, joints, vel: vOf(vel), group: G.RAGDOLL, collide: G.TERRAIN | G.STATIC | G.TRUNK | G.DEBRIS | G.RAGDOLL | G.ITEM, damping: [0.12, 1.4], data: c });
+    if (kick) rd.impulse(kick.part, vOf(kick.imp));
+    // the drives: each body's rotation now, each bone's world rotation now
+    const Ds: Drive[] = drives.map((d) => ({ part: d.part, bone: d.bone, qb0i: rd.parts[d.part].quat.clone().invert(), qw0: bones[d.bone].getWorldQuaternion(new THREE.Quaternion()) }));
+    const hb = rd.parts.hips;
+    const rootOff = hb.toLocal(hipsP, new THREE.Vector3());
+    // parent-first order
+    const order: number[] = [], seen = new Set<number>(), Bd = rig.bones;
+    const visit = (i: number) => { if (seen.has(i)) return; const p = Bd[i].parent; if (p >= 0) visit(p); seen.add(i); order.push(i); };
+    for (let i = 0; i < Bd.length; i++) visit(i);
+    const rec: RagRec = { c, rd, drives: Ds, rootOff, order, wq: Bd.map(() => new THREE.Quaternion()), t: 0, settled: false, quietT: 0, pose: null, rootPos: null };
+    this.list.push(rec);
+    // the corpse's pose is the ragdoll's from here on
+    const an = c.anim as unknown as { update: (...a: unknown[]) => void };
+    an.update = () => { if (rec.settled) this.hold(rec); };
+    this.stats.made++;
+    return rec;
+  }
+
+  /** drive the bones from the bodies */
+  private drive(r: RagRec) {
+    const c = r.c, rd = r.rd!, bones = c.anim.bones, hb = rd.parts.hips;
+    // the creature follows the hips
+    const P = hb.toWorld(r.rootOff, _a);
+    c.x = Math.max(0.6, Math.min(this.g.region.N - 0.6, P.x)); c.z = Math.max(0.6, Math.min(this.g.region.N - 0.6, P.z));
+    c.y = this.g.world.surfaceY(c.x, c.z);
+    const m = c.mesh;
+    m.position.set(c.x, c.y, c.z);
+    m.updateMatrixWorld(false);
+    const Qm = m.getWorldQuaternion(_q2);
+    const dmap = new Map<number, Drive>(); for (const d of r.drives) dmap.set(d.bone, d);
+    for (const i of r.order) {
+      const p = c.anim.rig.bones[i].parent, pw = p >= 0 ? r.wq[p] : Qm;
+      const d = dmap.get(i), b = bones[i];
+      if (d) {
+        const body = rd.parts[d.part];
+        if (body.removed) { r.wq[i].copy(pw).multiply(b.quaternion); continue; }
+        r.wq[i].copy(body.quat).multiply(d.qb0i).multiply(d.qw0);
+        b.quaternion.copy(_q.copy(pw).invert().multiply(r.wq[i]));
+      } else r.wq[i].copy(pw).multiply(b.quaternion);
+    }
+    // the root bone's position in the mesh's frame
+    const root = bones[c.anim.rig.root];
+    _m.copy(m.matrixWorld).invert();
+    root.position.copy(_b.copy(P).applyMatrix4(_m));
+  }
+  /** a settled corpse keeps its pose (the animator stands down) */
+  private hold(r: RagRec) {
+    if (!r.pose) return;
+    const bones = r.c.anim.bones;
+    for (let i = 0; i < bones.length; i++) bones[i].quaternion.copy(r.pose[i]);
+    if (r.rootPos) bones[r.c.anim.rig.root].position.copy(r.rootPos);
+  }
+  /** stop simulating: keep the pose, free the bodies */
+  settle(r: RagRec) {
+    if (r.settled) return;
+    if (r.rd) { this.drive(r); r.rd.remove(); r.rd = null; }
+    const bones = r.c.anim.bones;
+    r.pose = bones.map((b) => b.quaternion.clone());
+    r.rootPos = bones[r.c.anim.rig.root].position.clone();
+    r.settled = true;
+    // its bounds follow the pose it came to rest in
+    const sm = r.c.mesh as unknown as { boundingSphere: THREE.Sphere | null };
+    sm.boundingSphere = null;
+    this.stats.frozen++;
+  }
+  /** kick a moving ragdoll (a blast, a hit on the corpse) */
+  impulse(c: Creature, imp: THREE.Vector3) { const r = this.of(c); if (r?.rd) r.rd.impulse('chest', vOf(imp)); }
+
+  update(dt: number) {
+    let act = 0, bodies = 0;
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const r = this.list[i];
+      if (!this.g.world.creatures.includes(r.c)) { if (r.rd) r.rd.remove(); this.list.splice(i, 1); continue; }
+      if (r.settled) continue;
+      act++;
+      r.t += dt;
+      if (!r.rd) continue;
+      this.drive(r);
+      const parts = Object.values(r.rd.parts); bodies += parts.length;
+      const quiet = parts.every((p) => p.sleeping || p.speed() < 0.12);
+      r.quietT = quiet ? r.quietT + dt : 0;
+      if (r.quietT > 0.8 || r.t > SETTLE_MAX) this.settle(r);
+    }
+    this.stats.active = act; this.stats.bodies = bodies;
+  }
+  dispose() { for (const r of this.list) r.rd?.remove(); this.list.length = 0; }
+}
