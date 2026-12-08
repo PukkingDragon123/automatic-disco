@@ -45,6 +45,7 @@ export class Bot {
     g.on('teo-dead', (d: { grave?: Spot | null }) => { this.grave = d?.grave ?? null; this.log(`TEO DIED: grave ${this.grave ? `${this.grave.x.toFixed(0)},${this.grave.z.toFixed(0)}` : 'none'}`); });
     g.on('beast-caught' as never, ((d: { species?: string }) => this.log(`CAUGHT a ${d?.species}`)) as never);
     g.on('room-enclosed', () => this.log('a room is enclosed'));
+    for (const ev of ['beast-escaped', 'beast-died', 'beast-tamed', 'beast-born']) g.on(ev as never, ((d: { id?: number; cause?: string }) => this.log(`${ev.slice(6).toUpperCase()}: beast ${d?.id}${d?.cause ? ' (' + d.cause + ')' : ''}`)) as never);
   }
   private once(key: string, s: string) { if (!this.said.has(key)) { this.said.add(key); this.log(s); } }
   get c(): Any { return this.G.colony; }
@@ -152,7 +153,7 @@ export class Bot {
     const herdN = this.herd().length, leafLow = this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < 12 + herdN * 8;
     if (!carrierBusy && leafLow) {
       const t = this.treeFar('leaves'); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-leaves' + why + t.log, why ? `carrier: no crown (${why})` : `carrier: winch on a ${t.log ? 'crown' : 'tree'} for leaves`); }
-    } else if (!carrierBusy && this.wants().includes('gravel') && this.has('gravel') < 12 && !(this.spots.get('gravel') ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)))) {
+    } else if (!carrierBusy && this.path.done('machine_plate') && this.wants().includes('gravel') && this.has('gravel') < 12 && !(this.spots.get('gravel') ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)))) {
       // (loose rock past the arms: the smelter and the kiln are built of it)
       const t = this.treeFar('gravel'); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-gravel' + why, why ? `carrier: no rock (${why})` : 'carrier: winch on loose rock past the arms'); }
     } else if (!armsWood && !carrierBusy && (woodLow < 16 || (woodLow < 30 && !(this.f?.sites?.list?.length)))) {
@@ -186,14 +187,17 @@ export class Bot {
     const want: [string, () => boolean][] = [
       ['neural_tab', () => needTab && this.has('copper_wire') >= 2 && this.has('iron_plate') >= 1],
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 8 && this.has('leaves') >= 4],
-      ['planks', () => this.has('plank') < 40 && this.has('wood') >= 2],
+      // (the ten plates by hand come before the planks: the shed is staked the moment they are in)
+      ['planks', () => this.has('plank') < 40 && this.has('wood') >= 2 && (p.done('plates') || this.has('ore') < 2)],
       // (wood is for planks first: the forge burns it only once the planks are stocked or the colony has plenty)
       ['iron_ingot', () => this.has('iron_ingot') < 12 && this.has('ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && (this.has('plank') >= 24 || !p.done('machine_plate'))))],
       ['copper_ingot', () => this.has('copper_ingot') < 4 && this.has('copper_ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && this.has('plank') >= 24))],
       ['copper_wire', () => this.has('copper_wire') < 8 && this.has('copper_ingot') >= 1],
       // (the 0:04 lesson is ten plates by hand: the fabricator hammers them before anything else of iron)
-      ['iron_plate', () => (this.has('iron_plate') < 16 || !p.done('plates')) && this.has('iron_ingot') >= 3],
+      // (rods before more plates once the lesson is in: doors, troughs, traps and the Implant Table take them)
+      ['iron_plate', () => !p.done('plates') && this.has('iron_ingot') >= 3],
       ['iron_rod', () => this.has('iron_rod') < 8 && this.has('iron_ingot') >= 1],
+      ['iron_plate', () => this.has('iron_plate') < 16 && this.has('iron_ingot') >= 3],
       // (fibre for the beds only once the traps' bait is in hand)
       ['fibre', () => p.has('hand:fibre') && this.has('fibre') < 12 && this.has('leaves') >= 2 && (this.has('fodder') >= 4 || !p.has('cage_trap') || p.done('capture'))],
       ['sand', () => p.has('hand:sand') && this.glassNeed() > this.has('glass') && this.has('sand') < 9 && this.has('gravel') >= 2],
@@ -336,8 +340,9 @@ export class Bot {
   }
   private machines() {
     const p = this.path, pod = this.c.pod;
-    // the bench in the shed hammers plates: the first machine plate
-    for (const b of this.f.buildings as Any[]) if (b.kind === 'field_bench' && !b.dead && b.recipe?.id !== 'bench_plate' && RECIPE.bench_plate) { this.f.setRecipe(b, RECIPE.bench_plate); this.log('FIELD BENCH: hammered plates'); }
+    // the bench in the shed hammers plates (the first machine plate), then draws what is short: rods, gears
+    const bench = !this.path.done('machine_plate') ? 'bench_plate' : this.has('iron_rod') < 8 ? 'bench_rod' : this.has('gear') < 4 && this.has('iron_plate') >= 10 ? 'bench_gear' : 'bench_plate';
+    for (const b of this.f.buildings as Any[]) if (b.kind === 'field_bench' && !b.dead && b.recipe?.id !== bench && RECIPE[bench]) { this.f.setRecipe(b, RECIPE[bench]); this.once('bench-' + bench, `FIELD BENCH: ${bench}`); }
     if (p.has('burner_drill') && this.shed?.done) {
       const seam = (this.f.seams as Any[])?.filter((s) => s.kind === 'ore' && !s.drill).sort((a, b) => Math.hypot(a.x - pod.x, a.z - pod.z) - Math.hypot(b.x - pod.x, b.z - pod.z))[0];
       if (seam && Math.hypot(seam.x - pod.x, seam.z - pod.z) < 40) this.site('burner_drill', { x: seam.x, z: seam.z }, { seam: true });
@@ -439,9 +444,9 @@ export class Bot {
       const pending = (this.f.sites.list as Any[]).some((s) => s.kind === 'cage_trap');
       const target = this.herdFor(want.sp, have) ?? (want.sp ? null : this.herdFor(null, new Set()));
       if (!target) this.once('noherd-' + want.sp, `no ${want.sp ?? 'new'} herd in reach`);
-      // (at most two empty traps stand at once: planks and bait go to the ones that can still catch)
-      const empty = traps.filter((t) => t.status !== 'blocked').length;
-      if (target && !pending && empty < 2 && !traps.some((t) => Math.hypot(t.x - target.x, t.z - target.z) < 14)) {
+      // (at most three empty traps stand at once, a new one only where no empty one lures the herd wanted)
+      const empty = traps.filter((t) => t.status !== 'blocked');
+      if (target && !pending && empty.length < 3 && !empty.some((t) => Math.hypot(t.x - target.x, t.z - target.z) < 16)) {
         const pod = this.c.pod, k = Math.max(1, Math.hypot(target.x - pod.x, target.z - pod.z)), toward = Math.max(Math.min(6, k * 0.3), k - 23);
         const at = { x: target.x + ((pod.x - target.x) / k) * toward, z: target.z + ((pod.z - target.z) / k) * toward };
         const s = this.site('cage_trap', at, { n: traps.length + 1 });
