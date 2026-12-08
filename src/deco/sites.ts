@@ -1,0 +1,229 @@
+// DECO · the fixed sites, dressed once the colony is down (and the machines' surroundings as they are built):
+//   the POD          a working yard round the landed pod: crates and drums in clusters, jerrycans, cable runs,
+//                    a hand truck, toolboxes, spare parts; clear of the pod itself, its structures and machines
+//   TEO'S CAMP       six years of living: pots and bowls by the fire, a kettle, books and a radio, his tools,
+//                    tins and jars, buckets, a lantern, a chalkboard of notes, photos propped up
+//   the WRECK        scrap shed along the skid: torn sheet, pipe, wiring, boards, a tyre and rims, the duct, tins,
+//                    an ammo box; PICKABLE: the claw or the carrier's winch takes them as salvage (salvage.ts)
+//   MACHINES         oil cans, spare parts and toolboxes round each machine outside a room (never its work spot,
+//                    its ports or its front)
+//   TRAILS           the walked routes from the pod to the camp, the wreck and the survey lines: stone cairns,
+//                    survey stakes with a glowstick taped on, dropped gear (pickable)
+// Everything stands on the ground (corner heights checked: no slopes, nothing floats), clear of trees, rocks, water,
+// rooms, the camp's own pieces and the wreck's (rays against them), deterministic per seed.
+import * as THREE from 'three';
+import type { Game } from '../game/game';
+import { roomsOf } from '../rooms/system';
+import { boundsOf } from '../rooms/grid';
+import { workSpot, glbAnchor } from '../factory/glbMachines';
+import { wreckIn } from '../models/debris';
+import { anyG } from '../research/util';
+import { Dresser, lpKinds, ph, pics, type At } from './dress';
+import { kindBox, type DecoLayer, type Pick } from './layer';
+import { GEAR, SCRAP, pickOf } from './kinds';
+
+
+type Probe = (x: number, z: number) => number | null;
+interface Ctx { g: Game; L: DecoLayer; gy: (x: number, z: number) => number; blocked: (x: number, z: number, r: number, skip?: object) => boolean }
+
+function ctxOf(g: Game, L: DecoLayer): Ctx {
+  const G = anyG(g), N = G.region.N as number;
+  const gy = (x: number, z: number) => G.world.surfaceY(Math.max(0, Math.min(N - 0.01, x)), Math.max(0, Math.min(N - 0.01, z))) as number;
+  const blocked = (x: number, z: number, r: number, skip?: object) => {
+    if (x < 2 || z < 2 || x > N - 2 || z > N - 2) return true;
+    const R = G.region;
+    if (R.isWater?.(x, z)) return true;
+    const col = g.colony;
+    if (col) {
+      if (Math.hypot(x - col.pod.x, z - col.pod.z) < 4.2 + r) return true;
+      for (const s of col.structures as { x: number; z: number }[]) if (Math.hypot(x - s.x, z - s.z) < 1.6 + r) return true;
+    }
+    for (const b of g.factory?.buildings ?? []) if (b !== skip && x > b.cx - 0.5 - r && x < b.cx + b.fw + 0.5 + r && z > b.cz - 0.5 - r && z < b.cz + b.fd + 0.5 + r) return true;
+    const rooms = roomsOf(g);
+    for (const rm of rooms?.set.list ?? []) { const q = boundsOf(rm.outline); if (x > q.x0 - 1.2 - r && x < q.x1 + 1.2 + r && z > q.z0 - 1.2 - r && z < q.z1 + 1.2 + r) return true; }
+    for (const k of R.rocks as { x: number; z: number; sx: number; sz: number; kind: string }[]) if (k.kind !== 'floater' && Math.abs(k.x - x) < 6 && Math.abs(k.z - z) < 6 && Math.hypot(k.x - x, k.z - z) < Math.max(k.sx, k.sz) * 0.75 + r + 0.2) return true;
+    let tree = false;
+    G.world.flora.near(x, z, r + 0.9, (i: number) => { if (G.world.flora.species[G.world.flora.sp[i]]?.tree) tree = true; });
+    return tree;
+  };
+  return { g, L, gy, blocked };
+}
+
+/** a probe against some objects: the highest hit under (x, z), or null */
+function prober(objs: THREE.Object3D[]): Probe {
+  const ray = new THREE.Raycaster(), v = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
+  return (x, z) => { ray.set(v.set(x, 200, z), down); const h = ray.intersectObjects(objs, true); return h.length ? h[0].point.y : null; };
+}
+
+/** stand a kind on open ground at (x, z): its four corners within 12 cm of level, no obstacle or probe hit over it */
+function ground(c: Ctx, D: Dresser, kind: string, x: number, z: number, ry: number, probe?: Probe, extra: { pick?: Pick } = {}): number {
+  const f = D.foot(kind, x, z, ry, 0.02); if (!f) return 0;
+  const r = Math.max(f[2] - f[0], f[3] - f[1]) / 2;
+  if (c.blocked(x, z, r) || !D.free(...f)) return 0;
+  const hs = [c.gy(f[0], f[1]), c.gy(f[2], f[1]), c.gy(f[0], f[3]), c.gy(f[2], f[3]), c.gy(x, z)];
+  const lo = Math.min(...hs), hi = Math.max(...hs);
+  if (hi - lo > 0.12) return 0;
+  if (probe) for (const [px, pz] of [[x, z], [f[0], f[1]], [f[2], f[1]], [f[0], f[3]], [f[2], f[3]]]) { const h = probe(px, pz); if (h !== null && h > c.gy(px, pz) + 0.03) return 0; }
+  D.take(...f);
+  return D.put(kind, x, lo, z, ry, extra.pick ? { pick: extra.pick } : {});
+}
+
+// ------------------------------------------------------------------ the pod's yard
+const YARD = ph('wooden_crate_01', 'wooden_crate_02', 'wooden_military_crate', 'plastic_crate_02', 'Barrel_01', 'Barrel_02', 'lab_drum', 'plastic_jerrycan', 'lab_gas_tank', 'lab_propane', 'modular_electric_cables', 'lab_hand_truck', 'lab_toolbox', 'ammo_box', 'old_tyre', 'lab_power_box', 'lab_welder', 'old_military_compressor', 'metal_trash_can', 'compost_bags', 'portable_searchlight', 'tire_pump');
+const SMALL = [...lpKinds('tool', 'hardware', 'scrap'), ...ph('can_rusted', 'cleaner_tin_01', 'lubricant_spray', 'multi_cleaner_5_litre', 'spray_paint_bottles', 'Drill_01', 'pipe_wrench', 'crowbar_01', 'sledgehammer_01', 'rusted_spade_01', 'lab_toolbox')];
+function podYard(c: Ctx, seed: number) {
+  const col = c.g.colony; if (!col) return;
+  const D = new Dresser(c.L, 'site:pod', seed * 31 + 7);
+  for (let k = 0; k < 7; k++) {
+    const a = (k / 7) * Math.PI * 2 + D.r(-0.3, 0.3), d = D.r(5.2, 8.5);
+    const cx = col.pod.x + Math.cos(a) * d, cz = col.pod.z + Math.sin(a) * d, yaw = a + Math.PI / 2 + D.r(-0.3, 0.3);
+    // a cluster: two or three big pieces, then small things round them and on their tops
+    for (let j = 0; j < 3; j++) {
+      const kind = D.pick(YARD), x = cx + D.r(-1.2, 1.2), z = cz + D.r(-1.2, 1.2), ry = yaw + (D.chance(0.5) ? Math.PI / 2 : 0) + D.r(-0.15, 0.15);
+      const id = ground(c, D, kind, x, z, ry); if (!id) continue;
+      const at = { x, y: c.L.piece(id)!.y, z, ry }, tops = D.tops(kind, at);
+      if (tops.length && D.chance(0.75)) D.fill(at, tops[tops.length - 1], 0.5, SMALL, { density: 0.7 });
+    }
+    for (let j = 0; j < 6; j++) ground(c, D, D.pick(SMALL), cx + D.r(-2, 2), cz + D.r(-2, 2), D.r(0, 6.28));
+  }
+}
+
+// ------------------------------------------------------------------ Teo's camp
+const CAMP_FLOOR = [...ph('brass_pot_01', 'wooden_bucket_01', 'wooden_bucket_02', 'wicker_basket_01', 'plastic_jerrycan', 'jug_01', 'Lantern_01', 'vintage_oil_lamp', 'lab_kettle', 'vintage_suitcase', 'ammo_box', 'wooden_crate_01', 'wooden_cutting_board', 'wooden_bowl_02', 'hatchet', 'handsaw_wood', 'rusted_spade_01', 'can_rusted', 'watering_can_metal_01', 'cassette_player', 'lab_radio', 'modified_thermos', 'binoculars', 'old_gas_mask', 'barrel_stove', 'seeding_tray_01', 'wooden_stool_01', 'folding_wooden_stool'),
+  ...lpKinds('camp', 'kitchen', 'personal', 'paper', 'light')];
+function camp(c: Ctx, seed: number) {
+  const G = anyG(c.g), cp = G.guide?.camp as { root: THREE.Object3D; fire: THREE.Vector3; seat: THREE.Vector3 } | undefined;
+  if (!cp) return false;
+  const D = new Dresser(c.L, 'site:camp', seed * 17 + 3);
+  const root = cp.root, probe = prober([root]);
+  root.updateMatrixWorld(true);
+  const fire = cp.fire.clone().applyMatrix4(root.matrixWorld);
+  D.keepDisc(fire.x, fire.z, 1.25);
+  const seat = cp.seat.clone().applyMatrix4(root.matrixWorld);
+  D.keepDisc(seat.x, seat.z, 0.6);
+  // the camp ground is clear of trees by design: only the camp's own pieces (probe) and the fire stand in the way
+  const cc: Ctx = { ...c, blocked: (x, z, r) => { const R = anyG(c.g).region; return !!R.isWater?.(x, z) || Math.hypot(x - root.position.x, z - root.position.z) > 6.5 + r; } };
+  let n = 0;
+  for (let k = 0; k < 260 && n < 46; k++) {
+    const a = D.r(0, Math.PI * 2), d = D.r(1.4, 5.8), x = fire.x + Math.cos(a) * d, z = fire.z + Math.sin(a) * d;
+    const kind = D.pick(CAMP_FLOOR);
+    if (ground(cc, D, kind, x, z, Math.atan2(fire.x - x, fire.z - z) + D.r(-0.5, 0.5), probe)) n++;
+  }
+  // a chalkboard of survey notes and a couple of photos propped against things near the seat
+  const bx = seat.x + (seat.x - fire.x) * 0.9, bz = seat.z + (seat.z - fire.z) * 0.9;
+  ground(cc, D, 'ph:standing_chalkboard_01', bx, bz, Math.atan2(fire.x - bx, fire.z - bz), probe);
+  for (const p of pics('ph_crew', 'ph_earth', 'ph_ship')) {
+    const a = D.r(0, Math.PI * 2), x = fire.x + Math.cos(a) * 2.2, z = fire.z + Math.sin(a) * 2.2;
+    const f = D.foot('ph:wooden_crate_01', x, z, 0); if (!f || !D.free(...f)) continue;
+    const id = ground(cc, D, 'ph:wooden_crate_01', x, z, Math.atan2(fire.x - x, fire.z - z), probe);
+    if (id) {
+      const b = kindBox('ph:wooden_crate_01')!, y = c.L.piece(id)!.y + b[1], ry = Math.atan2(fire.x - x, fire.z - z);
+      D.put(p, x - Math.sin(ry) * 0.05, y, z - Math.cos(ry) * 0.05, ry, { rx: -0.22 });
+      D.put('lp:candle', x + Math.cos(ry) * 0.18, y, z - Math.sin(ry) * 0.18, 0);
+    }
+  }
+  return true;
+}
+
+// ------------------------------------------------------------------ the wreck's scrap (pickable)
+function wreck(c: Ctx, seed: number) {
+  const w = wreckIn(c.g.world.scene); if (!w || !w.pieces.length) return false;
+  const D = new Dresser(c.L, 'site:wreck', seed * 13 + 5);
+  const probe = prober([w.layer, w.decor].filter(Boolean) as THREE.Object3D[]);
+  for (const p of w.pieces) D.keepDisc(p.x, p.z, p.r + 0.35);
+  const cc: Ctx = { ...c, blocked: (x, z, r) => { if (c.g.colony && Math.hypot(x - c.g.colony.pod.x, z - c.g.colony.pod.z) < 4.2 + r) return true; return !!anyG(c.g).region.isWater?.(x, z) || w.at(x, z, r + 0.2) !== null; } };
+  let n = 0;
+  for (let k = 0; k < 700 && n < 70; k++) {
+    const p = D.pick(w.pieces), a = D.r(0, Math.PI * 2), d = p.r + D.r(0.4, 3.6);
+    const kind = D.pick(SCRAP), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+    if (ground(cc, D, kind, x, z, D.r(0, 6.28), probe, { pick: pickOf(kind) })) n++;
+  }
+  return true;
+}
+
+// ------------------------------------------------------------------ machines outside rooms
+const OILS = [...ph('can_rusted', 'cleaner_tin_01', 'lubricant_spray', 'multi_cleaner_5_litre', 'lab_toolbox', 'plastic_jerrycan', 'spray_paint_bottles', 'Drill_01', 'pipe_wrench', 'brass_blowtorch', 'lab_gas_tank'), ...lpKinds('hardware', 'tool', 'scrap')];
+export function machineSurrounds(c: Ctx, b: import('../factory/factory').FBuilding, seed: number) {
+  const tag = 'mach:' + b.cx + ',' + b.cz;
+  c.L.removeTag(tag);
+  const rooms = roomsOf(c.g);
+  if (rooms?.set.list.some((r) => r.contains(b.x, b.z))) return;
+  const D = new Dresser(c.L, tag, seed + b.cx * 92821 + b.cz * 68917);
+  D.keep(b.cx - 0.05, b.cz - 0.05, b.cx + b.fw + 0.05, b.cz + b.fd + 0.05);
+  const ws = workSpot(b, 0.5); if (ws) D.keepDisc(ws.x, ws.z, 1.0);
+  for (const a of ['in0', 'in1', 'out']) { const p = glbAnchor(b, a); if (p) D.keepDisc(p.x, p.z, 0.8); }
+  const [fx, fz] = b.fwd; D.keepDisc(b.x + fx * (b.fd / 2 + 0.8), b.z + fz * (b.fd / 2 + 0.8), 1.0);
+  const cc: Ctx = { ...c, blocked: (x, z, r) => c.blocked(x, z, r, b) };
+  const n = Math.min(6, 2 + Math.round((b.fw + b.fd) / 2));
+  for (let k = 0, m = 0; k < n * 10 && m < n; k++) {
+    const side = Math.floor(D.r(0, 4)), t = D.r(0, 1), off = D.r(0.25, 0.75);
+    const x = side === 0 ? b.cx - off : side === 1 ? b.cx + b.fw + off : b.cx + t * b.fw, z = side === 2 ? b.cz - off : side === 3 ? b.cz + b.fd + off : b.cz + t * b.fd;
+    if (ground(cc, D, D.pick(OILS), x, z, D.r(0, 6.28))) m++;
+  }
+}
+
+// ------------------------------------------------------------------ trails
+function trails(c: Ctx, seed: number, out: [number, number][]) {
+  const col = c.g.colony; if (!col) return;
+  const G = anyG(c.g), D = new Dresser(c.L, 'site:trail', seed * 7 + 11), N = G.region.N as number;
+  const ends: [number, number][] = [];
+  const cp = G.guide?.camp?.root as THREE.Object3D | undefined; if (cp) ends.push([cp.position.x, cp.position.z]);
+  const w = wreckIn(c.g.world.scene); if (w?.pieces.length) { const far = w.pieces.reduce((a, p) => (Math.hypot(p.x - col.pod.x, p.z - col.pod.z) > Math.hypot(a.x - col.pod.x, a.z - col.pod.z) ? p : a)); ends.push([far.x, far.z]); }
+  for (let k = 0; k < 3; k++) { const a = D.r(0, Math.PI * 2), d = D.r(38, 58); ends.push([Math.max(6, Math.min(N - 6, col.pod.x + Math.cos(a) * d)), Math.max(6, Math.min(N - 6, col.pod.z + Math.sin(a) * d))]); }
+  for (const [ex, ez] of ends) {
+    const L = Math.hypot(ex - col.pod.x, ez - col.pod.z); if (L < 8) continue;
+    const ux = (ex - col.pod.x) / L, uz = (ez - col.pod.z) / L;
+    for (let s = 6; s < L - 1.5; s += D.r(6, 10)) {
+      const wob = Math.sin(s * 0.21 + seed) * 1.4, x = col.pod.x + ux * s - uz * wob, z = col.pod.z + uz * s + ux * wob;
+      out.push([x, z]);
+      const side = D.chance(0.5) ? 1 : -1, mx = x - uz * side * 1.3, mz = z + ux * side * 1.3;
+      if (D.chance(0.45)) cairn(c, D, mx, mz);
+      else stake(c, D, mx, mz);
+      if (D.chance(0.35)) { const kind = D.pick(GEAR); ground(c, D, kind, x + D.r(-1.2, 1.2), z + D.r(-1.2, 1.2), D.r(0, 6.28), undefined, { pick: pickOf(kind) }); }
+    }
+  }
+}
+/** a cairn: five to seven stones, big to small, stacked */
+function cairn(c: Ctx, D: Dresser, x: number, z: number) {
+  const f: [number, number, number, number] = [x - 0.4, z - 0.4, x + 0.4, z + 0.4];
+  if (c.blocked(x, z, 0.4) || !D.free(...f)) return;
+  const y0 = Math.min(c.gy(x - 0.3, z - 0.3), c.gy(x + 0.3, z - 0.3), c.gy(x - 0.3, z + 0.3), c.gy(x + 0.3, z + 0.3));
+  if (Math.max(c.gy(x - 0.3, z - 0.3), c.gy(x + 0.3, z + 0.3)) - y0 > 0.15) return;
+  D.take(...f);
+  const b = kindBox('lp:stone'); if (!b) return;
+  let y = y0;
+  const n = 5 + Math.floor(D.r(0, 3));
+  for (let i = 0; i < n; i++) {
+    const s = 4.2 - i * 0.5 + D.r(-0.3, 0.3);
+    if (i < 2) for (let j = 0; j < 3; j++) { const a = j * 2.1 + i; D.put('lp:stone', x + Math.cos(a) * 0.1 * s * (i ? 0.6 : 1), y, z + Math.sin(a) * 0.1 * s * (i ? 0.6 : 1), D.r(0, 6.28), { s }); }
+    else D.put('lp:stone', x + D.r(-0.02, 0.02), y, z + D.r(-0.02, 0.02), D.r(0, 6.28), { s });
+    y += b[1] * s * 0.72;
+  }
+}
+/** a survey stake: a pipe driven in, a glowstick taped on, a rag tied round it */
+function stake(c: Ctx, D: Dresser, x: number, z: number) {
+  if (c.blocked(x, z, 0.3) || !D.free(x - 0.2, z - 0.2, x + 0.2, z + 0.2)) return;
+  D.take(x - 0.2, z - 0.2, x + 0.2, z + 0.2);
+  const y = c.gy(x, z), ry = D.r(0, 6.28), pb = kindBox('lp:pipe');
+  if (!pb) return;
+  // the pipe lies along x: stood up, sunk 15 cm
+  D.L.add({ kind: 'lp:pipe', x, y: y - 0.15 + pb[0] / 2, z, ry, rz: Math.PI / 2 + D.r(-0.06, 0.06), tag: D.tag });
+  const top = y - 0.15 + pb[0];
+  D.L.add({ kind: 'lp:glowstick', x: x + Math.cos(ry) * 0.035, y: top - 0.22, z: z - Math.sin(ry) * 0.035, ry, rz: Math.PI / 2, tag: D.tag });
+  D.L.add({ kind: 'lp:duct_tape', x, y: top - 0.32, z, ry, s: 0.55, tag: D.tag });
+  if (D.chance(0.6)) D.L.add({ kind: 'lp:cloth_strips', x, y: top - 0.05, z, ry, rx: 0.3, tag: D.tag });
+}
+
+/** dress every fixed site; returns the trail points (for the QA camera) */
+export function dressSites(g: Game, L: DecoLayer, seed: number): { trails: [number, number][]; camp: boolean; wreck: boolean } {
+  const c = ctxOf(g, L);
+  const t: [number, number][] = [];
+  let okCamp = false, okWreck = false;
+  try { okWreck = wreck(c, seed); } catch (e) { console.warn('deco wreck', e); }
+  try { okCamp = camp(c, seed); } catch (e) { console.warn('deco camp', e); }
+  try { podYard(c, seed); } catch (e) { console.warn('deco pod yard', e); }
+  try { trails(c, seed, t); } catch (e) { console.warn('deco trails', e); }
+  return { trails: t, camp: okCamp, wreck: okWreck };
+}
+export { ctxOf };
+export type { At };

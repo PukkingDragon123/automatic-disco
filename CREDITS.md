@@ -426,3 +426,137 @@ by their ink colour from the Library of Congress scans; the type is set in the f
 | the eagle (Eagle.blend) | Animated Animales Low Poly (Animal Pack Vol.2) | Quaternius | CC0 1.0 | https://opengameart.org/content/animated-animales-low-poly |
 
 The Poster Board they hang on (`tools/blender/models/poster_frame.py`) is original work for ODDWORLD.
+
+## Deco: set dressing (V9: src/deco, public/models/deco)
+
+### Small props: Poly Haven, pixel-restyled
+The 79 models below in `public/models/deco/ph/` come from [Poly Haven](https://polyhaven.com) and are licensed
+**CC0 1.0** (public domain; attribution not required, given with thanks). Each was downloaded as 1k glTF
+(`tools/deco/ph_fetch.py`) and converted in the lowpix style (pixel, density 32, outline) by `tools/deco/ph2px.py`
+(lowpix itself is not installed here): real-world size from the Poly Haven API, decimated to 400-1500 triangles,
+re-unwrapped, the colour baked and quantised onto the master palette ramps (`src/art/palette.ts`) with key-light
+shading, island-edge outlines and a checker dither, shipped as small glb files (the in-game ink comes from the
+G-buffer outline pass). Authors are from the Poly Haven API.
+
+| file | source asset | page | author(s) | licence |
+|---|---|---|---|---|
+| `ammo_box.glb` | Ammo Box | https://polyhaven.com/a/ammo_box | DanKit | CC0 1.0 |
+| `Barrel_01.glb` | Barrel_01 | https://polyhaven.com/a/Barrel_01 | Jorge Camacho | CC0 1.0 |
+| `Barrel_02.glb` | Barrel 02 | https://polyhaven.com/a/Barrel_02 | Jorge Camacho | CC0 1.0 |
+| `barrel_stove.glb` | Barrel Stove | https://polyhaven.com/a/barrel_stove | MP | CC0 1.0 |
+| `binoculars.glb` | Binoculars | https://polyhaven.com/a/binoculars | Derek Wight | CC0 1.0 |
+| `bleach_bottle.glb` | Bleach Bottle | https://polyhaven.com/a/bleach_bottle | James Ray Cock | CC0 1.0 |
+| `brass_blowtorch.glb` | Brass Blowtorch | https://polyhaven.com/a/brass_blowtorch | Ulan Cabanilla | CC0 1.0 |
+| `brass_pot_01.glb` | Brass Pot 01 | https://polyhaven.com/a/brass_pot_01 | Rico Cilliers | CC0 1.0 |
+| `caged_hanging_light.glb` | Caged Hanging Light | https://polyhaven.com/a/caged_hanging_light | Ulan Cabanilla | CC0 1.0 |
+| `can_rusted.glb` | Can Rusted | https://polyhaven.com/a/can_rusted | Rahul Chaudhary | CC0 1.0 |
+| `cassette_player.glb` | Cassette Player | https://polyhaven.com/a/cassette_player | Oday Abuzaeed | CC0 1.0 |
+| `cleaner_tin_01.glb` | Cleaner Tin 01 | https://polyhaven.com/a/cleaner_tin_01 | Tom Phillips | CC0 1.0 |
+| `compost_bags.glb` | Compost Bags | https://polyhaven.com/a/compost_bags | James Ray Cock | CC0 1.0 |
+| `crowbar_01.glb` | Crowbar 01 | https://polyhaven.com/a/crowbar_01 | Alexander Otterbeck | CC0 1.0 |
+| `Drill_01.glb` | Drill 01 | https://polyhaven.com/a/Drill_01 | Fernando Quinn | CC0 1.0 |
+| `dustpan.glb` | Dustpan | https://polyhaven.com/a/dustpan | Balen | CC0 1.0 |
+| `flathead_screwdriver.glb` | Flathead Screwdriver | https://polyhaven.com/a/flathead_screwdriver | Dylan Detwiller | CC0 1.0 |
+| `flood_lights.glb` | Flood Lights | https://polyhaven.com/a/flood_lights | James Ray Cock | CC0 1.0 |
+| `folding_wooden_stool.glb` | Folding Wooden Stool | https://polyhaven.com/a/folding_wooden_stool | Ulan Cabanilla | CC0 1.0 |
+| `handsaw_wood.glb` | Handsaw Wood | https://polyhaven.com/a/handsaw_wood | Konrad Szałankiewicz | CC0 1.0 |
+| `hatchet.glb` | Hatchet | https://polyhaven.com/a/hatchet | James Ray Cock, Ulan Cabanilla | CC0 1.0 |
+| `industrial_caged_sconce.glb` | Industrial Caged Sconce | https://polyhaven.com/a/industrial_caged_sconce | Ulan Cabanilla | CC0 1.0 |
+| `industrial_wall_sconce.glb` | Industrial Wall Sconce | https://polyhaven.com/a/industrial_wall_sconce | Ulan Cabanilla | CC0 1.0 |
+| `jug_01.glb` | Jug 01 | https://polyhaven.com/a/jug_01 | Kuutti Siitonen | CC0 1.0 |
+| `Lantern_01.glb` | Lantern 01 | https://polyhaven.com/a/Lantern_01 | Rajil Jose Macatangay | CC0 1.0 |
+| `lightbulb_01.glb` | Lightbulb 01 | https://polyhaven.com/a/lightbulb_01 | Josh Dean | CC0 1.0 |
+| `lubricant_spray.glb` | Lubricant Spray | https://polyhaven.com/a/lubricant_spray | James Ray Cock | CC0 1.0 |
+| `measuring_tape_01.glb` | Measuring Tape 01 | https://polyhaven.com/a/measuring_tape_01 | Kuutti Siitonen | CC0 1.0 |
+| `metal_stool_03.glb` | Metal Stool 03 | https://polyhaven.com/a/metal_stool_03 | Flo Tasser | CC0 1.0 |
+| `metal_trash_can.glb` | Metal Trash Can | https://polyhaven.com/a/metal_trash_can | GurJas Studios | CC0 1.0 |
+| `modified_thermos.glb` | Modified Thermos | https://polyhaven.com/a/modified_thermos | Alex Weber | CC0 1.0 |
+| `modular_airduct_rectangular_01.glb` | Modular Airduct Rectangular 01 | https://polyhaven.com/a/modular_airduct_rectangular_01 | James Ray Cock | CC0 1.0 |
+| `modular_electric_cables.glb` | Modular Electric Cables | https://polyhaven.com/a/modular_electric_cables | Kuutti Siitonen | CC0 1.0 |
+| `multi_cleaner_5_litre.glb` | Multi Cleaner 5 Litre | https://polyhaven.com/a/multi_cleaner_5_litre | James Ray Cock | CC0 1.0 |
+| `old_drill_press.glb` | Old Drill Press | https://polyhaven.com/a/old_drill_press | Harsh Vardhan Singh | CC0 1.0 |
+| `old_gas_mask.glb` | Old Gas Mask | https://polyhaven.com/a/old_gas_mask | Michał Wiśniewski | CC0 1.0 |
+| `old_military_compressor.glb` | Old Military Compressor | https://polyhaven.com/a/old_military_compressor | Brian Speight | CC0 1.0 |
+| `old_tyre.glb` | Old Tyre | https://polyhaven.com/a/old_tyre | MP | CC0 1.0 |
+| `painted_wooden_shelves.glb` | Painted Wooden Shelves | https://polyhaven.com/a/painted_wooden_shelves | Kirill Sannikov | CC0 1.0 |
+| `painted_wooden_table.glb` | Painted Wooden Table | https://polyhaven.com/a/painted_wooden_table | Kirill Sannikov | CC0 1.0 |
+| `pipe_wrench.glb` | Pipe Wrench | https://polyhaven.com/a/pipe_wrench | Will Evarts | CC0 1.0 |
+| `plastic_broom.glb` | Plastic Broom | https://polyhaven.com/a/plastic_broom | L | CC0 1.0 |
+| `plastic_crate_02.glb` | Plastic Crate 02 | https://polyhaven.com/a/plastic_crate_02 | Fabi_G | CC0 1.0 |
+| `plastic_jerrycan.glb` | Plastic Jerrycan | https://polyhaven.com/a/plastic_jerrycan | Ulan Cabanilla | CC0 1.0 |
+| `portable_searchlight.glb` | Portable Searchlight | https://polyhaven.com/a/portable_searchlight | Elijah Cragg | CC0 1.0 |
+| `propane_torch.glb` | Propane Torch | https://polyhaven.com/a/propane_torch | Jan W | CC0 1.0 |
+| `rusted_hacksaw.glb` | Rusted Hacksaw | https://polyhaven.com/a/rusted_hacksaw | Dabou Master | CC0 1.0 |
+| `rusted_spade_01.glb` | Rusted Spade 01 | https://polyhaven.com/a/rusted_spade_01 | Blemonade | CC0 1.0 |
+| `rusted_wheel_rim_01.glb` | Rusted Wheel Rim 01 | https://polyhaven.com/a/rusted_wheel_rim_01 | John Hutcheson | CC0 1.0 |
+| `screwdrivers_02.glb` | Screwdrivers 02 | https://polyhaven.com/a/screwdrivers_02 | BKS | CC0 1.0 |
+| `seeding_tray_01.glb` | Seedling Tray 01 | https://polyhaven.com/a/seeding_tray_01 | Satyaki Mandal | CC0 1.0 |
+| `side_table_01.glb` | Side Table 01 | https://polyhaven.com/a/side_table_01 | James Ray Cock | CC0 1.0 |
+| `sledgehammer_01.glb` | Sledgehammer 01 | https://polyhaven.com/a/sledgehammer_01 | Dylan Guzman | CC0 1.0 |
+| `small_plastic_torch.glb` | Small Plastic Torch | https://polyhaven.com/a/small_plastic_torch | Abiyyu Panggalih (Abiyyu_xyz) | CC0 1.0 |
+| `small_wooden_table_01.glb` | Small Wooden Table 01 | https://polyhaven.com/a/small_wooden_table_01 | Ulan Cabanilla | CC0 1.0 |
+| `spray_paint_bottles.glb` | Spray Paint Bottles | https://polyhaven.com/a/spray_paint_bottles | James Ray Cock | CC0 1.0 |
+| `standing_chalkboard_01.glb` | Standing Chalkboard 01 | https://polyhaven.com/a/standing_chalkboard_01 | ParzivalCG | CC0 1.0 |
+| `steel_frame_shelves_03.glb` | Steel Frame Shelves 03 | https://polyhaven.com/a/steel_frame_shelves_03 | Ulan Cabanilla | CC0 1.0 |
+| `tire_pump.glb` | Tire Pump | https://polyhaven.com/a/tire_pump | Garrison Gager | CC0 1.0 |
+| `tongue_groove_pliers.glb` | Tongue & Groove Pliers | https://polyhaven.com/a/tongue_groove_pliers | BKS | CC0 1.0 |
+| `trashbag.glb` | Trashbag | https://polyhaven.com/a/trashbag | Benny Weimer | CC0 1.0 |
+| `trowel_01.glb` | Trowel 01 | https://polyhaven.com/a/trowel_01 | Satyaki Mandal | CC0 1.0 |
+| `vintage_oil_lamp.glb` | Vintage Oil Lamp | https://polyhaven.com/a/vintage_oil_lamp | Monsta3D | CC0 1.0 |
+| `vintage_suitcase.glb` | Vintage Suitcase | https://polyhaven.com/a/vintage_suitcase | Maximilian Schuster | CC0 1.0 |
+| `vintage_wooden_drawer_01.glb` | Vintage Wooden Drawer 01 | https://polyhaven.com/a/vintage_wooden_drawer_01 | James Ray Cock | CC0 1.0 |
+| `watering_can_metal_01.glb` | Watering Can Metal 01 | https://polyhaven.com/a/watering_can_metal_01 | Charles Nderitu | CC0 1.0 |
+| `wicker_basket_01.glb` | Wicker Basket 01 | https://polyhaven.com/a/wicker_basket_01 | Kuutti Siitonen | CC0 1.0 |
+| `wooden_bowl_02.glb` | Wooden Bowl 02 | https://polyhaven.com/a/wooden_bowl_02 | Kuutti Siitonen | CC0 1.0 |
+| `wooden_bucket_01.glb` | Wooden Bucket 01 | https://polyhaven.com/a/wooden_bucket_01 | James Ray Cock | CC0 1.0 |
+| `wooden_bucket_02.glb` | Wooden Bucket 02 | https://polyhaven.com/a/wooden_bucket_02 | James Ray Cock | CC0 1.0 |
+| `wooden_crate_01.glb` | Wooden Crate 01 | https://polyhaven.com/a/wooden_crate_01 | James Ray Cock | CC0 1.0 |
+| `wooden_crate_02.glb` | Wooden Crate 02 | https://polyhaven.com/a/wooden_crate_02 | James Ray Cock, Jurita Burger | CC0 1.0 |
+| `wooden_cutting_board.glb` | Wooden Cutting Board | https://polyhaven.com/a/wooden_cutting_board | Kuutti Siitonen | CC0 1.0 |
+| `wooden_display_shelves_01.glb` | Wooden Display Shelves 01 | https://polyhaven.com/a/wooden_display_shelves_01 | James Ray Cock | CC0 1.0 |
+| `wooden_hammer_01.glb` | Wooden Hammer 01 | https://polyhaven.com/a/wooden_hammer_01 | James Ray Cock | CC0 1.0 |
+| `wooden_military_crate.glb` | Wooden Military Crate | https://polyhaven.com/a/wooden_military_crate | Prabhjinder Singh | CC0 1.0 |
+| `wooden_stool_01.glb` | Wooden Stool 01 | https://polyhaven.com/a/wooden_stool_01 | Kuutti Siitonen | CC0 1.0 |
+| `wooden_table_02.glb` | Wooden Table 02 | https://polyhaven.com/a/wooden_table_02 | Serhii Khromov | CC0 1.0 |
+| `worn_metal_rack.glb` | Worn Metal Rack | https://polyhaven.com/a/worn_metal_rack | Luca B | CC0 1.0 |
+
+### LIMBOPHOBIA lab props
+The 24 `lab_*.glb` models are LIMBOPHOBIA's lab props (`public/props/lab` there, credited in its
+`public/props/lab/CREDITS.md`), from Poly Haven (CC0 1.0), re-converted in the same pixel style as above.
+
+| file | source asset | page | author(s) | licence |
+|---|---|---|---|---|
+| `lab_bunsen.glb` | Bunsen Burner | https://polyhaven.com/a/bunsen_burner | BKS | CC0 1.0 |
+| `lab_carton.glb` | Cardboard Box 01 | https://polyhaven.com/a/cardboard_box_01 | Rahul Chaudhary | CC0 1.0 |
+| `lab_chem_set.glb` | Chemistry Set | https://polyhaven.com/a/chemistry_set | Jiří Ptáček | CC0 1.0 |
+| `lab_clipboard.glb` | Clipboard | https://polyhaven.com/a/clipboard | ProgrammerOnCoffee | CC0 1.0 |
+| `lab_drum.glb` | Barrel 03 | https://polyhaven.com/a/barrel_03 | Serhii Khromov | CC0 1.0 |
+| `lab_gallon.glb` | Plastic Bottle Gallon | https://polyhaven.com/a/plastic_bottle_gallon | Rahul Chaudhary | CC0 1.0 |
+| `lab_gas_tank.glb` | Small LPG Tank | https://polyhaven.com/a/small_lpg_tank | Ulan Cabanilla | CC0 1.0 |
+| `lab_hand_truck.glb` | Hand Truck | https://polyhaven.com/a/hand_truck | Mutanzom3D | CC0 1.0 |
+| `lab_kettle.glb` | Vintage Electric Kettle | https://polyhaven.com/a/vintage_electric_kettle | SV Garip | CC0 1.0 |
+| `lab_microscope_old.glb` | Vintage Microscope | https://polyhaven.com/a/vintage_microscope | Luis José Fernández Rodríguez | CC0 1.0 |
+| `lab_plant_small.glb` | Potted Plant 04 | https://polyhaven.com/a/potted_plant_04 | James Ray Cock | CC0 1.0 |
+| `lab_power_box.glb` | Power Box 01 | https://polyhaven.com/a/power_box_01 | Rico Cilliers, Yann Kervran | CC0 1.0 |
+| `lab_propane.glb` | Propane Tank | https://polyhaven.com/a/propane_tank | Slinc | CC0 1.0 |
+| `lab_radio.glb` | Vintage Radio Transceiver | https://polyhaven.com/a/vintage_radio_transceiver | Mateusz Sadek | CC0 1.0 |
+| `lab_shelves.glb` | Steel Frame Shelves 02 | https://polyhaven.com/a/steel_frame_shelves_02 | James Ray Cock | CC0 1.0 |
+| `lab_stationery.glb` | Stationery Supplies | https://polyhaven.com/a/stationery_supplies | Mateusz Sadek | CC0 1.0 |
+| `lab_stool_low.glb` | Metal Stool 02 | https://polyhaven.com/a/metal_stool_02 | Ulan Cabanilla | CC0 1.0 |
+| `lab_stool_tall.glb` | Metal Stool 01 | https://polyhaven.com/a/metal_stool_01 | Ulan Cabanilla | CC0 1.0 |
+| `lab_storage_cart.glb` | Industrial Storage Cart | https://polyhaven.com/a/industrial_storage_cart | Jule Bielitz | CC0 1.0 |
+| `lab_tool_cart.glb` | Tool Cart | https://polyhaven.com/a/tool_cart | Savva Zakharov | CC0 1.0 |
+| `lab_tool_chest.glb` | Metal Tool Chest | https://polyhaven.com/a/metal_tool_chest | Yann Kervran, John Hutcheson | CC0 1.0 |
+| `lab_toolbox.glb` | Metal Toolbox | https://polyhaven.com/a/metal_toolbox | Mateusz Sadek | CC0 1.0 |
+| `lab_wall_lamp.glb` | Industrial Wall Lamp | https://polyhaven.com/a/industrial_wall_lamp | Kuutti Siitonen | CC0 1.0 |
+| `lab_welder.glb` | Portable Welding Cart | https://polyhaven.com/a/portable_welding_cart | Georgii Gorbunov | CC0 1.0 |
+
+### LIMBOPHOBIA items
+About 330 of the small item models in `src/deco/lp/` (tools, hardware, scrap, cloth, medicine, lab glass, kitchen,
+food, personal things, camp gear, paper, lights, electronics) are ported from LIMBOPHOBIA's `src/items/detailModels*.ts`
+and its item textures (the same author's game; hand-built, no third-party assets). Hotel and minibar luxuries were left out.
+
+### Pictures
+The wall pictures are the colony posters (`public/posters/wall`, see "Colony posters" above) and copies of the ship
+hub's prints and photos in `public/models/deco/pics/` (see "Real pictures" above for their sources and licences).
+
