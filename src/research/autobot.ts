@@ -377,7 +377,9 @@ export class Bot {
       const pending = (this.f.sites.list as Any[]).some((s) => s.kind === 'cage_trap');
       const target = this.herdFor(want.sp, have) ?? (want.sp ? null : this.herdFor(null, new Set()));
       if (!target) this.once('noherd-' + want.sp, `no ${want.sp ?? 'new'} herd in reach`);
-      if (target && !pending && !traps.some((t) => Math.hypot(t.x - target.x, t.z - target.z) < 14)) {
+      // (at most two empty traps stand at once: planks and bait go to the ones that can still catch)
+      const empty = traps.filter((t) => t.status !== 'blocked').length;
+      if (target && !pending && empty < 2 && !traps.some((t) => Math.hypot(t.x - target.x, t.z - target.z) < 14)) {
         const pod = this.c.pod, k = Math.max(1, Math.hypot(target.x - pod.x, target.z - pod.z)), toward = Math.min(6, k * 0.3);
         const at = { x: target.x + ((pod.x - target.x) / k) * toward, z: target.z + ((pod.z - target.z) / k) * toward };
         const s = this.site('cage_trap', at, { n: traps.length + 1 });

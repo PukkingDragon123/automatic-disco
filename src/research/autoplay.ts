@@ -116,11 +116,14 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   };
   const AP = {
     g, log: lines, table, caps,
-    until: async (min: number) => {
+    /** (quiet: no camera framing or drawing, for a diagnostic that samples often) */
+    until: async (min: number, quiet = false) => {
       if (running) return { busy: true };
       running = true; target = Math.max(target, min * 60);
       const w0 = wall; await pump(); running = false;
-      const m = menuEntries(g); caps.push({ min, open: m.open.length, teaser: m.teaser, cap: menuCap(min) });
+      if (quiet) return fmtTime(path().played());
+      const m = menuEntries(g);
+      caps.push({ min, open: m.open.length, teaser: m.teaser, cap: menuCap(min) });
       log(`at ${min} min: menu ${m.open.length}/${menuCap(min)} [${m.open.join(', ')}]${m.teaser ? ' teaser ' + m.teaser : ''} · CI ${path().ci} (tier ${path().tier}) · rows ${[...path().rows].sort((a, b) => a - b).join(',')} · ${Math.round((wall - w0) / 1000)} s wall, ${steps} steps`);
       frame(min);
       return `${fmtTime(path().played())} ${Math.round((wall - w0) / 1000)} s wall · rows ${[...path().rows].sort((a, b) => a - b).join(',')} · CI ${path().ci} t${path().tier} · herd ${bot.herd().length} · menu ${m.open.length}/${menuCap(min)}`;
