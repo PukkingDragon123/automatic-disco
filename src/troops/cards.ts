@@ -233,7 +233,7 @@ export class Cards {
     } else {
       const by: Record<string, number> = {};
       for (const t of sel) by[t.kind] = (by[t.kind] ?? 0) + 1;
-      const parts = (['robot', 'worker', 'crew', 'drone'] as const).filter((k) => by[k]).map((k) => `${by[k]} ${KIND_PLURAL[k][by[k] > 1 ? 1 : 0]}`);
+      const parts = (['beast', 'robot', 'worker', 'crew', 'drone'] as const).filter((k) => by[k]).map((k) => `${by[k]} ${KIND_PLURAL[k][by[k] > 1 ? 1 : 0]}`);
       const hp = sel.reduce((a, t) => a + t.hp01, 0) / sel.length, mo = sel.reduce((a, t) => a + this.book.stateOf(t).morale, 0) / sel.length;
       const ords = new Map<string, number>(); for (const t of sel) { const o = this.book.route(t)[0]; const w = o ? VERB[o.k] : 'IDLE'; ords.set(w, (ords.get(w) ?? 0) + 1); }
       const top = [...ords.entries()].sort((a, b) => b[1] - a[1])[0];

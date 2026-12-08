@@ -1,4 +1,4 @@
-// TROOPS · THE ORDER BOOK. Every unit's order queue (shift queues waypoints), run each sim tick through the unit's own
+// TROOPS · THE ORDER BOOK (V9: the beast squads). Every unit's order queue (shift queues waypoints), run each sim tick through the unit's own
 // API (units.ts adapters): move, attack-move, attack, gather, build, repair, follow, guard, patrol, hold, stop. Orders
 // to a group are spread into a FORMATION (line, wedge, column) facing the way the group travels (or the way the
 // player dragged). The human side lives here too: morale drifts with health, needs, company, losses, kills, the
@@ -17,7 +17,7 @@ export interface Squad { id: number; name: string; stance: Stance; area: Area | 
 export interface OrderEvent { k: OrderK; troops: Troop[]; x: number; z: number; tgt: Target | null; queued: boolean }
 export const SQUAD_COLORS = [0xe0a040, 0x6fb7d9, 0x9fd27a, 0xd9786a, 0xc39adf];
 
-const TOL: Record<string, number> = { robot: 1.1, worker: 1.4, crew: 0.7, drone: 1.8 };
+const TOL: Record<string, number> = { beast: 1.6, robot: 1.1, worker: 1.4, crew: 0.7, drone: 1.8 };
 const WAIT_MAX = 120;
 
 export class OrderBook {
@@ -164,6 +164,7 @@ export class OrderBook {
       if (s.balkT > 0) { s.balkT -= dt; if (s.balkT <= 0 && s.cur && !s.cur.issued) this.start(t, s, s.cur); else if (s.balkT <= 0 && s.cur) this.start(t, s, s.cur); continue; }
       this.run(t, s, dt);
       this.stance(t, s);
+      t.upkeep(dt, s);
     }
   }
   /** morale, fatigue, wear, charge, wounds, the history */
@@ -261,6 +262,18 @@ export class OrderBook {
   /** the squad's stance: passive units drop their targets, aggressive ones chase what they see */
   private stance(t: Troop, s: TState) {
     const sq = this.squad(s.squad); if (!sq) return;
+    if (t.kind === 'beast') {
+      // a passive squad's beast under our lead lets go of a fight it picked itself; an aggressive one goes for any
+      // rival or hunting animal within 14 m when it has nothing to do
+      const c = t.ref;
+      if (sq.stance === 'passive' && t.fighting && s.cur?.k !== 'attack' && (t as unknown as { isLed: boolean }).isLed) { c.mind = 'idle'; c.target = 0; }
+      if (sq.stance === 'aggressive' && !t.fighting && !s.cur && Math.random() < 0.03) {
+        let foe: any = null, bd = 14;
+        this.g.world?.near?.(t.x, t.z, 14, (o: any) => { if (o.dead || o.faction === 'veyr') return; if (o.faction === 'wild' && !(o.mind === 'attack' || o.mind === 'hunt' || o.mind === 'stalk')) return; const d = Math.hypot(o.x - t.x, o.z - t.z); if (d < bd) { bd = d; foe = o; } });
+        if (foe) { const tg: Target = { kind: 'creature', ref: foe, x: foe.x, z: foe.z }; s.cur = { k: 'attack', x: foe.x, z: foe.z, tgt: tg, t: 0, issued: true }; t.attack(tg); }
+      }
+      return;
+    }
     if (sq.stance === 'passive' && t.kind === 'robot' && t.fighting && !(s.cur?.k === 'attack')) t.dropTarget();
     if (sq.stance === 'aggressive' && t.kind === 'crew' && !t.fighting && !s.cur && Math.random() < 0.02) {
       let foe: any = null, bd = 10;

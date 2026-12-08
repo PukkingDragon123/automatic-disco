@@ -107,10 +107,10 @@ export class TroopsScreen {
     // the three columns
     const colA = div('trs-col a'), colB = div('trs-col b'), colC = div('trs-col c');
     board.append(colA, colB, colC);
-    for (const [cls, t, sh] of [['a', 'SQUADS · DRAG PORTRAITS BETWEEN PLATES · CLICK ONE FOR ITS RECORD', 'SQUADS · DRAG PORTRAITS BETWEEN PLATES'], ['b', 'THE CHOSEN UNIT · WHERE EVERYONE IS', 'THE CHOSEN UNIT · THE MAP'], ['c', 'PRODUCTION · NEW ROBOTS FROM THE FOUNDRY, NEW WORKERS FROM THE LAB', 'PRODUCTION · FOUNDRY AND LAB']] as const) { const h = document.createElement('div'); h.className = 'k7-t16 trs-colh ' + cls; const l = document.createElement('span'); l.className = 'long'; l.textContent = t; const q = document.createElement('span'); q.className = 'short'; q.textContent = sh; h.append(l, q); board.append(h); }
+    for (const [cls, t, sh] of [['a', 'SQUADS · DRAG PORTRAITS BETWEEN PLATES · CLICK ONE FOR ITS RECORD', 'SQUADS · DRAG PORTRAITS BETWEEN PLATES'], ['b', 'THE CHOSEN UNIT · WHERE EVERYONE IS', 'THE CHOSEN UNIT · THE MAP'], ['c', 'REINFORCEMENTS · FIGHTER BEASTS FROM THE RANCH (GUARD AND SCOUT JOBS), ROBOTS LATE FROM THE FOUNDRY', 'REINFORCEMENTS · RANCH AND FOUNDRY']] as const) { const h = document.createElement('div'); h.className = 'k7-t16 trs-colh ' + cls; const l = document.createElement('span'); l.className = 'long'; l.textContent = t; const q = document.createElement('span'); q.className = 'short'; q.textContent = sh; h.append(l, q); board.append(h); }
     // the breadcrumb under the title (where you are, the keys)
     const crumb = document.createElement('div'); crumb.className = 'trs-crumb';
-    for (const [w, c] of [[String(this.g.regionName ?? 'SETTLEMENT').toUpperCase(), ''], ['>', 'sep'], ['TROOPS', 'here'], ['·', 'sep'], ['T or ESC closes', 'dim']]) { const e = document.createElement('span'); e.className = 'k7-t16 ' + c; e.textContent = w; crumb.append(e); }
+    for (const [w, c] of [[String(this.g.regionName ?? 'SETTLEMENT').toUpperCase(), ''], ['>', 'sep'], ['BEAST SQUADS', 'here'], ['·', 'sep'], ['T or ESC closes', 'dim']]) { const e = document.createElement('span'); e.className = 'k7-t16 ' + c; e.textContent = w; crumb.append(e); }
     hd.append(crumb);
     this.squadsCol = colA; this.detailCol = colB; this.prodCol = colC;
     this.buildSquads();

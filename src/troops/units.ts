@@ -1,13 +1,15 @@
-// TROOPS · THE UNITS. One shape over every unit the player commands: the Corps' robots (game.robots, faction 'veyr'),
-// the cyborg workers and engineered creatures (veyr creatures), the two teammates (colony.teammates) and the drones
-// (colony.drones). Each Troop adapter knows how to move, fight, work, stop and hold its own kind through that kind's
-// own API (RobotUnit.order, biotech.order / factory.workers, Teammate.order, Drone.order), what its body looks like
-// (for the portraits), and its needs. The TState beside it is the human side: a callsign, morale, fatigue, wear,
-// charge, wounds, a history of health and morale, kills, and the order queue (orders.ts runs it).
+// TROOPS · THE UNITS. V9: the player commands BEAST SQUADS. The roster (allTroops) is the colony's fighter beasts (a
+// ranch beast whose job is guard or scout: the Bulwark, the Snapjack; BeastTroop) and, very late, the Corps' robots
+// (game.robots, faction 'veyr'). People are never troops; workers, teammates and drones keep their own panels (the
+// other adapters below stay for the systems that still hand them in). Each Troop adapter knows how to move, fight,
+// stop and hold its own kind through that kind's own API (a beast: the creature's order under the ranch's lead,
+// RobotUnit.order ...), what its body looks like (for the portraits), and its needs. The TState beside it is the
+// human side: a callsign (a beast's own name), morale, fatigue, wear, wounds, a history of health and morale, kills,
+// and the order queue (orders.ts runs it).
 import * as THREE from 'three';
 import type { Game } from '../game/game';
 
-export type TKind = 'robot' | 'worker' | 'crew' | 'drone';
+export type TKind = 'beast' | 'robot' | 'worker' | 'crew' | 'drone';
 type G = Game & Record<string, any>;
 
 export interface Wound { t: number; dmg: number; src: string }
@@ -92,6 +94,91 @@ export abstract class Troop {
   gear(): { icon: string; name: string; val?: string }[] { return []; }
   /** an in-world nod when it takes an order (applied around the render) */
   body(): THREE.Object3D | null { return this.visual(); }
+  /** each order-book tick, after its order has run (a beast's lead and its patrol legs) */
+  upkeep(_dt: number, _st: TState) { /* most kinds need none */ }
+}
+
+// ------------------------------------------------------------------ fighter beasts (the squads)
+/** the ranch jobs that make a beast a fighter: the Bulwark's guard post, the Snapjack's hunting scout */
+export const FIGHTER_JOBS = ['guard', 'scout'];
+/** seconds without an order of ours or a fight before the ranch takes a beast back (its post, its trough, its bed) */
+const LEAD_IDLE = 40;
+type Rt = { b: { name: string; lineageName: string; jobs: string[]; needs: { food: number; rest: number }; stress: { v: number }; tamed: boolean }; act: string; c: any };
+export class BeastTroop extends Troop {
+  readonly kind = 'beast'; readonly key: string; readonly type: string;
+  /** under our orders (the ranch leaves a 'led' beast alone), and how long it has had nothing to do */
+  private led = false; private quiet = 0;
+  constructor(g: G, readonly ref: any) { super(g); this.key = 'b:' + ref.id; this.type = 'beast:' + (ref.sp?.design?.beast ?? ref.sp?.name); }
+  private rt(): Rt | null { return this.g.beasts?.of?.(this.ref) ?? null; }
+  get alive() { const rt = this.rt(); return !this.ref.dead && this.ref.faction === 'veyr' && !!rt && rt.act !== 'gone'; }
+  get dead() { return !!this.ref.dead; }
+  get x() { return this.ref.x; } get z() { return this.ref.z; } get y() { return this.ref.y + (this.ref.air ?? 0); }
+  get height() { return Math.max(0.5, (this.ref.sp?.pheno?.height ?? this.ref.size * 0.7) * (this.ref.growth ?? 1)); }
+  get radius() { return this.ref.radius ?? 0.5; }
+  get hp01() { return Math.max(0, this.ref.hp / this.ref.maxHp); }
+  get typeName() { return String(this.rt()?.b.lineageName ?? this.ref.sp?.name ?? 'BEAST').toUpperCase(); }
+  get speed() { return this.ref.speed ?? 2.5; }
+  visual() { return this.ref.mesh ?? null; }
+  /** its mood: the ranch's stress turned round (calm = steady) */
+  ownMorale() { const rt = this.rt(); return rt ? Math.max(0, Math.min(1, 1 - rt.b.stress.v / 100)) : null; }
+  needs() { const n = this.rt()?.b.needs; return { food: n ? Math.max(0, Math.min(1, n.food / 100)) : null, rest: n ? Math.max(0, Math.min(1, n.rest / 100)) : null, maint: null }; }
+  ownJob() {
+    const c = this.ref, rt = this.rt();
+    if (c.mind === 'attack') return 'FIGHTING';
+    if (c.stunT > 0) return 'STAGGERED';
+    if (this.led && c.order) return ({ move: 'MOVING', attack: 'ATTACKING', amove: 'ADVANCING', hold: 'HOLDING', guard: 'GUARDING' } as Record<string, string>)[c.order.kind] ?? 'MOVING';
+    if (!rt) return 'ROAMING';
+    if (rt.act === 'eat') return 'EATING'; if (rt.act === 'sleep') return 'SLEEPING'; if (rt.act === 'rogue') return 'ROGUE!'; if (rt.act === 'sulk') return 'SULKING';
+    return rt.b.jobs[0] === 'scout' ? 'SCOUTING' : rt.b.jobs[0] === 'guard' ? 'ON GUARD' : String(rt.act).toUpperCase();
+  }
+  get fighting() { return this.ref.mind === 'attack'; }
+  /** take it from the ranch for an order (a rogue or caged beast does not answer) */
+  private lead(): boolean {
+    const rt = this.rt(), R = this.g.beasts; if (!rt || !R) return false;
+    if (rt.act === 'rogue' || rt.act === 'caged' || rt.act === 'surgery' || rt.act === 'gone') return false;
+    if (rt.act !== 'led') { try { this.g.factory?.workers?.release?.(this.ref); } catch { /* not working */ } R.setAct(rt, 'led'); }
+    (this.ref as { __job?: number }).__job = 0;
+    this.led = true; this.quiet = 0;
+    return true;
+  }
+  /** back to the ranch: its post, its trough, its bed */
+  free() {
+    const rt = this.rt(), R = this.g.beasts; this.led = false;
+    if (!rt || !R || rt.act !== 'led') return;
+    R.setAct(rt, 'idle'); const c = this.ref; c.order = null; if (c.mind === 'order') c.mind = 'idle';
+  }
+  get isLed() { return this.led; }
+  private raw(kind: 'move' | 'attack' | 'amove' | 'hold' | 'guard', x: number, z: number, target?: number) {
+    if (!this.lead()) return;
+    const c = this.ref; c.order = { kind, x, z, target }; c.path = null; c.mind = kind === 'attack' ? 'attack' : 'order'; if (target) c.target = target; c.homeX = x; c.homeZ = z;
+  }
+  moveTo(x: number, z: number, attack = false) { this.raw(attack ? 'amove' : 'move', x, z); }
+  attack(t: Target) { if (t.kind === 'creature') this.raw('attack', t.x, t.z, t.ref.id); else this.raw('amove', t.x, t.z); }
+  stop() { this.raw('hold', this.ref.x, this.ref.z); }
+  holdAt(x: number, z: number) { this.raw('hold', x, z); }
+  patrol(x: number, z: number) { this.raw('amove', x, z); }
+  guardAt(x: number, z: number) { this.raw('guard', x, z); }
+  /** each tick (orders.ts): patrol legs, the ranch takes it back when it is starving, exhausted or long idle */
+  upkeep(dt: number, st: TState) {
+    if (!this.led) return;
+    const rt = this.rt(); if (!rt) return;
+    if (rt.act !== 'led') { this.led = false; return; }
+    const c = this.ref, o = st.cur;
+    // patrol: walk the leg, then back
+    if (o?.k === 'patrol' && !c.order && c.mind !== 'attack') { o.leg = (o.leg ?? 1) ^ 1; const [x, z] = o.leg ? [o.x, o.z] : [o.ax ?? c.x, o.az ?? c.z]; this.raw('amove', x, z); }
+    const n = rt.b.needs;
+    if (n.food < 12 || n.rest < 8) { st.cur = null; st.queue = []; this.free(); return; }
+    this.quiet = o || st.queue.length || c.mind === 'attack' || c.order ? 0 : this.quiet + dt;
+    if (this.quiet > LEAD_IDLE) this.free();
+  }
+  gear() {
+    const c = this.ref, s = c.st ?? {}, j = this.rt()?.b.jobs[0];
+    return [
+      { icon: 'claw', name: j === 'scout' ? 'BITE' : 'GORE', val: `${Math.round(s.attack ?? 0)}` },
+      { icon: 'armour', name: 'HIDE', val: `${Math.round(((s.armor ?? 0) + ((c as { __armour?: number }).__armour ? 0.66 : 0)) * 100)}` },
+      { icon: 'speed', name: 'SPEED', val: (c.speed ?? 0).toFixed(1) },
+    ];
+  }
 }
 
 // ------------------------------------------------------------------ robots
@@ -274,17 +361,17 @@ export class DroneTroop extends Troop {
 // ------------------------------------------------------------------ the roster
 const adapters = new WeakMap<object, Troop>();
 function adapt<T extends Troop>(ref: object, make: () => T): T { let a = adapters.get(ref) as T | undefined; if (!a) { a = make(); adapters.set(ref, a); } return a; }
-/** every living unit the player commands, in a stable order: robots, workers, crew, drones */
+/** every living unit the player commands, in a stable order: the fighter beasts, then the robots (V9: beast squads;
+ *  workers, teammates and drones are not troops) */
 export function allTroops(g: G): Troop[] {
   const out: Troop[] = [];
-  for (const u of (g.robots ?? []) as any[]) if (u.faction === 'veyr' && !u.dead && !u.removed) out.push(adapt(u, () => new RobotTroop(g, u)));
-  const W = g.world?.creatures as any[] | undefined;
-  if (W) for (const c of W) if (c.faction === 'veyr' && !c.dead && c.mind !== 'held') out.push(adapt(c, () => new WorkerTroop(g, c)));
-  const col = g.colony;
-  if (col) {
-    for (const t of col.teammates ?? []) if (t.alive && !t.staged) out.push(adapt(t, () => new CrewTroop(g, t)));
-    for (const d of col.drones ?? []) if (d.hp > 0) out.push(adapt(d, () => new DroneTroop(g, d)));
+  const W = g.world?.creatures as any[] | undefined, R = g.beasts;
+  if (W && R?.of) for (const c of W) {
+    if (c.dead || c.faction !== 'veyr' || c.mind === 'held') continue;
+    const rt = R.of(c); if (!rt || !rt.b.tamed || rt.act === 'gone' || !rt.b.jobs.some((j: string) => FIGHTER_JOBS.includes(j))) continue;
+    out.push(adapt(c, () => new BeastTroop(g, c)));
   }
+  for (const u of (g.robots ?? []) as any[]) if (u.faction === 'veyr' && !u.dead && !u.removed) out.push(adapt(u, () => new RobotTroop(g, u)));
   return out;
 }
 export function troopOf(g: G, ref: object): Troop | null { return adapters.get(ref) ?? null; }
@@ -296,6 +383,7 @@ export function newState(t: Troop, now: number): TState {
   if (t.kind === 'crew') call = String(t.ref.short ?? t.ref.name ?? 'CREW');
   else if (t.kind === 'drone') call = String(t.ref.name ?? 'DRONE');
   else if (t.kind === 'robot') call = `${ROBOT_SHORT[t.ref.kind] ?? 'U'}-${String(t.ref.id % 100).padStart(2, '0')} ${CALLS[h % CALLS.length]}`;
+  else if (t.kind === 'beast') call = String(t.g.beasts?.of?.(t.ref)?.b.name ?? CALLS[h % CALLS.length]).toUpperCase();
   else call = CALLS[h % CALLS.length];
   return { key: t.key, call, morale: 0.72, fatigue: 0.1, wear: 0.05, charge: 1, wounds: [], hist: [], kills: 0, orders: 0, born: now, cur: null, queue: [], lastHp: t.hp01, histT: 0, squad: null, react: 0, reactK: 'ack', balkT: 0, routT: -999, dead: false };
 }

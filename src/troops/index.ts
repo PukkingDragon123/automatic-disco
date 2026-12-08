@@ -1,6 +1,6 @@
-// TROOPS (troops agent): RTS human management for every unit the player commands, the unit cards, the barks and
-// the TROOPS screen on the dock. One wiring line in the Game constructor: installTroops(game). Exposes `game.troops`
-// (and `window.__troops` for QA):
+// TROOPS = BEAST SQUADS (V9): RTS management of the colony's fighter beasts (and the late robots), the unit cards,
+// the barks and the squads screen on the dock (the TROOPS slot). One wiring line in the Game constructor:
+// installTroops(game). Exposes `game.troops` (and `window.__troops` for QA):
 //   troops.book    OrderBook (orders.ts): issue(k, troops, x, z, tgt?, queued?, face?), formation, squads, stateOf(t)
 //   troops.rts     Rts (rts.ts): sel, select(list), groups, cmd('stop'|'hold'|'amove'|'patrol'), setFormation(f),
 //                  context(mx, my, sel), orderAt(x, z) (the minimap's right-click), focus(list)

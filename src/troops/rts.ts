@@ -1,12 +1,12 @@
-// TROOPS · RTS CONTROL in the colony view, for every unit the player commands (robots, cyborg workers, teammates,
-// drones). Click selects, drag box-selects (a crisp marching-ants marquee with sprung corner brackets and a live
-// count), shift adds or removes, a double-click (or ctrl-click) takes every unit of that type on screen. CONTROL
-// GROUPS: ctrl+1..9 sets, shift+1..9 adds, 1..9 recalls, a double-tap flies the camera to the group. RIGHT-CLICK is a
-// context order (what is under the pointer decides: move, attack, gather, build, repair, follow, guard); a right
-// DRAG sets the formation's facing. Shift queues waypoints. Keys while units are selected: A attack-move, S stop,
-// H hold, P patrol, F the next formation, Enter steers a lone drone. Over the heads of the selected: health and
-// morale pips; at their feet and on the ground: decals.ts. The events go through window capture listeners so the
-// other systems (the pod, the sheets, the guide) keep every click this layer does not take.
+// TROOPS · RTS CONTROL in the colony view, for the beast squads (the fighter beasts, and the late robots). Click
+// selects, drag box-selects (a crisp marching-ants marquee with sprung corner brackets and a live count), shift adds or
+// removes, a double-click (or ctrl-click) takes every unit of that type on screen. CONTROL GROUPS: ctrl+1..9 sets,
+// shift+1..9 adds, 1..9 recalls, a double-tap flies the camera to the group. RIGHT-CLICK is a context order (what is
+// under the pointer decides: move, attack, gather, build, repair, follow, guard); a right DRAG sets the formation's
+// facing. Shift queues waypoints. Keys while units are selected: A attack-move, S stop, H hold, P patrol, F the next
+// formation, Enter steers a lone drone. Over the heads of the selected: health and morale pips; at their feet and on
+// the ground: decals.ts. The events go through window capture listeners so the other systems (the pod, the sheets, the
+// guide) keep every click this layer does not take.
 import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { type Troop, type Target, type OrderK } from './units';

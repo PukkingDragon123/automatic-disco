@@ -51,13 +51,14 @@ export function needLabels(t: Troop): { food: string; rest: string; maint: strin
   if (t.kind === 'crew') return { food: 'FOOD', rest: 'REST', maint: 'SUIT O2' };
   return { food: 'FOOD', rest: 'REST', maint: 'PARTS' };
 }
-export const KIND_WORD: Record<string, string> = { robot: 'CORPS ROBOT', worker: 'CYBORG WORKER', crew: 'TEAMMATE', drone: 'POD DRONE' };
-export const KIND_PLURAL: Record<string, [string, string]> = { robot: ['ROBOT', 'ROBOTS'], worker: ['WORKER', 'WORKERS'], crew: ['CREW', 'CREW'], drone: ['DRONE', 'DRONES'] };
+export const KIND_WORD: Record<string, string> = { beast: 'FIGHTER BEAST', robot: 'CORPS ROBOT', worker: 'CYBORG WORKER', crew: 'TEAMMATE', drone: 'POD DRONE' };
+export const KIND_PLURAL: Record<string, [string, string]> = { beast: ['BEAST', 'BEASTS'], robot: ['ROBOT', 'ROBOTS'], worker: ['WORKER', 'WORKERS'], crew: ['CREW', 'CREW'], drone: ['DRONE', 'DRONES'] };
 /** a short name for a unit's type (group labels) */
 export function typeShort(t: Troop): string {
   if (t.kind === 'robot') return String(t.ref.kind).replace(/^(sov|prc|expedition)_/, '').toUpperCase();
   if (t.kind === 'drone') return String(t.ref.def?.short ?? t.ref.kind).toUpperCase();
   if (t.kind === 'crew') return 'CREW';
+  if (t.kind === 'beast') return t.typeName.slice(0, 10);
   return String(t.ref.sp?.name ?? 'WORKER').toUpperCase().slice(0, 10);
 }
 export const STANCE_INFO: Record<Stance, [string, string]> = {
