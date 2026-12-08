@@ -152,7 +152,10 @@ export class ToolWidget {
     shake(this.stage, 6); this.view?.poke(-8); uiSfx('error', 0.55);
     const r = this.stage.getBoundingClientRect();
     floatUp(r.left + r.width / 2, r.top - 10, why.toUpperCase().slice(0, 34), { size: 16, color: '#f09a7a' });
+    // the folded card opens for a moment with the status line that says why
+    this.el.classList.add('h7-open'); clearTimeout(this.openT); this.openT = setTimeout(() => this.el.classList.remove('h7-open'), 2600);
   }
+  private openT: ReturnType<typeof setTimeout> | undefined;
   openArsenal() { this.arsenal.open(true); }
   openBench() { this.bench.open(true); }
   key(k: string) {
@@ -269,10 +272,10 @@ body.h7-short .h7-tool:hover .h7-tcard { display: block; position: absolute; rig
 .b8 .h7-lamps { margin-top: 0; }
 .b8 .h7-tk8 { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; pointer-events: none; }
 .b8 .h7-tk8 .kp-kh { margin-right: 8px; }
-.b8 .h7-tcard { position: absolute; right: 0; bottom: calc(100% + 132px); width: 300px; }
-.b8.big .h7-tcard { bottom: calc(100% + 170px); }
-body.h7-short .b8 .h7-tcard { display: none; }
-body.h7-short .b8 .h7-tool:hover .h7-tcard { display: block; position: absolute; right: calc(100% + 8px); bottom: 24px; margin: 0; }
+/* the card (quick slots, what the tool is doing) folds away at every screen size: it covered the view's right side at
+   1080p. It opens beside the turret while the pointer is on the tool section, and while the tool runs or refuses */
+.b8 .h7-tcard { display: none; position: absolute; right: calc(100% + 8px); bottom: 24px; margin: 0; width: 300px; }
+.b8 .h7-tool:hover .h7-tcard, .b8 .h7-tool.h7-open .h7-tcard { display: block; }
 /* narrower screens: a smaller turret (its canvas is rendered at screen resolution, so it scales down cleanly) */
 @media (max-width: 1499px) {
   .h7-stage { width: 232px; height: 198px; }
