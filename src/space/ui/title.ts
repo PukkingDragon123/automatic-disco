@@ -16,7 +16,7 @@ import { BaseView } from '../rock/view';
 import { N, TILE } from '../rock/grid';
 import { ROSTER, CREW_IDS, SHIP_NAME, PROGRAM, type CrewId } from '../crew/roster';
 import { CREW_SHEET, TRAIT, STATS, STAT_NAME, STAT_SHORT, STAT_DESC } from '../data/crew';
-import { installMeridianCSS, pips, px } from './theme';
+import { installMeridianCSS, pips, px, ledBar } from './theme';
 import { sfx, preloadSfx } from '../rock/audio';
 import { openSettings } from './settings';
 
@@ -56,10 +56,25 @@ export class Backdrop {
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', parent?: HTMLElement, text?: string) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; parent?.append(e); return e; };
 
 // ------------------------------------------------------------------ the title
+/** the saved mission at a glance (the title's CONTINUE): the crew's faces (the dead struck through), the sol, the
+ *  objective as a bar and the nodes held as beacon pips */
+export interface SaveCard { sol: number; crew: { id: CrewId; alive: boolean }[]; goal: number; goals: number; title: string; held: number; need: number; when: string }
+function saveCard(c: SaveCard): HTMLElement {
+  const e = el('div', 'mr-save fl-well');
+  const faces = el('div', 'faces', e);
+  for (const m of c.crew) { const f = el('div', 'f' + (m.alive ? '' : ' dead'), faces); setTimeout(() => { const p = portrait(m.id); if (p) f.append(px(p, 1)); }, 60); bindTip(f, () => ({ title: ROSTER[m.id].name.toUpperCase(), sub: m.alive ? 'ALIVE' : 'LOST' })); }
+  const r = el('div', 'rows', e);
+  const row1 = el('div', 'row', r); el('span', 'k7-t16', row1, `SOL ${c.sol}`); el('span', 'mr-st', row1, c.when);
+  const row2 = el('div', 'row', r); el('span', 'mr-st', row2, `OBJ ${c.goal}/${c.goals}`); const bar = el('canvas', '', row2); ledBar(bar, 96, 6, c.goal / c.goals, '#f2c862', '#2a2210', { segs: c.goals });
+  const row3 = el('div', 'row', r); el('span', 'mr-st', row3, `NODES ${c.held}/${c.need}`); const pp = el('canvas', '', row3); pips(pp, c.held, '#62e8d8');
+  bindTip(e, () => ({ title: 'SAVED MISSION', desc: `Objective: ${c.title}.`, rows: [['SOL', c.sol], ['CREW ALIVE', c.crew.filter((m) => m.alive).length, `/ ${c.crew.length}`], ['NODES HELD', c.held, `/ ${c.need}`]] }));
+  return e;
+}
+
 export class TitleScreen implements Screen {
   private root: HTMLDivElement;
   private fade = 1;
-  constructor(readonly engine: Engine, readonly bd: Backdrop, o: { hasSave: boolean; saveInfo?: string; onNew: () => void; onContinue: () => void }) {
+  constructor(readonly engine: Engine, readonly bd: Backdrop, o: { hasSave: boolean; saveInfo?: SaveCard | null; onNew: () => void; onContinue: () => void }) {
     installMeridianCSS(); preloadSfx();
     bd.pose = 0;
     this.root = el('div', 'mr-screen', document.body);
@@ -72,7 +87,7 @@ export class TitleScreen implements Screen {
     if (o.hasSave) {
       const k = pkey('CONTINUE', () => { this.out(); o.onContinue(); }, { w: 284, h: 40, lamp: 'green', sound: 'confirm' }); m.body.append(k);
       bindTip(k, () => ({ title: 'CONTINUE', desc: 'Back to the base where you left it (saved as you play, every 20 s and at each objective).' }));
-      if (o.saveInfo) el('div', 'mr-st mr-save', m.body, o.saveInfo);
+      if (o.saveInfo) m.body.append(saveCard(o.saveInfo));
     }
     const n = pkey('NEW MISSION', () => { this.out(); o.onNew(); }, { w: 284, h: 40, lamp: o.hasSave ? 'amber' : 'green', sound: 'confirm', hazard: o.hasSave });
     m.body.append(n);

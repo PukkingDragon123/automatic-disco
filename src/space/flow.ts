@@ -18,6 +18,7 @@ import type { CrewId } from './crew/roster';
 import { readSave, writeSave, SAVE_V } from './save';
 import { installFleet, type FleetSystem } from './fleet/system';
 import { openEnding, type EndHandle, type EndReport } from './ui/ending';
+import type { SaveCard } from './ui/title';
 import { GOALS } from './data/goals';
 import { DAY } from './rock/sim';
 import { WIN_NODES } from './starmap/sector';
@@ -76,11 +77,11 @@ export class SpaceFlow {
   /** the base in the save, or null */
   saved(): BaseSave | null { const s = readSave(); const b = s?.flags.base as BaseSave | undefined; return b && typeof b === 'object' ? b : null; }
   /** the saved mission in a line for the title's CONTINUE: sol, crew alive, objective, nodes held, when saved */
-  saveInfo(): string {
-    const sv = readSave(), b = this.saved(); if (!sv || !b) return '';
+  saveInfo(): SaveCard | null {
+    const sv = readSave(), b = this.saved(); if (!sv || !b) return null;
     const sec = sv.flags.sector as { nodes?: { owner: string }[] } | undefined, held = sec?.nodes ? sec.nodes.filter((n) => n.owner === 'player').length : 1;
     const ago = Math.max(0, Math.round((Date.now() - sv.saved) / 60000)), when = ago < 1 ? 'JUST NOW' : ago < 60 ? `${ago} MIN AGO` : ago < 2880 ? `${Math.round(ago / 60)} H AGO` : `${Math.round(ago / 1440)} DAYS AGO`;
-    return `SOL ${Math.floor(b.t / DAY) + 1} · ${b.crew.filter((c) => c.alive).length} CREW · OBJ ${Math.min(b.goal + 1, GOALS.length)}/${GOALS.length} · ${held}/${WIN_NODES} NODES · ${when}`;
+    return { sol: Math.floor(b.t / DAY) + 1, crew: b.crew.map((c) => ({ id: c.id, alive: c.alive })), goal: Math.min(b.goal, GOALS.length), goals: GOALS.length, title: GOALS[Math.min(b.goal, GOALS.length - 1)].title, held, need: WIN_NODES, when };
   }
   /** a base to CONTINUE (a lost mission is not offered) */
   hasSave() { const b = this.saved(); return !!b && !b.lost; }

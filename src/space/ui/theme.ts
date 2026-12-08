@@ -206,7 +206,16 @@ export function installMeridianCSS() {
 .mr-logo .mr-st { margin: 8px auto 0; color: #b8b49e; letter-spacing: 3px; display: table; padding: 3px 10px; background: rgba(4, 5, 8, .7); }
 .mr-menu { position: absolute; left: 50%; top: 52%; transform: translateX(-50%); width: 340px; }
 .mr-menu .kp-body { display: flex; flex-direction: column; align-items: stretch; gap: 10px; padding: 4px 6px; }
-.mr-menu .mr-save { text-align: center; color: #a8a890; white-space: normal; line-height: 13px; margin: -4px 4px 2px; }
+.mr-menu .mr-save { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: center; padding: 4px 6px; margin: -4px 0 2px; }
+.mr-save .faces { display: flex; gap: 2px; }
+.mr-save .faces .f { width: 36px; height: 36px; overflow: hidden; position: relative; background: #0c0f12; box-shadow: inset 0 0 0 1px #050607; }
+.mr-save .faces .f canvas { width: 36px; height: 36px; }
+.mr-save .faces .f.dead canvas { filter: grayscale(1) brightness(.5); }
+.mr-save .faces .f.dead::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, transparent 46%, #ff5a3a 46% 54%, transparent 54%); }
+.mr-save .rows { display: grid; gap: 3px; }
+.mr-save .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.mr-save .row .mr-st { color: #a8a890; }
+.mr-save .row canvas { image-rendering: pixelated; }
 .mr-foot { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; color: #6c6862; pointer-events: none; }
 .mr-pick { position: absolute; inset: 12px 20px; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
 .mr-pick .head .kp-body { display: flex; align-items: center; gap: 16px; }

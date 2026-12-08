@@ -63,9 +63,9 @@ function css() {
 .mr-end .cell .k7-t16 { color: #fff4d0; text-align: right; }
 .mr-end .cell.wide { grid-column: 1 / -1; }
 .mr-end .crew { display: grid; gap: 4px; }
-.mr-end .cm { display: grid; grid-template-columns: 40px 1fr; gap: 8px; align-items: center; padding: 3px 6px 3px 3px; background: linear-gradient(#14181c, #0c0f12); box-shadow: inset 0 0 0 1px #050607, inset 1px 1px 0 #2a3036; }
-.mr-end .cm .face { width: 40px; height: 40px; position: relative; background: radial-gradient(circle at 40% 35%, #2a323e, #0c0f12 75%); box-shadow: inset 0 0 0 1px #050607; overflow: hidden; }
-.mr-end .cm .face canvas { width: 40px; height: 40px; }
+.mr-end .cm { display: grid; grid-template-columns: 36px 1fr; gap: 8px; align-items: center; padding: 3px 6px 3px 3px; background: linear-gradient(#14181c, #0c0f12); box-shadow: inset 0 0 0 1px #050607, inset 1px 1px 0 #2a3036; }
+.mr-end .cm .face { width: 36px; height: 36px; position: relative; background: radial-gradient(circle at 40% 35%, #2a323e, #0c0f12 75%); box-shadow: inset 0 0 0 1px #050607; overflow: hidden; }
+.mr-end .cm .face canvas { width: 36px; height: 36px; }
 .mr-end .cm.dead .face canvas { filter: grayscale(1) brightness(.9) contrast(1.15); }
 .mr-end .cm.dead .face::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, transparent 46%, rgba(255,90,58,.55) 46% 54%, transparent 54%); }
 .mr-end .cm .nm { color: #f2c862; display: block; }
