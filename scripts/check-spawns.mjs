@@ -96,8 +96,11 @@ const ALLOW = [
 
   // ---- other teams' paths (reviewed here, not owned)
   { file: 'beasts/ranch.ts', at: 'f.add(out as ItemId, 2, c.x, c.z)', cat: 'beast product', why: 'a beast\'s product (wool, dung, oil...)' },
-  { file: 'beasts/ranch.ts', at: "f.add('copper_pellet' as ItemId, 1, c.x, c.z)", cat: 'beast product', why: 'a happy ore-eater\'s pellet' },
-  { file: 'beasts/ranch.ts', at: 'const got = f.add(p[0] as ItemId, p[1], c.x, c.z)', cat: 'beast product', why: 'a beast\'s timed product' },
+  { file: 'beasts/ranch.ts', at: 'f.add(cu as ItemId, 1, c.x, c.z)', cat: 'beast product', why: 'an overjoyed ore-eater\'s copper pellet' },
+  { file: 'beasts/ranch.ts', at: 'const got = f.add(p[0] as ItemId, p[1] * (dbl ? 2 : 1), c.x, c.z)', cat: 'beast product', why: 'a beast\'s timed product (a double coat when overjoyed)' },
+  { file: 'beasts/ranch.ts', at: 'f.add(id as ItemId, n, x, z)', cat: 'beast product', why: 'a fleece sheared at the post' },
+  { file: 'beasts/rogue.ts', at: 'f.add(out as ItemId, n, c.x, c.z)', cat: 'transfer', why: 'a rogue Gravelmaw\'s pellets: the crate plates it ate (plateIn takes them)' },
+  { file: 'beasts/rogue.ts', at: 'f.add(out as ItemId, Math.round(run.work), c.x, c.z)', cat: 'transfer', why: 'the plates still in its gizzard when the episode ends' },
   { file: 'beasts/ranch.ts', at: "this.f?.add('crystal' as ItemId, 1, c.x, c.z)", cat: 'beast product', why: 'a miner beast digs a crystal' },
   { file: 'beasts/ranch.ts', at: 'const got = this.f?.add(SAMPLE() as ItemId, n, x, z) ?? 0', cat: 'beast product', why: 'a gene sample taken off a beast' },
   { file: 'beasts/ranch.ts', at: 'this.f.add(V as ItemId, 1, seq.x, seq.z)', cat: 'machine output', why: 'the sequencer fills a gene vial' },
