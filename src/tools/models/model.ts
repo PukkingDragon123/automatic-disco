@@ -67,18 +67,18 @@ export class ToolModel extends THREE.Group {
   }
   private diyPart: THREE.Object3D | null = null;
   private diyBase = new THREE.Vector3();
-  /** swap the code-built look for the scrap-built .glb, fitted along the tool's long axis onto the same bounds */
+  /** swap the code-built look for the scrap-built .glb, fitted onto the same bounds */
   private dress(gn: string) {
     const g = cloneGlb(gn), body = this.getObjectByName('body'); if (!g || !body || this.getObjectByName('glb:' + gn)) return;
     this.updateMatrixWorld(true);
     const inv = this.matrixWorld.clone().invert(), box = new THREE.Box3().setFromObject(body).applyMatrix4(inv);
     if (box.isEmpty()) return;
-    const sz = box.getSize(new THREE.Vector3()), ax = sz.x >= sz.y && sz.x >= sz.z ? 'x' : sz.y >= sz.z ? 'y' : 'z';
+    // no turning: every scrap head is built along +x like the code-built tools; scaled so its largest extent matches
+    const sz = box.getSize(new THREE.Vector3());
     const holder = new THREE.Group(); holder.name = 'diy';
-    if (ax === 'y') holder.rotation.z = Math.PI / 2; else if (ax === 'z') holder.rotation.y = -Math.PI / 2;
     holder.add(g); holder.updateMatrixWorld(true);
-    const gb = new THREE.Box3().setFromObject(holder), gs = gb.getSize(new THREE.Vector3());
-    const k = (ax === 'x' ? sz.x / gs.x : ax === 'y' ? sz.y / gs.y : sz.z / gs.z) || 1;
+    const gs = new THREE.Box3().setFromObject(holder).getSize(new THREE.Vector3());
+    const k = Math.max(sz.x, sz.y, sz.z) / Math.max(1e-6, gs.x, gs.y, gs.z) || 1;
     holder.scale.setScalar(k); holder.updateMatrixWorld(true);
     const c0 = new THREE.Box3().setFromObject(holder).getCenter(new THREE.Vector3()), c1 = box.getCenter(new THREE.Vector3());
     holder.position.copy(c1.sub(c0));

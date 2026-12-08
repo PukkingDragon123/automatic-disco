@@ -61,6 +61,9 @@ function nearest(t: THREE.Texture | null | undefined): THREE.Texture | null {
 type AnyMat = THREE.Material & { color?: THREE.Color; map?: THREE.Texture | null; emissive?: THREE.Color; emissiveIntensity?: number; emissiveMap?: THREE.Texture | null; vertexColors?: boolean; uniforms?: Record<string, { value: unknown }> };
 /** an unlit albedo stand-in (and whether the source glows) */
 function albedo(src: AnyMat): [THREE.Material, boolean] {
+  // a material with its own shader hooks (the factory's texture-array machine material) is kept: it is shot under a
+  // flat ambient light of pi, where Lambert gives back its albedo
+  if (src.onBeforeCompile && src.onBeforeCompile.toString().length > 40) return [src, false];
   const u = src.uniforms; let col = new THREE.Color(1, 1, 1), map: THREE.Texture | null = null, glow = false;
   if (u && u.uColor) { const v = u.uColor.value as THREE.Vector3; col.setRGB(v.x, v.y, v.z); map = (u.uMap?.value as THREE.Texture) ?? null; const e = u.uEmissive?.value as THREE.Vector3 | undefined; if (e && e.x + e.y + e.z > 0.4) { glow = true; col = new THREE.Color(e.x, e.y, e.z); } }
   else {
@@ -72,6 +75,7 @@ function albedo(src: AnyMat): [THREE.Material, boolean] {
   return [m, glow];
 }
 const glowM = new THREE.MeshBasicMaterial({ color: 0xff0080, side: THREE.DoubleSide });
+const amb = new THREE.AmbientLight(0xffffff, Number(P.get('amb') ?? Math.PI)); amb.visible = false; scene.add(amb);
 
 function fit(root: THREE.Object3D, pose: { yaw: number; pitch: number }) {
   piv.rotation.set(0, pose.yaw, 0); piv.updateMatrixWorld(true);
@@ -108,12 +112,12 @@ function shootModel(root: THREE.Object3D, pose: { yaw: number; pitch: number }):
   const meshes: THREE.Mesh[] = []; root.traverseVisible((n) => { if ((n as THREE.Mesh).isMesh) meshes.push(n as THREE.Mesh); });
   const orig = meshes.map((m) => m.material), alb = meshes.map((m) => (Array.isArray(m.material) ? m.material.map((x) => albedo(x as AnyMat)) : [albedo(m.material as AnyMat)]));
   R.setClearColor(0x000000, 0);
-  meshes.forEach((m, i) => { m.material = Array.isArray(orig[i]) ? alb[i].map((a) => a[0]) : alb[i][0][0]; }); R.clear(); R.render(scene, cam); const A = grab();
+  meshes.forEach((m, i) => { m.material = Array.isArray(orig[i]) ? alb[i].map((a) => a[0]) : alb[i][0][0]; }); sun.visible = false; amb.visible = true; R.clear(); R.render(scene, cam); const A = grab(); sun.visible = true; amb.visible = false;
   meshes.forEach((m, i) => { m.material = Array.isArray(orig[i]) ? alb[i].map(() => shadeM) : shadeM; }); R.clear(); R.render(scene, cam); const S = grab();
   meshes.forEach((m, i) => { m.material = Array.isArray(orig[i]) ? alb[i].map(() => depthM) : depthM; }); R.clear(); R.render(scene, cam); const D = grab();
   meshes.forEach((m, i) => { m.material = Array.isArray(orig[i]) ? alb[i].map((a) => (a[1] ? glowM : depthM)) : alb[i][0][1] ? glowM : depthM; }); R.clear(); R.render(scene, cam); const G = grab();
   meshes.forEach((m, i) => { m.material = orig[i]; });
-  for (const a of alb) for (const [m] of a) m.dispose();
+  for (let i = 0; i < alb.length; i++) for (const [m] of alb[i]) if (!(Array.isArray(orig[i]) ? (orig[i] as THREE.Material[]).includes(m) : orig[i] === m)) m.dispose();
   piv.remove(root);
   const B = new Uint8Array(S.length);
   for (let p = 0; p < S.length; p += 4) { B[p] = S[p]; B[p + 1] = D[p + 1]; B[p + 2] = G[p] > 200 && G[p + 2] > 60 ? 128 : 0; B[p + 3] = A[p + 3]; }
@@ -156,6 +160,7 @@ async function main() {
       }
     } catch (e) { console.warn('pxcap', s.key, e); meta[i].kind = 'none'; }
   }
+  (window as unknown as { __dbg: unknown }).__dbg = subs.filter((s) => s.key.startsWith('machine:')).slice(0, 3).map((s) => { const r = s.build!(); const out: string[] = []; r?.traverse((n) => { const m = n as THREE.Mesh; if (m.isMesh && out.length < 3) { const mt = (Array.isArray(m.material) ? m.material[0] : m.material) as AnyMat; out.push(`${s.key} ${mt.type} obc=${String(mt.onBeforeCompile).length} col=${mt.color?.getHexString()} map=${!!mt.map} vc=${mt.vertexColors} inst=${(m as THREE.InstancedMesh).isInstancedMesh} attrs=${Object.keys(m.geometry.attributes).join('/')}`); } }); return out.join(' | '); });
   (window as unknown as { __px: unknown }).__px = { cols: COLS, cell: CELL, rows, subs: meta };
   document.title = 'pxcap done ' + subs.length;
 }

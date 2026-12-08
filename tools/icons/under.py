@@ -16,18 +16,23 @@ N = px.N
 
 
 def load():
-    if not os.path.exists(os.path.join(UNDER, 'names.json')):
-        return {}
-    meta = json.load(open(os.path.join(UNDER, 'names.json')))
-    im = np.asarray(Image.open(os.path.join(UNDER, 'under.png')).convert('RGB')).astype(int)
-    C, cols, rows = meta['cell'], meta['cols'], meta['rows']
-    H = rows * C
+    """every capture sheet: under.png + names.json, then any under_<tag>.png + names_<tag>.json (a partial recapture
+    made with pxcap.html?only=...), later sheets overriding earlier keys"""
     out = {}
-    for i, s in enumerate(meta['subs']):
-        if s['kind'] == 'none':
+    tags = [''] + sorted(f[6:-5] for f in os.listdir(UNDER) if f.startswith('names_') and f.endswith('.json'))
+    for t in tags:
+        nj, up = os.path.join(UNDER, 'names%s.json' % t), os.path.join(UNDER, 'under%s.png' % t)
+        if not (os.path.exists(nj) and os.path.exists(up)):
             continue
-        x, y = (i % cols) * C, (i // cols) * C
-        out[s['key']] = (im[y:y + C, x:x + C], im[H + y:H + y + C, x:x + C], s['kind'])
+        meta = json.load(open(nj))
+        im = np.asarray(Image.open(up).convert('RGB')).astype(int)
+        C, cols, rows = meta['cell'], meta['cols'], meta['rows']
+        H = rows * C
+        for i, s in enumerate(meta['subs']):
+            if s['kind'] == 'none':
+                continue
+            x, y = (i % cols) * C, (i // cols) * C
+            out[s['key']] = (im[y:y + C, x:x + C], im[H + y:H + y + C, x:x + C], s['kind'])
     return out
 
 

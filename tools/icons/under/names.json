@@ -1,7 +1,7 @@
 {
 "cols": 32,
 "cell": 64,
-"rows": 8,
+"rows": 7,
 "subs": [
 {
 "key": "item:ore",
@@ -145,7 +145,7 @@
 },
 {
 "key": "item:steam",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:iron_pellet",
@@ -405,67 +405,67 @@
 },
 {
 "key": "item:burner_engine",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:neural_tab",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:cortex_chip",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:cortex_lattice",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:mind_crown",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:fodder",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:grass",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:wool",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:oil",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:fertilizer",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:cloth",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:paper",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:ink",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:tissue_sample",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:reagent",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:gene_vial",
-"kind": "model"
+"kind": "image"
 },
 {
 "key": "item:cy_visor",
@@ -610,38 +610,6 @@
 {
 "key": "tool:carry",
 "kind": "model"
-},
-{
-"key": "colony:drone_carrier",
-"kind": "image"
-},
-{
-"key": "colony:drone_repair",
-"kind": "image"
-},
-{
-"key": "colony:drone_scout",
-"kind": "image"
-},
-{
-"key": "colony:pod",
-"kind": "image"
-},
-{
-"key": "colony:st_gravpole",
-"kind": "image"
-},
-{
-"key": "colony:st_lamp",
-"kind": "image"
-},
-{
-"key": "colony:st_relay",
-"kind": "image"
-},
-{
-"key": "colony:st_sensor",
-"kind": "image"
 },
 {
 "key": "hud:pick",

@@ -74,6 +74,7 @@ setItemPicture(itemPictureURL);
 setTimeout(() => {
   const ric = (globalThis as unknown as { requestIdleCallback?: (f: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number }).requestIdleCallback;
   const todo: [string, number][] = []; for (const id of Object.keys(FORMS)) if (!PX['item:' + id]) for (const n of [32, 64]) todo.push([id, pow2(n * dprI())]);
+  if (!todo.length) return;
   const step = (d?: { timeRemaining(): number }) => { do { const [id, m] = todo.shift()!; master(id, m); } while (todo.length && d && d.timeRemaining() > 10); if (todo.length) { if (ric) ric(step, { timeout: 3000 }); else setTimeout(step, 80); } };
   if (ric) ric(step, { timeout: 3000 }); else setTimeout(step, 80);
 }, 15000);

@@ -350,8 +350,107 @@ def cy_digclaw():
     return t.done()
 
 
+# ------------------------------------------------------------------ the other cyber parts (worn hardware on a scar)
+def scar_plate(g, x0, y0, x1, y1):
+    """a mounting plate on a stapled scar, half under a dirty bandage"""
+    g.poly([(x0 - 2, y0 - 1), (x1 + 2, y0 - 1), (x1 + 2, y1 + 1), (x0 - 2, y1 + 1)], 'flesh', 2.8)
+    pid = g.poly([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], 'steel', 3.0)
+    for x, y in ((x0 + 1, y0 + 1), (x1 - 1, y0 + 1), (x0 + 1, y1 - 1), (x1 - 1, y1 - 1)):
+        g.dot(x, y, 'brass' if (x + y) % 3 else 'steel', 5, part=pid)
+    g.line([(x0 - 2, y1 + 1), (x0 + 4, y1 - 3)], 'paper', 3.8, w=2)
+    g.dot(x0 - 1, y1, 'blood', 3)
+    return pid
+
+
+def cy_collar():
+    g = G(21)
+    g.ell(16, 17, 13, 9, 'ochre', 3.6)
+    g.ell(16, 16, 9, 5.5, 'basalt', 1.4)
+    for a in range(0, 360, 45):
+        x, y = 16 + math.cos(math.radians(a)) * 11, 17 + math.sin(math.radians(a)) * 7.5
+        g.dot(int(round(x)), int(round(y)), 'steel', 5)
+    g.poly([(13, 24), (19, 24), (19, 29), (13, 29)], 'steel', 3.0)                      # the junction box
+    g.dot(15, 26, 'glowTeal', 4)
+    g.line([(19, 27), (25, 29), (29, 27)], 'basalt', 2.4, w=1)
+    px.shrink_to_fit(g.p)
+    return g.p
+
+
+def cy_visor():
+    g = G(22)
+    g.line([(3, 18), (8, 12), (24, 12), (29, 18)], 'basalt', 2.2, w=2)                  # the strap
+    pid = g.poly([(6, 12), (26, 12), (27, 20), (21, 22), (16, 19), (11, 22), (5, 20)], 'ochre', 3.4)
+    g.ell(11, 16, 3.6, 3, 'stampRed', 3.2, flat=True)
+    g.ell(21, 16, 3.6, 3, 'slate', 3.0)
+    g.dot(10, 15, 'coral', 5)
+    g.dot(20, 15, 'sky', 5)
+    g.line([(14, 9), (16, 5), (19, 4)], 'steel', 3.6)                                   # an antenna stub
+    g.dot(19, 3, 'stampRed', 4)
+    g.poly([(13, 22), (19, 22), (19, 26), (13, 26)], 'steel', 2.6)
+    g.dot(14, 23, 'brass', 5, part=pid)
+    px.shrink_to_fit(g.p)
+    return g.p
+
+
+def cy_hopper():
+    g = G(23)
+    scar_plate(g, 8, 24, 24, 28)
+    pid = g.poly([(4, 6), (28, 6), (22, 22), (10, 22)], 'ochre', 3.4)                   # the bin
+    g.line([(4, 6), (28, 6)], 'ochre', 5, part=pid)
+    g.poly([(7, 8), (25, 8), (24, 10), (8, 10)], 'basalt', 1.6)
+    for x in (8, 14, 20):
+        g.dot(x, 9, 'moss', 4)
+    g.line([(10, 14), (22, 14)], 'steel', 2.2, part=pid)
+    g.poly([(14, 22), (18, 22), (18, 25), (14, 25)], 'steel', 3.4)
+    px.shrink_to_fit(g.p)
+    return g.p
+
+
+def cy_cargo():
+    g = G(24)
+    scar_plate(g, 9, 25, 23, 29)
+    for x0 in (3, 18):                                                                   # two panniers on a rack
+        pid = g.poly([(x0, 9), (x0 + 11, 9), (x0 + 11, 22), (x0, 22)], 'olive', 3.2)
+        g.line([(x0 + 1, 12), (x0 + 10, 12)], 'fur', 2.6, part=pid)
+        g.dot(x0 + 5, 12, 'brass', 5, part=pid)
+    g.line([(2, 8), (30, 8)], 'steel', 3.6, w=2)
+    g.line([(16, 8), (16, 25)], 'steel', 3.0, w=2)
+    g.poly([(8, 4), (14, 4), (14, 8), (8, 8)], 'sand', 3.4)                             # a strapped bundle on top
+    px.shrink_to_fit(g.p)
+    return g.p
+
+
+def cy_plating():
+    g = G(25)
+    for i, (x, y) in enumerate(((5, 6), (15, 9), (8, 16))):
+        pid = g.poly([(x, y), (x + 12, y - 1), (x + 13, y + 10), (x + 1, y + 11)], 'ochre' if i != 1 else 'steel', 3.4 - i * 0.2)
+        for dx, dy in ((1, 1), (11, 0), (12, 9), (2, 10)):
+            g.dot(x + dx, y + dy, 'steel', 5, part=pid)
+        g.line([(x + 2, y + 5), (x + 7, y + 4)], 'ochre' if i != 1 else 'steel', 1.8, part=pid)
+    g.line([(4, 27), (12, 24), (28, 26)], 'paper', 3.6, w=2)                           # bandage tail
+    px.shrink_to_fit(g.p)
+    return g.p
+
+
+def cy_leg(hind=False):
+    t = T((8, 3), (14, 27) if not hind else (20, 27), seed=26)
+    t.seg(0.0, 0.1, 6.0, ramp='flesh', lv=2.8)                                          # the stump cuff on its scar
+    t.seg(0.03, 0.12, 4.8, ramp='steel', lv=2.8)
+    t.bolts([(0.07, -3), (0.07, 3)])
+    t.seg(0.12, 0.5, 2.6, ramp='ochre', lv=3.6)                                         # the boxed upper member
+    c = t.at(0.5, 0)
+    t.ell(c[0], c[1], 3, 3, 'steel', 3.2)                                               # the knee bearing
+    t.seg(0.5, 0.88, 2.0, ramp='ochre', lv=3.2, v=1.0 if not hind else -1.0)
+    t.stroke([(0.2, 3.5), (0.62, 3.8)], 'steel', 4.8, w=1)                              # the ram
+    t.stroke([(0.2, 3.5), (0.42, 3.7)], 'iron', 2.8, w=2)
+    t.seg(0.88, 1.0, 1.6, 5.0, ramp='steel', lv=2.8, v=1.5)                             # the foot
+    return t.done()
+
+
 TOOLS = {
     'tool:drill': drill, 'tool:grab': grab, 'tool:cannon': cannon, 'tool:carry': carry, 'tool:lift': lift,
     'tool:scanner': scanner, 'tool:sampler': sampler, 'tool:seeder': seeder, 'tool:weld': weld,
+    'item:cy_collar': cy_collar, 'item:cy_visor': cy_visor, 'item:cy_hopper': cy_hopper, 'item:cy_cargo': cy_cargo,
+    'item:cy_plating': cy_plating, 'item:cy_hydfore': cy_leg, 'item:cy_hydhind': lambda: cy_leg(True),
     'item:cy_saw': cy_saw, 'item:cy_drill': cy_drill, 'item:cy_gripper': cy_gripper, 'item:cy_welder': cy_welder, 'item:cy_digclaw': cy_digclaw,
 }

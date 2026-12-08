@@ -124,6 +124,7 @@ def main():
             fams.setdefault(k.split(':')[0], []).append((k, img))
         for fam, items in fams.items():
             sheet(items, os.path.join(sheet_dir, 'sheet_%s.png' % fam))
+        sheet(sorted(imgs.items()), os.path.join(sheet_dir, 'sheet_all.png'), cols=16)
     print('icons: %d built (%d total)' % (len(done), len(imgs)))
 
 
