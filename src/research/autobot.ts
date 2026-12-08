@@ -118,7 +118,8 @@ export class Bot {
     for (const a of this.c.arms as Any[]) {
       if (a.kind !== 'manipulator' || a.job?.k !== 'mine' || a.controlled) continue;
       const src = S.sourceAt(a.job.x, a.job.z), item = typeof src === 'string' ? null : src.item as string;
-      const rank = item ? want.indexOf(item) : -1;
+      // (a felled tree is one source: its crown's leaves come before the logs under them)
+      const rank = item ? want.indexOf(item === 'leaves' && want.includes('wood') ? 'wood' : item) : -1;
       const better = want.findIndex((w) => (this.spots.get(w) ?? []).some((s) => a.inReach(s.x, s.z)));
       if (rank < 0 || (better >= 0 && better < rank)) { S.cancel(a); this.once(`calloff-${a.name}-${item}`, `${a.name}: off the ${item ?? 'spent source'} (${rank < 0 ? 'enough' : want[better] + ' wanted more'})`); }
     }
@@ -138,7 +139,8 @@ export class Bot {
     }
     // a tree past the arms' reach: the carrier's winch (only when no site waits on the drones)
     const woodLow = this.has('wood') + this.has('plank') / 4;
-    if (!this.spots.get('wood')?.length && (woodLow < 4 || (woodLow < 8 && !(this.f?.sites?.list?.length)))) {
+    const armsWood = (this.spots.get('wood') ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)));
+    if (!armsWood && (woodLow < 6 || (woodLow < 12 && !(this.f?.sites?.list?.length)))) {
       const t = this.treeFar(); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-wood' + why, why ? `carrier: no tree (${why})` : 'carrier: winch on a tree past the arms'); }
     }
   }
@@ -160,8 +162,9 @@ export class Bot {
       ['neural_tab', () => needTab && this.has('copper_wire') >= 2 && this.has('iron_plate') >= 1],
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 8 && this.has('leaves') >= 4],
       ['planks', () => this.has('plank') < 40 && this.has('wood') >= 2],
-      ['iron_ingot', () => this.has('iron_ingot') < 12 && this.has('ore') >= 2 && this.has('wood') >= 1],
-      ['copper_ingot', () => this.has('copper_ingot') < 4 && this.has('copper_ore') >= 2 && this.has('wood') >= 1],
+      // (wood is for planks first: the forge burns it only once the planks are stocked or the colony has plenty)
+      ['iron_ingot', () => this.has('iron_ingot') < 12 && this.has('ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && this.has('plank') >= 24))],
+      ['copper_ingot', () => this.has('copper_ingot') < 4 && this.has('copper_ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && this.has('plank') >= 24))],
       ['copper_wire', () => this.has('copper_wire') < 8 && this.has('copper_ingot') >= 1],
       ['iron_plate', () => this.has('iron_plate') < 16 && this.has('iron_ingot') >= 3],
       ['iron_rod', () => this.has('iron_rod') < 8 && this.has('iron_ingot') >= 1],
