@@ -146,7 +146,9 @@ export class PickScreen implements Screen {
     const who = el('div', 'who', p.body);
     el('span', 'k7-t16 nm', who, d.name.toUpperCase());
     el('span', 'k7-t16 role', who, d.role);
-    el('span', 'mr-st', who, `${d.origin} · AGE ${d.age}`);
+    // where they are from and their age ride on the portrait's foot (in the name column they pushed the traits over it)
+    const org = el('div', 'org', face); el('span', 'mr-st', org, d.origin.split(/[,(]/)[0].trim()); el('span', 'mr-st', org, `AGE ${d.age}`);
+    cardTip(face, p.el, () => ({ title: d.name.toUpperCase(), sub: d.role, rows: [['FROM', d.origin], ['AGE', d.age]] }));
     const tr = el('div', 'traits', p.body);
     for (const t of s.traits) { const c = el('span', 'mr-chip ' + (TRAIT[t].good ? 'good' : 'bad'), tr); el('i', '', c); el('span', 'k7-t16', c, TRAIT[t].name); cardTip(c, p.el, () => ({ title: TRAIT[t].name, desc: TRAIT[t].desc, status: [TRAIT[t].good ? 'A STRENGTH' : 'A FLAW', TRAIT[t].good ? 'ok' : 'warn'] })); }
     const st = el('div', 'stats', p.body);

@@ -189,10 +189,10 @@ export function installFleetCSS() {
 .fl-held .pp i.on { background: #62e8d8; box-shadow: inset 0 0 0 1px #050607, inset 1px 1px 0 #c8fff4, 0 0 6px #62e8d8; }
 .fl-held .pp i.won { background: #f2c862; box-shadow: inset 0 0 0 1px #050607, inset 1px 1px 0 #fff4d0, 0 0 6px #f2c862; }
 .fl-stock { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.fl-stock .g { display: grid; grid-template-columns: 22px 1fr; grid-template-rows: 10px 16px; column-gap: 3px; align-items: center; padding: 2px 3px; cursor: help; }
-.fl-stock .g canvas.ic { grid-row: 1 / 3; width: 32px; height: 32px; }
+.fl-stock .g { display: grid; grid-template-columns: 32px minmax(0, 1fr); column-gap: 4px; align-items: center; padding: 1px 3px 1px 1px; cursor: help; overflow: hidden; }
+.fl-stock .g canvas.ic { width: 32px; height: 32px; }
 .fl-stock .g .k7-t16 { color: #fff4d0; line-height: 16px; }
-.fl-stock .g .mr-st { color: #8e9190; }
+.fl-stock .g .mr-st { display: none; }
 .fl-holdbar { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; }
 .fl-holdbar canvas { width: 100%; height: 8px; }
 /* top strip (clock, speed, back to the rock) */

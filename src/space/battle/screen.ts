@@ -78,7 +78,7 @@ export class BattleScreen implements Screen {
     this.cam = new RtsCam(engine.w / engine.h);
     this.cam.minDist = 70; this.cam.maxDist = 560;
     this.cam.bounds = { x0: -ARENA.w - 200, z0: -ARENA.h - 160, x1: ARENA.w + 200, z1: ARENA.h + 160 };
-    this.cam.dist = this.cam.distGoal = 250; this.cam.yaw = this.cam.yawGoal = 0;
+    this.cam.dist = this.cam.distGoal = 280; this.cam.yaw = this.cam.yawGoal = 0;
     this.cam.cam.far = 5000; this.cam.cam.updateProjectionMatrix();
     this.cam.lookAt(-30, 0, true);
     this.root = elx('div', 'fl-hud', document.body);
@@ -285,7 +285,7 @@ export class BattleScreen implements Screen {
         // zoom so the spread (plus a ship's margin) fills ~80% of the window, then slide the middle of it to the window's middle
         fit = Math.max((x1 - x0 + 0.12) / ((W.x1 - W.x0) * 0.8), (y1 - y0 + 0.16) / ((W.y1 - W.y0) * 0.8));
         if (bad) fit = Math.max(fit, 3);
-        d = THREE.MathUtils.clamp(d * Math.pow(fit, 0.7), 150, dMax);
+        d = THREE.MathUtils.clamp(d * Math.pow(fit, 0.85), 180, dMax);
         const ox = THREE.MathUtils.clamp((x0 + x1) / 2 - cx, -1, 1), oy = THREE.MathUtils.clamp((y0 + y1) / 2 - cy, -1, 1), hw = d * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
         const a = ox * hw * cam.aspect * 0.8, b = oy * hw * 0.9, sy = Math.sin(C.yaw), cy2 = Math.cos(C.yaw);
         tx += cy2 * a - sy * b; tz += -sy * a - cy2 * b;
@@ -355,12 +355,13 @@ export class BattleScreen implements Screen {
       c.set({ hull: s.hull, maxHull: s.maxHull, shield: s.shield, maxShield: s.maxShield, missiles: s.missiles, magazine: CLASSES[s.cls].magazine, status: st, tone, sel: this.view.sel.has(s.i), dead: !s.alive || s.escaped });
     }
     // salvage tally
-    const key = Object.entries(b.taken).map(([g, v]) => `${g}${v}`).join('|');
-    this.salP.style.display = key || b.debris.some((dd) => !dd.taken) ? '' : 'none';
+    const adrift = b.debris.filter((dd) => !dd.taken).length;
+    const key = Object.entries(b.taken).map(([g, v]) => `${g}${v}`).join('|') + '#' + adrift;
+    this.salP.style.display = key !== '#0' ? '' : 'none';
     if (key !== this.salLast) {
       this.salLast = key; this.salEl.textContent = '';
       const list = Object.entries(b.taken).filter(([, v]) => (v ?? 0) > 0) as [GoodId, number][];
-      if (!list.length) elx('span', 'mr-st', this.salEl, 'NOTHING HAULED IN YET').style.color = '#6c6862';
+      if (!list.length) { const it = elx('span', 'it', this.salEl); const ic = px(goodIcon('salvage'), 1); ic.style.opacity = '0.45'; it.append(ic); elx('span', 'mr-st', it, `${adrift} ADRIFT · HOLD STILL TO TRACTOR`).style.color = '#8e9190'; }
       for (const [g, v] of list) { const it = elx('span', 'it', this.salEl); it.append(px(goodIcon(g), 1)); elx('span', 'k7-t16', it, String(v)); bindTip(it, () => ({ title: GOODS[g].name, desc: GOODS[g].desc })); pop(it, 0.6); }
     }
     // hint
@@ -415,6 +416,8 @@ export class BattleScreen implements Screen {
     const keys = elx('div', 'keys', p.body); keys.style.cssText = 'display:flex;gap:10px;justify-content:center;margin-top:4px';
     keys.append(pkey(won ? 'CLAIM' : 'CONTINUE', () => this.finish(), { h: 38, w: 150, lamp: won ? 'green' : 'amber', sound: 'confirm' }));
     // docked at the side: the battlefield (the wrecks, the salvage drifting) stays in view behind the report
+    // the fight is over: the contacts and the orders fold away for it
+    for (const q of document.querySelectorAll<HTMLElement>('.fl-hud .fl-foe, .fl-hud .fl-ord')) q.style.visibility = 'hidden';
     const m = elx('div', 'fl-modal fl-side', document.body); m.append(p.el);
     this.end = p; (this.end as Panel & { modal?: HTMLDivElement }).modal = m;
     pop(p.el, 0.6);

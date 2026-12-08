@@ -74,7 +74,11 @@ export class BaseScreen implements Screen, HudHost {
     if (o.auto) this.bot = new Bot(base);
     preloadSfx();
     // the HUD's icons are snapshots of the item models: load them first (a snapshot of a model still loading is blank)
-    void Promise.all([this.view.load(), preloadIcons()]).then(() => { this.hud = new Hud(this); ambience(true); });
+    void Promise.all([this.view.load(), preloadIcons()]).then(() => {
+      this.hud = new Hud(this);
+      // a screen pushed over the base while it loaded (the star map, a battle) keeps it covered: suspend() ran before the HUD existed
+      if (this.engine.screen !== this) { this.hud.root.style.setProperty('display', 'none'); this.hud.tags.style.setProperty('display', 'none'); } else ambience(true);
+    });
     this.bindInput();
     hooks.base = this.api();
   }

@@ -231,6 +231,8 @@ export function installMeridianCSS() {
 .mr-pc .face canvas { width: 108px; height: 108px; }
 .mr-pc .face .dept { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; }
 .mr-pc .face .no { position: absolute; left: 4px; top: 4px; }
+.mr-pc .face .org { position: absolute; left: 0; right: 0; bottom: 4px; padding: 2px 2px 1px; background: rgba(5,6,7,.78); display: grid; }
+.mr-pc .face .org .mr-st { text-align: center; color: #b8b4a0; overflow: hidden; }
 .mr-pc .who .k7-t16.nm { color: #f2c862; display: block; white-space: normal; }
 .mr-pc .who .role { color: #ddd8c2; display: block; white-space: normal; }
 .mr-pc .who .mr-st { display: block; margin-top: 4px; color: #8e9190; white-space: normal; line-height: 13px; }
