@@ -120,20 +120,21 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
     el.append(t16(a.name.toUpperCase(), 'nm'), jb, rg);
     document.body.append(el);
     const front = rows.find((q) => q.rt === rt)!.front;
-    return { el, rt, front, x: 0, y: 0, vis: false, tier: 0 };
+    return { el, rt, front, x: 0, y: 0, vis: false, tier: 0, sx: 0 };
   });
   const v = new THREE.Vector3();
   // the back row's labels over their heads, the front row's under their feet (between the rows and the camera)
   const QP = new URLSearchParams(location.search), yaw = Number(QP.get('yaw') ?? 188);
   const cs = Math.cos((yaw * Math.PI) / 180), sn = Math.sin((yaw * Math.PI) / 180);
   /** a label's screen box at tier t (0: against its beast; each tier a label's height further out) */
-  const box = (L: (typeof labs)[number], t: number): [number, number, number, number] => {
-    const w = L.el.offsetWidth, h = L.el.offsetHeight, step = h + 6, x0 = L.x - w / 2;
+  const box = (L: (typeof labs)[number], t: number, sx = 0): [number, number, number, number] => {
+    const w = L.el.offsetWidth, h = L.el.offsetHeight, step = h + 6, x0 = L.x - w / 2 + sx;
     const y0 = L.front ? L.y + 8 + t * step : L.y - h - t * step;
     return [x0, y0, x0 + w, y0 + h];
   };
-  // each label takes the nearest tier whose screen box is clear of every label already placed (up over the back row,
-  // down under the front row; the anchors sit at different depths, so a tier is a box, not a line)
+  // each label takes the nearest slot whose screen box is clear of every label already placed: its own place, then half
+  // a label to either side, then a tier further out (up over the back row, down under the front row), so a close row
+  // spreads sideways before it stacks into the bar
   onFrame(() => {
     for (const L of labs) {
       const c = L.rt.c; if (!c) { L.vis = false; continue; }
@@ -143,16 +144,18 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
     }
     const placed: [number, number, number, number][] = [];
     for (const front of [false, true]) for (const L of labs.filter((q) => q.front === front && q.vis).sort((p, q) => p.x - q.x)) {
-      let t = 0, b = box(L, 0);
-      while (t < 5 && placed.some((q) => b[0] < q[2] + 6 && b[2] > q[0] - 6 && b[1] < q[3] + 4 && b[3] > q[1] - 4)) b = box(L, ++t);
-      L.tier = t; placed.push(b);
+      const hit = (b: [number, number, number, number]) => placed.some((q) => b[0] < q[2] + 6 && b[2] > q[0] - 6 && b[1] < q[3] + 4 && b[3] > q[1] - 4);
+      const half = L.el.offsetWidth / 2 + 6;
+      let best: [number, number] = [4, 0];
+      find: for (let t = 0; t < 5; t++) for (const sx of [0, half, -half]) if (!hit(box(L, t, sx))) { best = [t, sx]; break find; }
+      [L.tier, L.sx] = best; placed.push(box(L, L.tier, L.sx));
     }
     // the grass trodden down where each one stands, so the small ones are not lost in it
     for (const { rt } of rows) { const c = rt.c; if (c) F.field.push(c.x, c.z, c.size * 0.7 + 0.9, 1); }
     for (const L of labs) {
       const el = L.el, step = el.offsetHeight + 6;
       el.style.display = L.vis ? '' : 'none';
-      el.style.transform = L.front ? `translate(-50%, ${8 + L.tier * step}px)` : `translate(-50%, calc(-100% - ${L.tier * step}px))`;
+      el.style.transform = L.front ? `translate(calc(-50% + ${L.sx}px), ${8 + L.tier * step}px)` : `translate(calc(-50% + ${L.sx}px), calc(-100% - ${L.tier * step}px))`;
       el.style.left = `${L.x}px`; el.style.top = `${L.y}px`;
     }
     return true;
@@ -168,17 +171,15 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
     const cx = ax + 13, cz = az + 8;
     let d = 22, ox = 0, oz = 0, wait = 0, n = 0;
     const bar = (document.querySelector('.b8') as HTMLElement | null)?.getBoundingClientRect().top ?? innerHeight - 130;
-    // the labels are framed at their first tier with a tier's room above and below (framing the stepped-out boxes
-    // would feed back: further out, more labels overlap, more tiers, further out again)
-    const step = Math.max(...labs.map((L) => L.el.offsetHeight)) + 6;
-    const X0 = 36, X1 = innerWidth - 36, Y0 = 36 + step, Y1 = bar - 12 - step;
+    // the labels are framed where they are placed (the slots spread sideways first, so the stack stays shallow)
+    const X0 = 36, X1 = innerWidth - 36, Y0 = 36, Y1 = bar - 12;
     look(cx, cz, d, yaw);
     onFrame(() => {
       if (++wait < 4) return true;
       wait = 0;
       let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, seen = 0, all = 0;
       const add = (x: number, y: number) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
-      for (const L of labs) { if (!L.vis) continue; const r = box(L, 0); add(r[0], r[1]); add(r[2], r[3]); }
+      for (const L of labs) { if (!L.vis) continue; const r = box(L, L.tier, L.sx); add(r[0], r[1]); add(r[2], r[3]); }
       for (const { rt } of rows) {
         const c = rt.c!, r = c.size * 0.8 + 0.3;
         for (const [px, py, pz] of [[c.x - r, c.y, c.z], [c.x + r, c.y, c.z], [c.x, c.y, c.z - r], [c.x, c.y, c.z + r], [c.x, c.y + c.size, c.z]]) {
