@@ -201,10 +201,31 @@ export class Gore implements GoreApi {
   /** the body pieces lying within r of (x, z) */
   piecesNear(x: number, z: number, r: number) { return this.pieces.filter((lp) => { const p = lp.body?.pos ?? lp.p.mesh.position; return lp.rot === 0 && (p.x - x) ** 2 + (p.z - z) ** 2 < r * r; }); }
 
-  /** tear a chunk of radius r (m) out of c at world point at, thrown along d */
-  tear(c: Creature, at: THREE.Vector3, d: THREE.Vector3, r: number): boolean {
+  /** the trunk's surface nearest a world point (out: hips to chest, pushed out to the hide) and its radius (m) */
+  private onTrunk(c: Creature, at: THREE.Vector3, out: THREE.Vector3): number {
+    const rig = c.anim.rig, bones = c.anim.bones, chain = [rig.root, ...rig.spine.filter((b) => b !== rig.root)];
+    c.mesh.updateMatrixWorld(true);
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Vector3(), seg = new THREE.Line3();
+    let bd = Infinity;
+    for (let i = 0; i < chain.length; i++) {
+      bones[chain[i]].getWorldPosition(a);
+      if (i + 1 < chain.length) bones[chain[i + 1]].getWorldPosition(b); else b.copy(a);
+      seg.set(a, b).closestPointToPoint(at, true, q);
+      const dd = q.distanceToSquared(at); if (dd < bd) { bd = dd; out.copy(q); }
+    }
+    const tr = Math.max(0.02, rig.width * c.mesh.scale.x * 0.42);
+    const n = a.copy(at).sub(out); if (n.lengthSq() < 1e-6) n.set(0, 1, 0);
+    out.addScaledVector(n.normalize(), tr * 0.85);
+    return tr;
+  }
+  /** tear a chunk of radius r (m) out of c at world point at, thrown along d. It comes out of the trunk, never deeper
+   *  than half its girth: a sphere through a thin leg or the neck would leave the rest of it hanging in the air (a
+   *  limb comes off whole, by sever) */
+  tear(c: Creature, at0: THREE.Vector3, d: THREE.Vector3, r0: number): boolean {
     if (goreLevel() !== 'on') return false;
     const s = this.skinOf(c); if (!s) return false;
+    const at = new THREE.Vector3(), r = Math.min(r0, this.onTrunk(c, at0, at) * 0.5);
+    if (r < 0.025) return false;
     const f = fluidOf(c), rp = new THREE.Vector3(); s.rest(at, rp);
     const rr = r / Math.max(0.2, c.growth);
     const cr = new THREE.Vector4(rp.x, rp.y, rp.z, rr);

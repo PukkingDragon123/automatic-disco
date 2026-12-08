@@ -35,7 +35,7 @@ const vOf = (v: THREE.Vector3): V3 => ({ x: v.x, y: v.y, z: v.z });
 
 export class Ragdolls {
   readonly list: RagRec[] = [];
-  readonly stats = { made: 0, active: 0, bodies: 0, frozen: 0 };
+  readonly stats = { made: 0, active: 0, bodies: 0, frozen: 0, torn: 0 };
   /** why the last make() gave none (QA) */
   why = '';
   /** a ragdoll's torso hit the ground hard (combat.ts: the thud, the dust, a heavy one shakes the view) */
@@ -109,7 +109,14 @@ export class Ragdolls {
     let lift = 0;
     for (const p of parts) { const r = (p.shape as { r: number }).r; lift = Math.max(lift, gy(p.pos) + r * 0.9 - p.pos.y); }
     if (lift > 0) for (const p of parts) p.pos.y += Math.min(lift, 0.6);
-    const rd = this.P.addRagdoll({ kind: 'ragdoll', parts, joints, vel: vOf(vel), group: G.RAGDOLL, collide: G.TERRAIN | G.STATIC | G.TRUNK | G.DEBRIS | G.RAGDOLL | G.ITEM, damping: [0.12, 1.4], data: c });
+    // the chain stays solvable: no limb lighter than an eighth of the torso (a stilt-legged beast's thin shins against
+    // its trunk would otherwise jitter the joints apart)
+    const vol = (p: RagdollPart) => { const sh = p.shape as { hh: number; r: number }; return Math.PI * sh.r * sh.r * (2 * sh.hh + (4 / 3) * sh.r); };
+    const torsoKg = parts.filter((p) => p.name === 'hips' || p.name === 'chest').reduce((m, p) => m + vol(p) * (p.density ?? 950), 0);
+    for (const p of parts) if (p.name !== 'hips' && p.name !== 'chest') p.density = Math.max(p.density ?? 1000, torsoKg / 8 / Math.max(1e-5, vol(p)));
+    // its own bodies never touch each other (jointed or not: a leg's capsule inside the trunk's would push the chain
+    // apart), nor other corpses' (a heap of ragdolls costs more than it shows)
+    const rd = this.P.addRagdoll({ kind: 'ragdoll', parts, joints, vel: vOf(vel), group: G.RAGDOLL, collide: G.TERRAIN | G.STATIC | G.TRUNK | G.DEBRIS | G.ITEM, damping: [0.12, 1.4], data: c });
     if (kick) rd.impulse(kick.part, vOf(kick.imp));
     // the drives: each body's rotation now, each bone's world rotation now
     const Ds: Drive[] = drives.map((d) => ({ part: d.part, bone: d.bone, qb0i: rd.parts[d.part].quat.clone().invert(), qw0: bones[d.bone].getWorldQuaternion(new THREE.Quaternion()) }));
@@ -162,6 +169,16 @@ export class Ragdolls {
     for (let i = 0; i < bones.length; i++) bones[i].quaternion.copy(r.pose[i]);
     if (r.rootPos) bones[r.c.anim.rig.root].position.copy(r.rootPos);
   }
+  /** the chain came apart: a part farther from the hips than the body is long and tall, or one moving at 30 m/s */
+  private torn(r: RagRec) {
+    const rig = r.c.anim.rig, s = r.c.mesh.scale.x, lim = (rig.length + r.c.sp.pheno.height) * s * 1.5 + 1, h = r.rd!.parts.hips.pos;
+    for (const p of Object.values(r.rd!.parts)) {
+      if (p.removed) continue;
+      if (p.pos.distanceTo(h) > lim) return true;
+      const v = p.rb.linvel(); if (v.x * v.x + v.y * v.y + v.z * v.z > 900) return true;
+    }
+    return false;
+  }
   /** stop simulating: keep the pose, free the bodies */
   settle(r: RagRec) {
     if (r.settled) return;
@@ -187,6 +204,8 @@ export class Ragdolls {
       act++;
       r.t += dt;
       if (!r.rd) continue;
+      // a chain the solver threw apart (a part far from the hips, or flying) stops where its last good pose was
+      if (this.torn(r)) { r.rd.remove(); r.rd = null; this.stats.torn++; this.settle(r); continue; }
       this.drive(r);
       const parts = Object.values(r.rd.parts); bodies += parts.length;
       // the landing: the torso was falling and has stopped

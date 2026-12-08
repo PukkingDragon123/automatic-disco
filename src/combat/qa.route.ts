@@ -111,12 +111,12 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
   const T = () => (g as unknown as { troops?: { book: Book; rts: { select: (l: Troop[]) => void } } }).troops;
   const mine = () => allTroops(g as never).filter((t) => t.kind === 'beast' && squad.includes(t.ref));
   const fight = (s = 9) => {
-    const tr = T(), m = mine();
+    const tr = T(), m = mine(), n0 = allTroops(g as never).length;
     if (tr) { for (const t of m) tr.book.stateOf(t).squad = 2; tr.book.issue('amove', m, ax + 36, az + 11); }
     for (const c of raid) if (!c.dead) c.order = { kind: 'amove', x: ax + 8, z: az + 11 };
     step(s);
     const st = C.stats();
-    return log(`COMBAT FIGHT the squad (${m.length} beasts on the troops roster of ${allTroops(g as never).length}) attack-moves in ${tr?.book.formation ?? '?'} formation, the raid charges; after ${s} s: ${st.blows} blows, ${st.deaths} dead, ${st.knocks} knocked back, ${st.drops} drops in the air, ${st.decals} blood decals`);
+    return log(`COMBAT FIGHT the squad (${m.length} beasts on the troops roster of ${n0}) attack-moves in ${tr?.book.formation ?? '?'} formation, the raid charges; after ${s} s: ${st.blows} blows, ${st.deaths} dead, ${st.knocks} knocked back, ${st.drops} drops in the air, ${st.decals} blood decals`);
   };
   // ---------------------------------------------------------------- frame cost
   let physMs = 0;
@@ -151,7 +151,21 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
   // ---------------------------------------------------------------- the set pieces, taken aside from the melee
   const nearestOf = (c: Creature, l: Creature[]) => l.filter((o) => !o.dead && o !== c).sort((a, b) => Math.hypot(a.x - c.x, a.z - c.z) - Math.hypot(b.x - c.x, b.z - c.z))[0] ?? null;
   const taken = new Set<Creature>();
-  const pick = (l: Creature[]) => l.filter((c) => !c.dead && !taken.has(c)).sort((a, b) => b.hp - a.hp)[0] ?? null;
+  const pick = (l: Creature[], prefer = '') => l.filter((c) => !c.dead && !taken.has(c)).sort((a, b) => (+(b.sp.name === prefer) - +(a.sp.name === prefer)) || b.hp - a.hp)[0] ?? null;
+  /** a fresh raider of that kind at (x, z) (a set piece the melee has not marked) */
+  const fresh = (name: string, x: number, z: number) => { const sp = spp.find((q) => q.name === name) ?? spp[0]; const c = W.spawn(sp, 'rival', x, z, false); if (c) { c.mind = 'idle'; raid.push(c); } return c; };
+  /** QA: bodies stretched past their size (a bone far from the body) and anything within 3 m of the lens */
+  const odd = () => {
+    const cp = g.cam.cam.position, out: string[] = [], w = new THREE.Vector3();
+    for (const c of W.creatures) {
+      const lim = (c.anim.rig.length + c.sp.pheno.height) * c.mesh.scale.x * 1.5 + 1;
+      let far = 0, near = Infinity;
+      for (const b of c.anim.bones) { b.getWorldPosition(w); far = Math.max(far, Math.hypot(w.x - c.x, w.y - c.y, w.z - c.z)); near = Math.min(near, w.distanceTo(cp)); }
+      if (far > lim || near < 3) out.push(`${c.sp.name}${c.dead ? ' (dead' + (C.ragdolls?.of(c) ? ', ragdoll' : '') + ')' : ''} at ${c.x.toFixed(1)},${c.z.toFixed(1)}: bones reach ${far.toFixed(1)} m (limit ${lim.toFixed(1)}), ${near.toFixed(1)} m from the lens`);
+    }
+    for (const lp of C.gore.pieces) { const q = lp.body?.pos ?? lp.p.mesh.position; if (q.distanceTo(cp) < 3) out.push(`a gore piece ${q.distanceTo(cp).toFixed(1)} m from the lens`); }
+    return log(`COMBAT ODD ${out.length ? out.join('; ') : 'none'} (torn ragdolls ${C.ragdolls?.stats.torn ?? 0})`);
+  };
   /** v (and its attacker a) stood at (x, z), a facing v from the -x side */
   const aside = (v: Creature, a: Creature | null, x: number, z: number) => {
     taken.add(v);
@@ -161,7 +175,7 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
   };
   let victim: Creature | null = null;
   const ragdoll = () => {
-    const v = pick(raid); if (!v) return log('COMBAT RAGDOLL SKIP: no raider standing');
+    const v = pick(raid, 'Scaleback'); if (!v) return log('COMBAT RAGDOLL SKIP: no raider standing');
     const a = squad.find((c) => !c.dead && !taken.has(c) && R.of(c)?.b.jobs[0] === 'guard') ?? nearestOf(v, squad);
     const sx = ax + 8, sz = az + 21;
     aside(v, a, sx, sz);
@@ -176,11 +190,12 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
   const ragCheck = (s = 3) => {
     step(s);
     const v = victim, r = v ? C.ragdolls?.of(v) : null; if (!v || !r) return log('COMBAT RAGDOLL CHECK: none');
+    look(v.x, v.z, 9, 200, 36, 0.4);
     say('THE RAGDOLL AT REST: THE POSE IT FELL IN IS KEPT');
     return log(`COMBAT RAGDOLL after ${s} s: ${r.settled ? 'settled, pose kept' : `${Object.keys(r.rd?.parts ?? {}).length} live bodies`}; the body lies at ${v.x.toFixed(1)},${v.z.toFixed(1)}, corpse kept ${C.corpses.has(v)}`);
   };
   const sever = () => {
-    const v = pick(raid); if (!v) return log('COMBAT SEVER SKIP: no raider standing');
+    const v = pick(raid, 'Reedneck'); if (!v) return log('COMBAT SEVER SKIP: no raider standing');
     const sx = ax + 36, sz = az + 21;
     aside(v, null, sx, sz);
     step(1 / 30);
@@ -209,13 +224,14 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
       const s = col.salvage.sourceAt(x, z); if (typeof s === 'string') at = [x, z];
     }
     if (!at) return log('COMBAT CORPSE FAIL: no open ground in the claw\'s reach');
-    const c = W.spawn(spp[2] ?? spp[0], 'rival', at[0], at[1], false); if (!c) return log('COMBAT CORPSE FAIL: spawn');
+    const cl: number[] = []; F.near(at[0], at[1], 5, (i) => { cl.push(i); }); for (const i of cl) F.remove(i);
+    const c = W.spawn(spp.find((q) => q.name === 'Scaleback') ?? spp[0], 'rival', at[0], at[1], false); if (!c) return log('COMBAT CORPSE FAIL: spawn');
     step(1 / 30);
     const a = squad.find((s) => !s.dead) ?? null;
     W.damage(c, c.hp / (1 - c.st.armor) + 1, a);
     corpseC = c;
     step(3);
-    look(c.x, c.z, 10, 160, 50, 0.4);
+    look(c.x, c.z, 8, 160, 48, 0.4);
     return log(`COMBAT CORPSE a ${c.sp.name} (${c.mass.toFixed(0)} kg) killed in the claw's reach at ${c.x.toFixed(1)},${c.z.toFixed(1)}: kept ${C.corpses.has(c)}, yields ${JSON.stringify(C.corpses.of(c)?.yields ?? null)}`);
   };
   const butcher = (s = 12) => {
@@ -223,7 +239,7 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
     const ch = C.gore.chestOf(c, new THREE.Vector3());
     const why = col.salvage.mineAt(A, ch.x, ch.z) || col.salvage.mineAt(A, c.x, c.z);
     step(s);
-    look(c.x, c.z, 9, 160, 48, 0.4);
+    look(c.x, c.z, 7.5, 160, 46, 0.4);
     const k = C.corpses.of(c);
     say(`THE POD'S CLAW BUTCHERS A ${c.sp.name.toUpperCase()} CARCASS: ${k ? k.stage.toUpperCase() : 'DONE'}`);
     return log(`COMBAT CORPSE butcher (${s} s): ${why || 'the claw works it'}; ${stock()}`);
@@ -232,25 +248,25 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
   // ---------------------------------------------------------------- gore off
   const goreOff = () => {
     setSettings({ gore: 'off' });
-    const v = pick(raid) ?? pick(squad); if (!v) return log('COMBAT GORE OFF: nobody standing');
-    const a = squad.find((c) => !c.dead && !taken.has(c)) ?? nearestOf(v, squad);
     const sx = ax + 22, sz = az + 21;
+    const v = fresh('Scaleback', sx, sz); if (!v) return log('COMBAT GORE OFF: no spawn');
+    const a = squad.find((c) => !c.dead && !taken.has(c)) ?? nearestOf(v, squad);
     aside(v, a, sx, sz);
     look(sx + 0.5, sz, 12, 200, 40, 0.5);
     C.combat.attack(a!, v, 'horn', { dmg: v.hp / (1 - v.st.armor) + v.maxHp * 0.8 });
     if (!v.dead) W.damage(v, 1e4, a);
     step(0.35);
     say('SETTINGS · GORE: OFF  (THE SAME KILLING BLOW: NO BLOOD, NO WOUNDS, NO SEVERING)');
-    return log(`COMBAT GORE OFF settings.gore=off: a ${v.sp.name} killed with overkill; drops ${C.gore.spray.live}, blood decals ${C.gore.decals.count}, wounds shown ${C.gore.skinOf(v, false)?.wounds ?? 0}, ragdoll ${C.ragdolls?.of(v) ? 'yes' : 'no'}`);
+    return log(`COMBAT GORE OFF settings.gore=off: a ${v.sp.name} killed with overkill; drops ${C.gore.spray.live}, blood decals ${C.gore.decals.count}, wounds shown ${C.gore.skinOf(v, false)?.U.uWound.value.filter((w) => w.w > 0).length ?? 0}, severed ${v.severed.length}, ragdoll ${C.ragdolls?.of(v) ? 'yes' : 'no'}`);
   };
   Object.assign(Q, {
-    g, C, squad, raid, step, fight, cost, renderCost, ragdoll, ragCheck, sever, corpse, butcher, goreOff, look, say,
+    g, C, squad, raid, step, fight, odd, cost, renderCost, ragdoll, ragCheck, sever, corpse, butcher, goreOff, look, say,
     stock: () => log(`COMBAT CORPSE now: ${stock()}`),
     goreOn: () => { setSettings({ gore: 'on' }); return 'on'; },
     lookFight: () => {
       const [x, z] = mid(); const tr = T(); tr?.rts.select(mine());
       say('BEAST SQUAD BRAVO (20 FIGHTER BEASTS, ATTACK-MOVE, LINE) v A 20-STRONG RIVAL RAID · GORE: ON');
-      return look(x, z, 17, 200, 46, 0);
+      return look(x, z, 19, 200, 48, 0);
     },
     stats: () => C.stats(),
     ready: true,
