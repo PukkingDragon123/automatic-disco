@@ -24,7 +24,7 @@ void main() {
 const PFRAG = /* glsl */`
 varying vec4 vCol; varying float vPx;
 void main() {
-  if (vCol.a <= 0.003) discard;
+  if (!(vCol.a > 0.003)) discard; // (NaN-safe)
   float a = vCol.a;
   if (vPx > 3.5) {
     vec2 q = gl_PointCoord * 2.0 - 1.0;
@@ -40,7 +40,7 @@ varying vec4 vCol; varying float vPx;
 void main() {
   vec2 q = gl_PointCoord * 2.0 - 1.0;
   float r = dot(q, q);
-  if (r > 1.0 || vCol.a <= 0.003) discard;
+  if (r > 1.0 || !(vCol.a > 0.003)) discard; // (NaN-safe)
   float a = vCol.a * (1.0 - smoothstep(0.12, 1.0, r));
   float lit = 1.0 + 0.16 * clamp(-(q.x * 0.6 + q.y * 0.8), -1.0, 1.0);
   gl_FragColor = vec4(vCol.rgb * lit * a, a);
@@ -96,6 +96,9 @@ class Pool {
     for (let i = 0; i < this.n; i++) {
       if (this.life[i] <= 0) { this.col[i * 4 + 3] = 0; continue; }
       this.life[i] -= dt;
+      // its last frame: gone now (a negative life made t < 0, and a puff's pow(t, k) a NaN alpha the sprite drew
+      // as a black disc - the bloom spread it into a big black blob in close shots)
+      if (this.life[i] <= 0 && !(this.home[i * 4 + 3] > 0)) { this.col[i * 4 + 3] = 0; continue; }
       const k = i * 3;
       const hs = this.home[i * 4 + 3];
       if (hs > 0) { // homing mote: accelerate toward home, hugging the ground a little
@@ -112,7 +115,7 @@ class Pool {
       const dr = 1 - this.drag[i] * dt;
       v[k] *= dr; v[k + 1] *= dr; v[k + 2] *= dr;
       p[k] += v[k] * dt; p[k + 1] += v[k + 1] * dt; p[k + 2] += v[k + 2] * dt;
-      const t = this.life[i] / this.max[i];
+      const t = Math.max(0, this.life[i] / this.max[i]);
       if (this.size0) {
         // a puff swells (dust to 2.3x) and thins: in over the first 12% of its life, out over the rest
         const age = 1 - t;
