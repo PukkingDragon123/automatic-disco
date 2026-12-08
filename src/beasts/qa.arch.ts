@@ -72,7 +72,7 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
   const F = g.world.flora, cut: number[] = [];
   F.near(ax + 12, az + 8, 20, (i) => { if (F.x[i] >= ax - 3 && F.x[i] <= ax + 28 && F.z[i] >= az - 3 && F.z[i] <= az + 19) cut.push(i); });
   for (const i of cut) F.remove(i);
-  const rows: { a: Archetype; rt: Rt }[] = [];
+  const rows: { a: Archetype; rt: Rt; front: boolean }[] = [];
   // two rows by body size (the five big ones behind, the five small in front), each spaced by its neighbours' sizes
   // so no body overlaps the next and every label has its own room; all ten turned three-quarters to the camera
   const made = ARCHETYPES.map((a, i) => ({ a, rt: R.addBeast(archetypeGenome(a, 3 + i), ax + 3, az + 4, { implants: a.implants }) }))
@@ -82,11 +82,11 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
     for (let i = 1; i < row.length; i++) xs.push(xs[i - 1] + Math.max(4.6, 0.6 * (row[i - 1].rt.c!.size + row[i].rt.c!.size) + 2));
     const w = xs[xs.length - 1];
     row.forEach(({ a, rt }, i) => {
-      const c = rt.c!, x = ax + 13 - w / 2 + xs[i], z = az + (ri ? 12 : 4);
+      const c = rt.c!, x = ax + 13 - w / 2 + xs[i], z = az + (ri ? 4 : 12);
       c.x = x; c.z = z; c.y = g.world.surfaceY(x, z); c.mesh.position.set(c.x, c.y, c.z);
       // stood for the camera: the ranch leaves a 'led' beast alone (no wander, no work)
       R.setAct(rt, 'led'); c.yaw = -2.0; c.mind = 'idle'; c.order = { kind: 'hold', x, z };
-      rows.push({ a, rt });
+      rows.push({ a, rt, front: ri === 1 });
     });
   });
   cardCSS();
@@ -110,14 +110,18 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
     const rg = document.createElement('span'); rg.className = 'rg'; rg.textContent = `ROGUE: ${rogueLabel(JOB[a.job].rogue.kind)}`;
     el.append(t16(a.name.toUpperCase(), 'nm'), jb, rg);
     document.body.append(el);
-    return { el, rt };
+    return { el, rt, front: rows.find((q) => q.rt === rt)!.front };
   });
   const v = new THREE.Vector3();
+  // the back row's labels over their heads, the front row's under their feet (between the rows and the camera)
+  const cs = Math.cos((Number(new URLSearchParams(location.search).get('yaw') ?? 188) * Math.PI) / 180), sn = Math.sin((Number(new URLSearchParams(location.search).get('yaw') ?? 188) * Math.PI) / 180);
   onFrame(() => {
-    for (const { el, rt } of labs) {
+    for (const { el, rt, front } of labs) {
       const c = rt.c; if (!c) continue;
-      v.set(c.x, c.y + c.size * 1.05 + 0.5, c.z).project(g.cam.cam);
+      if (front) v.set(c.x + sn * c.size * 0.7, c.y, c.z + cs * c.size * 0.7); else v.set(c.x, c.y + c.size * 1.05 + 0.5, c.z);
+      v.project(g.cam.cam);
       el.style.display = v.z < 1 ? '' : 'none';
+      el.style.transform = front ? 'translate(-50%, 8px)' : '';
       el.style.left = `${Math.round((v.x + 1) / 2 * innerWidth)}px`; el.style.top = `${Math.round((1 - v.y) / 2 * innerHeight)}px`;
     }
     return true;
@@ -126,25 +130,33 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
   look(ax + 13, az + 8, Number(QP.get('dist') ?? 26), yaw);
   /** every body's full model has landed (the real models build after load; until then a 3-vertex stand-in) */
   const ready = () => rows.every(({ rt }) => (rt.c!.mesh.geometry.index?.count ?? 0) > 3);
-  /** pull the camera back until every body and label sits inside the frame, clear of the bar (frames between steps) */
+  /** frame the line-up: the camera's focus and distance moved until every body and label fills the view inside the
+   *  margins, clear of the bar (a few frames a step; resolves with the distance) */
   const fit = () => new Promise<number>((res) => {
-    let d = 18, wait = 0;
+    const f = { x: -sn, z: -cs }, rt0 = { x: cs, z: -sn };   // forward on the ground, and screen-right
+    let d = 22, tx = ax + 13, tz = az + 8, wait = 0, n = 0;
     const bar = (document.querySelector('.b8') as HTMLElement | null)?.getBoundingClientRect().top ?? innerHeight - 130;
-    look(ax + 13, az + 8, d, yaw);
+    const X0 = 36, X1 = innerWidth - 36, Y0 = 36, Y1 = bar - 12;
+    look(tx, tz, d, yaw);
     onFrame(() => {
-      if (++wait < 3) return true;
+      if (++wait < 4) return true;
       wait = 0;
-      const out = rows.some(({ rt }) => {
-        const c = rt.c!, r = c.size * 0.9 + 0.4;
-        for (const [px, py, pz] of [[c.x - r, c.y, c.z], [c.x + r, c.y, c.z], [c.x, c.y + c.size * 1.05 + 0.5, c.z], [c.x, c.y, c.z - r]]) {
-          v.set(px, py, pz).project(g.cam.cam);
-          const sx = (v.x + 1) / 2 * innerWidth, sy = (1 - v.y) / 2 * innerHeight;
-          if (sx < 90 || sx > innerWidth - 90 || sy < 70 || sy > bar - 8) return true;
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      const add = (x: number, y: number) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
+      for (const { el } of labs) { const r = el.getBoundingClientRect(); add(r.left, r.top); add(r.right, r.bottom); }
+      for (const { rt } of rows) {
+        const c = rt.c!, r = c.size * 0.8 + 0.3;
+        for (const [px, py, pz] of [[c.x - r, c.y, c.z], [c.x + r, c.y, c.z], [c.x, c.y, c.z - r], [c.x, c.y, c.z + r], [c.x, c.y + c.size, c.z]]) {
+          v.set(px, py, pz).project(g.cam.cam); add((v.x + 1) / 2 * innerWidth, (1 - v.y) / 2 * innerHeight);
         }
-        return false;
-      });
-      if (!out || d >= 44) { res(d); return false; }
-      d += 1.5; look(ax + 13, az + 8, d, yaw);
+      }
+      const uw = X1 - X0, uh = Y1 - Y0, fill = Math.max((x1 - x0) / uw, (y1 - y0) / uh);
+      const inside = x0 >= X0 && x1 <= X1 && y0 >= Y0 && y1 <= Y1;
+      if ((inside && fill > 0.86) || ++n > 24) { res(Math.round(d * 10) / 10); return false; }
+      const k = d * 0.0016, dx = (x0 + x1) / 2 - (X0 + X1) / 2, dy = (y0 + y1) / 2 - (Y0 + Y1) / 2;
+      tx += rt0.x * dx * k - f.x * dy * k * 1.3; tz += rt0.z * dx * k - f.z * dy * k * 1.3;
+      d = Math.max(9, d * Math.min(1.25, Math.max(0.85, fill / 0.92)));
+      look(tx, tz, d, yaw);
       return true;
     });
   });
