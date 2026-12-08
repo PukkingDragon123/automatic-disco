@@ -66,7 +66,7 @@ function saveCard(c: SaveCard): HTMLElement {
   const r = el('div', 'rows', e);
   const row1 = el('div', 'row', r); el('span', 'k7-t16', row1, `SOL ${c.sol}`); el('span', 'mr-st', row1, c.when);
   const row2 = el('div', 'row', r); el('span', 'mr-st', row2, `OBJ ${c.goal}/${c.goals}`); const bar = el('canvas', '', row2); ledBar(bar, 96, 6, c.goal / c.goals, '#f2c862', '#2a2210', { segs: c.goals });
-  const row3 = el('div', 'row', r); el('span', 'mr-st', row3, `NODES ${c.held}/${c.need}`); const pp = el('canvas', '', row3); pips(pp, c.held, '#62e8d8');
+  const row3 = el('div', 'row', r); el('span', 'mr-st', row3, `NODES ${c.held}/${c.need}`); const pp = el('canvas', 'pp', row3); pips(pp, c.held, '#62e8d8');
   bindTip(e, () => ({ title: 'SAVED MISSION', desc: `Objective: ${c.title}.`, rows: [['SOL', c.sol], ['CREW ALIVE', c.crew.filter((m) => m.alive).length, `/ ${c.crew.length}`], ['NODES HELD', c.held, `/ ${c.need}`]] }));
   return e;
 }

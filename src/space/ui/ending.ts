@@ -147,7 +147,7 @@ export function openEnding(kind: 'win' | 'lose', r: EndReport, o: { onNew: () =>
   }
   // the keys
   const keys = el('div', 'keys', p.body);
-  const key = (label: string, fn: () => void, tone?: 'red') => { keys.append(pkey(label, () => { dispose(); fn(); }, { w: 104, tone, sound: 'confirm' })); };
+  const key = (label: string, fn: () => void, tone?: 'red') => { keys.append(pkey(label, () => { dispose(); fn(); }, { tone, sound: 'confirm' })); };
   if (o.onFlyOn) key('FLY ON', o.onFlyOn);
   key('NEW MISSION', o.onNew);
   key('TITLE', o.onTitle, win ? undefined : 'red');

@@ -216,6 +216,7 @@ export function installMeridianCSS() {
 .mr-save .row { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .mr-save .row .mr-st { color: #a8a890; }
 .mr-save .row canvas { image-rendering: pixelated; }
+.mr-save .row canvas.pp { width: 58px; height: 10px; }
 .mr-foot { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; color: #6c6862; pointer-events: none; }
 .mr-pick { position: absolute; inset: 12px 20px; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; gap: 10px; }
 .mr-pick .head .kp-body { display: flex; align-items: center; gap: 16px; }
