@@ -64,11 +64,12 @@ const CSS = `
 .rg-kid { display: flex; align-items: flex-start; gap: 10px; }
 .rg-kv { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
 .rg-kv .k7-t16 { white-space: normal; line-height: 17px; }
-.rg-jobs { display: flex; flex-direction: column; gap: 3px; margin-top: 4px; }
-.rg-job { display: grid; grid-template-columns: 22px 116px minmax(24px, 1fr) 44px; gap: 6px; align-items: center; cursor: help; }
+.rg-jobs { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; }
+.rg-job { display: grid; grid-template-columns: 18px 112px minmax(24px, 1fr) 44px; gap: 6px; align-items: center; cursor: help; height: 20px; }
 .rg-job > .k7-t16 { font-size: 16px; line-height: 18px; min-width: 0; overflow: hidden; white-space: nowrap; }
 .rg-job > .k7-t16:last-child { text-align: right; }
-.rg-when { display: flex; flex-wrap: wrap; gap: 0 12px; }
+.rg-when { display: flex; min-width: 0; overflow: hidden; }
+.rg-when > .k7-t16 { min-width: 0; overflow: hidden; white-space: nowrap; }
 .rg-jb { height: 12px; background: #0a0b09; box-shadow: inset 0 0 0 1px #2e3028, 0 0 0 1px #08090c; position: relative; }
 .rg-jb i { position: absolute; left: 1px; top: 1px; bottom: 1px; background: linear-gradient(#ffe7a8, #c89030); }
 .rg-jb i.top { background: linear-gradient(#c8ffb0, #5a9a40); }
@@ -293,13 +294,15 @@ export class SpliceRig {
     const kid = document.createElement('div'); kid.className = 'rg-kid';
     const g = likely(f.slots, A.genome.seed ^ B.genome.seed), arch = archetypeOf(g);
     const well = document.createElement('div'); well.className = 'bz-well';
-    try { well.append(portrait(designOf(g), 'likely|' + JSON.stringify(f.slots.map((x) => x.out[0]?.key)), 76)); } catch { /* no sculpt */ }
+    try { well.append(portrait(designOf(g), 'likely|' + JSON.stringify(f.slots.map((x) => x.out[0]?.key)), 62)); } catch { /* no sculpt */ }
     const stamp = document.createElement('span'); stamp.className = 'bz-stamp'; stamp.textContent = arch ? arch.name.toUpperCase() : 'CROSSBRED'; well.append(stamp);
     house(well, { tone: 'dark', well: true, pad: 6 });
     bindTip(well, () => ({ title: 'MOST LIKELY OFFSPRING', sub: arch ? `ARCHETYPE · ${arch.name.toUpperCase()}` : 'A NEW COMBINATION', desc: arch ? `${arch.name}: ${JOB[arch.job].does}. Rogue: ${arch.rogue}. Overjoyed: ${arch.joy}.` : 'Each slot\'s most likely allele, sculpted. New combinations become lineages in the family tree.' }));
     const kv = document.createElement('div'); kv.className = 'rg-kv';
     const odds = spliceOdds(opts);
-    kv.append(t16(arch ? arch.name.toUpperCase() : 'CROSSBRED', ''), t16(this.vials.length ? `${this.vials.length} VIAL${this.vials.length > 1 ? 'S' : ''} · ${Math.round(odds * 100)}% EACH` : 'NO VIALS: A PLAIN CROSSOVER', 'bz-sub'));
+    const nv = this.vials.length, vl = t16('', 'bz-sub');
+    kv.append(t16(arch ? arch.name.toUpperCase() : 'CROSSBRED', ''), vl);
+    fitWords(vl, nv ? [`${nv} VIAL${nv > 1 ? 'S' : ''} · ${Math.round(odds * 100)}% EACH`, `${nv} VIAL${nv > 1 ? 'S' : ''} · ${Math.round(odds * 100)}%`] : ['NO VIALS: A PLAIN CROSSOVER', 'NO VIALS'], kv);
     // sized to the forecast's narrow column (label 44 + gaps + value): it must not run past the panel at 720p
     const sm = meter('ODDS', this.vials.length ? odds : 0, { w: 84, segs: 7, col: 'teal', value: this.vials.length ? `${Math.round(odds * 100)}%` : '-' });
     bindTip(sm.el, () => ({ title: 'SPLICE ODDS', desc: 'Each loaded vial lands at this chance; a failure uses the vial and inheritance runs normally.', rows: [['Base', '70%'], ['Gene Lab', opts.geneLab ? '+10%' : 'none (build one)'], ['Lab nodes', `+${(opts.labNodes ?? 0) * 10}%`]] }));
@@ -307,12 +310,13 @@ export class SpliceRig {
     const why = canBreed(A, B, R.now);
     if (why) kv.append(t16(`NOT NOW: ${why.toUpperCase()}`));
     kid.append(well, kv); F.append(kid);
-    if (!why) { const w = document.createElement('div'); w.className = 'rg-when'; w.append(t16(`BORN IN ${fmt(AGE.gestation * 0.8)}`, 'bz-sub'), t16(`ADULT AT ${fmt(AGE.grow)}`, 'bz-sub')); F.append(w); }
+    // one line (the forecast has to fit under the mother's card at 720p)
+    if (!why) { const w = document.createElement('div'); w.className = 'rg-when'; const t = t16('', 'bz-sub'); w.append(t); F.append(w); fitWords(t, [`BORN IN ${fmt(AGE.gestation * 0.8)} · ADULT AT ${fmt(AGE.grow)}`, `BORN ${fmt(AGE.gestation * 0.8)} · ADULT ${fmt(AGE.grow)}`, `BORN ${fmt(AGE.gestation * 0.8)}`], w); }
     const jobs = document.createElement('div'); jobs.className = 'rg-jobs';
     jobs.append(t16('PREDICTED JOB', 'bz-sub'));
     f.jobs.slice(0, 3).forEach((j, i) => {
       const r = document.createElement('div'); r.className = 'rg-job';
-      r.append(j.job ? ico(JOB_ICON[j.job], 20) : ico('lock', 20), t16(j.job ? JOB[j.job].name : 'NO JOB'));
+      r.append(j.job ? ico(JOB_ICON[j.job], 16) : ico('lock', 16), t16(j.job ? JOB[j.job].name : 'NO JOB'));
       const bar = document.createElement('div'); bar.className = 'rg-jb'; const fill = document.createElement('i'); if (i === 0) fill.className = 'top'; fill.style.width = `calc(${Math.round(j.p * 100)}% - 2px)`; bar.append(fill);
       r.append(bar, t16(`${Math.round(j.p * 100)}%`));
       bindTip(r, () => ({ title: j.job ? JOB[j.job].name : 'NO JOB', sub: `${Math.round(j.p * 100)}% OF THE LITTER`, desc: j.job ? `${JOB[j.job].does}. Needs N${JOB[j.job].tier}.` : 'No job its body allows: a pet, or breed it on.' }));

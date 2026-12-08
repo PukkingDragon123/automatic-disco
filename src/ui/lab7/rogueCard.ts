@@ -50,7 +50,9 @@ function rogueCSS() {
 }
 
 const PLATE: Record<Phase, string[]> = { alert: ['ABOUT TO GO ROGUE', 'ROGUE ALERT'], rogue: ['GONE ROGUE', 'ROGUE'], spent: ['EPISODE OVER', 'SPENT'] };
-const TONE = { alert: 'yellow', rogue: 'red', spent: 'gun' } as const;
+// dark housings so the light text reads; the phase is in the plate's ground, the lamp and the accents
+const TONE = { alert: 'gun', rogue: 'red', spent: 'gun' } as const;
+const GROUND = { alert: 'yellow', rogue: 'dark', spent: 'cream' } as const;
 const LAMPS = { alert: ['amber'], rogue: ['red'], spent: ['green'] } as const;
 
 export class RogueCards {
@@ -103,7 +105,7 @@ export class RogueCards {
     // the housing in the phase's colour (the plate is painted, so a new one)
     k.fr?.dispose(); k.fr = null;
     const el = k.el;
-    requestAnimationFrame(() => { if (!el.isConnected || this.cards.get(id) !== k) return; k!.fr = frame8(el, { tone: TONE[phase], plate: PLATE[phase], lamps: [...LAMPS[phase]], seed: 37 + id, guards: false, pad: 8 }); k!.fr.lamp(0, true); });
+    requestAnimationFrame(() => { if (!el.isConnected || this.cards.get(id) !== k) return; k!.fr = frame8(el, { tone: TONE[phase], plate: PLATE[phase], plateGround: GROUND[phase], lamps: [...LAMPS[phase]], seed: 37 + id, guards: false, pad: 8 }); k!.fr.lamp(0, true); });
     if (phase === 'alert') uiSfx('error', 0.4);
     this.place();
   }

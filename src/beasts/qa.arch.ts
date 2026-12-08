@@ -50,8 +50,14 @@ export async function runArchetypes(engine: Engine, input: Input, P: URLSearchPa
   g.cam.edgePan = false;
   const R = ranchOf(g)!;
   const look = (x: number, z: number, d = 22, yaw = 200) => { g.cam.lookAt(x, z, true); g.cam.dist = g.cam.distGoal = d; g.cam.yaw = g.cam.yawGoal = (yaw * Math.PI) / 180; };
-  const clean = () => { if (!document.getElementById('aq-css')) { const st = document.createElement('style'); st.id = 'aq-css'; st.textContent = '.sub7{display:none!important}'; document.head.append(st); } };
+  // screenshot hygiene: no subtitles, no stores coach; Teo's storm scene (story/teo.ts starts it once a beast hauls)
+  // stays off the stage so it does not take the camera mid-episode
+  const clean = () => { if (!document.getElementById('aq-css')) { const st = document.createElement('style'); st.id = 'aq-css'; st.textContent = '.sub7,.inv-coach,.inv-coach-ring,.inv-coach-arrow{display:none!important}'; document.head.append(st); } };
   clean();
+  // the whole region in view (as the other QA routes have it): a wild beast at the trap is not lost in the fog
+  g.vision.revealAll = true; g.vision.update(0, true);
+  let dt0 = 0;
+  onFrame(() => { const d = (g as unknown as { director?: { done?: Set<string> } }).director; if (d?.done) { d.done.add('fallen'); return false; } return ++dt0 < 600; });
   const ev = P.get('eval');
   const Q: Record<string, unknown> = { g, R, look };
   (window as unknown as { __aq: typeof Q }).__aq = Q;
@@ -62,13 +68,13 @@ export async function runArchetypes(engine: Engine, input: Input, P: URLSearchPa
 
 // ------------------------------------------------------------------------------------------------ the gallery
 function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw?: number) => void) {
-  const [ax, az] = findYard(g, 30, 18);
+  const [ax, az] = findYard(g, 26, 16);
   const F = g.world.flora, cut: number[] = [];
-  F.near(ax + 15, az + 9, 22, (i) => { if (F.x[i] >= ax - 3 && F.x[i] <= ax + 33 && F.z[i] >= az - 3 && F.z[i] <= az + 21) cut.push(i); });
+  F.near(ax + 12, az + 8, 20, (i) => { if (F.x[i] >= ax - 3 && F.x[i] <= ax + 28 && F.z[i] >= az - 3 && F.z[i] <= az + 19) cut.push(i); });
   for (const i of cut) F.remove(i);
   const rows: { a: Archetype; rt: Rt }[] = [];
   ARCHETYPES.forEach((a, i) => {
-    const x = ax + 3 + (i % 5) * 6, z = az + 4 + Math.floor(i / 5) * 9;
+    const x = ax + 3 + (i % 5) * 5, z = az + 4 + Math.floor(i / 5) * 7;
     const rt = R.addBeast(archetypeGenome(a, 3 + i), x, z, { implants: a.implants });
     if (!rt?.c) return;
     // stood for the camera: the ranch leaves a 'led' beast alone (no wander, no work)
@@ -76,6 +82,8 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
     rows.push({ a, rt });
   });
   cardCSS();
+  // the gallery is a line-up: the corner gauges and the minimap step aside so every label reads (the bar stays)
+  if (!document.getElementById('aq-gal-css')) { const st = document.createElement('style'); st.id = 'aq-gal-css'; st.textContent = '.h7-corner,.h7-mini{display:none!important}'; document.head.append(st); }
   if (!document.getElementById('aq-lab-css')) {
     const st = document.createElement('style'); st.id = 'aq-lab-css';
     st.textContent = `
@@ -106,10 +114,12 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
     }
     return true;
   });
-  look(ax + 15, az + 8.5, Number(new URLSearchParams(location.search).get('dist') ?? 30), Number(new URLSearchParams(location.search).get('yaw') ?? 180));
+  look(ax + 13, az + 7.5, Number(new URLSearchParams(location.search).get('dist') ?? 22), Number(new URLSearchParams(location.search).get('yaw') ?? 200));
   const jobs = rows.map(({ a, rt }) => `${a.id}:${rt.b.jobs[0] ?? 'none'}${rt.b.jobs[0] === a.job ? '' : ` (table ${a.job})`}`);
   console.log(`AQ gallery ${rows.length}/10 ${jobs.join(' ')}`);
-  return { jobs: () => jobs, all: rows.length, ok: rows.every(({ a, rt }) => rt.b.jobs[0] === a.job) };
+  /** what each body draws now: its near model or the far level of detail (index counts), and if it is on screen */
+  const lod = () => rows.map(({ a, rt }) => { const c = rt.c!, m = (c.sp as unknown as { model?: { geo: THREE.BufferGeometry; far?: { geo: THREE.BufferGeometry } } }).model; const gi = c.mesh.geometry.index?.count ?? 0; return `${a.id}:${c.mesh.visible ? 'vis' : 'hid'} ${m?.far && c.mesh.geometry === m.far.geo ? 'FAR' : 'near'} ${gi}/${m?.geo.index?.count ?? 0}`; }).join(' ');
+  return { jobs: () => jobs, all: rows.length, ok: rows.every(({ a, rt }) => rt.b.jobs[0] === a.job), lod };
 }
 
 // ------------------------------------------------------------------------------------------------ the splice paths

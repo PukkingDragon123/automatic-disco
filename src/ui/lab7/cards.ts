@@ -178,7 +178,9 @@ export function rogueMeter(b: Beast, now: number, W = 300): HTMLDivElement {
   const w = document.createElement('div'); w.className = 'bz-rogue';
   // the phase in the longest wording its row has room for (ABOUT TO BREAK · IMMUNE ... down to BREAKING)
   const secs = Math.max(0, Math.ceil(b.stress.until - now));
-  const ph = b.stress.phase === 'rogue' ? [`ROGUE ${secs} S`, `${secs} S`] : b.stress.phase === 'sulk' ? ['SULKING', 'SULK'] : b.stress.phase === 'breaking' ? ['ABOUT TO BREAK', 'BREAKING'] : [b.stress.phase.toUpperCase()];
+  // the word follows the lit zone (the model moves the phase on its next tick; a card built between reads the meter)
+  const sp = b.stress.phase, P = sp === 'rogue' || sp === 'sulk' || sp === 'escaped' ? sp : v >= th.brk ? 'breaking' : v >= th.uneasy ? 'uneasy' : 'calm';
+  const ph = P === 'rogue' ? [`ROGUE ${secs} S`, `${secs} S`] : P === 'sulk' ? ['SULKING', 'SULK'] : P === 'breaking' ? ['ABOUT TO BREAK', 'BREAKING'] : [P.toUpperCase()];
   const imm = now < b.stress.immuneUntil, joy = b.stress.joyUntil > now;
   const suf = (long: boolean) => (imm ? (long ? ' · IMMUNE' : ' · IMM') : '') + (joy ? (long ? ' · OVERJOYED' : ' · JOY') : '');
   const words = [...new Set([ph[0] + suf(true), ph[0] + suf(false), ph[ph.length - 1] + suf(false), ph[ph.length - 1]])];

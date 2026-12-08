@@ -134,6 +134,18 @@ export function ranchScene(g: Game) {
   // the Shearing Post in the yard beside the Pen (the Puffram's fleece is clipped there)
   const post = put('shearing_post', ...pp(5, 7));
   for (const t of troughs) t?.inBuf.set(FODDER() as ItemId, 24);
+  // the yard inside the control signal, as a player would have it (relay masts every 22 m out from the pod): the
+  // carrier that brings a caught beast home on its lead does not lose the drone at the trap
+  const col = g.colony;
+  if (col) for (const [x, z] of [[tx, tz], [ax + 16, az + 6], [ax + 32, az + 12]] as [number, number][]) {
+    for (let n = 0; n < 6 && col.signalAt(x, z) < 1; n++) {
+      const p = col.pod, d = Math.hypot(x - p.x, z - p.z), reach = Math.max(0, ...col.structures.filter((q) => q.kind === 'relay').map((q) => Math.hypot(q.x - p.x, q.z - p.z) * (((q.x - p.x) * (x - p.x) + (q.z - p.z) * (z - p.z)) / (Math.hypot(q.x - p.x, q.z - p.z) * d || 1))));
+      const at = Math.min(d - 2, reach + 22);
+      let mx = p.x + ((x - p.x) / d) * at, mz = p.z + ((z - p.z) / d) * at;
+      for (let k = 0; k < 12 && col.placeWhy(mx, mz); k++) { mx += Math.cos(k * 2.1) * 2.5; mz += Math.sin(k * 2.1) * 2.5; }
+      col.addStructure('relay', mx, mz, true);
+    }
+  }
   sys.set.tick();
   const homes = { pen: pen?.id ?? null, bpen: bpen?.id ?? null, lab: lab?.id ?? null };
   // the cutaway on the three rooms (roofs at 15%, the near walls down): the beasts inside are seen
