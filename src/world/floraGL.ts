@@ -315,8 +315,12 @@ if (isK(vKind, 10.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * ((0.12 +
 if (vKind > 14.5) totalEmissiveRadiance += ecl * diffuseColor.rgb * veinM * (0.06 + 2.0 * night * night) * (0.85 + 0.15 * sin(uTime * 1.1 + vBase.z * 1.3 + vBase.x)) * (1.0 - vWither);
 // touched at night: the biome's glow kindles in growth something walks through, in pixel clusters
 if (vPushG > 0.0 && night > 0.05 && !(vKind < 0.5 || (vKind > 3.5 && vKind < 5.5))) totalEmissiveRadiance += uNightGlow * night * vPushG * (h2(floor(vLocal.xz * 40.0) + floor(vLocal.y * 40.0) * 3.0) < vPushG * 0.6 ? 0.9 : 0.08);
-// the lantern kinds' undersides: their leaves, petals and lobes shine faintly in the species' glow from beneath
-if (night > 0.05 && !gl_FrontFacing && uGlowHue.r + uGlowHue.g + uGlowHue.b > 0.0 && ((vKind > 0.5 && vKind < 2.5) || isK(vKind, 8.0) || isK(vKind, 10.0) || vKind > 14.5)) totalEmissiveRadiance += uGlowHue * night * (0.25 + 0.35 * veinM) * (1.0 - vWither);
+// the lantern kinds glow softly all over at night in their species' hue, following the drawing's light tones (veins,
+// ribs, rims), and more strongly underneath (leaves, petals, lobes, caps)
+if (night > 0.05 && uGlowHue.r + uGlowHue.g + uGlowHue.b > 0.0 && ((vKind > 0.5 && vKind < 2.5) || isK(vKind, 4.0) || isK(vKind, 8.0) || isK(vKind, 10.0) || vKind > 14.5)) {
+  float tl = dot(texel.rgb, vec3(0.3, 0.59, 0.11));
+  totalEmissiveRadiance += uGlowHue * night * (gl_FrontFacing ? 0.04 + tl * 0.5 : 0.25 + 0.35 * veinM) * (1.0 - vWither);
+}
 // the glow pools light the growth standing in them from below: stems, the undersides of leaves, the lower foliage
 if (uNightK > 0.01) {
   vec4 gpl = texture2D(uGlowPool, vWorld.xz / uN);
