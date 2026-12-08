@@ -122,7 +122,7 @@ export class FloraNight {
   private makePool(N: number, plants: NightPlant[]): THREE.DataTexture {
     const R = new Float32Array(N * N), G = new Float32Array(N * N), B = new Float32Array(N * N), I = new Float32Array(N * N);
     for (const p of plants) {
-      const rad = 0.7 + p.r * 0.55 + p.k * 0.6, x0 = Math.max(0, Math.floor(p.x - rad)), x1 = Math.min(N - 1, Math.ceil(p.x + rad));
+      const rad = 0.5 + p.r * 0.4 + p.k * 0.5, x0 = Math.max(0, Math.floor(p.x - rad)), x1 = Math.min(N - 1, Math.ceil(p.x + rad));
       const z0 = Math.max(0, Math.floor(p.z - rad)), z1 = Math.min(N - 1, Math.ceil(p.z + rad));
       const cr = ((p.col >> 16) & 255) / 255, cg = ((p.col >> 8) & 255) / 255, cb = (p.col & 255) / 255;
       for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) {
@@ -137,7 +137,7 @@ export class FloraNight {
       const w = I[i];
       if (w <= 0) continue;
       // a soft cap: one lantern plant lights its spot, a crowd of them does not turn the floor into a lamp
-      const a = 1 - Math.exp(-w * 0.9), k = a / w;
+      const a = 1 - Math.exp(-w * 0.7), k = a / w;
       d[i * 4] = Math.round(Math.min(1, R[i] * k) * 255); d[i * 4 + 1] = Math.round(Math.min(1, G[i] * k) * 255); d[i * 4 + 2] = Math.round(Math.min(1, B[i] * k) * 255);
       d[i * 4 + 3] = Math.round(a * 255);
     }

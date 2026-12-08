@@ -203,9 +203,10 @@ export class Flora {
   private makeNight(inst: number[][], vis: THREE.Texture): FloraNight {
     const plants: NightPlant[] = [], col = this.species.map((s) => glowHue(s.glowRamp));
     for (const p of inst) {
-      // only the real lanterns throw light on the ground and loose motes (ferns' faint hearts do not)
+      // only the real lanterns throw light on the ground and loose motes (ferns' faint hearts, the traps' veins and
+      // the blooms' hearts do not: under a jungle of them the whole floor would glow)
       const s = this.species[p[3]], k = GLOW_K[s.arch] ?? 0;
-      if (k < 0.3) continue;
+      if (k < 0.6) continue;
       const pg = this.pGeo[p[3]]?.[p[4] % this.variants]?.[0];
       plants.push({ x: p[0], y: p[1], z: p[2], k, r: pg ? Math.min(3, pg.R) : 0.5, h: pg ? pg.H : s.hmax, col: col[p[3]] });
     }
