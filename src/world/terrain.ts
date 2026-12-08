@@ -466,7 +466,16 @@ if (spray > 0.01) {
   float rimK = pow(1.0 - max(dot(vNw, Vv), 0.0), 3.0) * max(facing, 0.0) * smoothstep(0.12, 0.4, slope) * uRelief;
   if (rimK > 0.1) base *= rimK > 0.22 ? vec3(1.34, 1.26, 1.12) : vec3(1.16, 1.12, 1.05);
 }
-emis += base * (1.0 - glowA) * 2.0;
+// the drawings' glowing pixels (crystal facets, lumen veins, embers, Veyr moss): by day a lift in their own colour; at
+// night a soft light in their hue, brightest on the lit facets, breathing slowly cluster by cluster (their pale
+// highlights lit as they are would read as white specks)
+if (glowA < 0.999) {
+  float gl = dot(base, vec3(0.3, 0.59, 0.11)), mn = min(min(base.r, base.g), base.b);
+  vec3 hue = max(base - mn * 0.9, vec3(0.0));
+  hue /= max(max(hue.r, max(hue.g, hue.b)), 1e-3);
+  float br = 0.85 + 0.15 * sin(uTime * 0.6 + h2(floor(vWp.xz * 0.5)) * 6.28);
+  emis += mix(base * 2.0, hue * (0.3 + gl * 0.8) * br, uNightK) * (1.0 - glowA);
+}
 // night: the light the glowing plants throw on the ground under them, in stepped pixel-art bands (dithered between
 // steps, never a smooth gradient), with a speckle of glowing moss where the light is strongest; and footfall: ground
 // something is walking through or has trampled kindles in the biome's glow, fading as the growth rises again
@@ -477,13 +486,13 @@ if (uNightK > 0.01 && vNw.y > 0.6) {
     float Iq = floor(gp.a * 3.0 + bayer4(pxw) * 0.8) / 3.0;
     emis += gc * Iq * uNightK * 0.32;
     float sp = h2(floor(vWp.xz * 16.0) + 7.0);
-    if (sp < gp.a * gp.a * 0.07) emis += gc * uNightK * (0.35 + 0.2 * sin(uTime * 1.3 + sp * 60.0));
+    if (sp < gp.a * gp.a * 0.03) emis += gc * uNightK * (0.2 + 0.05 * sin(uTime * 0.9 + sp * 60.0));
   }
-  // footfall: sparse moss sparks kindle where the growth is being pushed aside (the spring bend; growth lying
-  // trampled flat does not keep glowing)
+  // footfall: the moss kindles in a dim, dithered wash of the biome's glow where the growth is being pushed aside
+  // (the spring bend; growth lying trampled flat does not keep glowing)
   vec4 ff = texture2D(uFieldN, pc / uN);
   float fk = clamp(length(ff.xy - 0.5) * 2.4 - ff.z * 1.5 - 0.06, 0.0, 1.0);
-  if (fk > 0.0 && h2(floor(vWp.xz * 16.0) + 31.0) < fk * 0.45) emis += uNightGlow * uNightK * (0.35 + fk * 0.5);
+  if (fk > 0.0) emis += uNightGlow * uNightK * floor(fk * 3.0 + bayer4(pxw) * 0.9) / 3.0 * 0.12;
 }
 // darker under canopy
 float shade = texture2D(uShade, pc / uN).r;
@@ -533,7 +542,7 @@ diffuseColor.rgb *= base;
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;')
         .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = applyFow(gl_FragColor.rgb, vWp);');
     };
-    m.customProgramCacheKey = () => 'oddworld-terrain-pixel53';
+    m.customProgramCacheKey = () => 'oddworld-terrain-pixel54';
     return gbuf(m, 0);
   }
 
