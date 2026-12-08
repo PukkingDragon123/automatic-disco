@@ -85,8 +85,10 @@ if (vScar > 0.05) {
 }
 float dissN = ch(cpx + 3.7);
 if (dissN < uDissolve) discard;
-// glow is marked by alpha ~0.75 at full resolution; read it there, so mip-blended edges of alpha-cut hair never glow
-float glowA = textureLod(map, vMapUv, 0.0).a;
+// glow is marked by alpha (144..246); every creature map's mip chain keeps its alpha codes exact (nearest within a
+// level, never averaged: anatomy/real/paint.ts, kit.ts pixelMips), so the level sampled carries a mark's light at any
+// distance and a cut hair's edge never glows
+float glowA = sampledDiffuseColor.a;
 vec3 glowC = sampledDiffuseColor.rgb;
 float lumC = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lumC) * vec3(0.78, 0.7, 0.62), uDecay * 0.7) * (1.0 - uDecay * 0.35);
@@ -162,7 +164,8 @@ totalEmissiveRadiance += uFlashCol * uFlash * 0.9;`);
     if (m.real) {
       // the per-instance display hooks: the flare morph and the night glow of the markings
       const inf = mesh.morphTargetInfluences; if (inf && inf.length) inf[0] = fx.flare.value;
-      if (fx.glowAuto) fx.glow.value = fx.glowBase + Math.max(0, 0.75 - daylight.k) * 0.9;
+      // the markings light at dusk, and blaze with a display (the flare lights them even by day)
+      if (fx.glowAuto) fx.glow.value = fx.glowBase + Math.max(0, 0.75 - daylight.k) * 0.9 + fx.flare.value * 0.9;
     }
     const far = m.far; if (!far) return;
     const e = cam.projectionMatrix.elements, persp = e[15] === 0;

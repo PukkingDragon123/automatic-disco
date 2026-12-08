@@ -122,7 +122,8 @@ export class Bot {
       }
     }
     // a tree past the arms' reach: the carrier's winch (only when no site waits on the drones)
-    if (!this.spots.get('wood')?.length && this.has('wood') < 6 && !(this.f?.sites?.list?.length)) {
+    const woodLow = this.has('wood') + this.has('plank') / 4;
+    if (!this.spots.get('wood')?.length && (woodLow < 4 || (woodLow < 8 && !(this.f?.sites?.list?.length)))) {
       const t = this.treeFar(); if (t) { const why = S.mineFar(t.x, t.z); if (!why) this.once('far-wood', 'carrier: winch on a tree past the arms'); }
     }
   }

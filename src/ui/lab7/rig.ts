@@ -300,7 +300,8 @@ export class SpliceRig {
     const kv = document.createElement('div'); kv.className = 'rg-kv';
     const odds = spliceOdds(opts);
     kv.append(t16(arch ? arch.name.toUpperCase() : 'CROSSBRED', ''), t16(this.vials.length ? `${this.vials.length} VIAL${this.vials.length > 1 ? 'S' : ''} · ${Math.round(odds * 100)}% EACH` : 'NO VIALS: A PLAIN CROSSOVER', 'bz-sub'));
-    const sm = meter('ODDS', this.vials.length ? odds : 0, { w: 150, segs: 8, col: 'teal', value: this.vials.length ? `${Math.round(odds * 100)}%` : '-' });
+    // sized to the forecast's narrow column (label 44 + gaps + value): it must not run past the panel at 720p
+    const sm = meter('ODDS', this.vials.length ? odds : 0, { w: 84, segs: 7, col: 'teal', value: this.vials.length ? `${Math.round(odds * 100)}%` : '-' });
     bindTip(sm.el, () => ({ title: 'SPLICE ODDS', desc: 'Each loaded vial lands at this chance; a failure uses the vial and inheritance runs normally.', rows: [['Base', '70%'], ['Gene Lab', opts.geneLab ? '+10%' : 'none (build one)'], ['Lab nodes', `+${(opts.labNodes ?? 0) * 10}%`]] }));
     kv.append(sm.el);
     const why = canBreed(A, B, R.now);

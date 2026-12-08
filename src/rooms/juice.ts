@@ -39,8 +39,10 @@ function audible(g: Game, r: Room) {
 
 /** a word over a room: it pops (0.6 to 1.15 to 1), rises 46 px and fades (the kit's pixel type, outlined) */
 export function popOver(g: Game, r: Room, text: string, color = POP_OK) {
-  const b = boundsOf(r.outline), [sx, sy, ok] = g.screenOf(b.cx, r.y + 4.2, b.cz);
-  if (!ok || sx < -100 || sy < -60 || sx > innerWidth + 100 || sy > innerHeight + 60) return;
+  // over the room when the room is in view; zoomed in close, the word comes down to the top of the view, not off it
+  const b = boundsOf(r.outline), [gx, gy, gok] = g.screenOf(b.cx, r.y, b.cz);
+  if (!gok || gx < -100 || gy < -60 || gx > innerWidth + 100 || gy > innerHeight + 60) return;
+  const [ax, ay, ok] = g.screenOf(b.cx, r.y + 4.2, b.cz), sx = ok ? ax : gx, sy = Math.max(64, ok ? ay : gy);
   const e = document.createElement('div');
   e.className = 'k7-t32 rj-pop';
   e.textContent = text;

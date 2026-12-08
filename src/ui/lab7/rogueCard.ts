@@ -63,7 +63,7 @@ export class RogueCards {
     const on = (ev: string, f: (d: { id: number } & Record<string, unknown>) => void) => g.on(ev as never, f as never);
     on('beast-alert', (d) => this.show(d.id, 'alert', Number(d.eta) || 60, String(d.label ?? 'ROGUE'), String(d.text ?? '')));
     on('beast-rogue', (d) => this.show(d.id, 'rogue', Number(d.dur) || 60, String(d.label ?? 'ROGUE'), String(d.text ?? '')));
-    on('beast-rogue-end', (d) => this.show(d.id, 'spent', 5, '', ''));
+    on('beast-rogue-end', (d) => { if (this.cards.has(d.id)) this.show(d.id, 'spent', 5, '', ''); });
     on('beast-died', (d) => this.drop(d.id));
     on('beast-escaped', (d) => this.drop(d.id));
     onFrame((dt) => { this.tick(dt); return true; });

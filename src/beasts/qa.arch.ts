@@ -166,7 +166,7 @@ function rogueEval(g: Game, R: Ranch, look: (x: number, z: number, d?: number, y
   };
   const focus = (rt: Rt) => { if (rt.c) look(rt.c.x, rt.c.z, 15, 205); };
   /** start one archetype's episode through the model; resolves at its moment (the tally) or after s game-seconds */
-  const episode = async (id: string, s = 70) => {
+  const episode = async (id: string, s = 60) => {
     const rt = by[id]; if (!rt?.c) return `${id}: no beast`;
     calm(); force(rt); focus(rt);
     starts.delete(rt.b.id); ends.delete(rt.b.id);
