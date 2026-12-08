@@ -22,6 +22,7 @@ import { roomsOf } from '../rooms/system';
 import { boundsOf } from '../rooms/grid';
 import { WALL_H } from '../rooms/render/common';
 import { POD_R, HULL_TOP } from '../colony/podModel';
+import { ambBed } from '../audio/audio';
 
 const V3 = THREE.Vector3;
 type V = THREE.Vector3;
@@ -187,7 +188,9 @@ export const FALLEN: EventDef = {
     const sheet = placeGlb(scene, 'wreck_panel', { x: pen.x, y: ridgeY + 0.12, z: pen.z, rx: -Math.PI / 2 + 0.08, ry: a, s: Math.max(0.5, Math.min(1.1, pen.w / 5)) });
     st.props.push(sheet);
     c.task((dt) => { T.tick(dt); });
-    const rain = c.loop('night', 0.9);
+    // the recorded rain bed (audio.ts ambBed: public/sfx/amb/rain) on the ambience bus, let go when the scene ends
+    const bed = ambBed('sfx/amb/rain'); bed.set(0.9); c.onEnd(() => bed.stop());
+    const rain = { set: (v: number) => bed.set(v) };
     // 1. the pens in the storm
     const view = (at: V, b: number, d: number, h: number) => clearSpot(st, g, at, b, d, h);
     const L1 = PEN.clone().setY(PEN.y + 1.5), L2 = PEN.clone().setY(PEN.y + 1.8);

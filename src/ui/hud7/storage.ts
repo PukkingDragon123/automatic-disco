@@ -33,7 +33,7 @@ export class StorageWidget {
   private slots: { cat: Cat; el: HTMLDivElement; icon: HTMLImageElement; count: Counter; last: number; arrow: HTMLImageElement; moved: number; delta: number }[] = [];
   private acc = 0; private first = true; private lastFloat = 0;
   private byCat: Record<string, Map<string, number>> = {}; private cap: HTMLDivElement; private names: HTMLDivElement;
-  private total: HTMLDivElement;
+  private total: HTMLDivElement; private totalN: Counter;
   constructor(readonly g: G) {
     installKitStyle(); installFrame8CSS(); injectStorageCSS();
     // HUD v8: the STORES section of the bottom console: the crate (3D, turns on hover, click for the container grids)
@@ -53,7 +53,10 @@ export class StorageWidget {
     crate.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.view.press(1.2); squash(crate, 0.6); uiSfx('clunk', 0.6); });
     crate.addEventListener('click', (e) => { e.stopPropagation(); this.expand(true); });
     this.cap = document.createElement('div'); this.cap.className = 'k8-label s8-name'; this.cap.textContent = 'STORES';
-    this.total = document.createElement('div'); this.total.className = 'k8-cap s8-total'; this.total.textContent = '0 items';
+    // the total rolls digit by digit too (the kit Counter), its unit after it
+    this.total = document.createElement('div'); this.total.className = 'k8-cap s8-total';
+    this.totalN = new Counter(this.total, { size: 16, fmt, sound: false });
+    const unit = document.createElement('span'); unit.className = 'k8-cap s8-tu'; unit.textContent = ' items'; this.total.append(unit);
     col.append(crate, this.cap, this.total);
     const cells = document.createElement('div'); cells.className = 's8-cells';
     for (const cat of CATS) {
@@ -99,8 +102,8 @@ export class StorageWidget {
     } }
     this.byCat = by;
     const tot = Object.values(out).reduce((a, b) => a + b, 0);
-    const cap = `${fmt(tot)} items`; void n;
-    if (this.total.textContent !== cap) this.total.textContent = cap;
+    void n;
+    if (this.totalN.value !== tot) this.totalN.set(tot, this.first);
     return out;
   }
   update(dt: number) {
@@ -162,7 +165,9 @@ function injectStorageCSS() {
 .h7-crate .k7-model { position: relative; z-index: 1; display: block; }
 .h7-crate-sh { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 0; }
 .s8-name { line-height: 18px; }
-.s8-total { line-height: 18px; }
+.s8-total { line-height: 18px; display: flex; align-items: flex-start; }
+.s8-total .k7-count { color: var(--k8-cap); text-shadow: none; }
+.s8-tu { white-space: pre; }
 .s8-cells { display: flex; gap: 6px; align-items: stretch; }
 .s8-cell { position: relative; width: 60px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 4px 0 4px; cursor: pointer; transition: transform .18s cubic-bezier(.2,.9,.3,1.6); }
 .s8-cell::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s; background: radial-gradient(ellipse 70% 50% at 50% 40%, rgba(255,196,110,.25), rgba(255,196,110,0) 70%); }

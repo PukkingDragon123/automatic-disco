@@ -11,6 +11,7 @@ import { hudIcon, ICON3D_ALIAS } from './icons3d';
 import { bindTip, type TipContent } from '../kit/panel';
 import { Px } from '../kit/px';
 import { uiSfx } from '../kit/sound';
+import { Counter } from '../kit/juice';
 
 const GAUGE_W = 118, GAUGE_H = 10, SCALE = 2;
 const C = { ink: 0x08090c, well: 0x15120e, wellLit: 0x2a241b, seg: 0xd89a34, segLit: 0xffd27a, segDk: 0x8a5a1c, fresh: 0xfff2cc, freshDk: 0xe0c48a };
@@ -25,8 +26,8 @@ function ciCSS() {
 .ci9-r1 { display: flex; align-items: center; gap: 10px; height: 26px; }
 .ci9-tier { flex: none; padding: 3px 6px 1px; color: #1a1408; background: #e0b052; box-shadow: inset -1px -2px 0 #9a6a1c, inset 1px 1px 0 #ffe39a, 0 0 0 2px #08090c; line-height: 18px; }
 .ci9-g { flex: none; width: ${GAUGE_W * SCALE}px; height: ${GAUGE_H * SCALE}px; image-rendering: pixelated; }
-.ci9-n { flex: 1; text-align: right; color: var(--k8-val); }
-.ci9-n i { font-style: normal; color: var(--k8-cap); }
+.ci9-n { flex: 1; display: flex; justify-content: flex-end; color: var(--k8-val); }
+.ci9-n i { font-style: normal; color: var(--k8-cap); white-space: pre; }
 .ci9-r2 { display: flex; align-items: center; gap: 8px; height: 26px; }
 .ci9-r2 .k8-cap { flex: none; }
 .ci9-ics { display: flex; gap: 6px; }
@@ -49,7 +50,7 @@ function span(ci: number, tier: number) {
 export class CiPanel {
   readonly el: HTMLDivElement;
   private fr: Frame8 | null = null;
-  private tierEl: HTMLSpanElement; private gauge: HTMLCanvasElement; private nEl: HTMLSpanElement;
+  private tierEl: HTMLSpanElement; private gauge: HTMLCanvasElement; private nEl: HTMLSpanElement; private nC: Counter; private ofEl: HTMLElement;
   private ics: HTMLDivElement; private atEl: HTMLSpanElement; private gainEl: HTMLDivElement;
   private key = ''; private nextKey = ''; private freshAt = -1e9; private freshFrom = 0; private gainT = 0;
   private acc = 0;
@@ -59,7 +60,10 @@ export class CiPanel {
     const r1 = document.createElement('div'); r1.className = 'ci9-r1';
     this.tierEl = document.createElement('span'); this.tierEl.className = 'k7-t16 ci9-tier'; this.tierEl.style.textShadow = 'none';
     this.gauge = document.createElement('canvas'); this.gauge.className = 'ci9-g'; this.gauge.width = GAUGE_W; this.gauge.height = GAUGE_H;
+    // the points roll digit by digit (the kit Counter), "/ next mark" after them
     this.nEl = document.createElement('span'); this.nEl.className = 'k8-val ci9-n';
+    this.nC = new Counter(this.nEl, { size: 16, sound: false });
+    this.ofEl = document.createElement('i'); this.nEl.append(this.ofEl);
     r1.append(this.tierEl, this.gauge, this.nEl);
     const r2 = document.createElement('div'); r2.className = 'ci9-r2';
     const next = document.createElement('div'); next.className = 'ci9-next';
@@ -98,7 +102,7 @@ export class CiPanel {
       this.key = key;
       this.tierEl.textContent = `TIER ${tier}`;
       const s = span(ci, Math.min(tier, CI_TIERS.length - 1));
-      this.nEl.innerHTML = top ? `${ci} <i>CI</i>` : `${ci} <i>/ ${s.hi}</i>`;
+      this.nC.set(ci); this.ofEl.textContent = top ? ' CI' : ` / ${s.hi}`;
       this.paint(s, fresh ? Math.max(0, this.freshFrom - s.lo) : s.have, fresh && Math.floor(performance.now() / 250) % 2 === 0);
     }
     // what the next tier opens: its PATH row's nodes
