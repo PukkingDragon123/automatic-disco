@@ -85,10 +85,34 @@ const KEY = new THREE.Vector3(-0.55, 0.72, 0.52).normalize(), FILL = new THREE.V
 export const LAMPS = { p: { value: [0, 1, 2, 3].map(() => new THREE.Vector3(0, 0, 1e6)) }, c: { value: [0, 1, 2, 3].map(() => new THREE.Vector3()) }, r: { value: [1, 1, 1, 1] } };
 export interface ToonOpts { /** box-map the map in object space, this many repeats per unit (library density) */ tri?: number; /** lit by the scene's practical lamps (LAMPS) */ lamps?: boolean; color?: number; map?: THREE.Texture | null; metal?: number; gloss?: number; emissive?: number; emissiveK?: number; rim?: number; opacity?: number; side?: THREE.Side; light?: number; vcol?: boolean; bright?: number }
 const mats = new Map<string, THREE.ShaderMaterial>();
+// V9 4.1: UI previews show their texels like the icon studio (icons8/studio): every map nearest-filtered, no mips
+const nearT = new Map<string, THREE.Texture>();
+function nearTex(t: THREE.Texture): THREE.Texture {
+  if (t.magFilter === THREE.NearestFilter && t.minFilter === THREE.NearestFilter) return t;
+  let c = nearT.get(t.uuid);
+  if (!c) { c = t.clone(); c.magFilter = THREE.NearestFilter; c.minFilter = THREE.NearestFilter; c.generateMipmaps = false; c.anisotropy = 1; c.needsUpdate = true; nearT.set(t.uuid, c); nearT.set(c.uuid, c); }
+  return c;
+}
+const nearM = new Map<string, THREE.Material>();
+/** swap a model's materials for copies whose maps are nearest-filtered (once per model; the world's materials untouched) */
+function pixelize(root: THREE.Object3D) {
+  if (root.userData.m3px) return; root.userData.m3px = true;
+  const conv = (m: THREE.Material): THREE.Material => {
+    const hit = nearM.get(m.uuid); if (hit) return hit;
+    // (the kit's toon maps are already nearest: toon() converts them; other shader materials keep their own sampling)
+    const sm = m as THREE.MeshStandardMaterial;
+    let out = m;
+    if (!(m as THREE.ShaderMaterial).isShaderMaterial && ((sm.map && nearTex(sm.map) !== sm.map) || (sm.emissiveMap && nearTex(sm.emissiveMap) !== sm.emissiveMap))) { const c = sm.clone() as THREE.MeshStandardMaterial; if (sm.map) c.map = nearTex(sm.map); if (sm.emissiveMap) c.emissiveMap = nearTex(sm.emissiveMap); out = c; }
+    nearM.set(m.uuid, out); nearM.set(out.uuid, out);
+    return out;
+  };
+  root.traverse((o) => { const me = o as THREE.Mesh; if (!me.isMesh || !me.material) return; me.material = Array.isArray(me.material) ? me.material.map(conv) : conv(me.material); });
+}
 /** the kit's toon material (cached by options; a map is keyed by its uuid) */
 export function toon(o: ToonOpts = {}): THREE.ShaderMaterial {
   const key = JSON.stringify([o.color, o.map?.uuid, o.metal, o.gloss, o.emissive, o.emissiveK, o.rim, o.opacity, o.side, o.light, o.vcol, o.bright, o.tri, o.lamps]);
   const hit = mats.get(key); if (hit) return hit;
+  if (o.map) o = { ...o, map: nearTex(o.map) };
   const c = new THREE.Color(o.color ?? 0xffffff), e = new THREE.Color(o.emissive ?? 0x000000).multiplyScalar(o.emissiveK ?? 1);
   const m = new THREE.ShaderMaterial({
     vertexShader: VERT, fragmentShader: FRAG,
@@ -133,7 +157,7 @@ void main() {
   vec2 uv = vUv * uScale;
   vec4 c = texture2D(tSrc, uv);
   float a = c.a;
-  vec3 INKC = vec3(0.027, 0.03, 0.04);
+  vec3 INKC = vec3(0.0);
   if (a < 0.4) {
     // the outline: uInkN pixels wide (a hi-res render keeps the art-pixel weight), 8-way past the first pixel
     float n = ring(uv, px, 1.0, uInk > 1.5);
@@ -149,7 +173,7 @@ void main() {
   float d0 = Z(uv), dl = Z(uv - lx), dr = Z(uv + lx), dd = Z(uv - ly), du = Z(uv + ly);
   float near = d0 - min(min(dl, dr), min(dd, du));
   float lap = max(abs(dl + dr - 2.0 * d0), abs(dd + du - 2.0 * d0));
-  if (near > uEdge && lap > uEdge * 0.8) { gl_FragColor = vec4(mix(INKC, col, 0.12), 1.0); return; }
+  if (near > uEdge && lap > uEdge * 0.8) { gl_FragColor = vec4(INKC, 1.0); return; }
   // the rim: upper-left silhouette pixels catch the light, lower-right ones drop into shade
   vec2 rx = vec2(px.x * uLine, 0.0), ry = vec2(0.0, px.y * uLine);
   float ul = min(A(uv - rx + ry), min(A(uv + ry), A(uv - rx)));
@@ -239,6 +263,7 @@ export function renderModel(root: THREE.Object3D, out: CanvasRenderingContext2D,
   pivot.scale.set(1 + sq * 0.8, 1 - sq, 1 + sq * 0.8);
   pivot.rotation.z = o.roll ?? 0;
   pivot.position.set(0, -H0 / 2, 0);
+  pixelize(root);
   pivot.add(root);
   // the camera: orthographic, pitched down, framing the bounding sphere
   const zoom = o.zoom ?? 1, half = R0 / zoom, asp = w / h, pitch = o.pitch ?? 0.45, dist = R0 * 4;
