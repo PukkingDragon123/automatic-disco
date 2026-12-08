@@ -371,7 +371,9 @@ export class BuildCatalog {
     for (const [s, l, tip] of SHOW) { const k = pkey(l, () => this.setShow(s), { h: 28, tone: 'cream', lamp: 'amber', sound: 'switch' }); sh.appendChild(k); this.showKeys.set(s, k); bindTip(k, () => ({ title: `SHOW: ${l}`, desc: tip })); }
     for (const [s, l, tip] of SORT) { const k = pkey(l, () => this.setSort(s), { h: 28, tone: 'cream', lamp: 'amber', sound: 'switch' }); so.appendChild(k); this.sortKeys.set(s, k); bindTip(k, () => ({ title: `SORT: ${l}`, desc: tip })); }
     // HUD v8: narrow screens sort with ONE key that steps through the orders (the five keys ran off the panel)
-    const cyc = pkey('SORT: ' + SORT.find((x) => x[0] === this.sort)![1], () => { const i = SORT.findIndex((x) => x[0] === this.sort), n = SORT[(i + 1) % SORT.length]; this.setSort(n[0]); cyc.querySelector('.kkey-t')!.textContent = 'SORT: ' + n[1]; }, { w: 150, h: 28, tone: 'cream', lamp: false, sound: 'switch' });
+    // (the cycle key's own short words: 'SORT: CATALOGUE' ran past its 150 px at 720p)
+    const sw = (l: string) => 'SORT: ' + (l === 'CATALOGUE' ? 'BASIC' : l);
+    const cyc = pkey(sw(SORT.find((x) => x[0] === this.sort)![1]), () => { const i = SORT.findIndex((x) => x[0] === this.sort), n = SORT[(i + 1) % SORT.length]; this.setSort(n[0]); cyc.querySelector('.kkey-t')!.textContent = sw(n[1]); }, { w: 150, h: 28, tone: 'cream', lamp: false, sound: 'switch' });
     cyc.classList.add('bk-sortc'); so.parentElement!.appendChild(cyc);
     bindTip(cyc, () => ({ title: 'SORT ORDER', desc: SORT.find((x) => x[0] === this.sort)![2], status: ['Click for the next order', 'info'] }));
     // the search well: a sunk dark housing of its own
