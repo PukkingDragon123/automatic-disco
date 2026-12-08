@@ -28,10 +28,10 @@ export class GeneHolo {
   private pucks: THREE.Object3D[] = []; private off: (() => void)[] = [];
   constructor(readonly L: SpliceLab) {
     const st = L.st;
-    this.kid = new Hologram(st); this.kid.root.position.set(AT.rig.x, 3.2, AT.rig.z + 0.35); this.kid.root.rotation.y = Math.PI / 2 - 0.42; this.kid.swing = 0.55; this.kid.spinRate = 0.35;
+    this.kid = new Hologram(st); this.kid.root.position.set(AT.rig.x, 3.2, AT.rig.z + 0.35); this.kid.root.rotation.y = Math.PI / 2 - 0.42; this.kid.swing = 0.55; this.kid.spinRate = 0.35; this.kid.gain = 1.6;
     this.par = [0, 1].map((i) => { const H = new Hologram(st); H.root.position.set(AT.cradle[i].x + (i ? 0.15 : -0.15), 2.95, AT.cradle[i].z + 0.45); H.spinRate = 0.3; return H; }) as [Hologram, Hologram];
     this.lines = new Leaders(st, 14);
-    this.card = new Monitor(st, { w: 1.3, h: 0.98, px: 208, title: 'PART', col: C.teal }).at(AT.rig.x + 2.15, 2.2, AT.rig.z + 1.25, -0.3);
+    this.card = new Monitor(st, { w: 1.3, h: 0.98, px: 208, title: 'PART', col: C.teal }).at(AT.rig.x + 2.05, 2.45, AT.rig.z + 1.5, -0.28);
     this.card.paint = (g, W, H, t) => { if (this.info) paintPart(g, W, H, t, this.info); };
     // projector pucks under the three holograms
     const pm = st.own(gbuf(new THREE.MeshLambertMaterial({ color: 0x3a4246 }), 1)), rm = st.own(gbuf(new THREE.MeshBasicMaterial({ color: 0x7ff8e8, toneMapped: false }), 32));
@@ -73,7 +73,7 @@ export class GeneHolo {
       const src = this.src[s] ?? 'm', sup = (src === 'a' ? ca : src === 'b' ? cb : ck)?.[s] ?? k;
       kl.push({ slot: s, src, geo: { ...sup, geo: sup.geo.clone() }, at: k.c, r: k.r });
     }
-    this.kid.build(kl, centre(ck)); this.kid.root.scale.setScalar(2.4 / span(ck));
+    this.kid.build(kl, centre(ck)); this.kid.root.scale.setScalar(2.7 / span(ck));
     [ca, cb].forEach((c, i) => {
       const H = this.par[i], me: Src = i ? 'b' : 'a', pl: PartSpec[] = [];
       if (c) for (const s of SLOTS) { const p = c[s]; if (p && s !== 'cover') pl.push({ slot: s, src: me, geo: { ...p, geo: p.geo.clone() }, at: p.c, r: p.r, dim: this.src[s] !== me }); }

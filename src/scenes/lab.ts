@@ -47,7 +47,7 @@ const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export const SHOTS: Record<Station, Shot> = {
   overview: { at: V3(0, 1.3, -0.6), yaw: 0.18, pitch: 0.4, dist: 15.5, fov: 40 },
   select: { at: V3(0, 1.75, 0.1), yaw: 0, pitch: 0.17, dist: 9.6, fov: 38 },
-  sequence: { at: V3(-0.9, 1.3, 0.5), yaw: -0.3, pitch: 0.38, dist: 4.6, fov: 38 },
+  sequence: { at: V3(-0.2, 2.25, 0.2), yaw: 0, pitch: 0.2, dist: 6.4, fov: 38 },
   splice: { at: V3(0, 1.7, -0.2), yaw: 0.12, pitch: 0.24, dist: 8.2, fov: 38 },
   incubate: { at: V3(6.3, 1.75, -0.5), yaw: -0.38, pitch: 0.12, dist: 5.6, fov: 38 },
   birth: { at: V3(6.4, 0.8, 2.3), yaw: -0.55, pitch: 0.42, dist: 4.2, fov: 36 },
@@ -341,9 +341,9 @@ export class SpliceLab {
     const ca = AT.cradle;
     M('as', { w: 1.35, h: 1.05, px: 150, title: 'SCAN', col: SRC_CSS.a }, ca[0].x - 2.0, 2.15, ca[0].z + 1.3, 0.35).paint = (g, W, H, t) => paintScan(g, W, H, t, this.beast(0), this.scans[0], SRC_CSS.a, this.R.now);
     M('bs', { w: 1.35, h: 1.05, px: 150, title: 'SCAN', col: SRC_CSS.b }, ca[1].x + 1.75, 2.15, ca[1].z + 1.35, -0.35).paint = (g, W, H, t) => paintScan(g, W, H, t, this.beast(1), this.scans[1], SRC_CSS.b, this.R.now);
-    M('odds', { w: 2.0, h: 1.0, px: 220, title: 'ODDS', col: C.teal }, AT.rig.x, 4.55, AT.rig.z - 0.6).paint = (g, W, H, t) => paintOdds(g, W, H, t, this.fc, this.spliceProg, this.holo?.src ?? {}, C.teal);
-    M('kid', { w: 1.45, h: 0.95, px: 160, title: 'KID', col: C.violet }, AT.rig.x + 2.0, 3.25, AT.rig.z - 0.7, -0.2).paint = (g, W, H, t) => paintKid(g, W, H, t, this.kidGenome, this.kidScan, this.fc, this.kidPic, C.violet);
-    M('cost', { w: 1.4, h: 1.05, px: 154, title: 'RUN', col: C.green }, AT.rig.x - 2.0, 3.25, AT.rig.z - 0.7, 0.2).paint = (g, W, H, t) => paintCost(g, W, H, t, this.costData(), C.green);
+    M('odds', { w: 2.0, h: 1.0, px: 220, title: 'ODDS', col: C.teal }, AT.rig.x, 4.3, AT.rig.z - 1.7).paint = (g, W, H, t) => paintOdds(g, W, H, t, this.fc, this.spliceProg, this.holo?.src ?? {}, C.teal);
+    M('kid', { w: 1.45, h: 0.95, px: 160, title: 'KID', col: C.violet }, AT.rig.x + 2.3, 3.95, AT.rig.z - 1.3, -0.2).paint = (g, W, H, t) => paintKid(g, W, H, t, this.kidGenome, this.kidScan, this.fc, this.kidPic, C.violet);
+    M('cost', { w: 1.4, h: 1.05, px: 154, title: 'RUN', col: C.green }, AT.rig.x - 2.3, 3.95, AT.rig.z - 1.3, 0.2).paint = (g, W, H, t) => paintCost(g, W, H, t, this.costData(), C.green);
     M('lin', { w: 1.7, h: 1.05, px: 187, title: 'LINEAGE', col: C.violet }, AT.nest.x + 1.6, 2.6, AT.nest.z - 1.2, -0.7).paint = (g, W, H, t) => paintLineage(g, W, H, t, this.beast(0), this.beast(1), (id) => (id === null ? null : this.R.byId(id)), (b) => this.portrait(b), this.kidPic, C.violet);
     M('grow', { w: 1.5, h: 0.95, px: 165, title: 'GROW', col: C.teal }, AT.incubator.x - 1.75, 2.35, AT.incubator.z + 0.9, -0.45).paint = (g, W, H, t) => paintGrow(g, W, H, t, this.growK, this.kidGenome, C.teal);
     M('seq', { w: 1.5, h: 1.0, px: 165, title: 'SEQ', col: C.teal }, AT.sequencer.x, 3.0, AT.sequencer.z + 0.9).paint = (g, W, H, t) => paintSeq(g, W, H, t, this.R.bank.queue.map((q) => ({ label: SLOT_NAME[q.slot], k: Math.min(1, q.t / 40) })), this.R.bank.samples.length, this.R.bank.vials, C.teal);

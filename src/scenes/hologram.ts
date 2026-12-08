@@ -120,7 +120,7 @@ export interface PartSpec { slot: Slot; src: Src; geo: PartGeo; at: THREE.Vector
 /** a floating set of hologram parts round a body centre; root is placed and scaled by the owner */
 export class Hologram {
   readonly root = new THREE.Group(); readonly spin = new THREE.Group();
-  parts: HoloPart[] = []; explode = 1; explodeGoal = 1; spinRate = 0.22; swing = 0; t = 0; on = true;
+  parts: HoloPart[] = []; gain = 1; explode = 1; explodeGoal = 1; spinRate = 0.22; swing = 0; t = 0; on = true;
   private geos: THREE.BufferGeometry[] = [];
   constructor(readonly st: Stage) { this.root.add(this.spin); st.scene.add(this.root); }
   /** lay out the parts: each at its place on the body (creature units round the body centre), pushed out by k */
@@ -148,7 +148,7 @@ export class Hologram {
       if (p.delay > 0) p.delay -= dt; else p.k = Math.min(1, p.k + dt * 2.2);
       p.hi += (p.hiGoal - p.hi) * Math.min(1, dt * 9);
       const flick = p.k < 1 ? (Math.random() < 0.35 + p.k * 0.6 ? p.k : 0.1) : 1;
-      const u = p.mat.uniforms; u.uK.value = flick; u.uT.value = this.t; u.uHi.value = p.hi; u.uDim.value = p.dim ? 1 : 0;
+      const u = p.mat.uniforms; u.uK.value = flick * this.gain; u.uT.value = this.t; u.uHi.value = p.hi; u.uDim.value = p.dim ? 1 : 0;
       const push = this.explode * (0.32 + p.r * 0.6) + p.hi * 0.12;
       p.mesh.position.copy(p.home).addScaledVector(p.dir, push); p.mesh.position.y += Math.sin(this.t * 1.3 + p.delay * 7) * 0.025 * this.explode;
       p.mesh.scale.setScalar(p.r * (1 + p.hi * 0.55));
