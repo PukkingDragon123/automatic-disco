@@ -18,7 +18,7 @@ void main() {
   float sp = length(iVel);
   vec3 A = sp > 0.3 ? iVel / sp : normalize(cross(view, vec3(1.0, 0.0, 0.0)));
   vec3 B = normalize(cross(A, view));
-  float len = iSize + min(sp * 0.022, iSize * 5.0);
+  float len = iSize + min(sp * 0.012, iSize * 3.5);
   vStr = len / iSize;
   vec3 p = iPos + A * (uv.x - 0.5) * len + B * (uv.y - 0.5) * iSize;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -33,10 +33,15 @@ void main() {
   float r2 = dot(q, q);
   if (r2 > 1.0) discard;
   vec3 n = normalize(vec3(q.x, q.y, sqrt(max(0.0, 1.0 - r2)) + 0.2));
-  float lam = max(0.0, dot(n, normalize(uSunDir))) * 0.6 + 0.4;
-  vec3 c = vCol * (uAmb + uSunCol * lam * 0.55);
-  float glint = pow(max(0.0, dot(n, normalize(vec3(-0.35, 0.45, 0.82)))), 24.0) * 0.6;
-  gl_FragColor = vec4(c + uSunCol * glint * 0.35, 1.0);
+  // blood is near black in the body of a drop (thick, absorbing), its own red only toward the thin rim, and a hard
+  // pin of light where the sun catches it; the light is the sun's colour, never brighter than the fluid itself
+  vec3 sc = uSunCol / max(1.0, max(uSunCol.r, max(uSunCol.g, uSunCol.b)));
+  vec3 am = uAmb / max(1.0, max(uAmb.r, max(uAmb.g, uAmb.b)));
+  float lam = max(0.0, dot(n, normalize(uSunDir)));
+  float body = mix(0.35, 1.0, smoothstep(0.35, 1.0, r2));
+  vec3 c = vCol * body * (am * 0.45 + sc * lam * 0.55);
+  float glint = pow(max(0.0, dot(n, normalize(vec3(-0.35, 0.45, 0.82)))), 40.0);
+  gl_FragColor = vec4(c + sc * glint * 0.45, 1.0);
   gNormal = vec4(0.0);
 }`;
 
@@ -79,7 +84,7 @@ export class Spray {
     this.Sz[i] = size; this.T[i] = 0; this.L[i] = life; this.F[i] = f; this.W[i] = null;
     // a heavy drop thrown fast may meet a wall first
     const sp = Math.hypot(vx, vy, vz);
-    if (this.wallRay && size > 0.025 && sp > 2) {
+    if (this.wallRay && size > 0.014 && sp > 2) {
       const h = this.wallRay(_p.set(px, py, pz), _v.set(vx, vy * 0.6, vz), Math.min(6, sp * 0.7));
       if (h && Math.abs(h.n.y) < 0.7) this.W[i] = { p: h.p.clone(), n: h.n.clone(), t: h.dist / Math.max(0.5, Math.hypot(vx, vz)) };
     }

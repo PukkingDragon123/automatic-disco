@@ -72,8 +72,11 @@ export function install(g: Game) {
   BEAST_HIT.impulse = (c, imp, at) => combat.knock(c, imp, at);
   // the claw butchers corpses and severed limbs (colony/salvage.ts ext; a new colony after a retry has a new salvage)
   const hooked = new WeakSet<object>();
+  let physAsked = false;
   g.update$.push((dt: number) => {
     if (gone) return;
+    // the physics system installs after this one (alphabetical): its promise is asked for on the first tick
+    if (!physAsked) { physAsked = true; hookPhysics(); }
     const s = g.colony?.salvage;
     if (s && !hooked.has(s)) { hooked.add(s); s.ext.push((x, z) => corpses.provider(x, z)); }
     try { combat.update(dt); } catch (e) { err('combat', e); }
@@ -81,7 +84,7 @@ export function install(g: Game) {
     try { corpses.update(); } catch (e) { err('corpses', e); }
   });
   // physics: the pieces and the ragdolls are bodies; the ragdolls' poses follow each physics step
-  whenPhysics(g).then((P) => {
+  const hookPhysics = () => whenPhysics(g).then((P) => {
     if (gone) return;
     gore.setPhysics(P.world);
     combat.P = P.world;
@@ -105,7 +108,7 @@ export function install(g: Game) {
       try { ragdolls.update(dt); } catch (e) { err('ragdoll', e); }
       ragMs = ragMs * 0.9 + (performance.now() - t0) * 0.1;
     });
-  }).catch(() => { /* no physics: knockbacks and gore without ragdolls or flying pieces */ });
+  }).catch((e) => { console.warn('combat: no physics (knockbacks and gore without ragdolls or flying pieces)', e); });
 
   const api: CombatApi = {
     combat, gore, corpses,

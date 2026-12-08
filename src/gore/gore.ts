@@ -111,13 +111,13 @@ export class Gore implements GoreApi {
     this.stats.drops++;
     const red = goreLevel() === 'reduced';
     if (l.wall) {
-      this.decals.add(l.p, l.wall, Math.min(0.7, l.size * 9), l.f, { cell: Cell.WALL, wet: red ? l.f.dry : undefined, deep: red ? l.f.dry : undefined }, this.now.value);
+      this.decals.add(l.p, l.wall, Math.min(0.7, l.size * 14), l.f, { cell: Cell.WALL, wet: red ? l.f.dry : undefined, deep: red ? l.f.dry : undefined }, this.now.value);
       return;
     }
     const hs = Math.hypot(l.v.x, l.v.z), rot = Math.atan2(-l.v.z, l.v.x);
-    if (l.size < 0.016) { if (Math.random() < 0.35) this.mark(l.p.x, l.p.z, rnd(0.08, 0.16), l.f, Cell.SPECKS); return; }
-    if (l.size > 0.045) { this.mark(l.p.x, l.p.z, l.size * rnd(6, 9), l.f, Math.random() < 0.5 ? Cell.POOL_A : Cell.POOL_B, undefined, 1, 1.2); return; }
-    this.mark(l.p.x, l.p.z, l.size * rnd(7, 11) * (1 + Math.min(1, hs / 6)), l.f, hs > 1.2 ? Cell.SPATTER_A + Math.floor(Math.random() * 3) : Cell.SPECKS, rot, 1 + Math.min(1.4, hs / 4));
+    if (l.size < 0.009) { if (Math.random() < 0.35) this.mark(l.p.x, l.p.z, rnd(0.08, 0.16), l.f, Cell.SPECKS); return; }
+    if (l.size > 0.032) { this.mark(l.p.x, l.p.z, l.size * rnd(8, 12), l.f, Math.random() < 0.5 ? Cell.POOL_A : Cell.POOL_B, undefined, 1, 1.2); return; }
+    this.mark(l.p.x, l.p.z, l.size * rnd(10, 15) * (1 + Math.min(1, hs / 6)), l.f, hs > 1.2 ? Cell.SPATTER_A + Math.floor(Math.random() * 3) : Cell.SPECKS, rot, 1 + Math.min(1.4, hs / 4));
   }
   private clearBlood() {
     this.decals.clear(); this.spray.clear(); this.bleeders.length = 0; this.fountains.length = 0;
@@ -138,8 +138,8 @@ export class Gore implements GoreApi {
     const n = Math.round((8 + sev * 34) * (red ? 0.25 : 1) * Math.min(1.5, sz));
     const out = new THREE.Vector3(-d.x, 0.55, -d.z), on = new THREE.Vector3(d.x, 0.35, d.z);
     const P0 = p.clone();
-    this.spray.cone(P0, out, Math.ceil(n * 0.45), f, { speed: 2.2 + sev * 3, cone: 0.55, size: 0.022 * Math.sqrt(sz) });
-    this.spray.cone(P0, on, Math.ceil(n * 0.55), f, { speed: 3 + sev * 4, cone: 0.4, size: 0.018 * Math.sqrt(sz) });
+    this.spray.cone(P0, out, Math.ceil(n * 0.45), f, { speed: 2.2 + sev * 3, cone: 0.55, size: 0.013 * Math.sqrt(sz) });
+    this.spray.cone(P0, on, Math.ceil(n * 0.55), f, { speed: 3 + sev * 4, cone: 0.4, size: 0.011 * Math.sqrt(sz) });
     if (!red) this.spray.cone(P0, out, Math.ceil(n * 0.6), f, { speed: 1.6, cone: 0.9, size: 0.006, life: 0.8 });
     if (!red) this.g.fx.spray(P0.x, P0.y, P0.z, -d.x, 0.5, -d.z, Math.round(4 + sev * 8), f.mist, { speed: 1.2, cone: 0.8, size: 1.6, life: 0.35, grav: 3 });
     // the wound on the body (full gore)
@@ -213,7 +213,7 @@ export class Gore implements GoreApi {
     s.crater(rp, rr);
     s.wound(rp, rr * 1.9, this.now.value);
     this.addPiece(p, c, false, new THREE.Vector3(d.x * rnd(2, 4.5) + c.vx, rnd(2, 4), d.z * rnd(2, 4.5) + c.vz), f);
-    this.spray.cone(at, _v.set(d.x, 0.6, d.z), 18, f, { speed: 3.5, cone: 0.6, size: 0.026 });
+    this.spray.cone(at, _v.set(d.x, 0.6, d.z), 18, f, { speed: 3.5, cone: 0.6, size: 0.018 });
     goreSfx('gore-rip', Math.max(0.6, c.size), this.vol(c.x, c.z));
     this.stats.gibs++;
     return true;
@@ -273,7 +273,7 @@ export class Gore implements GoreApi {
     const d = _v2.copy(dir).setY(0); if (d.lengthSq() < 1e-6) d.set(1, 0, 0); d.normalize();
     this.addPiece(p, c, true, new THREE.Vector3(d.x * rnd(1.5, 3.5) + c.vx, rnd(2.2, 4.2), d.z * rnd(1.5, 3.5) + c.vz), f);
     this.fountains.push({ c, bone: k.bone, t: 0, dur: c.dead ? 2.2 : 4.5, f, dir: d.clone() });
-    this.spray.cone(joint, _v.set(d.x, 0.8, d.z), 34, f, { speed: 3.6, cone: 0.45, size: 0.026 });
+    this.spray.cone(joint, _v.set(d.x, 0.8, d.z), 34, f, { speed: 3.6, cone: 0.45, size: 0.018 });
     goreSfx('gore-rip', Math.max(0.6, c.size), this.vol(c.x, c.z)); goreSfx('gore-crunch', Math.max(0.6, c.size), this.vol(c.x, c.z) * 0.7);
     this.stats.severed++;
     try { this.g.emit('gore-sever' as never, { id: c.id, part: k.kind, x: joint.x, z: joint.z } as never); } catch { /* listener */ }
@@ -287,7 +287,7 @@ export class Gore implements GoreApi {
     const f = fluidOf(c), sz = Math.max(0.5, Math.min(2.2, c.size));
     const d = dir ? _v2.copy(dir).setY(0).normalize() : _v2.set(0, 0, 0);
     const at = this.strikePoint(c, d, new THREE.Vector3());
-    this.spray.cone(at, _v.set(d.x * 0.6, 1, d.z * 0.6), Math.round((18 + sz * 16) * (lvl === 'reduced' ? 0.3 : 1)), f, { speed: 2.6, cone: 0.7, size: 0.024 });
+    this.spray.cone(at, _v.set(d.x * 0.6, 1, d.z * 0.6), Math.round((18 + sz * 16) * (lvl === 'reduced' ? 0.3 : 1)), f, { speed: 2.6, cone: 0.7, size: 0.016 });
     goreSfx('gore-splat', sz, this.vol(c.x, c.z) * 0.8);
     // bleeding out where it comes to rest: the pool spreads under the chest a moment later
     const sp = this.g.world.creatures.includes(c);
@@ -316,7 +316,7 @@ export class Gore implements GoreApi {
     }
     this.sever(c, dir, 'any');
     this.sever(c, _v2.copy(dir).negate(), 'any');
-    this.spray.cone(ch.clone().setY(c.y + h * 0.5), _v.set(0, 1, 0), 70, f, { speed: 5.5 * power, cone: 0.9, size: 0.028 });
+    this.spray.cone(ch.clone().setY(c.y + h * 0.5), _v.set(0, 1, 0), 70, f, { speed: 5.5 * power, cone: 0.9, size: 0.02 });
     this.g.fx.spray(ch.x, c.y + h * 0.5, ch.z, 0, 1, 0, 24, f.mist, { speed: 3, cone: 1, size: 2, life: 0.6, grav: 4 });
     goreSfx('gore-rip', Math.max(0.6, c.size), this.vol(c.x, c.z)); goreSfx('gore-splat', 0.8, this.vol(c.x, c.z));
     for (let i = 0; i < 5; i++) this.mark(ch.x + rnd(-1.6, 1.6) * power, ch.z + rnd(-1.6, 1.6) * power, rnd(0.4, 0.9), f, Cell.SPATTER_A + i % 3, Math.random() * 6.28, 1.3);
@@ -381,7 +381,7 @@ export class Gore implements GoreApi {
       const par = c.anim.rig.bones[ft.bone]?.parent ?? -1, pb = par >= 0 ? c.anim.bones[par] : null;
       const d = pb ? _n.copy(p).sub(pb.getWorldPosition(_v2)).normalize() : _n.set(0, 1, 0);
       d.y = Math.max(d.y, 0.15);
-      this.spray.cone(p, d, Math.round(8 + k * 14), ft.f, { speed: 1.6 + k * 3.2, cone: 0.18, size: 0.02 + k * 0.012, jitter: 0.01 });
+      this.spray.cone(p, d, Math.round(8 + k * 14), ft.f, { speed: 1.6 + k * 3.2, cone: 0.18, size: 0.014 + k * 0.008, jitter: 0.01 });
       if (k > 0.5) goreSfx('gore-drip', 1.2, this.vol(c.x, c.z) * 0.4 * k);
     }
   }

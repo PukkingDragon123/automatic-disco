@@ -36,6 +36,8 @@ const vOf = (v: THREE.Vector3): V3 => ({ x: v.x, y: v.y, z: v.z });
 export class Ragdolls {
   readonly list: RagRec[] = [];
   readonly stats = { made: 0, active: 0, bodies: 0, frozen: 0 };
+  /** why the last make() gave none (QA) */
+  why = '';
   /** a ragdoll's torso hit the ground hard (combat.ts: the thud, the dust, a heavy one shakes the view) */
   onLand: ((c: Creature, y: number, speed: number) => void) | null = null;
   constructor(readonly g: Game, readonly P: PhysicsWorld) {}
@@ -51,11 +53,12 @@ export class Ragdolls {
 
   /** make c a ragdoll now; vel the body's velocity with the blow's kick in it; cut: bones already gone */
   make(c: Creature, vel: THREE.Vector3, kick: { part: 'hips' | 'chest' | 'neck'; imp: THREE.Vector3 } | null, cut: Set<number>): RagRec | null {
-    if (this.of(c)) return null;
+    if (this.of(c)) { this.why = 'already one'; return null; }
     const cam = this.g.cam.cam.position;
-    if (!c.mesh.visible || Math.hypot(c.x - cam.x, c.z - cam.z) > RANGE) return null;
+    if (!c.mesh.visible || Math.hypot(c.x - cam.x, c.z - cam.z) > RANGE) { this.why = c.mesh.visible ? 'out of range' : 'not in view'; return null; }
     const rig = c.anim.rig, bones = c.anim.bones;
-    if (!bones.length || rig.plan === 'serpent' || rig.plan === 'gastropod' || c.canFly) return null;
+    if (!bones.length || rig.plan === 'serpent' || rig.plan === 'gastropod' || c.canFly) { this.why = `no chain for a ${rig.plan}${c.canFly ? ' flyer' : ''}`; return null; }
+    this.why = '';
     // room for it: the oldest moving one freezes where it is
     const act = this.list.filter((r) => !r.settled);
     if (act.length >= MAX_ACTIVE) this.settle(act[0]);
