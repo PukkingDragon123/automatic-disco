@@ -56,6 +56,9 @@ export async function runArchetypes(engine: Engine, input: Input, P: URLSearchPa
   clean();
   // the whole region in view (as the other QA routes have it): a wild beast at the trap is not lost in the fog
   g.vision.revealAll = true; g.vision.update(0, true);
+  // the afternoon held and the sky clear (a long run at 6x would otherwise reach dusk, in the rain)
+  g.world.dayLen = 1e9;
+  (g as unknown as { climate?: { force?(s: null, w: 'clear'): void } }).climate?.force?.(null, 'clear');
   let dt0 = 0;
   onFrame(() => { const d = (g as unknown as { director?: { done?: Set<string> } }).director; if (d?.done) { d.done.add('fallen'); return false; } return ++dt0 < 600; });
   const ev = P.get('eval');
@@ -274,11 +277,11 @@ function rogueEval(g: Game, R: Ranch, look: (x: number, z: number, d?: number, y
   const cam = g.cam as unknown as { pitch: (d?: number) => number };
   const low = (on = true, p = 0.5) => { if (on) cam.pitch = () => p; else delete (cam as { pitch?: unknown }).pitch; return on; };
   /** the caught beast on the carrier's lead: the camera on the beast, the drone above it (phase, beast, drone) */
-  const leadCam = (d = 9) => {
+  const leadCam = (d = 7) => {
     const L = (g as unknown as { lead?: { tasks: { k: string; id: number; phase: string; drone: { x: number; z: number; name: string } | null }[] } }).lead;
     const t = L?.tasks.find((q) => q.k === 'lead'); if (!t) return 'no lead';
     const c = R.rtOf(t.id)?.c; if (!c) return 'no beast';
-    look(c.x, c.z, d, 200);
+    look(c.x, c.z, d + c.size * 2.2, 200);
     return `${t.phase} ${R.rtOf(t.id)?.b.name} size ${c.size.toFixed(2)} drone ${t.drone ? Math.hypot(t.drone.x - c.x, t.drone.z - c.z).toFixed(1) + ' m' : 'none'}`;
   };
   return { S, by, crates, episode, finish, rogue, rogueAll, alert, table, results, calm, order: ORDER, low, leadCam };
