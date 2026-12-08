@@ -68,6 +68,8 @@ export function bestJob(sc: JobScores, tier = 9): JobId | null {
   return best;
 }
 /** the jobs a player may tick for this beast (score >= 1 and its tier allows) */
-export const allowedJobs = (sc: JobScores, tier: number) => JOBS.filter((j) => sc[j] >= 1 && JOB[j].tier <= tier);
+// (any N2 mind may mind a machine: the Cortex Chip is what runs it, hands only make it faster; V9 1 "N2 beast runs a
+// machine" at 1:20 comes before the Deepwood's Knuckler is likely caught)
+export const allowedJobs = (sc: JobScores, tier: number) => JOBS.filter((j) => (sc[j] >= 1 || (j === 'assembler' && tier >= 2)) && JOB[j].tier <= tier);
 /** how many jobs a neural tier runs at once (N0 one passive producer, N1 1, N2 2, N3 3, N4 3) */
 export const jobSlots = (tier: number) => [1, 1, 2, 3, 3][Math.max(0, Math.min(4, tier))];

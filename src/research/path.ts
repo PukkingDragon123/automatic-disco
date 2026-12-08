@@ -162,11 +162,11 @@ export const NODES: PathNode[] = [
   T(8, 'brick_kiln', 'Brick + Kiln', 'rooms', ['kiln', 'room:brick', 'item:brick', 'excavator'], { pic: 'b:kiln', words: 'Clay in the kiln. Brick walls keep the cold out.' }, 'b:kiln', 'furnace', 1),
   T(8, 'window', 'Window', 'rooms', ['opening:window'], { pic: 'i:glass', words: 'Light in a room makes a happier beast.' }, 'st_lamp', 'lens', 2),
   // 0:45 CI 2
-  T(9, 'foundry', 'Foundry', 'works', ['foundry', 'item:steel_ingot'], { pic: 'b:foundry', words: 'Ore and coal together. Steel, for what has to last.' }, 'b:foundry', 'furnace'),
+  T(9, 'foundry', 'Foundry', 'works', ['foundry', 'item:steel_ingot', 'boiler', 'steamgen', 'pump'], { pic: 'b:foundry', words: 'Steel from ore and coal. A boiler for more power.' }, 'b:foundry', 'furnace'),
   T(9, 'assembler', 'Assembler', 'works', ['assembler', 'miner2', 'sys:blueprint'], { pic: 'b:assembler', words: 'Two parts in, one better part out.' }, 'b:assembler', 'gear', 1),
   T(9, 'composter', 'Composter', 'beasts', ['composter', 'item:fertilizer'], { pic: 'b:composter', words: 'Dung and stalks rot into fertilizer. Nothing wasted.' }, 'b:spreader', 'sprout', 2),
   // 0:55 the first Dungbull
-  T(10, 'feed_mixer', 'Feed Mixer', 'beasts', ['feed_mixer', 'item:fodder', 'pump'], { pic: 'b:feed_mixer', words: 'Grass and grain mixed right. A herd eats a lot.' }, 'b:feedvat', 'sapling'),
+  T(10, 'feed_mixer', 'Feed Mixer', 'beasts', ['feed_mixer', 'item:fodder'], { pic: 'b:feed_mixer', words: 'Grass and grain mixed right. A herd eats a lot.' }, 'b:feedvat', 'sapling'),
   T(10, 'barn', 'Barn', 'rooms', ['room:barn', 'lamp'], { pic: 'b:floodlight', words: 'A pen with a window, a lamp and a bed each.' }, 'room_barn', 'shield', 1),
   T(10, 'field_zone', 'Field', 'beasts', ['field', 'item:grass', 'planter'], { pic: 'i:grass', words: 'Fertilize a field and the grass comes back thicker.' }, 'b:planter', 'sprout', 2),
   // 1:05 CI 3
@@ -250,8 +250,11 @@ export const SKILL_FEATURE: Record<string, string> = {
 export const MENU_ENTRY: Record<string, string> = {
   crate: 'fittings', shelf: 'fittings', trough: 'fittings', straw_bed: 'fittings', nest: 'fittings', lamp: 'fittings', cage_trap: 'fittings',
   burner_drill: 'machines', smelter: 'machines',
-  // the Water Pump (with the Feed Mixer, 0:55: wet fodder; the Refinery's plastic and reagent) stands with the drills
+  // the Water Pump (with the Foundry, CI 2: the Boiler's water; the Feed Mixer's wet fodder; the Refinery's plastic) stands with the drills
   pump: 'machines',
+  // the Boiler and the Steam Generator (with the Foundry, CI 2: the core's 20 MW runs out with the Foundry and the
+  // Assembler, before the Refinery's 30) are one card
+  boiler: 'power', steamgen: 'power',
   // the Soil Excavator (with the Kiln, CI 1: Dirt for its concrete, the Foundry's and the Refinery's bill) too
   excavator: 'machines',
   implant_table: 'lab', sampler: 'lab', sequencer: 'lab', splice_rig: 'lab', research_desk: 'lab',

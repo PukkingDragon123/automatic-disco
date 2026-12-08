@@ -41,13 +41,13 @@ interface DroneLike {
   battery: number; def: { battery: number }; order: { k: string; x?: number; z?: number } | null;
   cargo: unknown; load: unknown; carrying: unknown; loadObj: THREE.Object3D | null; hook: THREE.Object3D;
 }
-type StopK = 'room' | 'site' | 'cut' | 'pick' | 'mach';
+type StopK = 'room' | 'site' | 'cut' | 'pick' | 'mach' | 'take';
 /** items lying on the ground (a demolished room's refund): a pile the drones lift and fly to the stores */
 export interface Litter { id: string; n: number; x: number; y: number; z: number; obj: THREE.Object3D | null; taken: boolean }
 /** a built machine as the supply reads it (factory.ts FBuilding) */
 /** fed with fodder (refilled below the first number, up to the second) */
 const FEED: Record<string, [number, number]> = { cage_trap: [2, 2], trough: [6, 16] };
-interface MachLike { kind?: string; x: number; z: number; dead?: boolean; status?: string; recipe?: { in: Record<string, number | undefined> } | null; inBuf: Map<string, number> }
+interface MachLike { kind?: string; x: number; z: number; outBuf?: Map<string, number>; def?: { store?: number }; dead?: boolean; status?: string; recipe?: { in: Record<string, number | undefined> } | null; inBuf: Map<string, number> }
 interface Stop { k: StopK; room?: Room; site?: Site; mach?: MachLike; field?: { x: number; y: number; z: number; dead: boolean }; lit?: Litter; x: number; z: number; give: number; landed?: boolean }
 export interface Flight {
   drone: DroneLike; item: string | null; n: number; stops: Stop[]; i: number;
@@ -198,6 +198,13 @@ export class RoomSupply {
         return mk(id, n, [{ k: 'mach', mach: b, x: b.x, z: b.z, give: n }]);
       }
     }
+    // 3c. a machine's finished goods with no belt to take them (the bench's plates, the smelter's ingots): home to
+    // the stores, a load at a time, so the next machine's carrier finds them there
+    for (const b of (f.buildings ?? []) as unknown as MachLike[]) {
+      if (b.dead || b.def?.store || !b.outBuf || this.flights.some((fl) => fl.stops.some((q) => q.mach === b))) continue;
+      let n = 0; for (const [id, k] of b.outBuf) if (id !== 'steam') n += k;
+      if (n >= 4 || (n > 0 && b.status === 'blocked')) return mk(null, 0, [{ k: 'take', mach: b, x: b.x, z: b.z, give: 0 }]);
+    }
     // 4. stock on a site with nobody laying it (haulers delivered it)
     for (const r of this.set.list) if (!r.done && r.shell.cap() > r.shell.laid + 1e-3) { const p = pileAt(r); return mk(null, 0, [{ k: 'room', room: r, x: p.x, z: p.z, give: 0 }]); }
     // 5. ripe field tiles: up to six near each other, cut and flown home
@@ -280,6 +287,13 @@ export class RoomSupply {
       // done when nothing more can be laid (everything delivered is in, or the shell is finished); a load still
       // falling onto the stockpile is waited for
       if (did <= 1e-6 && fl.t > 0.4 && (s.landed !== false || fl.t > 4)) this.next(fl);
+    } else if (s.k === 'take' && s.mach) {
+      if (fl.t > 0.8) {
+        const ob = s.mach.outBuf!;
+        for (const [id, n] of [...ob]) if (id !== 'steam' && n > 0 && ITEMS[id as keyof typeof ITEMS]) { fl.crop[id] = (fl.crop[id] ?? 0) + Math.floor(n); ob.set(id, n - Math.floor(n)); if (ob.get(id)! <= 1e-6) ob.delete(id); }
+        if (!fl.cargo && Object.keys(fl.crop).length) { try { const c = meshesOf(pileGeo(Object.keys(fl.crop)[0], 6, 3)); c.scale.setScalar(0.7); this.g.world.scene.add(c); fl.cargo = c; d.loadObj = c; } catch { /* no pile model */ } }
+        this.next(fl);
+      }
     } else if (s.k === 'mach') {
       // the load is in the machine's hopper once it lands
       if ((s.landed !== false && fl.t > 0.4) || fl.t > 4) this.next(fl);
