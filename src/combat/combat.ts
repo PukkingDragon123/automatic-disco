@@ -154,7 +154,7 @@ export class Combat {
     this.knocks.delete(c);
     c.air = 0;
     const violent = !!recent || !!by;
-    if (violent) this.gore.die(c, dir ? dir.clone() : null, recent ? b!.over : 0);
+    if (violent) this.gore.die(c, dir ? dir.clone() : null, recent ? b!.over : 0, recent && !!(MELEE as Record<string, { blunt: boolean }>)[b!.kind]?.blunt);
     else this.gore.wound(c, 4, 1.5);
     if (this.rag) {
       const skin = this.gore.skinOf(c, false);

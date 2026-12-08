@@ -4,7 +4,7 @@
 // decal: a speck, a directional splash along its travel, or for a heavy gout a small pool. Pooled (CAP), no garbage.
 import * as THREE from 'three';
 import { GN_DECL } from '../gfx/gbuf';
-import type { Fluid } from './fluids';
+import { goreLevel, type Fluid } from './fluids';
 
 export const CAP = 900;
 export interface Land { p: THREE.Vector3; v: THREE.Vector3; size: number; f: Fluid; wall: THREE.Vector3 | null }
@@ -77,6 +77,8 @@ export class Spray {
   get live() { return this.n; }
   /** one droplet: position, velocity, size (m), fluid, life (s) */
   emit(px: number, py: number, pz: number, vx: number, vy: number, vz: number, size: number, f: Fluid, life = 3) {
+    // gore off: no drop from anywhere (an ability's squirt, a piece's drip, a late fountain)
+    if (goreLevel() === 'off') return;
     let i = this.n;
     if (i >= CAP) { i = Math.floor(Math.random() * CAP); } else this.n++;
     this.P[i * 3] = px; this.P[i * 3 + 1] = py; this.P[i * 3 + 2] = pz;

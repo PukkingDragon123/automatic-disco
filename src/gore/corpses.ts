@@ -104,7 +104,7 @@ export class Corpses {
     } else if (st === 'hide') {
       n = 1; k.got.hide++;
       // flayed: the raw body where the hide was
-      if (skin) { const ch = this.gore.chestOf(c, new THREE.Vector3()), rp = new THREE.Vector3(); skin.rest(ch, rp); skin.wound(rp, c.sp.pheno.length * 0.75, now); const hips = c.anim.bones[0].getWorldPosition(new THREE.Vector3()); skin.rest(hips, rp); skin.wound(rp, c.sp.pheno.length * 0.6, now); }
+      if (skin) { const ch = this.gore.chestOf(c, new THREE.Vector3()), rp = new THREE.Vector3(); skin.rest(ch, rp); skin.wound(rp, c.sp.pheno.length * 0.75, now, true); const hips = c.anim.bones[0].getWorldPosition(new THREE.Vector3()); skin.rest(hips, rp); skin.wound(rp, c.sp.pheno.length * 0.6, now, true); }
       goreSfx('gore-rip', Math.max(0.7, c.size), g.audible(tip.x, tip.z));
     } else if (st === 'meat') {
       n = 1; k.got.meat++;

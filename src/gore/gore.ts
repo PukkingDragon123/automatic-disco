@@ -304,7 +304,7 @@ export class Gore implements GoreApi {
 
   // ------------------------------------------------------------------ deaths
   /** a death: dir the killing blow's way, overkill how far past zero it went (0..1+) */
-  die(c: Creature, dir: THREE.Vector3 | null, overkill: number) {
+  die(c: Creature, dir: THREE.Vector3 | null, overkill: number, blunt = false) {
     const lvl = goreLevel(); if (lvl === 'off') return;
     const f = fluidOf(c), sz = Math.max(0.5, Math.min(2.2, c.size));
     const d = dir ? _v2.copy(dir).setY(0).normalize() : _v2.set(0, 0, 0);
@@ -324,7 +324,9 @@ export class Gore implements GoreApi {
     if (b) { b.dur = b.t + 6; b.rate = 3; } else this.bleeders.push({ c, t: 0, dur: 6, rate: 3, acc: 0 });
     if (lvl !== 'on') return;
     if (overkill > 0.9) this.burstSelf(c, d, Math.min(1.5, overkill));
-    else if (overkill > 0.35 || Math.random() < 0.18) this.sever(c, d, overkill > 0.6 && Math.random() < 0.5 ? 'head' : 'any');
+    // a cutting kill (a bite, a claw, a horn) can take a limb or the head; a crushing one (a ram, a kick, a stomp)
+    // only when it goes far past death
+    else if (blunt ? overkill > 0.7 : overkill > 0.35 || Math.random() < 0.18) this.sever(c, d, overkill > 0.6 && Math.random() < 0.5 ? 'head' : 'any');
   }
   /** GoreApi: torn open from inside (a self-detonation, a blast at point blank): gibs from the belly and flanks, two
    *  limbs off; the husk stays (a corpse to butcher) */

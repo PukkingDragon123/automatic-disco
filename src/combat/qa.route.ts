@@ -23,6 +23,7 @@ import type { Game } from '../game/game';
 import type { Creature } from '../game/creature';
 import type { Colony } from '../colony/colony';
 import { whenPhysics, type Physics } from '../physics/system';
+import { G } from '../physics/world';
 import { ranchOf } from '../beasts/ranch';
 import { ARCHETYPE, archetypeGenome } from '../beasts/archetypes';
 import { findYard } from '../beasts/qa.game';
@@ -211,7 +212,17 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
     // the camera side-on to the line from the body to the limb, on the side nearer the usual view
     const ux = p ? p.x - v.x : 1, uz = p ? p.z - v.z : 0, y1 = Math.atan2(-uz, ux), y2 = y1 + Math.PI, pref = (200 * Math.PI) / 180;
     const dy = (y: number) => Math.abs(Math.atan2(Math.sin(y - pref), Math.cos(y - pref)));
-    look(cx, cz, Math.max(9, Math.hypot(ux, uz) * 1.5 + 5), ((dy(y1) < dy(y2) ? y1 : y2) * 180) / Math.PI, 36, 0.8);
+    // ...and with nothing (a building, a trunk, a rise) between the lens and the body: else the other side, or higher
+    const dist = Math.max(9, Math.hypot(ux, uz) * 1.5 + 5);
+    const seen = (y: number, pd: number) => {
+      const pr = (pd * Math.PI) / 180, o = { x: cx, y: W.surfaceY(cx, cz) + 1.2, z: cz }, dv = { x: Math.sin(y) * Math.cos(pr), y: Math.sin(pr), z: Math.cos(y) * Math.cos(pr) };
+      return !Ph.world.raycast(o, dv, dist, { only: G.TERRAIN | G.STATIC | G.TRUNK });
+    };
+    const order = dy(y1) < dy(y2) ? [y1, y2] : [y2, y1];
+    let yy = order[0], pd = 36;
+    const fit = [[order[0], 36], [order[1], 36], [order[0], 55], [order[1], 55]].find(([y, q]) => seen(y, q));
+    if (fit) { yy = fit[0]; pd = fit[1]; } else pd = 62;
+    look(cx, cz, dist, (yy * 180) / Math.PI, pd, 0.8);
     say(`A RIVAL ${v.sp.name.toUpperCase()} LOSES A LIMB: CUT FROM ITS OWN MESH, THE STUMP PUMPING`);
     return log(`COMBAT SEVER ${v.sp.name}: ${ok && lp ? `a ${lp.limb ? 'limb' : 'piece'} cut off its own mesh (${(lp.p.mesh.geometry.index?.count ?? 0) / 3} triangles, ${lp.p.mass.toFixed(1)} kg, ${lp.body ? 'a physics body' : 'no body'}), lying ${p ? Math.hypot(p.x - v.x, p.z - v.z).toFixed(1) : '?'} m from it` : 'nothing to cut'}; decals ${C.gore.decals.count}, drops in the air ${C.gore.spray.live}`);
   };
@@ -222,7 +233,7 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
     const A = arm(); if (!A) return log('COMBAT CORPSE FAIL: no manipulator arm');
     let at: [number, number] | null = null;
     for (let k = 0; k < 240 && !at; k++) {
-      const a = (k / 24) * Math.PI * 2, r = 5 + (Math.floor(k / 24) % 5) * 0.5, x = pod.x + Math.sin(a) * r, z = pod.z + Math.cos(a) * r;
+      const a = (k / 24) * Math.PI * 2, r = 7 - (Math.floor(k / 24) % 5) * 0.5, x = pod.x + Math.sin(a) * r, z = pod.z + Math.cos(a) * r;
       if (!A.inReach(x, z) || g.region.isSolid(x, z) || g.region.isWater(x, z)) continue;
       const s = col.salvage.sourceAt(x, z); if (typeof s === 'string') at = [x, z];
     }
