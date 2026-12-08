@@ -14,7 +14,6 @@ import { G, type PhysicsWorld, type Ragdoll, type RagdollPart, type RagdollJoint
 
 export const MAX_ACTIVE = 10, RANGE = 75, SETTLE_MAX = 7;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _m = new THREE.Matrix4();
-const Y = new THREE.Vector3(0, 1, 0);
 
 interface Drive { part: string; bone: number; qb0i: THREE.Quaternion; qw0: THREE.Quaternion }
 export interface RagRec {
@@ -30,7 +29,6 @@ export interface RagRec {
   pose: THREE.Quaternion[] | null; rootPos: THREE.Vector3 | null;
 }
 
-const qOf = (q: THREE.Quaternion) => ({ x: q.x, y: q.y, z: q.z, w: q.w });
 const vOf = (v: THREE.Vector3): V3 => ({ x: v.x, y: v.y, z: v.z });
 
 export class Ragdolls {
@@ -43,13 +41,27 @@ export class Ragdolls {
   constructor(readonly g: Game, readonly P: PhysicsWorld) {}
   of(c: Creature) { return this.list.find((r) => r.c === c) ?? null; }
 
-  /** a capsule part from a to b (world) of radius r */
+  /** a capsule-like part from a to b (world) of radius r: a convex hull of two rings and two tips, laid along the
+   *  segment inside a body that starts unrotated. Every part of a chain starts with the same rotation, so a hinge's
+   *  axis (the physics world gives the joint one axis in both bodies' local frames) means the same line in each; a
+   *  rotated capsule would be wrenched round to line its frame up with its neighbour's the moment it is jointed. */
   private cap(name: string, a: THREE.Vector3, b: THREE.Vector3, r: number, density = 950): RagdollPart {
     const d = _c.copy(b).sub(a), L = Math.max(0.02, d.length());
-    const q = new THREE.Quaternion().setFromUnitVectors(Y, d.multiplyScalar(1 / L));
+    const ax = d.multiplyScalar(1 / L).clone();
+    const u = Math.abs(ax.y) < 0.9 ? new THREE.Vector3(0, 1, 0).cross(ax).normalize() : new THREE.Vector3(1, 0, 0).cross(ax).normalize();
+    const v = ax.clone().cross(u);
+    const hh = Math.max(0.01, L / 2 - r * 0.5), pts: number[] = [];
+    for (const s of [-1, 1]) {
+      for (let k = 0; k < 8; k++) { const t = (k / 8) * Math.PI * 2, c = Math.cos(t) * r, sn = Math.sin(t) * r; pts.push(ax.x * hh * s + u.x * c + v.x * sn, ax.y * hh * s + u.y * c + v.y * sn, ax.z * hh * s + u.z * c + v.z * sn); }
+      for (let k = 0; k < 4; k++) { const t = (k / 4) * Math.PI * 2 + 0.4, c = Math.cos(t) * r * 0.7, sn = Math.sin(t) * r * 0.7, e = hh + r * 0.7; pts.push(ax.x * e * s + u.x * c + v.x * sn, ax.y * e * s + u.y * c + v.y * sn, ax.z * e * s + u.z * c + v.z * sn); }
+      pts.push(ax.x * (hh + r) * s, ax.y * (hh + r) * s, ax.z * (hh + r) * s);
+    }
     const mid = a.clone().add(b).multiplyScalar(0.5);
-    return { name, shape: { t: 'capsule', hh: Math.max(0.01, L / 2 - r * 0.5), r }, pos: vOf(mid), rot: qOf(q), density, friction: 0.9 };
+    this.dims.set(name, { r, hh });
+    return { name, shape: { t: 'hull', pts: new Float32Array(pts) }, pos: vOf(mid), rot: { x: 0, y: 0, z: 0, w: 1 }, density, friction: 0.9 };
   }
+  /** the parts' capsule sizes (the hull keeps none) for the lift and the mass balance */
+  private dims = new Map<string, { r: number; hh: number }>();
 
   /** make c a ragdoll now; vel the body's velocity with the blow's kick in it; cut: bones already gone */
   make(c: Creature, vel: THREE.Vector3, kick: { part: 'hips' | 'chest' | 'neck'; imp: THREE.Vector3 } | null, cut: Set<number>): RagRec | null {
@@ -58,7 +70,7 @@ export class Ragdolls {
     if (!c.mesh.visible || Math.hypot(c.x - cam.x, c.z - cam.z) > RANGE) { this.why = c.mesh.visible ? 'out of range' : 'not in view'; return null; }
     const rig = c.anim.rig, bones = c.anim.bones;
     if (!bones.length || rig.plan === 'serpent' || rig.plan === 'gastropod' || c.canFly) { this.why = `no chain for a ${rig.plan}${c.canFly ? ' flyer' : ''}`; return null; }
-    this.why = '';
+    this.why = ''; this.dims.clear();
     // room for it: the oldest moving one freezes where it is
     const act = this.list.filter((r) => !r.settled);
     if (act.length >= MAX_ACTIVE) this.settle(act[0]);
@@ -107,11 +119,11 @@ export class Ragdolls {
     // the body on the ground: capsules that start below it are lifted clear (a lying corpse, a crouch)
     const gy = (p: V3) => this.P.groundAt(p.x, p.z);
     let lift = 0;
-    for (const p of parts) { const r = (p.shape as { r: number }).r; lift = Math.max(lift, gy(p.pos) + r * 0.9 - p.pos.y); }
+    for (const p of parts) { const r = this.dims.get(p.name)?.r ?? 0.1; lift = Math.max(lift, gy(p.pos) + r * 0.9 - p.pos.y); }
     if (lift > 0) for (const p of parts) p.pos.y += Math.min(lift, 0.6);
     // the chain stays solvable: no limb lighter than an eighth of the torso (a stilt-legged beast's thin shins against
     // its trunk would otherwise jitter the joints apart)
-    const vol = (p: RagdollPart) => { const sh = p.shape as { hh: number; r: number }; return Math.PI * sh.r * sh.r * (2 * sh.hh + (4 / 3) * sh.r); };
+    const vol = (p: RagdollPart) => { const sh = this.dims.get(p.name) ?? { r: 0.1, hh: 0.1 }; return Math.PI * sh.r * sh.r * (2 * sh.hh + (4 / 3) * sh.r); };
     const torsoKg = parts.filter((p) => p.name === 'hips' || p.name === 'chest').reduce((m, p) => m + vol(p) * (p.density ?? 950), 0);
     for (const p of parts) if (p.name !== 'hips' && p.name !== 'chest') p.density = Math.max(p.density ?? 1000, torsoKg / 8 / Math.max(1e-5, vol(p)));
     // its own bodies never touch each other (jointed or not: a leg's capsule inside the trunk's would push the chain
