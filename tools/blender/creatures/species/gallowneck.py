@@ -10,6 +10,7 @@ import parts as PT
 import coat as CT
 from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
+from species import cervid as CV
 from sdf import nrm
 
 ZONE_COLORS = dict(glow=('amethyst', 5), skin=('fur', 2), keratin=('basalt', 1), nose=('basalt', 0), mouth=('flesh', 1), inner=('hide', 3),
@@ -112,6 +113,15 @@ def paint(T, C):
     zone[tipm] = Z['belly']
     tone[tipm] = 2
     glow[tipm] = np.clip(np.round(2 + (T.vt[tipm] - 0.7) / 0.3 * 4), 2, 6).astype(int)
+    # at night two rows of photophores run up each side of the gallows neck to the jaw's angle (a beacon held high
+    # over the reeds), and a sparser row runs back along the flank to the tail's root
+    sNB, sPO, sTR = CV.station(C, RINGS['NB']), CV.station(C, RINGS['PO']), CV.station(C, RINGS['TR'])
+    side = body & ~head & ~cr & (T.lf < 0)
+    for th, n, r in ((0.4, 13, 0.012), (0.56, 11, 0.009)):
+        pts = CT.row_points(T, side, sNB - 0.01, sPO - 0.015, th, n)
+        CT.glow_marks(T, C, zone, tone, glow, side, pts, radius=r, core=7 if th < 0.5 else 5)
+    pts = CT.row_points(T, side, sTR + 0.03, sNB - 0.04, 0.47, 9, 0.44)
+    CT.glow_marks(T, C, zone, tone, glow, side, pts, radius=0.012, core=5)
     return zone, tone, glow
 
 

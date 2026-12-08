@@ -10,6 +10,7 @@ import parts as PT
 import coat as CT
 from paint import ZONES as Z, worley, vnoise, fbm
 from topo import M, RINGS
+from species import cervid as CV
 from sdf import nrm
 
 ZONE_COLORS = dict(glow=('ruby', 5), skin=('snow', 2), keratin=('slate', 1), nose=('slate', 1), mouth=('flesh', 1), inner=('flesh', 2),
@@ -190,6 +191,13 @@ def paint(T, C):
     core_ = spot & (np.cos(ang_ * 9) > 0.85) & (np.abs(T.vt - 0.56) < 0.03)
     zone[core_] = Z['accent']
     glow[core_] = 5
+    # a lateral line of red photophores from the jaw's angle along the neck and on under the shield to the tail
+    sNB, sPO, sTR = CV.station(C, RINGS['NB']), CV.station(C, RINGS['PO']), CV.station(C, RINGS['TR'])
+    side = body & ~head & ~sh & ~fan & (T.lf < 0)
+    pts = CT.row_points(T, side, sNB - 0.01, sPO - 0.02, 0.47, 10)
+    CT.glow_marks(T, C, zone, tone, glow, side, pts, radius=0.012, core=7)
+    pts = CT.row_points(T, side, sTR + 0.02, sNB - 0.03, 0.62, 14, 0.6)
+    CT.glow_marks(T, C, zone, tone, glow, side, pts, radius=0.012, core=6)
     # the extra eyes sit in a soft socket shade (the coat a step darker, never a ring)
     hd = B.marks['head']
     for e in EXTRA_EYES:
