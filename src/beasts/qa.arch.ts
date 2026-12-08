@@ -233,10 +233,17 @@ function rogueEval(g: Game, R: Ranch, look: (x: number, z: number, d?: number, y
     b.needs.rest = 5;
   };
   const focus = (rt: Rt) => { if (rt.c) look(rt.c.x, rt.c.z, 15, 205); };
+  /** a beast that has strayed from the yard (chased off by an earlier episode's hunter) back to its home room first,
+   *  so every episode starts where its targets are (the crates, the machines, the herd) */
+  const stage = (rt: Rt) => {
+    const c = rt.c; if (!c || Math.hypot(c.x - px, c.z - pz) < 18) return;
+    const home = (rt.home !== null ? sys.set.byId(rt.home) : null) ?? pen; if (!home) return;
+    const [x, z] = R.spotIn(home); c.x = x; c.z = z; c.path = null; c.mind = 'idle'; c.order = null;
+  };
   /** start one archetype's episode through the model; resolves at its moment (the tally) or after s game-seconds */
   const episode = async (id: string, s = 60) => {
     const rt = by[id]; if (!rt?.c) return `${id}: no beast`;
-    calm(); force(rt); focus(rt);
+    calm(); stage(rt); force(rt); focus(rt);
     starts.delete(rt.b.id); ends.delete(rt.b.id);
     const went = await until(() => starts.has(rt.b.id), 6);
     rt.b.needs.food = rt.b.needs.rest = 100;
