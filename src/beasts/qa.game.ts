@@ -209,17 +209,23 @@ export function ranchScene(g: Game) {
       return !!s;
     },
     /** the Puffram's fleece grown: it walks to the Shearing Post and is clipped there */
-    shear: () => { if (!puff?.c || !post) return 'no post'; const rt = R.rtOf(puff.b); if (rt) rt.prod = 999; puff.b.needs.food = puff.b.needs.rest = 100; look(post.x, post.z, 10, 215); return 'fleece grown'; },
+    shear: () => {
+      if (!puff?.c || !post) return 'no post';
+      const rt = R.rtOf(puff.b); if (rt) rt.prod = 999; puff.b.needs.food = puff.b.needs.rest = 100;
+      // out in the yard a few steps from the post (the pen's door walk is not what this shot is of)
+      puff.c.x = post.x + 2.6; puff.c.z = post.z + 0.4; puff.c.mind = 'idle'; puff.c.path = null;
+      look(post.x, post.z, 10, 215); return 'fleece grown';
+    },
     /** the trap's drop door: shut (down) or open, and the drone's lead (pole and sack) on the caught beast */
     door: (shut = true) => { if (!trap) return 'no trap'; trapDoor(trap.id, shut); look(trap.x, trap.z, 8, 215); return trapShut(trap.id); },
     /** a baited trap with a Woolpuff walking up to it (and the drone's lead once it is shut) */
     /** the drone's lead task on the caught beast (its phase), the camera on it */
     leadView: () => { const L = (g as unknown as { lead?: { tasks: { k: string; phase: string; drone: { x: number; z: number } | null }[] } }).lead; const t = L?.tasks.find((q) => q.k === 'lead'); if (t?.drone) look(t.drone.x, t.drone.z, 9, 215); return t ? t.phase : 'none'; },
-    capture: () => {
+    capture: (kind = 'woolpuff') => {
       if (!trap) return 'no trap';
       trap.inBuf.set(FODDER() as ItemId, 2);
-      const d = (Object.values(g.run.reg.list) as { design: { beast?: string } }[]).find((s) => s.design?.beast === 'woolpuff');
-      const sp = d ?? g.run.reg.add(designOf(wildGenome('woolpuff', 5)), 'wild', null, 'grazer' as never, g.world.time);
+      const d = (Object.values(g.run.reg.list) as { design: { beast?: string } }[]).find((s) => s.design?.beast === kind);
+      const sp = d ?? g.run.reg.add(designOf(wildGenome(kind, 5)), 'wild', null, 'grazer' as never, g.world.time);
       const c = g.world.spawn(sp as never, 'wild', trap.x + 6, trap.z + 3, false);
       look(trap.x + 3, trap.z, 16, 200);
       return c ? 'lured' : 'no spawn';
