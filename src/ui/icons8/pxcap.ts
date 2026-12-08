@@ -62,7 +62,7 @@ type AnyMat = THREE.Material & { color?: THREE.Color; map?: THREE.Texture | null
 /** an unlit albedo stand-in (and whether the source glows) */
 function albedo(src: AnyMat): [THREE.Material, boolean] {
   // a material with its own shader hooks (the factory's texture-array machine material) is kept: it is shot under a
-  // flat ambient light of pi, where Lambert gives back its albedo
+  // flat ambient light of 1, where Lambert gives back its albedo
   if (src.onBeforeCompile && src.onBeforeCompile.toString().length > 40) return [src, false];
   const u = src.uniforms; let col = new THREE.Color(1, 1, 1), map: THREE.Texture | null = null, glow = false;
   if (u && u.uColor) { const v = u.uColor.value as THREE.Vector3; col.setRGB(v.x, v.y, v.z); map = (u.uMap?.value as THREE.Texture) ?? null; const e = u.uEmissive?.value as THREE.Vector3 | undefined; if (e && e.x + e.y + e.z > 0.4) { glow = true; col = new THREE.Color(e.x, e.y, e.z); } }
@@ -75,7 +75,7 @@ function albedo(src: AnyMat): [THREE.Material, boolean] {
   return [m, glow];
 }
 const glowM = new THREE.MeshBasicMaterial({ color: 0xff0080, side: THREE.DoubleSide });
-const amb = new THREE.AmbientLight(0xffffff, Number(P.get('amb') ?? Math.PI)); amb.visible = false; scene.add(amb);
+const amb = new THREE.AmbientLight(0xffffff, Number(P.get('amb') ?? 1)); amb.visible = false; scene.add(amb);
 
 function fit(root: THREE.Object3D, pose: { yaw: number; pitch: number }) {
   piv.rotation.set(0, pose.yaw, 0); piv.updateMatrixWorld(true);
