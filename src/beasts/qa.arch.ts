@@ -217,7 +217,9 @@ function rogueEval(g: Game, R: Ranch, look: (x: number, z: number, d?: number, y
   const force = (rt: Rt) => {
     const b = rt.b, T = thresholds(body(b).temper);
     b.stress.immuneUntil = 0; b.stress.v = T.rogue; b.stress.phase = 'breaking'; b.stress.alertAt = R.now - 61;
-    b.needs.food = 10;   // a need in the red: the meter climbs (held at the top), so the model starts the episode
+    // a need in the red: the meter climbs (held at the top), so the model starts the episode. Rest, not food: the
+    // ranch keeps food off the red for the first half hour (noStarve), and this scene is minutes old
+    b.needs.rest = 5;
   };
   const focus = (rt: Rt) => { if (rt.c) look(rt.c.x, rt.c.z, 15, 205); };
   /** start one archetype's episode through the model; resolves at its moment (the tally) or after s game-seconds */
@@ -226,7 +228,7 @@ function rogueEval(g: Game, R: Ranch, look: (x: number, z: number, d?: number, y
     calm(); force(rt); focus(rt);
     starts.delete(rt.b.id); ends.delete(rt.b.id);
     const went = await until(() => starts.has(rt.b.id), 6);
-    rt.b.needs.food = 100;
+    rt.b.needs.food = rt.b.needs.rest = 100;
     if (!went) return `${id}: no episode`;
     const run = R.rogue.runs.get(rt.b.id), want = SIGN[run?.kind ?? ''] ?? [];
     const hit = await until(() => { const r = R.rogue.runs.get(rt.b.id); if (rt.c) g.cam.lookAt(rt.c.x, rt.c.z); return !r || want.some((k) => (r.acts[k] ?? 0) > 0); }, s);
@@ -252,7 +254,7 @@ function rogueEval(g: Game, R: Ranch, look: (x: number, z: number, d?: number, y
   const alert = async (id: string) => {
     const rt = by[id]; if (!rt?.c) return 'no beast';
     calm(); const T = thresholds(body(rt.b).temper);
-    rt.b.stress.v = T.brk + 12; rt.b.needs.food = 5; rt.b.stress.immuneUntil = 0;
+    rt.b.stress.v = T.brk + 12; rt.b.needs.rest = 5; rt.b.stress.immuneUntil = 0;
     focus(rt);
     const ok = await until(() => rt.b.stress.alertAt !== null, 8);
     return ok ? `alert ${rt.b.name}` : 'no alert';
