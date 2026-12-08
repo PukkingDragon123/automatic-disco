@@ -49,6 +49,15 @@ function rogueCSS() {
   document.head.append(st);
 }
 
+/** the episode's name beside the beast's, whole: the full label, then without its articles (FOULS ROOM), then its
+ *  verb alone (the line under it carries the rest); never cut off with an ellipsis */
+function fitHead(what: HTMLElement, label: string) {
+  const hd = what.parentElement; if (!hd) return;
+  const over = () => [...hd.children].some((e) => (e as HTMLElement).scrollWidth > (e as HTMLElement).clientWidth + 1);
+  const words = label.split(/\s+/).filter(Boolean), bare = words.filter((w) => !/^(THE|ITS|A|AN)$/.test(w));
+  for (const t of [label, bare.join(' '), bare.slice(0, 1).join(' ')]) { what.textContent = t; if (!over()) return; }
+}
+
 const PLATE: Record<Phase, string[]> = { alert: ['ABOUT TO GO ROGUE', 'ROGUE ALERT'], rogue: ['GONE ROGUE', 'ROGUE'], spent: ['EPISODE OVER', 'SPENT'] };
 // dark housings so the light text reads; the phase is in the plate's ground, the lamp and the accents
 const TONE = { alert: 'gun', rogue: 'red', spent: 'gun' } as const;
@@ -101,6 +110,7 @@ export class RogueCards {
     if (phase === 'alert') { k.head.textContent = label; k.line.textContent = `${text || (j ? JOB[j].rogue.text : 'it will lash out')}. Feed it, bed it, settle it.`; }
     if (phase === 'rogue') { k.head.textContent = label; k.line.textContent = text || (j ? JOB[j].rogue.text : 'it storms round its pen'); }
     if (phase === 'spent') { k.head.textContent = 'SPENT'; k.line.textContent = `Stress down to ${Math.round(b.stress.v)}; ${Math.round(STRESS.immunity / 60)} min before it can go again.`; }
+    fitHead(k.head, k.head.textContent ?? '');
     k.dur = Math.max(1, secs); k.until = this.R.now + k.dur;
     // the housing in the phase's colour (the plate is painted, so a new one)
     k.fr?.dispose(); k.fr = null;
@@ -127,6 +137,13 @@ export class RogueCards {
     const mb = mini?.getBoundingClientRect();
     this.col.style.top = (mb && mb.height ? Math.round(mb.bottom / z + 8) : 290) + 'px';
     this.col.style.right = sel ? Math.round((innerWidth - sel.getBoundingClientRect().left) / z + 8) + 'px' : '12px';
+    // never down over the dock (three cards at 720p reach it): the oldest settled card goes first, then the oldest
+    const dock = document.querySelector('.h7-dock') as HTMLElement | null, dt = dock?.getBoundingClientRect().top;
+    if (!dt) return;
+    for (let n = 0; n < 3 && this.cards.size > 1 && this.col.getBoundingClientRect().bottom > dt - 6; n++) {
+      const ks = [...this.cards.values()], k = ks.find((q) => q.phase === 'spent') ?? ks[0];
+      this.drop(k.id, true);
+    }
   }
   private tick(dt: number) {
     if (!this.cards.size) return;
