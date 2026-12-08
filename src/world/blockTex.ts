@@ -663,7 +663,7 @@ const FLOOR: Record<string, Floor> = {
 };
 /** the fallen leaves' hues of a biome's forest floor, most common first (groundArt's leaf drifts match them) */
 export const floorLeaves = (biome?: string): RampName[] => (FLOOR[biome ?? 'meadow'] ?? FLOOR.meadow).leaves;
-const pickW = <T>(r: Rand, list: T[]) => list[r.chance(0.5) ? 0 : r.chance(0.6) ? 1 : Math.min(2, list.length - 1)];
+const pickW = <T>(r: Rand, list: T[]) => list[r.chance(0.62) ? 0 : r.chance(0.62) ? 1 : Math.min(2, list.length - 1)];
 /** a mask's contact shadow: texels just below and right of it, outside it, take the shade colour */
 function castShadow(pc: PixelCanvas, M: Mask, col: number) {
   for (let y = 0; y < M.h + 1; y++) for (let x = 0; x < M.w + 1; x++) {
@@ -737,7 +737,7 @@ function litter(pc: PixelCanvas, pal: Palette, tf: Turf, biome: string | undefin
   // the humus: two close dark tones in broad flat plates, damp darker hollows, crumbs with a lit top
   // (the humus is the neutral dark soil ramp, the planet's own soil only in its crumbs, so a red or violet soil
   // still reads as a brown forest floor under the leaves)
-  plates(pc, r, k(9), H, alt ? [0, 1] : [1, 1, 2]);
+  plates(pc, r, k(9), H, alt ? [0, 1, 1] : [1, 2, 2]);
   for (let i = 0; i < 0.4 * AREA; i++) polyFill(pc, blobPts(r.range(0, T), r.range(0, T), k(r.range(4, 9)), k(r.range(3, 6)), 7, r), H[0]);
   for (let i = 0; i < 10 * AREA; i++) { const x = r.int(0, T - 1), y = r.int(0, T - 1); pc.set(x, y, S[3]); pc.set(x + 1, y, S[2]); pc.set(x, y + 1, H[0]); pc.set(x + 1, y + 1, H[0]); }
   // needle mats: drifts of fine needles, two or three browns, some crossing
@@ -761,13 +761,13 @@ function litter(pc: PixelCanvas, pal: Palette, tf: Turf, biome: string | undefin
   // fallen leaves: whole drawn leaves in drifts (thick where they piled), the odd one still green
   const heaps = Array.from({ length: 7 }, () => [r.range(0, T), r.range(0, T)]);
   const ramps = F.leaves.map((n) => rampNamed(n)), green = pal.foliage.length ? rampFor(r.pick(pal.foliage)) : ramps[0];
-  const nL = Math.round((alt ? 13 : 38) * AREA * F.dens);
+  const nL = Math.round((alt ? 14 : 44) * AREA * F.dens);
   for (let i = 0; i < nL; i++) {
     // a fallen leaf a step under its living tones (a forest floor is dark: the growth stands on it), the older
     // ones underneath the drift a step darker still, the odd one fresh and still green
     const dn = (R: number[]) => [R[0], ...R.slice(0, R.length - 1)];
-    let R0 = r.chance(0.03) ? green : dn(pickW(r, ramps));
-    if (i < nL * 0.45 && r.chance(0.6)) R0 = dn(R0);
+    let R0 = r.chance(0.015) ? green : dn(pickW(r, ramps));
+    if (i < nL * 0.6 && r.chance(0.7)) R0 = dn(R0);
     const hp = r.chance(0.6) ? r.pick(heaps) : null;
     const lx = hp ? hp[0] + r.range(-1, 1) * k(14) : r.range(0, T), ly = hp ? hp[1] + r.range(-1, 1) * k(10) : r.range(0, T);
     const len = k(r.range(F.leaf[0], F.leaf[1]));
