@@ -43,6 +43,8 @@ uniform vec4 uRip[${RIP_N}];
 uniform vec4 uWake[${WAKE_N}];
 uniform float uWakeR[${WAKE_N}];
 uniform float uRainW;
+/** night (floraNight): how deep the night is, and the lantern plants' glow pools on the ground */
+uniform float uNightK; uniform sampler2D uGlowPool;
 float uRapid = 0.0;
 ${SHADER_NOISE}
 ${FOW_FN}
@@ -176,6 +178,13 @@ vec3 waterShade(vec2 wp, float surf, float flowK, vec2 fuv, float sp) {
   // Veyr moss / rival creep reaching the water: floating mats along the margins
   vec4 cov = texture2D(uMoss, p / uN);
   if (cov.r > 0.55 + h2(px) * 0.25 && depth < 0.6) c = mix(c, uMossC, 0.45);
+  // night: the river is drawn unlit, so it takes the night's light itself (darker and cooler, as the land round it),
+  // and the lantern plants' glow pools carry on over the water in their stepped bands
+  if (uNightK > 0.01) {
+    c *= mix(vec3(1.0), vec3(0.36, 0.42, 0.55), uNightK);
+    vec4 gp = texture2D(uGlowPool, p / uN);
+    if (gp.a > 0.004) c += gp.rgb / gp.a * floor(gp.a * 3.0 + bayer4(px) * 0.8) / 3.0 * uNightK * 0.22;
+  }
   return applyFow(c, vec3(wp.x, 0.0, wp.y));
 }
 `;
@@ -286,6 +295,9 @@ void main() {
   vec2 px = floor(vRest * ${SPF});
   vec2 p = (px + 0.5) / ${SPF};
   float bed = bedH(p), depth = max(0.0, surf - bed);
+  // never over dry land: where the shoaled swell lifts the surface over ground standing above the still water it
+  // would show through the grass in patches (and the moon's glitter on them as white specks at night)
+  if (gl_FrontFacing && bed > surf + 0.01) discard;
   // the swell's facet normal and crest measure at this texel; short waves fade with distance
   float fw = length(fwidth(vRest));
   vec3 N = vec3(0.0, 1.0, 0.0); float crest = 0.0, qs = 1e-4;
@@ -542,6 +554,7 @@ function uniforms(R: Region, U: Record<string, THREE.IUniform>) {
   return {
     ...WATER_FX,
     uBlocks: U.uBlocks, uHeight: U.uHeight, uMat: U.uMat, uVis: U.uVis, uMoss: U.uMoss, uN: U.uN, uTime: U.uTime, uWater: U.uWater, uStage: U.uStage, uLay: U.uLay, uDark: U.uDark,
+    uNightK: U.uNightK, uGlowPool: U.uGlowPool,
     uShallow: { value: new THREE.Color(wr.shallow) }, uDeep: { value: new THREE.Color(wr.deep) }, uFoam: { value: new THREE.Color(wr.foam) },
     uSky: { value: new THREE.Color(RAMPS.sky[4]) }, uMossC: { value: new THREE.Color(VEYR.moss) },
     uFoamMap: { value: foamMap(R) },
