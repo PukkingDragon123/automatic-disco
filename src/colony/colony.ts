@@ -95,6 +95,8 @@ class PodTarget {
   get x() { return this.c.pod.x; } get z() { return this.c.pod.z; } get y() { return this.c.pod.y; }
   get alive() { return this.c.pod.hp > 0 && !this.c.failed; }
   started = true; radius = POD_R; mass = 40000; invuln = 0;
+  /** the first calm (research/index.ts): the wild keeps off the pod (game/ai.ts golemMind) */
+  calm = false;
   hurt(n: number) { this.c.pod.damage(n); }
   headPos() { return new THREE.Vector3(this.c.pod.x, this.c.pod.y + 5, this.c.pod.z); }
 }

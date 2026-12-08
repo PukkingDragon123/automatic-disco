@@ -183,6 +183,9 @@ export function installProgression(game: Game) {
     if (G.colony && !path.done('landing')) path.step('landing');
     fast += Math.max(dt, 1 / 60);
     if (fast >= 0.5) { fast = 0; try { pollHerd(); quests.poll(); path.tick(); } catch (e) { console.error('path tick', e); } }
+    // V9 1: no threat before 1:45. A wild predator provoked near the pod (a felled tree, the claw) would otherwise go
+    // for the hull in the first minutes: the pod is "calm" to the wild until then (game/ai.ts golemMind)
+    const PT = G.colony?.podTarget as { calm?: boolean } | undefined; if (PT) PT.calm = path.played() < CALM_UNTIL;
     if (dt <= 0) return;
     slow += dt;
     if (slow >= 2) { slow = 0; try { pollRooms(); } catch (e) { console.error('path rooms', e); } }

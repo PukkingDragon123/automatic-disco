@@ -21,7 +21,8 @@ import { roomsOf } from '../rooms/system';
 import { outline, segments, boundsOf, type Outline } from '../rooms/grid';
 import { placeClass } from '../rooms/rooms';
 import { ranchOf } from '../beasts/ranch';
-import { setJob } from '../beasts/beast';
+import { setJob, scores } from '../beasts/beast';
+import { allowedJobs } from '../beasts/jobs';
 import { bodyOf } from '../beasts/pheno';
 import { expressed, rumpsOf } from '../beasts/genome';
 import { FDEFS, footW, footD, type FKind } from '../factory/defs';
@@ -36,7 +37,7 @@ const NEAR_POD = 11.5;
 
 export class Bot {
   private G: Any; private thinkT = 0; private said = new Set<string>();
-  shed: Any = null; work: Any = null; lab: Any = null; pen: Any = null; bpen: Any = null; store: Any = null; mess: Any = null; memorial: Any = null; bunk: Any = null; study: Any = null; barn: Any = null;
+  shed: Any = null; work: Any = null; lab: Any = null; pen: Any = null; bpen: Any = null; store: Any = null; mess: Any = null; memorial: Any = null; bunk: Any = null; study: Any = null; barn: Any = null; hall: Any = null;
   grave: Spot | null = null;
   private spots = new Map<string, Spot[]>(); private scanT = -1e9;
   constructor(readonly g: Game, readonly log: (s: string) => void) {
@@ -70,7 +71,7 @@ export class Bot {
     this.thinkT -= dt;
     if (this.thinkT > 0 || !this.c?.ready) return;
     this.thinkT = 2;
-    for (const [k, f] of [['salvage', () => this.salvage()], ['claw', () => this.claw()], ['hand', () => this.hand()], ['rooms', () => this.rooms()], ['machines', () => this.machines()], ['beasts', () => this.beasts()], ['research', () => this.research()]] as [string, () => void][]) {
+    for (const [k, f] of [['salvage', () => this.salvage()], ['claw', () => this.claw()], ['hand', () => this.hand()], ['rooms', () => this.rooms()], ['machines', () => this.machines()], ['industry', () => this.industry()], ['beasts', () => this.beasts()], ['research', () => this.research()]] as [string, () => void][]) {
       try { f(); } catch (e) { this.once('err-' + k + String(e).slice(0, 40), `bot ${k} error: ${String((e as Error)?.stack ?? e).slice(0, 300)}`); }
     }
   }
@@ -148,9 +149,12 @@ export class Bot {
     const carrierBusy = !(this.c.drones as Any[]).some((d) => d.kind === 'carrier' && d.hp > 0 && d.docked && !d.order && !d.steering && !d.cargo && !d.load && !d.loadObj && !d.carrying && !d.resume);
     // (the bait: a cage trap waits on leaf fodder, so a felled crown comes first while the leaves are short)
     const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead).length + (this.f.sites.list as Any[]).filter((s) => s.kind === 'cage_trap').length;
-    const leafLow = this.path.has('hand:fodder') && traps > 0 && this.has('leaves') + this.has('fodder') * 4 < 12;
+    const herdN = this.herd().length, leafLow = this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < 12 + herdN * 8;
     if (!carrierBusy && leafLow) {
       const t = this.treeFar('leaves'); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-leaves' + why + t.log, why ? `carrier: no crown (${why})` : `carrier: winch on a ${t.log ? 'crown' : 'tree'} for leaves`); }
+    } else if (!carrierBusy && this.wants().includes('gravel') && this.has('gravel') < 12 && !(this.spots.get('gravel') ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)))) {
+      // (loose rock past the arms: the smelter and the kiln are built of it)
+      const t = this.treeFar('gravel'); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-gravel' + why, why ? `carrier: no rock (${why})` : 'carrier: winch on loose rock past the arms'); }
     } else if (!armsWood && !carrierBusy && (woodLow < 16 || (woodLow < 30 && !(this.f?.sites?.list?.length)))) {
       const t = this.treeFar(); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-wood' + why + t.log, why ? `carrier: no ${t.log ? 'log' : 'tree'} (${why})` : `carrier: winch on a ${t.log ? 'felled log' : 'tree'} past the arms`); }
     }
@@ -165,7 +169,7 @@ export class Bot {
       const s = S.sourceAt(p.x + x, p.z + z);
       if (typeof s !== 'string' && s.k !== 'tree' && s.k !== 'piece' && s.item === item) { bd = d; best = { x: p.x + x, z: p.z + z, log: true }; }
     }
-    if (best) return best;
+    if (best || item === 'gravel') return best;
     const F = this.g.world.flora as unknown as Any;
     F.near(p.x, p.z, 22, (i: number) => {
       if (F.bio[i] < 0.35 || !F.species[F.sp[i]]?.tree) return;
@@ -229,24 +233,31 @@ export class Bot {
     this.once('room-fail-' + tag + lastWhy, `no site for the ${tag} (${lastWhy})`);
     return null;
   }
+  /** the first anchor a room can be staked by */
+  private roomNear(w: number, d: number, anchors: Spot[], tag: string, must?: ((o: Outline) => boolean) | null, opt: { floor?: boolean; window?: boolean } = {}): Any {
+    for (const a of anchors) { const r = this.room(w, d, a, tag, must, opt); if (r) return r; }
+    return null;
+  }
   private alive(r: Any) { return r && (roomsOf(this.g)?.set.list as unknown[] | undefined)?.includes(r) ? r : null; }
   private rooms() {
     const p = this.path, pod = this.c.pod, at = (dx: number, dz: number) => ({ x: pod.x + dx, z: pod.z + dz });
-    for (const k of ['shed', 'work', 'lab', 'pen', 'bpen', 'store', 'mess', 'memorial', 'bunk', 'study', 'barn'] as const) this[k] = this.alive(this[k]);
+    for (const k of ['shed', 'work', 'lab', 'pen', 'bpen', 'store', 'mess', 'memorial', 'bunk', 'study', 'barn', 'hall'] as const) this[k] = this.alive(this[k]);
     if (!p.has('room')) return;
     // (staked as soon as a first load of planks is in: the drones lay what comes in after)
-    if (!this.shed && this.has('plank') >= 12) this.shed = this.room(4, 4, at(9, 6), 'shed');
+    if (!this.shed && this.has('plank') >= 8) this.shed = this.room(4, 4, at(9, 6), 'shed');
     if (!this.shed?.done) return;
     // the shed is a workshop: the Field Bench stands in it
     if (p.has('field_bench')) this.furnish(this.shed, ['field_bench']);
     // the work room by the pod (its power): the smelter, then the Implant Table; a plank floor (a lamp makes it a Clinic)
     const nearPod = (o: Outline) => { const b = boundsOf(o); return [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]].every(([x, z]) => Math.hypot(x - pod.x, z - pod.z) <= NEAR_POD); };
-    if (p.has('smelter') && !this.work && this.pen && this.has('plank') >= 24) this.work = this.room(8, 5, at(-7, 0), 'work room', nearPod, { floor: true });
+    // (the pod stands on uneven ground: each side of it is tried in turn)
+    const sides = (r: number) => [at(-r, 0), at(r, 0), at(0, r), at(0, -r)];
+    if (p.has('smelter') && !this.work && this.pen && this.has('plank') >= 24) this.work = this.roomNear(7, 4, sides(7), 'work room', nearPod);
     if (this.work?.done) this.furnish(this.work, [...(p.has('implant_table') ? ['implant_table'] : []), ...(this.glassNeed() > 0 || p.has('implant_table') ? ['smelter'] : []), ...(p.has('lamp') ? ['lamp'] : [])]);
     if (p.has('room:pen') && !this.pen && this.has('plank') >= 24) this.pen = this.room(7, 6, at(-11, 8), 'pen');
     if (this.pen?.done) this.furnish(this.pen, ['trough', 'straw_bed', 'straw_bed']);
     // the gene lab by the pod: Sampler, Sequencer, Splice Rig
-    if (p.has('sampler') && !this.lab && this.herd().length && this.has('plank') >= 24) this.lab = this.room(7, 5, at(0, -7), 'gene lab', nearPod);
+    if (p.has('sampler') && !this.lab && this.herd().length && this.has('plank') >= 24) this.lab = this.roomNear(7, 5, [at(0, -7), ...sides(7), ...sides(9)], 'gene lab', nearPod);
     if (this.lab?.done) this.furnish(this.lab, ['sampler', 'sequencer', ...(p.has('splice_rig') ? ['splice_rig'] : [])]);
     // after Teo: the breeding pen, a storeroom, a mess hall, the Memorial round his grave
     if (!p.done('teo_dies')) return;
@@ -339,6 +350,49 @@ export class Bot {
     }
   }
 
+  // ---------------------------------------------------------------- the works (CI 1 on): bricks, parts, Bakelite, the N2 chip
+  /** a recipe on every machine of a kind (the first whose inputs the stores hold, else the last listed) */
+  private recipe(kind: string, ids: string[]) {
+    for (const b of this.f.buildings as Any[]) {
+      if (b.kind !== kind || b.dead) continue;
+      const ok = ids.filter((id) => RECIPE[id]);
+      const id = ok.find((r) => Object.entries(RECIPE[r].in as Record<string, number>).every(([k, n]) => this.has(k) + (b.inBuf.get(k) ?? 0) >= (n ?? 0))) ?? ok[ok.length - 1];
+      if (id && b.recipe?.id !== id) { this.f.setRecipe(b, RECIPE[id]); this.once(`rcp-${kind}-${id}`, `${kind.toUpperCase()}: ${id}`); }
+    }
+  }
+  private industry() {
+    const p = this.path, pod = this.c.pod, at = (dx: number, dz: number) => ({ x: pod.x + dx, z: pod.z + dz });
+    if (!p.has('constructor') || !this.memorial) return;
+    // the works hall south of the pod: its first row on the pod's power (the constructor and assembler), the kiln
+    // and the refinery (a pole at CI 3) behind
+    const near = (o: Outline) => { const b = boundsOf(o); return Math.hypot(b.cx - pod.x, b.z0 - pod.z) <= 8 && Math.hypot(b.cx - pod.x, b.cz - pod.z) <= 12; };
+    if (!this.hall && this.has('plank') >= 30) this.hall = this.room(10, 8, at(0, 9), 'works hall', near);
+    if (this.hall?.done) this.furnish(this.hall, ['assembler', 'constructor', 'kiln', 'refinery'].filter((k) => p.has(k)));
+    const built = (k: string) => (this.f.buildings as Any[]).find((b) => b.kind === k && !b.dead);
+    // the kiln's earth: an excavator on the pod's power
+    if (p.has('excavator') && this.count('kiln')) this.site('excavator', at(-6, 4), { power: true });
+    // the refinery's power: a pole between it and the pod
+    const ref = built('refinery');
+    if (ref && !ref.grid && p.has('pole')) this.site('pole', { x: (ref.x + pod.x) / 2, z: (ref.z + pod.z) / 2 }, { power: true, n: this.count('pole') + 1 });
+    // what the parts are for: the assembler (30 screws), two motors for the refinery (a rotor and 2 cable each), the
+    // N2 chip (a circuit, a vacuum tube, 2 wire)
+    const motors = ref || this.count('refinery') ? 0 : Math.max(0, 2 - this.has('motor'));
+    const rotors = Math.max(0, motors - this.has('rotor'));
+    const screws = (this.count('assembler') ? 0 : 30) + rotors * 10;
+    const cable = motors * 2;
+    this.recipe('constructor', [...(this.has('screw') < screws ? ['screw'] : []), ...(this.has('cable') < cable ? ['cable'] : []), ...(this.has('iron_rod') < 12 ? ['iron_rod'] : []), ...(this.has('copper_wire') < 10 ? ['copper_wire'] : []), 'iron_plate']);
+    const chip = p.has('cortex_chip') && !this.tameWith('cortex_chip') && this.has('cortex_chip') < 1;
+    this.recipe('assembler', [
+      ...(chip ? ['cortex_chip'] : []),
+      ...(chip && this.has('circuit') < 1 ? ['circuit'] : []),
+      ...(this.has('vacuum_tube') < 1 ? ['vacuum_tube'] : []),
+      ...(motors > 0 ? ['motor', 'rotor'] : []),
+      'vacuum_tube',
+    ]);
+    this.recipe('kiln', ['kiln_brick_soil', 'kiln_brick_wood']);
+    this.recipe('refinery', ['plastic', 'plastic_carbon']);
+  }
+
   /** glass the lab benches still standing to be built want */
   glassNeed() {
     if (!this.path.has('sampler')) return 0;
@@ -353,7 +407,8 @@ export class Bot {
   /** the nearest herd of catchable wild beasts (of `sp`, or of any species the colony lacks), by size and distance */
   private herdFor(sp: string | null, have: Set<string>): { sp: string; x: number; z: number } | null {
     const R = this.ranch, pod = this.c.pod; if (!R) return null;
-    const wild = (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__job && R.catchable(c) && (sp ? this.spOf(c) === sp : !have.has(this.spOf(c)!)) && Math.hypot(c.x - pod.x, c.z - pod.z) < 110);
+    // (a trap stands in the pod's control range, ~24 m, for the carrier to bait it, and lures from 14 m: herds out to 34 m)
+    const wild = (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__job && R.catchable(c) && (sp ? this.spOf(c) === sp : !have.has(this.spOf(c)!)) && Math.hypot(c.x - pod.x, c.z - pod.z) < 34);
     let best: { sp: string; x: number; z: number } | null = null, bd = 1e9;
     for (const c of wild) {
       const s = this.spOf(c)!, n = wild.filter((o) => this.spOf(o) === s && Math.hypot(o.x - c.x, o.z - c.z) < 10).length;
@@ -379,7 +434,7 @@ export class Bot {
     const herd = this.herd(), have = new Set<string>(herd.map((b) => this.spB(b)));
     // a trap by the herd the colony wants next
     const want = this.wantSpecies();
-    if (want && p.has('cage_trap') && this.pen?.done) {
+    if (want && p.has('cage_trap') && this.pen) {
       const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead);
       const pending = (this.f.sites.list as Any[]).some((s) => s.kind === 'cage_trap');
       const target = this.herdFor(want.sp, have) ?? (want.sp ? null : this.herdFor(null, new Set()));
@@ -387,7 +442,7 @@ export class Bot {
       // (at most two empty traps stand at once: planks and bait go to the ones that can still catch)
       const empty = traps.filter((t) => t.status !== 'blocked').length;
       if (target && !pending && empty < 2 && !traps.some((t) => Math.hypot(t.x - target.x, t.z - target.z) < 14)) {
-        const pod = this.c.pod, k = Math.max(1, Math.hypot(target.x - pod.x, target.z - pod.z)), toward = Math.min(6, k * 0.3);
+        const pod = this.c.pod, k = Math.max(1, Math.hypot(target.x - pod.x, target.z - pod.z)), toward = Math.max(Math.min(6, k * 0.3), k - 23);
         const at = { x: target.x + ((pod.x - target.x) / k) * toward, z: target.z + ((pod.z - target.z) / k) * toward };
         const s = this.site('cage_trap', at, { n: traps.length + 1 });
         if (s && typeof s !== 'string') this.log(`TRAP for the ${target.sp} herd at ${target.x.toFixed(0)},${target.z.toFixed(0)}`);
@@ -395,7 +450,9 @@ export class Bot {
     }
     // the first tame beast: the Neural Tab, then the hauler job
     const hauler = herd.find((b) => b.jobs?.includes('hauler'));
-    const first = hauler ?? herd.find((b) => b.tamed && b.implants.some((i: Any) => i.id === 'neural_tab')) ?? herd.find((b) => b.tamed);
+    // (the first is one that can haul: a haul score of 1 or more once it wears the tab)
+    const hauls = (b: Any) => { try { return allowedJobs(scores(b as never), 1).includes('hauler'); } catch { return false; } };
+    const first = hauler ?? herd.find((b) => b.tamed && hauls(b) && b.implants.some((i: Any) => i.id === 'neural_tab')) ?? herd.find((b) => b.tamed && hauls(b));
     if (first) {
       const rt = R.rtOf(first), tab = first.implants.some((i: Any) => i.id === 'neural_tab');
       if (rt && !tab && !rt.op && this.has('neural_tab') >= 1 && this.count('implant_table') && (this.f.buildings as Any[]).some((b) => b.kind === 'implant_table' && !b.dead)) {
@@ -409,6 +466,13 @@ export class Bot {
       const b = herd.find((o) => o !== hauler && o.tamed && !o.jobs?.length && !o.implants.some((i: Any) => i.id === 'neural_tab') && !o.pregnancy);
       if (b) { const why = R.operate(b.id, 'neural_tab', 'install'); this.once('op-' + b.id + (why ?? ''), why ? `no implant for ${b.name}: ${why}` : `IMPLANT: ${b.name} to the table for a Neural Tab`); }
     }
+    // the N2 (1:20): the Cortex Chip on a tame beast at the Implant Table, then it minds the assembler
+    const n2 = herd.find((b) => b.implants.some((i: Any) => i.id === 'cortex_chip'));
+    if (!n2 && this.has('cortex_chip') >= 1 && (this.f.buildings as Any[]).some((b) => b.kind === 'implant_table' && !b.dead) && !herd.some((b) => R.rtOf(b)?.op)) {
+      const b = herd.filter((o) => o.tamed && !o.pregnancy && o !== hauler).sort((x, y) => Number(y.implants.some((i: Any) => i.id === 'neural_tab')) - Number(x.implants.some((i: Any) => i.id === 'neural_tab')))[0] ?? hauler;
+      if (b) { const why = R.operate(b.id, 'cortex_chip', 'install'); this.once('n2-' + b.id + (why ?? ''), why ? `no Cortex Chip for ${b.name}: ${why}` : `IMPLANT: ${b.name} to the table for the Cortex Chip`); }
+    }
+    if (n2 && !n2.jobs?.includes('assembler') && !R.rtOf(n2)?.op) { const ok = setJob(n2 as never, 'assembler', true); this.once('n2job-' + n2.id + ok, ok ? `JOB: ${n2.name} minds the assembler (N2)` : `${n2.name} cannot mind the assembler`); }
     this.dungbull();
     this.cross();
   }

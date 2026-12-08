@@ -878,11 +878,14 @@ function golemMind(c: Creature, w: World): boolean {
   const d = Math.hypot(G.x - c.x, G.z - c.z), sight = c.st.sight;
   if (c.target === GOLEM && (c.mind === 'attack' || c.mind === 'hunt')) {
     if (d > sight * 1.6 && c.aggro <= 0) { c.mind = 'idle'; c.target = 0; return false; }
+    if (c.faction === 'wild' && (G as { calm?: boolean }).calm) { bolt(c, w, GOLEM, 3); return true; }
     if (c.faction === 'wild' && c.hp < c.maxHp * 0.2 && !c.boss) { bolt(c, w, GOLEM, 4); alarm(c, w, GOLEM); return true; }
     return true;
   }
   if (c.target === GOLEM && c.mind === 'flee' && c.fleeT > 0) return true;
-  const fighter = c.boss || c.faction === 'rival' || c.diet === 'carn' || (c.diet === 'omni' && c.mass > G.mass * 0.6) || c.mass > G.mass * 5;
+  // (the calm, V9 1: before 1:45 of play the wild never fights the pod; research/index.ts sets it)
+  const calm = c.faction === 'wild' && !!(G as { calm?: boolean }).calm;
+  const fighter = !calm && (c.boss || c.faction === 'rival' || c.diet === 'carn' || (c.diet === 'omni' && c.mass > G.mass * 0.6) || c.mass > G.mass * 5);
   // provoked: fight back if it can, bolt if it can't (and the herd bolts with it)
   if (c.aggro > 0 && d < sight * 1.5) {
     if (fighter && c.hp > c.maxHp * 0.25) { c.mind = 'attack'; c.target = GOLEM; c.path = null; if (c.faction === 'wild') emote(c, Emote.ANGRY, 2); return true; }
@@ -890,7 +893,7 @@ function golemMind(c: Creature, w: World): boolean {
     c.mind = 'flee'; c.target = GOLEM; c.fleeT = 3; return true;
   }
   // predators stalk it on sight (more at their hunting hour); rival packs go straight for it
-  if (d < sight * 0.6 && ((c.diet === 'carn' && c.mass > G.mass * 0.7 && c.energy < 0.92 && c.mind !== 'sleep' && Math.random() < 0.3) || (c.faction === 'rival' && Math.random() < 0.5))) {
+  if (d < sight * 0.6 && !calm && ((c.diet === 'carn' && c.mass > G.mass * 0.7 && c.energy < 0.92 && c.mind !== 'sleep' && Math.random() < 0.3) || (c.faction === 'rival' && Math.random() < 0.5))) {
     c.mind = 'hunt'; c.target = GOLEM; c.aggro = Math.max(c.aggro, 8); c.path = null; return true;
   }
   // small timid things keep clear of it (sleepers only notice it close up)
@@ -910,7 +913,7 @@ function chaseGolem(c: Creature, w: World, dt: number) {
 }
 function strikeGolem(c: Creature) {
   const G = GOLEM_REF.g;
-  if (!G || !G.alive) return;
+  if (!G || !G.alive || (c.faction === 'wild' && (G as { calm?: boolean }).calm)) return;
   const d = Math.hypot(G.x - c.x, G.z - c.z);
   if (d > c.st.reach + c.radius + G.radius + 0.35 || Math.abs(G.y - (c.y + c.air)) > 1.2 + c.size) return;
   G.hurt(c.st.attack * (0.6 + 0.4 * c.growth) * (0.85 + Math.random() * 0.3), c);

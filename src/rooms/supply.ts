@@ -131,10 +131,22 @@ export class RoomSupply {
       if (fl) { this.idle.delete(d.id); (d as { resume?: unknown }).resume = null; this.flights.push(fl); this.fly(fl); }
     }
   }
+  private bait(d: DroneLike): Flight | null {
+    const f = this.f, fod = (ITEMS as Record<string, unknown>).fodder ? 'fodder' : 'feed', sig = (this.g.colony as unknown as { signalAt?: (x: number, z: number) => number } | null)?.signalAt;
+    if (f.count(fod) < 2) return null;
+    for (const b of (f.buildings ?? []) as unknown as MachLike[]) {
+      if (b.kind !== 'cage_trap' || b.dead || (b.inBuf.get(fod) ?? 0) >= 2 || (sig && sig.call(this.g.colony, b.x, b.z) < 0.9) || this.flights.some((fl) => fl.stops.some((q) => q.mach === b))) continue;
+      if (!f.take(fod, 2)) return null;
+      return { drone: d, item: fod, n: 2, stops: [{ k: 'mach', mach: b, x: b.x, z: b.z, give: 2 }], i: 0, phase: 'out', cargo: null, crop: {}, t: 0, laid: 0, want: null };
+    }
+    return null;
+  }
   /** the next job for an idle carrier: a room's material, a run's tiles, laying stock already on site, a field's crop */
   private plan(d: DroneLike): Flight | null {
     const f = this.f;
     const mk = (item: string | null, n: number, stops: Stop[]): Flight => ({ drone: d, item, n, stops, i: 0, phase: 'out', cargo: null, crop: {}, t: 0, laid: 0, want: null });
+    // 0. a cage trap's bait first (two fodder: the colony's first beast waits on it, not on a wall)
+    const bait = this.bait(d); if (bait) return bait;
     // 1. rooms, oldest first: the first missing item the stores hold
     for (const r of this.set.list) {
       if (r.done) continue;
@@ -189,8 +201,10 @@ export class RoomSupply {
     const fod = (ITEMS as Record<string, unknown>).fodder ? 'fodder' : 'feed';
     const herd = (this.g as unknown as { beasts?: { all?: () => unknown[] } }).beasts?.all?.().length ?? 0;
     const order = ((f.buildings ?? []) as unknown as MachLike[]).filter((b) => herd || b.kind !== 'trough').sort((p, q) => Number(q.kind === 'cage_trap') - Number(p.kind === 'cage_trap'));
+    // (only inside the pod's control range: past it the carrier turns for home and the load comes back)
+    const sig = (this.g.colony as unknown as { signalAt?: (x: number, z: number) => number } | null)?.signalAt;
     for (const b of order) {
-      if (b.dead || this.flights.some((fl) => fl.stops.some((q) => q.mach === b))) continue;
+      if (b.dead || this.flights.some((fl) => fl.stops.some((q) => q.mach === b)) || (sig && sig.call(this.g.colony, b.x, b.z) < 0.9)) continue;
       const food = FEED[b.kind ?? ''];
       if (food ? (b.inBuf.get(fod) ?? 0) >= food[0] : !b.recipe || b.status !== 'starved') continue;
       for (const [id, need] of Object.entries(food ? { [fod]: food[1] / 3 } : b.recipe!.in)) {
@@ -204,7 +218,7 @@ export class RoomSupply {
     // 3c. a machine's finished goods with no belt to take them (the bench's plates, the smelter's ingots): home to
     // the stores, a load at a time, so the next machine's carrier finds them there
     for (const b of (f.buildings ?? []) as unknown as MachLike[]) {
-      if (b.dead || b.def?.store || !b.outBuf || this.flights.some((fl) => fl.stops.some((q) => q.mach === b))) continue;
+      if (b.dead || b.def?.store || !b.outBuf || this.flights.some((fl) => fl.stops.some((q) => q.mach === b)) || (sig && sig.call(this.g.colony, b.x, b.z) < 0.9)) continue;
       let n = 0; for (const [id, k] of b.outBuf) if (id !== 'steam') n += k;
       if (n >= 4 || (n > 0 && b.status === 'blocked')) return mk(null, 0, [{ k: 'take', mach: b, x: b.x, z: b.z, give: 0 }]);
     }
