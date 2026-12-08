@@ -140,15 +140,27 @@ export class Bot {
     // a tree past the arms' reach: the carrier's winch (only when no site waits on the drones)
     const woodLow = this.has('wood') + this.has('plank') / 4;
     const armsWood = (this.spots.get('wood') ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)));
-    if (!armsWood && (woodLow < 6 || (woodLow < 12 && !(this.f?.sites?.list?.length)))) {
-      const t = this.treeFar(); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-wood' + why, why ? `carrier: no tree (${why})` : 'carrier: winch on a tree past the arms'); }
+    // (only while the carrier is free: a new order restarts its winch stroke, and a tree takes more than one)
+    const carrierBusy = (this.c.drones as Any[]).some((d) => d.kind === 'carrier' && (d.order?.k === 'mine' || d.order?.k === 'salvage' || d.resume || d.load));
+    if (!armsWood && !carrierBusy && (woodLow < 6 || (woodLow < 12 && !(this.f?.sites?.list?.length)))) {
+      const t = this.treeFar(); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-wood' + why + t.log, why ? `carrier: no ${t.log ? 'log' : 'tree'} (${why})` : `carrier: winch on a ${t.log ? 'felled log' : 'tree'} past the arms`); }
     }
   }
-  private treeFar(): Spot | null {
-    const F = this.g.world.flora as unknown as Any, p = this.c.pod; let best: Spot | null = null, bd = 1e9;
+  /** wood past the arms: a felled log or trunk lying near the pod first (the trees the carrier already cut), else the
+   *  nearest standing tree */
+  private treeFar(): (Spot & { log: boolean }) | null {
+    const S = this.c.salvage, p = this.c.pod;
+    let best: (Spot & { log: boolean }) | null = null, bd = 1e9;
+    for (let x = -20; x <= 20; x += 1.2) for (let z = -20; z <= 20; z += 1.2) {
+      const d = Math.hypot(x, z); if (d > 20 || d >= bd) continue;
+      const s = S.sourceAt(p.x + x, p.z + z);
+      if (typeof s !== 'string' && s.k !== 'tree' && s.k !== 'piece' && s.item === 'wood') { bd = d; best = { x: p.x + x, z: p.z + z, log: true }; }
+    }
+    if (best) return best;
+    const F = this.g.world.flora as unknown as Any;
     F.near(p.x, p.z, 22, (i: number) => {
       if (F.bio[i] < 0.35 || !F.species[F.sp[i]]?.tree) return;
-      const d = Math.hypot(F.x[i] - p.x, F.z[i] - p.z); if (d < bd) { bd = d; best = { x: F.x[i], z: F.z[i] }; }
+      const d = Math.hypot(F.x[i] - p.x, F.z[i] - p.z); if (d < bd) { bd = d; best = { x: F.x[i], z: F.z[i], log: false }; }
     });
     return best;
   }
