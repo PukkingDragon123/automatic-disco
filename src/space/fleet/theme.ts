@@ -239,8 +239,10 @@ export function installFleetCSS() {
 /* log (bottom left) */
 .fl-log { left: 14px; bottom: 10px; width: 360px; }
 .fl-log .kp-body { display: grid; gap: 1px; }
-.fl-log .l { color: #b8b49e; white-space: normal; line-height: 16px; }
+.fl-log .l { color: #b8b49e; white-space: normal; line-height: 16px; display: grid; grid-template-columns: 6px 1fr; gap: 5px; align-items: start; }
+.fl-log .l .lamp { width: 6px; height: 6px; margin-top: 5px; box-shadow: 0 0 0 1px #050607, 0 0 4px currentColor; }
 .fl-log .l:last-child { color: #fff4d0; }
+.fl-log .pulse { width: 220px; height: 30px; image-rendering: pixelated; box-shadow: 0 0 0 1px #050607; margin-bottom: 3px; }
 .fl-log .l b { color: #f2c862; font-weight: normal; }
 /* keys strip (bottom right) */
 .fl-help { right: 14px; bottom: 10px; }

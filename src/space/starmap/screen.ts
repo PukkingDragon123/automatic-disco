@@ -266,7 +266,28 @@ export class StarmapScreen implements Screen {
     const s = this.s, k = s.log.length + '|' + (s.log[s.log.length - 1] ?? '');
     if (!force && k === this.logKey) return; this.logKey = k;
     const B = this.logP.body; B.textContent = '';
-    for (const l of s.log.slice(-5)) elx('div', 'l k7-t16', B, l);
+    // the sector's pulse: nodes held (teal) against Red Thirteen hulls out on patrol (red), sampled while the map is up
+    const cv = elx('canvas', 'pulse', B) as HTMLCanvasElement; this.drawPulse(cv);
+    bindTip(cv, () => ({ title: 'SECTOR PULSE', desc: 'Nodes held (teal) against Red Thirteen hulls out on patrol (red), over the time this map has been open.' }));
+    for (const l of s.log.slice(-5)) {
+      const row = elx('div', 'l', B), lamp = elx('i', 'lamp', row);
+      lamp.style.background = /pirate|patrol|siege|raid|lost|red thirteen|corsair/i.test(l) ? '#ff5a3a' : /claim|beacon|held|yours/i.test(l) ? '#62e8d8' : /trade|sold|bought|credit|hull|yard/i.test(l) ? '#f2c862' : '#8e9190';
+      elx('span', 'k7-t16', row, l);
+    }
+  }
+  private pulse: [number, number][] = []; private pulseT = -1;
+  private drawPulse(cv: HTMLCanvasElement) {
+    const s = this.s, now = performance.now();
+    if (now - this.pulseT > 3000) { this.pulseT = now; this.pulse.push([s.held(), s.patrols.reduce((t, p) => t + p.ships.length, 0)]); if (this.pulse.length > 72) this.pulse.shift(); }
+    const W = 220, H = 30; cv.width = W; cv.height = H;
+    const c = cv.getContext('2d')!; c.fillStyle = '#06080a'; c.fillRect(0, 0, W, H);
+    c.fillStyle = '#12181c'; for (let x = 0; x < W; x += 11) c.fillRect(x, 0, 1, H); for (let y = 0; y < H; y += 6) c.fillRect(0, y, W, 1);
+    const n = this.pulse.length, dx = (W - 4) / 71;
+    const line = (k: 0 | 1, max: number, col: string) => {
+      c.fillStyle = col;
+      for (let i = 0; i < n; i++) { const v = Math.min(max, this.pulse[i][k]), y = Math.round(H - 3 - (v / max) * (H - 6)), x = Math.round(2 + (72 - n + i) * dx); c.fillRect(x, y, Math.ceil(dx) + 1, 2); }
+    };
+    line(1, 12, '#ff5a3a'); line(0, 5, '#62e8d8');
   }
 
   // ---------------------------------------------------------------- actions
