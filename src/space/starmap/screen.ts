@@ -24,6 +24,7 @@ import { portrait } from '../../limbo/human/portrait';
 import { CLASSES, FACTIONS, GOODS, GOOD_IDS, worth, type GoodId } from '../fleet/data';
 import { CAPTAINS } from '../fleet/captains';
 import { installFleetCSS, shipCard, badgeEl, goodIcon, nodeIcon, shipIcon, elx, mmss, faceEl, preloadFleet, type ShipCard } from '../fleet/theme';
+import { pixIcon } from '../ui/pixicons';
 import { px, ledBar } from '../ui/theme';
 import { fsfx, preloadFleetSfx, bed } from '../fleet/audio';
 import type { FleetSystem, TradeWith } from '../fleet/system';
@@ -103,7 +104,7 @@ export class StarmapScreen implements Screen {
     const cell = (k: string, icon: HTMLCanvasElement, label: string, tip: () => TipContent) => {
       const g = elx('div', 'g fl-well', stock); const ic = px(icon, 1, 'ic'); g.append(ic); elx('span', 'mr-st', g, label); cells.set(k, elx('span', 'k7-t16', g, '0')); bindTip(g, tip);
     };
-    cell('cr', badgeEl('unaa', 1), 'CR', () => ({ title: 'CREDITS', desc: 'Coin for the stations: goods, hulls from the yards, repairs. Earned by trade, bounties on pirate hulls and salvage.' }));
+    cell('cr', pixIcon('credits')!, 'CR', () => ({ title: 'CREDITS', desc: 'Coin for the stations: goods, hulls from the yards, repairs. Earned by trade, bounties on pirate hulls and salvage.' }));
     for (const g of ['fuel', 'missiles', 'parts', 'ore', 'ice', 'carbon', 'salvage'] as GoodId[]) cell(g, goodIcon(g, 22)!, GOODS[g].name.slice(0, 7), () => ({ title: GOODS[g].name, desc: GOODS[g].desc, rows: [['IN THE HOLD', this.s.fleet.hold[g], GOODS[g].unit], ['HOLD SPACE', GOODS[g].bulk, 'per unit']] }));
     const hb = elx('div', 'fl-holdbar', sp.body); elx('span', 'mr-st', hb, 'HOLD'); const hold = elx('canvas', '', hb); const holdV = elx('span', 'mr-st b', hb, '');
     bindTip(hb, () => ({ title: 'THE HOLD', desc: 'What the fleet carries, shared by all its hulls. Fuel and missiles pack two to a unit.', rows: this.s.fleet.ships.map((q) => [q.name, CLASSES[q.cls].cargo, 'u'] as [string, number, string]) }));
@@ -324,7 +325,7 @@ export class StarmapScreen implements Screen {
     const goods = (Object.entries(r.loot.goods) as [GoodId, number][]).filter(([, v]) => v > 0);
     if (won && goods.length) {
       const gl = elx('div', 'goods fl-well', p.body);
-      goods.forEach(([g, v], i) => { const it = elx('div', 'it', gl); it.append(px(goodIcon(g, 24), 2)); elx('span', 'k7-t16', it, String(v)); elx('span', 'mr-st', it, GOODS[g].name); it.style.opacity = '0'; setTimeout(() => { it.style.opacity = '1'; pop(it, 0.7); }, 200 + i * 120); });
+      goods.forEach(([g, v], i) => { const it = elx('div', 'it', gl); it.append(px(goodIcon(g), 1)); elx('span', 'k7-t16', it, String(v)); elx('span', 'mr-st', it, GOODS[g].name); it.style.opacity = '0'; setTimeout(() => { it.style.opacity = '1'; pop(it, 0.7); }, 200 + i * 120); });
     }
     const nl = elx('div', 'notes', p.body); for (const t of notes) elx('div', 'k7-t16', nl, t);
     const keys = elx('div', 'keys', p.body); keys.style.cssText = 'display:flex;justify-content:center';

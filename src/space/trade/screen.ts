@@ -101,7 +101,7 @@ export class TradePanel {
     for (const g of GOOD_IDS) {
       if (!trades(m, g) && !(this.t.k === 'merchant' && (m.goods[g].stock > 0))) continue;
       const el = elx('div', 'row', man);
-      el.append(px(goodIcon(g, 18), 2, 'ic'));
+      el.append(px(goodIcon(g), 1, 'ic'));
       const nm = elx('div', 'gn', el); elx('span', 'k7-t16', nm, GOODS[g].name); elx('span', 'mr-st', nm, `PER ${GOODS[g].unit.toUpperCase()}`);
       const stock = elx('span', 'k7-t16 n', el), ask = elx('span', 'k7-t16 buy', el), tr = elx('canvas', 'tr', el), pay = elx('span', 'k7-t16 sell', el), hold = elx('span', 'k7-t16 n', el);
       const ks = elx('div', 'ks', el);
@@ -124,7 +124,7 @@ export class TradePanel {
     for (const h of ['', 'GOOD', 'BASE', 'HOLD', '', 'LOAD · UNLOAD']) elx('span', 'mr-st', hd, h).style.textAlign = h === 'GOOD' || !h ? 'left' : 'right';
     for (const g of MATS) {
       const el = elx('div', 'row home', man);
-      el.append(px(goodIcon(g, 18), 2, 'ic'));
+      el.append(px(goodIcon(g), 1, 'ic'));
       const nm = elx('div', 'gn', el); elx('span', 'k7-t16', nm, GOODS[g].name); elx('span', 'mr-st', nm, 'TONNES');
       const base = elx('span', 'k7-t16 n', el), hold = elx('span', 'k7-t16 n', el); elx('span', '', el);
       const ks = elx('div', 'ks', el);
@@ -138,7 +138,7 @@ export class TradePanel {
     }
     // salvage goes straight into the base's stores as ore and carbon
     const el = elx('div', 'row home', man);
-    el.append(px(goodIcon('salvage', 18), 2, 'ic'));
+    el.append(px(goodIcon('salvage'), 1, 'ic'));
     const nm = elx('div', 'gn', el); elx('span', 'k7-t16', nm, 'SALVAGE'); elx('span', 'mr-st', nm, 'STRIP FOR ORE + CARBON');
     elx('span', 'k7-t16 n', el, '-'); const hold = elx('span', 'k7-t16 n', el); elx('span', '', el);
     const ks = elx('div', 'ks', el);
@@ -169,7 +169,7 @@ export class TradePanel {
     elx('div', 'kp-sec', R).append(elx('span', 'k7-t16 kp-sec-t', undefined, 'WORKS'), elx('span', 'k7-t16 kp-sec-r', undefined, 'BASE STORES → HOLD'));
     const y = elx('div', 'yard', R);
     for (const w of WORKS) {
-      const e = elx('div', 'y fl-well', y); e.append(px(goodIcon(w.give, 30), 2));
+      const e = elx('div', 'y fl-well', y); e.append(px(goodIcon(w.give), 2));
       const t = elx('div', '', e); elx('span', 'k7-t16', t, w.name); elx('span', 'mr-st', t, `${Object.entries(w.take).map(([m, n]) => `${n} ${m.toUpperCase()}`).join(' + ')} → ${w.n} ${GOODS[w.give].name}`);
       const k = pkey('RUN', () => {
         if (!b?.canPay(w.take)) { this.err('THE BASE IS SHORT', k); return; }

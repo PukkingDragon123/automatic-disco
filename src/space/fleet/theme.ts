@@ -6,6 +6,7 @@
 import { preloadGlb } from '../../models/glb';
 import { bindTip, type TipContent } from '../../ui/kit/panel';
 import { installMeridianCSS, glbIcon, px, ledBar } from '../ui/theme';
+import { pixIcon } from '../ui/pixicons';
 import { CLASSES, FACTIONS, GOODS, WEAPONS, type ClassId, type Faction, type GoodId, type WeaponId } from './data';
 
 // ------------------------------------------------------------------ models and icons
@@ -15,7 +16,8 @@ let pre: Promise<void> | null = null;
 export function preloadFleet() { return (pre ??= preloadGlb([...SHIP_MODELS, ...PROP_MODELS])); }
 /** a hull seen from above and behind (3/4), outlined pixel art */
 export function shipIcon(c: ClassId, s = 30, top = false) { return glbIcon(CLASSES[c].model, s, s, top ? { yaw: Math.PI, pitch: 1.35, zoom: 1.12 } : { yaw: 2.45, pitch: 0.5, zoom: 1.12 }); }
-export function goodIcon(g: GoodId, s = 18) { return glbIcon(GOODS[g].model, s, s, { yaw: 0.7, pitch: g === 'missiles' ? 0.75 : 0.55, zoom: g === 'missiles' ? 1.2 : 1.1 }); }
+/** a good's 32 x 32 pixel sprite (src/space/ui/pixicons.ts); `_s` is the old studio size: show it at px(cv, 1 | 2) */
+export function goodIcon(g: GoodId, _s = 32) { return pixIcon(g); }
 export function nodeIcon(model: string, s = 30) { return glbIcon(model, s, s, { yaw: 0.6, pitch: 0.6, zoom: 1.05 }); }
 
 // ------------------------------------------------------------------ glyphs drawn in code
@@ -188,7 +190,7 @@ export function installFleetCSS() {
 .fl-held .pp i.won { background: #f2c862; box-shadow: inset 0 0 0 1px #050607, inset 1px 1px 0 #fff4d0, 0 0 6px #f2c862; }
 .fl-stock { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .fl-stock .g { display: grid; grid-template-columns: 22px 1fr; grid-template-rows: 10px 16px; column-gap: 3px; align-items: center; padding: 2px 3px; cursor: help; }
-.fl-stock .g canvas.ic { grid-row: 1 / 3; width: 22px; height: 22px; }
+.fl-stock .g canvas.ic { grid-row: 1 / 3; width: 32px; height: 32px; }
 .fl-stock .g .k7-t16 { color: #fff4d0; line-height: 16px; }
 .fl-stock .g .mr-st { color: #8e9190; }
 .fl-holdbar { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; }
@@ -208,7 +210,7 @@ export function installFleetCSS() {
 .fl-node .desc { color: #c8c4ae; white-space: normal; line-height: 16px; font-size: 16px; }
 .fl-node .yl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .fl-node .yl .y { display: inline-flex; gap: 3px; align-items: center; }
-.fl-node .yl .y canvas { width: 20px; height: 20px; }
+.fl-node .yl .y canvas { width: 32px; height: 32px; }
 .fl-node .route { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px 6px; }
 .fl-node .route .c { display: grid; gap: 2px; }
 .fl-node .route .k7-t16 { color: #fff4d0; }
@@ -298,7 +300,7 @@ export function installFleetCSS() {
 .fl-man .row { padding: 3px 6px; background: linear-gradient(#14181c, #0c0f12); box-shadow: inset 0 0 0 1px #050607, inset 1px 1px 0 #2a3036, inset -1px -1px 0 #050607; }
 .fl-man .row:hover { background: linear-gradient(#1c2228, #11151a); }
 .fl-man .row.off { opacity: .45; }
-.fl-man .row canvas.ic { width: 36px; height: 36px; }
+.fl-man .row canvas.ic { width: 32px; height: 32px; }
 .fl-man .row .gn .k7-t16 { color: #fff4d0; display: block; }
 .fl-man .row .gn .mr-st { color: #8e9190; }
 .fl-man .row .n { color: #e8e2c8; text-align: right; }
@@ -329,7 +331,7 @@ export function installFleetCSS() {
 .fl-loot .stats .mr-st { color: #8e9190; }
 .fl-loot .goods { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 6px; min-height: 60px; }
 .fl-loot .goods .it { display: grid; justify-items: center; gap: 2px; width: 70px; padding: 4px 2px; background: linear-gradient(#14181c, #0c0f12); box-shadow: inset 0 0 0 1px #050607, inset 1px 1px 0 #2a3036; cursor: help; }
-.fl-loot .goods .it canvas { width: 48px; height: 48px; }
+.fl-loot .goods .it canvas { width: 32px; height: 32px; }
 .fl-loot .goods .it .k7-t16 { color: #fff4d0; }
 .fl-loot .goods .it .mr-st { color: #9aa294; }
 .fl-loot .notes { display: grid; gap: 2px; }
@@ -357,7 +359,7 @@ export function installFleetCSS() {
 .fl-sal { right: 14px; bottom: 10px; width: 262px; }
 .fl-sal .kp-body { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 34px; }
 .fl-sal .it { display: inline-flex; align-items: center; gap: 2px; }
-.fl-sal .it canvas { width: 26px; height: 26px; }
+.fl-sal .it canvas { width: 32px; height: 32px; }
 .fl-sal .it .k7-t16 { color: #fff4d0; }
 .fl-drag { position: fixed; border: 1px solid #62e8d8; background: rgba(98,232,216,.12); box-shadow: 0 0 0 1px #050607; pointer-events: none; z-index: 36; }
 .fl-win .k7-t32 { color: #f2c862 !important; }

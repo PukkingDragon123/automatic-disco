@@ -358,7 +358,7 @@ export class BattleScreen implements Screen {
       this.salLast = key; this.salEl.textContent = '';
       const list = Object.entries(b.taken).filter(([, v]) => (v ?? 0) > 0) as [GoodId, number][];
       if (!list.length) elx('span', 'mr-st', this.salEl, 'NOTHING HAULED IN YET').style.color = '#6c6862';
-      for (const [g, v] of list) { const it = elx('span', 'it', this.salEl); it.append(px(goodIcon(g, 26), 1)); elx('span', 'k7-t16', it, String(v)); bindTip(it, () => ({ title: GOODS[g].name, desc: GOODS[g].desc })); pop(it, 0.6); }
+      for (const [g, v] of list) { const it = elx('span', 'it', this.salEl); it.append(px(goodIcon(g), 1)); elx('span', 'k7-t16', it, String(v)); bindTip(it, () => ({ title: GOODS[g].name, desc: GOODS[g].desc })); pop(it, 0.6); }
     }
     // hint
     const sel = [...this.view.sel];
@@ -404,7 +404,7 @@ export class BattleScreen implements Screen {
       const list = Object.entries(goods).filter(([, v]) => (v ?? 0) > 0) as [GoodId, number][];
       if (!list.length) elx('span', 'mr-st', gl, 'NOTHING WORTH HAULING');
       list.forEach(([g, v], i) => {
-        const it = elx('div', 'it', gl); it.append(px(goodIcon(g, 24), 2)); elx('span', 'k7-t16', it, `${v}`); elx('span', 'mr-st', it, GOODS[g].name);
+        const it = elx('div', 'it', gl); it.append(px(goodIcon(g), 1)); elx('span', 'k7-t16', it, `${v}`); elx('span', 'mr-st', it, GOODS[g].name);
         bindTip(it, () => ({ title: GOODS[g].name, desc: GOODS[g].desc, rows: [['UNITS', v, GOODS[g].unit], ['BASE PRICE', GOODS[g].price, 'CR']] }));
         it.style.opacity = '0'; setTimeout(() => { it.style.opacity = '1'; pop(it, 0.8); fsfx('clank', { vol: 0.25, gap: 0 }); }, 250 + i * 140);
       });

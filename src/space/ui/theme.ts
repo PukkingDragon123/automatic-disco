@@ -6,6 +6,7 @@
 // few pixel glyphs drawn in code (trend arrows, pips).
 import * as THREE from 'three';
 import { cloneGlb, preloadGlb, glbReady } from '../../models/glb';
+import { pixIcon } from './pixicons';
 import { snapshot, toon, fitRoot } from '../../ui/kit/model3d';
 import { installKitStyle } from '../../ui/kit/style';
 import type { ResK } from '../data/res';
@@ -33,7 +34,8 @@ export function glbIcon(name: string, w = 24, h = 24, o: { yaw?: number; pitch?:
   }, w, h, { yaw: o.yaw ?? 0.6, pitch: o.pitch ?? 0.5, zoom: o.zoom ?? 1.05, ink: 1, shadow: [1, 1, 0.35] });
 }
 export const RES_MODEL: Record<ResK, string> = { o2: 'space/item_o2', water: 'space/item_water', power: 'space/item_power', food: 'space/item_food', ore: 'space/pile_ore', ice: 'space/pile_ice', carbon: 'space/pile_carbon' };
-export function resIcon(k: ResK, s = 20) { return glbIcon(RES_MODEL[k], s, s, { yaw: k === 'o2' ? 0.3 : 0.7, pitch: k === 'o2' || k === 'water' || k === 'power' ? 0.35 : 0.6, zoom: 1.1 }); }
+/** a resource's 32 x 32 pixel sprite (src/space/ui/pixicons.ts; V9 4.1: drawn, not rendered); `_s` is the old studio size */
+export function resIcon(k: ResK, _s = 32) { return pixIcon(k); }
 export function buildIcon(id: BuildId, s = 30, silhouette = false) { return glbIcon(BUILD[id].model, s, s, { yaw: 0.7, pitch: 0.55, zoom: 1.05, silhouette }); }
 export function preloadIcons() { return preloadGlb([...Object.values(RES_MODEL), ...Object.values(BUILD).map((d) => d.model), 'space/drone_miner', 'space/drone_hauler', 'space/pod']); }
 /** show a canvas at k x its art size, crisp */
@@ -112,9 +114,9 @@ export function installMeridianCSS() {
 .mr-g.mat .bar { display: none; }
 .mr-g.mat .v { color: #fff4d0; }
 .mr-g:hover { background: linear-gradient(#1c2228, #11151a); box-shadow: inset 0 0 0 1px #050607, inset 1px 1px 0 #3a424a, inset -1px -1px 0 #050607, 0 0 0 1px #f2c86266; }
-.mr-g .ic { grid-row: 1 / 3; width: 40px; height: 40px; display: grid; place-items: center; }
-.mr-g.mat .ic { width: 24px; height: 24px; }
-.mr-g .ic canvas { width: 100%; height: 100%; }
+.mr-g .ic { grid-row: 1 / 3; width: 36px; height: 36px; display: grid; place-items: center; }
+.mr-g.mat .ic { width: 32px; height: 32px; }
+.mr-g .ic canvas { width: 32px; height: 32px; }
 .mr-g .top { display: flex; align-items: center; gap: 5px; min-width: 0; }
 .mr-g .top .k7-t16 { color: #fff4d0; }
 .mr-g .top .mr-st { margin-right: auto; }
