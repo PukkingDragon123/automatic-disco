@@ -162,7 +162,10 @@ def paint(T, C):
     tone[lf] = CT.quant((vein[lf] - 0.5) * 1.2 + (T.vt[lf] - 0.5) * 1.2, T.dither[lf])
     tip = lf & (T.vt > 0.7)
     tone[tip] = 2
-    glow[tip] = np.clip(np.round(2 + (T.vt[tip] - 0.7) / 0.3 * 4), 2, 6).astype(int)
+    glow[tip] = np.clip(np.round(3 + (T.vt[tip] - 0.7) / 0.3 * 4), 3, 7).astype(int)
+    # the frond's blade lights too, faintly near its base: in display the crown of leaves glows as one lantern
+    blade = lf & (T.vt > 0.3) & (T.vt <= 0.7)
+    glow[blade] = np.where(T.vt[blade] > 0.5, 3, 2)
     # a photophore on the front of every node of the reed (a ladder of lights up the neck at night)
     nodes = []
     for k in range(1, 8):
