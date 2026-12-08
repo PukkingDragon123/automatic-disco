@@ -36,18 +36,22 @@ import { Beast3D } from './beast3d';
 import { Monitor, Scan, loadFonts, C } from './holo';
 import { paintGenome, paintScan, paintOdds, paintKid, paintCost, paintLineage, paintGrow, paintSeq, SLOT_COL } from './paint';
 import { scSfx } from './sounds';
+import { runSplice } from './splice';
+import { openImplant } from './implant';
 
 export type Station = 'overview' | 'select' | 'sequence' | 'splice' | 'incubate' | 'birth' | 'implant';
 const V3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 export const SHOTS: Record<Station, Shot> = {
-  overview: { at: V3(0, 1.5, -0.4), yaw: 0, pitch: 0.3, dist: 15.5, fov: 40 },
-  select: { at: V3(0, 1.35, 0.2), yaw: 0, pitch: 0.2, dist: 10.6, fov: 38 },
+  overview: { at: V3(0, 1.3, -0.6), yaw: 0.18, pitch: 0.4, dist: 15.5, fov: 40 },
+  select: { at: V3(0, 1.75, 0.1), yaw: 0, pitch: 0.17, dist: 9.6, fov: 38 },
   sequence: { at: V3(-0.9, 1.3, 0.5), yaw: -0.3, pitch: 0.38, dist: 4.6, fov: 38 },
   splice: { at: V3(0, 1.7, -0.2), yaw: 0.12, pitch: 0.24, dist: 8.2, fov: 38 },
   incubate: { at: V3(6.3, 1.75, -0.5), yaw: -0.38, pitch: 0.12, dist: 5.6, fov: 38 },
-  birth: { at: V3(6.3, 0.75, 2.2), yaw: -0.5, pitch: 0.26, dist: 3.6, fov: 36 },
+  birth: { at: V3(6.4, 0.8, 2.3), yaw: -0.55, pitch: 0.42, dist: 4.2, fov: 36 },
   implant: { at: V3(-6.8, 1.35, 0.3), yaw: 0.35, pitch: 0.28, dist: 4.8, fov: 38 },
 };
+/** the screens that would stand between a station's camera and its subject */
+const HIDE: Partial<Record<Station, string[]>> = { incubate: ['bs'], birth: ['bs', 'kid'], implant: ['as', 'a'] };
 const STEPS: [Station, string][] = [['select', 'SELECT'], ['sequence', 'SEQUENCE'], ['splice', 'SPLICE'], ['incubate', 'INCUBATE'], ['birth', 'BIRTH']];
 
 const CSS = `
@@ -56,9 +60,10 @@ const CSS = `
 .sl-top { position: absolute; left: 12px; right: 12px; top: 10px; display: flex; align-items: center; gap: 8px; pointer-events: none; }
 .sl-top > * { pointer-events: auto; }
 .sl-top .sp { flex: 1; pointer-events: none; }
-.sl-ttl { display: flex; align-items: center; gap: 10px; padding: 4px 12px 4px 8px; background: linear-gradient(#1c2426, #0c1012); box-shadow: inset 0 0 0 1px #3a4a48, 0 0 0 2px #05070a, 0 4px 0 rgba(0,0,0,.4); }
+.sl-ttl { flex: none; white-space: nowrap; display: flex; align-items: center; gap: 10px; padding: 4px 12px 4px 8px; background: linear-gradient(#1c2426, #0c1012); box-shadow: inset 0 0 0 1px #3a4a48, 0 0 0 2px #05070a, 0 4px 0 rgba(0,0,0,.4); }
 .sl-ttl .bz-sub { color: #7ab8b0; }
-.sl-steps { display: flex; gap: 4px; }
+.sl-steps { position: absolute; left: 50%; bottom: 80px; transform: translateX(-50%); display: flex; gap: 2px; align-items: center; padding: 4px 6px; background: rgba(6,10,12,.72); box-shadow: inset 0 0 0 1px #2a3a3a, 0 0 0 2px #05070a; }
+.sl-steps .ar { color: #5ac8b0; font: 11px 'OW Num', monospace; padding: 0 3px; }
 .sl-bot { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: linear-gradient(#1a2022, #0a0d0e); box-shadow: inset 0 0 0 1px #3a4a48, 0 0 0 2px #05070a, 0 4px 0 rgba(0,0,0,.4); }
 .sl-say { min-width: 300px; max-width: 520px; color: #cfe8e0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sl-say.err { color: #ff8a6a; } .sl-say.ok { color: #9cf070; }
@@ -98,6 +103,7 @@ export class SpliceLab {
   parents: [Beast3D | null, Beast3D | null] = [null, null]; scans: [Scan | null, Scan | null] = [null, null];
   kid: Beast3D | null = null; kidGenome: Genome | null = null; kidScan: Scan | null = null; fc: Forecast | null = null;
   readonly mon: Record<string, Monitor> = {};
+  private hid = new Set<string>();
   private vobj: VialObj[] = []; private vmat = new Map<string, THREE.Material>();
   private glassM: THREE.Material; private capM: THREE.Material; private vg: THREE.BufferGeometry; private fg: THREE.BufferGeometry; private cg: THREE.BufferGeometry;
   private keys = new Map<Station, PKey>(); private say: HTMLSpanElement; private tip: HTMLDivElement; private banner: HTMLDivElement;
@@ -124,10 +130,10 @@ export class SpliceLab {
     const hud = this.hud = document.createElement('div'); hud.className = 'sl-hud';
     const top = document.createElement('div'); top.className = 'sl-top';
     const ttl = document.createElement('div'); ttl.className = 'sl-ttl';
-    ttl.append(ico('helix', 30), t16('SPLICE LAB', 'k7-t32'), t16('LAB > SPLICE RIG > 3D', 'bz-sub'));
+    ttl.append(ico('helix', 30), t16('SPLICE LAB', 'k7-t32'));
     const steps = document.createElement('div'); steps.className = 'sl-steps';
-    for (const [s, l] of STEPS) { const k = pkey(l, () => this.go(s), { h: 30, tone: 'steel', lamp: 'green', sound: 'tab' }); this.keys.set(s, k); steps.append(k); }
-    top.append(ttl, steps, Object.assign(document.createElement('span'), { className: 'sp' }),
+    STEPS.forEach(([s, l], i) => { const k = pkey(l, () => this.go(s), { h: 28, tone: 'steel', lamp: 'green', sound: 'tab' }); this.keys.set(s, k); if (i) steps.append(Object.assign(document.createElement('span'), { className: 'ar', textContent: '>>' })); steps.append(k); });
+    top.append(ttl, Object.assign(document.createElement('span'), { className: 'sp' }),
       pkey('CONSOLE', () => this.console(), { h: 30, tone: 'cream', icon: ico('flask', 18) as HTMLCanvasElement }),
       pkey('IMPLANT', () => void this.implant(), { h: 30, tone: 'cream', icon: ico('wrench', 18) as HTMLCanvasElement }),
       pkey('BEASTS', () => { this.close(); void import('../ui/lab7/beasts').then(({ openBeasts }) => openBeasts(g)); }, { h: 30, tone: 'cream', icon: ico('beast', 18) as HTMLCanvasElement }),
@@ -135,10 +141,10 @@ export class SpliceLab {
     const bot = document.createElement('div'); bot.className = 'sl-bot';
     this.say = t16('', 'sl-say');
     this.lever = pkey('PULL LEVER  SPLICE', () => this.splice(), { h: 40, tone: 'red', lamp: 'amber', hazard: true, sound: 'confirm' });
-    bot.append(ico('dna', 22), this.say, this.lever);
+    bot.append(ico('helix', 22), this.say, this.lever);
     this.tip = document.createElement('div'); this.tip.className = 'sl-tip';
     this.banner = document.createElement('div'); this.banner.className = 'sl-banner';
-    hud.append(top, bot, this.banner);
+    hud.append(top, steps, bot, this.banner);
     for (let i = 0; i < 2; i++) { const p = document.createElement('div'); p.className = 'sl-plate'; p.onclick = () => this.openPick(i as 0 | 1); hud.append(p); this.plates.push(p); }
     document.body.append(hud, this.tip); document.body.classList.add('menu7', 'sl-open');
     addEventListener('keydown', this.onKey, true);
@@ -216,13 +222,13 @@ export class SpliceLab {
     return g;
   }
   /** rail socket i: the carrier on the rail, the vial hangs under it */
-  railAt(i: number) { const n = this.R.rigSlots(), w = 1.9, x = AT.rig.x - w / 2 + (w * (i + 0.5)) / n; return V3(x, LabRoom.RAIL.y - 0.11, LabRoom.RAIL.z); }
+  railAt(i: number) { const n = this.R.rigSlots(), w = 1.9, x = AT.rig.x - w / 2 + (w * (i + 0.5)) / n; return V3(x, LabRoom.RAIL.y - 0.22, LabRoom.RAIL.z); }
   private vialRack() {
     for (const o of this.vobj) o.m.removeFromParent();
     this.vobj = [];
     const r = AT.rack, bank = this.R.bank.vials.slice(0, 15);
     bank.forEach((v, i) => {
-      const home = V3(r.x - 0.32 + (i % 5) * 0.16, 0.97, r.z - 0.14 + Math.floor(i / 5) * 0.14);
+      const home = V3(r.x - 0.32 + (i % 5) * 0.16, 0.985, r.z - 0.14 + Math.floor(i / 5) * 0.14);
       const m = this.makeVial(v), o: VialObj = { v, m, home, pos: home.clone(), goal: home.clone() };
       m.position.copy(home); this.vobj.push(o);
       let ok = false;
@@ -272,11 +278,10 @@ export class SpliceLab {
   }
   splice() {
     if (this.run) return;
-    void import('./splice').then(({ runSplice }) => { if (!this.run) this.run = runSplice(this); });
+    this.run = runSplice(this);
   }
-  async implant(beast?: number, part?: string) {
+  implant(beast?: number, part?: string) {
     if (this.run) return;
-    const { openImplant } = await import('./implant');
     this.run = openImplant(this, beast ?? this.mother ?? this.adults()[0]?.id ?? null, part);
   }
   showBanner(title: string, sub: string, bad = false, ms = 4200) {
@@ -315,9 +320,9 @@ export class SpliceLab {
     M('b', { w: 1.9, h: 1.3, px: 300, title: 'FATHER', col: C.cyan }, ca[1].x + 0.2, 3.25, ca[1].z + 0.5, -0.15).paint = (g, W, H, t) => paintGenome(g, W, H, t, this.beast(1), 'FATHER', this.vials, C.cyan);
     M('bs', { w: 1.35, h: 1.05, px: 224, title: 'SCAN', col: C.cyan }, ca[1].x + 1.75, 2.15, ca[1].z + 1.35, -0.35).paint = (g, W, H, t) => paintScan(g, W, H, t, this.beast(1), this.scans[1], C.cyan, this.R.now);
     M('odds', { w: 2.5, h: 1.3, px: 400, title: 'ODDS', col: C.teal }, AT.rig.x, 3.55, AT.rig.z + 0.6).paint = (g, W, H, t) => paintOdds(g, W, H, t, this.fc, this.spliceProg, C.teal);
-    M('kid', { w: 1.45, h: 0.95, px: 240, title: 'KID', col: C.violet }, AT.rig.x + 1.65, 2.25, AT.rig.z + 1.75, -0.2).paint = (g, W, H, t) => paintKid(g, W, H, t, this.kidGenome, this.kidScan, this.fc, C.violet);
-    M('cost', { w: 1.4, h: 1.05, px: 232, title: 'RUN', col: C.green }, AT.rack.x - 0.35, 2.2, AT.rack.z + 0.55, 0.2).paint = (g, W, H, t) => paintCost(g, W, H, t, this.costData(), C.green);
-    M('lin', { w: 1.7, h: 1.05, px: 272, title: 'LINEAGE', col: C.violet }, AT.nest.x - 1.7, 2.75, AT.nest.z + 0.2, -0.35).paint = (g, W, H, t) => paintLineage(g, W, H, t, this.beast(0), this.beast(1), (id) => (id === null ? null : this.R.byId(id)), this.kidGenome, C.violet);
+    M('kid', { w: 1.45, h: 0.95, px: 240, title: 'KID', col: C.violet }, AT.rig.x + 1.9, 3.05, AT.rig.z - 0.7, -0.2).paint = (g, W, H, t) => paintKid(g, W, H, t, this.kidGenome, this.kidScan, this.fc, C.violet);
+    M('cost', { w: 1.4, h: 1.05, px: 232, title: 'RUN', col: C.green }, AT.rig.x - 1.9, 3.05, AT.rig.z - 0.7, 0.2).paint = (g, W, H, t) => paintCost(g, W, H, t, this.costData(), C.green);
+    M('lin', { w: 1.7, h: 1.05, px: 272, title: 'LINEAGE', col: C.violet }, AT.nest.x + 1.6, 2.6, AT.nest.z - 1.2, -0.7).paint = (g, W, H, t) => paintLineage(g, W, H, t, this.beast(0), this.beast(1), (id) => (id === null ? null : this.R.byId(id)), this.kidGenome, C.violet);
     M('grow', { w: 1.5, h: 0.95, px: 240, title: 'GROW', col: C.teal }, AT.incubator.x - 1.75, 2.35, AT.incubator.z + 0.9, -0.45).paint = (g, W, H, t) => paintGrow(g, W, H, t, this.growK, this.kidGenome, C.teal);
     M('seq', { w: 1.5, h: 1.0, px: 240, title: 'SEQ', col: C.teal }, AT.sequencer.x, 3.0, AT.sequencer.z + 0.9).paint = (g, W, H, t) => paintSeq(g, W, H, t, this.R.bank.queue.map((q) => ({ label: SLOT_NAME[q.slot], k: Math.min(1, q.t / 40) })), this.R.bank.samples.length, this.R.bank.vials, C.teal);
     let d = 0.3;
@@ -351,9 +356,13 @@ export class SpliceLab {
     this.room.update(dt);
     for (const b of this.parents) b?.update(dt);
     this.kid?.update(dt);
-    for (const m of Object.values(this.mon)) m.update(dt);
+    for (const [k, m] of Object.entries(this.mon)) {
+      const h = !!HIDE[this.station]?.includes(k);
+      if (h !== this.hid.has(k)) { if (h) { m.hide(); this.hid.add(k); } else { m.show(0); this.hid.delete(k); } }
+      m.update(dt);
+    }
     // vials ease to their spots (a little swing on the rail)
-    for (const o of this.vobj) { o.pos.lerp(o.goal, Math.min(1, dt * 10)); o.m.position.copy(o.pos); o.m.rotation.z = (o.goal.x - o.pos.x) * 3; }
+    for (const o of this.vobj) { o.pos.lerp(o.goal, Math.min(1, dt * 10)); o.m.position.copy(o.pos); o.m.rotation.z = (o.goal.x - o.pos.x) * 3; o.m.scale.setScalar(THREE.MathUtils.lerp(o.m.scale.x, this.loadedIndex(o.v) >= 0 ? 1.8 : 1.2, Math.min(1, dt * 8))); }
     // the plates over the cradles
     for (let i = 0; i < 2; i++) {
       const P = this.plates[i], b = this.beast(i as 0 | 1), p = this.st.toScreen(V3(AT.cradle[i].x, 2.15, AT.cradle[i].z));

@@ -33,18 +33,20 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     },
     go: (s: Station) => { if (!L) return false; L.go(s); steps(1.3); return L.station; },
     shot: (s: Station) => { if (!L) return false; void L.st.fly(SHOTS[s], 0); L.station = s; return s; },
-    splice: async () => { if (!L) return false; L.splice(); await new Promise((r) => setTimeout(r, 300)); return !!L.run; },
+    splice: () => { if (!L) return false; L.splice(); return !!L.run; },
     ff: (s: number) => { steps(s); return L?.station; },
     implant: async (part?: string) => {
       if (!L) return false;
       const four = bq.beasts.four; if (!four) return 'no fourhand';
       const f = (bq.g as unknown as { factory?: { put(id: string, n: number): void } }).factory;
       try { f?.put('neural_tab', 2); f?.put('cortex_chip', 1); } catch { /* no stores */ }
-      await L.implant(four.b.id, part ?? 'cortex_chip');
+      if (L.run) steps(16);
+      L.implant(four.b.id, part ?? 'cortex_chip');
       steps(1.4);
       return !!L.run;
     },
-    install: () => { const k = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'INSTALL') as HTMLButtonElement | undefined; k?.click(); return !!k; },
+    install: () => { const k = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim().includes('INSTALL') && !b.disabled) as HTMLButtonElement | undefined; k?.click(); return !!k; },
+    ready: () => !!L && L.room.cradle.every((c) => c.jaws.length > 0) && !!L.room.lever && !!L.room.glass,
     state: () => ({ station: L?.station, booked: L?.booked, err: L?.err, run: !!L?.run, mother: L?.mother, father: L?.father, vials: L?.vials.length }),
   };
   W.__sc = sc;

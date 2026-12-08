@@ -4,10 +4,10 @@
 import { SLOTS, SLOT_NAME, shown, hidden, type Slot, type Vial, type Genome } from '../beasts/genome';
 import type { Forecast } from '../beasts/forecast';
 import type { Beast } from '../beasts/beast';
-import { stage, body } from '../beasts/beast';
+import { stage, body, scores } from '../beasts/beast';
 import { alleleLabel } from '../beasts/pheno';
 import { speciesName } from '../beasts/species';
-import { JOB, type JobId } from '../beasts/jobs';
+import { JOB, JOBS, type JobId, type JobScores } from '../beasts/jobs';
 import { AGE } from '../beasts/age';
 import { archetypeOf } from '../beasts/archetypes';
 import { chrome, scan, txt, tw, cells, stack, ring, graph, icon, C, NUM, SUB, type G2, type Scan } from './holo';
@@ -53,9 +53,12 @@ export function paintScan(g: G2, W: number, H: number, t: number, b: Beast | nul
   chrome(g, W, H, 'BODY SCAN', b ? `GEN ${b.gen}` : '', col, t);
   if (!b || !sc) { emptySlot(g, W, H, t, 'NO SUBJECT'); scan(g, W, H, t); return; }
   sc.draw(g, 4, 20, W * 0.62, H - 56, t * 0.6, t, col, Math.min(1, t * 0.8));
-  // the needs as rings, right column
-  const N = b.needs, rx = W * 0.62 + 10, rows: [string, number, string][] = [['FOOD', N.food / 100, C.green], ['REST', N.rest / 100, C.cyan], ['COMF', Math.min(1, N.comfort / 60), C.amber], ['STRS', b.stress.v / 100, b.stress.v > 50 ? C.red : C.violet]];
-  rows.forEach(([l, v, c], i) => { const cx = rx + 13, cy = 32 + i * 30; ring(g, cx, cy, 10, 4, [{ p: Math.max(0, Math.min(1, v)), col: c }]); txt(g, l, cx + 16, cy - 1, C.dim); txt(g, String(Math.round(v * 100)), cx + 16, cy + 9, c); });
+  // the right column pages every 5 s: the needs as rings, then the job scores as a radar
+  const N = b.needs, rx = W * 0.62 + 10;
+  if (Math.floor(t / 5) % 2 === 0) {
+    const rows: [string, number, string][] = [['FOOD', N.food / 100, C.green], ['REST', N.rest / 100, C.cyan], ['COMF', Math.min(1, N.comfort / 60), C.amber], ['STRS', b.stress.v / 100, b.stress.v > 50 ? C.red : C.violet]];
+    rows.forEach(([l, v, c], i) => { const cx = rx + 13, cy = 32 + i * 30; ring(g, cx, cy, 10, 4, [{ p: Math.max(0, Math.min(1, v)), col: c }]); txt(g, l, cx + 16, cy - 1, C.dim); txt(g, String(Math.round(v * 100)), cx + 16, cy + 9, c); });
+  } else radar(g, rx + (W - rx) / 2 - 4, 22 + (H - 56) / 2, Math.min((W - rx) / 2 - 6, (H - 60) / 2), scores(b), col, (t % 5) / 5);
   // the life bar: born, grown, prime, the -30% after 3/4, the end
   const y = H - 30, x = 6, w = W - 12, life = b.lifespan || AGE.life, k = Math.min(1, b.age / life);
   txt(g, `LIFESPAN ${Math.round(life / 60)} MIN · ${stage(b).toUpperCase()}`, x, y - 3, C.dim);
@@ -127,7 +130,7 @@ export function paintCost(g: G2, W: number, H: number, t: number, o: { vials: Vi
   }
   txt(g, `SPLICE ${pc(o.odds)} PER VIAL`, 8 + o.slots * 22, 34, C.violet); cells(g, 8 + o.slots * 22, 40, W - 14 - o.slots * 22, 6, o.odds, C.violet);
   // the time line: gestation then growth (bar lengths in proportion)
-  const y = 62, x = 6, w = W - 12, tot = o.gest + AGE.grow;
+  const y = 70, x = 6, w = W - 12, tot = o.gest + AGE.grow;
   txt(g, 'GESTATION', x, y, C.dim); txt(g, 'GROWING UP', x + w * (o.gest / tot) + 3, y, C.dim);
   g.fillStyle = C.amber; g.fillRect(x, y + 3, Math.round(w * (o.gest / tot)) - 1, 8); g.fillStyle = C.green; g.fillRect(x + Math.round(w * (o.gest / tot)), y + 3, Math.round(w * (AGE.grow / tot)), 8);
   txt(g, `${Math.round(o.gest / 60)}:${String(Math.round(o.gest % 60)).padStart(2, '0')}`, x, y + 22, C.amber); txt(g, '6:00 AT 1.5X FOOD', x + w * (o.gest / tot) + 3, y + 22, C.green);
@@ -197,3 +200,19 @@ export function paintSeq(g: G2, W: number, H: number, t: number, q: { label: str
   scan(g, W, H, t);
 }
 export { NUM };
+
+/** the job scores as a radar: one spoke per job, the polygon of the scores (scaled to the best), the best job's icon */
+export function radar(g: G2, cx: number, cy: number, r: number, sc: JobScores, col: string, k = 1) {
+  const js = JOBS as readonly JobId[], n = js.length, top = Math.max(1, ...js.map((j) => sc[j] ?? 0));
+  const P = (i: number, v: number): [number, number] => { const a = -Math.PI / 2 + (i / n) * Math.PI * 2; return [cx + Math.cos(a) * r * v, cy + Math.sin(a) * r * v]; };
+  g.strokeStyle = C.grid; g.lineWidth = 1;
+  for (const v of [0.33, 0.66, 1]) { g.beginPath(); js.forEach((_, i) => { const [x, y] = P(i, v); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); g.stroke(); }
+  js.forEach((_, i) => { const [x, y] = P(i, 1); g.beginPath(); g.moveTo(cx, cy); g.lineTo(x, y); g.stroke(); });
+  const grow = Math.min(1, k * 3);
+  g.globalAlpha = 0.3; g.fillStyle = col; g.beginPath(); js.forEach((j, i) => { const [x, y] = P(i, ((sc[j] ?? 0) / top) * grow); if (i) g.lineTo(x, y); else g.moveTo(x, y); }); g.closePath(); g.fill(); g.globalAlpha = 1;
+  g.strokeStyle = col; g.stroke();
+  js.forEach((j, i) => { const [x, y] = P(i, ((sc[j] ?? 0) / top) * grow); g.fillStyle = C.cream; g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3); });
+  const best = js.reduce((a, j) => ((sc[j] ?? 0) > (sc[a] ?? 0) ? j : a), js[0]);
+  icon(g, icoC(JOB_ICON[best], 16), cx - 8, cy - 8, 16);
+  txt(g, 'JOB FIT', cx - r, cy - r - 3, C.dim);
+}

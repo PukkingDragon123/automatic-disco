@@ -144,9 +144,10 @@ export class LabRoom {
   console: THREE.Group; lever: THREE.Object3D | null = null; table: THREE.Group;
   private lamps: { l: THREE.PointLight; base: number; f: number }[] = [];
   private hazes: THREE.ShaderMaterial[] = [];
-  private t = 0;
+  private t = 0; private ceil: THREE.Mesh | null = null;
   constructor(readonly st: Stage) {
     registerAllTextures();
+    this.mat = worldMaterial({ noVis: true, noFog: true, noGrid: true });
     this.shell();
     this.props();
     const S = st.scene;
@@ -180,7 +181,7 @@ export class LabRoom {
     this.hoses();
     this.lights();
   }
-  private mat = worldMaterial({ noVis: true, noFog: true, noGrid: true });
+  private mat!: THREE.Material;
   private mesh(mb: ModelBuilder) { const m = new THREE.Mesh(this.st.own(mb.build()), this.mat); m.castShadow = true; m.receiveShadow = true; this.st.scene.add(m); return m; }
   private obj(key: string, x: number, z: number, ry = 0, y = 0, s = 1) {
     const g = buildObjGeometry(key); if (!g) return null;
@@ -207,10 +208,13 @@ export class LabRoom {
       }
     };
     wall(X0, Z0, X1, Z0); wall(X1, Z0, X1, Z1); wall(X0, Z1, X0, Z0);
-    mb.box(0, H, (Z0 + Z1) / 2, X1 - X0, 0.12, Z1 - Z0, 'ceil_concrete', { bevel: false });
-    for (const z of [-4.4, -2.0, 2.0, 4.4]) mb.box(0, H - 0.3, z, X1 - X0, 0.3, 0.2, 'metal_dark');
-    for (const z of [-3.2, 3.2]) for (const x of [-6, -2, 2, 6]) mb.box(x, H - 0.42, z, 1.4, 0.06, 0.18, 'q_lamp_strip', { emissive: 1.4 });
     this.mesh(mb);
+    // the ceiling is its own mesh: the high shots (the overview) cut it away
+    const cb = new ModelBuilder();
+    cb.box(0, H, (Z0 + Z1) / 2, X1 - X0, 0.12, Z1 - Z0, 'ceil_concrete', { bevel: false });
+    for (const z of [-4.4, -2.0, 2.0, 4.4]) cb.box(0, H - 0.3, z, X1 - X0, 0.3, 0.2, 'metal_dark');
+    for (const z of [-3.2, 3.2]) for (const x of [-6, -2, 2, 6]) cb.box(x, H - 0.42, z, 1.4, 0.06, 0.18, 'q_lamp_strip', { emissive: 1.4 });
+    this.ceil = this.mesh(cb);
     const pb = new ModelBuilder();
     for (const [y, r, t] of [[4.5, 0.09, 'metal_rusty'], [4.28, 0.05, 'plastic_yellow'], [4.08, 0.1, 'metal_grey']] as [number, number, string][]) {
       pb.cylinderX(0, y, Z0 + 0.25, r, X1 - X0 - 0.4, 8, t);
@@ -226,7 +230,7 @@ export class LabRoom {
     this.obj('lab_bench', X1 - 0.7, -3.4, -Math.PI / 2); this.obj('centrifuge', X1 - 0.7, -3.0, -Math.PI / 2, 0.92);
     this.obj('lab_cabinet', X1 - 0.5, 1.4, -Math.PI / 2); this.obj('cryo_pod', X0 + 0.9, -0.2, Math.PI / 2);
     this.obj('electrical_cabinet', X0 + 0.45, -4.6, Math.PI / 2); this.obj('pipes_cluster', X1 - 0.35, -5.0, -Math.PI / 2);
-    this.obj('hazard_barrier', -2.4, 3.2, 0.2); this.obj('hazard_barrier', 2.6, 3.4, -0.3);
+    this.obj('hazard_barrier', -4.8, 5.3, 0.15); this.obj('hazard_barrier', 2.4, 5.5, -0.1);
     // the vial rack's stand: a steel table at the rig's front left
     const mb = new ModelBuilder(), r = AT.rack;
     mb.box(r.x, 0.86, r.z, 0.9, 0.05, 0.55, 'metal_brushed');
@@ -293,6 +297,7 @@ export class LabRoom {
   shake(p: THREE.Vector3, k: number) { for (const r of this.ropes) { const d = r.p[Math.floor(r.p.length / 2)].distanceTo(p); if (d < 4) r.kick(new THREE.Vector3((Math.random() - 0.5) * 2, 0, (Math.random() - 0.5) * 2).multiplyScalar(k * (1 - d / 4))); } }
   update(dt: number) {
     this.t += dt;
+    if (this.ceil) this.ceil.visible = this.st.camera.position.y < H - 0.7;
     for (const a of this.arm) a.update(dt);
     for (const c of this.cradle) c.update(dt);
     for (const r of this.ropes) r.step(dt);
