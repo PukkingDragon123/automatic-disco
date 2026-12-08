@@ -92,6 +92,8 @@ export const RECIPES: Recipe[] = [
   // Kiln: concrete (soil and carbon); bricks and charcoal come from the chains (logistics/recipes.ts)
   R('kiln_concrete', 'kiln', 'Concrete', { soil: 2, carbon: 1 }, { concrete: 2 }, 8),
   R('kiln_brick_wood', 'kiln', 'Fired Brick (wood fire)', { clay: 3, wood: 1 }, { brick: 4 }, 12),
+  // (the excavator's dirt: nothing on the map gives clay to a claw, so the first bricks are fired from plain earth)
+  R('kiln_brick_soil', 'kiln', 'Fired Brick (earth)', { soil: 4, wood: 1 }, { brick: 3 }, 14),
   // ---------------------------------------------------------------- V9 bio chain
   R('compost_leaves', 'compost', 'Fertilizer (dung and leaves)', { dung: 2, leaves: 3 }, { fertilizer: 2 }, 20),
   R('compost_fibre', 'compost', 'Fertilizer (dung and stalks)', { dung: 2, fibre: 3 }, { fertilizer: 2 }, 20),
