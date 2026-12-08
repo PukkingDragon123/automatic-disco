@@ -126,9 +126,13 @@ def paint(T, C):
     lip = sc & (T.vt > 0.93)
     tone[lip] = np.minimum(tone[lip], 0) - 1
     # at night only the crest's scales glow, along their free edges: a ridge of chevrons of light down the spine
-    ridge = sc & (T.vt > 0.84) & (np.abs(T.R[:, 0]) < 0.035) & (T.N[:, 1] > 0.3)
-    glow[ridge & (T.vt > 0.9)] = 5
+    ridge = sc & (T.vt > 0.84) & (np.abs(T.R[:, 0]) < 0.05) & (T.N[:, 1] > 0.3)
+    glow[ridge & (T.vt > 0.9)] = 6
     glow[ridge & (T.vt <= 0.9)] = 2
+    # and in display a chain of lit free edges runs down each flank, one scale row, nose to tail
+    chain = sc & (T.vt > 0.84) & (np.abs(T.th - 0.36) < 0.035)
+    glow[chain & (T.vt > 0.9)] = 7
+    glow[chain & (T.vt <= 0.9)] = 3
     return zone, tone, glow
 
 
