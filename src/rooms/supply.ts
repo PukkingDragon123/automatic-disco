@@ -45,7 +45,9 @@ type StopK = 'room' | 'site' | 'cut' | 'pick' | 'mach';
 /** items lying on the ground (a demolished room's refund): a pile the drones lift and fly to the stores */
 export interface Litter { id: string; n: number; x: number; y: number; z: number; obj: THREE.Object3D | null; taken: boolean }
 /** a built machine as the supply reads it (factory.ts FBuilding) */
-interface MachLike { x: number; z: number; dead?: boolean; status?: string; recipe?: { in: Record<string, number | undefined> } | null; inBuf: Map<string, number> }
+/** fed with fodder (refilled below the first number, up to the second) */
+const FEED: Record<string, [number, number]> = { cage_trap: [2, 2], trough: [6, 16] };
+interface MachLike { kind?: string; x: number; z: number; dead?: boolean; status?: string; recipe?: { in: Record<string, number | undefined> } | null; inBuf: Map<string, number> }
 interface Stop { k: StopK; room?: Room; site?: Site; mach?: MachLike; field?: { x: number; y: number; z: number; dead: boolean }; lit?: Litter; x: number; z: number; give: number; landed?: boolean }
 export interface Flight {
   drone: DroneLike; item: string | null; n: number; stops: Stop[]; i: number;
@@ -182,9 +184,13 @@ export class RoomSupply {
     }
     // 3b. a built machine with a recipe, starved of an input the stores hold (the Field Bench's ingots, the
     // smelter's ore before any belt or hauler): a load into its input buffer
+    // (and the beasts' fodder: a Cage Trap's bait, a trough running low; nothing else filled them before a hauler)
+    const fod = (ITEMS as Record<string, unknown>).fodder ? 'fodder' : 'feed';
     for (const b of (f.buildings ?? []) as unknown as MachLike[]) {
-      if (b.dead || !b.recipe || b.status !== 'starved' || this.flights.some((fl) => fl.stops.some((q) => q.mach === b))) continue;
-      for (const [id, need] of Object.entries(b.recipe.in)) {
+      if (b.dead || this.flights.some((fl) => fl.stops.some((q) => q.mach === b))) continue;
+      const food = FEED[b.kind ?? ''];
+      if (food ? (b.inBuf.get(fod) ?? 0) >= food[0] : !b.recipe || b.status !== 'starved') continue;
+      for (const [id, need] of Object.entries(food ? { [fod]: food[1] / 3 } : b.recipe!.in)) {
         const short = (need ?? 0) * 3 - (b.inBuf.get(id) ?? 0), have = f.count(id);
         if (short <= 0 || have < 1 || !(ITEMS as Record<string, unknown>)[id]) continue;
         const n = Math.min(CAP[id] ?? CAP_DEFAULT, Math.ceil(short), have);
