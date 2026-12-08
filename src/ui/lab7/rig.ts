@@ -44,7 +44,8 @@ const CSS = `
 .rg-step .nm { flex: 1; text-align: center; }
 .rg-rows { display: flex; flex-direction: column; gap: 4px; }
 .rg-hd, .rg-row { display: grid; grid-template-columns: 100px minmax(0, 1fr) minmax(0, 1fr) 42px minmax(0, 1.2fr); gap: 5px; align-items: center; }
-.rg-hd span { text-align: center; }
+.rg-hd span { text-align: center; min-width: 0; white-space: nowrap; overflow: hidden; }
+.rg-hd span:nth-child(4) { margin: 0 -5px; }
 .rg-row { min-height: 38px; }
 .rg-plate { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 6px; background: linear-gradient(#2a2c26, #16170f); box-shadow: inset 0 0 0 1px #4a4a3a, 0 0 0 2px #08090c, inset 0 -3px 0 rgba(0,0,0,.4); cursor: help; }
 .rg-plate .k7-t16 { color: var(--k7-amber); font-size: 16px; }
@@ -233,7 +234,8 @@ export class SpliceRig {
     const R = this.R, G = this.grid.body; G.replaceChildren();
     const rows = document.createElement('div'); rows.className = 'rg-rows';
     const hd = document.createElement('div'); hd.className = 'rg-hd';
-    for (const h of ['SLOT', 'MOTHER', 'FATHER', 'VIAL', 'OFFSPRING ODDS']) hd.append(t16(h, 'bz-sub'));
+    for (const h of ['SLOT', 'MOTHER', 'FATHER', 'VIAL']) hd.append(t16(h, 'bz-sub'));
+    const oh = t16('', 'bz-sub'); hd.append(oh); fitWords(oh, ['OFFSPRING ODDS', 'ODDS']);
     rows.append(hd);
     for (const s of SLOTS) {
       const v = this.vials.find((x) => x.slot === s);
