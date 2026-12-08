@@ -47,6 +47,8 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     },
     install: () => { const k = [...document.querySelectorAll('button')].find((b) => b.textContent?.trim().includes('INSTALL') && !b.disabled) as HTMLButtonElement | undefined; k?.click(); return !!k; },
     L: () => L,
+    hover: (s: string | null) => { const ok = L?.holo?.hoverSlot(s as never) ?? false; steps(0.8); return ok; },
+    parts: () => L?.holo ? L.holo.kid.parts.map((p) => `${p.slot}:${p.src}`).join(' ') : null,
     ready: () => !!L && L.room.cradle.every((c) => c.jaws.length > 0) && !!L.room.lever && !!L.room.glass,
     state: () => ({ station: L?.station, booked: L?.booked, err: L?.err, run: !!L?.run, mother: L?.mother, father: L?.father, vials: L?.vials.length, kid: L?.kid ? L.kid.bounds().max.toArray().concat(L.kid.bounds().min.toArray()).map((v) => +v.toFixed(2)) : null }),
   };

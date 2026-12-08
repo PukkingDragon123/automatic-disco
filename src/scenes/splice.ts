@@ -70,7 +70,7 @@ export function runSplice(L: SpliceLab) {
       at('draw', 2.4, () => {
         scSfx('squelch', 0.9);
         for (let i = 0; i < 2; i++) { const b = L.parents[i]; if (b) b.squash = [0.94, 1.03]; room.armHose[i].pulse(0xff5040, 1.1); st.fx.burst(backs[i].x, backs[i].y, backs[i].z, 10, 0xff6040, { glow: true, speed: 0.6, size: 1.6, life: 0.5 }); }
-        L.mon.a.show(); L.mon.b.show();
+        L.holo?.par[0].flash(); L.holo?.par[1].flash();
       });
       at('draw2', 2.7, () => { for (const b of L.parents) if (b) b.squash = [1, 1]; for (let i = 0; i < 2; i++) room.armHose[i].pulse(0xff5040, 1.1); });
       // ---- 3.4: arms to the rig, vials down the rail into the drum
@@ -93,7 +93,7 @@ export function runSplice(L: SpliceLab) {
           st.fx.arc(a, b, 0.12, 0x8ff4ff, 0.3); scSfx('zap', 0.35);
         }
       }
-      at('inject', 4.6, () => { scSfx('hiss', 0.7); for (let k = 0; k < 4; k++) room.ropes[4 + (k % 3)]?.pulse(0x5ef0d0, 1.4 + k * 0.2); room.ropes[2].pulse(0x5ef0d0, 1.2); room.ropes[3].pulse(0x5ef0d0, 1.2); });
+      at('inject', 4.6, () => { if (L.holo) L.holo.kid.explodeGoal = 0; scSfx('hiss', 0.7); for (let k = 0; k < 4; k++) room.ropes[4 + (k % 3)]?.pulse(0x5ef0d0, 1.4 + k * 0.2); room.ropes[2].pulse(0x5ef0d0, 1.2); room.ropes[3].pulse(0x5ef0d0, 1.2); });
       at('inject2', 5.4, () => { for (let k = 0; k < 3; k++) room.ropes[4 + k]?.pulse(0x5ef0d0, 1.3); scSfx('pulse', 0.6); });
       // ---- 6.8: the tank
       at('tank', 6.8, () => {
@@ -137,7 +137,7 @@ export function runSplice(L: SpliceLab) {
       });
       at('refill', SPLICE_END - 0.8, () => { room.vat.goal = 0.86; room.vat.bubbles = 0.4; room.tankLight.intensity = 14; });
       if (t >= SPLICE_END) {
-        L.spliceProg = 0;
+        L.spliceProg = 0; if (L.holo) L.holo.kid.explodeGoal = 1;
         for (const o of vialsAt) { const vo = L.vialObj(o.v); if (vo) vo.m.visible = true; }
         if (!why) { L.vials = []; L.place(); }
         L.note(why ? `Dry run done: ${why}` : `Booked. ${A.name} and ${B.name} walk to the Breeding Pen; the litter is due ${Math.round(AGE.gestation / 60)} min after they mate.`, why ? 'err' : 'ok');
@@ -145,6 +145,6 @@ export function runSplice(L: SpliceLab) {
       }
       return true;
     },
-    dispose() { if (glass) glass.position.y = glassY; if (injector && inj0) injector.position.copy(inj0); room.vat.goal = 0.86; for (let i = 0; i < 2; i++) { room.cradle[i].set(false); room.arm[i].rest(); } },
+    dispose() { if (L.holo) L.holo.kid.explodeGoal = 1; if (glass) glass.position.y = glassY; if (injector && inj0) injector.position.copy(inj0); room.vat.goal = 0.86; for (let i = 0; i < 2; i++) { room.cradle[i].set(false); room.arm[i].rest(); } },
   };
 }

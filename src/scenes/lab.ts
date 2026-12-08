@@ -28,14 +28,17 @@ import { gbuf, F_EMIT } from '../gfx/gbuf';
 import { pkey, panel, type PKey, type Panel } from '../ui/kit/panel';
 import { uiSfx } from '../ui/kit/sound';
 import { installKitStyle } from '../ui/kit/style';
-import { ico, t16, portraitOf, cardCSS } from '../ui/lab7/cards';
+import { ico, t16, portraitOf, portrait, cardCSS } from '../ui/lab7/cards';
 import { likely, vialLabel, SpliceRig, type RigOpts } from '../ui/lab7/rig';
 import { Stage, type Shot } from './stage';
 import { LabRoom, AT } from './room';
 import { Beast3D } from './beast3d';
 import { Monitor, Scan, loadFonts, C } from './holo';
-import { paintGenome, paintScan, paintOdds, paintKid, paintCost, paintLineage, paintGrow, paintSeq, SLOT_COL } from './paint';
+import { paintScan, paintOdds, paintKid, paintCost, paintLineage, paintGrow, paintSeq, SLOT_COL } from './paint';
 import { scSfx } from './sounds';
+import { GeneHolo } from './geneholo';
+import { pxCanvas, pxKey } from '../ui/icons8/px';
+import { SRC_CSS } from './hologram';
 import { runSplice } from './splice';
 import { openImplant } from './implant';
 
@@ -51,7 +54,16 @@ export const SHOTS: Record<Station, Shot> = {
   implant: { at: V3(-7.4, 1.3, 0.5), yaw: 0.35, pitch: 0.3, dist: 6.4, fov: 38 },
 };
 /** the screens that would stand between a station's camera and its subject */
-const HIDE: Partial<Record<Station, string[]>> = { incubate: ['bs'], birth: ['bs', 'kid'], implant: ['as', 'a'] };
+const HIDE: Partial<Record<Station, string[]>> = { incubate: ['bs'], birth: ['bs', 'kid'], implant: ['as'] };
+const STEP_ICO: Record<string, string> = { select: 'machine:pen', sequence: 'machine:sequencer', splice: 'item:gene_vial', incubate: 'machine:breeder', birth: 'item:egg' };
+/** a floating icon: a 32 x 32 pixel icon with its short name under it (no key, no frame) */
+function fico(icon: string, label: string, fn: () => void) {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'sl-fi';
+  const key = pxKey(icon), cv = key ? pxCanvas(key, 32) : null;
+  b.append(cv ?? ico(icon, 32), Object.assign(document.createElement('span'), { textContent: label }));
+  b.onclick = () => { uiSfx('tab', 0.5); fn(); };
+  return Object.assign(b, { setOn: (on: boolean) => b.classList.toggle('on', on) });
+}
 const STEPS: [Station, string][] = [['select', 'SELECT'], ['sequence', 'SEQUENCE'], ['splice', 'SPLICE'], ['incubate', 'INCUBATE'], ['birth', 'BIRTH']];
 
 const CSS = `
@@ -88,6 +100,13 @@ const CSS = `
 .sl-banner.bad { box-shadow: inset 0 0 0 2px #ff6a50, 0 0 0 3px #05070a, 0 0 30px rgba(255,106,80,.4); }
 .sl-banner.bad .bz-sub { color: #ff8a6a; }
 body.sl-open .h7, body.sl-open .hud7, body.sl-open #hud { visibility: hidden; }
+/* floating icons (V7's LIMBOPHOBIA rules: menu buttons are floating icons with their short name under them) */
+.sl-fi { background: none; border: 0; padding: 0 6px; display: flex; flex-direction: column; align-items: center; gap: 1px; cursor: pointer; transition: transform .12s cubic-bezier(.3,1.6,.5,1); }
+.sl-fi canvas { width: 32px; height: 32px; image-rendering: pixelated; filter: drop-shadow(0 2px 0 rgba(0,0,0,.7)); }
+.sl-fi span { font: 18px 'OW Text', monospace; color: #e8dcc0; text-shadow: 1px 1px 0 #20160c, 2px 2px 0 rgba(0,0,0,.55); white-space: nowrap; }
+.sl-fi:hover { transform: translateY(-2px) scale(1.07); } .sl-fi.on span { color: #7ff8e8; } .sl-fi.on canvas { filter: drop-shadow(0 0 5px #7ff8e8) drop-shadow(0 2px 0 rgba(0,0,0,.7)); }
+.sl-steps { background: none !important; box-shadow: none !important; gap: 0 !important; } .sl-steps .ar { color: #7ff8e8; text-shadow: 1px 1px 0 #000; }
+.sl-ttl { background: none !important; box-shadow: none !important; }
 `;
 let css = false;
 function installCSS() { cardCSS(); installKitStyle(); if (css) return; css = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); }
@@ -103,11 +122,12 @@ export class SpliceLab {
   parents: [Beast3D | null, Beast3D | null] = [null, null]; scans: [Scan | null, Scan | null] = [null, null];
   kid: Beast3D | null = null; kidGenome: Genome | null = null; kidScan: Scan | null = null; fc: Forecast | null = null;
   readonly mon: Record<string, Monitor> = {};
+  holo: GeneHolo | null = null; kidPic: HTMLCanvasElement | null = null; private pics = new Map<string, HTMLCanvasElement>();
   private hid = new Set<string>();
   private stepsEl = document.createElement('div'); private lastSt = '';
   private vobj: VialObj[] = []; private vmat = new Map<string, THREE.Material>();
   private glassM: THREE.Material; private capM: THREE.Material; private vg: THREE.BufferGeometry; private fg: THREE.BufferGeometry; private cg: THREE.BufferGeometry;
-  private keys = new Map<Station, PKey>(); private say: HTMLSpanElement; private tip: HTMLDivElement; private banner: HTMLDivElement;
+  private keys = new Map<Station, { setOn(on: boolean): void }>(); private say: HTMLSpanElement; private tip: HTMLDivElement; private banner: HTMLDivElement;
   private plates: HTMLDivElement[] = []; private pick: Panel | null = null; private lever: PKey;
   private sig = ''; private sigT = 0; private paused: boolean;
   /** the running splice (scenes/splice.ts) or implant (scenes/implant.ts) sequence, ticked each frame */
@@ -133,15 +153,15 @@ export class SpliceLab {
     const ttl = document.createElement('div'); ttl.className = 'sl-ttl';
     ttl.append(ico('helix', 30), t16('SPLICE LAB', 'k7-t32'));
     const steps = this.stepsEl; steps.className = 'sl-steps';
-    STEPS.forEach(([s, l], i) => { const k = pkey(l, () => this.go(s), { h: 28, tone: 'steel', lamp: 'green', sound: 'tab' }); this.keys.set(s, k); if (i) steps.append(Object.assign(document.createElement('span'), { className: 'ar', textContent: '>>' })); steps.append(k); });
+    STEPS.forEach(([s, l], i) => { const k = fico(STEP_ICO[s], l, () => this.go(s)); this.keys.set(s, k); if (i) steps.append(Object.assign(document.createElement('span'), { className: 'ar', textContent: '>>' })); steps.append(k); });
     top.append(ttl, Object.assign(document.createElement('span'), { className: 'sp' }),
-      pkey('CONSOLE', () => this.console(), { h: 30, tone: 'cream', icon: ico('flask', 18) as HTMLCanvasElement }),
-      pkey('IMPLANT', () => void this.implant(), { h: 30, tone: 'cream', icon: ico('wrench', 18) as HTMLCanvasElement }),
-      pkey('BEASTS', () => { this.close(); void import('../ui/lab7/beasts').then(({ openBeasts }) => openBeasts(g)); }, { h: 30, tone: 'cream', icon: ico('beast', 18) as HTMLCanvasElement }),
-      pkey('CLOSE  ESC', () => this.close(), { h: 30, tone: 'steel' }));
+      fico('machine:lab', 'CONSOLE', () => this.console()),
+      fico('machine:implant_fab', 'IMPLANT', () => void this.implant()),
+      fico('machine:pen', 'BEASTS', () => { this.close(); void import('../ui/lab7/beasts').then(({ openBeasts }) => openBeasts(g)); }),
+      fico('hud:lock', 'ESC', () => this.close()));
     const bot = document.createElement('div'); bot.className = 'sl-bot';
     this.say = t16('', 'sl-say');
-    this.lever = pkey('PULL LEVER  SPLICE', () => this.splice(), { h: 40, tone: 'red', lamp: 'amber', hazard: true, sound: 'confirm' });
+    this.lever = pkey('SPLICE', () => this.splice(), { h: 40, tone: 'red', lamp: 'amber', hazard: true, sound: 'confirm' });
     bot.append(ico('helix', 22), this.say, this.lever);
     this.tip = document.createElement('div'); this.tip.className = 'sl-tip';
     this.banner = document.createElement('div'); this.banner.className = 'sl-banner';
@@ -155,6 +175,7 @@ export class SpliceLab {
     this.father = o.father ?? ad.find((b) => b.id !== this.mother)?.id ?? null;
     this.setParent(0, this.mother, true); this.setParent(1, this.father, true);
     this.monitors();
+    this.holo = new GeneHolo(this); st.onDispose(() => { this.holo?.dispose(); this.holo = null; });
     this.vialRack();
     this.levers();
     this.refresh(true);
@@ -238,8 +259,8 @@ export class SpliceLab {
         hover: (on) => this.hoverTip(on ? o : null),
         drag: {
           start: () => { ok = false; this.hoverTip(null); },
-          move: (ray) => { const t = (1.25 - ray.origin.y) / (ray.direction.y || -1e-3); if (t > 0) { o.goal.copy(ray.origin).addScaledVector(ray.direction, t); o.goal.y = 1.25; ok = Math.abs(o.goal.z - LabRoom.RAIL.z) < 0.45 && o.goal.x > LabRoom.RAIL.x0 - 0.2 && o.goal.x < LabRoom.RAIL.x1 + 0.2; } },
-          end: () => { if (ok) { this.load(v, true); } else o.goal.copy(this.loadedIndex(v) >= 0 ? this.railAt(this.loadedIndex(v)) : o.home); },
+          move: (ray) => { this.holo?.dragOver(v, ray); const t = (1.25 - ray.origin.y) / (ray.direction.y || -1e-3); if (t > 0) { o.goal.copy(ray.origin).addScaledVector(ray.direction, t); o.goal.y = 1.25; ok = Math.abs(o.goal.z - LabRoom.RAIL.z) < 0.45 && o.goal.x > LabRoom.RAIL.x0 - 0.2 && o.goal.x < LabRoom.RAIL.x1 + 0.2; } },
+          end: (ray) => { if (this.holo?.dropVial(v, ray)) return; if (ok) { this.load(v, true); } else o.goal.copy(this.loadedIndex(v) >= 0 ? this.railAt(this.loadedIndex(v)) : o.home); },
         },
       });
     });
@@ -285,6 +306,8 @@ export class SpliceLab {
     if (this.run) return;
     this.run = openImplant(this, beast ?? this.mother ?? this.adults()[0]?.id ?? null, part);
   }
+  /** a live 3D portrait of a beast (the lab7 cards' renderer), kept per beast */
+  portrait(b: Beast) { const k = `${b.id}|${b.genome.seed}`; let c = this.pics.get(k); if (!c) { c = portraitOf(this.R, b, 64); this.pics.set(k, c); } return c; }
   showBanner(title: string, sub: string, bad = false, ms = 4200) {
     const B = this.banner; B.className = 'sl-banner' + (bad ? ' bad' : ''); B.replaceChildren(t16(title, 'k7-t32'), t16(sub, 'bz-sub'));
     requestAnimationFrame(() => B.classList.add('on'));
@@ -316,16 +339,14 @@ export class SpliceLab {
   private monitors() {
     const st = this.st, M = (k: string, o: ConstructorParameters<typeof Monitor>[1], x: number, y: number, z: number, yaw = 0) => (this.mon[k] = new Monitor(st, o).at(x, y, z, yaw));
     const ca = AT.cradle;
-    M('a', { w: 1.9, h: 1.3, px: 300, title: 'MOTHER', col: C.amber }, ca[0].x - 0.2, 3.25, ca[0].z + 0.5, 0.15).paint = (g, W, H, t) => paintGenome(g, W, H, t, this.beast(0), 'MOTHER', this.vials, C.amber);
-    M('as', { w: 1.35, h: 1.05, px: 224, title: 'SCAN', col: C.amber }, ca[0].x - 2.0, 2.15, ca[0].z + 1.3, 0.35).paint = (g, W, H, t) => paintScan(g, W, H, t, this.beast(0), this.scans[0], C.amber, this.R.now);
-    M('b', { w: 1.9, h: 1.3, px: 300, title: 'FATHER', col: C.cyan }, ca[1].x + 0.2, 3.25, ca[1].z + 0.5, -0.15).paint = (g, W, H, t) => paintGenome(g, W, H, t, this.beast(1), 'FATHER', this.vials, C.cyan);
-    M('bs', { w: 1.35, h: 1.05, px: 224, title: 'SCAN', col: C.cyan }, ca[1].x + 1.75, 2.15, ca[1].z + 1.35, -0.35).paint = (g, W, H, t) => paintScan(g, W, H, t, this.beast(1), this.scans[1], C.cyan, this.R.now);
-    M('odds', { w: 2.5, h: 1.3, px: 400, title: 'ODDS', col: C.teal }, AT.rig.x, 3.55, AT.rig.z + 0.6).paint = (g, W, H, t) => paintOdds(g, W, H, t, this.fc, this.spliceProg, C.teal);
-    M('kid', { w: 1.45, h: 0.95, px: 240, title: 'KID', col: C.violet }, AT.rig.x + 1.9, 3.05, AT.rig.z - 0.7, -0.2).paint = (g, W, H, t) => paintKid(g, W, H, t, this.kidGenome, this.kidScan, this.fc, C.violet);
-    M('cost', { w: 1.4, h: 1.05, px: 232, title: 'RUN', col: C.green }, AT.rig.x - 1.9, 3.05, AT.rig.z - 0.7, 0.2).paint = (g, W, H, t) => paintCost(g, W, H, t, this.costData(), C.green);
-    M('lin', { w: 1.7, h: 1.05, px: 272, title: 'LINEAGE', col: C.violet }, AT.nest.x + 1.6, 2.6, AT.nest.z - 1.2, -0.7).paint = (g, W, H, t) => paintLineage(g, W, H, t, this.beast(0), this.beast(1), (id) => (id === null ? null : this.R.byId(id)), this.kidGenome, C.violet);
-    M('grow', { w: 1.5, h: 0.95, px: 240, title: 'GROW', col: C.teal }, AT.incubator.x - 1.75, 2.35, AT.incubator.z + 0.9, -0.45).paint = (g, W, H, t) => paintGrow(g, W, H, t, this.growK, this.kidGenome, C.teal);
-    M('seq', { w: 1.5, h: 1.0, px: 240, title: 'SEQ', col: C.teal }, AT.sequencer.x, 3.0, AT.sequencer.z + 0.9).paint = (g, W, H, t) => paintSeq(g, W, H, t, this.R.bank.queue.map((q) => ({ label: SLOT_NAME[q.slot], k: Math.min(1, q.t / 40) })), this.R.bank.samples.length, this.R.bank.vials, C.teal);
+    M('as', { w: 1.35, h: 1.05, px: 150, title: 'SCAN', col: SRC_CSS.a }, ca[0].x - 2.0, 2.15, ca[0].z + 1.3, 0.35).paint = (g, W, H, t) => paintScan(g, W, H, t, this.beast(0), this.scans[0], SRC_CSS.a, this.R.now);
+    M('bs', { w: 1.35, h: 1.05, px: 150, title: 'SCAN', col: SRC_CSS.b }, ca[1].x + 1.75, 2.15, ca[1].z + 1.35, -0.35).paint = (g, W, H, t) => paintScan(g, W, H, t, this.beast(1), this.scans[1], SRC_CSS.b, this.R.now);
+    M('odds', { w: 2.0, h: 1.0, px: 220, title: 'ODDS', col: C.teal }, AT.rig.x, 4.55, AT.rig.z - 0.6).paint = (g, W, H, t) => paintOdds(g, W, H, t, this.fc, this.spliceProg, this.holo?.src ?? {}, C.teal);
+    M('kid', { w: 1.45, h: 0.95, px: 160, title: 'KID', col: C.violet }, AT.rig.x + 2.0, 3.25, AT.rig.z - 0.7, -0.2).paint = (g, W, H, t) => paintKid(g, W, H, t, this.kidGenome, this.kidScan, this.fc, this.kidPic, C.violet);
+    M('cost', { w: 1.4, h: 1.05, px: 154, title: 'RUN', col: C.green }, AT.rig.x - 2.0, 3.25, AT.rig.z - 0.7, 0.2).paint = (g, W, H, t) => paintCost(g, W, H, t, this.costData(), C.green);
+    M('lin', { w: 1.7, h: 1.05, px: 187, title: 'LINEAGE', col: C.violet }, AT.nest.x + 1.6, 2.6, AT.nest.z - 1.2, -0.7).paint = (g, W, H, t) => paintLineage(g, W, H, t, this.beast(0), this.beast(1), (id) => (id === null ? null : this.R.byId(id)), (b) => this.portrait(b), this.kidPic, C.violet);
+    M('grow', { w: 1.5, h: 0.95, px: 165, title: 'GROW', col: C.teal }, AT.incubator.x - 1.75, 2.35, AT.incubator.z + 0.9, -0.45).paint = (g, W, H, t) => paintGrow(g, W, H, t, this.growK, this.kidGenome, C.teal);
+    M('seq', { w: 1.5, h: 1.0, px: 165, title: 'SEQ', col: C.teal }, AT.sequencer.x, 3.0, AT.sequencer.z + 0.9).paint = (g, W, H, t) => paintSeq(g, W, H, t, this.R.bank.queue.map((q) => ({ label: SLOT_NAME[q.slot], k: Math.min(1, q.t / 40) })), this.R.bank.samples.length, this.R.bank.vials, C.teal);
     let d = 0.3;
     for (const m of Object.values(this.mon)) { m.show(d); d += 0.12; }
   }
@@ -343,7 +364,7 @@ export class SpliceLab {
     this.fc = A && B ? forecast(A.genome, B.genome, { ...this.R.spliceOpts(this.vials), vials: this.vials }) : null;
     const kg = this.fc && A && B ? likely(this.fc.slots, A.genome.seed ^ B.genome.seed) : null;
     if (changed || !this.kidScan) {
-      this.kidGenome = kg; this.kidScan = null;
+      this.kidGenome = kg; this.kidScan = null; this.kidPic = kg ? portrait(designOf(kg), `kid|${kg.seed}|${sig}`, 64) : null; this.holo?.invalidate();
       if (kg) { try { const kb = new Beast3D(designOf(kg), { fit: 1.4 }); const geo = kb.geometry(); if (geo) this.kidScan = new Scan(geo); kb.dispose(); } catch { /* no sculpt */ } }
     }
     for (const m of Object.values(this.mon)) m.redraw();
@@ -358,6 +379,7 @@ export class SpliceLab {
     for (const b of this.parents) b?.update(dt);
     this.kid?.update(dt);
     if (this.station !== this.lastSt) { this.lastSt = this.station; this.lightKeys(); this.stepsEl.style.display = this.station === 'implant' ? 'none' : ''; }
+    this.holo?.update(dt);
     for (const [k, m] of Object.entries(this.mon)) {
       const h = !!HIDE[this.station]?.includes(k);
       if (h !== this.hid.has(k)) { if (h) { m.hide(); this.hid.add(k); } else { m.show(0); this.hid.delete(k); } }

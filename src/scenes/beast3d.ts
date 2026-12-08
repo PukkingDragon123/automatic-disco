@@ -97,5 +97,7 @@ export class Beast3D {
   /** the beast's world bounds now */
   bounds() { return this.mesh ? new THREE.Box3().setFromObject(this.mesh) : new THREE.Box3(this.pos.clone(), this.pos.clone()); }
   geometry() { return this.sp ? this.sp.model.geo : null; }
+  /** the sculpted model (null while the realistic model is still loading: its cut would be the stand-in) */
+  model() { const m = this.sp?.model; return m && !(m as unknown as { live?: unknown }).live ? m : null; }
   dispose() { this.glowM?.dispose(); if (this.mesh) { this.root.remove(this.mesh); (this.mesh.material as THREE.Material).dispose(); } this.mesh = null; }
 }
