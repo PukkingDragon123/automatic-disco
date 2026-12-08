@@ -75,6 +75,265 @@
   "screens": {},
   "notes": "factory assembler: bed, conveyor, cabinet, two SCARA arms part0/part1 (yaw about y at their pivots)"
  },
+ "bio_arm": {
+  "name": "bio_arm",
+  "file": "models/v9/bio_arm.glb",
+  "bytes": 37128,
+  "tris": 778,
+  "atlas": 128,
+  "density": 32,
+  "min": [
+   -0.25,
+   -3.2,
+   -0.22
+  ],
+  "max": [
+   0.25,
+   -0.1846,
+   0.2292
+  ],
+  "nodes": {
+   "turret": {
+    "at": [
+     0.0,
+     -0.53,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "upper": {
+    "at": [
+     0.0,
+     -0.82,
+     0.0
+    ],
+    "parent": "turret",
+    "kind": "part"
+   },
+   "fore": {
+    "at": [
+     0.0,
+     -1.87,
+     0.0
+    ],
+    "parent": "upper",
+    "kind": "part"
+   },
+   "head": {
+    "at": [
+     0.0,
+     -2.82,
+     0.0
+    ],
+    "parent": "fore",
+    "kind": "part"
+   },
+   "tip": {
+    "at": [
+     0.0,
+     -3.2,
+     0.0
+    ],
+    "parent": "head",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "gantry arm: the body is the trolley (slide x) > turret (yaw) > upper (pitch) > fore (pitch) > head (pitch); tip"
+ },
+ "bio_console": {
+  "name": "bio_console",
+  "file": "models/v9/bio_console.glb",
+  "bytes": 35232,
+  "tris": 808,
+  "atlas": 128,
+  "density": 32,
+  "min": [
+   -0.4097,
+   -0.0198,
+   -0.7117
+  ],
+  "max": [
+   0.5099,
+   1.6971,
+   0.25
+  ],
+  "nodes": {
+   "lever": {
+    "at": [
+     0.32,
+     1.04,
+     -0.08
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "lever pedestal; lever pitches about x"
+ },
+ "bio_cradle": {
+  "name": "bio_cradle",
+  "file": "models/v9/bio_cradle.glb",
+  "bytes": 119344,
+  "tris": 2925,
+  "atlas": 256,
+  "density": 32,
+  "min": [
+   -1.11,
+   0.0,
+   -0.753
+  ],
+  "max": [
+   1.252,
+   1.98,
+   0.753
+  ],
+  "nodes": {
+   "lamp": {
+    "at": [
+     -0.89,
+     1.75,
+     -0.595
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "jaw0": {
+    "at": [
+     0.0,
+     0.36,
+     -0.555
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "jaw1": {
+    "at": [
+     0.0,
+     0.36,
+     0.555
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "port": {
+    "at": [
+     -1.01,
+     1.98,
+     -0.595
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "beast": {
+    "at": [
+     0.0,
+     0.42,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "parent cradle; jaw0 (-z) / jaw1 (+z) hinge along x; beast / port"
+ },
+ "bio_gantry": {
+  "name": "bio_gantry",
+  "file": "models/v9/bio_gantry.glb",
+  "bytes": 79736,
+  "tris": 1864,
+  "atlas": 512,
+  "density": 32,
+  "min": [
+   -6.0,
+   -0.5682,
+   -0.2
+  ],
+  "max": [
+   6.0,
+   0.91,
+   0.214
+  ],
+  "nodes": {
+   "port0": {
+    "at": [
+     -5.1,
+     -0.47,
+     -0.14
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "port1": {
+    "at": [
+     -3.6429,
+     -0.47,
+     -0.14
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "port2": {
+    "at": [
+     -2.1857,
+     -0.47,
+     -0.14
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "port3": {
+    "at": [
+     -0.7286,
+     -0.47,
+     -0.14
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "port4": {
+    "at": [
+     0.7286,
+     -0.47,
+     -0.14
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "port5": {
+    "at": [
+     2.1857,
+     -0.47,
+     -0.14
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "port6": {
+    "at": [
+     3.6429,
+     -0.47,
+     -0.14
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "port7": {
+    "at": [
+     5.1,
+     -0.47,
+     -0.14
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "12 m overhead rail; port0..7 hose drops"
+ },
  "bio_implant_table": {
   "name": "bio_implant_table",
   "file": "models/v9/bio_implant_table.glb",
@@ -132,6 +391,100 @@
   },
   "screens": {},
   "notes": "implant table; beast = where the beast lies (head +x), arm = welder tip"
+ },
+ "bio_incubator": {
+  "name": "bio_incubator",
+  "file": "models/v9/bio_incubator.glb",
+  "bytes": 146848,
+  "tris": 4004,
+  "atlas": 256,
+  "density": 32,
+  "min": [
+   -1.09,
+   0.0,
+   -1.166
+  ],
+  "max": [
+   0.9466,
+   3.092,
+   0.9503
+  ],
+  "nodes": {
+   "glass": {
+    "at": [
+     0.0,
+     0.5,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "lid": {
+    "at": [
+     0.0,
+     2.52,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "lamp": {
+    "at": [
+     0.0,
+     3.02,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "core": {
+    "at": [
+     0.0,
+     1.51,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "floor": {
+    "at": [
+     0.0,
+     0.5,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "port0": {
+    "at": [
+     0.363,
+     2.98,
+     0.1123
+    ],
+    "parent": "lid",
+    "kind": "anchor"
+   },
+   "port1": {
+    "at": [
+     -0.2788,
+     2.98,
+     0.2582
+    ],
+    "parent": "lid",
+    "kind": "anchor"
+   },
+   "port2": {
+    "at": [
+     -0.0843,
+     2.98,
+     -0.3705
+    ],
+    "parent": "lid",
+    "kind": "anchor"
+   }
+  },
+  "screens": {},
+  "notes": "incubation tank; glass lifts, lid; core / floor / port0..2"
  },
  "bio_nest": {
   "name": "bio_nest",
