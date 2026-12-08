@@ -48,6 +48,7 @@ import { faunaOf } from '../fauna/system';
 import { physicsOf } from '../physics/system';
 import { socketPos, ring, cloud, dust } from '../life/abilities/fx';
 import { creatureCall } from '../juice/sounds';
+import { kickDust } from '../juice/dust';
 import { itemOr } from './furniture';
 
 export interface RogueRun {
@@ -122,7 +123,8 @@ const DEF: Record<RogueKind, RogueDef> = {
         R.ranch.emote(c, 7, 2);
         // a fresh heap behind it
         const bx = c.x - Math.sin(c.yaw) * c.radius, bz = c.z - Math.cos(c.yaw) * c.radius;
-        R.ranch.g.fx.burst(bx, c.y + c.size * 0.25, bz, 10, BROWN, { speed: 0.7, up: 0.3, size: 3.4, life: 1.2, grav: 8 });
+        R.ranch.g.fx.dust(bx, c.y + c.size * 0.2, bz, 6, BROWN, { rx: 0.25, speed: 0.5, up: 0.25, size: 3.2, life: 1.2, grav: 0.4 });
+        kickDust(R.ranch.g, bx, c.y + 0.05, bz, 5, { rx: 0.35, speed: 0.7, up: 0.3, size: 2.6, life: 0.8 });
         const f = R.fouls.get(run.room ?? -1); if (f) R.pile(f, bx, bz);
         if (Math.random() < 0.4) sfx('squelch', 1.2, R.vol(c) * 0.6);
       }
@@ -166,7 +168,7 @@ const DEF: Record<RogueKind, RogueDef> = {
       // it comes apart: the parts drop (into the stores, the deconstruct refund), the casing flies in pieces
       const name = m.def.name;
       R.chips('metal', m.x, m.y + 0.6, m.z, 30, 0, 0, 5);
-      R.ranch.g.fx.burst(m.x, m.y + 0.8, m.z, 26, 0x6b6863, { speed: 3, up: 3.5, size: 4, life: 1.1, grav: 7 });
+      kickDust(R.ranch.g, m.x, m.y + 0.1, m.z, 18, { rx: 0.9, speed: 2.2, up: 1.1, size: 4, life: 1.2 });
       physicsOf(R.ranch.g)?.world.explode({ x: m.x, y: m.y + 0.5, z: m.z }, 3, 4);
       sfx('thunk-metal', 0.9, R.vol(c)); sfx('crack', 0.7, R.vol(c));
       const bill = Object.entries(m.def.cost ?? {}).filter(([, n]) => (n as number) > 0).slice(0, 3).map(([id, n]) => `${n} ${(ITEMS[id as ItemId]?.name ?? id).toLowerCase()}`).join(', ');
@@ -245,7 +247,7 @@ const DEF: Record<RogueKind, RogueDef> = {
         c.atkAnim = run.work % 1.4 < 0.4 ? 0 : c.atkAnim;
         const hx = c.x + Math.sin(c.yaw) * c.radius, hz = c.z + Math.cos(c.yaw) * c.radius, y = R.ranch.g.world.surfaceY(hx, hz);
         R.chips('dirt', hx, y + 0.1, hz, 5, -Math.sin(c.yaw), -Math.cos(c.yaw), 3);
-        R.ranch.g.fx.burst(hx, y + 0.15, hz, 4, R.ranch.g.region.pal.soil, { speed: 1.2, up: 1.4, size: 3, life: 0.8, grav: 7 });
+        kickDust(R.ranch.g, hx, y + 0.08, hz, 4, { rx: 0.2, speed: 1, up: 0.7, size: 2.8, life: 0.8 });
         if (Math.random() < 0.5) sfx('thunk', 1.3, R.vol(c) * 0.6);
         // the spoil heap grows behind it
         const gx = c.x - Math.sin(c.yaw) * c.radius * 1.4, gz = c.z - Math.cos(c.yaw) * c.radius * 1.4;
@@ -369,7 +371,7 @@ const DEF: Record<RogueKind, RogueDef> = {
           sfx('thunk', 0.8, R.vol(c)); sfx('hit', c.size, R.vol(c) * 0.7);
           const hp = room ? SHELL_MATS[room.mat]?.hpPerM ?? 60 : 60, P = physicsOf(R.ranch.g);
           const broke = P ? P.shells.damage(room, run.at, hp * 0.36, { x: c.x - s.nx, y: c.y + 0.6, z: c.z - s.nz }) : run.work > 4;
-          R.ranch.g.fx.burst(s.mx, room.y + 0.7, s.mz, 8, 0x8a7a5a, { speed: 1.6, up: 1, size: 2.6, life: 0.6, grav: 6 });
+          kickDust(R.ranch.g, s.mx, room.y + 0.1, s.mz, 8, { rx: 0.5, speed: 1.4, up: 0.8, size: 3, life: 0.8 });
           if (broke || run.work > 7 || !room.shell.plan.segs[run.at] || room.shell.broken.has(run.at)) {
             if (!broke && P && !room.shell.broken.has(run.at)) P.shells.breakSeg(room, run.at, { x: c.x, y: c.y + 0.6, z: c.z });
             toast(`<b>${run.rt.b.name}</b> burst a wall of the <b>${room.label()}</b> and wanders out.`, 'warn', 4600);
@@ -412,7 +414,7 @@ const DEF: Record<RogueKind, RogueDef> = {
         const out = itemOr('iron_pellet'), f = R.ranch.f;
         const got = f && ITEMS[out as ItemId] ? f.add(out as ItemId, n, c.x, c.z) : 0;
         const bx = c.x - Math.sin(c.yaw) * c.radius, bz = c.z - Math.cos(c.yaw) * c.radius;
-        R.ranch.g.fx.burst(bx, c.y + c.size * 0.25, bz, 10, 0x8a5a3a, { speed: 0.8, up: 0.4, size: 2.4, life: 0.9, grav: 8 });
+        kickDust(R.ranch.g, bx, c.y + 0.05, bz, 6, { rx: 0.3, speed: 0.8, up: 0.35, size: 2.6, life: 0.8 });
         sfx('squelch', 1.3, R.vol(c) * 0.6);
         if (got > 0) R.ranch.pop(c, `+${got} IRON PELLETS`, 'info');
       }
@@ -582,7 +584,7 @@ export class RogueRuns {
       if (f.fxT <= 0) {
         f.fxT = 0.35;
         const x = b.x0 + Math.random() * b.w, z = b.z0 + Math.random() * b.d, y = this.ranch.g.world.surfaceY(x, z);
-        this.ranch.g.fx.burst(x, y + 0.2, z, 2, STINK, { speed: 0.3, up: 0.8, size: 3, life: 1.6, grav: -0.6 });
+        this.ranch.g.fx.dust(x, y + 0.2, z, 2, STINK, { rx: 0.2, speed: 0.25, up: 0.7, size: 3.4, life: 1.8, grav: -0.5, alpha: 0.5 });
       }
       if (f.noteT <= 0) {
         f.noteT = 3;
@@ -661,7 +663,8 @@ export class RogueRuns {
     if (!(BEAST_HIT.impulse && BEAST_HIT.impulse(v, push, at))) faunaOf(g)?.abilities.knock(v, dir.x, dir.z, o.knock);
     v.stunT = Math.max(v.stunT, 0.5);
     const hx = (c.x + v.x) / 2, hz = (c.z + v.z) / 2, hy = v.y + v.size * 0.4;
-    g.fx.burst(hx, hy, hz, o.bite ? 12 : 8, o.bite ? 0xa82a2a : 0x8a7a5a, { speed: 2, up: 1.2, size: 2.4, life: 0.6, grav: 6 });
+    if (o.bite) g.fx.burst(hx, hy, hz, 12, 0xa82a2a, { speed: 2, up: 1.2, size: 2.4, life: 0.6, grav: 6 });
+    kickDust(g, v.x, v.y + 0.05, v.z, o.bite ? 5 : 8, { rx: v.size * 0.3, speed: 1.3, up: 0.4, size: 2.4 + v.size * 0.5, life: 0.8 });
     sfx('hit', Math.max(0.5, c.size), this.vol(c)); sfx('thunk', 0.9, this.vol(c) * 0.6);
     this.host()?.shake?.(0.02, 0.15);
     if (v.hp <= 0 && !v.dead) g.world.kill(v, c);
@@ -811,8 +814,8 @@ export class RogueRuns {
     const c = run.rt.c!, g = this.ranch.g, H = this.host();
     const at = new THREE.Vector3(c.x, c.y + c.size * 0.55, c.z);
     sfx('ab-burst', 1.2, this.vol(c)); sfx('ab-pop', 0.8, this.vol(c));
-    g.fx.burst(at.x, at.y, at.z, 60, WOOL, { speed: 4.5, up: 3, size: 4.2, life: 1.6, grav: 3 });
-    g.fx.burst(at.x, at.y, at.z, 24, 0xd8b028, { speed: 3, up: 2, size: 2, life: 0.8, grav: 8 });
+    g.fx.dust(at.x, at.y, at.z, 40, WOOL, { rx: c.size * 0.3, speed: 3.6, up: 1.8, size: 4.4, life: 1.8, grav: 0.6, alpha: 0.85 });
+    kickDust(g, c.x, c.y + 0.05, c.z, 16, { rx: c.size * 0.45, speed: 2.4, up: 0.5, size: 3.4, life: 1.1 });
     if (H) { cloud(H, at.x, at.y - 0.2, at.z, 2.4, 40, WOOL, 0xe0d8c0); ring(H, c.x, g.world.surfaceY(c.x, c.z), c.z, 4, WOOL, 56, false, 3.4); }
     for (let i = 0; i < 10; i++) this.gore()?.splat(c.x + rnd(-2, 2), c.z + rnd(-2, 2), rnd(0.25, 0.6), 0xe8e2d2, { cell: 2 + (i % 4), rot: Math.random() * 6, life: 240 });
     physicsOf(g)?.world.explode({ x: at.x, y: at.y, z: at.z }, 3.5, 4);

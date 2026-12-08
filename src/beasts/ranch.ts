@@ -57,6 +57,7 @@ import { FODDER, SAMPLE, REAGENT, VIAL, itemOr, trapDoor } from './furniture';
 import { glbAnchor } from '../factory/glbMachines';
 import { RogueRuns, rogueLabel } from './rogue';
 import { creatureCall } from '../juice/sounds';
+import { kickDust } from '../juice/dust';
 import { penCourtship } from '../life/courtship/pen';
 import { FaunaCatch, faunaVial, geneLabel, type FaunaTag } from './specimens';
 
@@ -294,7 +295,7 @@ export class Ranch {
       // a Pen rests 25% faster (on top of the bed or the idle rest)
       const restK = this.effect(home && room === home ? home : room, 'rest');
       if (restK && b.needs.rest > restBefore) b.needs.rest = Math.min(100, b.needs.rest + (b.needs.rest - restBefore) * restK);
-      if (out.ate && rt.trough) { this.emote(c, 9, 1.2); if (this.r.chance(0.5)) this.g.fx.burst(c.x, c.y + c.size * 0.3, c.z, 3, 0x9aa04a, { speed: 0.6, up: 1, size: 2, life: 0.4, grav: 5 }); }
+      if (out.ate && rt.trough) { this.emote(c, 9, 1.2); if (this.r.chance(0.5)) kickDust(this.g, c.x + Math.sin(c.yaw) * c.radius, c.y + 0.05, c.z + Math.cos(c.yaw) * c.radius, 3, { rx: 0.2, speed: 0.5, up: 0.4, size: 2.2, life: 0.6 }); }
       for (const e of out.events) this.event(rt, e);
       if (b.dead) return;
       this.produce(rt, 1);
@@ -466,7 +467,7 @@ export class Ranch {
     c.x += (w.x - c.x) * Math.min(1, dt * 4); c.z += (w.z - c.z) * Math.min(1, dt * 4); c.mind = 'idle'; c.order = null;
     const h = glbAnchor(p, 'head'); if (h) this.face(c, h.x, h.z);
     rt.shearT = (rt.shearT ?? 0) + dt;
-    if (this.r.chance(dt * 5)) this.g.fx.burst(c.x + this.r.range(-0.4, 0.4), c.y + c.size * 0.6, c.z + this.r.range(-0.3, 0.3), 2, 0xe8e0d0, { speed: 0.6, up: 0.8, size: 2.5, life: 0.8, grav: 2 });
+    if (this.r.chance(dt * 5)) this.g.fx.dust(c.x + this.r.range(-0.4, 0.4), c.y + c.size * 0.6, c.z + this.r.range(-0.3, 0.3), 2, 0xe8e0d0, { rx: 0.15, speed: 0.5, up: 0.5, size: 2.8, life: 1, grav: 0.8 });
     if (rt.shearT < 4) return;
     const o = glbAnchor(p, 'out') ?? p;
     this.clip(rt, o.x, o.z);
@@ -515,8 +516,9 @@ export class Ranch {
       const got = f.add(p[0] as ItemId, p[1] * (dbl ? 2 : 1), c.x, c.z);
       if (got > 0) {
         this.pop(c, `+${got} ${(ITEMS[p[0] as ItemId]?.name ?? p[0]).toUpperCase()}`, 'good');
-        if (j === 'fertilizer') this.g.fx.burst(c.x - Math.sin(c.yaw) * c.radius, c.y + c.size * 0.2, c.z - Math.cos(c.yaw) * c.radius, 6, 0x5a4022, { speed: 0.5, up: 0.4, size: 3, life: 0.9, grav: 6 });
-        else this.g.fx.burst(c.x, c.y + c.size * 0.5, c.z, 6, j === 'wool' ? 0xe8e0d0 : j === 'silk' ? 0xf0f4ff : 0xc89a3a, { speed: 0.8, up: 1.2, size: 2.5, life: 0.7, grav: 3 });
+        if (j === 'fertilizer') kickDust(this.g, c.x - Math.sin(c.yaw) * c.radius, c.y + 0.05, c.z - Math.cos(c.yaw) * c.radius, 5, { rx: 0.3, speed: 0.5, up: 0.3, size: 2.8, life: 0.9 });
+        else if (j === 'wool' || j === 'silk') this.g.fx.dust(c.x, c.y + c.size * 0.5, c.z, 5, j === 'wool' ? 0xe8e0d0 : 0xf0f4ff, { rx: 0.25, speed: 0.6, up: 0.7, size: 2.8, life: 0.9, grav: 0.6 });
+        else kickDust(this.g, c.x, c.y + 0.05, c.z, 5, { rx: c.size * 0.3, speed: 0.7, up: 0.35, size: 2.6, life: 0.8 });
       }
     }
   }
@@ -698,7 +700,7 @@ export class Ranch {
     t.inBuf.set(FODDER() as ItemId, Math.max(0, (t.inBuf.get(FODDER() as ItemId) ?? 0) - 2));
     // bait is the cage's food while it waits
     sfx('crack', 1, 0.8); sfx('callS', c.size, 0.7);
-    this.g.fx.burst(t.x, t.y + 0.4, t.z, 12, 0x8a6a40, { speed: 1.4, up: 1, size: 2.5, life: 0.6, grav: 6 });
+    kickDust(this.g, t.x, t.y + 0.05, t.z, 12, { rx: 1, speed: 1.3, up: 0.45, size: 3, life: 0.9 });
     this.pop(c, 'CAUGHT', 'good');
     toast(`The trap shuts on a <b>${speciesName(id)}</b>. Stress 60: feed it and let it rest 2 minutes to tame it.`, 'good', 4600);
     this.note(`Caught a ${speciesName(id)} (${b.name})`);
@@ -787,7 +789,7 @@ export class Ranch {
       const lin = this.book.note(k.genome, this.now);
       const a = (i / Math.max(1, kids.length)) * Math.PI * 2;
       const krt = this.spawnFor(k, x + Math.cos(a) * 0.6, z + Math.sin(a) * 0.6, rt.home);
-      if (krt?.c) { this.g.fx.burst(krt.c.x, krt.c.y + 0.4, krt.c.z, 14, 0xfff0d0, { speed: 1.2, up: 1.6, size: 2.4, life: 0.8, grav: 2 }); this.pop(krt.c, k.lineageName.toUpperCase(), 'good'); }
+      if (krt?.c) { kickDust(this.g, krt.c.x, krt.c.y + 0.05, krt.c.z, 10, { rx: 0.5, speed: 1, up: 0.5, size: 2.8, life: 0.9 }); this.pop(krt.c, k.lineageName.toUpperCase(), 'good'); }
       const log = logs[i];
       if (lin.isNew) { this.path()?.addCI?.(5, 'a new lineage'); toast(`A new lineage is born: <b>${k.lineageName}</b>`, 'good', 5000); }
       const arch = archetypeOf(k.genome);
