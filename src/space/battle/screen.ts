@@ -266,32 +266,40 @@ export class BattleScreen implements Screen {
   /** swing the camera over every ship still in the fight (Z, and once a QA fast-forward ends): fits them, through the
    *  real perspective, into the open middle of the screen between the side panels */
   frameAll(snap = false) {
-    let live = this.b.ships.filter((q) => q.alive && !q.escaped); if (!live.length) return;
+    const live = this.b.ships.filter((q) => q.alive && !q.escaped); if (!live.length) return;
     const C = this.cam, cam = C.cam.clone(), v = new THREE.Vector3(), dMax = Math.min(C.maxDist, 470);
     // the open window in NDC: right of FLEET, left of CONTACTS, under ENGAGEMENT, over ORDERS
     const W = { x0: -0.5, x1: 0.52, y0: -0.62, y1: 0.42 }, cx = (W.x0 + W.x1) / 2, cy = (W.y0 + W.y1) / 2;
-    let tx = 0, tz = 0, d = C.dist, fit = 1;
-    // too spread to fit close enough to read? drop the straggler farthest from the rest and frame the main knot
-    for (;;) {
-    tx = live.reduce((a, q) => a + q.x, 0) / live.length; tz = live.reduce((a, q) => a + q.z, 0) / live.length; d = C.dist;
-    for (let it = 0; it < 24; it++) {
-      const p = C.pitch(d);
-      cam.position.set(tx + Math.sin(C.yaw) * Math.cos(p) * d, Math.sin(p) * d, tz + Math.cos(C.yaw) * Math.cos(p) * d);
-      cam.lookAt(tx, 0.5, tz); cam.updateMatrixWorld();
-      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-      for (const q of live) { v.set(q.x, 0, q.z).project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
-      // zoom so the spread (plus a ship's margin) fills ~80% of the window, then slide the middle of it to the window's middle
-      fit = Math.max((x1 - x0 + 0.12) / ((W.x1 - W.x0) * 0.8), (y1 - y0 + 0.16) / ((W.y1 - W.y0) * 0.8));
-      d = THREE.MathUtils.clamp(d * Math.pow(fit, 0.7), 200, dMax);
-      const ox = (x0 + x1) / 2 - cx, oy = (y0 + y1) / 2 - cy, hw = d * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
-      const a = ox * hw * cam.aspect * 0.8, b = oy * hw * 0.9, sy = Math.sin(C.yaw), cy2 = Math.cos(C.yaw);
-      tx += cy2 * a - sy * b; tz += -sy * a - cy2 * b;
+    const fitTo = (list: typeof live) => {
+      let tx = list.reduce((a, q) => a + q.x, 0) / list.length, tz = list.reduce((a, q) => a + q.z, 0) / list.length, d = C.dist, fit = 1;
+      for (let it = 0; it < 24; it++) {
+        const p = C.pitch(d);
+        cam.position.set(tx + Math.sin(C.yaw) * Math.cos(p) * d, Math.sin(p) * d, tz + Math.cos(C.yaw) * Math.cos(p) * d);
+        cam.lookAt(tx, 0.5, tz); cam.updateMatrixWorld();
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+        for (const q of list) { v.set(q.x, 0, q.z).project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+        // zoom so the spread (plus a ship's margin) fills ~80% of the window, then slide the middle of it to the window's middle
+        fit = Math.max((x1 - x0 + 0.12) / ((W.x1 - W.x0) * 0.8), (y1 - y0 + 0.16) / ((W.y1 - W.y0) * 0.8));
+        d = THREE.MathUtils.clamp(d * Math.pow(fit, 0.7), 200, dMax);
+        const ox = (x0 + x1) / 2 - cx, oy = (y0 + y1) / 2 - cy, hw = d * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+        const a = ox * hw * cam.aspect * 0.8, b = oy * hw * 0.9, sy = Math.sin(C.yaw), cy2 = Math.cos(C.yaw);
+        tx += cy2 * a - sy * b; tz += -sy * a - cy2 * b;
+      }
+      return { tx, tz, d, fit };
+    };
+    let r = fitTo(live);
+    if (r.fit > 1.08 && live.length > 1) {
+      // too spread to read at once: frame the biggest knot (ships within a window's reach of one another; ours break ties)
+      let best = live, score = -1;
+      for (const s0 of live) {
+        const set = live.filter((q) => ((q.x - s0.x) / 150) ** 2 + ((q.z - s0.z) / 95) ** 2 < 1);
+        const k = set.length + set.filter((q) => q.side === 0).length * 0.1;
+        if (k > score) { score = k; best = set; }
+      }
+      r = fitTo(best);
     }
-    if (fit < 1.08 || live.length <= 2) break;
-    const mx = tx, mz = tz; live = [...live].sort((p, q) => Math.hypot(p.x - mx, p.z - mz) - Math.hypot(q.x - mx, q.z - mz)).slice(0, -1);
-    }
-    C.distGoal = d; C.lookAt(tx, tz, snap);
-    if (snap) C.dist = d;
+    C.distGoal = r.d; C.lookAt(r.tx, r.tz, snap);
+    if (snap) C.dist = r.d;
   }
   private sound(e: BEvent) {
     const T = this.cam.target, d = (x: number, z: number) => Math.hypot(x - T.x, z - T.z) * 0.35 + this.cam.dist * 0.25;
