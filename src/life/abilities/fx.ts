@@ -214,7 +214,10 @@ export class Quills {
  *  the world is up, so a blast or a passing foot kicks it); predators go for it */
 export interface Decoy { group: THREE.Group; segs: THREE.Mesh[]; body: PBody | null; x: number; z: number; t: number; life: number; owner: Creature; done: boolean; ph: number }
 export function makeTail(host: FaunaHost, c: Creature, at: THREE.Vector3, dir: THREE.Vector3): Decoy {
-  const col = c.sp.design.colors, L = Math.max(0.25, Math.min(1.4, c.size * 0.45)), n = 7, r0 = Math.max(0.025, c.sp.pheno.length * 0.05 * c.growth);
+  // the girth from the body's length, held to a tail's proportion of the body (the real models' phenotype lengths run
+  // in other units: unclamped, a Woolpuff's dropped tail came out metres thick, a black disc over the beast)
+  const col = c.sp.design.colors, L = Math.max(0.25, Math.min(1.4, c.size * 0.45)), n = 7;
+  const r0 = Math.max(0.025, Math.min((c.sp.pheno.length || 1) * 0.05 * c.growth, Math.max(0.035, Math.min(L * 0.14, c.radius * 0.16))));
   const group = new THREE.Group(), segs: THREE.Mesh[] = [];
   let parent: THREE.Object3D = group;
   for (let i = 0; i < n; i++) {
