@@ -538,7 +538,7 @@ export class Bench {
     for (const [it, need] of cost) {
       const have = store?.count?.(it) ?? 0, ok = have >= need || !!this.g.__freeParts, name = ITEMS[it]?.name ?? it;
       const s = slot(50, { title: name });
-      const im = document.createElement('img'); im.src = itemIcon(it as never, 64); im.width = 34; im.height = 34; im.alt = name;
+      const im = document.createElement('img'); im.src = itemIcon(it as never, 64); im.width = 32; im.height = 32; im.style.imageRendering = 'pixelated'; im.alt = name;
       s.set({ icon: im, count: need, state: ok ? 1 : 4 });
       bindTip(s.el, () => ({ title: name.toUpperCase(), desc: ITEMS[it]?.desc ?? undefined, rows: [['Needed', need], ['In store', this.g.__freeParts ? 'free (test)' : have]], status: ok ? ['Enough in store', 'ok'] : [`Short by ${need - have}: haul it to a store or craft it`, 'bad'] }));
       if (!ok) s.el.classList.add('short');

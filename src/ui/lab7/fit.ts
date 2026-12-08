@@ -266,7 +266,7 @@ export class LabFit {
       for (const [it, n] of Object.entries(pt.cost)) {
         if (!(n > 0)) continue;
         const short = !!this.game && have(this.game, it) < n, c = div('lf8-cc' + (short ? ' no' : ''), cost);
-        const im = new Image(); im.src = itemIcon(it, 32); im.width = im.height = 18; im.style.imageRendering = 'pixelated'; c.append(im);
+        const im = new Image(); im.src = itemIcon(it, 32); im.width = im.height = 16; im.style.imageRendering = 'pixelated'; c.append(im);
         const t = document.createElement('span'); t.className = 'k7-t16'; t.textContent = String(n); c.append(t);
       }
       bindTip(sl.el, () => this.partTip(pt));
@@ -359,7 +359,7 @@ export class LabFit {
       if (!ents.length) this.billEl.append(para('No new parts yet: parts are paid for when the robot installs them at the Implant Table (spares first).', { dim: true }));
       for (const [k, x] of ents) {
         const h = this.game ? have(this.game, k) : x, ok = h >= x, r = div('lf8-br ' + (ok ? 'ok' : 'no'), this.billEl);
-        const im = new Image(); im.src = itemIcon(k, 32); im.width = im.height = 24; im.style.imageRendering = 'pixelated'; r.append(im);
+        const im = new Image(); im.src = itemIcon(k, 32); im.width = im.height = 32; im.style.imageRendering = 'pixelated'; r.append(im);
         const nm = document.createElement('span'); nm.className = 'k7-t16 n'; nm.textContent = clean(ITEMS[k]?.name ?? k);
         const v = document.createElement('span'); v.className = 'k7-t16 v'; v.textContent = `${x} needed · ${h} in stores`;
         r.append(nm, v);

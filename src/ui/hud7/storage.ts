@@ -5,8 +5,7 @@
 // down. Click the crate to open the container grids (the pod hold and the fullest store side by side); click a cell to
 // open the store that holds most of that kind; tooltips list every item by name with its count.
 import type { Game } from '../../game/game';
-import { IconLive } from '../icons8/studio';
-import { mStoreCrate } from '../icons8/ship';
+import { pxCanvas as pxIcon } from '../icons8/px';
 import { shadowBlob, pxCanvas } from '../kit/mat';
 import { P } from '../kit/px';
 import { Counter, pop, floatUp, burst, squash } from '../kit/juice';
@@ -29,7 +28,7 @@ const fmt = (n: number) => (n >= 10000 ? Math.round(n / 1000) + 'k' : n >= 1000 
 
 export class StorageWidget {
   readonly el: HTMLDivElement;
-  private view: IconLive;
+  private view: { cv: HTMLCanvasElement };
   private slots: { cat: Cat; el: HTMLDivElement; icon: HTMLImageElement; count: Counter; last: number; arrow: HTMLImageElement; moved: number; delta: number }[] = [];
   private acc = 0; private first = true; private lastFloat = 0;
   private byCat: Record<string, Map<string, number>> = {}; private cap: HTMLDivElement; private names: HTMLDivElement;
@@ -44,13 +43,14 @@ export class StorageWidget {
     const col = document.createElement('div'); col.className = 's8-crate';
     const crate = document.createElement('button'); crate.type = 'button'; crate.className = 'h7-crate'; crate.setAttribute('aria-label', 'Stores');
     crate.append(pxCanvas(shadowBlob(44, 8, 0.6), 2, 'h7-crate-sh'));
-    // ICONS v8: the stores crate is a studio prop (an open timber crate heaped with goods) that turns while hovered
-    this.view = new IconLive(() => mStoreCrate(), { w: (big ? 50 : 42) * 2, h: (big ? 42 : 34) * 2, res: (devicePixelRatio || 1) * hudZoom(), hotSpin: 0.9, fill: 0.92 });
-    crate.append(this.view.cv);
-    crate.addEventListener('pointerenter', (e) => { this.view.hot(true); if (e.pointerType === 'mouse') uiSfx('hover', 0.5); });
-    crate.addEventListener('pointermove', (e) => this.view.point(e.clientX, e.clientY));
-    crate.addEventListener('pointerleave', () => this.view.hot(false));
-    crate.addEventListener('pointerdown', (e) => { e.stopPropagation(); this.view.press(1.2); squash(crate, 0.6); uiSfx('clunk', 0.6); });
+    // V9 4.1: the stores crate is its 32 x 32 pixel sprite (an open crate heaped with goods) at 2x, nearest neighbour,
+    // drawn at the device's whole multiple; it lifts on hover and squashes on a press
+    const css = 64, dev = css * Math.max(1, Math.round((devicePixelRatio || 1) * hudZoom()));
+    const cv = pxIcon('hud:stores', dev) ?? document.createElement('canvas'); cv.className = 'k7-model s8-crate-px'; cv.style.width = cv.style.height = css + 'px';
+    this.view = { cv }; void big;
+    crate.append(cv);
+    crate.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') uiSfx('hover', 0.5); });
+    crate.addEventListener('pointerdown', (e) => { e.stopPropagation(); squash(crate, 0.6); uiSfx('clunk', 0.6); });
     crate.addEventListener('click', (e) => { e.stopPropagation(); this.expand(true); });
     this.cap = document.createElement('div'); this.cap.className = 'k8-label s8-name'; this.cap.textContent = 'STORES';
     // the total rolls digit by digit too (the kit Counter), its unit after it
@@ -135,7 +135,7 @@ export class StorageWidget {
       const r = this.view.cv.getBoundingClientRect();
       burst(r.left + r.width / 2, r.top + r.height * 0.4, { n: 14, ramp: P.ochre, speed: 200, up: 140, spread: 1.4, gravity: 700, kind: 'chip', life: 0.7 });
       uiSfx('open', 0.6);
-      this.view.poke(6);
+      squash(this.view.cv, 0.7);
       ui.open(all[0] as never);
       const fullest = all.slice(1).map((c) => ({ c, n: c.contents().reduce((s, q) => s + q.n, 0) })).sort((a, b) => b.n - a.n)[0];
       if (fullest && fullest.n > 0) ui.open(fullest.c as never);
@@ -163,6 +163,7 @@ function injectStorageCSS() {
 .h7-crate { position: relative; border: 0; background: none; padding: 0; margin: 0 0 2px; cursor: pointer; pointer-events: auto; line-height: 0; transform-origin: 50% 100%; transition: transform .22s cubic-bezier(.2,.9,.3,1.5), filter .15s; }
 .h7-crate:hover { transform: translateY(-5px); filter: brightness(1.15) drop-shadow(0 0 8px rgba(255,200,110,.55)); }
 .h7-crate .k7-model { position: relative; z-index: 1; display: block; }
+.s8-crate-px { image-rendering: pixelated; }
 .h7-crate-sh { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 0; }
 .s8-name { line-height: 18px; }
 .s8-total { line-height: 18px; display: flex; align-items: flex-start; }
@@ -172,14 +173,13 @@ function injectStorageCSS() {
 .s8-cell { position: relative; width: 60px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 4px 0 4px; cursor: pointer; transition: transform .18s cubic-bezier(.2,.9,.3,1.6); }
 .s8-cell::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s; background: radial-gradient(ellipse 70% 50% at 50% 40%, rgba(255,196,110,.25), rgba(255,196,110,0) 70%); }
 .s8-cell.hot::before { opacity: 1; }
-.s8-cell .h7-res-ic { display: block; width: 36px; height: 36px; image-rendering: pixelated; filter: drop-shadow(2px 2px 0 rgba(5,6,8,.55)); pointer-events: none; transition: transform .18s cubic-bezier(.2,.9,.3,1.6); }
-.s8-cell.hot .h7-res-ic { transform: translateY(-4px) scale(1.08); }
+.s8-cell .h7-res-ic { display: block; width: 32px; height: 32px; image-rendering: pixelated; filter: drop-shadow(2px 2px 0 rgba(5,6,8,.55)); pointer-events: none; transition: transform .18s cubic-bezier(.2,.9,.3,1.6); }
+.s8-cell.hot .h7-res-ic { transform: translateY(-4px); }
 .s8-cell .h7-res-n { display: flex; justify-content: center; color: var(--k8-val); }
 .s8-cell .h7-res-name { font-size: 16px; letter-spacing: 0; }
 .s8-arw { position: absolute; right: 3px; top: 4px; opacity: 0; transition: opacity .3s; }
 .s8-arw.on { opacity: 1; }
 .h7-store.big .s8-cell, .b8.big .s8-cell { width: 70px; }
-.b8.big .s8-cell .h7-res-ic { width: 44px; height: 44px; }
 .b8.big .s8-crate { width: 104px; }
 `;
   document.head.append(s);

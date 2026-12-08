@@ -61,7 +61,7 @@ export async function panelSheet() {
   ms.append(meter('PWR', st.power / 8, { w: 170, col: 'amber', value: st.power }).el, meter('RCH', st.reach / 14, { w: 170, col: 'teal', value: st.reach }).el, meter('SPD', (st.speed + 2) / 7, { w: 170, col: 'green', value: st.speed }).el, meter('KW', st.draw / 10, { w: 170, col: 'red', value: st.draw }).el, meter('KG', st.mass / 8, { w: 170, col: 'white', value: st.mass }).el);
   spec.body.append(ms);
   const bill = document.createElement('div'); bill.style.cssText = 'display:flex;gap:8px;margin-top:14px;flex-wrap:wrap';
-  for (const [it, n] of Object.entries(cost)) { const s = slot(54, {}); const im = document.createElement('img'); im.src = itemIcon(it as never, 64); im.width = 38; im.height = 38; im.alt = ITEMS[it as never]?.name ?? it; s.set({ icon: im, count: n, state: 1 }); bill.append(s.el); }
+  for (const [it, n] of Object.entries(cost)) { const s = slot(54, {}); const im = document.createElement('img'); im.src = itemIcon(it as never, 64); im.width = 32; im.height = 32; im.style.imageRendering = 'pixelated'; im.alt = ITEMS[it as never]?.name ?? it; s.set({ icon: im, count: n, state: 1 }); bill.append(s.el); }
   spec.body.append(bill);
   root.append(spec.el);
 

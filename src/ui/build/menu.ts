@@ -42,7 +42,7 @@ const LETTER: Record<BuildCat, string> = { extraction: 'A', storage: 'B', logist
 /** an item with have/need (or just the need) in ink: its icon and the numbers */
 export const chip = (id: ItemId, have: number | null, need: number, big = false) => {
   const lack = have !== null && have < need;
-  return `<span class="cr-chip ${lack ? 'lack' : ''} ${big ? 'big' : ''}" title="${esc(ITEMS[id]?.name ?? id)}"><img src="${itemIcon(id, 44)}" alt=""><b>${have === null ? need : fmt(Math.min(have, 9999))}</b>${have === null ? '' : `<i>/${need}</i>`}</span>`;
+  return `<span class="cr-chip ${lack ? 'lack' : ''} ${big ? 'big' : ''}" title="${esc(ITEMS[id]?.name ?? id)}"><img src="${itemIcon(id, 32)}" alt=""><b>${have === null ? need : fmt(Math.min(have, 9999))}</b>${have === null ? '' : `<i>/${need}</i>`}</span>`;
 };
 type DetStage = Stage & { live: Live; tokens: THREE.Mesh[]; kind: FKind };
 
