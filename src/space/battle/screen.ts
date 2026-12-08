@@ -271,17 +271,20 @@ export class BattleScreen implements Screen {
     // the open window in NDC: right of FLEET, left of CONTACTS, under ENGAGEMENT, over ORDERS
     const W = { x0: -0.5, x1: 0.52, y0: -0.62, y1: 0.42 }, cx = (W.x0 + W.x1) / 2, cy = (W.y0 + W.y1) / 2;
     const fitTo = (list: typeof live) => {
-      let tx = list.reduce((a, q) => a + q.x, 0) / list.length, tz = list.reduce((a, q) => a + q.z, 0) / list.length, d = C.dist, fit = 1;
+      // start high: from too close, a ship behind the lens projects to nonsense and the fit runs away
+      let tx = list.reduce((a, q) => a + q.x, 0) / list.length, tz = list.reduce((a, q) => a + q.z, 0) / list.length, d = dMax, fit = 1;
       for (let it = 0; it < 24; it++) {
         const p = C.pitch(d);
         cam.position.set(tx + Math.sin(C.yaw) * Math.cos(p) * d, Math.sin(p) * d, tz + Math.cos(C.yaw) * Math.cos(p) * d);
         cam.lookAt(tx, 0.5, tz); cam.updateMatrixWorld();
         let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-        for (const q of list) { v.set(q.x, 0, q.z).project(cam); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+        let bad = false;
+        for (const q of list) { v.set(q.x, 0, q.z).project(cam); if (Math.abs(v.z) > 1) bad = true; v.x = THREE.MathUtils.clamp(v.x, -3, 3); v.y = THREE.MathUtils.clamp(v.y, -3, 3); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
         // zoom so the spread (plus a ship's margin) fills ~80% of the window, then slide the middle of it to the window's middle
         fit = Math.max((x1 - x0 + 0.12) / ((W.x1 - W.x0) * 0.8), (y1 - y0 + 0.16) / ((W.y1 - W.y0) * 0.8));
+        if (bad) fit = Math.max(fit, 3);
         d = THREE.MathUtils.clamp(d * Math.pow(fit, 0.7), 200, dMax);
-        const ox = (x0 + x1) / 2 - cx, oy = (y0 + y1) / 2 - cy, hw = d * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+        const ox = THREE.MathUtils.clamp((x0 + x1) / 2 - cx, -1, 1), oy = THREE.MathUtils.clamp((y0 + y1) / 2 - cy, -1, 1), hw = d * Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
         const a = ox * hw * cam.aspect * 0.8, b = oy * hw * 0.9, sy = Math.sin(C.yaw), cy2 = Math.cos(C.yaw);
         tx += cy2 * a - sy * b; tz += -sy * a - cy2 * b;
       }
@@ -293,12 +296,12 @@ export class BattleScreen implements Screen {
       let best = live, score = -1;
       for (const s0 of live) {
         const set = live.filter((q) => ((q.x - s0.x) / 150) ** 2 + ((q.z - s0.z) / 95) ** 2 < 1);
-        const k = set.length + set.filter((q) => q.side === 0).length * 0.1;
+        const k = set.length + set.filter((q) => q.side === 0).length * 0.1 + this.b.debris.filter((dd) => !dd.taken && ((dd.x - s0.x) / 150) ** 2 + ((dd.z - s0.z) / 95) ** 2 < 1).length * 0.01;
         if (k > score) { score = k; best = set; }
       }
       r = fitTo(best);
     }
-    C.distGoal = r.d; C.lookAt(r.tx, r.tz, snap);
+    const B = C.bounds; C.distGoal = r.d; C.lookAt(THREE.MathUtils.clamp(r.tx, B.x0, B.x1), THREE.MathUtils.clamp(r.tz, B.z0, B.z1), snap);
     if (snap) C.dist = r.d;
   }
   private sound(e: BEvent) {
