@@ -94,6 +94,7 @@ export function gbuf<T extends THREE.Material>(mat: T, flag: GFlag | number = 1)
   if (m.__gb) { if (typeof flag !== 'number') m.__gbFlag = flag; else m.__gbFlag.value = flag; return mat; }
   m.__gb = true;
   m.__gbFlag = typeof flag === 'number' ? { value: flag } : flag;
+  crispMaps(mat);
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey();
   mat.onBeforeCompile = (sh, r) => {
@@ -115,6 +116,29 @@ export function gbuf<T extends THREE.Material>(mat: T, flag: GFlag | number = 1)
   };
   mat.customProgramCacheKey = () => (m.__area ? 'gbA|' : 'gb|') + prevKey;
   return mat;
+}
+
+const SHARP: Partial<Record<THREE.TextureFilter, THREE.TextureFilter>> = {
+  [THREE.LinearFilter]: THREE.NearestFilter,
+  [THREE.LinearMipmapLinearFilter]: THREE.NearestMipmapLinearFilter,
+  [THREE.LinearMipmapNearestFilter]: THREE.NearestMipmapNearestFilter,
+};
+/**
+ * Art bible 4.1: texels stay visible on every model. Every colour map of a material drawn into the G-buffer samples
+ * nearest within a mip level (a trilinear or bilinear map smears the pixel art into realistic mush); between levels it
+ * may still blend, which keeps far surfaces from shimmering. A texture opts out with userData.smooth.
+ */
+export function crispMaps(mat: THREE.Material) {
+  const m = mat as unknown as Record<string, THREE.Texture | null | undefined>;
+  for (const key of ['map', 'emissiveMap', 'alphaMap']) {
+    const t = m[key];
+    if (!t || !t.isTexture || t.userData?.smooth || (t as THREE.Texture & { isRenderTargetTexture?: boolean }).isRenderTargetTexture) continue;
+    const mag = t.magFilter === THREE.LinearFilter ? THREE.NearestFilter : t.magFilter, min = SHARP[t.minFilter] ?? t.minFilter;
+    if (mag === t.magFilter && min === t.minFilter) continue;
+    t.magFilter = mag as THREE.MagnificationTextureFilter; t.minFilter = min as THREE.MinificationTextureFilter;
+    // already uploaded: upload again with the new sampling (a texture not yet sent picks it up on its first upload)
+    if (t.version > 0 && t.image) t.needsUpdate = true;
+  }
 }
 
 /**

@@ -41,8 +41,10 @@ export const L = {
   veinIron: 38, veinLumen: 39, veinCopper: 40, veinGold: 41, veinCoal: 42, veinSulphur: 43, veinGravium: 44,
   /** spring mineral crust terraces, from above (terrain.setGeo A >= 128: 0 white, 1 ochre, 2 rust) */
   crustWhite: 45, crustOchre: 46, crustRust: 47,
+  /** the older forest floor: mossy, rooty, fewer leaves (LITTER's second variant) */
+  litterB: 48,
 } as const;
-export const LAYERS = 48;
+export const LAYERS = 49;
 /** rock family -> strata layer, ore kind -> vein layer (terrain.setGeo ids) */
 export const FAMILY_SIDE = [L.rockSide, L.sandstoneSide, L.basaltSide, L.limestoneSide, L.slateSide, L.graniteSide, L.tuffSide];
 export const VEIN_LAYER = [L.veinIron, L.veinLumen, L.veinCopper, L.veinGold, L.veinCoal, L.veinSulphur, L.veinGravium];
@@ -62,7 +64,7 @@ export const BLOCKS: Record<number, { top: number[]; side: number; deep: number;
   [B.BASALT]: { top: [L.basalt], side: L.basaltSide, deep: L.basaltSide, name: 'basalt' },
   [B.ORE]: { top: [L.ore], side: L.oreSide, deep: L.rockSide, name: 'ferrite' },
   [B.CRYSTAL]: { top: [L.crystal], side: L.crystalSide, deep: L.rockSide, name: 'lumen crystal' },
-  [B.LITTER]: { top: [L.litter], side: L.grassSide, deep: L.soil, name: 'leaf litter' },
+  [B.LITTER]: { top: [L.litter, L.litterB], side: L.grassSide, deep: L.soil, name: 'leaf litter' },
   [B.GRAVEL]: { top: [L.gravel], side: L.gravel, deep: L.rockSide, name: 'gravel' },
   [B.CRATER]: { top: [L.crater], side: L.crater, deep: L.basaltSide, name: 'impact glass' },
 };
@@ -390,8 +392,12 @@ function mud(pc: PixelCanvas, c: number, seed: number) {
 
 /** clay: sun-baked crazing, plates with up-curled lit rims and dark cracks between */
 function clay(pc: PixelCanvas, c: number, seed: number) {
+  // dried mud-crack: plates of uneven size curled up at their lit rims, the cracks a shade (not a black grout, which
+  // reads as paving), hairline cracks inside the larger plates, grit and the odd pebble lodged in them
   const r = new Rand(seed), C = RF(c);
-  plates(pc, r, 9, C, [3, 3, 4], { bevel: true, seam: 0, joint: 1 });
+  plates(pc, r, k(8), C, [2, 3, 3, 4], { bevel: true, seam: 1, joint: 1 });
+  for (let i = 0; i < 3 * AREA; i++) crackLine(pc, r.int(0, T - 1), r.int(0, T - 1), r.int(3, 7), C[1], C[4], r);
+  for (let i = 0; i < 8 * AREA; i++) pc.set(r.int(0, T - 1), r.int(0, T - 1), C[r.pick([1, 2, 5])]);
   for (let i = 0; i < 2 * AREA; i++) stone(pc, r.int(0, T - 1), r.int(0, T - 1), r.range(3, 4.5), r.range(2.5, 3.5), C, r, C[0]);
   tidy(pc);
 }
@@ -641,19 +647,131 @@ function crystal(pc: PixelCanvas, rock: number, cry: number, seed: number, side:
 }
 
 /** leaf litter: soil strewn with drawn leaves at every angle (browned, a few still fresh), twigs across them */
-function litter(pc: PixelCanvas, soil: number, foliage: number[], seed: number) {
-  soilTop(pc, soil, seed, 0.3);
-  const r = new Rand(seed + 5), Tw = rampNamed('fur');
-  for (let i = 0; i < AREA; i++) { let x = r.int(0, T - 1), y = r.int(0, T - 1); const dx = r.pick([-1, 1]); for (let j = 0; j < r.int(6, 12); j++) { pc.set(x, y, Tw[3]); pc.set(x, y + 1, Tw[1]); x += dx; if (r.chance(0.25)) y += 1; } }
-  // fallen leaves in the browns of the soil and the cured straw, a rare one still in the planet's leaf colour, and
-  // dropped in loose drifts rather than evenly, so the litter has places where it lies thick
-  const browns: number[][] = [rampNamed('fur'), rampNamed('ochre'), rampNamed('clay'), rampNamed('soil')];
-  const heaps = Array.from({ length: 5 }, () => [r.range(0, T), r.range(0, T)]);
-  for (let i = 0; i < 14 * AREA; i++) {
-    const R0 = r.chance(0.04) ? rampFor(r.pick(foliage)) : r.pick(browns), hp = r.chance(0.55) ? r.pick(heaps) : null;
-    const lx = hp ? hp[0] + r.range(-20, 20) : r.range(0, T), ly = hp ? hp[1] + r.range(-14, 14) : r.range(0, T);
-    leafStroke(pc, ((lx % T) + T) % T, ((ly % T) + T) % T, r.range(0, Math.PI * 2), r.range(3, 5.5), r.range(1.2, 2), R0, r, { midrib: false, notch: r.chance(0.2) });
+/** the forest floor per biome: the fallen leaves' hues (most to least), how much needle mat, moss, root and how big
+ *  the leaves are (k units, 32 per metre) */
+interface Floor { leaves: RampName[]; needles: number; moss: number; roots: number; leaf: [number, number]; dens: number }
+const FLOOR: Record<string, Floor> = {
+  meadow: { leaves: ['ochre', 'rust', 'fur'], needles: 0.2, moss: 1, roots: 1, leaf: [4.4, 6.6], dens: 1 },
+  jungle: { leaves: ['olive', 'fur', 'ochre'], needles: 0, moss: 1.5, roots: 1.6, leaf: [5.5, 8.5], dens: 1.1 },
+  savanna: { leaves: ['straw', 'ochre', 'sand'], needles: 0.1, moss: 0.25, roots: 0.6, leaf: [3.6, 5], dens: 0.7 },
+  marsh: { leaves: ['olive', 'fur', 'soil'], needles: 0.15, moss: 1.7, roots: 1.3, leaf: [4.4, 6.6], dens: 0.95 },
+  highland: { leaves: ['rust', 'ochre', 'fur'], needles: 1, moss: 1.2, roots: 1.2, leaf: [3.6, 5], dens: 0.6 },
+  tundra: { leaves: ['rust', 'straw', 'slate'], needles: 1.2, moss: 0.9, roots: 0.8, leaf: [3.2, 4.6], dens: 0.45 },
+  desert: { leaves: ['straw', 'soil', 'ochre'], needles: 0.3, moss: 0.1, roots: 0.7, leaf: [3.2, 4.6], dens: 0.5 },
+  crystal: { leaves: ['straw', 'slate', 'ochre'], needles: 0.3, moss: 0.4, roots: 0.7, leaf: [3.6, 5], dens: 0.6 },
+  ashland: { leaves: ['soil', 'fur', 'rust'], needles: 0.4, moss: 0.15, roots: 0.9, leaf: [3.6, 5], dens: 0.6 },
+};
+const pickW = <T>(r: Rand, list: T[]) => list[r.chance(0.5) ? 0 : r.chance(0.6) ? 1 : Math.min(2, list.length - 1)];
+/** a mask's contact shadow: texels just below and right of it, outside it, take the shade colour */
+function castShadow(pc: PixelCanvas, M: Mask, col: number) {
+  for (let y = 0; y < M.h + 1; y++) for (let x = 0; x < M.w + 1; x++) {
+    const X = x + M.x0, Y = y + M.y0;
+    if (!M.has(X, Y) && (M.has(X - 1, Y) || M.has(X, Y - 1) || M.has(X - 1, Y - 1))) pc.set(X, Y, col);
   }
+}
+/** a stick: a wandering line, its upper texel lit where it is thick, its shadow cast under it, a side shoot or two */
+function twig(pc: PixelCanvas, r: Rand, x: number, y: number, len: number, ang: number, Tw: number[], shade: number, thick: boolean, depth = 0) {
+  const pts: [number, number][] = [];
+  let a = ang;
+  for (let s = 0; s < len; s++) { a += r.range(-0.14, 0.14); x += Math.cos(a); y += Math.sin(a); pts.push([Math.round(x), Math.round(y)]); }
+  for (const [X, Y] of pts) { pc.set(X + 1, Y + 1, shade); if (thick) pc.set(X, Y + 2, shade); }
+  pts.forEach(([X, Y], i) => {
+    const t = i / len;
+    pc.set(X, Y, Tw[i % 6 === 0 ? 2 : 3]);
+    // a thick stick is two texels: its lit top (bark ticks in it) over its shaded underside
+    if (thick && t < 0.7) { pc.set(X, Y + 1, Tw[2]); if (i % 3 !== 1) pc.set(X, Y, Tw[4]); }
+  });
+  if (depth < 1) for (let k = r.int(0, 2); k > 0; k--) {
+    const i = r.int(2, Math.max(2, pts.length - 3)), [X, Y] = pts[Math.min(i, pts.length - 1)];
+    twig(pc, r, X, Y, len * r.range(0.25, 0.45), a + r.pick([-1, 1]) * r.range(0.5, 1.0), Tw, shade, false, depth + 1);
+  }
+}
+/** an exposed root: a ribbon that tapers as it runs, diving under the litter now and then, lit along its upper edge,
+ *  the darkest bark step on its lower edge, a contact shadow, bark ticks along its back */
+function rootRun(pc: PixelCanvas, r: Rand, x: number, y: number, len: number, ang: number, w0: number, Rr: number[], shade: number) {
+  const pts: [number, number, number][] = [];
+  let a = ang;
+  for (let s = 0; s < len; s += 0.5) { a += r.range(-0.07, 0.07); x += Math.cos(a) * 0.5; y += Math.sin(a) * 0.5; pts.push([x, y, s / len]); }
+  const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+  const M = new Mask(Math.floor(Math.min(...xs) - w0 - 2), Math.floor(Math.min(...ys) - w0 - 2), Math.ceil(Math.max(...xs) - Math.min(...xs) + w0 * 2 + 5), Math.ceil(Math.max(...ys) - Math.min(...ys) + w0 * 2 + 5));
+  const dive = r.range(0.3, 0.75), diveW = r.range(0.04, 0.1);
+  for (const [px, py, t] of pts) {
+    if (Math.abs(t - dive) < diveW) continue;
+    const w = Math.max(0.6, w0 * (1 - t * 0.75));
+    for (let oy = -w; oy <= w; oy += 0.5) for (let ox = -w; ox <= w; ox += 0.5) if (ox * ox + oy * oy <= w * w) M.add(Math.floor(px + ox), Math.floor(py + oy));
+  }
+  castShadow(pc, M, shade);
+  const n = Rr.length - 1;
+  M.ink(pc, Rr, (X, Y) => ((X * 7 + Y * 3) % 9 === 0 ? n - 4 : n - 3), { dark: 0, lit: n - 1 });
+}
+/** a moss cushion: a lumpy blob, mottled in two steps, lit on its upper left, sporophyte stalks pricking out of it */
+function mossCushion(pc: PixelCanvas, r: Rand, cx: number, cy: number, rad: number, Mr: number[], shade: number, spore: number) {
+  const M = new Mask(Math.floor(cx - rad * 1.6), Math.floor(cy - rad * 1.6), Math.ceil(rad * 3.2) + 3, Math.ceil(rad * 3.2) + 3);
+  for (let k = r.int(3, 6); k > 0; k--) fillPoly(blobPts(cx + r.range(-rad, rad) * 0.6, cy + r.range(-rad, rad) * 0.5, rad * r.range(0.5, 0.9), rad * r.range(0.4, 0.75), 7, r), (x, y) => M.add(x, y));
+  castShadow(pc, M, shade);
+  const n = Mr.length - 1, ph = r.int(0, 5);
+  M.ink(pc, Mr, (X, Y) => (((X >> 1) * 5 + (Y >> 1) * 3 + ph) % 4 === 0 ? n - 2 : (X + Y * 2 + ph) % 7 === 0 ? n - 4 : n - 3), { dark: 1, lit: n - 1 });
+  for (let k = r.int(0, 3); k > 0; k--) { const X = Math.round(cx + r.range(-rad, rad) * 0.7), Y = Math.round(cy + r.range(-rad, rad) * 0.5); if (M.has(X, Y)) { pc.set(X, Y, Mr[n - 4]); pc.set(X, Y - 1, spore); } }
+}
+/** a toadstool seen from above: a round cap with its lit crown, a dark rim, the shadow under it */
+function capTop(pc: PixelCanvas, r: Rand, cx: number, cy: number, rad: number, Cr: number[], shade: number) {
+  const M = new Mask(Math.floor(cx - rad - 2), Math.floor(cy - rad - 2), Math.ceil(rad * 2) + 5, Math.ceil(rad * 2) + 5);
+  for (let y = -rad; y <= rad; y += 0.5) for (let x = -rad; x <= rad; x += 0.5) if (x * x + y * y <= rad * rad) M.add(Math.floor(cx + x), Math.floor(cy + y));
+  castShadow(pc, M, shade);
+  const n = Cr.length - 1;
+  M.ink(pc, Cr, (X, Y) => ((X + 0.5 - cx) + (Y + 0.5 - cy) < -rad * 0.4 ? n : n - 2), { dark: 1 });
+  if (r.chance(0.5)) pc.set(Math.round(cx), Math.round(cy), Cr[n - 3]);
+}
+/**
+ * The forest floor, drawn thing by thing on dark humus (no noise fills): needle mats, exposed roots, moss cushions,
+ * pebbles, sticks with side shoots and their shadows, and fallen leaves, each its own drawn leaf (outline, lit half,
+ * midrib) in the biome's two or three hues, piled in drifts. alt = 0 the leafy floor, 1 the older, mossy and rooty
+ * floor (damp hollows, old stands), which the terrain shader picks between in patches.
+ */
+function litter(pc: PixelCanvas, pal: Palette, tf: Turf, biome: string | undefined, seed: number, alt: 0 | 1) {
+  const r = new Rand(seed + 5), F = FLOOR[biome ?? 'meadow'] ?? FLOOR.meadow, S = RF(pal.soil), H = rampNamed('soil');
+  const Tw = rampNamed('fur'), Bk = [Tw[0], Tw[0], Tw[1], Tw[1], Tw[2], Tw[3], Tw[4]], Mr = rampNamed(tf.floor === 'hide' ? 'olive' : tf.floor === 'olive' ? 'moss' : tf.floor);
+  const shade = H[0], spore = rampNamed('straw')[5];
+  // the humus: two close dark tones in broad flat plates, damp darker hollows, crumbs with a lit top
+  // (the humus is the neutral dark soil ramp, the planet's own soil only in its crumbs, so a red or violet soil
+  // still reads as a brown forest floor under the leaves)
+  plates(pc, r, k(9), H, alt ? [0, 1] : [1, 1, 2]);
+  for (let i = 0; i < 0.4 * AREA; i++) polyFill(pc, blobPts(r.range(0, T), r.range(0, T), k(r.range(4, 9)), k(r.range(3, 6)), 7, r), alt ? H[0] : S[1]);
+  for (let i = 0; i < 10 * AREA; i++) { const x = r.int(0, T - 1), y = r.int(0, T - 1); pc.set(x, y, S[3]); pc.set(x + 1, y, S[2]); pc.set(x, y + 1, H[0]); pc.set(x + 1, y + 1, H[0]); }
+  // needle mats: drifts of fine needles, two or three browns, some crossing
+  const drifts = Array.from({ length: 6 }, () => [r.range(0, T), r.range(0, T), k(r.range(10, 22))]);
+  const nN = Math.round(70 * AREA * F.needles * (alt ? 1.4 : 1));
+  for (let i = 0; i < nN; i++) {
+    const d = r.chance(0.75) ? r.pick(drifts) : null, a = r.range(0, Math.PI), L = k(r.range(2.4, 4));
+    let x = d ? d[0] + r.range(-1, 1) * d[2] : r.range(0, T), y = d ? d[1] + r.range(-1, 1) * d[2] * 0.7 : r.range(0, T);
+    const Nr = rampNamed(F.leaves[0] === 'olive' ? 'ochre' : r.chance(0.6) ? 'rust' : 'ochre'), c = Nr[r.pick([2, 3, 3, 4, 5])];
+    for (let s = 0; s < L; s++) { pc.set(Math.round(x), Math.round(y), c); x += Math.cos(a); y += Math.sin(a); }
+  }
+  // exposed roots running out from the trees
+  for (let i = 0; i < Math.round((alt ? 0.32 : 0.1) * AREA * F.roots); i++) rootRun(pc, r, r.range(0, T), r.range(0, T), k(r.range(28, 60)), r.range(0, Math.PI * 2), k(r.range(1.1, 1.9)), Bk, shade);
+  // moss cushions
+  for (let i = 0; i < Math.round((alt ? 1.3 : 0.28) * AREA * F.moss); i++) mossCushion(pc, r, r.range(0, T), r.range(0, T), k(r.range(2.6, alt ? 7 : 4.5)), Mr, shade, spore);
+  // pebbles
+  const St = [rampNamed('stone'), rampNamed('slate'), RF(pal.rock)];
+  for (let i = 0; i < 0.9 * AREA; i++) stone(pc, r.int(0, T - 1), r.int(0, T - 1), k(r.range(1.8, 3.2)), k(r.range(1.4, 2.4)), r.pick(St), r, shade, 1);
+  // sticks
+  for (let i = 0; i < Math.round(1.3 * AREA); i++) twig(pc, r, r.range(0, T), r.range(0, T), k(r.range(8, 20)), r.range(0, Math.PI * 2), Tw, shade, r.chance(0.4));
+  // fallen leaves: whole drawn leaves in drifts (thick where they piled), the odd one still green
+  const heaps = Array.from({ length: 7 }, () => [r.range(0, T), r.range(0, T)]);
+  const ramps = F.leaves.map((n) => rampNamed(n)), green = pal.foliage.length ? rampFor(r.pick(pal.foliage)) : ramps[0];
+  const nL = Math.round((alt ? 13 : 38) * AREA * F.dens);
+  for (let i = 0; i < nL; i++) {
+    let R0 = r.chance(0.05) ? green : pickW(r, ramps);
+    // an older leaf a step darker (lying under the drift), a fresh one a step lighter on top
+    if (i < nL * 0.4 && r.chance(0.5)) R0 = [R0[0], ...R0.slice(0, R0.length - 1)];
+    const hp = r.chance(0.6) ? r.pick(heaps) : null;
+    const lx = hp ? hp[0] + r.range(-1, 1) * k(14) : r.range(0, T), ly = hp ? hp[1] + r.range(-1, 1) * k(10) : r.range(0, T);
+    const len = k(r.range(F.leaf[0], F.leaf[1]));
+    leafStroke(pc, W(lx), W(ly), r.range(0, Math.PI * 2), len, Math.max(1.4, len * r.range(0.3, 0.42)), R0, r, { midrib: len >= 4, notch: r.chance(0.18) });
+  }
+  // the odd toadstool among them
+  const Cp = [rampNamed('ochre'), rampNamed('fur'), rampNamed('straw')];
+  for (let i = 0; i < Math.round((alt ? 0.3 : 0.1) * AREA); i++) capTop(pc, r, r.range(0, T), r.range(0, T), k(r.range(0.9, 1.6)), r.pick(Cp), shade);
   tidy(pc);
 }
 
@@ -748,7 +866,8 @@ export function buildBlockTexture(pal: Palette, seed: number, biome?: string): {
   paint(L.oreSide, (p) => ore(p, pal.rock, s + 17, true));
   paint(L.crystal, (p) => crystal(p, pal.rock, pal.crystal, s + 18, false));
   paint(L.crystalSide, (p) => crystal(p, pal.rock, pal.crystal, s + 19, true));
-  paint(L.litter, (p) => litter(p, pal.soil, pal.foliage, s + 20));
+  paint(L.litter, (p) => litter(p, pal, tf, biome, s + 20, 0));
+  paint(L.litterB, (p) => litter(p, pal, tf, biome, s + 43, 1));
   paint(L.gravel, (p) => gravel(p, pal.rock, s + 21));
   paint(L.moss, (p) => moss(p, 777));
   paint(L.mossSide, flat(VEYR.moss));

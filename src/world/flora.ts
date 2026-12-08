@@ -332,9 +332,12 @@ export class Flora {
           nG = r.chance(dryLand ? 0.12 * stand : 0.25) ? 1 : 0;
           nFl = nz.n2(x * 0.11 + 50, z * 0.11 - 20) > 0.5 ? 1 : 0;
         } else if (bk === B.LITTER) {
-          nLit = r.chance(0.7) ? 1 : 0; nG = r.chance(0.35) ? 1 : 0; nFern = r.chance(0.3) ? 1 : 0; nMush = r.chance(0.06) ? 1 : 0;
-          if (r.chance(0.12)) nLit++;
-          if (r.chance(0.1)) putD(pick('twig'), x + r.next(), z + r.next());
+          // the forest floor's own growth: ferns in colonies, toadstools in the damp, leaf drifts and fallen sticks
+          const colony = nz.n2(x * 0.14 + 70, z * 0.14 - 35);
+          nLit = r.chance(0.7) ? 1 : 0; nG = r.chance(0.35) ? 1 : 0; nFern = colony > 0.3 ? 1 + (r.chance(0.5) ? 1 : 0) : r.chance(0.18) ? 1 : 0;
+          nMush = r.chance(0.06 + damp * 0.12) ? 1 + (r.chance(0.3) ? 1 : 0) : 0;
+          if (r.chance(0.2)) nLit++;
+          if (r.chance(0.22)) putD(pick('twig'), x + r.next(), z + r.next());
         } else if (bk === B.SAND || bk === B.GRAVEL || bk === B.MUD) {
           if (damp > 0.3 && r.chance(0.55 * damp + (bk === B.MUD ? 0.3 : 0))) nSedge = 1;
           if (r.chance(0.12)) nPeb = 1;

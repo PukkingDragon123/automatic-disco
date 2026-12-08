@@ -365,7 +365,7 @@ export function buildRockTexture(pal: Palette, seed: number): THREE.DataArrayTex
   paint(CRYSTAL_L.sapphire, (pc) => crystalLayer(pc, new Rand(s + 504), RA('sapphire'), false));
   const tex = new THREE.DataArrayTexture(data, RS, RS, RLAYERS);
   tex.format = THREE.RGBAFormat; tex.type = THREE.UnsignedByteType; tex.colorSpace = THREE.SRGBColorSpace;
-  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.generateMipmaps = true;
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestMipmapLinearFilter; tex.generateMipmaps = true;
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.anisotropy = 8; tex.needsUpdate = true;
   return tex;
 }

@@ -719,15 +719,29 @@ class Model:
         self.rivets([tuple(a.lerp(b, (i + 0.5) / n)) for i in range(n)], **kw)
 
     # ---------------------------------------------------------------- export
-    def export(self, preview=False):
+    def export(self, preview=False, decimate=None):
+        """decimate (art bible 4.1, flora and props only): keep about this share of the faces (0.7-0.8), collapsed
+        after the atlas is laid out (the uvs ride along) and shaded flat, so a smooth prop reads low poly"""
         os.makedirs(OUT, exist_ok=True)
         obs = self._objects()
         atlas_obs = [o for o in obs if o.type == 'MESH' and not o.get('screen')]
+        if decimate is None:
+            decimate = getattr(self, 'decimate', None)
         size, dens = self._uv(atlas_obs)
         buf = self._raster(atlas_obs, size, dens)
         rgba = tex.paint(buf, self.zones, self.decals, self.dots, dens, self.seed)
         png = _png(rgba)
         self._materials(obs)
+        if decimate and 0 < decimate < 1:
+            for o in atlas_obs:
+                if len(o.data.polygons) < 24:
+                    continue
+                md = o.modifiers.new('decimate', 'DECIMATE')
+                md.decimate_type = 'COLLAPSE'
+                md.ratio = float(decimate)
+                md.use_collapse_triangulate = False
+                for f in o.data.polygons:
+                    f.use_smooth = False
         path = os.path.join(OUT, self.name + '.glb')
         for o in bpy.data.objects:
             o.select_set(o in obs or o.type == 'EMPTY')

@@ -537,7 +537,7 @@ export class Region {
       }
       if (this.passMask[i] === 2) k = hash01(x, z, 32) < 0.7 ? B.SOIL : B.GRAVEL;
       // woodland floor: leaf litter under the canopy, frayed at the edges
-      if ((k === B.GRASS || k === B.DRY) && this.forest[i] > 0.55 + (hash01(x, z, 41) - 0.5) * 0.22 + n.n2(x * 0.3, z * 0.3) * 0.08) k = B.LITTER;
+      if ((k === B.GRASS || k === B.DRY || k === B.CLAY) && this.forest[i] > 0.55 + (hash01(x, z, 41) - 0.5) * 0.22 + n.n2(x * 0.3, z * 0.3) * 0.08) k = B.LITTER;
       this.b[i] = k;
       // fertility: wet, near water, gentle slopes, not rock
       const soil = k === B.GRASS ? 1 : k === B.DRY ? 0.55 : k === B.MUD ? 0.7 : k === B.LITTER ? 1 : k === B.SAND ? 0.25 : k === B.SNOW ? 0.12 : k === B.CLAY ? 0.4 : 0.15;

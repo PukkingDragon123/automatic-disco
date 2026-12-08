@@ -9,7 +9,7 @@
 // Hooks: ecoData()/ecoFlush() (R moisture, G fertility for src/eco; B trampled wear from game/details.ts), U.uWetG.
 import * as THREE from 'three';
 import { Region } from './region';
-import { BLOCKS, L, TS, TILE_M, TT, FAMILY_SIDE, VEIN_LAYER, buildBlockTexture } from './blockTex';
+import { BLOCKS, L, LAYERS, TS, TILE_M, TT, FAMILY_SIDE, VEIN_LAYER, buildBlockTexture } from './blockTex';
 import { clamp01 } from '../core/rand';
 import { gbuf, GN_DECL } from '../gfx/gbuf';
 import { VEYR, RIVALS } from './palette';
@@ -89,7 +89,7 @@ export class Terrain {
     // each layer's mean brightness (linear): a texel brighter than its tile's mean stands proud in the height blend
     const lin = (c: number) => { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
     const avgL = avg.map((c) => lin((c >> 16) & 255) * 0.3 + lin((c >> 8) & 255) * 0.59 + lin(c & 255) * 0.11);
-    while (avgL.length < 48) avgL.push(0.3);
+    while (avgL.length < LAYERS) avgL.push(0.3);
     // material id -> two array-layer variants
     const lay: number[] = [];
     for (let b = 0; b < 16; b++) { const d = BLOCKS[b] ?? BLOCKS[0]; lay.push(d.top[0], d.top[d.top.length - 1]); }
@@ -239,7 +239,7 @@ uniform float uNightK; uniform vec3 uNightGlow;
 uniform float uN, uTime, uRivalLayer, uVeinGain, uRockSide, uWetG, uWater, uRelief;
 uniform vec3 uSunW, uCrust;
 uniform float uLay[32];
-uniform float uAvgL[48];
+uniform float uAvgL[${LAYERS}];
 uniform float uFamLay[7];
 uniform float uVeinLay[7];
 uniform float uHB[16];
@@ -341,7 +341,9 @@ float vRock = smoothstep(0.3, 0.6, shadedFace * 0.6 + moist * 0.5 + (G1 - 0.5) *
 float vSand = smoothstep(0.4, 0.6, G1 + (G2 - 0.5) * 0.3);
 for (int a = 0; a < 4; a++) {
   int id = ids[a]; float w = ws[a];
-  float vb = id == 0 ? vGrass : id == 2 ? vSoil : id == 3 ? vRock : id == 4 ? vSand : smoothstep(0.38, 0.62, vn(pc * 0.21 + 9.0 + float(id) * 3.7));
+  // the forest floor: its old mossy, rooty variant in the damp and the shade, the leafy one where the drifts lie
+  float vLit = smoothstep(0.4, 0.62, vn(pc * 0.16 + 7.0) * 0.6 + moist * 0.3 + shadedFace * 0.25 + max(hol, 0.0) * 0.6);
+  float vb = id == 0 ? vGrass : id == 2 ? vSoil : id == 3 ? vRock : id == 4 ? vSand : id == 11 ? vLit : smoothstep(0.38, 0.62, vn(pc * 0.21 + 9.0 + float(id) * 3.7));
   float pref = 0.0;
   if (id == 0) { if (dryK > 0.05) contend(1, w, (dryK - 0.5) * 0.8, 0.0, pc, bestS, bestT, bestId); pref = dryK > 0.05 ? (0.5 - dryK) * 0.8 : 0.0; }
   contend(id, w, pref, vb, pc, bestS, bestT, bestId);
@@ -359,6 +361,11 @@ if (soft) {
   float hollow = smoothstep(0.12, 0.4, hol) * 0.75 * (1.0 - smoothstep(0.1, 0.3, slope));
   contend(moist > 0.62 ? 5 : 4, max(shore, hollow), 0.0, 0.5, pc, bestS, bestT, bestId);
   contend(5, smoothstep(0.58, 0.92, moist) * 0.92 * (1.0 - uDry * 0.6), 0.0, 0.0, pc, bestS, bestT, bestId);
+  // the forest floor's mud: at the foot of a slope (the hollow under steeper ground) and where it lies damp
+  if (dom == 11) {
+    float foot = smoothstep(0.03, 0.22, hol + moist * 0.12) * (1.0 - smoothstep(0.16, 0.38, slope)) * (0.75 + (G2 - 0.5) * 0.5);
+    if (foot > 0.02) contend(5, foot * (1.0 - uDry * 0.6), 0.0, 0.0, pc, bestS, bestT, bestId);
+  }
   // lush growth on damp slopes turned from the sun
   if (shadedFace * moist > 0.1) contend(0, smoothstep(0.1, 0.4, shadedFace * moist) * 0.7, 0.0, 1.0, pc, bestS, bestT, bestId);
 }
@@ -542,8 +549,9 @@ diffuseColor.rgb *= base;
         .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += emis;')
         .replace('#include <dithering_fragment>', '#include <dithering_fragment>\ngl_FragColor.rgb = applyFow(gl_FragColor.rgb, vWp);');
     };
-    m.customProgramCacheKey = () => 'oddworld-terrain-pixel54';
-    return gbuf(m, 0);
+    m.customProgramCacheKey = () => 'oddworld-terrain-pixel55';
+    // ink on the land's own silhouette (ridges, banks, cliff tops against what lies beyond), never its creases
+    return gbuf(m, 0.5);
   }
 
   // ---------------------------------------------------------------- coverage / vision updates

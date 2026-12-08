@@ -384,7 +384,8 @@ void main() {
   float wD = 1.0 / linZ(texture2D(tDepth, vUv - vec2(0.0, px.y)).r);
   float wU = 1.0 / linZ(texture2D(tDepth, vUv + vec2(0.0, px.y)).r);
   float lx = (wL + wR - 2.0 * wC) / wC, ly = (wD + wU - 2.0 * wC) / wC;
-  float sil = bgC ? 0.0 : max(step(lx, -0.012), step(ly, -0.012)) * oC;
+  // the outline flag is a level: >= 0.25 inks the silhouette (terrain, foliage), >= 0.75 also the creases (solids)
+  float sil = bgC ? 0.0 : max(step(lx, -0.012), step(ly, -0.012)) * step(0.25, oC);
 
   // ---- creases: normal change towards right / up neighbours (1 px lines), both sides outlined
   vec4 nR = texture2D(tNormal, vUv + vec2(px.x, 0.0)), nU = texture2D(tNormal, vUv + vec2(0.0, px.y));
@@ -394,8 +395,8 @@ void main() {
   if (!bgC) {
     float zR = 1.0 / wR, zU = 1.0 / wU;
     // only on the same surface layer (a depth jump is the silhouette test's job)
-    float kR = step(abs(zR - zC), 0.02 * zC + 0.05) * min(oC, oR) * step(dot(NC, nR.xyz * 2.0 - 1.0), 0.75);
-    float kU = step(abs(zU - zC), 0.02 * zC + 0.05) * min(oC, oU) * step(dot(NC, nU.xyz * 2.0 - 1.0), 0.75);
+    float kR = step(abs(zR - zC), 0.02 * zC + 0.05) * step(0.75, min(oC, oR)) * step(dot(NC, nR.xyz * 2.0 - 1.0), 0.75);
+    float kU = step(abs(zU - zC), 0.02 * zC + 0.05) * step(0.75, min(oC, oU)) * step(dot(NC, nU.xyz * 2.0 - 1.0), 0.75);
     cr = max(kR, kU) * uCrease;
   }
   float fade = 1.0 - smoothstep(110.0, 220.0, zC);
@@ -476,9 +477,12 @@ void main() {
     // 4: contact shadows
     gl_FragColor = vec4(vec3(clamp(1.0 - uAO * occ * fade, 0.0, 1.0)), 1.0); return;
   }
+  // ink: the silhouettes true black (a breath of the biome's haze in it), the creases a lighter line in the
+  // surface's own darkest shade, so form reads inside the shape without a second black contour
   vec3 lineCol = uOutline;
   if (sC > 0.5) lineCol = mix(uOutline, uSelCol * 0.55, 0.7);
-  col = mix(col, lineCol, edge);
+  col = mix(col, mix(col * 0.28, lineCol, 0.35), cr * fade * (1.0 - sil));
+  col = mix(col, lineCol, sil * fade);
   if (env) col = atmosphere(col, P, rd, dist, bgC);
   if (uIntr > 0.5 && uGlowN > 0) col += beams(rd, dist, bgC);
   // transparent fx layer (particles, fields) composited over the outlined opaque image
@@ -1017,7 +1021,7 @@ export class Post {
       uFocus: { value: this.focus.at }, uFocusK: { value: 0 },
       uCrease: { value: 0.62 }, uAO: { value: 0.82 }, uAORad: { value: 1.15 }, uProj: { value: 600 }, uDebug: { value: Number(new URLSearchParams(location.search).get('dbg') ?? 0) },
       uLift: { value: gr.lift }, uGamma: { value: gr.gamma }, uGain: { value: gr.gain },
-      uOutline: { value: new THREE.Color(0x07060c) }, uSelCol: { value: new THREE.Color(0x9dff6a) },
+      uOutline: { value: new THREE.Color(0x040306) }, uSelCol: { value: new THREE.Color(0x9dff6a) },
       uHoverCol: { value: new THREE.Color(0xf4f0d8) }, uEnemyCol: { value: new THREE.Color(0xff5a48) },
       tShadow: { value: this.noShadow.depthTexture }, uShadowOn: { value: 0 }, uSplit: { value: 0 }, uShadowM: { value: new THREE.Matrix4() }, uRaySteps: { value: 12 },
       uEnv: { value: 0 }, uHaze: { value: 0 }, uMist: { value: 0 }, uMistY: { value: 0 }, uMistH: { value: 1.4 }, uPatch: { value: 0.6 },

@@ -227,6 +227,20 @@ export function formations(R: Region, r: Rand) {
     R.rocks.push({ kind: 'stump', mat: RockMat.WOOD, x, y: g0(x, z) - 0.05, z, sx: rad, sy: r.chance(0.3) ? r.range(0.9, 1.6) : r.range(0.3, 0.7), sz: rad, yaw: r.range(0, 6.28), tilt: r.range(0, 0.08), tiltDir: r.range(0, 6.28), seed: r.int(1, 1e9), moss: clamp(moss0 + 0.2, 0, 1), wet: 0 });
     made++;
   }
+  // art bible 4.1 (a richer forest floor): more windfall, short broken lengths and rotten halves lying among the
+  // standing trees, drawn from their own stream so the rest of the region keeps its layout
+  const rw = new Rand((R.seed ^ 0x51f7) >>> 0), nWind = Math.round(fc * 0.004);
+  for (let t = 0, made = 0; t < nWind * 10 && made < nWind; t++) {
+    const x = rw.range(4, N - 4), z = rw.range(4, N - 4), i = Math.floor(z) * N + Math.floor(x);
+    const len = rw.range(1.4, 3.6), rad = rw.range(0.14, 0.3), yaw = rw.range(0, Math.PI * 2), c = Math.cos(yaw), sn = Math.sin(yaw);
+    if (R.forest[i] < 0.55 || !cellOk(x, z) || hyp(x - L.x, z - L.z) < 15 || !clearOf(x, z, 1.2)) continue;
+    const ax = x - c * len * 0.5, az = z - sn * len * 0.5, bx = x + c * len * 0.5, bz = z + sn * len * 0.5;
+    if (!cellOk(ax, az) || !cellOk(bx, bz)) continue;
+    const ga = g0(ax, az), gb = g0(bx, bz), gm = g0(x, z);
+    if (Math.abs(ga - gb) > len * 0.4) continue;
+    R.rocks.push({ kind: 'log', mat: RockMat.WOOD, x, y: Math.min(gm, (ga + gb) / 2) - rad * 0.4, z, sx: len / 2, sy: rad, sz: rad, yaw, tilt: Math.atan2(Math.abs(ga - gb), len), tiltDir: gb < ga ? yaw : yaw + Math.PI, seed: rw.int(1, 1e9), moss: clamp(moss0 + 0.35, 0, 1), wet: 0 });
+    made++;
+  }
   solidify(R);
 }
 

@@ -238,6 +238,8 @@ def paint_leaf(c, bx, by, ang, L, W, shape='oval', base=3, role=R_LEAF, rib=True
     y1 = int(min(c.h - 1, math.ceil(max(by, by + dy * L) + W + 2)))
     # which half faces the light (upper left in the drawing)
     lit_side = 1 if (nx * -0.7 + ny * -0.7) > 0 else -1
+    # side veins: pairs running out and forward from the midrib, every `per` texels, on leaves long enough to hold them
+    per = max(3.0, L / 3.6) if (rib and L >= 7) else 0.0
     for y in range(y0, y1 + 1):
         for x in range(x0, x1 + 1):
             px, py = x + 0.5 - bx, y + 0.5 - by
@@ -256,6 +258,8 @@ def paint_leaf(c, bx, by, ang, L, W, shape='oval', base=3, role=R_LEAF, rib=True
                 sh = base + lit
             if rib and abs(d) < 0.55 and 0.04 < t < 0.88:
                 sh = base + 2 if rib_pale else base - 1
+            elif per and 1.0 < abs(d) < w - 0.7 and 0.1 < t < 0.82 and (s - abs(d) * 0.85) % per < 0.75:
+                sh = (base + 1 if rib_pale else base - 1) + (1 if d * lit_side > 0.5 else 0)
             c.put(x, y, sh, role)
             mask[y, x] = True
     c.outline(mask, dark=dark)
@@ -286,7 +290,10 @@ def paint_cluster(w, h, shape, rng, n=None, base=3, size=(0.42, 0.18), roles=(R_
     leaves.sort(key=lambda q: -math.sin(q[2]))
     for (bx, by, a, L, W) in leaves:
         role = roles[0] if not rng.chance(p2) else role2
-        paint_leaf(c, bx, by, a, L, max(1.2, W), shape, base=base + (1 if rng.chance(0.3) else 0), role=role,
+        # the sun side of the clump (its top and left) a step up, the leaves tucked under it a step down
+        sun = (cy - by) / max(1.0, h) * 2.4 + (cx - bx) / max(1.0, w) * 0.8
+        lift = 1 if sun > 0.28 else (-1 if sun < -0.32 else 0)
+        paint_leaf(c, bx, by, a, L, max(1.2, W), shape, base=base + lift + (1 if rng.chance(0.25) else 0), role=role,
                    rib_pale=rib_pale, curve=rng.r(-0.12, 0.12))
     for _ in range(flowers):
         floret(c, rng.r(w * 0.2, w * 0.8), rng.r(h * 0.2, h * 0.8), rng.i(2, 3), flower_role, rng)
@@ -635,11 +642,20 @@ def frames(pts):
     return P, T, N, B
 
 
+FACET = 0.8
+
+
+def facet(sides):
+    """art bible 4.1 (a little lower poly than before): about 80% of the sides round a limb or a turned part"""
+    return max(3, int(round(sides * FACET))) if sides > 4 else sides
+
+
 def tube(g, pts, radii, sides, rect, rect_px=(48, 96), kind=BARK, branch=(0.0, 0.0), col=None, cap=True, u_span=None,
          flut=None, phase=None, v0=0.0, twist=0.0):
     """a tapered limb along pts (radii per point) wearing a vertically tiling drawing (rect, its size in texels):
     the texture runs round once per u_span (default: the circumference at the texel density), along the limb at the
     texel density, mirrored every repeat so it tiles without a seam. branch = weight at start, end."""
+    sides = facet(sides)
     P, T, N, B = frames(pts)
     if len(radii) != len(P):
         # radii given at fewer (control) points: resample along the index
@@ -740,6 +756,7 @@ def lathe(g, axis_pts, prof, sides, rect, kind=SOLID, colfn=None, nfn=None, bran
           frame=None, uspan=1.0, flut=0.0):
     """a surface of revolution about the axis through axis_pts[0] along axis_pts[1]-axis_pts[0]: prof [(r, h)] from
     bottom (v=1) to top (v=0)"""
+    sides = facet(sides)
     o = v3(axis_pts[0])
     ax = nrm(v3(axis_pts[1]) - o)
     e1 = perp(ax) if frame is None else nrm(v3(frame))

@@ -7,7 +7,8 @@
 // turns away from the eye), so a solid low-poly crown keeps a leafy edge; the crowns' fringe cards show on high
 // quality only (uFringe). The card material is the farthest LOD (the painted sprites, past ~120 m, leaning back toward
 // the camera) and the ground-cover decals. LODs switch per plant at its own distance (a screen-door band).
-// Both write the G-buffer: bark, caps and other solids are outlined, foliage is not; glowing parts flag bloom.
+// Both write the G-buffer: bark, caps and other solids are outlined with their creases, foliage by its silhouette
+// (post.ts reads the flag as a level); the cards are not outlined; glowing parts flag bloom.
 import * as THREE from 'three';
 import { GN_DECL } from '../gfx/gbuf';
 import { SHADER_NOISE, FOW_FN, WIND_FN } from './glsl';
@@ -336,7 +337,9 @@ if (isK(vKind, 12.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.3 + 1
 if (isK(vKind, 14.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.05 + 3.2 * night * night) * (0.85 + 0.15 * sin(uTime * 1.3 + vBase.x * 1.7 + vBase.z)) * (1.0 - vWither);`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
 gl_FragColor.rgb = applyFow(gl_FragColor.rgb, vBase);
-float outl = (vKind < 0.5 || (vKind > 3.5 && vKind < 4.5)) ? 1.0 : 0.0;
+// ink: solids (bark, caps, stems, crystals, lobes, tentacles, veins) outlined with their creases, the foliage and
+// soft parts by their silhouette only (a crease line between every leaf would be noise)
+float outl = (isK(vKind, 0.0) || isK(vKind, 4.0) || isK(vKind, 5.0) || isK(vKind, 6.0) || isK(vKind, 8.0) || isK(vKind, 9.0) || vKind > 14.5) ? 1.0 : 0.5;
 float emit = (isK(vKind, 3.0) || isK(vKind, 6.0) || ((isK(vKind, 10.0) || isK(vKind, 12.0) || isK(vKind, 14.0) || (vKind > 14.5 && veinM > 0.5) || vPushG > 0.3) && uDay < 0.5) || dot(graftE, graftE) > 0.04) ? 32.0 : 0.0;
 gNormal = vec4(inverseTransformDirection(normal, viewMatrix) * 0.5 + 0.5, outl + emit);`);
     if (clip) sh.fragmentShader = clipCut(sh.fragmentShader);
