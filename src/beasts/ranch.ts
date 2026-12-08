@@ -97,7 +97,7 @@ export interface Pairing { mother: number; father: number; vials: Vial[] }
 interface CX { __job?: number; __beast?: Rt; __lure?: number; __lureT?: number; __lureNo?: number; __speedMul?: number; __armour?: number; __dmgMul?: number }
 const X = (c: Creature) => c as unknown as CX;
 export { LARGE };
-const GUARD_R = 14, TRAP_RANGE = 14, SAMPLE_S = 10, SEQ_S = 40, SURGERY_S = 30, RECOVER_S = 60;
+const GUARD_R = 14, TRAP_RANGE = 20, SAMPLE_S = 10, SEQ_S = 40, SURGERY_S = 30, RECOVER_S = 60;
 const PEN_TYPES: RoomTypeId[] = ['pen', 'barn', 'breeding_pen'];
 
 export function ranchOf(g: Game): Ranch | null { return (g as unknown as { beasts?: Ranch }).beasts ?? null; }

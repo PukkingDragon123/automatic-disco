@@ -95,6 +95,7 @@ export class Bot {
     if (this.has('copper_ore') + this.has('copper_ingot') * 2 + this.has('copper_wire') < 12) w.push('copper_ore');
     if (this.has('gravel') < (this.glassNeed() > 0 ? 40 : 20)) w.push('gravel');
     if (p.has('hand:fodder') && leaves < 40) w.push('leaves');
+    if (p.has('refinery') && this.has('coal') < 16) w.push('coal');
     if (ore < 40) w.push('ore');
     return [...new Set(w)];
   }
@@ -150,12 +151,13 @@ export class Bot {
     const carrierBusy = !(this.c.drones as Any[]).some((d) => d.kind === 'carrier' && d.hp > 0 && d.docked && !d.order && !d.steering && !d.cargo && !d.load && !d.loadObj && !d.carrying && !d.resume);
     // (the bait: a cage trap waits on leaf fodder, so a felled crown comes first while the leaves are short)
     const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead).length + (this.f.sites.list as Any[]).filter((s) => s.kind === 'cage_trap').length;
+    let far: string | undefined;
     const herdN = this.herd().length, leafLow = this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < 12 + herdN * 8;
     if (!carrierBusy && leafLow) {
       const t = this.treeFar('leaves'); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-leaves' + why + t.log, why ? `carrier: no crown (${why})` : `carrier: winch on a ${t.log ? 'crown' : 'tree'} for leaves`); }
-    } else if (!carrierBusy && this.path.done('machine_plate') && this.wants().includes('gravel') && this.has('gravel') < 12 && !(this.spots.get('gravel') ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)))) {
-      // (loose rock past the arms: the smelter and the kiln are built of it)
-      const t = this.treeFar('gravel'); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-gravel' + why, why ? `carrier: no rock (${why})` : 'carrier: winch on loose rock past the arms'); }
+    } else if (!carrierBusy && this.path.done('machine_plate') && (far = (['coal', 'gravel'] as const).find((it) => this.wants().includes(it) && this.has(it) < 12 && !(this.spots.get(it) ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)))))) {
+      // (loose rock past the arms: the smelter and the kiln are built of it; a coal seam for the refinery)
+      const t = this.treeFar(far); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-' + far + why, why ? `carrier: no ${far} (${why})` : `carrier: winch on ${far} past the arms`); }
     } else if (!armsWood && !carrierBusy && (woodLow < 16 || (woodLow < 30 && !(this.f?.sites?.list?.length)))) {
       const t = this.treeFar(); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-wood' + why + t.log, why ? `carrier: no ${t.log ? 'log' : 'tree'} (${why})` : `carrier: winch on a ${t.log ? 'felled log' : 'tree'} past the arms`); }
     }
@@ -170,7 +172,7 @@ export class Bot {
       const s = S.sourceAt(p.x + x, p.z + z);
       if (typeof s !== 'string' && s.k !== 'tree' && s.k !== 'piece' && s.item === item) { bd = d; best = { x: p.x + x, z: p.z + z, log: true }; }
     }
-    if (best || item === 'gravel') return best;
+    if (best || item === 'gravel' || item === 'coal') return best;
     const F = this.g.world.flora as unknown as Any;
     F.near(p.x, p.z, 22, (i: number) => {
       if (F.bio[i] < 0.35 || !F.species[F.sp[i]]?.tree) return;
@@ -186,7 +188,12 @@ export class Bot {
     const p = this.path, needTab = this.herd().some((b) => b.tamed && !b.jobs?.length && !b.implants.some((i: Any) => i.id === 'neural_tab')) && this.has('neural_tab') < 1;
     const want: [string, () => boolean][] = [
       ['neural_tab', () => needTab && this.has('copper_wire') >= 2 && this.has('iron_plate') >= 1],
-      ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 8 && this.has('leaves') >= 4],
+      // (a little of everything that waits first: a trap's bait, a wall's planks, a door's rod; then the stocks. The
+      // fodder the herd eats would otherwise keep the fabricator from ever reaching the planks)
+      ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 && this.has('leaves') >= 4],
+      ['planks', () => this.has('plank') < 16 && this.has('wood') >= 2 && p.done('plates')],
+      ['iron_rod', () => this.has('iron_rod') < 3 && this.has('iron_ingot') >= 1 && p.done('plates')],
+      ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 6 && this.has('leaves') >= 4],
       // (the ten plates by hand come before the planks: the shed is staked the moment they are in)
       ['planks', () => this.has('plank') < 40 && this.has('wood') >= 2 && (p.done('plates') || this.has('ore') < 2)],
       // (wood is for planks first: the forge burns it only once the planks are stocked or the colony has plenty)
@@ -379,6 +386,12 @@ export class Bot {
     // the refinery's power: a pole between it and the pod
     const ref = built('refinery');
     if (ref && !ref.grid && p.has('pole')) this.site('pole', { x: (ref.x + pod.x) / 2, z: (ref.z + pod.z) / 2 }, { power: true, n: this.count('pole') + 1 });
+    // the refinery's water: a pump on the nearest open water, poles out to it from the pod (CI 3)
+    if (ref && p.has('pump') && p.has('pole')) {
+      const w = this.waterSpot();
+      if (w) { const end = this.poleTo(w); if (end) this.site('pump', w, { n: 1 }); }
+      else this.once('nowater', 'no open water within 45 m for a pump');
+    }
     // what the parts are for: the assembler (30 screws), two motors for the refinery (a rotor and 2 cable each), the
     // N2 chip (a circuit, a vacuum tube, 2 wire)
     const motors = ref || this.count('refinery') ? 0 : Math.max(0, 2 - this.has('motor'));
@@ -398,6 +411,28 @@ export class Bot {
     this.recipe('refinery', ['plastic', 'plastic_carbon']);
   }
 
+  private water: Spot | null | undefined;
+  /** the nearest open water to the pod (a pump's spot), found once */
+  private waterSpot(): Spot | null {
+    if (this.water !== undefined) return this.water;
+    const R = this.G.region, pod = this.c.pod; this.water = null;
+    for (let r = 6; r <= 45 && !this.water; r += 1.5) for (let k = 0; k < 48; k++) {
+      const a = (k / 48) * Math.PI * 2, x = pod.x + Math.cos(a) * r, z = pod.z + Math.sin(a) * r;
+      if (R.heightAt(x, z) < R.water - 0.4 && this.c.signalAt(x, z) > 0.9) { this.water = { x, z }; this.log(`WATER at ${x.toFixed(0)},${z.toFixed(0)} (${r.toFixed(0)} m)`); break; }
+    }
+    return this.water;
+  }
+  /** power poles from the pod out toward a spot, one a call (10 m links): true once the last stands within 6 m of it */
+  private poleTo(t: Spot): boolean {
+    const pod = this.c.pod, poles = (this.f.buildings as Any[]).filter((b) => b.kind === 'pole' && !b.dead && b.grid);
+    if ((this.f.sites.list as Any[]).some((s) => s.kind === 'pole')) return false;
+    let from: Spot = pod, bd = Math.hypot(t.x - pod.x, t.z - pod.z);
+    for (const q of poles) { const d = Math.hypot(t.x - q.x, t.z - q.z); if (d < bd) { bd = d; from = { x: q.x, z: q.z }; } }
+    if (bd <= 6) return true;
+    const k = Math.min(8.5, bd - 4) / bd, at = { x: from.x + (t.x - from.x) * k, z: from.z + (t.z - from.z) * k };
+    this.site('pole', at, { n: this.count('pole') + 1 });
+    return false;
+  }
   /** glass the lab benches still standing to be built want */
   glassNeed() {
     if (!this.path.has('sampler')) return 0;
@@ -412,8 +447,8 @@ export class Bot {
   /** the nearest herd of catchable wild beasts (of `sp`, or of any species the colony lacks), by size and distance */
   private herdFor(sp: string | null, have: Set<string>): { sp: string; x: number; z: number } | null {
     const R = this.ranch, pod = this.c.pod; if (!R) return null;
-    // (a trap stands in the pod's control range, ~24 m, for the carrier to bait it, and lures from 14 m: herds out to 34 m)
-    const wild = (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__job && R.catchable(c) && (sp ? this.spOf(c) === sp : !have.has(this.spOf(c)!)) && Math.hypot(c.x - pod.x, c.z - pod.z) < 34);
+    // (a trap stands in the pod's control range, ~24 m, for the carrier to bait it, and lures from 20 m: herds out to 40 m)
+    const wild = (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__job && R.catchable(c) && (sp ? this.spOf(c) === sp : !have.has(this.spOf(c)!)) && Math.hypot(c.x - pod.x, c.z - pod.z) < 40);
     let best: { sp: string; x: number; z: number } | null = null, bd = 1e9;
     for (const c of wild) {
       const s = this.spOf(c)!, n = wild.filter((o) => this.spOf(o) === s && Math.hypot(o.x - c.x, o.z - c.z) < 10).length;
@@ -431,6 +466,9 @@ export class Bot {
     if (n('mossback') < 1) return { sp: 'mossback' };
     if (n('gapejaw') < 1) return { sp: 'gapejaw' };
     if (n('mossback') < 2) return { sp: 'mossback' };
+    // the Deepwood (CI 3): two Knucklers and a Spiracle for the Fourhand (its arms)
+    if (p.tier >= 3 && n('knuckler') < 2) return { sp: 'knuckler' };
+    if (p.tier >= 3 && n('spiracle') < 1) return { sp: 'spiracle' };
     if (herd.length < 4 + p.tier) return { sp: null };
     return null;
   }
@@ -479,14 +517,41 @@ export class Bot {
     }
     if (n2 && !n2.jobs?.includes('assembler') && !R.rtOf(n2)?.op) { const ok = setJob(n2 as never, 'assembler', true); this.once('n2job-' + n2.id + ok, ok ? `JOB: ${n2.name} minds the assembler (N2)` : `${n2.name} cannot mind the assembler`); }
     this.dungbull();
+    this.fourhand();
     this.cross();
+  }
+  /** a vial of a species' slot: sampled from one of the herd, read at the Sequencer (true once it is in the bank) */
+  private vial(sp: string, slot: string, donor: Any): boolean {
+    const R = this.ranch, bank = R.bank as { samples: Any[]; vials: Any[]; queue: Any[] };
+    if (bank.vials.some((v) => v.sp === sp && v.slot === slot)) return true;
+    if (bank.queue.some((q) => bank.samples[q.sample]?.sp === sp && q.slot === slot)) return false;
+    const has = (k: string) => (this.f.buildings as Any[]).some((b) => b.kind === k && !b.dead);
+    const si = bank.samples.findIndex((s, i) => s.sp === sp && !bank.queue.some((q) => q.sample === i));
+    if (si >= 0 && has('sequencer')) { const why = R.sequence(si, slot); this.once(`seq-${sp}-${slot}-${why}-${bank.vials.length}`, why ? `no ${slot} vial of the ${sp}: ${why}` : `SEQUENCE: ${sp} ${slot.toUpperCase()}`); return false; }
+    if (si < 0 && donor && has('sampler')) {
+      const rt = R.rtOf(donor); if (!rt || rt.op || rt.act === 'sample' || rt.act === 'led' || rt.act === 'caged') return false;
+      const why = R.sample(donor.id); this.once(`smp-${donor.id}-${why}-${bank.samples.length}`, why ? `no sample of ${donor.name}: ${why}` : `SAMPLE: ${donor.name} (${sp}) to the sampler`);
+    }
+    return false;
+  }
+  /** the Fourhand (V9 table 1:50): two Knucklers paired with a Spiracle ARMS vial (beasts/archetypes.ts) */
+  private fourhand() {
+    const R = this.ranch, p = this.path; if (!p.has('sampler') || p.done('fourhand') || p.tier < 3) return;
+    const tame = this.herd().filter((b) => b.tamed), now = R.now ?? 0;
+    const knuck = tame.filter((b) => this.spB(b) === 'knuckler'), spir = tame.find((b) => this.spB(b) === 'spiracle');
+    if (!this.vial('spiracle', 'arms', spir) || R.rig || this.bpen?.type !== 'breeding_pen') return;
+    const ok = knuck.filter((b) => !b.pregnancy && (b.cooldownUntil ?? 0) <= now && !R.rtOf(b)?.op);
+    if (ok.length < 2) return;
+    const v = (R.bank.vials as Any[]).find((x) => x.sp === 'spiracle' && x.slot === 'arms');
+    const why = R.pair(ok[0].id, ok[1].id, [v]);
+    this.once(`fh-${ok[0].id}-${ok[1].id}-${why}`, why ? `no Fourhand pairing: ${why}` : `PAIR: ${ok[0].name} x ${ok[1].name} with a Spiracle's arms`);
   }
   /** new lineages (the Colony Index): a cross of two species, or a hybrid with anything, while the rig is free; before
    *  the Dungbull the Mossbacks are its own */
   private cross() {
     const R = this.ranch, p = this.path; if (!R || R.rig || this.bpen?.type !== 'breeding_pen' || !p.done('second_species')) return;
     const now = R.now ?? 0, dung = p.done('dungbull');
-    const ok = this.herd().filter((b) => b.tamed && !b.pregnancy && (b.cooldownUntil ?? 0) <= now && !R.rtOf(b)?.op && (dung || this.spB(b) !== 'mossback'));
+    const ok = this.herd().filter((b) => b.tamed && !b.pregnancy && (b.cooldownUntil ?? 0) <= now && !R.rtOf(b)?.op && (dung || this.spB(b) !== 'mossback') && (p.done('fourhand') || this.spB(b) !== 'knuckler'));
     for (let i = 0; i < ok.length; i++) for (let j = 0; j < ok.length; j++) {
       const m = ok[i], f = ok[j]; if (m === f) continue;
       if (this.spB(m) === this.spB(f) && !(m.gen ?? 0) && !(f.gen ?? 0)) continue;
