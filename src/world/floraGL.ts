@@ -245,7 +245,8 @@ const clipVert = (s: string) => s
 const CLIP_PARS = 'uniform vec4 uClip; varying vec3 vClip;\n';
 const CLIP_FRAG = 'if (vClip.y < uClip.x || vClip.y > uClip.y || (uClip.z > 0.5 && vKind > 0.5)) discard;\n';
 /** a still (felled: falling or down) plant is the thing being watched: the canopy cutaway leaves its crown alone */
-const clipCut = (s: string) => s.replace('&& stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5', '&& uClip.w < 0.5 && stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5');
+const clipCut = (s: string) => s.replace('&& stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5', '&& uClip.w < 0.5 && stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5')
+  .replace('float ck = cutAt(vWorld, uCamPos);', 'float ck = uClip.w < 0.5 ? cutAt(vWorld, uCamPos) : 0.0;');
 export function plant3dMaterial(U: FloraUniforms, atlas: THREE.Texture, local: { uH: number; uFlex: number; uPushK: number; uGround?: boolean; uBob?: number; lod: THREE.IUniform; decid?: boolean; fungus?: boolean; small?: boolean; clip?: THREE.IUniform<THREE.Vector4>; glow?: number }): { mat: THREE.MeshLambertMaterial; depth: THREE.MeshDepthMaterial } {
   const LU: FloraUniforms = { ...U, uH: { value: local.uH }, uFlex: { value: local.uFlex }, uPushK: { value: local.uPushK }, uGround: { value: local.uGround ? 1 : 0 }, uBob: { value: local.uBob ?? 0 }, uLod3: local.lod, uDecid: { value: local.decid ? 1 : 0 }, uFungus: { value: local.fungus ? 1 : 0 }, uSmall: { value: local.small ? 1 : 0 }, uGlowHue: { value: local.glow !== undefined ? new THREE.Color(local.glow).convertSRGBToLinear() : new THREE.Color(0) } };
   const clip = !!local.clip;
@@ -263,7 +264,14 @@ export function plant3dMaterial(U: FloraUniforms, atlas: THREE.Texture, local: {
       .replace('void main() {', GN_DECL + 'void main() {')
       .replace('#include <map_fragment>', `${FC}${FRAG_TEX_3D}
 if (distance(vWorld, uCamPos) < 1.5) discard;
-if (uGround < 0.5 && (isK(vKind, 1.0) || isK(vKind, 2.0) || isK(vKind, 7.0) || isK(vKind, 10.0) || vKind > 13.5 || massK) && stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5) discard;
+// the near-camera cut stipples the soft parts away in 2x2 clusters: the clusters left standing carry no ink (else
+// every one of them would be ringed in black, a dark checker over the view)
+float inkCut = 0.0;
+if (uGround < 0.5 && (isK(vKind, 1.0) || isK(vKind, 2.0) || isK(vKind, 7.0) || isK(vKind, 10.0) || vKind > 13.5 || massK)) {
+  float ck = cutAt(vWorld, uCamPos);
+  if (stip(gl_FragCoord.xy, ck) > 0.5) discard;
+  inkCut = step(0.1, ck);
+}
 if (massK) {
   // a foliage mass: between the painted leaves, the crown's deep shade; along the silhouette (the surface turning
   // away from the eye) the gaps are cut out, so the edge is leaves against the sky; inside faces are the deep shade
@@ -339,7 +347,7 @@ if (isK(vKind, 14.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.05 + 
 gl_FragColor.rgb = applyFow(gl_FragColor.rgb, vBase);
 // ink: solids (bark, caps, stems, crystals, lobes, tentacles, veins) outlined with their creases, the foliage and
 // soft parts by their silhouette only (a crease line between every leaf would be noise)
-float outl = (isK(vKind, 0.0) || isK(vKind, 4.0) || isK(vKind, 5.0) || isK(vKind, 6.0) || isK(vKind, 8.0) || isK(vKind, 9.0) || vKind > 14.5) ? 1.0 : 0.5;
+float outl = (isK(vKind, 0.0) || isK(vKind, 4.0) || isK(vKind, 5.0) || isK(vKind, 6.0) || isK(vKind, 8.0) || isK(vKind, 9.0) || vKind > 14.5) ? 1.0 : 0.5 * (1.0 - inkCut);
 float emit = (isK(vKind, 3.0) || isK(vKind, 6.0) || ((isK(vKind, 10.0) || isK(vKind, 12.0) || isK(vKind, 14.0) || (vKind > 14.5 && veinM > 0.5) || vPushG > 0.3) && uDay < 0.5) || dot(graftE, graftE) > 0.04) ? 32.0 : 0.0;
 gNormal = vec4(inverseTransformDirection(normal, viewMatrix) * 0.5 + 0.5, outl + emit);`);
     if (clip) sh.fragmentShader = clipCut(sh.fragmentShader);

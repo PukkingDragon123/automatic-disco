@@ -651,7 +651,7 @@ function crystal(pc: PixelCanvas, rock: number, cry: number, seed: number, side:
  *  the leaves are (k units, 32 per metre) */
 interface Floor { leaves: RampName[]; needles: number; moss: number; roots: number; leaf: [number, number]; dens: number }
 const FLOOR: Record<string, Floor> = {
-  meadow: { leaves: ['ochre', 'rust', 'fur'], needles: 0.2, moss: 1, roots: 1, leaf: [4.4, 6.6], dens: 1 },
+  meadow: { leaves: ['fur', 'ochre', 'rust'], needles: 0.2, moss: 1, roots: 1, leaf: [4.4, 6.6], dens: 1 },
   jungle: { leaves: ['olive', 'fur', 'ochre'], needles: 0, moss: 1.5, roots: 1.6, leaf: [5.5, 8.5], dens: 1.1 },
   savanna: { leaves: ['straw', 'ochre', 'sand'], needles: 0.1, moss: 0.25, roots: 0.6, leaf: [3.6, 5], dens: 0.7 },
   marsh: { leaves: ['olive', 'fur', 'soil'], needles: 0.15, moss: 1.7, roots: 1.3, leaf: [4.4, 6.6], dens: 0.95 },
@@ -732,7 +732,7 @@ function capTop(pc: PixelCanvas, r: Rand, cx: number, cy: number, rad: number, C
  */
 function litter(pc: PixelCanvas, pal: Palette, tf: Turf, biome: string | undefined, seed: number, alt: 0 | 1) {
   const r = new Rand(seed + 5), F = FLOOR[biome ?? 'meadow'] ?? FLOOR.meadow, S = RF(pal.soil), H = rampNamed('soil');
-  const Tw = rampNamed('fur'), Bk = [Tw[0], Tw[0], Tw[1], Tw[1], Tw[2], Tw[3], Tw[4]], Mr = rampNamed(tf.floor === 'hide' ? 'olive' : tf.floor === 'olive' ? 'moss' : tf.floor);
+  const Tw = rampNamed('fur'), Bk = Tw, Mr = rampNamed(tf.floor === 'hide' ? 'olive' : tf.floor === 'olive' ? 'moss' : tf.floor);
   const shade = H[0], spore = rampNamed('straw')[5];
   // the humus: two close dark tones in broad flat plates, damp darker hollows, crumbs with a lit top
   // (the humus is the neutral dark soil ramp, the planet's own soil only in its crumbs, so a red or violet soil
@@ -746,11 +746,11 @@ function litter(pc: PixelCanvas, pal: Palette, tf: Turf, biome: string | undefin
   for (let i = 0; i < nN; i++) {
     const d = r.chance(0.75) ? r.pick(drifts) : null, a = r.range(0, Math.PI), L = k(r.range(2.4, 4));
     let x = d ? d[0] + r.range(-1, 1) * d[2] : r.range(0, T), y = d ? d[1] + r.range(-1, 1) * d[2] * 0.7 : r.range(0, T);
-    const Nr = rampNamed(F.leaves[0] === 'olive' ? 'ochre' : r.chance(0.6) ? 'rust' : 'ochre'), c = Nr[r.pick([2, 3, 3, 4, 5])];
+    const Nr = rampNamed(F.leaves[0] === 'olive' ? 'ochre' : r.chance(0.6) ? 'rust' : 'fur'), c = Nr[r.pick([1, 2, 2, 3, 4])];
     for (let s = 0; s < L; s++) { pc.set(Math.round(x), Math.round(y), c); x += Math.cos(a); y += Math.sin(a); }
   }
   // exposed roots running out from the trees
-  for (let i = 0; i < Math.round((alt ? 0.32 : 0.1) * AREA * F.roots); i++) rootRun(pc, r, r.range(0, T), r.range(0, T), k(r.range(28, 60)), r.range(0, Math.PI * 2), k(r.range(1.1, 1.9)), Bk, shade);
+  for (let i = 0; i < Math.round((alt ? 0.32 : 0.1) * AREA * F.roots); i++) rootRun(pc, r, r.range(0, T), r.range(0, T), k(r.range(28, 60)), r.range(0, Math.PI * 2), k(r.range(1.3, 2.1)), Bk, shade);
   // moss cushions
   for (let i = 0; i < Math.round((alt ? 1.3 : 0.28) * AREA * F.moss); i++) mossCushion(pc, r, r.range(0, T), r.range(0, T), k(r.range(2.6, alt ? 7 : 4.5)), Mr, shade, spore);
   // pebbles
@@ -763,9 +763,11 @@ function litter(pc: PixelCanvas, pal: Palette, tf: Turf, biome: string | undefin
   const ramps = F.leaves.map((n) => rampNamed(n)), green = pal.foliage.length ? rampFor(r.pick(pal.foliage)) : ramps[0];
   const nL = Math.round((alt ? 13 : 38) * AREA * F.dens);
   for (let i = 0; i < nL; i++) {
-    let R0 = r.chance(0.03) ? green : pickW(r, ramps);
-    // an older leaf a step darker (lying under the drift), a fresh one a step lighter on top
-    if (i < nL * 0.4 && r.chance(0.5)) R0 = [R0[0], ...R0.slice(0, R0.length - 1)];
+    // a fallen leaf a step under its living tones (a forest floor is dark: the growth stands on it), the older
+    // ones underneath the drift a step darker still, the odd one fresh and still green
+    const dn = (R: number[]) => [R[0], ...R.slice(0, R.length - 1)];
+    let R0 = r.chance(0.03) ? green : dn(pickW(r, ramps));
+    if (i < nL * 0.45 && r.chance(0.6)) R0 = dn(R0);
     const hp = r.chance(0.6) ? r.pick(heaps) : null;
     const lx = hp ? hp[0] + r.range(-1, 1) * k(14) : r.range(0, T), ly = hp ? hp[1] + r.range(-1, 1) * k(10) : r.range(0, T);
     const len = k(r.range(F.leaf[0], F.leaf[1]));

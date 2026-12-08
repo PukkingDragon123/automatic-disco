@@ -180,7 +180,7 @@ function litter(r: Rand, pal: Palette, twig: boolean, biome?: string): PixelCanv
   const dk = (R: number[]) => R.map((_, i) => R[Math.max(0, i - 1)]);
   const hues = floorLeaves(biome).map((n) => rampNamed(n)), n = r.int(7, 11);
   for (let k = 0; k < n; k++) {
-    let F = r.chance(0.06) ? dk(rampNamed(turfFor(pal, biome).tuft)) : hues[r.chance(0.5) ? 0 : r.chance(0.6) ? 1 : hues.length - 1];
+    let F = r.chance(0.06) ? dk(rampNamed(turfFor(pal, biome).tuft)) : dk(hues[r.chance(0.5) ? 0 : r.chance(0.6) ? 1 : hues.length - 1]);
     if (k < n / 2) F = dk(F);
     const a = r.range(0, Math.PI * 2), d = r.range(0, 0.36) * Math.min(W, H);
     leafStroke(pc, W / 2 + Math.cos(a) * d * 1.2, H / 2 + Math.sin(a) * d, r.range(0, Math.PI * 2), r.range(3.4, 5.4), r.range(1.3, 1.9), F, r, { notch: r.chance(0.25) });
