@@ -84,7 +84,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     if (evc) {
       const go = evc.querySelector('.evc-go') as HTMLElement | null; if (go) { go.click(); return 'continue'; }
       const cards = [...evc.querySelectorAll('.evc-card, .evc-opt, [class*="evc-o"]')].filter((c) => !c.querySelector('.evc-lock')) as HTMLElement[];
-      const c = cards.find((e) => e.querySelector('.evc-num')) ?? cards[0]; if (c) { c.click(); return 'picked ' + (c.querySelector('.evc-label')?.textContent ?? '?'); }
+      const c = cards.find((e) => e.querySelector('.evc-num')) ?? cards[0]; if (c) { c.click(); (evc.querySelector('.evc-go') as HTMLElement | null)?.click(); return 'picked ' + (c.querySelector('.evc-label')?.textContent ?? '?') + ` (${document.querySelectorAll('.evc').length} consoles, ${evc.querySelector('.evc-go') ? 'go' : 'no go'})`; }
       return 'no option';
     }
     if (G.paused) { G.paused = false; return 'unpaused'; }

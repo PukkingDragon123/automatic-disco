@@ -192,6 +192,7 @@ export class Bot {
       // fodder the herd eats would otherwise keep the fabricator from ever reaching the planks)
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 && this.has('leaves') >= 4],
       ['planks', () => this.has('plank') < 16 && this.has('wood') >= 2 && p.done('plates')],
+      ['iron_ingot', () => this.has('iron_ingot') < 3 && this.has('ore') >= 2 && this.has('wood') >= 1 && p.done('plates')],
       ['iron_rod', () => this.has('iron_rod') < 3 && this.has('iron_ingot') >= 1 && p.done('plates')],
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 6 && this.has('leaves') >= 4],
       // (the ten plates by hand come before the planks: the shed is staked the moment they are in)
@@ -357,7 +358,9 @@ export class Bot {
     // the smelter: glass while the lab waits on it, else ingots
     for (const b of this.f.buildings as Any[]) {
       if (b.kind !== 'smelter' || b.dead) continue;
-      const want = this.glassNeed() > this.has('glass') && this.has('sand') + (b.inBuf.get('sand') ?? 0) >= 3 ? 'glass' : 'iron_ingot';
+      // (with hysteresis: a batch of sand in its hopper is smelted out before it turns back to ore)
+      const sand = this.has('sand') + (b.inBuf.get('sand') ?? 0), short = this.glassNeed() > this.has('glass');
+      const want = short && (sand >= 3 || (b.recipe?.id === 'glass' && sand > 0)) ? 'glass' : 'iron_ingot';
       if (b.recipe?.id !== want && RECIPE[want]) { this.f.setRecipe(b, RECIPE[want]); this.log(`SMELTER: ${want}`); }
     }
   }
@@ -527,22 +530,22 @@ export class Bot {
     if (bank.queue.some((q) => bank.samples[q.sample]?.sp === sp && q.slot === slot)) return false;
     const has = (k: string) => (this.f.buildings as Any[]).some((b) => b.kind === k && !b.dead);
     const si = bank.samples.findIndex((s, i) => s.sp === sp && !bank.queue.some((q) => q.sample === i));
-    if (si >= 0 && has('sequencer')) { const why = R.sequence(si, slot); this.once(`seq-${sp}-${slot}-${why}-${bank.vials.length}`, why ? `no ${slot} vial of the ${sp}: ${why}` : `SEQUENCE: ${sp} ${slot.toUpperCase()}`); return false; }
+    if (si >= 0 && has('sequencer')) { const why = R.sequence(si, slot as never); this.once(`seq-${sp}-${slot}-${why}-${bank.vials.length}`, why ? `no ${slot} vial of the ${sp}: ${why}` : `SEQUENCE: ${sp} ${slot.toUpperCase()}`); return false; }
     if (si < 0 && donor && has('sampler')) {
       const rt = R.rtOf(donor); if (!rt || rt.op || rt.act === 'sample' || rt.act === 'led' || rt.act === 'caged') return false;
       const why = R.sample(donor.id); this.once(`smp-${donor.id}-${why}-${bank.samples.length}`, why ? `no sample of ${donor.name}: ${why}` : `SAMPLE: ${donor.name} (${sp}) to the sampler`);
     }
     return false;
   }
-  /** the Fourhand (V9 table 1:50): two Knucklers paired with a Spiracle ARMS vial (beasts/archetypes.ts) */
+  /** the Fourhand (V9 table 1:50): two Knucklers paired with a Spiracle EXTRA vial, its second pair of arms (beasts/archetypes.ts) */
   private fourhand() {
     const R = this.ranch, p = this.path; if (!p.has('sampler') || p.done('fourhand') || p.tier < 3) return;
     const tame = this.herd().filter((b) => b.tamed), now = R.now ?? 0;
     const knuck = tame.filter((b) => this.spB(b) === 'knuckler'), spir = tame.find((b) => this.spB(b) === 'spiracle');
-    if (!this.vial('spiracle', 'arms', spir) || R.rig || this.bpen?.type !== 'breeding_pen') return;
+    if (!this.vial('spiracle', 'extra', spir) || R.rig || this.bpen?.type !== 'breeding_pen') return;
     const ok = knuck.filter((b) => !b.pregnancy && (b.cooldownUntil ?? 0) <= now && !R.rtOf(b)?.op);
     if (ok.length < 2) return;
-    const v = (R.bank.vials as Any[]).find((x) => x.sp === 'spiracle' && x.slot === 'arms');
+    const v = (R.bank.vials as Any[]).find((x) => x.sp === 'spiracle' && x.slot === 'extra');
     const why = R.pair(ok[0].id, ok[1].id, [v]);
     this.once(`fh-${ok[0].id}-${ok[1].id}-${why}`, why ? `no Fourhand pairing: ${why}` : `PAIR: ${ok[0].name} x ${ok[1].name} with a Spiracle's arms`);
   }
@@ -574,7 +577,7 @@ export class Bot {
     for (const [sp, slot, donor] of [['gapejaw', 'torso', gape], ['mossback', 'extra', moss[0]]] as [string, string, Any][]) {
       if (hasV(sp, slot) || queued(sp, slot)) continue;
       const si = bank.samples.findIndex((s, i) => s.sp === sp && !bank.queue.some((q) => q.sample === i));
-      if (si >= 0 && seq) { const why = R.sequence(si, slot); this.once(`seq-${sp}-${slot}-${why}-${bank.vials.length}`, why ? `no ${slot} vial of the ${sp}: ${why}` : `SEQUENCE: ${sp} ${slot.toUpperCase()}`); continue; }
+      if (si >= 0 && seq) { const why = R.sequence(si, slot as never); this.once(`seq-${sp}-${slot}-${why}-${bank.vials.length}`, why ? `no ${slot} vial of the ${sp}: ${why}` : `SEQUENCE: ${sp} ${slot.toUpperCase()}`); continue; }
       if (si < 0 && donor && sampler) {
         const rt = R.rtOf(donor); if (!rt || rt.op || rt.act === 'sample' || rt.act === 'led' || rt.act === 'caged') continue;
         const why = R.sample(donor.id); this.once(`smp-${donor.id}-${why}-${bank.samples.length}`, why ? `no sample of ${donor.name}: ${why}` : `SAMPLE: ${donor.name} (${sp}) to the sampler`);
