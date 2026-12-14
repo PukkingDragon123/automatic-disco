@@ -28,11 +28,20 @@ export class GeneHolo {
   private pucks: THREE.Object3D[] = []; private off: (() => void)[] = [];
   constructor(readonly L: SpliceLab) {
     const st = L.st;
-    this.kid = new Hologram(st); this.kid.root.position.set(AT.rig.x, 3.2, AT.rig.z + 0.35); this.kid.root.rotation.y = Math.PI / 2 - 0.42; this.kid.swing = 0.55; this.kid.spinRate = 0.35; this.kid.gain = 1.6;
+    this.kid = new Hologram(st); this.kid.root.position.set(AT.rig.x, 3.05, AT.rig.z + 0.35); this.kid.root.rotation.y = Math.PI / 2 - 0.42; this.kid.swing = 0.55; this.kid.spinRate = 0.35; this.kid.gain = 1.35;
     this.par = [0, 1].map((i) => { const H = new Hologram(st); H.root.position.set(AT.cradle[i].x + (i ? 0.15 : -0.15), 2.95, AT.cradle[i].z + 0.45); H.spinRate = 0.3; return H; }) as [Hologram, Hologram];
     this.lines = new Leaders(st, 14);
     this.card = new Monitor(st, { w: 1.3, h: 0.98, px: 208, title: 'PART', col: C.teal }).at(AT.rig.x + 2.05, 2.45, AT.rig.z + 1.5, -0.28);
     this.card.paint = (g, W, H, t) => { if (this.info) paintPart(g, W, H, t, this.info); };
+    // the offspring's backplate: a dark glass field in a steel frame, a faint pixel grid (the hologram reads against it)
+    const cv = document.createElement('canvas'); cv.width = 180; cv.height = 110; const g = cv.getContext('2d')!;
+    g.fillStyle = '#060b0e'; g.fillRect(0, 0, 180, 110); g.fillStyle = '#0f2a2c'; for (let x = 0; x < 180; x += 10) g.fillRect(x, 0, 1, 110); for (let y = 0; y < 110; y += 10) g.fillRect(0, y, 180, 1);
+    g.fillStyle = '#173c3a'; for (let x = 0; x < 180; x += 50) g.fillRect(x, 0, 1, 110); g.fillRect(0, 54, 180, 1);
+    const tx = st.own(new THREE.CanvasTexture(cv)); tx.magFilter = THREE.NearestFilter; tx.minFilter = THREE.NearestFilter; tx.colorSpace = THREE.SRGBColorSpace;
+    const bp = new THREE.Group(), BW = 3.7, BH = 2.0, steel = st.own(gbuf(new THREE.MeshLambertMaterial({ color: 0x4a5458 }), 1));
+    bp.add(new THREE.Mesh(st.own(new THREE.PlaneGeometry(BW, BH)), st.own(gbuf(new THREE.MeshBasicMaterial({ map: tx }), 1))));
+    for (const [x, y, w, h] of [[0, BH / 2, BW + 0.1, 0.07], [0, -BH / 2, BW + 0.1, 0.07], [BW / 2, 0, 0.07, BH], [-BW / 2, 0, 0.07, BH]]) { const m = new THREE.Mesh(st.own(new THREE.BoxGeometry(w, h, 0.06)), steel); m.position.set(x, y, 0.02); bp.add(m); }
+    bp.position.set(AT.rig.x, 3.0, AT.rig.z - 0.55); st.scene.add(bp); this.pucks.push(bp);
     // projector pucks under the three holograms
     const pm = st.own(gbuf(new THREE.MeshLambertMaterial({ color: 0x3a4246 }), 1)), rm = st.own(gbuf(new THREE.MeshBasicMaterial({ color: 0x7ff8e8, toneMapped: false }), 32));
     const pg = st.own(new THREE.CylinderGeometry(0.2, 0.26, 0.09, 10)), rg = st.own(new THREE.TorusGeometry(0.17, 0.022, 4, 16));

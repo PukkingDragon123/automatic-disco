@@ -105,7 +105,7 @@ float bayer(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.0
 void main(){
   vec3 n = normalize(vN), v = normalize(vV); float f = 1.0 - abs(dot(n, v)); f = f * f;
   float scan = 0.6 + 0.4 * step(0.5, fract(vY * 34.0 - uT * 1.6));
-  float a = (0.12 + 1.15 * f) * scan * uK * mix(1.0, 0.28, uDim) * (1.0 + uHi * 0.9);
+  float a = (0.3 + 0.95 * f) * scan * uK * mix(1.0, 0.28, uDim) * (1.0 + uHi * 0.9);
   a *= 0.9 + 0.1 * sin(uT * 41.0 + vY * 11.0);
   if (a < bayer(floor(gl_FragCoord.xy / 2.0)) * 0.3) discard;
   gl_FragColor = vec4(uCol * a * (1.0 + uHi * 0.6), a); gNormal = vec4(0.0);
@@ -149,7 +149,7 @@ export class Hologram {
       p.hi += (p.hiGoal - p.hi) * Math.min(1, dt * 9);
       const flick = p.k < 1 ? (Math.random() < 0.35 + p.k * 0.6 ? p.k : 0.1) : 1;
       const u = p.mat.uniforms; u.uK.value = flick * this.gain; u.uT.value = this.t; u.uHi.value = p.hi; u.uDim.value = p.dim ? 1 : 0;
-      const push = this.explode * (0.32 + p.r * 0.6) + p.hi * 0.12;
+      const push = this.explode * (0.08 + p.r * 0.42) + p.hi * 0.1;
       p.mesh.position.copy(p.home).addScaledVector(p.dir, push); p.mesh.position.y += Math.sin(this.t * 1.3 + p.delay * 7) * 0.025 * this.explode;
       p.mesh.scale.setScalar(p.r * (1 + p.hi * 0.55));
       p.mesh.rotation.y = p.hi * Math.sin(this.t * 0.8) * 0.5;
