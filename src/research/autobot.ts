@@ -215,13 +215,13 @@ export class Bot {
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 6 && this.has('leaves') >= 4],
       // (the ten plates by hand come before the planks: the shed is staked the moment they are in)
       ['planks', () => this.has('plank') < 40 && this.has('wood') >= 2 && (p.done('plates') || this.has('ore') < 2)],
+      // (the 0:04 lesson first: plates as soon as three ingots are in, the ingots for them next)
+      ['iron_plate', () => !p.done('plates') && this.has('iron_ingot') >= 3],
       // (wood is for planks first: the forge burns it only once the planks are stocked or the colony has plenty)
       ['iron_ingot', () => this.has('iron_ingot') < 12 && this.has('ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && (this.has('plank') >= 24 || !p.done('machine_plate'))))],
       ['copper_ingot', () => this.has('copper_ingot') < 4 && this.has('copper_ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && this.has('plank') >= 24))],
       ['copper_wire', () => this.has('copper_wire') < 8 && this.has('copper_ingot') >= 1],
-      // (the 0:04 lesson is ten plates by hand: the fabricator hammers them before anything else of iron)
       // (rods before more plates once the lesson is in: doors, troughs, traps and the Implant Table take them)
-      ['iron_plate', () => !p.done('plates') && this.has('iron_ingot') >= 3],
       ['iron_rod', () => this.has('iron_rod') < 8 && this.has('iron_ingot') >= 1],
       ['iron_plate', () => this.has('iron_plate') < 16 && this.has('iron_ingot') >= 3],
       // (fibre for the beds only once the traps' bait is in hand)
