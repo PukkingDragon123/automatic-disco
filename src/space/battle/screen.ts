@@ -262,8 +262,22 @@ export class BattleScreen implements Screen {
     }
     this.view.sync(dt * (k ? Math.min(k, 2) : 0.0001), this.cam.target);
     this.cam.update(dt, this.input);
+    if (!b.over) this.autoFrame(dt);
     this.hud(dt);
     if (b.over && !this.end) { this.endT += dt; if (this.endT > 0.6) this.showEnd(); }
+  }
+  /** the camera keeps the fight in view by itself (it reframed only on Z): every 1.5 s, unless the player moved, turned
+   *  or zoomed it in the last 5 s or follows a ship, it reframes once a live ship has left the open window */
+  private camMark = { x: 0, z: 0, d: 0, yaw: 0 }; private manualT = -99; private autoT = 0; private clock = 0;
+  private autoFrame(dt: number) {
+    const C = this.cam, m = this.camMark; this.clock += dt;
+    if (Math.abs(C.goal.x - m.x) > 0.5 || Math.abs(C.goal.z - m.z) > 0.5 || Math.abs(C.distGoal - m.d) > 0.5 || Math.abs(C.yawGoal - m.yaw) > 1e-3) this.manualT = this.clock;
+    if (this.follow < 0 && this.clock - this.manualT > 5 && (this.autoT -= dt) <= 0) {
+      this.autoT = 1.5;
+      const v = new THREE.Vector3();
+      if (this.b.ships.some((q) => q.alive && !q.escaped && (v.set(q.x, 0, q.z).project(C.cam), v.z > 1 || v.x < -0.56 || v.x > 0.58 || v.y < -0.7 || v.y > 0.5))) this.frameAll();
+    }
+    m.x = C.goal.x; m.z = C.goal.z; m.d = C.distGoal; m.yaw = C.yawGoal;
   }
   /** swing the camera over every ship still in the fight (Z, and once a QA fast-forward ends): fits them, through the
    *  real perspective, into the open middle of the screen between the side panels */

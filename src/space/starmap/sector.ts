@@ -54,7 +54,7 @@ export interface SectorStats { battles: number; won: number; kills: number; hull
 
 export const WIN_NODES = 5;
 /** how long a claim beacon holds out under siege before the field falls (s) */
-export const SIEGE_T = 180;
+export const SIEGE_T = 300;
 const TEMPLATE: { name: string; kind: NodeKind; x: number; z: number; faction?: Faction; yard?: boolean; yield?: Yield; desc: string }[] = [
   { name: 'MERIDIAN ROCK', kind: 'home', x: 110, z: 330, faction: 'unaa', desc: 'Home: asteroid 2031-RQ, the base dug into it. Load and unload cargo, refine fuel from ice, print parts, repair and lay down new hulls.' },
   { name: 'CINDER FIELD', kind: 'field', x: 255, z: 165, yield: { ore: 10, carbon: 2 }, desc: 'Iron-rich rubble. A claim beacon here ships ore home every minute.' },
@@ -157,8 +157,12 @@ export class Sector {
   fuelPer() { return this.fleet.ships.reduce((t, s) => t + CLASSES[s.cls].fuel, 0) / 100; }
   routeTo(to: number) {
     const from = this.fleet.to >= 0 ? this.fleet.to : this.fleet.at;
-    const p = to === from ? [] : this.path(from, to);
-    let len = 0, prev = from; for (const n of p) { len += this.lane(prev, n)?.len ?? 0; prev = n; }
+    const lenOf = (p: number[]) => { let L = 0, prev = from; for (const n of p) { L += this.lane(prev, n)?.len ?? 0; prev = n; } return L; };
+    // a clear way round the pirates' garrisons and parked patrols when the hold's fuel covers it (the shortest path ran
+    // the fleet into the same garrison on its way home again and again, each time withdrawing: seed 7 stalled)
+    const direct = to === from ? [] : this.path(from, to), safe = to === from ? [] : this.path(from, to, (n) => this.hostileAt(n));
+    const p = safe.length && direct.some((n) => n !== to && this.hostileAt(n)) && Math.ceil(lenOf(safe) * this.fuelPer()) <= this.fleet.hold.fuel ? safe : direct;
+    let len = lenOf(p);
     if (this.fleet.to >= 0) { const l = this.lane(this.fleet.at, this.fleet.to); if (l) len += l.len * (1 - this.fleet.prog); }
     return { path: p, len, time: len / this.warp(), fuel: Math.ceil(len * this.fuelPer()) };
   }
