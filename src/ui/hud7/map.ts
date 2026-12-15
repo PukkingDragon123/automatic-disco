@@ -18,6 +18,8 @@ import { hudIcon, hudIconBitmap } from './icons3d';
 import * as THREE from 'three';
 import { panel, kv, keyHint, showTip, hideTip, bindTip, pkey, type Panel, type Kv, type PKey, type TipContent } from '../kit/panel';
 import { bitText, bitMeasure } from '../kit/bitfont';
+import { bezelFrame, accVars } from './enamel';
+import { strip } from '../kit/mat';
 import { frame8, installFrame8CSS, vwz, vhz, hudZoom, type Frame8 } from './frame8';
 /** what each mark is (legend + tooltips) */
 const KIND_INFO: Partial<Record<MarkKind, [string, string]>> = {
@@ -68,15 +70,18 @@ export class MiniMap {
     const el = this.el = document.createElement('div'); el.className = 'h7-mini';
     const box = this.box = document.createElement('div'); box.className = 'm8-box'; el.append(box);
     const row = document.createElement('div'); row.className = 'm8-row';
-    const well = document.createElement('div'); well.className = 'm8-well'; well.dataset.w8 = 'glass';
+    const well = document.createElement('div'); well.className = 'm8-well';
     this.cv = document.createElement('canvas'); this.cv.className = 'h7-mini-cv';
     this.c = this.cv.getContext('2d')!;
     well.append(this.cv);
     const rail = document.createElement('div'); rail.className = 'm8-rail';
     const from = () => { const r = this.cv.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
     const key = (id: string, icon: string | null, label: string, fn: () => void, tip: () => TipContent) => {
-      const ic = icon ? hudIcon(icon, 24, '', 'm8-kic') : undefined;
-      const b = pkey(icon ? '' : label, fn, { w: 40, h: 34, tone: 'cream', lamp: false, sound: 'click', icon: ic });
+      // V9 UI: floating icons beside the bezel (no keycaps): the glyph lifts and tilts on hover, pops on a press
+      const b = document.createElement('button') as unknown as PKey; b.type = 'button'; b.className = 'm9-key';
+      if (icon) b.append(hudIcon(icon, 26, '', 'm8-kic')); else { const t = document.createElement('span'); t.className = 'k7-t16 m9-kt'; t.textContent = label; b.append(t); }
+      b.addEventListener('click', () => { uiSfx('click', 0.5); fn(); });
+      b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') uiSfx('hover', 0.3); });
       b.dataset.k = id; b.setAttribute('aria-label', label);
       b.addEventListener('pointerdown', (e) => e.stopPropagation());
       bindTip(b, tip);
@@ -92,10 +97,16 @@ export class MiniMap {
     this.cap = document.createElement('div'); this.cap.className = 'k8-cap m8-cap';
     box.append(row, this.cap);
     this.mapIcon = { el: this.btns.map };
-    const size = () => { const css = vwz() < 1500 || vhz() < 800 ? 168 : 200; if (css !== this.css) { this.css = css; this.acc = 0; } well.style.width = well.style.height = css + 'px'; const d = Math.max(1, Math.min(4, (devicePixelRatio || 1) * hudZoom())); this.cv.width = this.cv.height = Math.round(css * d); this.cv.style.width = this.cv.style.height = css + 'px'; };
+    const size = () => { const css = vwz() < 1500 || vhz() < 800 ? 168 : 200; if (css !== this.css) { this.css = css; this.acc = 0; } well.style.width = well.style.height = css + 36 + 'px'; const d = Math.max(1, Math.min(4, (devicePixelRatio || 1) * hudZoom())); this.cv.width = this.cv.height = Math.round(css * d); this.cv.style.width = this.cv.style.height = css + 'px'; };
     size(); addEventListener('resize', size);
     const name = String((g as unknown as { regionName?: string }).regionName ?? 'REGION').toUpperCase();
-    requestAnimationFrame(() => { this.fr = frame8(box, { tone: 'gun', plate: ['SURVEY · ' + name, name], lamps: ['green'], seed: 29 }); });
+    // V9 UI: a CHUNKY BEZEL round the map (thick teal enamel, brass bead, four big screws, a sunk window) and the
+    // region's name on a brass plate across its top edge; no housing round the rest
+    const BZ = 9;
+    skin(well, (w, h) => bezelFrame(w, h, { x: BZ, y: BZ, w: w - BZ * 2, h: h - BZ * 2 }, 'map', 29));
+    const plateEl = document.createElement('div'); plateEl.className = 'm9-plate k7-t16'; plateEl.textContent = name;
+    skin(plateEl, (w, h) => strip(w, h, 'brass', 29)); well.append(plateEl);
+    accVars(el, 'map');
     box.addEventListener('pointerdown', (e) => e.stopPropagation());
     const at = (e: MouseEvent) => { const r = this.cv.getBoundingClientRect(), v = this.view(); return { x: v.x0 + ((e.clientX - r.left) / r.width) * v.span, z: v.z0 + ((e.clientY - r.top) / r.height) * v.span }; };
     this.cv.addEventListener('pointerdown', (e) => { e.stopPropagation(); const p = at(e); if (e.button === 2) { order(g, p.x, p.z); return; } g.cam?.lookAt?.(p.x, p.z); uiSfx('tick', 0.4); });
@@ -385,17 +396,23 @@ function injectMapCSS() {
   if (css) return; css = true;
   const s = document.createElement('style');
   s.textContent = `
-.h7-mini { position: fixed; right: 12px; top: 12px; z-index: 35; pointer-events: none; }
-.m8-box { position: relative; padding: 36px 14px 12px 16px; pointer-events: auto; }
-.m8-row { display: flex; gap: 12px; align-items: flex-start; }
-.m8-well { position: relative; flex: none; }
-.h7-mini-cv { display: block; cursor: crosshair; image-rendering: pixelated; }
-.m8-rail { display: flex; flex-direction: column; gap: 6px; }
-.m8-rail .kkey-ic { width: 24px; height: 24px; }
-.m8-rail .kkey .kkey-t.k7-t16 { font-size: 16px; }
-.m8-badge { position: absolute; right: -6px; top: -6px; z-index: 3; display: none; min-width: 16px; height: 16px; padding: 0 3px; font: 11px/16px 'OW Num', monospace; font-style: normal; color: #fff4d8; text-align: center; background: #c8301e; box-shadow: 0 0 0 1px #08090c, 1px 2px 0 #08090c; }
+.h7-mini { position: fixed; right: 8px; top: 8px; z-index: 35; pointer-events: none; }
+.m8-box { position: relative; padding: 0; pointer-events: none; }
+.m8-row { display: flex; gap: 2px; align-items: flex-start; flex-direction: row-reverse; }
+.m8-well { position: relative; flex: none; box-sizing: border-box; padding: 18px; pointer-events: auto; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.5)); }
+.m8-well .k7-skin { z-index: 0; }
+.h7-mini-cv { position: relative; z-index: 1; display: block; cursor: crosshair; image-rendering: pixelated; }
+.m9-plate { position: absolute; left: 50%; top: -4px; transform: translateX(-50%); z-index: 3; padding: 0 12px; max-width: 70%; overflow: hidden; text-overflow: ellipsis; color: #2a1c08 !important; text-shadow: 0 1px 0 rgba(255,236,170,.6) !important; font-size: 18px; line-height: 20px; isolation: isolate; pointer-events: none; }
+.m9-plate .k7-skin { z-index: -1 !important; }
+.m8-rail { display: flex; flex-direction: column; gap: 0; padding-top: 16px; pointer-events: auto; }
+.m9-key { position: relative; width: 36px; height: 34px; border: 0; padding: 0; margin: 0; background: none; cursor: pointer; display: grid; place-items: center; }
+.m9-key canvas { display: block; width: 26px; height: 26px; filter: drop-shadow(2px 2px 0 #08090c); transition: transform .2s cubic-bezier(.2,.9,.3,1.6), filter .15s; }
+.m9-key:hover canvas { transform: translateY(-2px) rotate(-8deg) scale(1.1); filter: drop-shadow(2px 2px 0 #08090c) drop-shadow(0 0 5px var(--acc)); }
+.m9-kt { font-size: 18px; color: var(--acc); transition: transform .2s cubic-bezier(.2,.9,.3,1.6); }
+.m9-key:hover .m9-kt { color: var(--acc-top); transform: scale(1.25); }
+.m8-badge { position: absolute; right: -6px; top: -6px; z-index: 3; display: none; min-width: 16px; height: 16px; padding: 0 3px; font: 11px/16px 'OW Num', monospace; font-style: normal; color: #fff4d8; text-align: center; background: #c8301e; box-shadow: 0 0 0 1px #08090c; }
 .m8-badge.on { display: block; animation: k7-pulse 1.1s ease-in-out infinite; }
-.m8-cap { margin-top: 8px; text-align: left; }
+.m8-cap { margin: 2px 40px 0 0; text-align: center; font-family: 'OW Num', monospace; font-size: 11px; line-height: 12px; letter-spacing: .06em; color: var(--acc); text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c; pointer-events: none; }
 .h7-map { position: fixed; inset: 0; z-index: 9300; display: none; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 50%, rgba(6,7,9,.6), rgba(6,7,9,.92)); }
 .h7-map.on { display: flex; gap: 22px; }
 .h7-map-leg { width: 336px; flex: none; align-self: center; }

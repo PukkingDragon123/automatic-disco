@@ -23,6 +23,14 @@ import { BUILD_CATS, kindsIn, catOf, workOf, registerColonyBuildings, type Build
 import { buildingLock, type Lock } from '../../logistics/unlocks';
 import { panel, pkey, frame, panelSpec, bindTip, slot, type Panel, type PKey, type Frame, type TipContent } from '../kit/panel';
 import type { HousingSpec, Tone } from '../kit/machine';
+import { padPx, accVars, type Sys } from '../hud7/enamel';
+import { pxURL } from '../icons8/px';
+import { pop, wobble } from '../kit/juice';
+/** V9 UI: each category's sprite and colour */
+const CAT9: Record<BuildCat, [string, Sys]> = {
+  extraction: ['hud:pick', 'ore'], storage: ['hud:crate', 'stores'], logistics: ['hud:drone', 'path'], processing: ['hud:gear', 'build'], power: ['hud:bolt', 'power'],
+  bio: ['hud:helix', 'beasts'], research: ['hud:flask', 'lab'], defence: ['hud:badge', 'troops'], habitat: ['item:brick', 'wood'], decor: ['hud:gift', 'food'],
+};
 import { art } from './art';
 import { buildingStill as spinFrame, PIC_RES } from '../icons8/building'; // ICONS v8: pictures from the icon studio
 import { bpIcon } from './bpicons';
@@ -359,11 +367,20 @@ export class BuildCatalog {
     const tabs = body.querySelector('.bk-tabs')!;
     // HUD v8: the tabs fit their column on narrow screens (they were 192 px in a 150 px column) and stay inside the
     // catalogue's height on short ones
-    const TW = innerWidth < 1440 ? 184 : 204, TH = innerHeight < 880 ? 25 : 26;
+    // V9 UI: the categories are FLOATING ICONS in two columns (the category's 32 x 32 sprite over its short name in
+    // the category's own colour, the open count on a small lamp-coloured tag), no push keys; the one shown sits on a
+    // lit plinth and lifts, the rest bob gently; hover wobbles
     for (const c of BUILD_CATS) {
-      const k = pkey(c.name.toUpperCase(), () => this.setCat(c.k), { w: TW, h: TH, tone: 'steel', lamp: 'green', sound: 'tab' });
-      const n = document.createElement('b'); n.className = 'bk-tab-n'; k.querySelector('.kkey-t')!.appendChild(n);
-      k.classList.add('bk-tab'); k.dataset.cat = c.k;
+      const k = document.createElement('button') as unknown as PKey; k.type = 'button'; k.className = 'bk-tab bk9-tab'; k.dataset.cat = c.k;
+      accVars(k, CAT9[c.k][1]);
+      const pad = document.createElement('canvas'); pad.className = 'bk9-pad'; padPx(30, CAT9[c.k][1], true).canvas(pad);
+      const im = document.createElement('img'); im.className = 'bk9-ic'; im.alt = ''; im.draggable = false; im.src = pxURL(CAT9[c.k][0], 32) ?? '';
+      const nm = document.createElement('span'); nm.className = 'bk9-nm'; nm.textContent = c.short;
+      const n = document.createElement('b'); n.className = 'bk-tab-n';
+      k.append(pad, im, nm, n);
+      k.setOn = (on: boolean) => { if (k.classList.contains('on') !== on) { k.classList.toggle('on', on); if (on) pop(im, 0.4); } };
+      k.addEventListener('click', () => { play('click', 1.2, 0.4); this.setCat(c.k); });
+      k.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { play('tick', 1.3, 0.25); wobble(im); } });
       tabs.appendChild(k); this.tabs.set(c.k, k); this.tabN.set(c.k, n);
       bindTip(k, () => this.tabTip(c.k));
     }

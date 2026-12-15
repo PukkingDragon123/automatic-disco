@@ -4,7 +4,13 @@
 import type { Game } from '../../game/game';
 import { panel, pkey, keyHint, type Panel } from '../kit/panel';
 import { uiSfx } from '../kit/sound';
-import { tween, ease } from '../kit/juice';
+import { tween, ease, pop, wobble } from '../kit/juice';
+import { status as kStatus } from '../kit/panel';
+import { skin, strip, pxCanvas } from '../kit/mat';
+import { floatIcon } from '../kit/floatIcon';
+import { pxURL, pxCanvas as pxIcon } from '../icons8/px';
+import { dialPx, needlePx, padPx, haloPx, accVars, type Sys } from './enamel';
+import { hudZoom } from './frame8';
 import { installKitStyle } from '../kit/style';
 
 type G = Game & Record<string, any>;
@@ -19,44 +25,70 @@ export function openPause(game: Game, h: PauseHooks) {
   if (open) return;
   installKitStyle(); css();
   const g = game as G, was = g.paused; g.paused = true;
-  const veil = document.createElement('div'); veil.className = 'p7-veil';
-  const p: Panel = panel({ title: 'PAUSED', tone: 'gun', lamps: ['amber', 'green'], serial: 'UNIT 07', toggles: 2 });
-  p.el.classList.add('p7-panel');
+  // V9 UI · PAUSED as a scene, not a form: the word big over a dithered veil, the place and the hour on a brass plate,
+  // the settlement's state as a row of DIALS (each in its system's colour, its sprite on the face), and three FLOATING
+  // ICONS on lit plinths (RESUME green, SAVE amber, QUIT red), each name under its sprite and its key beside it
+  const veil = document.createElement('div'); veil.className = 'p7-veil p9-veil';
+  const root = document.createElement('div'); root.className = 'p9';
+  const title = document.createElement('div'); title.className = 'p9-title'; title.textContent = 'PAUSED';
   const c = g.colony, v = c?.vitals;
   const day = g.world?.day ?? 0, hh = Math.floor(((day + 0.25) % 1) * 24), mm = Math.floor(((((day + 0.25) % 1) * 24) % 1) * 60);
-  p.section(h.region.toUpperCase(), `SOL ${c?.sol ?? 1} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
-  p.text('The settlement waits while you are away from the controls. Orders still work while the game is paused (SPACE).', { dim: true });
-  // V9: what the pod AI watches (colony/vitals.ts podView) when no one aboard eats or breathes: no crew rows
-  const pv = v?.podView?.() as { net: number; stores: { fill: number; items: number }; beasts: { n: number; fed?: number; starving?: number } | null; teo?: { well: number; o2: number | null } | null; crew: boolean } | undefined;
+  const plateEl = document.createElement('div'); plateEl.className = 'p9-plate k7-t16';
+  plateEl.textContent = `${h.region.toUpperCase()} · SOL ${c?.sol ?? 1} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+  skin(plateEl, (w, hh2) => strip(w, hh2, 'brass', 41));
+  // the dials: what the pod AI watches (colony/vitals.ts podView) when no one aboard eats or breathes, else the crew's
+  const dials = document.createElement('div'); dials.className = 'p9-dials';
+  const dial = (name: string, sys: Sys, sprite: string, frac: number, val: string, lvl: 'ok' | 'warn' | 'crit' = 'ok') => {
+    const d = document.createElement('div'); d.className = 'p9-dial'; accVars(d, sys);
+    const w = document.createElement('div'); w.className = 'p9-dw';
+    const f = frac > 0 ? Math.max(0, Math.min(1, frac)) : 0;
+    w.append(pxCanvas(dialPx(34, f, sys, lvl), 2, 'p9-face'));
+    const u = pxURL(sprite, 32); if (u) { const im = document.createElement('img'); im.className = 'p9-spr'; im.src = u; im.alt = ''; w.append(im); }
+    w.append(pxCanvas(needlePx(34, f), 2, 'p9-ndl'));
+    const n = document.createElement('span'); n.className = 'p9-dn'; n.textContent = name;
+    const vv = document.createElement('span'); vv.className = 'k7-t16 p9-dv'; vv.textContent = val;
+    d.append(w, n, vv); dials.append(d);
+  };
+  const pv = v?.podView?.() as { gen: number; draw: number; net: number; charge: number; hull: number; stores: { fill: number; items: number }; beasts: { n: number; fed?: number; starving?: number } | null; teo?: { well: number; o2: number | null } | null; crew: boolean } | undefined;
   if (v && pv && !pv.crew) {
-    p.kv('Battery', `${Math.round(v.battery)} / ${Math.round(v.batteryCap)}`, { unit: 'kWh', bar: v.battery / Math.max(1, v.batteryCap) });
-    p.kv('Power', `${pv.net >= 0 ? '+' : ''}${pv.net.toFixed(1)}`, { unit: 'kW' });
-    p.kv('Stores', `${Math.round(pv.stores.fill * 100)}% · ${pv.stores.items} items`, { bar: pv.stores.fill });
-    if (pv.beasts) p.kv('Beasts', `${pv.beasts.n}${pv.beasts.fed !== undefined && pv.beasts.n ? ` · ${pv.beasts.fed} fed` : ''}${pv.beasts.starving ? ` · ${pv.beasts.starving} starving` : ''}`);
-    if (pv.teo) p.kv('Teo', Math.round(pv.teo.well * 100), { unit: pv.teo.o2 !== null ? `% · O2 ${Math.round(pv.teo.o2)}%` : '%', bar: pv.teo.well });
+    dial('POWER', 'power', 'hud:bolt', pv.draw > 0 ? pv.gen / Math.max(pv.gen, pv.draw) : 1, `${pv.net >= 0 ? '+' : ''}${pv.net.toFixed(1)}kW`, pv.net < 0 ? 'warn' : 'ok');
+    dial('BATTERY', 'battery', 'item:lumen_cell', v.battery / Math.max(1, v.batteryCap), `${Math.round(v.battery)}kWh`);
+    dial('STORES', 'stores', 'hud:crate', pv.stores.fill, `${pv.stores.items}`, pv.stores.fill > 0.97 ? 'crit' : pv.stores.fill > 0.85 ? 'warn' : 'ok');
+    dial('HULL', 'hull', 'item:reinforced_plate', pv.hull ?? 1, `${Math.round((pv.hull ?? 1) * 100)}%`);
+    if (pv.beasts) dial('BEASTS', 'beasts', 'item:egg', Math.min(1, pv.beasts.n / 8), `${pv.beasts.n}`, pv.beasts.starving ? 'crit' : 'ok');
+    if (pv.teo) dial('TEO', 'teo', 'hud:medkit', pv.teo.well, `${Math.round(pv.teo.well * 100)}%`, pv.teo.well < 0.35 ? 'crit' : pv.teo.well < 0.6 ? 'warn' : 'ok');
   } else if (v) {
-    p.kv('Battery', `${Math.round(v.battery)} / ${Math.round(v.batteryCap)}`, { unit: 'kWh', bar: v.battery / Math.max(1, v.batteryCap) });
-    p.kv('Oxygen', Math.round(v.o2), { unit: '%', bar: v.o2 / 100 });
-    p.kv('Food', Math.round(v.food ?? v.rations ?? 0), { unit: 'meals' });
-    p.kv('Morale', Math.round(v.morale ?? 0), { unit: '%', bar: (v.morale ?? 0) / 100 });
+    dial('BATTERY', 'battery', 'item:lumen_cell', v.battery / Math.max(1, v.batteryCap), `${Math.round(v.battery)}kWh`);
+    dial('OXYGEN', 'path', 'hud:core', v.o2 / 100, `${Math.round(v.o2)}%`);
+    dial('FOOD', 'food', 'hud:meal', Math.min(1, (v.food ?? v.rations ?? 0) / 40), `${Math.round(v.food ?? v.rations ?? 0)}`);
+    dial('MORALE', 'teo', 'hud:badge', (v.morale ?? 0) / 100, `${Math.round(v.morale ?? 0)}%`);
   }
-  const st = p.status(lastSave ? `Last saved ${ago(performance.now() - lastSave)}.` : 'Not saved in this session yet: SAVE keeps the run on this device.', lastSave ? 'ok' : 'info');
-  const keys = document.createElement('div'); keys.className = 'p7-keys'; p.body.append(keys);
+  const st = kStatus(lastSave ? `Saved ${ago(performance.now() - lastSave)}` : 'Not saved yet this session', lastSave ? 'ok' : 'info');
+  st.el.classList.add('p9-st');
+  const keys = document.createElement('div'); keys.className = 'p9-keys';
   const close = (after?: () => void) => {
     if (!open) return; open = null;
     removeEventListener('keydown', onKey, true);
     uiSfx('swishOut', 0.45);
-    void tween(180, (k) => { p.el.style.transform = `translate(-50%, calc(-50% + ${Math.round(k * k * 40)}px))`; p.el.style.opacity = String(1 - k); veil.style.opacity = String(1 - k); }, ease.inCubic).then(() => { p.dispose(); veil.remove(); });
+    void tween(180, (k) => { root.style.transform = `translate(-50%, calc(-50% + ${Math.round(k * k * 40)}px)) scale(${1 - k * 0.06})`; root.style.opacity = String(1 - k); veil.style.opacity = String(1 - k); }, ease.inCubic).then(() => { root.remove(); veil.remove(); });
     g.paused = was; after?.();
   };
-  const save = () => { try { h.save(); lastSave = performance.now(); st.set('Saved just now: CONTINUE on the title picks the run up from here.', 'ok'); uiSfx('confirm', 0.6); } catch (e) { console.error('save', e); st.set('Could not save (browser storage is off).', 'bad'); uiSfx('error', 0.6); } };
-  const add = (label: string, key: string, fn: () => void, tone: 'yellow' | 'cream' | 'red' | 'blue', tip: string) => {
-    const k = pkey(`${label}  [${key}]`, fn, { tone, lamp: false, sound: 'click', w: 300, h: 34 }); k.title = tip; keys.append(k); return k;
+  const save = () => { try { h.save(); lastSave = performance.now(); st.set('Saved just now', 'ok'); uiSfx('confirm', 0.6); pop(st.el, 0.4); } catch (e) { console.error('save', e); st.set('Could not save: browser storage is off', 'bad'); uiSfx('error', 0.6); } };
+  const dev = Math.max(1, Math.round((devicePixelRatio || 1) * hudZoom()));
+  const add = (label: string, key: string, sprite: string, sys: Sys, fn: () => void, tip: string) => {
+    const cv = pxIcon(sprite, 64 * dev) ?? document.createElement('canvas'); cv.style.width = cv.style.height = '64px'; cv.style.imageRendering = 'pixelated';
+    const fi = floatIcon({ canvas: cv, name: label, size: [34, 34], scale: 2, sound: 'click', nameSize: 16, onClick: () => fn() });
+    const slot = document.createElement('div'); slot.className = 'p9-key'; accVars(slot, sys);
+    const pad = pxCanvas(padPx(40, sys, true), 2, 'p9-pad'), halo = pxCanvas(haloPx(56, 20, sys), 2, 'p9-halo');
+    const kc = document.createElement('b'); kc.className = 'k7-t16 p9-kc'; kc.textContent = key;
+    fi.el.title = tip;
+    fi.el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') wobble(cv); });
+    slot.append(halo, pad, fi.el, kc); keys.append(slot);
   };
-  add('RESUME', 'ESC', () => close(), 'yellow', 'Back to the settlement.');
-  add('SAVE', 'S', save, 'cream', 'Write the run to this browser (the settlement also saves itself every minute).');
-  add('QUIT TO TITLE', 'Q', () => { save(); close(() => h.quit()); }, 'red', 'Save, then go back to the title (CONTINUE resumes).');
-  const hints = document.createElement('div'); hints.className = 'p7-hints'; hints.append(keyHint('SPACE', 'pause in play'), keyHint('1 2 3', 'speed')); p.body.append(hints);
+  add('RESUME', 'ESC', 'hud:drone', 'beasts', () => close(), 'Back to the settlement.');
+  add('SAVE', 'S', 'hud:scroll', 'power', save, 'Write the run to this browser (the settlement also saves itself every minute).');
+  add('QUIT', 'Q', 'hud:dish', 'troops', () => { save(); close(() => h.quit()); }, 'Save, then go back to the title (CONTINUE resumes).');
+  root.append(title, plateEl, dials, keys, st.el);
   const onKey = (e: KeyboardEvent) => {
     const k = e.key.toLowerCase();
     if (k === 'escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); return; }
@@ -67,10 +99,11 @@ export function openPause(game: Game, h: PauseHooks) {
   };
   addEventListener('keydown', onKey, true);
   veil.addEventListener('pointerdown', (e) => { if (e.target === veil) close(); });
-  document.body.append(veil, p.el);
+  document.body.append(veil, root);
   uiSfx('swishIn', 0.5); uiSfx('metalClose', 0.3);
-  p.el.style.opacity = '0';
-  void tween(260, (k) => { p.el.style.transform = `translate(-50%, calc(-50% + ${Math.round((1 - k) * 50)}px))`; p.el.style.opacity = String(k); veil.style.opacity = String(k); }, ease.outBack);
+  root.style.opacity = '0';
+  // the scene slides in with an ease-out-back (180 ms), the dials and keys follow in a stagger
+  void tween(180, (k) => { root.style.transform = `translate(-50%, calc(-50% + ${Math.round((1 - k) * 50)}px)) scale(${0.94 + k * 0.06})`; root.style.opacity = String(Math.min(1, k * 1.6)); veil.style.opacity = String(Math.min(1, k * 1.4)); }, ease.outBack);
   open = { close: () => close() };
 }
 export function closePause() { open?.close(); }
@@ -84,6 +117,39 @@ function css() {
 .p7-panel { position: fixed !important; left: 50%; top: 50%; width: 460px; z-index: 9301; transform: translate(-50%, -50%); zoom: var(--h8z, 1); }
 .p7-keys { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 12px 0 6px; }
 .p7-hints { display: flex; gap: 16px; justify-content: center; margin-top: 6px; }
+.p9-veil { background: radial-gradient(ellipse at 50% 45%, rgba(10,22,26,.5), rgba(6,8,12,.86) 75%); backdrop-filter: saturate(.55) brightness(.8); }
+.p9 { position: fixed; left: 50%; top: 50%; z-index: 9301; transform: translate(-50%, -50%); zoom: var(--h8z, 1); display: flex; flex-direction: column; align-items: center; gap: 14px; pointer-events: none; }
+.p9 > * { pointer-events: auto; }
+.p9-title { font-family: 'OW Head', monospace; font-size: 82px; line-height: 76px; color: #ffe39a; letter-spacing: .04em; -webkit-font-smoothing: none;
+  text-shadow: -4px 0 #08090c, 4px 0 #08090c, 0 -4px #08090c, 0 4px #08090c, 4px 4px #08090c, 4px 8px #6a3a10, 8px 12px #08090c, 0 18px 18px rgba(0,0,0,.5); animation: p9-float 3.2s ease-in-out infinite alternate; }
+@keyframes p9-float { from { translate: 0 2px; rotate: -.6deg; } to { translate: 0 -3px; rotate: .6deg; } }
+.p9-plate { position: relative; isolation: isolate; padding: 2px 16px; color: #2a1c08 !important; text-shadow: 0 1px 0 rgba(255,236,170,.6) !important; }
+.p9-plate .k7-skin { z-index: -1 !important; }
+.p9-dials { display: flex; gap: 10px; margin-top: 6px; }
+.p9-dial { display: flex; flex-direction: column; align-items: center; width: 80px; animation: p9-in .3s cubic-bezier(.34,1.56,.64,1) backwards; }
+.p9-dial:nth-child(2) { animation-delay: .04s; } .p9-dial:nth-child(3) { animation-delay: .08s; } .p9-dial:nth-child(4) { animation-delay: .12s; } .p9-dial:nth-child(5) { animation-delay: .16s; } .p9-dial:nth-child(6) { animation-delay: .2s; }
+@keyframes p9-in { from { opacity: 0; transform: translateY(16px) scale(.8); } }
+.p9-dw { position: relative; width: 68px; height: 68px; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.55)); }
+.p9-dw > * { position: absolute; image-rendering: pixelated; }
+.p9-face, .p9-ndl { left: 0; top: 0; }
+.p9-spr { left: 18px; top: 16px; width: 32px; height: 32px; }
+.p9-dn { margin-top: 2px; font-family: 'OW Num', monospace; font-size: 11px; line-height: 12px; letter-spacing: .06em; color: var(--acc); text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c; }
+.p9-dv { color: #fff4d8; }
+.p9-keys { display: flex; gap: 26px; margin-top: 10px; }
+.p9-key { position: relative; width: 112px; height: 118px; animation: p9-in .34s cubic-bezier(.34,1.56,.64,1) .1s backwards; }
+.p9-key:nth-child(2) { animation-delay: .16s; } .p9-key:nth-child(3) { animation-delay: .22s; }
+.p9-pad, .p9-halo { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; }
+.p9-pad { bottom: 22px; }
+.p9-halo { bottom: 26px; opacity: .35; transition: opacity .2s; }
+.p9-key:hover .p9-halo { opacity: 1; }
+.p9-key .k7-fi { position: absolute; inset: 0 0 0 0; justify-content: flex-end; --glow: var(--acc); }
+.p9-key .k7-fi .k7-ic { margin-bottom: 16px; }
+.p9-key .k7-fi .k7-glow { display: none; }
+.p9-key .k7-fi .k7-name { color: var(--acc); transform: none !important; }
+.p9-key .k7-fi.hot .k7-name { color: var(--acc-top); }
+.p9-key .k7-fi.hot .k7-ic { transform: translateY(-10px); }
+.p9-kc { position: absolute; right: 4px; top: 10px; color: var(--acc); font-size: 18px; opacity: .85; pointer-events: none; }
+.p9-st { margin-top: 2px; }
 `;
   document.head.append(s);
 }

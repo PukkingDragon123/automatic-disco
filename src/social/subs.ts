@@ -15,7 +15,8 @@ import { portrait, portraitHi } from './portrait';
 import { hudIconBitmap, hudIcon, ICON3D_ALIAS } from '../ui/hud7/icons3d';
 import { PEOPLE } from './social';
 import { pkey, type PKey } from '../ui/kit/panel';
-import { frame8, installFrame8CSS, type Frame8 } from '../ui/hud7/frame8';
+import { installFrame8CSS } from '../ui/hud7/frame8';
+import { skinSub, keepBezel } from '../ui/hud7/sub9';
 import { installKitStyle } from '../ui/kit/style';
 
 export interface Choice { icon: string | HTMLCanvasElement; label: string; key?: string; dim?: boolean }
@@ -48,7 +49,7 @@ const CSS = `
 `;
 export class Subs {
   private el: HTMLDivElement; private box: HTMLDivElement; private faceW: HTMLDivElement; private nameEl: HTMLSpanElement; private roleEl: HTMLSpanElement; private textEl: HTMLDivElement; private skipEl: HTMLSpanElement;
-  private opts: HTMLDivElement; private fr: Frame8 | null = null;
+  private opts: HTMLDivElement; private fr: { repaint(): void; dispose?(): void } | null = null;
   private q: Line[] = []; private cur: Line | null = null;
   private raf = 0; private last = performance.now(); private shownChars = -1;
   private pick: ((i: number) => void) | null = null;
@@ -61,7 +62,7 @@ export class Subs {
     if (!document.getElementById('sub7-css')) { const s = document.createElement('style'); s.id = 'sub7-css'; s.textContent = CSS; document.head.append(s); }
     this.el = document.createElement('div'); this.el.className = 'sub7';
     this.box = document.createElement('div'); this.box.className = 's8-box';
-    this.faceW = document.createElement('div'); this.faceW.className = 's8-face'; this.faceW.dataset.w8 = 'glass';
+    this.faceW = document.createElement('div'); this.faceW.className = 's8-face';
     const col = document.createElement('div'); col.className = 's8-col';
     const head = document.createElement('div'); head.className = 's8-head';
     this.nameEl = document.createElement('span'); this.nameEl.className = 'k8-label s8-name';
@@ -91,7 +92,7 @@ export class Subs {
   clear() { this.q = []; this.cur = null; this.paint(); this.hide(); this.endChoice(-1); }
   /** drop one speaker's lines, waiting and playing (someone who can no longer speak) */
   drop(who: string) { this.q = this.q.filter((l) => l.who !== who); if (this.cur?.who === who) this.cur.t = this.cur.dur; }
-  private show() { if (!this.el.classList.contains('on')) { this.el.classList.add('on'); uiSfx('swishIn', 0.3); } if (!this.fr) requestAnimationFrame(() => { if (!this.fr && this.el.isConnected) this.fr = frame8(this.box, { tone: 'dark', seed: 61, guards: true, glands: 1 }); }); }
+  private show() { if (!this.el.classList.contains('on')) { this.el.classList.add('on'); uiSfx('swishIn', 0.3); } if (!this.fr) requestAnimationFrame(() => { if (!this.fr && this.el.isConnected) this.fr = skinSub(this.box, this.faceW); }); }
   private hide() { this.el.classList.remove('on'); }
   /** offer choices and wait for one */
   choose(list: Choice[]): Promise<number> {
@@ -139,6 +140,7 @@ export class Subs {
       c.shown = Math.min(c.text.length, c.shown + dt * 42);
       if (Math.floor(c.shown) !== before && Math.floor(c.shown) % 3 === 0 && c.shown < c.text.length) uiSfx('tick', 0.25, 1.5 + Math.random() * 0.3);
       if (Math.floor(c.shown) !== this.shownChars) this.paint();
+      this.el.classList.toggle('talk', c.shown < c.text.length);
       if (c.t >= c.dur) { this.cur = null; if (!this.q.length && !this.pick) this.hide(); }
     }
     if (this.cur || this.q.length) this.raf = requestAnimationFrame(this.tick);
@@ -147,7 +149,7 @@ export class Subs {
     const id = this.cur?.who ?? null;
     const p = id ? PEOPLE[id] : null;
     const hi = id ? portraitHi(id, FACE) : null, face = !hi && id ? portrait(id) : null;
-    this.faceW.replaceChildren();
+    this.faceW.replaceChildren(...keepBezel(this.faceW));
     if (hi) { hi.classList.add('s8-hi'); this.faceW.append(hi); }
     else if (face) {
       const cv = document.createElement('canvas'); cv.width = face.width; cv.height = face.height; cv.getContext('2d')!.drawImage(face, 0, 0);
@@ -165,7 +167,7 @@ export class Subs {
     const n = Math.floor(c.shown), shown = document.createTextNode(c.text.slice(0, n)), rest = document.createElement('i'); rest.textContent = c.text.slice(n);
     this.textEl.replaceChildren(shown, rest);
   }
-  dispose() { removeEventListener('keydown', this.onKey, true); if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.q = []; this.cur = null; const p = this.pick; this.pick = null; p?.(-1); this.fr?.dispose(); this.el.remove(); }
+  dispose() { removeEventListener('keydown', this.onKey, true); if (this.raf) cancelAnimationFrame(this.raf); this.raf = 0; this.q = []; this.cur = null; const p = this.pick; this.pick = null; p?.(-1); this.fr?.dispose?.(); this.el.remove(); }
 }
 /** the TALK verbs as objects: TALK a scroll of what he knows, LEAVE the close disc */
 const CHOICE3D: Record<string, string> = { brain: 'scroll', telescope: 'close' };

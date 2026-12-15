@@ -6,6 +6,7 @@
 // open the store that holds most of that kind; tooltips list every item by name with its count.
 import type { Game } from '../../game/game';
 import { pxCanvas as pxIcon } from '../icons8/px';
+import { accVars, type Sys } from './enamel';
 import { shadowBlob, pxCanvas } from '../kit/mat';
 import { P } from '../kit/px';
 import { Counter, pop, floatUp, burst, squash } from '../kit/juice';
@@ -52,7 +53,7 @@ export class StorageWidget {
     crate.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') uiSfx('hover', 0.5); });
     crate.addEventListener('pointerdown', (e) => { e.stopPropagation(); squash(crate, 0.6); uiSfx('clunk', 0.6); });
     crate.addEventListener('click', (e) => { e.stopPropagation(); this.expand(true); });
-    this.cap = document.createElement('div'); this.cap.className = 'k8-label s8-name'; this.cap.textContent = 'STORES';
+    this.cap = document.createElement('div'); this.cap.className = 'k8-label s8-name'; this.cap.textContent = 'STORES'; accVars(col, 'stores');
     // the total rolls digit by digit too (the kit Counter), its unit after it
     this.total = document.createElement('div'); this.total.className = 'k8-cap s8-total';
     this.totalN = new Counter(this.total, { size: 16, fmt, sound: false });
@@ -60,7 +61,7 @@ export class StorageWidget {
     col.append(crate, this.cap, this.total);
     const cells = document.createElement('div'); cells.className = 's8-cells';
     for (const cat of CATS) {
-      const s = document.createElement('div'); s.className = 'h7-res s8-cell'; s.dataset.w8 = 'well';
+      const s = document.createElement('div'); s.className = 'h7-res s8-cell'; accVars(s, cat.k as Sys);
       const ic = document.createElement('img'); ic.className = 'h7-res-ic'; ic.alt = cat.name; ic.src = itemIcon(cat.icon, 64); ic.draggable = false;
       const cw = document.createElement('div'); cw.className = 'h7-res-n';
       const count = new Counter(cw, { size: 16, fmt, sound: false });
@@ -180,6 +181,21 @@ function injectStorageCSS() {
 .s8-arw { position: absolute; right: 3px; top: 4px; opacity: 0; transition: opacity .3s; }
 .s8-arw.on { opacity: 1; }
 .h7-store.big .s8-cell, .b8.big .s8-cell { width: 70px; }
+/* V9 UI: the stores float over the rail: the crate and five resource sprites with rolling numbers, no wells */
+.b8 .s8-cells { gap: 2px; align-items: flex-end; }
+.b8 .s8-cell { width: 58px; padding: 0 0 1px; }
+.b8 .s8-cell::before { background: radial-gradient(ellipse 60% 45% at 50% 38%, color-mix(in srgb, var(--acc) 45%, transparent), transparent 70%); }
+.b8 .s8-cell .h7-res-ic { filter: drop-shadow(2px 2px 0 #08090c) drop-shadow(0 4px 0 rgba(5,6,8,.35)); animation: s9-bob 3.2s ease-in-out var(--ph, 0s) infinite alternate; }
+.b8 .s8-cell:nth-child(2) .h7-res-ic { --ph: -1.1s; } .b8 .s8-cell:nth-child(3) .h7-res-ic { --ph: -2.3s; } .b8 .s8-cell:nth-child(4) .h7-res-ic { --ph: -.6s; } .b8 .s8-cell:nth-child(5) .h7-res-ic { --ph: -1.8s; }
+@keyframes s9-bob { from { translate: 0 1px; } to { translate: 0 -3px; } }
+.b8 .s8-cell.hot .h7-res-ic { transform: translateY(-6px) scale(1.08); }
+.b8 .s8-cell .h7-res-n { margin-top: 1px; }
+.b8 .s8-cell .h7-res-n .k7-count { color: #fff4d8; }
+.b8 .s8-cell .h7-res-name { color: var(--acc); font-size: 16px; line-height: 18px; text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c, 2px 2px #08090c; }
+.b8 .s8-cell.hot .h7-res-name { color: var(--acc-top); }
+.b8 .s8-crate .s8-name { color: var(--acc); text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c, 2px 2px #08090c; }
+.b8 .s8-total .k7-count { color: #e8dcb8; }
+.b8 .s8-total .s8-tu { color: #b8ae92; text-shadow: -1px 0 #08090c, 1px 0 #08090c, 0 1px #08090c; }
 .b8.big .s8-crate { width: 104px; }
 `;
   document.head.append(s);

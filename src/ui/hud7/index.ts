@@ -11,7 +11,8 @@ import { MiniMap, MapScreen } from './map';
 import { SelPanel } from './select';
 import { onFrame } from '../kit/juice';
 import { installKitStyle } from '../kit/style';
-import { frame8, hudZoom, bigHud, vhz } from './frame8';
+import { hudZoom, bigHud, vhz, relBox } from './frame8';
+import { railPx, type Sys } from './enamel';
 import { onSettings } from '../../settings';
 import { uiSfx } from '../kit/sound';
 
@@ -45,15 +46,28 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
   const bl = document.createElement('div'), bm = document.createElement('div'), br = document.createElement('div');
   bl.className = 'b8-sec b8-left'; bm.className = 'b8-sec b8-mid'; br.className = 'b8-sec b8-right';
   if (storage) bl.append(storage.el); if (dock) bm.append(dock.el); if (tool) br.append(tool.el);
-  const vent = () => { const v = document.createElement('div'); v.className = 'b8-vent'; v.dataset.v8 = '1'; return v; };
-  bar.append(bl, vent(), bm, vent(), br);
+  // V9 UI: no housing round the console. The stores, the dock and the tool float over ONE slim enamel rail along the
+  // screen's foot (brass bead, rivets), coloured cables running along it and rising to each dock plinth's lamp
+  const rail = document.createElement('canvas'); rail.className = 'b9-rail';
+  bar.append(rail, bl, bm, br);
   if (storage || dock || tool) root.append(bar);
   // the HUD's scale (--h8z: 2x from 2560 x 1440 up, or the player's UI SCALE) and the big layout on 1080p screens
   const sizeBar = () => { document.documentElement.style.setProperty('--h8z', String(hudZoom())); bar.classList.toggle('big', bigHud()); };
   sizeBar(); addEventListener('resize', sizeBar);
   const offSet = onSettings((_s, ch) => { if (ch.includes('uiScale')) sizeBar(); });
-  let barFr: ReturnType<typeof frame8> | null = null;
-  requestAnimationFrame(() => requestAnimationFrame(() => { if (bar.isConnected) barFr = frame8(bar, { tone: 'gun', seed: 31, stencil: 'UNAA · CP-07 COMMAND', guards: true }); }));
+  let railKey = '';
+  const paintRail = () => {
+    if (!bar.isConnected || bar.offsetWidth < 40) return;
+    const W = Math.round(bar.offsetWidth / 2), H = 16;
+    const cables = Array.from(bar.querySelectorAll<HTMLElement>('.d9-bay')).filter((b) => b.offsetParent).map((b) => { const r = relBox(b.querySelector<HTMLElement>('.d8-led') ?? b, bar); return r ? { x: Math.round((r.x + r.w / 2) / 2), sys: (b.dataset.sys ?? 'build') as Sys, up: Math.max(1, Math.round((bar.offsetHeight - r.y - r.h) / 2) - 11) } : null; }).filter((c): c is { x: number; sys: Sys; up: number } => !!c);
+    const key = W + '|' + cables.map((c) => c.x + c.sys + c.up).join(',');
+    if (key === railKey) return; railKey = key;
+    const p = railPx(W, H, { cables, seed: 31 });
+    p.canvas(rail); rail.style.width = W * 2 + 'px'; rail.style.height = H * 2 + 'px';
+  };
+  const barFr = { repaint: () => paintRail(), dispose: () => { railRO?.disconnect(); } };
+  const railRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => paintRail()) : null; railRO?.observe(bar);
+  requestAnimationFrame(() => requestAnimationFrame(paintRail));
   for (const x of [corner, mini, sel]) if (x) root.append(x.el);
   if (dock) { g.dock = dock; (window as unknown as { __dock: Dock }).__dock = dock; }
   if (map) g.map7 = map;
@@ -79,7 +93,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     if (!document.body.classList.contains('h7')) document.body.classList.add('h7');
     corner?.update(dt); storage?.update(dt); tool?.update(dt); try { sel?.update(dt); } catch (e) { console.error('selection panel', e); }
     // the console's height for the layers that float above it (subtitles, the troops card)
-    if (qtN < 3 || qtN % 10 === 5) { const h = bar.isConnected ? Math.round(bar.offsetHeight + 8) : 0; if (h && h !== barH) { barH = h; document.documentElement.style.setProperty('--b8-h', h + 'px'); barFr?.repaint(); } }
+    if (qtN < 3 || qtN % 10 === 5) { const h = bar.isConnected ? Math.round(bar.offsetHeight + 8) : 0; if (h && h !== barH) { barH = h; document.documentElement.style.setProperty('--b8-h', h + 'px'); barFr.repaint(); } }
     document.body.classList.toggle('h7-short', vhz() < 900);
     // the quest tracker floats just under the corner's status panel, whatever height its text gives it
     if (corner && (qtN++ % 10 === 0 || qtN < 40)) { let b = 0; for (const e of [corner.el, ...Array.from(corner.el.children)]) { const q = e.getBoundingClientRect(); if (q.height > 0) b = Math.max(b, q.bottom); } const y = Math.round(b / hudZoom() + 12); if (b > 0 && Math.abs(y - qtY) > 2) { qtY = y; document.documentElement.style.setProperty('--qt7-y', y + 'px'); } }
@@ -93,7 +107,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     },
     ping() { lastPing = performance.now(); },
     setVisible(on: boolean) { root.style.visibility = on ? '' : 'hidden'; },
-    dispose() { alive = false; removeEventListener('resize', sizeBar); offSet?.(); if (liveHuds <= 1) document.documentElement.style.removeProperty('--h8z'); barFr?.dispose(); document.body.classList.remove('h7-off'); dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); corner?.dispose(); map?.dispose(); if (--liveHuds <= 0) { liveHuds = 0; document.body.classList.remove('h7'); } if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
+    dispose() { alive = false; removeEventListener('resize', sizeBar); offSet?.(); if (liveHuds <= 1) document.documentElement.style.removeProperty('--h8z'); barFr.dispose(); document.body.classList.remove('h7-off'); dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); corner?.dispose(); map?.dispose(); if (--liveHuds <= 0) { liveHuds = 0; document.body.classList.remove('h7'); } if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
   };
   g.hud7 = hud;
   return hud;
@@ -108,8 +122,10 @@ function injectHideCSS() {
 .qt7, .sub7, .toasts7, .h7-crumb { zoom: var(--h8z, 1); }
 .h7-root > * { pointer-events: none; }
 .h7-root > .h7-sel { pointer-events: auto; }
-.b8 { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 36; display: flex; align-items: stretch; gap: 14px; padding: 12px 16px 12px 18px; height: 116px; box-sizing: border-box; max-width: calc(100vw / var(--h8z, 1) - 16px); pointer-events: none; transition: translate .35s cubic-bezier(.2,.9,.3,1.2), opacity .25s; }
-.b8.big { height: 136px; gap: 22px; padding: 14px 22px; }
+.b8 { position: fixed; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 36; display: flex; align-items: stretch; gap: 18px; padding: 0 18px 2px; height: 108px; box-sizing: border-box; max-width: calc(100vw / var(--h8z, 1) - 16px); pointer-events: none; transition: translate .35s cubic-bezier(.2,.9,.3,1.2), opacity .25s; }
+.b8.big { height: 116px; gap: 34px; padding: 0 26px 2px; }
+.b9-rail { position: absolute; left: 0; bottom: 0; z-index: 0; image-rendering: pixelated; pointer-events: none; }
+.b8 > .b8-sec { z-index: 1; }
 .b8-sec { position: relative; display: flex; align-items: stretch; pointer-events: none; }
 .b8-mid { align-items: flex-end; }
 .b8-vent { width: 10px; align-self: center; height: 56%; flex: none; }

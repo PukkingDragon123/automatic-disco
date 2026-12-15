@@ -268,7 +268,9 @@ body.h7-short .h7-tool:hover .h7-tcard { display: block; position: absolute; rig
 .b8.big .h7-stage .h7-tmodel { width: 268px !important; height: 228px !important; }
 .b8 .h7-stage-sh { bottom: 4px; }
 .b8 .h7-trow { position: absolute; left: 0; right: 0; bottom: 22px; margin: 0; justify-content: center; gap: 8px; pointer-events: auto; }
-.b8 .h7-tname { color: #ffe7a8; }
+.b8 .h7-tname { color: #ffe7a8; text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c, 2px 2px #08090c; }
+.b8 .h7-tlab { color: #f3933c; text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c, 2px 2px #08090c; }
+.b8 .h7-tk8 .kp-kh { filter: drop-shadow(1px 2px 0 rgba(5,6,8,.6)); }
 .b8 .h7-lamps { margin-top: 0; }
 .b8 .h7-tk8 { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; pointer-events: none; }
 .b8 .h7-tk8 .kp-kh { margin-right: 8px; }
