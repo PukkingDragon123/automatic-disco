@@ -157,14 +157,15 @@ export function installProgression(game: Game) {
       if (a === 'fourhand' && !path.done('fourhand')) path.step('fourhand');
       if (b.implants?.some((i) => i.id === 'cortex_chip') && jobs.includes('assembler') && !path.done('n2_machine')) path.step('n2_machine');
       // CI: a working beast (+3 once), a new lineage born in the colony (+5 once)
-      if (jobs.length && !path.paid.workers.has(b.id)) { path.paid.workers.add(b.id); if (ciOn()) path.addCI(CI_POINTS.worker, 'A working beast'); }
-      if ((b.gen ?? 0) > 0 && b.lineage && !wild.has(b.lineage) && !path.paid.lineages.has(b.lineage)) { path.paid.lineages.add(b.lineage); if (ciOn()) path.addCI(CI_POINTS.lineage, 'A new lineage'); }
+      // (what stands when the CI opens at Teo's death pays then: the pen, the shed's workshop, the first hauler)
+      if (jobs.length && !path.paid.workers.has(b.id) && ciOn()) { path.paid.workers.add(b.id); path.addCI(CI_POINTS.worker, 'A working beast'); }
+      if ((b.gen ?? 0) > 0 && b.lineage && !wild.has(b.lineage) && !path.paid.lineages.has(b.lineage) && ciOn()) { path.paid.lineages.add(b.lineage); path.addCI(CI_POINTS.lineage, 'A new lineage'); }
     }
     if (species.size >= 2 && !path.done('second_species')) path.step('second_species');
   };
   const pollRooms = () => {
     const R = roomsOf(game); if (!R) return;
-    for (const r of R.set.list) { const t = r.type; if (t && !path.paid.rooms.has(t)) { path.paid.rooms.add(t); if (ciOn()) path.addCI(CI_POINTS.room, `First ${t.replace(/_/g, ' ')}`); } }
+    for (const r of R.set.list) { const t = r.type; if (t && !path.paid.rooms.has(t) && ciOn()) { path.paid.rooms.add(t); path.addCI(CI_POINTS.room, `First ${t.replace(/_/g, ' ')}`); } }
   };
 
   // ---------------------------------------------------------------- the pod's tool slots and fabricator follow the PATH

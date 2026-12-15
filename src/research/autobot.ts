@@ -585,15 +585,17 @@ export class Bot {
         if (s && typeof s !== 'string') this.log(`TRAP for the ${target.sp} herd at ${target.x.toFixed(0)},${target.z.toFixed(0)}`);
       }
     }
-    // (an empty trap whose nearest wild beast is not one wanted comes down: a baited trap by the first herd lured the same
-    // kind again and again, six mouths at 0:30 the leaves could not feed)
-    if (p.done('capture')) for (const t of (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead && b.status !== 'blocked')) {
-      const lured = (this.g.world.creatures as Any[]).find((c) => !c.dead && c.__lure === t.id);
-      const near = lured ?? (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__lure && R.catchable(c) && Math.hypot(c.x - t.x, c.z - t.z) < 20).sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z))[0];
-      const sp = near ? this.spOf(near) : null, ok = !!want && !!sp && (want.haul ? this.canHaul(sp) : want.sp ? sp === want.sp : true);
-      if (ok || (!near && want)) continue;
-      if (lured) { lured.__lure = 0; lured.__job = 0; }
-      this.f.remove(t, true); this.log(`TRAP taken down at ${t.x.toFixed(0)},${t.z.toFixed(0)} (${sp ?? 'nothing'} by it, ${want ? want.sp ?? 'a new kind' : 'no catch'} wanted)`);
+    // the traps lure only the kind wanted (ranch.ts `lureSp`; a herd between the trap and the one wanted got caught
+    // instead, again and again); one with no wanted beast within 30 m, or none wanted at all, comes down
+    if (p.done('capture') || want) for (const t of (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead && b.status !== 'blocked')) {
+      const wild = (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && R.catchable(c));
+      const okSp = (sp: string | null) => !!want && !!sp && (want.haul ? this.canHaul(sp) : want.sp ? sp === want.sp : true);
+      if (want) t.lureSp = [...new Set(wild.map((c) => this.spOf(c)).filter((sp) => okSp(sp)))];
+      const lured = wild.find((c) => c.__lure === t.id);
+      if (lured && !okSp(this.spOf(lured))) { lured.__lure = 0; lured.__job = 0; }
+      if (want && (want.sp === null && !want.haul || wild.some((c) => okSp(this.spOf(c)) && Math.hypot(c.x - t.x, c.z - t.z) < 30))) continue;
+      if (!p.done('capture')) continue;
+      this.f.remove(t, true); this.log(`TRAP taken down at ${t.x.toFixed(0)},${t.z.toFixed(0)} (${want ? want.sp ?? 'a hauler' : 'no catch'} wanted, none in 30 m)`);
     }
     // the first tame beast: the Neural Tab, then the hauler job
     const hauler = herd.find((b) => b.jobs?.includes('hauler'));

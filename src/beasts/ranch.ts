@@ -284,6 +284,8 @@ export class Ranch {
       // (the needs model owns its hunger: the world's metabolism, game/world.ts, burnt the creature's own energy with
       // nothing to refill it, and a fed, penned beast died of "injuries" 20 minutes after its catch)
       c.energy = Math.max(c.energy, 0.6);
+      // (and its age: beasts/age.ts ages a beast; the world's old-age roll took a Gapejaw 28 minutes after its catch)
+      if (c.st?.lifespan) c.age = Math.min(c.age, c.st.lifespan * 0.9);
       const room = this.roomAt(c.x, c.z), home = this.roomOf(rt);
       let score: number | null = null;
       // (out of doors a beast with a home keeps its home's comfort: a hauler on its round lives in its pen; only a
@@ -676,6 +678,8 @@ export class Ranch {
         let best = 1e9;
         this.g.world.near(t.x, t.z, TRAP_RANGE, (c) => {
           if (c.dead || c.faction !== 'wild' || X(c).__lure || (X(c).__lureNo ?? 0) > this.now || !this.catchable(c)) return;
+          // (a trap set for some kinds lures only those: `lureSp` on the trap, a list of species ids)
+          const only = (t as unknown as { lureSp?: string[] }).lureSp; if (only?.length && !only.includes((c.sp.design as unknown as { beast?: string }).beast ?? '')) return;
           const d = Math.hypot(c.x - t.x, c.z - t.z); if (d < best) { best = d; lured = c; }
         });
         if (lured) { X(lured).__lure = t.id; X(lured).__lureT = this.now; X(lured).__job = 1; this.emote(lured, 10, 3); }
