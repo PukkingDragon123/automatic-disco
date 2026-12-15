@@ -197,6 +197,16 @@ export class Bot {
     // (gravel up to 30: the Campfire Forge alone wants 14 and the errand stopped at 12, no forge in the hour)
     const farOk = (it: string) => this.wants().includes(it) && this.has(it) < (it === 'gravel' ? 30 : 12) && !(this.spots.get(it) ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)));
     if (carrierBusy) return;
+    // (the machines' feed first, rooms/supply.ts 3b: a machine starved of inputs the stores hold waits on this same
+    // carrier, and the Field Bench sat starved beside 17 ingots for most of the first hour; an errand then only for the
+    // herd's meals or the last of the wood)
+    const sigAt = (this.c as Any).signalAt?.bind(this.c);
+    const feedWait = (this.f.buildings as Any[]).some((b) => {
+      if (b.dead || !b.recipe || b.status !== 'starved' || (sigAt && sigAt(b.x, b.z) < 0.9)) return false;
+      const ins = Object.entries(b.recipe.in as Record<string, number>);
+      return ins.every(([k, n]) => (b.inBuf.get(k) ?? 0) + this.has(k) >= n) && ins.some(([k, n]) => (b.inBuf.get(k) ?? 0) < n && this.has(k) >= 1);
+    });
+    if (feedWait && !foodLow && woodLow >= 4) return;
     const order: string[] = [];
     if (foodLow) order.push('leaves');
     if (woodLow < 8) order.push('wood');
@@ -264,6 +274,8 @@ export class Bot {
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 + herdN && this.has('leaves') >= 2],
       ['planks', () => this.has('plank') < 24 && this.has('wood') >= (this.poleWant ? 3 : 2) && p.done('plates')],
       ['iron_ingot', () => this.has('iron_ingot') < 3 && this.has('ore') >= 2 && this.has('wood') >= 1 && p.done('plates')],
+      // (the lab's glass: its sand ahead of the stocks, or the smelter waited on it past the hour)
+      ['sand', () => p.has('hand:sand') && !!this.lab && this.glassNeed() > this.has('glass') + this.has('sand') * 0.6 && this.has('sand') < 9 && this.has('gravel') >= 2],
       ['iron_rod', () => this.has('iron_rod') < 3 && this.has('iron_ingot') >= 1 && p.done('plates')],
       // (the pen's straw beds take fibre: before the herd's second helping, or the herd eats the leaves first)
       ['fibre', () => p.has('hand:fibre') && p.done('capture') && this.has('fibre') < (this.bpen || this.bunk ? 16 : 8) && this.has('leaves') >= 2],
@@ -354,9 +366,13 @@ export class Bot {
     if (this.pen?.done && !this.pen.floor && p.done('hauls') && this.inRoom(this.pen, 'straw_bed') && this.has('plank') >= 24) { this.pen.setFloor('plank'); this.log('FLOOR: planks in the pen'); }
     // the gene lab by the pod: Sampler, Sequencer, Splice Rig
     // (the CI's rooms first: the storeroom, the Memorial round the grave before the lab takes its ground, the mess hall)
-    const ciRooms = !!this.mess && (!this.grave || !!this.memorial || this.memoTried);
+    // (the lab and the breeding pen then come before the mess hall: the Dungbull, 0:55, waits on their benches, the
+    // vials and two births, and staked after the mess hall it came at 1:20)
+    const ciRooms = !!this.store && (!this.grave || !!this.memorial || this.memoTried);
     if (p.has('sampler') && max >= 7 && !this.lab && ciRooms && this.herd().length && this.has('plank') >= 24) this.lab = this.roomNear(7, 5, [at(0, -7), ...sides(7), at(7, -7), at(-7, -7), at(7, 7), at(-7, 7), ...sides(9)], 'gene lab', nearPod);
-    if (this.lab?.done) this.furnish(this.lab, ['sampler', 'sequencer', ...(p.has('splice_rig') ? ['splice_rig'] : [])]);
+    // (the Splice Rig after the Dungbull: the ranch splices at a pairing without it, and its 8 plates, 6 wire and 4 glass
+    // held the Sequencer back)
+    if (this.lab?.done) this.furnish(this.lab, ['sampler', 'sequencer', ...(p.has('splice_rig') && p.done('dungbull') ? ['splice_rig'] : [])]);
     // after Teo: the breeding pen, a storeroom, a mess hall, the Memorial round his grave
     if (!p.done('teo_dies')) return;
     // (the storeroom and the Memorial fit the 4 x 4 cap: they are the first Colony Index rooms; the breeding pen's
@@ -388,7 +404,8 @@ export class Bot {
     if (this.mess?.done) this.furnish(this.mess, ['trough', 'trough', 'crate']);
     // the big pen once the cap allows (CI 1): 7 x 6 with a plank floor, a trough and three beds; the herd moves in (a
     // 4 x 4 bare pen for three beasts scores 21 comfort against a tab's 25: the haulers were always in the red)
-    if (max > 4 && p.has('room:pen') && !this.pen2 && this.pen && this.has('plank') >= 30) this.pen2 = this.room(S(7), S(6), at(-12, 14), 'big pen', null, { floor: true });
+    // (after the breeding pen: its 7 x 6 floor is ninety planks)
+    if (max > 4 && p.has('room:pen') && !this.pen2 && this.pen && this.bpen?.done && this.has('plank') >= 30) this.pen2 = this.room(S(7), S(6), at(-12, 14), 'big pen', null, { floor: true });
     if (this.pen2?.done) {
       this.furnish(this.pen2, ['trough', 'straw_bed', 'straw_bed', 'straw_bed']);
       const R = this.ranch;
@@ -486,7 +503,7 @@ export class Bot {
       const onCu = cu && drills.some((b) => Math.hypot((b.x ?? b.cx + 1) - cu.x, (b.z ?? b.cz + 1) - cu.z) < 4);
       if (cu && !onCu) this.site('burner_drill', { x: cu.x, z: cu.z }, { seam: true, n: drills.length + 1 });
       const seam = (this.f.seams as Any[])?.filter((s) => s.kind === 'ore' && !s.drill).sort((a, b) => Math.hypot(a.x - pod.x, a.z - pod.z) - Math.hypot(b.x - pod.x, b.z - pod.z))[0];
-      if (seam && (!cu || onCu) && drills.length - (onCu ? 1 : 0) < 1 && this.has('ore') < 30 && Math.hypot(seam.x - pod.x, seam.z - pod.z) < 40) this.site('burner_drill', { x: seam.x, z: seam.z }, { seam: true, n: drills.length + 1 });
+      if (seam && (!cu || onCu) && drills.length - (onCu ? 1 : 0) < 1 && this.has('ore') < (this.glassNeed() > 0 ? 8 : 30) && Math.hypot(seam.x - pod.x, seam.z - pod.z) < 40) this.site('burner_drill', { x: seam.x, z: seam.z }, { seam: true, n: drills.length + 1 });
     }
     // a powered machine off the grid gets a pole line from the pod (one pole at a time)
     const cold = p.has('pole') ? (this.f.buildings as Any[]).find((b) => !b.dead && b.def?.power > 0 && !b.grid && b.kind !== 'pole' && b.kind !== 'refinery') : null;
@@ -579,7 +596,7 @@ export class Bot {
   /** glass the lab benches still standing to be built want */
   glassNeed() {
     if (!this.path.has('sampler')) return 0;
-    let n = 0; for (const k of ['sampler', 'sequencer', 'splice_rig']) if (!this.count(k)) n += Number(FDEFS[k as FKind]?.cost?.glass ?? 0);
+    let n = 0; for (const k of ['sampler', 'sequencer', ...(this.path.done('dungbull') ? ['splice_rig'] : [])]) if (!this.count(k)) n += Number(FDEFS[k as FKind]?.cost?.glass ?? 0);
     return n;
   }
 
