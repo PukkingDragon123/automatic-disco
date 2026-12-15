@@ -332,11 +332,10 @@ export class Bot {
     // (the pod stands on uneven ground: each side of it is tried in turn)
     const sides = (r: number) => [at(-r, 0), at(r, 0), at(0, r), at(0, -r)];
     if (p.has('smelter') && !this.work && this.pen?.done && this.inRoom(this.pen, 'trough') && this.inRoom(this.pen, 'straw_bed') && this.has('plank') >= 16) this.work = this.roomNear(S(7), 4, sides(7), 'work room', nearPod);
-    // (the Implant Table first; the smelter where it fits, the work room or the shed)
-    if (this.work?.done) {
-      this.furnish(this.work, [...(p.has('implant_table') ? ['implant_table'] : []), ...(p.has('lamp') ? ['lamp'] : [])]);
-      if ((this.glassNeed() > 0 || p.has('implant_table')) && !this.count('smelter')) this.furnishIn([this.work, this.shed, this.lab], 'smelter');
-    }
+    // (the Implant Table first; the smelter once the lab wants glass, in the lab or the work room by the pod: in the shed,
+    // 13 m out, it stood without power until a pole line, and the poles wait on copper wire)
+    if (this.work?.done) this.furnish(this.work, [...(p.has('implant_table') ? ['implant_table'] : []), ...(p.has('lamp') ? ['lamp'] : [])]);
+    if (this.glassNeed() > 0 && !this.count('smelter')) this.furnishIn([this.lab, this.work], 'smelter');
     // (15 m out: Teo's grave goes 2 m off the pen toward the pod, and its Memorial wants clear ground there)
     if (p.has('room:pen') && !this.pen && this.has('plank') >= 16) this.pen = this.room(S(7), S(6), at(-15, 10), 'pen');
     if (this.pen?.done) this.furnish(this.pen, ['trough', 'straw_bed', ...(max > 4 ? ['straw_bed'] : [])]);
