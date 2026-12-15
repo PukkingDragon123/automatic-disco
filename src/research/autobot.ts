@@ -83,7 +83,7 @@ export class Bot {
     if (this.thinkT > 0 || !this.c?.ready) return;
     this.thinkT = 2;
     // (every 10 minutes: what each machine is doing, its power grid and its recipe)
-    { const t = Math.floor(this.path.played() / 600); if (t !== this.macT) { this.macT = t; this.log(`MACHINES ${(this.f?.buildings as Any[] ?? []).filter((b) => b.def?.power > 0 || b.recipe).map((b) => `${b.kind}:${b.status ?? '?'}${b.def?.power > 0 ? (b.grid ? '+' : '-') : ''}${b.recipe ? '/' + b.recipe.id : ''}`).join(' ')}${(this.f?.sites?.list as Any[] ?? []).map((st) => ` SITE ${st.kind}:${Object.entries(st.need ?? {}).map(([k, n]) => `${k} ${st.got?.[k] ?? 0}/${n}`).join(',')}`).join('')}`); } }
+    { const t = Math.floor(this.path.played() / 600); if (t !== this.macT) { this.macT = t; this.log(`MACHINES ${(this.f?.buildings as Any[] ?? []).filter((b) => b.def?.power > 0 || b.recipe || b.def?.extract).map((b) => `${b.kind}:${b.status ?? '?'}${b.note ? '(' + b.note + ')' : ''}${b.def?.power > 0 ? (b.grid ? '+' : '-') : ''}${b.recipe ? '/' + b.recipe.id : ''}`).join(' ')}${(this.f?.sites?.list as Any[] ?? []).map((st) => ` SITE ${st.kind}:${Object.entries(st.need ?? {}).map(([k, n]) => `${k} ${st.got?.[k] ?? 0}/${n}`).join(',')}`).join('')}`); } }
     for (const d of this.c.drones as Any[]) if (d.kind === 'carrier') {
       const src = d.order?.k === 'mine' ? this.c.salvage?.sourceAt?.(d.order.x, d.order.z) : null, what = src ? `:${typeof src === 'string' ? src.slice(0, 18) : src.name ?? src.item}` : '';
       // (a carrier on a mine order that has brought nothing in 90 s, 4 minutes at a winch, is called home: a spent source held it for good)
@@ -277,7 +277,7 @@ export class Bot {
       // (the lab's glass: its sand ahead of the stocks, or the smelter waited on it past the hour)
       ['sand', () => p.has('hand:sand') && !!this.lab && this.glassNeed() > this.has('glass') + this.has('sand') * 0.6 && this.has('sand') < 9 && this.has('gravel') >= (this.count('smelter') ? 2 : 14)],
       // (the forge's charcoal: a log is two)
-      ['charcoal', () => p.has('hand:charcoal') && this.count('campfire_forge') > 0 && this.has('charcoal') < 4 && this.has('wood') >= 2 && this.has('iron_ingot') + this.has('iron_plate') * 2 < 50],
+      ['charcoal', () => p.has('hand:charcoal') && ((this.count('campfire_forge') > 0 && this.has('iron_ingot') + this.has('iron_plate') * 2 < 50) || this.count('burner_drill') > 0) && this.has('charcoal') < 4 && this.has('wood') >= 2],
       ['iron_rod', () => this.has('iron_rod') < 3 && this.has('iron_ingot') >= 1 && p.done('plates')],
       // (the pen's straw beds take fibre: before the herd's second helping, or the herd eats the leaves first)
       ['fibre', () => p.has('hand:fibre') && p.done('capture') && this.has('fibre') < (this.bpen || this.bunk ? 16 : 8) && this.has('leaves') >= 2],
