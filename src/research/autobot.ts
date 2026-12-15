@@ -421,6 +421,10 @@ export class Bot {
     if (p.has('burner_drill') && this.shed?.done) {
       const seam = (this.f.seams as Any[])?.filter((s) => s.kind === 'ore' && !s.drill).sort((a, b) => Math.hypot(a.x - pod.x, a.z - pod.z) - Math.hypot(b.x - pod.x, b.z - pod.z))[0];
       if (seam && Math.hypot(seam.x - pod.x, seam.z - pod.z) < 40) this.site('burner_drill', { x: seam.x, z: seam.z }, { seam: true });
+      // (and the copper seam in the control range once the lab's benches want wire)
+      const cu = (this.f.seams as Any[])?.find((s) => s.item === 'copper_ore' && !s.drill && (this.c.signalAt?.(s.x, s.z) ?? 0) >= 0.9);
+      const onCu = cu && [...(this.f.buildings as Any[]), ...(this.f.sites.list as Any[])].some((b) => b.kind === 'burner_drill' && Math.hypot((b.x ?? b.cx + 1) - cu.x, (b.z ?? b.cz + 1) - cu.z) < 4);
+      if (cu && !onCu && p.has('sampler')) this.site('burner_drill', { x: cu.x, z: cu.z }, { seam: true, n: this.count('burner_drill') + 1 });
     }
     // the smelter: glass while the lab waits on it, else ingots
     for (const b of this.f.buildings as Any[]) {

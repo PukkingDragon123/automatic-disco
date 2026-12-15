@@ -263,12 +263,13 @@ export class Factory {
       if (this.seams.some((s) => s.dep === k)) return;
       const s = this.seamOf(d, k); this.seams.push(s); this.markSeam(s); this.onChange?.();
     });
-    // the factory's own surveys turn up coal and copper: two of each fairly near the landing, more further out
+    // the factory's own surveys turn up coal and copper: one of each near the landing (inside the pod's control range,
+    // the lab's copper and the refinery's coal before any relay), more further out
     const L = R.landing;
     for (const kind of ['coal', 'copper', 'coal', 'copper', 'coal', 'copper', 'coal', 'copper'] as const) {
       for (let t = 0; t < 400; t++) {
         const near = this.seams.filter((s) => s.kind === kind).length < 1;
-        const x = Math.floor(near ? L.x + rnd.range(-26, 26) : rnd.range(8, N - 8)) + 0.5, z = Math.floor(near ? L.z + rnd.range(-26, 26) : rnd.range(8, N - 8)) + 0.5;
+        const x = Math.floor(near ? L.x + rnd.range(-17, 17) : rnd.range(8, N - 8)) + 0.5, z = Math.floor(near ? L.z + rnd.range(-17, 17) : rnd.range(8, N - 8)) + 0.5;
         if (x < 6 || z < 6 || x > N - 6 || z > N - 6) continue;
         if (Math.hypot(x - L.x, z - L.z) < 9) continue;
         if (R.isWater(x, z) || R.isSolid(x, z)) continue;
