@@ -208,7 +208,7 @@ export class Bot {
   }
   /** wood past the arms: a felled log or trunk lying near the pod first (the trees the carrier already cut), else the
    *  nearest standing tree */
-  private macT = -1; private carOrder: unknown = null; private carOrderT = 0; private carMinedT = 0;
+  private poleWant = false; private macT = -1; private carOrder: unknown = null; private carOrderT = 0; private carMinedT = 0;
   private farMiss = new Map<string, number>();
   private treeFar(item = 'wood'): (Spot & { log: boolean }) | null {
     // (a miss is remembered for 20 s: the scan is 2,500 probes)
@@ -251,14 +251,14 @@ export class Bot {
       // (a little of everything that waits first: a trap's bait, a wall's planks, a door's rod; then the stocks. The
       // fodder the herd eats would otherwise keep the fabricator from ever reaching the planks)
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 + herdN && this.has('leaves') >= 2],
-      ['planks', () => this.has('plank') < 24 && this.has('wood') >= 2 && p.done('plates')],
+      ['planks', () => this.has('plank') < 24 && this.has('wood') >= (this.poleWant ? 3 : 2) && p.done('plates')],
       ['iron_ingot', () => this.has('iron_ingot') < 3 && this.has('ore') >= 2 && this.has('wood') >= 1 && p.done('plates')],
       ['iron_rod', () => this.has('iron_rod') < 3 && this.has('iron_ingot') >= 1 && p.done('plates')],
       // (the pen's straw beds take fibre: before the herd's second helping, or the herd eats the leaves first)
       ['fibre', () => p.has('hand:fibre') && p.done('capture') && this.has('fibre') < (this.bpen || this.bunk ? 16 : 8) && this.has('leaves') >= 2],
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 4 + herdN * 2 && this.has('leaves') >= 2],
       // (the ten plates by hand come before the planks: the shed is staked the moment they are in)
-      ['planks', () => this.has('plank') < 40 && this.has('wood') >= 2 && (p.done('plates') || this.has('ore') < 2)],
+      ['planks', () => this.has('plank') < 40 && this.has('wood') >= (this.poleWant ? 3 : 2) && (p.done('plates') || this.has('ore') < 2)],
       // (the 0:04 lesson first: plates as soon as three ingots are in, the ingots for them next)
       ['iron_plate', () => !p.done('plates') && this.has('iron_ingot') >= 3],
       // (wood is for planks first: the forge burns it only once the planks are stocked or the colony has plenty)
@@ -473,6 +473,8 @@ export class Bot {
     }
     // a powered machine off the grid gets a pole line from the pod (one pole at a time)
     const cold = p.has('pole') ? (this.f.buildings as Any[]).find((b) => !b.dead && b.def?.power > 0 && !b.grid && b.kind !== 'pole' && b.kind !== 'refinery') : null;
+    // (a log of wood kept back from the planks for it)
+    this.poleWant = !!cold;
     if (cold) { this.once('cold-' + cold.id, `POWER: a pole line to the ${cold.kind}`); this.poleTo({ x: cold.x, z: cold.z }); }
     // the smelter: glass while the lab waits on it, else ingots
     for (const b of this.f.buildings as Any[]) {
@@ -593,14 +595,20 @@ export class Bot {
     // (the first catches until one can haul: a Woolpuff first stalled the 0:20 row for good)
     if (!p.done('capture')) return { sp: null, haul: true };
     if (!p.done('hauls')) return herd.some((b) => this.canHaul(this.spB(b))) ? null : { sp: null, haul: true };
-    if (n('mossback') < 1) return { sp: 'mossback' };
-    // (the second species: a Gapejaw for the Dungbull when a herd is in reach, else any new kind for the 0:28 row)
-    const gapeNear = n('gapejaw') < 1 && !!this.herdFor('gapejaw', new Set());
-    if (n('gapejaw') < 1 && (gapeNear || !p.done('second_species'))) return gapeNear ? { sp: 'gapejaw' } : { sp: null };
-    if (n('mossback') < 2) return { sp: 'mossback' };
+    // what the Dungbull and the Fourhand want, in order; the first with a herd in reach is trapped for (the herds wander:
+    // a Mossback herd 90 m out held the Gapejaw at 30 m back, and the 0:28 row with it)
+    const list: string[] = [];
+    if (n('mossback') < 1) list.push('mossback');
+    if (n('gapejaw') < 1) list.push('gapejaw');
+    if (n('mossback') < 2) list.push('mossback');
     // the Deepwood (CI 3): two Knucklers and a Spiracle for the Fourhand (its arms)
-    if (p.tier >= 3 && n('knuckler') < 2) return { sp: 'knuckler' };
-    if (p.tier >= 3 && n('spiracle') < 1) return { sp: 'spiracle' };
+    if (p.tier >= 3 && n('knuckler') < 2) list.push('knuckler');
+    if (p.tier >= 3 && n('spiracle') < 1) list.push('spiracle');
+    const near = list.find((sp) => this.herdFor(sp, new Set()));
+    if (near) return { sp: near };
+    // (the second species, any new kind, when none wanted is in reach)
+    if (!p.done('second_species')) return { sp: null };
+    if (list.length) return { sp: list[0] };
     // (more mouths only once the Fields and the Feed Mixer can feed them, 0:55: leaves by hand keep three)
     if (p.done('dungbull') && herd.length < 3 + p.tier) return { sp: null };
     return null;
