@@ -289,7 +289,7 @@ export class Bot {
       // (wood is for planks first: the forge burns it only once the planks are stocked or the colony has plenty)
       ['iron_ingot', () => this.has('iron_ingot') < (this.count('campfire_forge') ? 4 : 12) && this.has('ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && (this.has('plank') >= 24 || !p.done('machine_plate'))))],
       ['copper_ingot', () => this.has('copper_ingot') < 4 && this.has('copper_ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && this.has('plank') >= 24))],
-      ['copper_wire', () => this.has('copper_wire') < 8 && this.has('copper_ingot') >= 1],
+      ['copper_wire', () => this.has('copper_wire') < Math.max(8, this.wireNeed() + 2) && this.has('copper_ingot') >= 1],
       // (rods before more plates once the lesson is in: doors, troughs, traps and the Implant Table take them)
       ['iron_rod', () => this.has('iron_rod') < 8 && this.has('iron_ingot') >= 1],
       ['iron_plate', () => this.has('iron_plate') < 16 && this.has('iron_ingot') >= 3],
@@ -402,7 +402,8 @@ export class Bot {
     }
     // (the Mess Hall, two troughs and a crate, fits the 4 x 4 cap: with the storeroom it is CI 1's ten points; the
     // Memorial's portrait board only goes up at CI 1, so it pays after)
-    if (!this.mess && this.store && this.has('plank') >= 24) this.mess = this.room(S(6), S(5), at(0, -14), 'mess hall');
+    // (after the breeding pen once the cap allows it: the hall took its planks at 0:38 and the pen waited)
+    if (!this.mess && this.store && (this.bpen || max < 7 || !p.has('room:breeding_pen')) && this.has('plank') >= 24) this.mess = this.room(S(6), S(5), at(0, -14), 'mess hall');
     if (this.mess?.done) this.furnish(this.mess, ['trough', 'trough', 'crate']);
     // the big pen once the cap allows (CI 1): 7 x 6 with a plank floor, a trough and three beds; the herd moves in (a
     // 4 x 4 bare pen for three beasts scores 21 comfort against a tab's 25: the haulers were always in the red)
@@ -528,7 +529,9 @@ export class Bot {
       if (b.kind !== 'smelter' || b.dead) continue;
       // (with hysteresis: a batch of sand in its hopper is smelted out before it turns back to ore)
       const sand = this.has('sand') + (b.inBuf.get('sand') ?? 0), short = this.glassNeed() > this.has('glass');
-      const want = short && (sand >= 3 || (b.recipe?.id === 'glass' && sand > 0)) ? 'glass' : 'iron_ingot';
+      // (then the lab's copper: its wire is 12, and 74 copper ore sat in the stores at 0:42 while the hand ingots waited on logs)
+      const cu = this.has('copper_ore') + (b.inBuf.get('copper_ore') ?? 0), wireShort = this.has('copper_wire') + this.has('copper_ingot') * 2 < this.wireNeed() + 4;
+      const want = short && (sand >= 3 || (b.recipe?.id === 'glass' && sand > 0)) ? 'glass' : wireShort && (cu >= 3 || (b.recipe?.id === 'copper_ingot' && cu > 0)) ? 'copper_ingot' : 'iron_ingot';
       // (and at most a switch a minute: a recipe change hands its hopper back to the stores, and it flipped every 2 s)
       const now = this.path.played();
       if (b.recipe?.id !== want && RECIPE[want] && now - (b.__switchT ?? -1e9) > 60) { b.__switchT = now; this.f.setRecipe(b, RECIPE[want]); this.log(`SMELTER: ${want}`); }
@@ -605,6 +608,12 @@ export class Bot {
     const k = Math.min(8.5, bd - 4) / bd, at = { x: from.x + (t.x - from.x) * k, z: from.z + (t.z - from.z) * k };
     this.site('pole', at, { n: this.count('pole') + 1 });
     return false;
+  }
+  /** copper wire the lab benches still to be built want */
+  wireNeed() {
+    if (!this.path.has('sampler')) return 0;
+    let n = 0; for (const k of ['sampler', 'sequencer', ...(this.path.done('dungbull') ? ['splice_rig'] : [])]) if (!this.count(k)) n += Number(FDEFS[k as FKind]?.cost?.copper_wire ?? 0);
+    return n;
   }
   /** glass the lab benches still standing to be built want */
   glassNeed() {
