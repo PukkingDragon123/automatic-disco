@@ -211,6 +211,8 @@ export class Corner {
       if (worse) { shake(t.el, 4); uiSfx(lvl === 'crit' ? 'error' : 'bong', 0.45); } else pop(t.el, 0.4);
     }
     setArrow(t.arrow, o.dir ?? 0, o.good ?? (o.dir ?? 0) >= 0);
+    // a steady reading shows no arrow (a flat dash after every value crowded the six readouts at 720p)
+    t.el.classList.toggle('c9-steady', !(o.dir ?? 0));
     const d = o.delta ?? ''; if (t.delta.textContent !== d) t.delta.textContent = d;
     t.delta.classList.toggle('k8-good', (o.dir ?? 0) !== 0 && !!o.good && lvl === 'ok'); t.delta.classList.toggle('k8-bad', lvl === 'crit' || ((o.dir ?? 0) < 0 && o.good === false));
     if (o.icon && o.icon !== t.icKey) { t.icKey = o.icon; const [n, s] = o.icon.split('#'); paintHudIcon(t.ic, n, 26, s ?? ''); }
@@ -471,8 +473,9 @@ body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 .c9-ins .c8-lab { display: block; margin-top: 1px; font-family: 'OW Num', monospace; font-size: 11px; line-height: 12px; letter-spacing: .06em; color: var(--acc); text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c, 2px 2px #08090c; text-transform: uppercase; }
 .c9-ins .c8-dl { display: none; margin-top: 1px; font-family: 'OW Num', monospace; font-size: 11px; line-height: 12px; max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c, 2px 2px #08090c; }
 .c9-ins .c8-val { display: inline-flex; align-items: center; gap: 0; color: #fff4d8; margin-top: 1px; }
-.c9-ins .k8-unit { margin-left: 1px; font-family: 'OW Num', monospace; font-size: 11px; line-height: 12px; color: #c8bea0; text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c, 2px 2px #08090c; align-self: flex-end; margin-bottom: 2px; }
-.c9-ins .c8-arw { width: 9px; height: 8px; margin-left: 2px; }
+.c9-ins .k8-unit { margin-left: 3px; font-family: 'OW Num', monospace; font-size: 11px; line-height: 12px; letter-spacing: .08em; color: #c8bea0; text-shadow: -1px 0 #08090c, 1px 0 #08090c, 0 -1px #08090c, 0 1px #08090c, 1px 2px #08090c; align-self: flex-end; margin-bottom: 2px; }
+.c9-ins .c8-arw { width: 9px; height: 8px; margin-left: 3px; }
+.c9-ins.c9-steady .c8-arw { display: none; }
 .c9-ins.warn .c8-lab, .c9-ins.crit .c8-lab { display: none; }
 .c9-ins.warn .c8-dl, .c9-ins.crit .c8-dl { display: block; }
 .c9-ins.warn .c8-dl { color: var(--k8-warn); }

@@ -96,11 +96,12 @@ const CSS = `
 .sl-row .t .bz-sub { font: 11px 'OW Num', monospace; color: #9a9480; }
 .sl-tip { position: fixed; pointer-events: none; z-index: 70; padding: 4px 8px; background: #0c1214; box-shadow: inset 0 0 0 1px #5ef0d0, 0 0 0 2px #05070a; color: #e8f4e8; display: none; }
 .sl-tip .s { font: 11px 'OW Num', monospace; color: #8fe8ff; display: block; }
-.sl-banner { position: absolute; left: 50%; top: 18%; transform: translateX(-50%) scale(0.6); opacity: 0; transition: transform .18s cubic-bezier(.3,1.6,.5,1), opacity .18s; padding: 10px 22px 12px; text-align: center; background: linear-gradient(#1a2a28, #0a1212); box-shadow: inset 0 0 0 2px #5ef0d0, 0 0 0 3px #05070a, 0 0 30px rgba(94,240,208,.4); pointer-events: none; }
-.sl-banner.on { transform: translateX(-50%) scale(1); opacity: 1; }
-.sl-banner .k7-t32 { color: #e8fff4; display: block; }
-.sl-banner .bz-sub { color: #9cf070; }
-.sl-banner.bad { box-shadow: inset 0 0 0 2px #ff6a50, 0 0 0 3px #05070a, 0 0 30px rgba(255,106,80,.4); }
+.sl-banner { position: absolute; left: 50%; top: 18%; transform: translateX(-50%) translateY(-10px); opacity: 0; transition: transform .25s cubic-bezier(.3,1.6,.5,1), opacity .2s, letter-spacing .4s; text-align: center; white-space: nowrap; pointer-events: none; letter-spacing: 6px; --gl: rgba(94,240,208,.55); }
+.sl-banner.on { transform: translateX(-50%); opacity: 1; letter-spacing: 2px; }
+.sl-banner > * { display: block; text-shadow: 2px 0 0 #05070a, -2px 0 0 #05070a, 0 2px 0 #05070a, 0 -2px 0 #05070a, 2px 2px 0 #05070a, 3px 4px 0 rgba(5,7,10,.5), 0 0 18px var(--gl); }
+.sl-banner .k7-t48 { color: #e8fff4; }
+.sl-banner .bz-sub { color: #9cf070; margin-top: 4px; }
+.sl-banner.bad { --gl: rgba(255,106,80,.55); }
 .sl-banner.bad .bz-sub { color: #ff8a6a; }
 body.sl-open .h7, body.sl-open .hud7, body.sl-open #hud { visibility: hidden; }
 /* floating icons (V7's LIMBOPHOBIA rules: menu buttons are floating icons with their short name under them) */
@@ -312,7 +313,7 @@ export class SpliceLab {
   /** a live 3D portrait of a beast (the lab7 cards' renderer), kept per beast */
   portrait(b: Beast) { const k = `${b.id}|${b.genome.seed}`; let c = this.pics.get(k); if (!c) { c = portraitOf(this.R, b, 64); this.pics.set(k, c); } return c; }
   showBanner(title: string, sub: string, bad = false, ms = 4200) {
-    const B = this.banner; B.className = 'sl-banner' + (bad ? ' bad' : ''); B.replaceChildren(t16(title, 'k7-t32'), t16(sub, 'bz-sub'));
+    const B = this.banner; B.className = 'sl-banner' + (bad ? ' bad' : ''); B.replaceChildren(t16(title, 'k7-t48'), t16(sub, 'bz-sub'));
     requestAnimationFrame(() => B.classList.add('on'));
     clearTimeout((B as unknown as { _t?: number })._t); (B as unknown as { _t?: number })._t = window.setTimeout(() => B.classList.remove('on'), ms);
   }

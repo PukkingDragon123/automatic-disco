@@ -185,7 +185,7 @@ export function status(text: string, kind: StatusKind = 'info'): Status {
   set(text, kind);
   return { el: e, set };
 }
-/** a key hint: [KEY] action, the key on a small cream keycap */
+/** a key hint: KEY action, the key a floating amber glyph (never a boxed keycap: V9 4.1) */
 export function keyHint(key: string, action: string): HTMLSpanElement {
   installPanelCSS();
   const e = document.createElement('span'); e.className = 'kp-kh';
@@ -416,7 +416,7 @@ export function installPanelCSS() {
 .kp-st[data-k=bad] .kp-st-t { color: #ffb0a0; }
 .kp-st[data-k=warn] .kp-st-t { color: #ffd89a; }
 .kp-kh { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; white-space: nowrap; }
-.kp-kh b.k7-t16 { color: #1a1408; text-shadow: none; background: #d8ceb0; padding: 0 5px; box-shadow: inset -1px -2px 0 #8a8068, inset 1px 1px 0 #fff4d8, 0 0 0 1px #0a0b0c, 1px 2px 0 #0a0b0c; }
+.kp-kh b.k7-t16 { color: #ffc65a; background: none; padding: 0; box-shadow: none; text-shadow: 1px 0 0 #07080a, -1px 0 0 #07080a, 0 1px 0 #07080a, 0 -1px 0 #07080a, 1px 2px 0 rgba(5,6,8,.55), 0 0 6px rgba(255,170,60,.35); }
 .kp-kh span.k7-t16 { color: #c8c4ae; }
 .kp-tip { position: fixed; z-index: 9800; pointer-events: none; display: none; max-width: 360px; }
 .kp-tip.on { display: block; }

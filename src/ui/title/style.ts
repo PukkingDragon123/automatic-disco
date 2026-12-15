@@ -9,9 +9,7 @@ export const TITLE_CSS = /* css */`
 .tt .k7-t16 { font-size: var(--f16, 18px); line-height: var(--l16, 20px); text-shadow: var(--ts16); }
 .tt .k7-t32 { font-size: var(--f32, 27px); line-height: var(--l32, 33px); text-shadow: var(--ts32); }
 .tt .k7-t16.kp-p, .tt .kp-st .kp-st-t { line-height: var(--l16, 18px); }
-/* key hints: little machined keycaps (dark anodised, a lit top edge) like the panels' keys */
-.tt .kp-kh b.k7-t16 { color: #efe6cc; text-shadow: var(--ts16); padding: 0 calc(6px * var(--fk, 1)); background: linear-gradient(180deg, #6a737c 0%, #434b53 18%, #343b42 70%, #2a3036 100%);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,.38), inset 0 -2px 0 rgba(0,0,0,.45), inset 1px 0 0 rgba(255,255,255,.12), 0 0 0 1px #0a0b0c, 0 2px 0 1px #07080a, 0 3px 4px rgba(0,0,0,.4); border-radius: 2px; }
+/* key hints: floating amber glyphs (the kit style; no keycap) */
 .tt .kp-kh span.k7-t16 { color: #b8bcae; }
 .tt-scrim { position: absolute; inset: 0;
   background: linear-gradient(90deg, rgba(1,2,5,.86) 0%, rgba(1,2,5,.62) 22%, rgba(1,2,5,.18) 44%, rgba(1,2,5,0) 58%),
@@ -67,7 +65,8 @@ export const TITLE_CSS = /* css */`
 .tt.s-foot .tt-foot { opacity: 1; }
 .tt-ver.k7-t16 { color: #7f8a88; display: flex; align-items: center; gap: 8px; letter-spacing: 1px; }
 .tt-lnk { width: 7px; height: 7px; background: #4cff78; box-shadow: 0 0 0 1px #050607, 0 0 8px #4cff78; animation: kp-blink 1.6s steps(2) infinite; }
-.tt-keys { display: flex; gap: 2px; margin-top: 6px; }
+.tt-keys { display: flex; gap: 2px; margin-top: 6px; justify-content: flex-end; }
+.tt-foot .tt-ver { justify-content: flex-end; }
 .tt.tt-leave .tt-foot, .tt.tt-leave .tt-nav, .tt.tt-leave .tt-logo, .tt.tt-leave .tt-card { opacity: 0 !important; transform: translateX(-40px); transition: opacity .5s, transform .6s cubic-bezier(.5,0,.8,.2); }
 .tt.tt-leave .tt-scrim { opacity: 0; }
 

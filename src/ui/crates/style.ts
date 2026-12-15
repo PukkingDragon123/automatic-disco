@@ -144,12 +144,13 @@ const CSS = `
 .inv-hudcard .mu { opacity: .6; }
 
 /* ---------------- the coach ---------------- */
-.inv-coach { position: fixed; z-index: 682; box-sizing: border-box; padding: ${a(6)} ${a(7)} ${a(6)}; color: ${INK}; display: flex; flex-direction: column; align-items: flex-start; gap: ${a(4)}; }
+.inv-coach { position: fixed; z-index: 682; box-sizing: border-box; padding: ${a(2)} ${a(3)}; color: ${LIGHT}; ${OUT} display: flex; flex-direction: column; align-items: flex-start; gap: ${a(3)}; pointer-events: none; }
+.inv-coach .skip { pointer-events: auto; }
 .inv-coach .t { display: flex; align-items: center; gap: ${a(5)}; }
-.inv-coach .n { flex: none; width: ${a(14)}; height: ${a(14)}; display: flex; align-items: center; justify-content: center; background: ${INK}; color: ${AMBER}; }
+.inv-coach .n { flex: none; color: ${AMBER}; }
 .inv-coach .say { white-space: nowrap; }
 .inv-coach .keys { display: flex; gap: ${a(2)}; }
-.inv-coach .k { padding: 0 ${a(3)}; background: ${INK}; color: ${LIGHT}; white-space: nowrap; }
+.inv-coach .keys { gap: ${a(6)}; } .inv-coach .k { color: ${AMBER}; white-space: nowrap; }
 .inv-coach .skip { flex: none; width: ${a(12)}; height: ${a(12)}; cursor: pointer; margin-left: ${a(2)}; }
 .inv-coach-arrow { position: fixed; z-index: 683; pointer-events: none; image-rendering: pixelated; animation: coach-bob 900ms steps(4) infinite; }
 .inv-coach-arrow.l { --bx: ${a(-4)}; --by: 0px; } .inv-coach-arrow.r { --bx: ${a(4)}; --by: 0px; } .inv-coach-arrow.u { --bx: 0px; --by: ${a(-4)}; } .inv-coach-arrow.d { --bx: 0px; --by: ${a(4)}; }

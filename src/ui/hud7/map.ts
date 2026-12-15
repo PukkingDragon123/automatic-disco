@@ -121,7 +121,15 @@ export class MiniMap {
   badge(id: string, n: number | string | null) { const b = this.badges[id]; if (!b) return; b.textContent = n === null ? '' : String(n); b.classList.toggle('on', n !== null && n !== 0 && n !== ''); }
   private setZoom(z: number) { const n = Math.max(1, Math.min(3, z)); if (n === this.zoom) { uiSfx('error', 0.25); return; } this.zoom = n; this.acc = 0; uiSfx('tick', 0.45, 0.8 + n * 0.1); this.caption(); this.btns.in?.setDisabled(n >= 3); this.btns.out?.setDisabled(n <= 1); }
   private seenK = 0;
-  private caption() { const t = `${LAYER8[this.layer][0]} · ${this.seenK}% SURVEYED · ${this.zoom}x`; if (this.cap.textContent !== t) this.cap.textContent = t; }
+  /** under the glass, spaced out: the layer, the survey as a small bar and a number (the tooltip names it), the zoom */
+  private capK = '';
+  private caption() {
+    const k = `${this.layer}|${this.seenK}|${this.zoom}`; if (k === this.capK) return; this.capK = k;
+    const sp = (cls: string, t = '') => { const e = document.createElement('span'); e.className = cls; e.textContent = t; return e; };
+    const bar = sp('m9-bar'), fill = document.createElement('i'); fill.style.width = Math.max(0, Math.min(100, this.seenK)) + '%'; bar.append(fill);
+    const sv = sp('m9-sv'); sv.append(bar, sp('', `${this.seenK}%`)); sv.title = `${this.seenK}% of the region surveyed`;
+    this.cap.replaceChildren(sp('m9-l', LAYER8[this.layer][0]), sv, sp('m9-z', `${this.zoom}x`));
+  }
   /** the region square shown (world metres): the whole region at 1x, round the camera's view closer in */
   private view() {
     const N = this.g.region?.N ?? 160, span = N / this.zoom;
@@ -168,9 +176,16 @@ export class MiniMap {
       const near = this.marks.filter((m) => seen(m.x, m.z) && (m.kind !== 'peak' || m.big)).map((m) => ({ m, dd: pod ? Math.hypot(m.x - pod.x, m.z - pod.z) : 0 })).sort((a, b) => a.dd - b.dd).slice(0, 4);
       for (const { m } of near) {
         const [x, y] = P2(m.x, m.z); if (x < 0 || y < 0 || x > W || y > W) continue;
-        const tw = bitMeasure(m.name) * d, th = 18 * d; let tx = Math.round(x + 10 * d), ty = Math.round(y - 9 * d);
-        if (tx + tw > W - 4 * d) tx = Math.round(x - 10 * d - tw); tx = Math.max(Math.round(3 * d), tx); ty = Math.max(Math.round(2 * d), Math.min(W - th, ty));
-        if (boxes.some(([a, b, w2, h2]) => tx < a + w2 && tx + tw > a && ty < b + h2 && ty + th > b)) continue;
+        // beside the mark (right, else left), else centred above or below it; always whole inside the glass, clear of
+        // the bezel's sunk rim (a name flipped left of a mark near the edge was cut by the rim)
+        const tw = bitMeasure(m.name) * d, th = 18 * d, E = 7 * d;
+        if (tw > W - 2 * E) continue;
+        const fit = (tx: number, ty: number) => tx >= E && tx + tw <= W - E && ty >= 3 * d && ty + th <= W - 3 * d && !boxes.some(([a, b, w2, h2]) => tx < a + w2 && tx + tw > a && ty < b + h2 && ty + th > b);
+        const cx = Math.round(x - tw / 2), cands: [number, number][] = [[Math.round(x + 10 * d), Math.round(y - 9 * d)], [Math.round(x - 10 * d - tw), Math.round(y - 9 * d)], [cx, Math.round(y - th - 6 * d)], [cx, Math.round(y + 6 * d)]];
+        const clampX = (v: number) => Math.max(E, Math.min(W - E - tw, v));
+        const pick = cands.find(([a, b]) => fit(a, b)) ?? cands.slice(2).map(([a, b]) => [clampX(a), b] as [number, number]).find(([a, b]) => fit(a, b));
+        if (!pick) continue;
+        const [tx, ty] = pick;
         boxes.push([tx, ty, tw, th]);
         bitText(c, m.name, tx, ty, { scale: d, color: m.kind === 'danger' ? '#ff9a7a' : m.kind === 'ore' || m.kind === 'crystal' ? '#ffd98a' : '#efe4c4' });
       }
@@ -412,7 +427,11 @@ function injectMapCSS() {
 .m9-key:hover .m9-kt { color: var(--acc-top); transform: scale(1.25); }
 .m8-badge { position: absolute; right: -6px; top: -6px; z-index: 3; display: none; min-width: 16px; height: 16px; padding: 0 3px; font: 11px/16px 'OW Num', monospace; font-style: normal; color: #fff4d8; text-align: center; background: #c8301e; box-shadow: 0 0 0 1px #08090c; }
 .m8-badge.on { display: block; animation: k7-pulse 1.1s ease-in-out infinite; }
-.m8-cap { margin: 2px 40px 0 0; text-align: center; font-family: 'OW Num', monospace; font-size: 11px; line-height: 12px; letter-spacing: .06em; color: var(--acc); text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c; pointer-events: none; }
+.m8-cap { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 22px 0 58px; font-family: 'OW Num', monospace; font-size: 11px; line-height: 12px; letter-spacing: .08em; color: var(--acc); text-shadow: -1px 0 #08090c, 1px 0 #08090c, 0 -1px #08090c, 0 1px #08090c, 1px 2px #08090c; pointer-events: none; white-space: nowrap; }
+.m8-cap .m9-sv { display: inline-flex; align-items: center; gap: 5px; color: #e8f0e0; }
+.m8-cap .m9-bar { position: relative; width: 40px; height: 4px; background: #10161a; box-shadow: 0 0 0 1px #08090c; }
+.m8-cap .m9-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--acc-top); box-shadow: 0 0 4px var(--acc); }
+.m8-cap .m9-z { color: var(--acc-top); }
 .h7-map { position: fixed; inset: 0; z-index: 9300; display: none; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 50%, rgba(6,7,9,.6), rgba(6,7,9,.92)); }
 .h7-map.on { display: flex; gap: 22px; }
 .h7-map-leg { width: 336px; flex: none; align-self: center; }

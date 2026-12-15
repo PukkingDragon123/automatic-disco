@@ -225,9 +225,8 @@ export class TitleScreen implements Screen {
   }
 
   private buildFoot() {
-    const fp = tpanel({ tone: 'dark', head: 8, foot: 8, side: 10, lamps: false, hazard: false, cls: 'tt-footp' });
-    this.foot.append(fp.el);
-    const f = fp.body;
+    // floating text over the scene, no housing (V9 4.1: minimal text, never a boxed panel or boxed keys)
+    const f = this.foot;
     const ver = div('k7-t16 tt-ver', f);
     ver.textContent = `ODDWORLD ${VERSION} · ${desktop ? 'DESKTOP' : 'BROWSER'}`;
     div('tt-lnk', ver);

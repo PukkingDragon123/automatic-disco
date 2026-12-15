@@ -1,4 +1,5 @@
-// SETTINGS (MENU v8): four tabs in one kit panel, every row wired to src/settings.ts (or the desktop shell) and
+// SETTINGS (MENU v9): four tabs floating over the title scene in the HUD v9 make (no housing, no keycaps: the tabs are
+// floating pixel sprites on enamel plinths, the choices floating words with a lit lamp, the keys amber glyphs), every row wired to src/settings.ts (or the desktop shell) and
 // explained in a line under it. Changes apply at once and are kept in this computer's storage.
 //   DISPLAY   window mode (desktop: window / borderless / fullscreen; browser: fullscreen), render resolution,
 //             quality preset (what each turns on), motion blur, UI scale, screen shake
@@ -6,10 +7,11 @@
 //   CONTROLS  the keys the game listens for, by mode
 //   GAMEPLAY  pause on focus loss, tooltip detail, autosave interval
 import type { PanelCtx, TitlePanel, PadBtn } from './title';
-import { panel, section, status, keyHint, bindTip, hideTip, type PKey } from '../kit/panel';
-import { mkey, mslider, mkeyText } from './mkit';
-import { tpanel } from './housing';
-import { uiSfx } from '../kit/sound';
+import { section, status, keyHint, bindTip, hideTip } from '../kit/panel';
+import { mslider, mkeyText } from './mkit';
+import { uiSfx, type UiSfx } from '../kit/sound';
+import { fkey, type FKey } from '../hud7/fkey';
+import { accVars } from '../hud7/enamel';
 import { settings, setSettings, resetSettings, onSettings, qualityProfile, MOTION_BLUR_LEVELS, type Settings, type Quality, type Gore } from '../../settings';
 import { displayModes, displayMode, setDisplayMode, onDisplayMode, lastSavedAt } from './services';
 import { desktop } from '../../desktop';
@@ -32,10 +34,46 @@ const CSS = `
 .st-k.st-bind { grid-template-columns: calc(104px * var(--fk, 1)) 1fr; padding: 2px 4px; }
 .st-k.st-bind.on { background: linear-gradient(90deg, rgba(255,176,72,.22), rgba(255,176,72,0)); }
 .st-dft.k7-t16 { color: #8a9490; }
+.st9 { position: relative; isolation: isolate; display: flex; flex-direction: column; min-height: 0; padding: 4px 22px 10px 30px; }
+.st9::before { content: ''; position: absolute; inset: -30px -40px -30px -70px; z-index: -1; pointer-events: none; background: radial-gradient(ellipse 72% 62% at 42% 46%, rgba(5,8,11,.8), rgba(5,8,11,.6) 58%, rgba(5,8,11,0) 100%); }
+.s9-head { display: flex; align-items: flex-end; gap: 22px; margin-bottom: 4px; flex-wrap: wrap; }
+.s9-ttl { display: flex; flex-direction: column; margin-bottom: 18px; }
+.s9-ttl .k7-t48 { color: var(--acc-top); text-shadow: 2px 0 0 #05070a, -2px 0 0 #05070a, 0 2px 0 #05070a, 0 -2px 0 #05070a, 3px 4px 0 rgba(5,7,10,.5), 0 0 16px var(--acc-lo); }
+.s9-ttl .k7-t16 { color: var(--acc); opacity: .75; letter-spacing: 2px; }
+.s9-tabs { display: flex; gap: 4px; align-items: flex-end; }
+.s9-tabs .tt-tabhint { align-self: center; margin: 0 0 22px 10px; }
+.st9 .kp-sec { box-shadow: 0 2px 0 #060708, 0 3px 0 color-mix(in srgb, var(--acc) 30%, transparent); }
+.st9 .kp-sec-t.k7-t16 { color: var(--acc-top); }
+.st9 .st-row { box-shadow: 0 1px 0 rgba(150,160,150,.08); }
+.s9-o { position: relative; display: inline-flex; align-items: center; gap: 7px; margin: 0 10px 0 0; padding: 3px 2px; border: 0; background: none; cursor: pointer; }
+.s9-o::before { content: ''; width: 6px; height: 6px; flex: none; background: #2a3034; box-shadow: 0 0 0 1px #05070a, inset 1px 1px 0 rgba(255,255,255,.12); }
+.s9-o.on::before { background: var(--acc-top); box-shadow: 0 0 0 1px #05070a, 0 0 7px var(--acc); }
+.s9-o .mk-t { font: 18px/18px 'OW Text', monospace; -webkit-font-smoothing: none; white-space: nowrap; color: #9aa294; text-shadow: 1px 0 0 #05070a, -1px 0 0 #05070a, 0 1px 0 #05070a, 0 -1px 0 #05070a, 1px 2px 0 rgba(5,7,10,.5); transition: color .12s, transform .12s; }
+.s9-o:hover .mk-t, .s9-o.tt-pf .mk-t { color: #fff6da; transform: translateY(-1px); }
+.s9-o.on .mk-t { color: var(--acc-top); }
+.s9-o:disabled { cursor: default; opacity: .4; }
+.s9-o.s9-cap::before { display: none; }
+.s9-o.s9-cap .mk-t { color: #ffc65a; min-width: calc(90px * var(--fk, 1)); text-shadow: 1px 0 0 #07080a, -1px 0 0 #07080a, 0 1px 0 #07080a, 0 -1px 0 #07080a, 1px 2px 0 rgba(5,6,8,.55), 0 0 6px rgba(255,170,60,.35); }
+.s9-o.s9-cap.moved .mk-t { color: #fff08a; }
+.st-k.st-bind.on .s9-cap .mk-t { color: #fff6da; animation: kp-blink .8s steps(2) infinite; }
+.st9 .tt-pf { outline: none !important; box-shadow: none !important; }
+.st9 .st-sl.tt-pf { filter: drop-shadow(0 0 6px var(--acc)); }
+.st9 .f9.tt-pf .f9-pad.f9-on { opacity: 1; }
 `;
+type TKey = HTMLButtonElement & { setOn(on: boolean): void; setDisabled(d: boolean): void };
+/** a floating word that acts as a key: a small lamp before it (lit when on), no keycap */
+function tkey(label: string, fn: () => void, o: { cap?: boolean; sound?: UiSfx } = {}): TKey {
+  const b = document.createElement('button') as TKey; b.type = 'button'; b.className = 's9-o' + (o.cap ? ' s9-cap' : '');
+  const t = document.createElement('span'); t.className = 'mk-t'; t.textContent = label; b.append(t);
+  b.setOn = (on) => { b.classList.toggle('on', on); };
+  b.setDisabled = (d) => { b.disabled = d; };
+  b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !b.disabled) uiSfx('hover', 0.3); });
+  b.addEventListener('click', () => { if (b.disabled) return; uiSfx(o.sound ?? 'click', 0.5); fn(); });
+  return b;
+}
 let styled = false;
 type Tab = 'display' | 'audio' | 'controls' | 'gameplay';
-const TABS: [Tab, string][] = [['display', 'DISPLAY'], ['audio', 'AUDIO'], ['controls', 'CONTROLS'], ['gameplay', 'GAMEPLAY']];
+const TABS: [Tab, string, string][] = [['display', 'DISPLAY', 'hud:film'], ['audio', 'AUDIO', 'hud:dish'], ['controls', 'CONTROLS', 'hud:gear'], ['gameplay', 'GAMEPLAY', 'hud:compass']];
 // what cannot be rebound (mouse, fixed keys, the controller): listed under the rebindable slots
 const FIXED: [string, [string, string][]][] = [
   ['FIXED KEYS AND MOUSE', [['ESC', 'pause panel; back out of any screen'], ['1  2  3', 'game speed (1 - 9 recall a troop group)'], ['CTRL + 1-9', 'set a troop group'], ['SHIFT', 'queue orders'], ['ARROWS', 'pan the view'], ['DEL', 'take down the selection (build mode)'], ['CLICK', 'select, use the tool, place'], ['RIGHT-CLICK', 'order / the arsenal'], ['WHEEL', 'zoom']]],
@@ -44,11 +82,14 @@ const FIXED: [string, [string, string][]][] = [
 
 export function settingsPanel(ctx: PanelCtx): TitlePanel {
   if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); }
-  const P = tpanel({ title: 'SETTINGS', tone: 'gun', serial: 'SYS CONFIG' });
-  P.el.style.flex = '1';
+  // no housing: the panel floats over the title scene in the settings entry's colour (nav9: teal)
+  const P = { el: div('st9'), body: null as unknown as HTMLElement };
+  P.body = P.el; accVars(P.el, 'path'); P.el.style.flex = '1';
   let tab: Tab = 'display';
-  const tabs = div('tt-tabs', P.body);
-  const tkeys = TABS.map(([id, name]) => { const k = mkey(name, () => show(id), { tone: 'cream', lamp: 'green', w: 128, h: 34, sound: 'tab' }); tabs.append(k); return k; });
+  const head = div('s9-head', P.body);
+  const ttl = div('s9-ttl', head); div('k7-t48', ttl, 'SETTINGS'); div('k7-t16', ttl, 'SYS CONFIG');
+  const tabs = div('s9-tabs', head);
+  const tkeys: FKey[] = TABS.map(([id, name, ic]) => { const k = fkey({ icon: ic, name, sys: 'path', onClick: () => show(id), sound: 'tab' }); tabs.append(k); return k; });
   const th = div('tt-tabhint', tabs); th.append(keyHint('LB / RB', 'tab'));
   const body = div('st-body tt-scroll', P.body);
   const off: (() => void)[] = [];
@@ -62,7 +103,7 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
     return r;
   };
   const choice = <T>(c: HTMLElement, opts: [T, string][], cur: () => T, set: (v: T) => void, w = 0) => {
-    const ks: [T, PKey][] = opts.map(([v, l]) => { const k = mkey(l, () => { set(v); uiSfx('toggle', 0.6); paint(); }, { tone: 'cream', lamp: 'green', w: w || Math.max(64, l.length * 10 + 30), h: 32 }); c.append(k); return [v, k]; });
+    const ks: [T, TKey][] = opts.map(([v, l]) => { const k = tkey(l, () => { set(v); uiSfx('toggle', 0.6); paint(); }); if (w) k.style.minWidth = `calc(${w - 24}px * var(--fk, 1))`; c.append(k); return [v, k]; });
     const paint = () => ks.forEach(([v, k]) => k.setOn(v === cur()));
     paint(); return paint;
   };
@@ -139,18 +180,18 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
       vol('EFFECTS', 'sfx', 'The world, machines, creatures and the interface.', 'green');
       vol('VOICES', 'voice', 'Spoken lines from the crew, Teo Barrera and the radio.', 'green');
     } else if (t === 'controls') {
-      const head = div('tt-row', body); head.style.justifyContent = 'space-between'; head.style.marginBottom = '4px';
-      head.append(keyHint('CLICK', 'a key, then press the new one'));
-      const rk = mkey('RESET KEYS', () => { resetKeys(); listening = null; uiSfx('back', 0.5); st.set('Every key is back on its default.', 'ok'); show('controls'); }, { tone: 'cream', lamp: false, w: 130, h: 32 });
-      rk.setDisabled(!anyRebound()); head.append(rk);
+      const hd = div('tt-row', body); hd.style.justifyContent = 'space-between'; hd.style.marginBottom = '4px';
+      hd.append(keyHint('CLICK', 'a key, then press the new one'));
+      const rk = tkey('RESET KEYS', () => { resetKeys(); listening = null; uiSfx('back', 0.5); st.set('Every key is back on its default.', 'ok'); show('controls'); });
+      rk.setDisabled(!anyRebound()); hd.append(rk);
       let group = '';
       let g: HTMLElement = body;
       for (const sl of KEY_SLOTS) {
         if (sl.group !== group) { group = sl.group; body.append(section(group)); g = div('st-keys', body); }
         const r = div('st-k st-bind', g);
         const b = bindingOf(sl.key), moved = b !== sl.key;
-        const cap = mkey(keyName(b), () => listen(sl.key, cap, r), { tone: moved ? 'yellow' : 'cream', lamp: false, w: 96, h: 30, sound: 'select' });
-        cap.dataset.nav = '1'; r.append(cap);
+        const cap = tkey(keyName(b), () => listen(sl.key, cap, r), { cap: true, sound: 'select' });
+        cap.classList.toggle('moved', moved); cap.dataset.nav = '1'; r.append(cap);
         const a = div('k7-t16 a', r, sl.does);
         if (moved) { const dft = document.createElement('span'); dft.className = 'k7-t16 st-dft'; dft.textContent = `  (was ${keyName(sl.key)})`; a.append(dft); }
       }
@@ -172,7 +213,7 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
   // ---- foot
   const foot = div('tt-foot2', P.body);
   const st = status('Changes apply at once.', 'ok'); foot.append(st.el);
-  const def = mkey('DEFAULTS', () => ctx.title.confirm({ title: 'RESTORE DEFAULTS', text: 'Put every setting (display, audio, gameplay) back to its default?', yes: 'RESTORE', no: 'CANCEL', tone: 'yellow', then: () => { resetSettings(); show(tab); } }), { tone: 'cream', lamp: false, w: 140, h: 38 });
+  const def = tkey('DEFAULTS', () => ctx.title.confirm({ title: 'RESTORE DEFAULTS', text: 'Put every setting (display, audio, gameplay) back to its default?', yes: 'RESTORE', no: 'CANCEL', tone: 'yellow', then: () => { resetSettings(); show(tab); } }));
   foot.append(def);
   show('display');
   const cycle = (d: number) => { const i = TABS.findIndex(([id]) => id === tab); show(TABS[(i + d + TABS.length) % TABS.length][0]); uiSfx('tab', 0.5); };
@@ -191,6 +232,6 @@ export function settingsPanel(ctx: PanelCtx): TitlePanel {
       if (s && (b === 'left' || b === 'right')) { s.set(s.get() + (b === 'right' ? 0.05 : -0.05)); return true; }
       return false;
     },
-    dispose() { off.forEach((f) => f()); P.dispose(); },
+    dispose() { off.forEach((f) => f()); },
   };
 }
