@@ -14,3 +14,21 @@
 - Changed: reverted the photoreal ground/water (aae1a0b); ink on every opaque EXTANT material + texel-crisp maps (look.ts ODD_LOOK); terrain samples ODDWORLD's painted ground layers (blockTex adapter); pixel-art UI (bone frames, DNA-helix rules, claw gouges; OFL pixel faces; Garamond/Plex removed); verdict tier in sim/century.ts; calm motion damps shake; DESIGN.md §1 updated. Gore and physics were already ODDWORLD's.
 - Commits: 9ea786e (revert), see the "EXTANT on ODDWORLD's look" commit after it. Shots: /tmp/claude-0/s/812398838353/scratchpad/q4/compare.png (before/after) and q4/fix_s.jpg (after the fix round, with ground crops).
 - Open: water is the old dark material (reads as a dark smudge); the ground reads a little dark; flora/rocks are still EXTANT's own meshes; ragdolls are EXTANT's own (creatures/ragdoll.ts); title plate labels overlap a little (CREST/QUILL MANE); death slow-mo timeScale, CENTURY null-at-open and check-spawns feed.ts not done.
+
+## Step 5: gameplay and release
+- Changed: [G] the robot programmes' first scouts and waves are now staggered at least 6 min apart after the 1:45 calm. Private expeditions now land after the calm; they used to arrive at 7-9 min with a pay-or-fight parley against a one-shed colony. Physics contact listeners now run after Rapier's event drain; a mid-drain body removal panicked the wasm and broke physics for the rest of the game. The autoplay bot now answers choice panels.
+- Coordinator leftovers: (a) foliage chroma k 0.74 -> 0.85 in src/world/albedo.ts, which was the overview at 0.19 saturation against a 0.22-0.26 target. (b) The workshop brick floor f_brick is now colour 0x9c9894 in src/rooms/render/common.ts, so it reads as terracotta, not salmon.
+- [M] MERIDIAN explosion fire and smoke particles are about 40 % smaller (space/battle/fx.ts).
+- [R] The slim single-file page is 15.4 MB. It now packs the UI kit; every single-file build before this showed broken menu icons, logo and HUD plates. The logo is 1280 px (2x its display size), and every model left out is published beside the page as glTF JSON, because the Artifact host does not serve .glb. The artifact https://claude.ai/artifact/RZ3YFDY8aEhdiXRTYWyCjU is at version 6: the page plus 341 supporting files (machines, creatures, flora, room furniture, music, posters).
+- Windows zips: release/{ODDWORLD,MERIDIAN,EXTANT}/*-0.1.0-win-x64.zip, about 200 MB each. ODDWORLD and EXTANT were rebuilt after the physics fix.
+- Autoplay to 3:00, pod hull at 180:01: seed 11 = 2400/2400, seed 4 = 2400/2400 (herd 42), seed 7 = 2400/2400. Seed 7's first run lost the pod at 150 after the Rapier panic; it passed on the rerun with the physics fix.
+- Commits: bc6a7ba, 7a742bc, 70ec38e, 5bbe756, 62c0bea. Shots: /tmp/claude-0/s/812398838353/scratchpad/q5/slim3.png (slim page in game, every file served beside the page, no 404s) and q5/ap_{11,4,7}.png (final autoplay frames).
+- Open:
+  - [G] Fodder regrowth is not addressed: food reads 0 at 3:00 in the autoplay runs. Wildlife die-off is not addressed either.
+  - [M] Build-menu icons and the win-screen rock are not done.
+  - The HUD icon check is not done.
+  - (a) has no overview saturation measurement after the change, and (b) was not seen in an interior capture.
+  - A caught "ragdoll RuntimeError: unreachable" from Rapier still shows (combat/ragdoll.ts).
+  - Minimap seam labels stack and overlap.
+  - No PR exists: claude/fervent-fermat-0l62pf is the repository's only and default branch, so there is no base to open one against.
+  - The first artifact republish after a container restart created a stray copy, https://claude.ai/artifact/S1N1TCgNhLc5LUgn33HYW1 (page only). It can be deleted.
