@@ -161,6 +161,17 @@ export function installIndCSS() {
 .bk-card .bk-name.k7-t16 { font: 800 16px/18px 'IND Stencil', monospace !important; letter-spacing: .07em; text-transform: uppercase; text-shadow: 0 1px 0 #000, 0 0 3px rgba(0,0,0,.85) !important; -webkit-font-smoothing: antialiased; }
 .bk-card .bk-facts.k7-t16 { font: 700 14px/18px 'IND Stencil', monospace !important; letter-spacing: .1em; text-shadow: 0 1px 0 #000 !important; -webkit-font-smoothing: antialiased; }
 .bk-card .bk-built.k7-t16, .bk-var.step .bk-vn.k7-t16 { font: 14px/18px 'IND Plate', monospace !important; letter-spacing: .04em; text-shadow: 0 1px 0 #000, 0 0 4px rgba(0,0,0,.8) !important; -webkit-font-smoothing: antialiased; }
+/* odometer counters (tools/blender/ui/kit.py odometer): every rolling digit on a matte drum under the slot's shadow
+   and glass; the digits stay real type (OW Num) */
+:is(.h7-res-n, .s8-total, .c8-odo, .ind-odo) .k7-count .k7-col { position: relative; padding: 0 2px; margin: 0 1px !important;
+  background: ${u('odo_cell.png')} 0 0 / 100% 100%; box-shadow: 0 0 0 1px #050505; }
+:is(.h7-res-n, .s8-total, .c8-odo, .ind-odo) .k7-count .k7-col::after { content: ''; position: absolute; inset: 0; pointer-events: none;
+  background: ${u('odo_shade.png')} 0 0 / 100% 100%; }
+.b8 .s8-cell .h7-res-n .k7-count .k7-col, .b8 .s8-cell .h7-res-n .k7-count .k7-col *, .b8 .s8-total .k7-count .k7-col * { color: #ece3cb !important; text-shadow: none !important; }
+/* a recessed glass screen behind content (the same Blender bezel the canvas wells use) */
+.ind-scr { position: relative; isolation: isolate; }
+.ind-scr::before { content: ''; position: absolute; inset: -6px; z-index: -1; pointer-events: none; border-style: solid; border-width: 12px;
+  border-image: ${u('screen.png')} 40 fill / 12px stretch; }
 `;
   document.head.append(s);
 }

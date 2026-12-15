@@ -177,7 +177,7 @@ export class MiniMap {
     // (never in a fallback face: the names wait for the pixel face to load)
     if (this.layer !== 'people' && bitIsReady()) {
       // (the north letter in the top-right corner is kept clear)
-      const pod = col?.pod, boxes: [number, number, number, number][] = [[W - Math.round(20 * d), 0, Math.round(20 * d), Math.round(24 * d)]];
+      const pod = col?.pod, boxes: [number, number, number, number][] = [[W - Math.round(26 * d), 0, Math.round(26 * d), Math.round(32 * d)]];
       const near = this.marks.filter((m) => seen(m.x, m.z) && (m.kind !== 'peak' || m.big)).map((m) => ({ m, dd: pod ? Math.hypot(m.x - pod.x, m.z - pod.z) : 0 })).sort((a, b) => a.dd - b.dd).slice(0, 4);
       for (const { m } of near) {
         const [x, y] = P2(m.x, m.z); if (x < 0 || y < 0 || x > W || y > W) continue;
@@ -351,7 +351,7 @@ export class MapScreen {
     if (this.layers.marks) for (const m of this.base!.marks) { if (m.kind === 'peak' || !seen(m.x, m.z)) continue; const [x, y] = P2(m.x, m.z); glyph(m.kind, x, y, m.key, m.name); }
     if (this.layers.marks) for (const m of this.base!.marks) if (m.kind === 'peak' && seen(m.x, m.z)) { const [x, y] = P2(m.x, m.z); marks.push({ x, y: y - 8, r: 14, name: m.name, key: m.key }); }
     // landmark names written on the map (Alagard, inked), when there is room for them
-    if (this.layers.marks && zs >= 3) { c.imageSmoothingEnabled = false; for (const m of this.base!.marks) { if (!seen(m.x, m.z) || (m.kind === 'peak' && !m.big)) continue; const [x, y] = P2(m.x, m.z); if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue; bitText(c, m.name, x + 14, y - 9, { color: m.kind === 'danger' ? '#ff9a7a' : m.kind === 'ore' || m.kind === 'crystal' ? '#ffd98a' : '#efe4c4' }); } }
+    if (this.layers.marks && zs >= 3 && bitIsReady()) { c.imageSmoothingEnabled = false; for (const m of this.base!.marks) { if (!seen(m.x, m.z) || (m.kind === 'peak' && !m.big)) continue; const [x, y] = P2(m.x, m.z); if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue; bitText(c, m.name, x + 14, y - 9, { color: m.kind === 'danger' ? '#ff9a7a' : m.kind === 'ore' || m.kind === 'crystal' ? '#ffd98a' : '#efe4c4' }); } }
     { let seenN = 0, all = 0; const sv = g.vision?.seen; if (sv) { for (let i = 0; i < sv.length; i += 7) { all++; if (sv[i] > 0) seenN++; } } this.legRows.size?.set(`${R.N} x ${R.N} m`); this.legRows.seen?.set(sv ? `${Math.round((seenN / Math.max(1, all)) * 100)} %` : 'all'); this.legRows.marks?.set(this.base!.marks.filter((m) => seen(m.x, m.z)).length); this.legRows.zoom?.set(`${zs.toFixed(zs % 1 ? 1 : 0)}x · 16 m grid`); }
     // the control ring and the camera's view
     const col = g.colony;

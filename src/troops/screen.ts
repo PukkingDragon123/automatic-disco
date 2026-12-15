@@ -494,7 +494,7 @@ export class TroopsScreen {
     const kind = r.robot as string;
     const wrap = div('trs-opt');
     let fi: ReturnType<typeof floatIcon> | null = null;
-    fi = floatIcon({ live: new IconLive(bareBuild(() => robotBody(kind)), { w: 88, h: 80, hotSpin: 1.6, yaw: 0.6, pitch: 0.35, fill: 0.86 }), name: String(r.name ?? kind).toUpperCase().slice(0, 9), size: [44, 40], scale: 2, nameSize: 16, sound: '',
+    fi = floatIcon({ live: new IconLive(bareBuild(() => robotBody(kind)), { w: 88, h: 80, hotSpin: 1.6, yaw: 0.6, pitch: 0.35, fill: 0.86 }), name: String(r.name ?? kind).toUpperCase().slice(0, 14), size: [44, 40], scale: 2, nameSize: 16, sound: '',
       onClick: () => { if (b && this.foundry.add(b, r.id)) { uiSfx('confirm', 0.5); pop(wrap, 0.5); after(); } else { uiSfx('error', 0.5); shake(wrap, 5); } } });
     wrap.append(fi.el);
     if (fi.view && 'dispose' in fi.view) this.views.push(fi.view as { cv: HTMLCanvasElement; dispose(): void });

@@ -24,7 +24,7 @@ export interface BitOpts {
   maxW?: number;
   lh?: number;
 }
-const FACE = { family: "'OW Text'", size: 18, asc: 16, desc: 4 };
+const FACE = { family: "'OW Pixel'", size: 18, asc: 16, desc: 4 }; // Pixeloid (src/art/fonts.css); 'OW Text' is the sans
 /** one font pixel in raster pixels (the 9 px face drawn at 18): outlines, shadows and extrusions step by it */
 const FP = 2;
 interface Glyph { adv: number; w: number; h: number; a: Uint8Array }

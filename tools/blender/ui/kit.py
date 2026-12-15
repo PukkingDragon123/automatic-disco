@@ -14,6 +14,8 @@ square with 1-unit corners and a 10-unit span that tiles (the materials repeat e
   btn_{yellow,green,blue,orange,red}_{up,down}   heavy push-buttons with a glass window for a 32 px icon
   key_{up,down}                    a small square push key (text goes over it)
   grille                           an intercom speaker grille
+  screen                           a recessed smoked-glass screen in a chamfered bezel (9-slice, 40 px corners)
+  odo_cell, odo_shade              an odometer digit drum and its slot shadow + glass (CSS rolls OW Num digits)
 """
 import math
 import os
@@ -183,8 +185,56 @@ def gauge_top():
     hub = metal('hub', '#3a3c3d', 0.25)
     prism('hubw', circle(0.13, 40), 0.1, 0.13, metal('hw', '#8d9092', 0.3))
     sphere('hub', 0.1, (0, 0, 0.13), hub, sz=0.6, seg=32)
-    _ = glass
+    # the glass dome: a shallow cap whose reflections (a soft window from the area light, the key's hot spot) are all
+    # that renders, so the face shows through clear
+    dome = sphere('dome', 0.93, (0, 0, 0.06), glass('dome'), sz=0.24, seg=64)
+    smooth(dome)
     render(f'{OUT}/gauge_top.png')
+
+
+@job
+def screen():
+    """a recessed glass screen (9-slice, 40 px corners): a chamfered steel bezel sloping down to a gasket, and
+    behind it dark smoked glass with a faint diagonal reflection; content sits on the glass"""
+    sc = reset(64)
+    camera(12, 12, 40)
+    sun()
+    area((-6, 7, 9), (0, 0, 0), 260, 5.0)
+    st = paint('scr', PAL['dark'], P=10, wear=1.1, seed=6.4, chip=0.7)
+    o = ring('bezel', rect(12, 12, 0.3), rect(10.9, 10.9, 0.2), 0, 0.5, st)
+    bevel(o, 0.22, 3, 30)
+    g = ring('gasket', rect(10.95, 10.95, 0.18), rect(10.6, 10.6, 0.14), -0.1, 0.12, flat('rub2', '#111111', 0.8))
+    bevel(g, 0.05, 2)
+    prism('back', rect(10.7, 10.7, 0.14), -0.4, -0.2, flat('crt', '#0b0f0d', 0.35))
+    prism('glass', rect(10.7, 10.7, 0.14), -0.2, -0.12, flat('smoke', '#141a18', 0.08))
+    corner_bolts(5.6, 0.2, paint('scb', PAL['dark'], wear=1.7, seed=3), 0.5)
+    _ = sc
+    render(f'{OUT}/screen.png')
+
+
+@job
+def odometer():
+    """an odometer drum cell (odo_cell: the matte drum band under one digit, curving away top and bottom) and its
+    window shade (odo_shade: the slot's top and bottom shadow and the glass glint, transparent in the middle); CSS
+    rolls real digits (OW Num) between the two"""
+    reset(48)
+    camera(1.0, 1.6, 64)
+    sun(2.6)
+    area((-1.5, 2.5, 3.0), (0, 0, 0), 40, 1.0)
+    drum = paint('drum', '#1c1c1a', P=1.6, wear=0.35, seed=2.2, chip=0.8, scratches=0.4, grime=0.5, rough=0.55)
+    d = cylinder_x('drum', 1.3, 1.2, (0, 0, -1.3), drum, n=96)
+    smooth(d)
+    render(f'{OUT}/odo_cell.png')
+    sc = reset(48)
+    sc.cycles.film_transparent_glass = True
+    camera(1.0, 1.6, 64)
+    sun(2.6)
+    area((-1.5, 2.5, 3.0), (0, 0, 0), 60, 0.8)
+    sh = flat('slot', '#0a0a0a', 0.6)
+    prism('lipT', rect(1.2, 0.22, cy=0.78), 0.0, 0.25, sh)
+    prism('lipB', rect(1.2, 0.18, cy=-0.8), 0.0, 0.25, sh)
+    prism('pane', rect(1.0, 1.6), 0.3, 0.32, glass('odo_gl'))
+    render(f'{OUT}/odo_shade.png')
 
 
 @job

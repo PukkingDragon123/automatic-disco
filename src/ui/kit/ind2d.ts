@@ -29,7 +29,7 @@ export function installIndFonts() {
 // ------------------------------------------------------------------ the kit's images
 type PlateK = 'olive' | 'grey' | 'yellow' | 'dark';
 const LAMPS = ['green', 'amber', 'red', 'blue'] as const;
-const NAMES = ['plate_olive', 'plate_grey', 'plate_yellow', 'plate_dark', 'nameplate', 'hazard', 'knob', 'toggle_on', 'toggle_off',
+const NAMES = ['plate_olive', 'plate_grey', 'plate_yellow', 'plate_dark', 'nameplate', 'hazard', 'knob', 'toggle_on', 'toggle_off', 'screen',
   ...LAMPS.flatMap((c) => [`lamp_${c}_on`, `lamp_${c}_off`])];
 const IMG = new Map<string, HTMLImageElement>();
 let ready: Promise<void> | null = null, loaded = false;
@@ -104,6 +104,16 @@ function well(c: CanvasRenderingContext2D, r: Rect, cut = 4, lip = 3, screws = f
   // the floor's far edge catching the light
   c.fillStyle = 'rgba(255,255,240,.07)'; c.fillRect(x + cut, y + h - 1, w - cut * 2, 1);
   if (screws && w > 30 && h > 24) for (const [sx, sy] of [[x - lip / 2, y - lip / 2], [x + w + lip / 2, y - lip / 2], [x - lip / 2, y + h + lip / 2], [x + w + lip / 2, y + h + lip / 2]]) screw(c, sx, sy, Math.max(1.6, lip * 0.55));
+  // the Blender screen (tools/blender/ui/kit.py screen): a chamfered bezel round smoked glass with a soft reflection,
+  // stretched (never tiled, so the reflection stays one sweep) over every well big enough to read as a screen
+  const sc = im('screen');
+  if (sc && w >= 40 && h >= 28) {
+    const S = 40, W = sc.naturalWidth, H = sc.naturalHeight, b = Math.min(12, w / 4, h / 4), e = b * 0.55;
+    const xs = [0, S, W - S, W], ys = [0, S, H - S, H], X = [x - e, x - e + b, x + w + e - b, x + w + e], Y = [y - e, y - e + b, y + h + e - b, y + h + e];
+    c.save(); c.globalAlpha = 0.96;
+    for (let jj = 0; jj < 3; jj++) for (let ii = 0; ii < 3; ii++) c.drawImage(sc, xs[ii], ys[jj], xs[ii + 1] - xs[ii], ys[jj + 1] - ys[jj], X[ii], Y[jj], X[ii + 1] - X[ii], Y[jj + 1] - Y[jj]);
+    c.restore();
+  }
 }
 /** a slotted screw head */
 function screw(c: CanvasRenderingContext2D, x: number, y: number, r: number) {

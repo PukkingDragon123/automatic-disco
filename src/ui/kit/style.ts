@@ -27,7 +27,7 @@ export function installKitStyle() {
   st.id = 'k7-kit-style';
   st.textContent = `
 :root { --k7-ink: #08090c; --k7-cream: #f2ead2; --k7-warm: #ffe7a8; --k7-dim: #b9ad8f; --k7-red: #e36a4c; --k7-amber: #ffc560; --k7-green: #9fe08a; --k7-blue: #a8c4db; }
-.k7-t16, .k7-t32, .k7-t48 { font-family: 'OW Text', monospace; font-weight: normal; color: var(--k7-cream); white-space: nowrap; -webkit-font-smoothing: none; font-smooth: never; text-rendering: optimizeSpeed; letter-spacing: 0; }
+.k7-t16, .k7-t32, .k7-t48 { font-family: 'OW Text', sans-serif; font-weight: normal; color: var(--k7-cream); white-space: nowrap; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; letter-spacing: .02em; }
 .k7-t16 { font-size: 18px; line-height: 18px; text-shadow: ${ink(2)}, ${extrude(2, 1, 'var(--k7-ink)')}; }
 .k7-t32 { font-family: 'OW Sub', monospace; font-size: 27px; line-height: 33px; text-shadow: ${ink(2)}, ${extrude(2, 1, 'var(--k7-ink)')}; }
 .k7-t48 { font-family: 'OW Head', monospace; font-size: 41px; line-height: 49px; text-shadow: ${ink(3)}, ${extrude(3, 1, 'var(--k7-ink)')}; }
