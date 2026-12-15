@@ -187,7 +187,8 @@ export class Bot {
     // (in order: the herd's next meals, wood when it is nearly out, rock and coal past the arms, the beds' leaves, the
     // wood stock)
     const foodLow = this.path.has('hand:fodder') && herdN > 0 && this.has('leaves') + this.has('fodder') * 0.7 < herdN * 8;
-    const farOk = (it: string) => this.wants().includes(it) && this.has(it) < 12 && !(this.spots.get(it) ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)));
+    // (gravel up to 30: the Campfire Forge alone wants 14 and the errand stopped at 12, no forge in the hour)
+    const farOk = (it: string) => this.wants().includes(it) && this.has(it) < (it === 'gravel' ? 30 : 12) && !(this.spots.get(it) ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)));
     if (carrierBusy) return;
     const order: string[] = [];
     if (foodLow) order.push('leaves');
