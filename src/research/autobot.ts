@@ -279,7 +279,8 @@ export class Bot {
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 + herdN && this.has('leaves') >= 2],
       // (the lab benches' wire and sand once the lab stands: behind the planks, 27 copper ingots sat unwound at 0:48)
       ['copper_wire', () => this.wireNeed() > this.has('copper_wire') && this.has('copper_ingot') >= 1],
-      ['copper_ingot', () => this.copperShort(true) && !this.count('smelter') && this.has('copper_ore') >= 2 && this.has('wood') >= 1],
+      // (by hand too, three logs for the six: the smelter's site waits on its gravel, then on its ore by the carrier)
+      ['copper_ingot', () => this.copperShort(true) && this.has('copper_ore') >= 2 && this.has('wood') >= 1],
       // (and the Sequencer's reagent, a vial each: last in the list, the vials waited on it for a quarter of an hour)
       ['reagent', () => p.has('hand:reagent') && this.count('sequencer') > 0 && !this.path.done('dungbull') && this.has('reagent') < 2 && this.has('charcoal') >= 1 && this.has('leaves') >= 3],
       ['charcoal', () => p.has('hand:reagent') && this.count('sequencer') > 0 && !this.path.done('dungbull') && this.has('reagent') < 2 && this.has('charcoal') < 1 && this.has('wood') >= 1],
