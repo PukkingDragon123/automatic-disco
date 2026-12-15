@@ -390,6 +390,7 @@ export class PhysicsWorld {
     list.push(fn);
     return () => { const i = list.indexOf(fn); if (i >= 0) list.splice(i, 1); };
   }
+  private readonly evBuf: number[] = [];
   private dispatch(h1: number, h2: number, started: boolean) {
     const a = this.byCol.get(h1) ?? null, b = this.byCol.get(h2) ?? null;
     const L = this.listeners;
@@ -529,7 +530,12 @@ export class PhysicsWorld {
       // fell through the world (a blast at the region's edge): gone
       if (b.p1.y < -60) { this.remove(b); continue; }
     }
-    this.eq.drainCollisionEvents((h1, h2, started) => { try { this.dispatch(h1, h2, started); } catch (e) { console.error('contact listener', e); } });
+    // the events are read out first and the listeners run after the drain: a listener that removes a body (a blast, a
+    // kill) or asks the world for a contact pair while Rapier still holds the event queue made the wasm panic
+    // ('unreachable'), after which every physics call failed ('recursive use of an object') for the rest of the game
+    const ev = this.evBuf; ev.length = 0;
+    this.eq.drainCollisionEvents((h1, h2, started) => { ev.push(h1, h2, started ? 1 : 0); });
+    for (let i = 0; i < ev.length; i += 3) { try { this.dispatch(ev[i], ev[i + 1], ev[i + 2] === 1); } catch (e) { console.error('contact listener', e); } }
     this.stats.live = this.live.length; this.stats.awake = awake; this.stats.bodies = this.bodies.size;
   }
   dispose() {
