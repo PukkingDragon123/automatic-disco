@@ -172,7 +172,8 @@ export class MiniMap {
     const q = viewQuad(g); if (q) { c.strokeStyle = hex(P.snow[5]); c.lineWidth = Math.max(1, Math.round(1.5 * d)); c.beginPath(); q.forEach(([x, z], i) => { const [X, Y] = P2(x, z); if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); c.closePath(); c.stroke(); }
     // the names of the nearest seen landmarks, written on the glass (Alagard, inked), never over each other
     if (this.layer !== 'people') {
-      const pod = col?.pod, boxes: [number, number, number, number][] = [];
+      // (the north letter in the top-right corner is kept clear)
+      const pod = col?.pod, boxes: [number, number, number, number][] = [[W - Math.round(20 * d), 0, Math.round(20 * d), Math.round(24 * d)]];
       const near = this.marks.filter((m) => seen(m.x, m.z) && (m.kind !== 'peak' || m.big)).map((m) => ({ m, dd: pod ? Math.hypot(m.x - pod.x, m.z - pod.z) : 0 })).sort((a, b) => a.dd - b.dd).slice(0, 4);
       for (const { m } of near) {
         const [x, y] = P2(m.x, m.z); if (x < 0 || y < 0 || x > W || y > W) continue;

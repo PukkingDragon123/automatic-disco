@@ -40,7 +40,7 @@ const CSS = `
 .s9-ttl { display: flex; flex-direction: column; margin-bottom: 18px; }
 .s9-ttl .k7-t48 { color: var(--acc-top); text-shadow: 2px 0 0 #05070a, -2px 0 0 #05070a, 0 2px 0 #05070a, 0 -2px 0 #05070a, 3px 4px 0 rgba(5,7,10,.5), 0 0 16px var(--acc-lo); }
 .s9-ttl .k7-t16 { color: var(--acc); opacity: .75; letter-spacing: 2px; }
-.s9-tabs { display: flex; gap: 4px; align-items: flex-end; }
+.s9-tabs { display: flex; gap: 16px; align-items: flex-end; }
 .s9-tabs .tt-tabhint { align-self: center; margin: 0 0 22px 10px; }
 .st9 .kp-sec { box-shadow: 0 2px 0 #060708, 0 3px 0 color-mix(in srgb, var(--acc) 30%, transparent); }
 .st9 .kp-sec-t.k7-t16 { color: var(--acc-top); }
