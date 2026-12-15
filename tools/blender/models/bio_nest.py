@@ -13,8 +13,10 @@ from _factory import plank, stencil, deco, gauge, plate
 from _bio import mound, stalks, stain, post, chain, sack, bundle, rot_to
 
 MODELS = ['bio_nest']
-m = Model('bio_nest', density=32, notes='nest / incubator; nest = where the mother lies')
+m = Model('bio_nest', density=32, max_atlas=512, notes='nest / incubator; nest = where the mother lies')
 b = m.body
+import _detail as D
+D.recolor(m, {'wood_worn': 'wood_paint_red', 'enamel_red': 'enamel_magenta'})
 rnd = random.Random(4)
 H = 0.46       # wall height
 X0, Z0 = 0.92, 0.92
@@ -86,4 +88,7 @@ sack(b, (0.66, 0.16, 0.58), h=0.5, r=0.2, zone='burlap', yaw=0.4, lean=-0.1)
 mound(b, (0.66, 0.58), 0.12, 0.1, 0.1, 'wool', seed=9, n=8, rings=2, y0=0.62, top=0.3)
 stain(b, 0.2, 1.02, 0.18, zone='mud', seed=3)
 m.anchor('nest', (CX, 0.25, CZ))
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.stencil(m, D.hit(m, (0.4, H * 0.55, -3), D.BACK), 'NEST 1', (0.5, 0.2), fg=0xe5dbc3)
 m.export()

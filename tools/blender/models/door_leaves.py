@@ -18,8 +18,11 @@ MODELS = ['door_wood', 'door_steel', 'door_port']
 A0, A1, Y0, Y1 = 0.1, 0.9, 0.15, 2.2
 LX0, LX1, LY0, LY1 = A0 + 0.008, A1 - 0.008, Y0 + 0.01, Y1 - 0.008
 
-_z('dr_paint', ramp=R('olive'), base=3.0, noise=0.3, wear=0.3, bare=R('steel'), grime=0.6, edge=1.0, crease=0.9, fx=fx_plain(0.4))
+_z('dr_paint', ramp=R('powerBlue'), base=2.6, noise=0.18, wear=0.3, bare=R('steel'), grime=0.6, edge=1.0, crease=0.9, fx=fx_plain(0.4))
 _z('dr_frame', ramp=R('slate'), base=2.6, noise=0.3, wear=0.25, bare=R('steel'), grime=0.5, edge=1.0, crease=0.9, fx=fx_plain(0.3))
+# hero pass (V9 4.1, more colour): the board door painted barn red over its grain, worn back to wood at the edges
+from _shell import fx_grain
+_z('dr_board', ramp=R('ruby'), base=3.0, noise=0.2, wear=0.25, bare=R('fur'), grime=0.4, edge=0.7, crease=0.8, fx=fx_grain(1, weather=0.3), ramp2=R('stone', lo=3))
 IRON = dict(hi=0x7f878b, lo=0x2a2f32)
 
 
@@ -32,7 +35,7 @@ def door_wood():
     for j in range(5):
         x0 = LX0 + w * j / 5 + 0.0015
         x1 = LX0 + w * (j + 1) / 5 - 0.0015
-        leaf.box((x1 - x0, LY1 - LY0, 0.022), at=((x0 + x1) / 2, (LY0 + LY1) / 2, 0.023), zone='sh_board_v', bevel=0.004)
+        leaf.box((x1 - x0, LY1 - LY0, 0.022), at=((x0 + x1) / 2, (LY0 + LY1) / 2, 0.023), zone='dr_board', bevel=0.004)
     ledges = (LY0 + 0.2, (LY0 + LY1) / 2, LY1 - 0.22)
     for ly in ledges:
         leaf.box((w - 0.06, 0.14, 0.024), at=((LX0 + LX1) / 2, ly, 0.0), zone='sh_ledge', bevel=0.004)

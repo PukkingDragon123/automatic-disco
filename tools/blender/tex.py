@@ -177,12 +177,16 @@ for _k, _r in GLOW.items():
 GLOW.setdefault('magenta', [0x4a1440, 0x8a2478, 0xd04ca8, 0xf68ad0, 0xffd0ec])
 ZONES['glow_magenta'] = Z(ramp=GLOW['magenta'], base=3.0, cls='emit', wear=0.0, grime=0.0, edge=0.0, crease=0.0, ao=0.0, light=0.0, noise=0.0, pat='glow')
 for _k, _rn, _b in (('yellow', 'signalYellow', 4.0), ('orange', 'signalOrange', 3.8), ('blue', 'powerBlue', 3.4),
-                    ('teal', 'bioTeal', 3.5), ('magenta', 'bioMagenta', 3.3)):
+                    ('teal', 'bioTeal', 3.0), ('magenta', 'bioMagenta', 3.3)):
     ZONES['enamel_' + _k] = Z(ramp=ramp(_rn), base=_b, wear=0.5, bare=ramp('steel'), grime=0.5, streaks=0.5, noise=0.16, dither=0.6)
     ZONES['sheet_' + _k + '_hero'] = Z(ramp=ramp(_rn), base=_b, wear=0.5, bare=ramp('steel'), grime=0.5, streaks=0.6, seams=(0.6, 0.5), rivets=0.1, noise=0.16, dither=0.6)
 ZONES['hazard_hero'] = Z(ramp=ramp('signalYellow'), base=4.4, pat='hazard', pat2=ramp('ink', 'basalt'), wear=0.5, bare=ramp('steel'), streaks=0.3)
 ZONES['steel_rusty'] = Z(ramp=ramp('steel'), base=3.4, pat='brushed', wear=0.2, edge=1.2, streaks=0.9, grime=0.6)
 ZONES['iron_rusty'] = Z(ramp=ramp('iron'), base=2.6, wear=0.2, noise=0.5, streaks=0.8)
+ZONES['pad_teal'] = Z(ramp=ramp('bioTeal'), base=2.8, pat='quilt', wear=0.1, grime=0.6, noise=0.3, edge=0.6)
+# painted boards (pens, barns): enamel over wood grain, chipped back to bare wood at the edges
+for _k, _rn, _b in (('red', 'ruby', 3.2), ('teal', 'bioTeal', 3.4), ('ochre', 'signalYellow', 3.8), ('blue', 'powerBlue', 3.3)):
+    ZONES['wood_paint_' + _k] = Z(ramp=ramp(_rn), base=_b, pat='wood', wear=0.35, bare=ramp('fur'), noise=0.15, dither=0.5, grime=0.5)
 
 
 def zone(name, **over):

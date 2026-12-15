@@ -14,8 +14,10 @@ from _factory import deco, plate, stencil, AX, AZ
 from _bio import jar, vial, bottle, crate_box, mound, rot_to
 
 MODELS = ['bio_research_desk']
-m = Model('bio_research_desk', density=32, notes='research desk; lamp = reading lamp jewel, work = reader spot')
+m = Model('bio_research_desk', density=32, max_atlas=512, notes='research desk; lamp = reading lamp jewel, work = reader spot')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_dark': 'enamel_teal'})
 rnd = random.Random(6)
 DZ, DW, DD, DY = -0.36, 1.76, 0.8, 0.78    # desk centre z, width, depth, top height
 # ---- the desk: pedestal, legs, stretcher, top with its leather pad, modesty panel
@@ -124,4 +126,7 @@ for k in range(4):
     jar(b, (-0.74 + (k % 2) * 0.22, 0.03, 0.42 + (k // 2) * 0.16), r=0.05, h=0.14, fluid='vial_amber' if k % 2 else 'vial_green', fill=0.7, lid='brass', sides=7)
 mound(b, (-0.62, 0.5), 0.24, 0.16, 0.06, 'straw', seed=31, n=9, rings=2, y0=0.16, lump=0.3, top=0.5)
 m.anchor('work', (0.15, 0.0, 0.95))
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.plate(m, b, D.hit(m, (0.2, DY - 0.08, 3), D.FRONT), (0.5, 0.21), 'enamel_teal', text='LAB', fg=0xe5dbc3, bolts=0, t=0.006)
 m.export()

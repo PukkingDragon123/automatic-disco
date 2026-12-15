@@ -14,8 +14,10 @@ from _factory import plank, stencil, deco, plate
 from _bio import mound, stalks, dung, stain, strap, post, bale, rope_coil, chain
 
 MODELS = ['pen_straw_bed']
-m = Model('pen_straw_bed', density=32, notes='straw bed (stall); bed = where the beast lies, head = its head end')
+m = Model('pen_straw_bed', density=32, max_atlas=512, notes='straw bed (stall); bed = where the beast lies, head = its head end')
 b = m.body
+import _detail as D
+D.recolor(m, {'wood_worn': 'wood_paint_red'})
 rnd = random.Random(8)
 XL, XR, ZB, ZF = -0.94, 0.94, -1.44, 1.42
 
@@ -78,4 +80,7 @@ dung(b, 0.45, ZF - 0.28, r=0.13, seed=14, y0=0.12)
 stain(b, 0.2, ZF + 0.22, 0.32, zone='mud', seed=15)
 m.anchor('bed', (0.0, 0.22, -0.05))
 m.anchor('head', (0.0, 0.5, ZF - 0.35))
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.stencil(m, D.hit(m, (-0.3, 0.35, 3), D.FRONT), 'STALL', (0.6, 0.2), fg=0xe5dbc3)
 m.export()

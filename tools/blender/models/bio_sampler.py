@@ -13,8 +13,10 @@ from _factory import deco, gauge, plate, weld, weld_ring, stencil, AX, AZ
 from _bio import vial, jar, stain, rot_to
 
 MODELS = ['bio_sampler']
-m = Model('bio_sampler', density=32, notes='sampler; lamp = chiller status lens, work = where the beast stands')
+m = Model('bio_sampler', density=32, max_atlas=512, notes='sampler; lamp = chiller status lens, work = where the beast stands')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_olive': 'enamel_teal', 'paint_red': 'enamel_magenta'})
 rnd = random.Random(2)
 # ---- the column on its cast foot, the swing boom, the spring balancer, the coiled cable, the gun
 CX, CZ = -0.3, -0.28
@@ -96,4 +98,9 @@ deco(m, b, 'band', (CX, 0.7, CZ + 0.043), (0, 0, 1), size=(0.09, 0.05), fg=0xd8a
 deco(m, b, 'hazard', (CX, 0.3, CZ + 0.043), (0, 0, 1), size=(0.09, 0.2))
 m.anchor('work', (0.1, 0.0, 0.95))
 m.anchor('out', (TX - 0.08, TY + 0.1, TZ + 0.12))
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.lamps(m, b, D.hit(m, (TX + 0.12, TY - 0.08, 3), D.FRONT), ('teal', 'magenta', 'amber'), step=0.05, r=0.015)
+D.jbox(m, b, D.hit(m, (-3, 0.75, CZ), D.LEFT), size=(0.16, 0.2, 0.07), zone='enamel_magenta', drop=True)
+D.warn(m, D.hit(m, (TX - 0.12, TY - 0.08, 3), D.FRONT), 0.09)
 m.export()

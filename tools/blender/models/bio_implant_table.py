@@ -17,8 +17,10 @@ from _factory import deco, gauge, plate, weld, weld_ring, gusset, stencil, hand_
 from _bio import stain, strap, buckle, chain, post, rot_to, vial
 
 MODELS = ['bio_implant_table']
-m = Model('bio_implant_table', density=32, notes='implant table; beast = where the beast lies (head +x), arm = welder tip')
+m = Model('bio_implant_table', density=32, max_atlas=512, notes='implant table; beast = where the beast lies (head +x), arm = welder tip')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_slate': 'enamel_teal', 'paint_red': 'enamel_magenta', 'paint_yellow': 'enamel_yellow', 'pad': 'pad_teal'})
 X0, X1 = -1.44, 1.06          # the cradle along x (head end at X1)
 CW = 0.62                      # half width of the skid (z)
 SY = 0.1                       # skid top
@@ -157,4 +159,8 @@ b.cyl(0.13, 0.1, at=(WSX, 0.62, WSZ + 0.1), rot=AX, zone='paint_red', sides=10)
 b.cyl(0.1, 0.104, at=(WSX, 0.62, WSZ + 0.1), rot=AX, zone='cable_black', sides=10)
 deco(m, b, 'warn', (WSX - 0.181, 0.36, WSZ), (-1, 0, 0), size=(0.14, 0.14))
 m.anchor('work', (0.1, 0.0, CW + 0.62))
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.lamps(m, b, D.hit(m, (X1 - 0.3, SY + 0.18, 3), D.FRONT), ('teal', 'magenta', 'amber', 'red'), step=0.05, r=0.015)
+D.plate(m, b, D.hit(m, (-0.4, SY + 0.2, 3), D.FRONT), (0.6, 0.21), 'enamel_magenta', text='IMPLANT', fg=0xe5dbc3)
 m.export()

@@ -12,8 +12,10 @@ from _factory import plank, stencil, deco, weld
 from _bio import mound, stalks, dung, stain, strap, post, rot_to, bundle, _tri
 
 MODELS = ['pen_trough']
-m = Model('pen_trough', density=32, notes='trough; in0 = fodder drop, eat = head position (floor, front)')
+m = Model('pen_trough', density=32, max_atlas=512, notes='trough; in0 = fodder drop, eat = head position (floor, front)')
 b = m.body
+import _detail as D
+D.recolor(m, {'wood_dark': 'wood_paint_teal', 'wood_worn': 'wood_paint_red'})
 ZC = 0.06                 # the trough's centre line (z)
 YB = 0.40                 # underside of the bottom board
 TH = 0.04                 # board thickness
@@ -136,4 +138,7 @@ stalks(b, (0.0, 0.38), 0.7, 0.1, 0.02, 10, seed=7, zone='hay', spill=1.0)
 stain(b, 0.1, 0.25, 0.3, zone='mud', seed=4)
 dung(b, -0.88, 0.38, r=0.1, seed=6)
 m.anchor('eat', (0, 0.0, 0.85))
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.stencil(m, D.hit(m, (0.0, 0.45, 3), D.FRONT), 'FEED', (0.5, 0.2), fg=0xe5dbc3)
 m.export()

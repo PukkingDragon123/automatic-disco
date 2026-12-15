@@ -337,8 +337,8 @@
  "bio_implant_table": {
   "name": "bio_implant_table",
   "file": "models/v9/bio_implant_table.glb",
-  "bytes": 230132,
-  "tris": 6248,
+  "bytes": 241748,
+  "tris": 6534,
   "atlas": 256,
   "density": 32,
   "min": [
@@ -489,7 +489,7 @@
  "bio_nest": {
   "name": "bio_nest",
   "file": "models/v9/bio_nest.glb",
-  "bytes": 172784,
+  "bytes": 172896,
   "tris": 4526,
   "atlas": 256,
   "density": 32,
@@ -520,8 +520,8 @@
  "bio_research_desk": {
   "name": "bio_research_desk",
   "file": "models/v9/bio_research_desk.glb",
-  "bytes": 193560,
-  "tris": 4787,
+  "bytes": 195076,
+  "tris": 4811,
   "atlas": 256,
   "density": 32,
   "min": [
@@ -560,8 +560,8 @@
  "bio_sampler": {
   "name": "bio_sampler",
   "file": "models/v9/bio_sampler.glb",
-  "bytes": 108180,
-  "tris": 2871,
+  "bytes": 125304,
+  "tris": 3315,
   "atlas": 256,
   "density": 32,
   "min": [
@@ -609,12 +609,12 @@
  "bio_sequencer": {
   "name": "bio_sequencer",
   "file": "models/v9/bio_sequencer.glb",
-  "bytes": 233160,
-  "tris": 6307,
+  "bytes": 254840,
+  "tris": 6864,
   "atlas": 256,
   "density": 32,
   "min": [
-   -0.96,
+   -1.0173,
    0.0,
    -0.4935
   ],
@@ -694,8 +694,8 @@
  "bio_splice_rig": {
   "name": "bio_splice_rig",
   "file": "models/v9/bio_splice_rig.glb",
-  "bytes": 176988,
-  "tris": 4800,
+  "bytes": 198776,
+  "tris": 5361,
   "atlas": 256,
   "density": 32,
   "min": [
@@ -704,7 +704,7 @@
    -0.9354
   ],
   "max": [
-   1.0123,
+   1.0253,
    2.517,
    0.576
   ],
@@ -2199,7 +2199,7 @@
  "door_steel": {
   "name": "door_steel",
   "file": "models/v9/door_steel.glb",
-  "bytes": 23792,
+  "bytes": 23932,
   "tris": 398,
   "atlas": 128,
   "density": 32,
@@ -2239,7 +2239,7 @@
  "door_wood": {
   "name": "door_wood",
   "file": "models/v9/door_wood.glb",
-  "bytes": 35684,
+  "bytes": 36104,
   "tris": 625,
   "atlas": 256,
   "density": 32,
@@ -2552,8 +2552,8 @@
  "grave_teo": {
   "name": "grave_teo",
   "file": "models/v9/grave_teo.glb",
-  "bytes": 30440,
-  "tris": 661,
+  "bytes": 69228,
+  "tris": 1703,
   "atlas": 256,
   "density": 64,
   "min": [
@@ -3222,7 +3222,7 @@
  "pen_cage_trap": {
   "name": "pen_cage_trap",
   "file": "models/v9/pen_cage_trap.glb",
-  "bytes": 136668,
+  "bytes": 137956,
   "tris": 3069,
   "atlas": 256,
   "density": 32,
@@ -3311,7 +3311,7 @@
  "pen_shearing_post": {
   "name": "pen_shearing_post",
   "file": "models/v9/pen_shearing_post.glb",
-  "bytes": 132580,
+  "bytes": 133276,
   "tris": 3116,
   "atlas": 256,
   "density": 32,
@@ -3360,10 +3360,10 @@
  "pen_straw_bed": {
   "name": "pen_straw_bed",
   "file": "models/v9/pen_straw_bed.glb",
-  "bytes": 177868,
+  "bytes": 182212,
   "tris": 4334,
-  "atlas": 256,
-  "density": 28.88,
+  "atlas": 512,
+  "density": 32,
   "min": [
    -1.2121,
    -0.034,
@@ -3400,10 +3400,10 @@
  "pen_trough": {
   "name": "pen_trough",
   "file": "models/v9/pen_trough.glb",
-  "bytes": 177276,
+  "bytes": 181376,
   "tris": 4332,
-  "atlas": 256,
-  "density": 28.88,
+  "atlas": 512,
+  "density": 32,
   "min": [
    -1.0582,
    -0.0217,

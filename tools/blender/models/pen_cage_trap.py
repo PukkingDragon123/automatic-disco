@@ -16,6 +16,8 @@ from _bio import mound, stalks, stain, post, rot_to
 MODELS = ['pen_cage_trap']
 m = Model('pen_cage_trap', density=32, notes='cage trap; door = the drop door (raised), bait = bait pan, in = inside the door')
 b = m.body
+import _detail as D
+D.recolor(m, {'wood_dark': 'wood_paint_ochre', 'paint_dark': 'enamel_orange'})
 W, D, H = 1.84, 1.84, 1.42
 x0, z0 = W / 2, D / 2
 # ---- sills, posts, top frame
@@ -104,4 +106,7 @@ b.box((0.02, 0.22, 0.54), at=(x0 + 0.07, 0.9, 0.2), zone='wood', bevel=0.004)
 stencil(m, b, 'TRAP', (x0 + 0.081, 0.9, 0.2), (1, 0, 0), size=(0.5, 0.18), fg=0xe8e2cc)
 m.anchor('bait', (0.0, 0.1, -0.42))
 m.anchor('in', (0.0, 0.0, 0.3))
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.stencil(m, D.hit(m, (-3, 0.9, 0.0), D.LEFT), 'TRAP', (0.5, 0.2), fg=0x1e232c)
 m.export()

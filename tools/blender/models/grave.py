@@ -15,6 +15,10 @@ MODELS = ['grave_teo']
 R = tex.ramp
 tex.ZONES['gv_soil'] = tex.Z(ramp=R('soil'), base=3.3, noise=0.7, wear=0.0, grime=0.0, edge=0.6, crease=0.6)
 tex.ZONES['gv_stone'] = tex.Z(ramp=R('stone'), base=3.3, noise=0.5, wear=0.0, grime=0.4, edge=0.9, crease=0.8)
+# wildflowers the crew laid and planted (hero pass, V9 4.1: colour): petals from the saturated ramps
+for _k, _rn, _b in (('yellow', 'signalYellow', 4.6), ('magenta', 'bioMagenta', 4.2), ('blue', 'powerBlue', 4.4), ('white', 'snow', 4.6)):
+    tex.ZONES['gv_petal_' + _k] = tex.Z(ramp=R(_rn), base=_b, noise=0.3, wear=0.0, grime=0.0, edge=0.8, crease=0.3)
+tex.ZONES['gv_stem'] = tex.Z(ramp=R('moss'), base=2.6, noise=0.3, wear=0.0, grime=0.0, edge=0.4, crease=0.3)
 tex.ZONES['gv_stone_dark'] = tex.Z(ramp=R('basalt'), base=3.4, noise=0.5, wear=0.0, grime=0.3, edge=0.9, crease=0.8)
 
 
@@ -134,6 +138,25 @@ def grave_teo():
         cr.box((0.07, 0.012, 0.07), at=(0.0, 0.75 + (k - 1.5) * 0.016, -0.235), rot=(0, 0.5 + k * 0.4, 0.6 * (k % 2 - 0.5)), zone='fabric_ochre')
     cr.box((0.004, 0.16, 0.004), at=(0.16, 0.68, -0.275), zone='cable_black')
     cr.box((0.05, 0.03, 0.004), at=(0.16, 0.59, -0.276), zone='steel', bevel=0.002)
+    # wildflowers: a bunch tied with cord at the headstone's foot, clumps planted round the mound
+    cols = ('yellow', 'magenta', 'blue', 'white')
+    def flower(p, top, col, r=0.022):
+        b.tube([p, ((p[0] + top[0]) / 2 + 0.01, (p[1] + top[1]) / 2, (p[2] + top[2]) / 2), top], 0.0045, zone='gv_stem', sides=3)
+        b.cyl(r, 0.012, at=top, zone='gv_petal_' + col, sides=5, r2=r * 1.25)
+        b.cyl(r * 0.4, 0.016, at=(top[0], top[1] + 0.006, top[2]), zone='gv_petal_yellow' if col != 'yellow' else 'gv_petal_white', sides=4)
+    for k in range(9):   # the bunch lies on the mound, heads toward the headstone
+        a = (k - 4) * 0.13
+        p0 = (0.04 + math.sin(a) * 0.05, 0.19, -0.02 + 0.2)
+        flower(p0, (p0[0] + math.sin(a) * 0.12, 0.2 + rnd.uniform(0, 0.03), -0.14 + rnd.uniform(-0.03, 0.03)), cols[k % 4])
+    b.cyl(0.02, 0.03, at=(0.04, 0.2, 0.12), rot=(math.pi / 2, 0, 0), zone='fabric_ochre', sides=6)
+    for k in range(7):   # clumps in the gaps of the stone ring
+        a = math.tau * (k + 0.5) / 7 + 0.3
+        x, z = math.sin(a) * 0.52, 0.34 + math.cos(a) * 0.7
+        if z < -0.3:
+            continue
+        for j in range(3):
+            ox, oz = rnd.uniform(-0.05, 0.05), rnd.uniform(-0.05, 0.05)
+            flower((x + ox, 0.0, z + oz), (x + ox * 1.4, 0.12 + rnd.uniform(0, 0.08), z + oz * 1.4), cols[(k + j) % 4], r=0.018)
     m.anchor('lamp', (0.05, 0.08, 0.95), (0, math.pi / 2, 0.5))
     m.export()
 

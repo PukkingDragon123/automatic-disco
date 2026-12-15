@@ -16,8 +16,10 @@ from _factory import deco, gauge, plate, weld, weld_ring, gusset, stencil, hand_
 from _bio import vial, jar, bottle, stain, rot_to
 
 MODELS = ['bio_splice_rig']
-m = Model('bio_splice_rig', density=32, notes='splice rig; part0 = injector carriage (slide x), part1 = vial drum (spin y)')
+m = Model('bio_splice_rig', density=32, max_atlas=512, notes='splice rig; part0 = injector carriage (slide x), part1 = vial drum (spin y)')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_slate': 'enamel_teal', 'paint_yellow': 'enamel_yellow'})
 FLUIDS = ['vial_teal', 'vial_red', 'vial_amber', 'vial_green', 'vial_violet', 'vial_teal']
 BX, BZ, BW, BD, BY = 0.0, 0.12, 1.72, 0.86, 0.9
 # ---- the bench: legs and rails of square tube, feet plates, the top and its drip lip, the lower shelf
@@ -145,4 +147,9 @@ b.hose([(0.9, 0.92, GZ + 0.09), (0.96, 0.5, GZ + 0.12), (1.0, 0.02, GZ + 0.15)],
 b.tube([(0.86, 1.18, GZ + 0.09), (0.86, RY - 0.36, GZ + 0.09)], 0.012, zone='steel_dark', sides=5)
 status_lamp(m, b, (-0.8, GY + 0.07 + 0.075 + 0.08, GZ), post=0.08)
 m.anchor('work', (0.1, 0.0, 0.98))
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.lamps(m, b, D.hit(m, (0.5, BY - 0.06, 3), D.FRONT), ('magenta', 'teal', 'amber'), step=0.05, r=0.015)
+D.plate(m, b, D.hit(m, (-0.35, BY - 0.07, 3), D.FRONT), (0.5, 0.21), 'enamel_magenta', text='SPLICE', fg=0xe5dbc3, bolts=4)
+D.jbox(m, b, D.hit(m, (3, 1.25, GZ), D.RIGHT), size=(0.18, 0.24, 0.08), zone='enamel_magenta', drop=True)
 m.export()

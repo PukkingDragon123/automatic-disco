@@ -16,6 +16,8 @@ from _bio import mound, stalks, stain, post, sack, strap, buckle, rope_coil
 MODELS = ['pen_shearing_post']
 m = Model('pen_shearing_post', density=32, notes='shearing post: slatted stand + neck bail; work = beast spot, head = neck, out = wool sack')
 b = m.body
+import _detail as D
+D.recolor(m, {'wood_dark': 'wood_paint_blue', 'wood_worn': 'wood_paint_red'})
 rnd = random.Random(9)
 PX0, PX1, PZ, PY = -0.76, 0.66, 0.36, 0.16       # platform x span, half depth, top height
 # ---- the platform: bearers, slats across, an edge board, wool tufts caught on it

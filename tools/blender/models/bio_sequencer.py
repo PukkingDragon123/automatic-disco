@@ -15,8 +15,10 @@ from _factory import deco, gauge, plate, weld, stencil, hand_wheel, AX, AZ
 from _bio import vial, bottle, jar, stain, rot_to
 
 MODELS = ['bio_sequencer']
-m = Model('bio_sequencer', density=32, notes='sequencer; part0 = vial carousel (spin y), part1, part2 = tape spools (spin z)')
+m = Model('bio_sequencer', density=32, max_atlas=512, notes='sequencer; part0 = vial carousel (spin y), part1, part2 = tape spools (spin z)')
 b = m.body
+import _detail as D
+D.recolor(m, {'sheet_olive': 'sheet_teal_hero'})
 rnd = random.Random(5)
 FLUIDS = ['vial_teal', 'vial_red', 'vial_amber', 'vial_green', 'vial_violet']
 Y0 = 0.1
@@ -146,4 +148,10 @@ status_lamp(m, b, (CX1 - 0.1, CY1 + 0.135, 0.22), post=0.06)
 stencil(m, b, 'SEQ', (kx, Y0 + 0.36, 0.257), (0, 0, 1), size=(0.4, 0.17), fg=0xe8e2cc)
 deco(m, b, 'hazard', (kx, Y0 + 0.1, 0.257), (0, 0, 1), size=(0.6, 0.06))
 m.anchor('work', (kx, 0.0, 0.9))
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.lamps(m, b, D.hit(m, (CX1 - 0.2, Y0 + 0.17, 3), D.FRONT), ('teal', 'magenta', 'green', 'amber'), step=0.05, r=0.015)
+D.plate(m, b, D.hit(m, (-3, CY1 - 0.35, (CZ0 + CZ1) / 2), D.LEFT), (0.5, 0.22), 'enamel_magenta', text='GENE', fg=0xe5dbc3)
+D.jbox(m, b, D.hit(m, (-3, 0.55, (CZ0 + CZ1) / 2), D.LEFT), size=(0.18, 0.22, 0.07), zone='enamel_magenta', drop=True)
+D.stencil(m, D.hit(m, (-0.4, CY1 - 0.3, -3), D.BACK), 'SEQ-1', (0.5, 0.2), fg=0xe5dbc3)
 m.export()

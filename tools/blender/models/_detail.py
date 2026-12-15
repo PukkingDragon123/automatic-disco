@@ -20,9 +20,7 @@ from _factory import deco, gauge as _gauge, plate as _plate, weld
 FRONT, BACK, LEFT, RIGHT, DOWN = (0, 0, -1), (0, 0, 1), (1, 0, 0), (-1, 0, 0), (0, -1, 0)   # ray directions
 
 
-def hit(m, o, d, parts=None):
-    """the first surface a ray from o along d meets on the model's parts: (point, outward normal); raises if none"""
-    o, d = V(o), V(d).normalized()
+def _ray(m, o, d, parts):
     best = None
     for name, p in m.parts.items():
         if parts and name not in parts:
@@ -30,6 +28,24 @@ def hit(m, o, d, parts=None):
         r = BVHTree.FromBMesh(p.bm).ray_cast(o, d)
         if r[0] is not None and (best is None or r[3] < best[2]):
             best = (r[0], r[1], r[3])
+    return best
+
+
+def hit(m, o, d, parts=None, search=0.16):
+    """the first surface a ray from o along d meets on the model's parts: (point, outward normal); when it misses
+    (an open frame), nearby parallel rays within `search` metres are tried; raises if none hits"""
+    o, d = V(o), V(d).normalized()
+    u = d.orthogonal().normalized()
+    w = d.cross(u)
+    best = _ray(m, o, d, parts)
+    k = 1
+    while best is None and k * 0.04 <= search:
+        for a in range(8):
+            q = o + (u * math.cos(a * PI / 4) + w * math.sin(a * PI / 4)) * k * 0.04
+            best = _ray(m, q, d, parts)
+            if best is not None:
+                break
+        k += 1
     if best is None:
         raise ValueError('%s: no surface along %s from %s' % (m.name, tuple(d), tuple(o)))
     n = best[1].normalized()
