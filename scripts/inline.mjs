@@ -59,7 +59,22 @@ code = code.replace(/data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]{1400,})/
 // the runtime files from public/ (vite copies it into dist-artifact)
 const RUNTIME = [/^sfx\/.+\.mp3$/, /^music\/.+\.mp3$/, /^inv\/[^/]+\.glb$/, /^inv\/ui\/.+\.png$/, /^models\/.+\.glb$/, /^icons\/colony\/.+\.png$/, /^ui\/build\/art\/.+\.png$/];
 const walk = (d, pre = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name), pre + e.name + '/') : [pre + e.name]));
-const pub = walk(dir).filter((f) => RUNTIME.some((re) => re.test(f)));
+// SLIM=1: the page under the 16 MB Artifact limit (the desktop build keeps everything). Kept: the machines, flora and
+// props the colony is built from, and the short sound effects. Dropped: music, sound files over 60 KB, EXTANT and
+// MERIDIAN models, the creature models (the game draws the animals with its sculpted fallback, src/life/sculpt.ts),
+// the Blender flora (the game grows its procedural plants instead, world/flora.ts), the Poly Haven room furniture,
+// the inventory's 3D items, and any other model over 100 KB. Whatever the pack lacks is fetched from the page's own
+// folder (the resolver passes unknown paths through), so a host that serves those files beside the page (the
+// published Artifact's supporting files: the machines, creatures and flora) still gets the full models.
+const SLIM = process.env.SLIM === '1';
+const SLIM_SKIP = [/^music\//, /^models\/creatures\//, /^models\/v9\/space\//, /^models\/v9\/creatures\//, /^models\/v9\/flora\//, /^models\/deco\/ph\//, /^inv\/[^/]+\.glb$/];
+const slimOK = (f) => {
+  if (!SLIM) return true;
+  if (SLIM_SKIP.some((re) => re.test(f))) return false;
+  const n = fs.statSync(path.join(dir, f)).size;
+  return !(f.startsWith('models/') && n > 100 * 1024) && !(f.startsWith('sfx/') && n > 60 * 1024);
+};
+const pub = walk(dir).filter((f) => RUNTIME.some((re) => re.test(f)) && slimOK(f));
 let pubBytes = 0;
 for (const f of pub) { const b = fs.readFileSync(path.join(dir, f)); entries.push({ name: f, type: mimeOf(f), b }); pubBytes += b.length; }
 const codeB = Buffer.from(code, 'utf8');

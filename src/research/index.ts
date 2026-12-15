@@ -74,7 +74,9 @@ export function installProgression(game: Game) {
   // (and their scouts: a scout drone circled the pod within two minutes, and a wild apex that fought it turned on the
   // pod next; a pod with no defences yet is gone in a minute)
   const F = G.factions as { test?: boolean; programmes?: { waveT: number; scoutT: number }[] } | undefined;
-  if (F && !F.test) for (const p of F.programmes ?? []) { p.waveT = Math.max(p.waveT, CALM_UNTIL); p.scoutT = Math.max(p.scoutT, CALM_UNTIL); }
+  // pacing round 3: the programmes' first waves are staggered six minutes apart after the calm (all of them firing at
+  // 1:45 at once killed the pod by 1:58), their scouts two minutes ahead of each wave
+  if (F && !F.test) (F.programmes ?? []).forEach((p, i) => { p.waveT = Math.max(p.waveT, CALM_UNTIL + i * 360); p.scoutT = Math.max(p.scoutT, CALM_UNTIL + Math.max(0, i * 360 - 120)); });
   G.mastery = undefined; G.mission = undefined;
   // game/skills.ts: every id the PATH names follows the PATH, and so do the old skills it replaced (SKILL_FEATURE:
   // 'works' no longer says "Needs Field Works" where a placement skips the PATH's own check)

@@ -151,6 +151,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     state: () => ({
       t: fmtTime(path().played()), rows: [...path().rows].sort((a, b) => a - b), steps: path().steps, ci: path().ci, tier: path().tier, rp: path().rp,
       herd: (ranchOf(g)?.all() ?? []).map((b) => `${b.name}:${b.lineageName}:${b.jobs.join('+')}:${b.implants.map((i) => i.id).join('+')}`),
+      pod: Math.round((g as unknown as { colony?: { pod?: { hp?: number } } }).colony?.pod?.hp ?? -1),
       stores: bot.stores(), menu: menuEntries(g), table: table().filter((r) => r.open !== '-' || r.met !== '-'),
     }),
     bot,

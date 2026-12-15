@@ -17,7 +17,7 @@ export type AlbedoCtx = 'plant' | 'ground' | 'rock';
 /** chroma kept (k), luminance scale (ys), the soft ceiling it rolls into (ymax), and its knee; warm: how far a
  *  green or teal is turned toward a living yellow-green (olive in the shade steps, sunlit yellow-green in the light) */
 interface Cal { k: number; ys: number; ymax: number; knee: number; warm?: number }
-const FOLIAGE: Cal = { k: 0.74, ys: 0.8, ymax: 0.24, knee: 0.12, warm: 0.78 };
+const FOLIAGE: Cal = { k: 0.85, ys: 0.8, ymax: 0.24, knee: 0.12, warm: 0.78 };
 const ALIEN: Cal = { k: 0.5, ys: 0.8, ymax: 0.22, knee: 0.11 };
 const BARK: Cal = { k: 0.6, ys: 0.85, ymax: 0.24, knee: 0.12 };
 const SOIL: Cal = { k: 0.66, ys: 0.88, ymax: 0.3, knee: 0.16 };
