@@ -57,24 +57,38 @@ code = code.replace(/data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]{1400,})/
   return `__OWA_${i}__`;
 });
 // the runtime files from public/ (vite copies it into dist-artifact)
-const RUNTIME = [/^sfx\/.+\.mp3$/, /^music\/.+\.mp3$/, /^inv\/[^/]+\.glb$/, /^inv\/ui\/.+\.png$/, /^models\/.+\.glb$/, /^icons\/colony\/.+\.png$/, /^ui\/build\/art\/.+\.png$/];
+const RUNTIME = [/^sfx\/.+\.mp3$/, /^music\/.+\.mp3$/, /^inv\/[^/]+\.glb$/, /^inv\/ui\/.+\.png$/, /^models\/.+\.glb$/, /^icons\/colony\/.+\.png$/, /^ui\/build\/art\/.+\.png$/, /^ui\/ind\/.+\.png$/];
 const walk = (d, pre = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name), pre + e.name + '/') : [pre + e.name]));
 // SLIM=1: the page under the 16 MB Artifact limit (the desktop build keeps everything). Kept: the machines, flora and
-// props the colony is built from, and the short sound effects. Dropped: music, sound files over 60 KB, EXTANT and
+// props the colony is built from, the UI kit and the short sound effects. Dropped: music, sound files over 30 KB, EXTANT and
 // MERIDIAN models, the creature models (the game draws the animals with its sculpted fallback, src/life/sculpt.ts),
 // the Blender flora (the game grows its procedural plants instead, world/flora.ts), the Poly Haven room furniture,
-// the inventory's 3D items, and any other model over 100 KB. Whatever the pack lacks is fetched from the page's own
-// folder (the resolver passes unknown paths through), so a host that serves those files beside the page (the
-// published Artifact's supporting files: the machines, creatures and flora) still gets the full models.
+// the inventory's 3D items, and any other model over 40 KB. Whatever the pack lacks is fetched from the page's own
+// folder (the resolver passes unknown paths through). The Artifact host does not serve .glb, so every model left out
+// is also written to slim-files/ beside the page as standard glTF JSON (the binary chunk as a data: URI) under
+// '<name>.glb.json', and the slim resolver asks for that name when '<name>.glb' is not in the pack: publish slim-files/
+// as the page's supporting files and the machines, creatures and flora arrive in full.
 const SLIM = process.env.SLIM === '1';
 const SLIM_SKIP = [/^music\//, /^models\/creatures\//, /^models\/v9\/space\//, /^models\/v9\/creatures\//, /^models\/v9\/flora\//, /^models\/deco\/ph\//, /^inv\/[^/]+\.glb$/];
 const slimOK = (f) => {
   if (!SLIM) return true;
   if (SLIM_SKIP.some((re) => re.test(f))) return false;
   const n = fs.statSync(path.join(dir, f)).size;
-  return !(f.startsWith('models/') && n > 100 * 1024) && !(f.startsWith('sfx/') && n > 60 * 1024);
+  return !(f.startsWith('models/') && n > 40 * 1024) && !(f.startsWith('sfx/') && n > 30 * 1024);
 };
 const pub = walk(dir).filter((f) => RUNTIME.some((re) => re.test(f)) && slimOK(f));
+if (SLIM) {
+  const side = path.join(path.dirname(out), 'slim-files');
+  fs.rmSync(side, { recursive: true, force: true });
+  let n = 0, bytes = 0;
+  for (const f of walk(dir).filter((f) => f.endsWith('.glb') && RUNTIME.some((re) => re.test(f)) && !slimOK(f) && !/^models\/(creatures|v9\/space)\//.test(f))) {
+    const b = fs.readFileSync(path.join(dir, f)), jl = b.readUInt32LE(12), gl = JSON.parse(b.subarray(20, 20 + jl).toString('utf8'));
+    if (gl.buffers?.[0] && 20 + jl < b.length) gl.buffers[0].uri = 'data:application/octet-stream;base64,' + b.subarray(28 + jl, 28 + jl + gl.buffers[0].byteLength).toString('base64');
+    const o = path.join(side, f + '.json'), t = JSON.stringify(gl);
+    fs.mkdirSync(path.dirname(o), { recursive: true }); fs.writeFileSync(o, t); n++; bytes += t.length;
+  }
+  console.log(`slim-files: ${n} models as glTF JSON, ${(bytes / 1e6).toFixed(1)} MB`);
+}
 let pubBytes = 0;
 for (const f of pub) { const b = fs.readFileSync(path.join(dir, f)); entries.push({ name: f, type: mimeOf(f), b }); pubBytes += b.length; }
 const codeB = Buffer.from(code, 'utf8');
@@ -101,7 +115,7 @@ const hits={};
 const key=(u)=>{if(typeof u!=='string'||/^(data:|blob:)/.test(u))return null;let p=u.replace(/^[a-z][a-z0-9+.-]*:\\/\\/[^/]*/i,'').replace(/[?#].*$/,'');try{p=decodeURIComponent(p)}catch{}
 const parts=p.split('/').filter((x)=>x&&x!=='.');for(let i=0;i<parts.length;i++){const k=parts.slice(i).join('/');if(PUB.has(k)){hits[k]=(hits[k]||0)+1;return PUB.get(k);}}return null;};
 const raw=window.fetch.bind(window);
-window.fetch=(input,init)=>{const u=typeof input==='string'?input:input instanceof URL?input.href:input&&input.url;const b=key(u);return b?raw(b):raw(input,init);};
+window.fetch=(input,init)=>{const u=typeof input==='string'?input:input instanceof URL?input.href:input&&input.url;const b=key(u);if(!b&&${SLIM}&&typeof u==='string'&&/\\.glb([?#]|$)/.test(u))return raw(u.replace(/\\.glb(?=[?#]|$)/,'.glb.json'));return b?raw(b):raw(input,init);};
 for(const C of [HTMLImageElement,HTMLMediaElement,HTMLSourceElement]){const d=Object.getOwnPropertyDescriptor(C.prototype,'src');if(!d||!d.set)continue;
 Object.defineProperty(C.prototype,'src',{configurable:true,enumerable:d.enumerable,get(){return d.get.call(this)},set(v){const b=key(v);return d.set.call(this,b||v);}});}
 // markup and styles built as strings (innerHTML with <img src=...>, url(...) in a style) name the same public paths:
