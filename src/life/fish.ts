@@ -302,7 +302,7 @@ vFishY = (modelMatrix * vec4(transformed, 1.0)).y;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight, uSea;\nvarying float vFishY;')
       .replace('#include <alphatest_fragment>', `float fishA = textureLod(map, vMapUv, 0.0).a;
 // membranes: dithered translucency (pixel-style screen door), never blended, so instancing needs no sorting
-if (fishA < 0.88) { vec2 q = mod(floor(gl_FragCoord.xy), 4.0); float th = (mod(q.x + q.y * 2.0, 4.0) * 4.0 + mod(q.y + q.x * 3.0, 4.0) + 0.5) / 16.0; if (fishA < th) discard; }`)
+if (fishA < 0.88) { float th = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(0.06711056, 0.00583715)))); if (fishA < th) discard; }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 // photophores: brighter at night and in the deep
 if (fishA > 0.9 && fishA < 0.97) totalEmissiveRadiance += diffuseColor.rgb * (0.7 + 1.6 * uNight + 1.4 * clamp((uSea - vFishY) / 40.0, 0.0, 1.0));`);

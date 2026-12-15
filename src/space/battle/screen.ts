@@ -455,7 +455,7 @@ export class BattleScreen implements Screen {
     post.U.uFade.value = this.view.ready ? 0 : 1; (post.U.uFadeCol.value as THREE.Color).setRGB(0, 0, 0);
     post.render(this.view.scene, this.cam.cam, undefined, t);
   }
-  resize(w: number, h: number) { this.cam.cam.aspect = w / h; this.cam.cam.updateProjectionMatrix(); this.view.resize(h / (this.engine.scale || 1), this.cam.cam.fov); }
+  resize(w: number, h: number) { this.cam.cam.aspect = w / h; this.cam.cam.updateProjectionMatrix(); this.view.resize(h / (this.engine.pxRatio || 1), this.cam.cam.fov); }
   suspend() { this.root.style.display = 'none'; this.tags.style.display = 'none'; bed('engine', false); }
   resume() { this.root.style.display = ''; this.tags.style.display = ''; bed('engine', true, 0.16); }
   dispose() {

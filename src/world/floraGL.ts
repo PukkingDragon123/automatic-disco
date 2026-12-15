@@ -62,20 +62,18 @@ if (vGraft.x > 0.0 || vGraft.z > 0.0) {
 /**
  * The canopy cutaway: growth between the camera and the focus (the golem) is cut away inside a cone that widens
  * toward the camera, and tall growth standing right over the focus is cut above its head, so the player always sees
- * the golem and the ground round it. The cut is a hand-made stepped stipple (quarter, half, three-quarter, full), not a
- * gradient; trunks and stems stay (the plant reads as cut back to its frame). Nothing renders inside 1.5 m of the
+ * the golem and the ground round it. The cut drops leaf-sized cells of the growth (anchored in the world, never a
+ * screen pattern), more of them deeper in the cut; trunks and stems stay (the plant reads as cut back to its frame). Nothing renders inside 1.5 m of the
  * camera. uCut = (on, focus radius, near radius, 0); uFocus = the focus point (world).
  */
 const CUT_PARS = /* glsl */`
 uniform vec3 uFocus; uniform vec4 uCut;
-float stip(vec2 p, float k) {
-  // 2x2-pixel clusters, placed by hand in a 4x4 block (not a per-pixel halftone)
-  vec2 q = mod(floor(p / 2.0), 2.0);
+float stip(vec3 P, float k) {
+  // leaf-sized world cells (about 14 cm) drop out at random as the cut deepens
   if (k > 0.9) return 1.0;
-  if (k > 0.6) return q.x + q.y < 1.5 ? 1.0 : 0.0;
-  if (k > 0.35) return mod(q.x + q.y, 2.0) > 0.5 ? 1.0 : 0.0;
-  if (k > 0.1) return q.x + q.y > 1.5 ? 1.0 : 0.0;
-  return 0.0;
+  if (k < 0.1) return 0.0;
+  vec3 q = floor(P * 7.0);
+  return fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453) < k ? 1.0 : 0.0;
 }
 float cutAt(vec3 P, vec3 C) {
   if (uCut.x < 0.5) return 0.0;
@@ -212,7 +210,7 @@ ${CUT_PARS}
 `;
 /** texel lookup (bark slots tile vertically in their own texture), mip-safe alpha cut, LOD dither */
 const FRAG_TEX_3D = /* glsl */`
-float bay = bayer4(gl_FragCoord.xy);
+float bay = ign(gl_FragCoord.xy);
 if (bay >= vFade.x || bay < vFade.y) discard;
 bool barkK = vKind < 0.5 || (vKind > 4.5 && vKind < 5.5), massK = isK(vKind, 13.0);
 // Blender-built plants (floraGlb) carry u + 2: everything they wear, bark included, is on the flora atlas
@@ -245,7 +243,7 @@ const clipVert = (s: string) => s
 const CLIP_PARS = 'uniform vec4 uClip; varying vec3 vClip;\n';
 const CLIP_FRAG = 'if (vClip.y < uClip.x || vClip.y > uClip.y || (uClip.z > 0.5 && vKind > 0.5)) discard;\n';
 /** a still (felled: falling or down) plant is the thing being watched: the canopy cutaway leaves its crown alone */
-const clipCut = (s: string) => s.replace('&& stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5', '&& uClip.w < 0.5 && stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5')
+const clipCut = (s: string) => s.replace('&& stip(vWorld, cutAt(vWorld, uCamPos)) > 0.5', '&& uClip.w < 0.5 && stip(vWorld, cutAt(vWorld, uCamPos)) > 0.5')
   .replace('float ck = cutAt(vWorld, uCamPos);', 'float ck = uClip.w < 0.5 ? cutAt(vWorld, uCamPos) : 0.0;');
 export function plant3dMaterial(U: FloraUniforms, atlas: THREE.Texture, local: { uH: number; uFlex: number; uPushK: number; uGround?: boolean; uBob?: number; lod: THREE.IUniform; decid?: boolean; fungus?: boolean; small?: boolean; clip?: THREE.IUniform<THREE.Vector4>; glow?: number }): { mat: THREE.MeshLambertMaterial; depth: THREE.MeshDepthMaterial } {
   const LU: FloraUniforms = { ...U, uH: { value: local.uH }, uFlex: { value: local.uFlex }, uPushK: { value: local.uPushK }, uGround: { value: local.uGround ? 1 : 0 }, uBob: { value: local.uBob ?? 0 }, uLod3: local.lod, uDecid: { value: local.decid ? 1 : 0 }, uFungus: { value: local.fungus ? 1 : 0 }, uSmall: { value: local.small ? 1 : 0 }, uGlowHue: { value: local.glow !== undefined ? new THREE.Color(local.glow).convertSRGBToLinear() : new THREE.Color(0) } };
@@ -269,7 +267,7 @@ if (distance(vWorld, uCamPos) < 1.5) discard;
 float inkCut = 0.0;
 if (uGround < 0.5 && (isK(vKind, 1.0) || isK(vKind, 2.0) || isK(vKind, 7.0) || isK(vKind, 10.0) || vKind > 13.5 || massK)) {
   float ck = cutAt(vWorld, uCamPos);
-  if (stip(gl_FragCoord.xy, ck) > 0.5) discard;
+  if (stip(vWorld, ck) > 0.5) discard;
   inkCut = step(0.1, ck);
 }
 if (massK) {
@@ -497,7 +495,7 @@ uniform vec4 uSeasonA, uSeasonB; uniform vec3 uAutumn[4];
 ${SHADER_NOISE}
 ${FOW_FN}
 ${CUT_PARS}`)
-      .replace('void main() {', GN_DECL + 'void main() {\nif (bayer4(gl_FragCoord.xy) >= vFade) discard;\nif (distance(vWorld, uCamPos) < 1.5) discard;\nif (uGround < 0.5 && stip(gl_FragCoord.xy, cutAt(vWorld, uCamPos)) > 0.5) discard;')
+      .replace('void main() {', GN_DECL + 'void main() {\nif (ign(gl_FragCoord.xy) >= vFade) discard;\nif (distance(vWorld, uCamPos) < 1.5) discard;\nif (uGround < 0.5 && stip(vWorld, cutAt(vWorld, uCamPos)) > 0.5) discard;')
       .replace('#include <map_fragment>', `${CARD_FLUTTER}
 diffuseColor *= sampledDiffuseColor;
 float glowA = sampledDiffuseColor.a;
@@ -532,7 +530,7 @@ gNormal = vec4(inverseTransformDirection(normalize(normal), viewMatrix) * 0.5 + 
         .replace('#include <uv_vertex>', CARD_UV);
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', '#include <common>\nvarying float vFade;\n' + SHADER_NOISE)
-        .replace('void main() {', 'void main() {\nif (bayer4(gl_FragCoord.xy) >= vFade) discard;');
+        .replace('void main() {', 'void main() {\nif (ign(gl_FragCoord.xy) >= vFade) discard;');
     };
     d.customProgramCacheKey = () => 'oddworld-flora-card-depth';
   }

@@ -39,9 +39,13 @@ export class Engine {
     this.resize();
   }
 
+  /** the device pixels drawn per CSS pixel at the native scale (1): the full device resolution, capped for speed */
+  static readonly DPR_CAP = 1.5;
+  /** device pixels per CSS pixel actually drawn */
+  get pxRatio() { return this.scale === 1 ? Math.max(1, Math.min(Engine.DPR_CAP, devicePixelRatio || 1)) : this.scale; }
   resize() {
-    const cw = Math.max(1, innerWidth), ch = Math.max(1, innerHeight);
-    this.w = Math.floor(cw * this.scale); this.h = Math.floor(ch * this.scale);
+    const cw = Math.max(1, innerWidth), ch = Math.max(1, innerHeight), k = this.pxRatio;
+    this.w = Math.floor(cw * k); this.h = Math.floor(ch * k);
     this.renderer.setSize(this.w, this.h, false);
     this.canvas.style.width = cw + 'px'; this.canvas.style.height = ch + 'px';
     this.post.setSize(this.w, this.h);

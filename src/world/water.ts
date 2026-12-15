@@ -185,7 +185,7 @@ vec3 waterShade(vec2 wp, float surf, float flowK, vec2 fuv, float sp) {
   if (uNightK > 0.01) {
     c *= mix(vec3(1.0), vec3(0.36, 0.42, 0.55), uNightK);
     vec4 gp = texture2D(uGlowPool, p / uN);
-    if (gp.a > 0.004) c += gp.rgb / gp.a * floor(gp.a * 3.0 + bayer4(px) * 0.8) / 3.0 * uNightK * 0.22;
+    if (gp.a > 0.004) c += gp.rgb / gp.a * smoothstep(0.0, 1.0, gp.a) * uNightK * 0.22;
   }
   return applyFow(c, vec3(wp.x, 0.0, wp.y));
 }

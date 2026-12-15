@@ -1,5 +1,11 @@
 // Sun + sky light: a warm key from the sun against a cool sky fill and a warm ground bounce, soft PCF shadows. The
 // shadow frustum follows the camera focus and snaps to whole shadow texels (no shimmer).
+// SHADOWS: every built-in material's sun shadow is a contact-hardening PCF (the shadow chunk is patched below): a few
+// wide taps compared against a depth pulled toward the light tell a far caster (a canopy: a wide, soft penumbra) from
+// a near one (a post on the ground: crisp at the foot), then a 6-tap rotated Vogel disk filters at that width.
+// SKY LIGHT: the hemisphere fill (sky over ground bounce, set by the climate) gains a light probe (spherical
+// harmonics) with the sky's directional detail: the bright aureole and warm horizon on the sun's side, the cooler,
+// dimmer sky opposite, so shaded faces turned toward the sun read warmer than those turned away.
 //
 // The Sun also carries the scene's atmosphere (`env`): aerial haze, low mist, light shafts, wet ground, dew, heat
 // shimmer and rain. Post reads it for any scene the sun lights (scene.userData.sun); details.ts drives it in play.
@@ -42,11 +48,23 @@ export interface Env {
   golden: number;
 }
 
+// contact-hardening PCF for the directional (sun) shadow, in place of three's 5-tap disk
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+  /shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( 0, 5, phi \)[\s\S]*?\) \* 0\.2;/,
+  `float far = 0.0;
+				for ( int i = 0; i < 3; i ++ ) far += 1.0 - texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 3, phi + 1.7 ) * radius * 2.6, shadowCoord.z - 0.006 ) );
+				float rr = radius * mix( 0.4, 1.7, far / 3.0 );
+				shadow = 0.0;
+				for ( int i = 0; i < 6; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 6, phi ) * rr, shadowCoord.z ) );
+				shadow /= 6.0;`);
+
 const WARM_KEY = new THREE.Color(0xffd9a8), COOL_SKY = new THREE.Color(0x8fb4ff), WARM_BOUNCE = new THREE.Color(0x9a7450);
 
 export class Sun {
   readonly light: THREE.DirectionalLight;
   readonly hemi: THREE.HemisphereLight;
+  /** the sky's directional detail over the hemisphere fill (zero mean: the climate's fill level stays as set) */
+  readonly sky = new THREE.LightProbe();
   readonly dir = new THREE.Vector3(-0.5, 0.82, -0.32).normalize();
   /** cloud cover 0..1 (rain): dims and softens the key, lifts the fill */
   overcast = 0;
@@ -64,7 +82,7 @@ export class Sun {
     s.radius = this.softness();
     s.camera.near = 1; s.camera.far = 260;
     this.hemi = new THREE.HemisphereLight(pal.ambient, pal.groundLight, 1.7);
-    scene.add(this.light, this.light.target, this.hemi);
+    scene.add(this.light, this.light.target, this.hemi, this.sky);
     scene.userData.sun = this;
     this.env = { haze: 0.0045, mist: 0, mistY: 0, mistH: 1.4, patch: 0.6, rays: 0.5, wet: 0, rain: 0, dew: 0, heat: 0, wind: new THREE.Vector2(0.35, 0.12), sky: new THREE.Color().setHex(RAMPS.sky[4]),
       snow: 0, frost: 0, ice: 0, dry: 0, autumn: 0, dust: 0, ash: 0, red: 0, eclipse: 0, flash: 0, cloudK: 0, aurora: 0,
@@ -75,7 +93,7 @@ export class Sun {
   private softness() {
     // a low sun throws long, softer shadows; cloud diffuses them further
     const low = 1 - Math.min(1, Math.max(0, this.dir.y));
-    return (settings.quality === 'low' ? 1 : this.size > 1024 ? 2 : 1.5) * (1 + low * 0.9) + this.overcast * 3;
+    return (settings.quality === 'low' ? 1 : this.size > 1024 ? 3 : 2.2) * (1 + low * 0.9) + this.overcast * 4;
   }
   /** a new shadow map size takes a fresh map */
   applyQuality() {
@@ -103,6 +121,8 @@ export class Sun {
   }
   follow(target: THREE.Vector3, viewDist: number) {
     if (qualityProfile().shadowMap !== this.size) this.applyQuality();
+    this.look();
+    this.skyLight();
     this.light.shadow.radius = this.softness();
     const R = (this.radius = Math.max(26, Math.min(120, viewDist * 1.15)));
     const cam = this.light.shadow.camera;
@@ -120,7 +140,63 @@ export class Sun {
     this.light.target.updateMatrixWorld();
     this.light.updateMatrixWorld();
   }
+  private fillSet = -1; private keySet = -1;
+  /** the modelling light over what the climate set: the key never climbs past ~52 degrees (a noon sun straight down
+   *  flattens every form; this one still throws a shadow a form can sit in), and by day the sky fill is held under
+   *  the key (about 1 : 3.5), so the shade reads as shade, cool and deep, not a second blue key; by night the moon
+   *  is a touch stronger, enough to model the land in cool light round the lamps' warm pools */
+  private look() {
+    const d = this.dir;
+    if (d.y > 0.79) {
+      let hx = d.x, hz = d.z;
+      const hl = Math.hypot(hx, hz);
+      if (hl < 0.05) { hx = -0.55; hz = -0.3; } else { hx /= hl; hz /= hl; }
+      const k = Math.sqrt(1 - 0.79 * 0.79) / Math.hypot(hx, hz);
+      d.set(hx * k, 0.79, hz * k).normalize();
+    }
+    const h = this.hemi;
+    if (h.intensity !== this.fillSet) { h.intensity *= 1 - 0.3 * Math.min(1, Math.max(0, this.env.day)); this.fillSet = h.intensity; }
+    const L = this.light, night = 1 - Math.min(1, this.env.day / 0.15);
+    if (L.intensity !== this.keySet) { L.intensity *= 1 + 0.5 * night; this.keySet = L.intensity; }
+  }
+  /** the sky probe from the fill's colours and the sun: S(w) - H(w), with H the hemisphere light's own radiance
+   *  (a + b y), projected on 64 directions; its mean is dropped so only the direction of the light changes */
+  private skyLight() {
+    const h = this.hemi, I = h.intensity, s = _s.copy(h.color).multiplyScalar(I), g = _gc.copy(h.groundColor).multiplyScalar(I);
+    const sun = _sc.copy(this.light.color).multiplyScalar(this.light.intensity), sd = this.env.sunSky, day = this.env.day;
+    const low = Math.max(0, 1 - Math.abs(sd.y) * 2.5);
+    const sh = this.sky.sh, c = sh.coefficients;
+    for (const v of c) v.set(0, 0, 0);
+    const N = SKY_DIRS.length, w = (4 * Math.PI) / N;
+    for (const d of SKY_DIRS) {
+      // the hemisphere light as radiance: (mean + slope * y) / pi
+      _r.set(0, 0, 0);
+      const hr = (0.5 * (s.r + g.r) + 0.75 * (s.r - g.r) * d.y), hg = (0.5 * (s.g + g.g) + 0.75 * (s.g - g.g) * d.y), hb = (0.5 * (s.b + g.b) + 0.75 * (s.b - g.b) * d.y);
+      let r: number, gg: number, b: number;
+      if (d.y >= 0) {
+        // the dome: a brighter horizon (warmed by a low sun), the zenith deeper; the sun's aureole
+        const t = Math.pow(d.y, 0.6), hz = 1.3 + low * 0.3;
+        r = s.r * (hz + (1 - hz) * t); gg = s.g * (hz + (1 - hz) * t); b = s.b * (hz * 0.92 + (1 - hz * 0.92) * t);
+        const cs = Math.max(0, d.x * sd.x + d.y * sd.y + d.z * sd.z), au = (Math.pow(cs, 3) * 0.16 + Math.pow(cs, 12) * 0.2) * day;
+        r += sun.r * au; gg += sun.g * au; b += sun.b * au;
+      } else {
+        // the ground: its bounce, brighter on the sunlit side of the view
+        const cs = Math.max(0, d.x * sd.x + d.z * sd.z), k = 0.85 + 0.35 * cs * day;
+        r = g.r * k; gg = g.g * k; b = g.b * k;
+      }
+      _r.set((r - hr) / Math.PI, (gg - hg) / Math.PI, (b - hb) / Math.PI);
+      THREE.SphericalHarmonics3.getBasisAt(d, _basis);
+      for (let i = 0; i < 9; i++) c[i].addScaledVector(_r, _basis[i] * w);
+    }
+    c[0].set(0, 0, 0);
+  }
 }
+const SKY_DIRS: THREE.Vector3[] = (() => {
+  const n = 64, out: THREE.Vector3[] = [];
+  for (let i = 0; i < n; i++) { const y = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - y * y), a = i * 2.399963; out.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r)); }
+  return out;
+})();
+const _s = new THREE.Color(), _gc = new THREE.Color(), _sc = new THREE.Color(), _r = new THREE.Vector3(), _basis: number[] = new Array(9).fill(0);
 const _g = new THREE.Color(), _q = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _z = new THREE.Vector3(), _p = new THREE.Vector3();
 
 // ================================================================ interiors

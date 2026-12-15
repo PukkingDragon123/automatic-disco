@@ -12,7 +12,11 @@
 // area-lit materials (gbuf.areaLit), lays glowing haze under the panels and round the practicals (subtle volumetric
 // beams), deepens the contact shadows, and grades like a film: eye adaptation that ignores the void outside, a soft
 // shoulder that keeps the lamps' colour, an S-curve with cool shadows and warm light (LIMBOPHOBIA's look).
-// Contact shadows (SSAO) everywhere take the surface's own colour as they deepen (multi-bounce), not grey.
+// Contact shadows (SSAO) everywhere take the surface's own colour as they deepen (multi-bounce), not grey. They are
+// gathered at half resolution (a normal-oriented hemisphere of world-space probes, rotated per pixel by interleaved
+// gradient noise), smoothed by a depth-aware blur and joined to the full-resolution image by a depth-aware upsample:
+// no ordered dither pattern anywhere on the screen.
+// Bloom takes emissive surfaces and glowing effects only (lamps, screens, sparks), never sunlit paint.
 //
 // MOTION BLUR (MotionBlur, exported for any pipeline): every pixel's motion from the depth buffer reprojected with
 // the last frame's view-projection (camera blur), plus the real motion of fast objects (thrown things, drones,
@@ -27,6 +31,8 @@ import type { Sun, InteriorLight } from './lights';
 import { settings, qualityProfile, motionBlurK } from '../settings';
 import { RAMPS } from '../art/palette';
 import { AREA_U, AREA_MAX, gbufSweep } from './gbuf';
+// (the sun's contact-hardening shadow chunk is patched there: load it before any material compiles)
+import './lights';
 
 const VERT = /* glsl */`
 varying vec2 vUv;
@@ -43,9 +49,12 @@ uniform vec4 uFocus; uniform float uFocusK;
 vec3 srgb(vec3 c) { c = max(c, 0.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 vec3 finish(vec3 col, vec2 uv) {
   if (uTone > 0.5 && uTone < 1.5) {
-    // filmic tone mapping (ACES fit) after the eye's adaptation to the scene's light
-    vec3 x = max(col, 0.0) * texture2D(tExpo, vec2(0.5)).r * 0.8;
-    col = (x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14);
+    // filmic tone mapping after the eye's adaptation to the scene's light: the ACES reference transform (RRT + ODT,
+    // Hill's fit) in its own working space, so bright colours roll off toward white with their hue kept
+    vec3 x = max(col, 0.0) * texture2D(tExpo, vec2(0.5)).r * 1.6;
+    x = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * x;
+    x = (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.4329510) + 0.238081);
+    col = clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * x, 0.0, 1.0);
   } else if (uTone > 1.5) {
     // interiors: exposure, then a soft shoulder on luminance only (lamps and screens roll off, every colour keeps
     // its saturation); a channel past white burns toward a creamy white instead of clipping to a flat primary
@@ -83,8 +92,8 @@ vec3 finish(vec3 col, vec2 uv) {
 const COMPOSITE = /* glsl */`
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D tColor, tNormal, tDepth, tBloom, tFx;
-uniform vec2 uRes;
+uniform sampler2D tColor, tNormal, tDepth, tBloom, tFx, tAO;
+uniform vec2 uRes, uAORes;
 uniform float uNear, uFar, uBloom, uCrease, uTime, uFxOn, uDebug, uAO, uAORad, uProj;
 uniform int uAOTaps;
 uniform vec3 uOutline, uSelCol, uHoverCol, uEnemyCol;
@@ -115,7 +124,8 @@ float h21(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33
 float h31(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 float vn2(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h21(i), h21(i + vec2(1.0, 0.0)), f.x), mix(h21(i + vec2(0.0, 1.0)), h21(i + vec2(1.0, 1.0)), f.x), f.y); }
-float bay4(vec2 p) { vec2 f = mod(floor(p), 4.0); return mod(f.x * 4.0 + f.y * 7.0 + f.x * f.y * 3.0, 16.0) / 16.0; }
+/** interleaved gradient noise (Jimenez 2014): a per-pixel jitter with no visible ordered pattern */
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 vec3 worldAt(vec2 uv, float d) { vec4 v = uInvProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v /= v.w; return (uCamWorld * v).xyz; }
 
 /** haze, mist and light shafts between the eye and P (dist along rd) */
@@ -126,7 +136,7 @@ vec3 atmosphere(vec3 col, vec3 P, vec3 rd, float dist, bool bg) {
   if (uRays > 0.0 && uShadowOn > 0.5 && !bg && dist < 110.0) {
     float span = min(dist - 0.3, 7.5 / max(0.22, -rd.y));
     vec3 S = P - rd * span;
-    float stp = span / float(uRaySteps), j = bay4(gl_FragCoord.xy);
+    float stp = span / float(uRaySteps), j = ign(gl_FragCoord.xy);
     float acc = 0.0, ws = 0.0;
     for (int i = 0; i < 16; i++) {
       if (i >= uRaySteps) break;
@@ -165,6 +175,8 @@ vec3 atmosphere(vec3 col, vec3 P, vec3 rd, float dist, bool bg) {
   // aerial perspective: blue with distance (warmer toward the sun), a touch warm up close
   // aerial perspective only far out: it fades in past ~60 m and never fully swallows the scene
   float hz = (1.0 - exp(-max(0.0, D - 60.0) * uHaze * 0.8)) * (bg ? 0.25 : 0.7);
+  // and a breath of it through the middle distance, so the land steps back in layers
+  if (!bg) hz = max(hz, (1.0 - exp(-max(0.0, D - 22.0) * uHaze * 0.8)) * 0.35);
   vec3 hc = mix(uHazeCol, uHazeCol * 0.55 + uSunCol * 0.3, pow(max(0.0, dot(rd, uSunDir)), 5.0));
   col *= mix(vec3(1.03, 1.0, 0.965), vec3(1.0), smoothstep(3.0, 36.0, D));
   return mix(col, hc, hz);
@@ -294,6 +306,7 @@ void main() {
     uvC += floor(vec2(wv, sin(gl_FragCoord.x * 0.13 + uTime * 4.0) * 0.35) * amp + 0.5) * px;
   }
   vec3 col = texture2D(tColor, uvC).rgb;
+  vec4 aoC = texture2D(tAO, vUv);
   float water = step(15.5, mod(nC.a, 32.0));
   vec3 P = worldAt(vUv, bgC ? 0.9999 : dC), toP = P - uCamPos;
   float dist = length(toP);
@@ -323,9 +336,8 @@ void main() {
   if (env && !bgC && water < 0.5) col = seasonal(col, P, N0, emitF, oC);
   // outdoors: warm where the sun lands, the cool sky fill in the shade (the sun's own shadow map), by daylight
   if (env && !bgC && uSplit > 0.0 && uShadowOn > 0.5 && emitF < 0.5) {
-    vec4 sc = uShadowM * vec4(P + N0 * 0.08, 1.0);
-    float lit = 1.0;
-    if (sc.x > 0.001 && sc.x < 0.999 && sc.y > 0.001 && sc.y < 0.999 && sc.z < 1.0) lit = texture(tShadow, vec3(sc.xy, sc.z - 0.002));
+    // (the sun's shadow as soft as the materials' own: gathered at half resolution with the contact shadows)
+    float lit = aoC.g;
     lit *= smoothstep(0.0, 0.3, dot(N0, uSunDir));
     col *= mix(vec3(1.0), mix(vec3(0.86, 0.93, 1.1), vec3(1.07, 1.0, 0.88), lit), uSplit * (1.0 - smoothstep(60.0, 140.0, dist)));
   }
@@ -385,7 +397,9 @@ void main() {
   float wU = 1.0 / linZ(texture2D(tDepth, vUv + vec2(0.0, px.y)).r);
   float lx = (wL + wR - 2.0 * wC) / wC, ly = (wD + wU - 2.0 * wC) / wC;
   // the outline flag is a level: >= 0.25 inks the silhouette (terrain, foliage), >= 0.75 also the creases (solids)
-  float sil = bgC ? 0.0 : max(step(lx, -0.012), step(ly, -0.012)) * step(0.25, oC);
+  // (a 1 px line at full resolution: full ink on a real silhouette, a lighter one on a shallow depth step, so the
+  // line weight follows the form instead of tracing every ridge in black)
+  float sil = bgC ? 0.0 : smoothstep(-0.007, -0.022, min(lx, ly)) * step(0.25, oC);
 
   // ---- creases: normal change towards right / up neighbours (1 px lines), both sides outlined
   vec4 nR = texture2D(tNormal, vUv + vec2(px.x, 0.0)), nU = texture2D(tNormal, vUv + vec2(0.0, px.y));
@@ -401,46 +415,12 @@ void main() {
   }
   float fade = 1.0 - smoothstep(110.0, 220.0, zC);
 
-  // ---- ambient occlusion (screen space, against the local tangent plane so open ground stays clean):
-  // contact shadow under canopies and creatures, between stones, at the foot of every wall. Bayer-rotated taps.
+  // ---- ambient occlusion: the half-resolution gather (AO below), blurred by depth and filtered up (the ink line
+  // covers the one-pixel seam a silhouette could show)
   float occ = 0.0;
-  if (!bgC && uAO > 0.0 && uIntr > 0.5) {
-    // interiors: a normal-oriented hemisphere of world-space probes, each tested against the depth it lands on, so
-    // every corner, skirting and the floor under every table and stool darkens (LIMBOPHOBIA's contact shadows)
-    vec3 N = normalize(N0);
-    vec3 T = normalize(cross(N, abs(N.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), B = cross(N, T);
-    vec2 fc = mod(floor(gl_FragCoord.xy), 4.0);
-    float ang = mod(fc.x * 4.0 + fc.y * 7.0 + fc.x * fc.y * 3.0, 16.0) / 16.0 * 6.2831853, ca = cos(ang), sa = sin(ang);
-    for (int i = 0; i < 12; i++) {
-      if (i >= uAOTaps) break;
-      float fi = (float(i) + 0.5) / float(uAOTaps), r = sqrt(fi), ph = float(i) * 2.399963;
-      vec2 k = vec2(cos(ph), sin(ph)) * r;
-      k = vec2(k.x * ca - k.y * sa, k.x * sa + k.y * ca);
-      vec3 S = P + (T * k.x + B * k.y + N * (sqrt(max(0.0, 1.0 - r * r)) + 0.12)) * (uAORad * mix(0.25, 1.0, fi * fi));
-      vec4 cs = uViewProj * vec4(S, 1.0);
-      vec2 su = cs.xy / cs.w * 0.5 + 0.5;
-      float diff = cs.w - linZ(texture2D(tDepth, su).r);
-      occ += step(0.02, diff) * (1.0 - smoothstep(uAORad * 0.8, uAORad * 2.0, diff));
-    }
-    occ = min(occ / float(max(uAOTaps, 1)) * 1.5, 0.85 / max(uAO, 0.01));
-  } else if (!bgC && uAO > 0.0) {
-    float zL = 1.0 / wL, zR2 = 1.0 / wR, zD = 1.0 / wD, zU2 = 1.0 / wU;
-    float gx = abs(zR2 - zC) < abs(zC - zL) ? zR2 - zC : zC - zL;
-    float gy = abs(zU2 - zC) < abs(zC - zD) ? zU2 - zC : zC - zD;
-    float rp = clamp(uAORad * uProj / zC, 3.0, 56.0);
-    vec2 fc = mod(floor(gl_FragCoord.xy), 4.0);
-    float bay = mod(fc.x * 4.0 + fc.y * 7.0 + fc.x * fc.y * 3.0, 16.0) / 16.0;
-    for (int i = 0; i < 12; i++) {
-      if (i >= uAOTaps) break;
-      float fi = float(i);
-      float a = fi * 2.39996 + bay * 6.2831;
-      float rr = rp * (0.2 + 0.8 * fract(fi * 0.618 + bay * 0.37));
-      vec2 op = vec2(cos(a), sin(a)) * rr;
-      float zs = linZ(texture2D(tDepth, vUv + op * px).r);
-      float d = (zC + gx * op.x + gy * op.y) - zs;
-      occ += smoothstep(0.03 + zC * 0.0015, 0.12 + zC * 0.004, d) * (1.0 - smoothstep(uAORad, uAORad * 3.0, d));
-    }
-    occ /= float(max(uAOTaps, 1));
+  if (!bgC && uAO > 0.0) {
+    occ = aoC.r;
+    if (uIntr > 0.5) occ = min(occ, 0.85 / max(uAO, 0.01));
   }
   // contact shadows: deeper in the corners, the surface's own colour bouncing in the occlusion (multi-bounce, after
   // Jimenez's GTAO fit, with the lit colour's chroma standing in for the albedo), losing the warm key first
@@ -540,15 +520,90 @@ void main() {
     vec2 o = vec2(i % 2 == 0 ? -0.5 : 0.5, i < 2 ? -0.5 : 0.5) * uTexel;
     vec3 s = texture2D(tColor, vUv + o).rgb;
     // glowing effects (sparks, motes, glints) bloom too
-    if (uFxOn > 0.5) { vec4 f = texture2D(tFx, vUv + o); s = s * (1.0 - f.a) + f.rgb; }
     float a = texture2D(tNormal, vUv + o).a;
+    if (uFxOn > 0.5) { vec4 f = texture2D(tFx, vUv + o); c += f.rgb * smoothstep(0.6, 1.6, max(f.r, max(f.g, f.b))) * 0.5; }
     float emit = step(31.5, a);
-    float l = max(s.r, max(s.g, s.b));
-    c += s * max(smoothstep(uThresh, uThresh + 0.6, l), emit * 0.35);
+    // (only what glows: emissive surfaces and the effects layer; sunlit paint never blooms)
+    c += s * emit * 0.35;
   }
   gl_FragColor = vec4(c * 0.25, 1.0);
 }
 `;
+/** contact shadows at half resolution: a normal-oriented hemisphere of world-space probes round the pixel's point,
+ *  each tested against the depth it lands on (a probe behind the drawn surface is occluded, unless that surface is far
+ *  in front: no dark halo round a near silhouette). The pattern turns per pixel by interleaved gradient noise; the
+ *  blur below smooths it away. Out: r occlusion, b linear depth (for the depth-aware blur and upsample). */
+const AO = /* glsl */`
+precision highp float;
+varying vec2 vUv;
+uniform sampler2D tDepth, tNormal;
+uniform highp sampler2DShadow tShadow;
+uniform float uNear, uFar, uAORad, uIntr, uAO, uSplit, uShadowOn;
+uniform int uAOTaps;
+uniform mat4 uInvProj, uCamWorld, uViewProj, uShadowM;
+float linZ(float d) { float z = d * 2.0 - 1.0; return (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear)); }
+vec3 worldAt(vec2 uv, float d) { vec4 v = uInvProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v /= v.w; return (uCamWorld * v).xyz; }
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+void main() {
+  float d = texture2D(tDepth, vUv).r;
+  if (d >= 0.99999) { gl_FragColor = vec4(0.0, 1.0, 1e5, 1.0); return; }
+  vec4 nC = texture2D(tNormal, vUv);
+  vec3 N = nC.xyz * 2.0 - 1.0;
+  N = dot(N, N) > 0.04 ? normalize(N) : vec3(0.0, 1.0, 0.0);
+  vec3 P = worldAt(vUv, d);
+  float z = linZ(d);
+  vec3 T = normalize(cross(N, abs(N.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), B = cross(N, T);
+  float ang = ign(gl_FragCoord.xy) * 6.2831853, ca = cos(ang), sa = sin(ang);
+  // outdoors the reach grows with distance, so the overview still reads its hollows, eaves and the ground under trees
+  float R = uAORad * (uIntr > 0.5 ? 1.0 : mix(0.9, 1.8, smoothstep(8.0, 50.0, z)));
+  // the sun's own shadow here (soft: four rotated taps), for the warm-sun / cool-shade split
+  float sun = 1.0;
+  if (uSplit > 0.0 && uShadowOn > 0.5) {
+    vec4 sc = uShadowM * vec4(P + N * 0.08, 1.0);
+    if (sc.x > 0.001 && sc.x < 0.999 && sc.y > 0.001 && sc.y < 0.999 && sc.z < 1.0) {
+      vec2 st = 2.5 / vec2(textureSize(tShadow, 0));
+      sun = 0.0;
+      for (int i = 0; i < 4; i++) { float a = ang + float(i) * 1.5707963, r = sqrt((float(i) + 0.5) / 4.0); sun += texture(tShadow, vec3(sc.xy + vec2(cos(a), sin(a)) * r * st, sc.z - 0.002)); }
+      sun *= 0.25;
+    }
+  }
+  float occ = 0.0;
+  for (int i = 0; i < 16; i++) {
+    if (i >= uAOTaps || uAO <= 0.0) break;
+    float fi = (float(i) + 0.5) / float(uAOTaps), r = sqrt(fi), ph = float(i) * 2.399963;
+    vec2 k = vec2(cos(ph), sin(ph)) * r;
+    k = vec2(k.x * ca - k.y * sa, k.x * sa + k.y * ca);
+    float len = R * mix(0.12, 1.0, fi * fi);
+    vec3 S = P + N * (0.015 + z * 0.0015) + (T * k.x + B * k.y + N * (sqrt(max(0.0, 1.0 - r * r)) + 0.15)) * len;
+    vec4 cs = uViewProj * vec4(S, 1.0);
+    vec2 su = cs.xy / cs.w * 0.5 + 0.5;
+    if (su.x < 0.0 || su.y < 0.0 || su.x > 1.0 || su.y > 1.0) continue;
+    float diff = cs.w - linZ(texture2D(tDepth, su).r);
+    occ += smoothstep(0.01 + z * 0.001, 0.05 + z * 0.003, diff) * (1.0 - smoothstep(len * 1.2, len * 3.0, diff));
+  }
+  occ /= float(max(uAOTaps, 1));
+  // (a little goes a long way in the open; corners and contact deepen faster than they spread)
+  occ = uIntr > 0.5 ? occ * 1.5 : 1.0 - pow(1.0 - min(occ * 1.8, 1.0), 1.6);
+  gl_FragColor = vec4(occ, sun, z, 1.0);
+}`;
+/** the depth-aware blur of the half-resolution contact shadows and sun visibility: 5 taps along one axis, weighted by
+ *  distance and by how close each tap's depth is to the centre's (run twice: across, then down) */
+const AO_BLUR = /* glsl */`
+precision highp float;
+varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uDir;
+void main() {
+  vec4 c = texture2D(tSrc, vUv);
+  float z = c.b;
+  if (z > 5e4) { gl_FragColor = c; return; }
+  vec2 acc = c.rg; float ws = 1.0, tol = 0.035 * z + 0.04;
+  for (int i = -2; i <= 2; i++) {
+    if (i == 0) continue;
+    vec4 t = texture2D(tSrc, vUv + uDir * float(i) * 1.5);
+    float w = exp(-float(i * i) * 0.3) * max(0.0, 1.0 - abs(t.b - z) / tol);
+    acc += t.rg * w; ws += w;
+  }
+  gl_FragColor = vec4(acc / ws, z, 1.0);
+}`;
 const DOWN = /* glsl */`
 precision highp float;
 varying vec2 vUv; uniform sampler2D tSrc; uniform vec2 uTexel;
@@ -982,6 +1037,8 @@ export class Post {
   private scene = new THREE.Scene();
   private mComp: THREE.ShaderMaterial; private mBright: THREE.ShaderMaterial; private mDown: THREE.ShaderMaterial; private mUp: THREE.ShaderMaterial;
   private black: THREE.WebGLRenderTarget;
+  /** half-resolution contact shadows: gathered into aoA, blurred across into aoB, down back into aoA */
+  private aoA: THREE.WebGLRenderTarget; private aoB: THREE.WebGLRenderTarget; private mAO: THREE.ShaderMaterial; private mAOBlur: THREE.ShaderMaterial;
   private expA!: THREE.WebGLRenderTarget; private expB!: THREE.WebGLRenderTarget; private mExpo!: THREE.ShaderMaterial; private lastT = 0;
   private expoScene: THREE.Scene | null = null;
   /** the composite's linear HDR image, when the motion blur gathers it */
@@ -1003,6 +1060,7 @@ export class Post {
     this.main = new THREE.WebGLRenderTarget(4, 4, { count: 2, type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, depthTexture: depth });
     this.fx = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, depthTexture: depth });
     this.black = rt(1, 1);
+    this.aoA = rt(4, 4); this.aoB = rt(4, 4);
     this.hdr = rt(4, 4);
     const nd = new THREE.DepthTexture(1, 1, THREE.UnsignedIntType);
     nd.compareFunction = THREE.LessEqualCompare; nd.minFilter = nd.magFilter = THREE.LinearFilter;
@@ -1016,7 +1074,7 @@ export class Post {
     const gr = this.grade;
     this.U = {
       tColor: { value: this.main.textures[0] }, tNormal: { value: this.main.textures[1] }, tDepth: { value: depth },
-      tBloom: { value: null }, tFx: { value: this.fx.texture }, uFxOn: { value: 0 },
+      tBloom: { value: null }, tFx: { value: this.fx.texture }, uFxOn: { value: 0 }, tAO: { value: this.aoA.texture }, uAORes: { value: new THREE.Vector2(2, 2) },
       uRes: { value: new THREE.Vector2(4, 4) }, uNear: { value: 0.5 }, uFar: { value: 1000 }, uTime: { value: 0 },
       uBloom: { value: gr.bloom }, uSat: { value: gr.sat }, uVig: { value: gr.vig }, uFade: { value: 0 }, uFadeCol: { value: new THREE.Color(0, 0, 0) },
       uFocus: { value: this.focus.at }, uFocusK: { value: 0 },
@@ -1051,6 +1109,9 @@ export class Post {
     this.expB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
     this.mExpo = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: EXPO, uniforms: { tColor: this.U.tColor, tDepth: this.U.tDepth, tPrev: { value: this.expA.texture }, uRate: { value: 0.05 }, uKey: { value: 0.13 }, uMode: { value: 0 } }, depthTest: false, depthWrite: false });
     this.U.tExpo.value = this.expA.texture;
+    const U = this.U;
+    this.mAO = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: AO, uniforms: { tDepth: U.tDepth, tNormal: U.tNormal, tShadow: U.tShadow, uShadowM: U.uShadowM, uShadowOn: U.uShadowOn, uSplit: U.uSplit, uAO: U.uAO, uNear: U.uNear, uFar: U.uFar, uAORad: U.uAORad, uIntr: U.uIntr, uAOTaps: U.uAOTaps, uInvProj: U.uInvProj, uCamWorld: U.uCamWorld, uViewProj: U.uViewProj }, depthTest: false, depthWrite: false });
+    this.mAOBlur = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: AO_BLUR, uniforms: { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
     this.mDown = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: DOWN, uniforms: { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
     this.mUp = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: UP, uniforms: { tSrc: { value: null }, tPrev: { value: null }, uTexel: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
   }
@@ -1063,6 +1124,8 @@ export class Post {
     this.hdr.setSize(w, h);
     this.blur.setSize(w, h);
     (this.U.uRes.value as THREE.Vector2).set(w, h);
+    const aw = Math.max(1, (w + 1) >> 1), ah = Math.max(1, (h + 1) >> 1);
+    this.aoA.setSize(aw, ah); this.aoB.setSize(aw, ah); (this.U.uAORes.value as THREE.Vector2).set(aw, ah);
     for (const r of [...this.bloomRts, ...this.upRts]) r.dispose();
     this.bloomRts = []; this.upRts = [];
     let bw = w >> 1, bh = h >> 1;
@@ -1143,6 +1206,13 @@ export class Post {
     this.interior(ia, camera, qp.beams);
     this.U.uRealism.value = this.realism ? 1 : 0;
     if (!this.realism) { this.U.uSplit.value = 0; if (!ia) this.U.uContrast.value = 0; }
+    // contact shadows and the sun's soft shadow at half resolution, then smoothed by depth (across, down)
+    if ((this.U.uAO.value as number) > 0 || ((this.U.uSplit.value as number) > 0 && (this.U.uShadowOn.value as number) > 0.5)) {
+      this.pass(this.mAO, this.aoA);
+      const bu = this.mAOBlur.uniforms, dir = bu.uDir.value as THREE.Vector2;
+      bu.tSrc.value = this.aoA.texture; dir.set(1 / this.aoA.width, 0); this.pass(this.mAOBlur, this.aoB);
+      bu.tSrc.value = this.aoB.texture; dir.set(0, 1 / this.aoA.height); this.pass(this.mAOBlur, this.aoA);
+    }
     const tone = this.U.uTone.value as number;
     if (tone > 0.5) {
       // the eye's adaptation (snaps on a new scene, then eases)
@@ -1161,7 +1231,7 @@ export class Post {
     else this.pass(this.mComp, null);
   }
   /** contact-shadow strength (SSAO) when the quality tier has it on */
-  ao = 0.82;
+  ao = 1;
   /** QA: false renders the sunlit look as it was before the realism pass (no coloured multi-bounce occlusion, no warm
    *  sun / cool shade split, no film curve); interiors switch off by deleting scene.userData.interior */
   realism = true;

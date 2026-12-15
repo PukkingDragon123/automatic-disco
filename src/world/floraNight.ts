@@ -72,7 +72,7 @@ ${GN_DECL}
 varying vec3 vCol; varying float vA;
 ${SHADER_NOISE}
 void main() {
-  if (bayer4(gl_FragCoord.xy) > vA) discard;
+  if (ign(gl_FragCoord.xy) > vA) discard;
   gl_FragColor = vec4(vCol * 2.2, 1.0);
   gNormal = vec4(0.5, 1.0, 0.5, 32.0);
 }`;

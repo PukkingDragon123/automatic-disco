@@ -483,23 +483,22 @@ if (glowA < 0.999) {
   float br = 0.85 + 0.15 * sin(uTime * 0.6 + h2(floor(vWp.xz * 0.5)) * 6.28);
   emis += mix(base * 2.0, hue * (0.3 + gl * 0.8) * br, uNightK) * (1.0 - glowA);
 }
-// night: the light the glowing plants throw on the ground under them, in stepped pixel-art bands (dithered between
-// steps, never a smooth gradient), with a speckle of glowing moss where the light is strongest; and footfall: ground
+// night: the light the glowing plants throw on the ground under them, a soft pool, with a speckle of glowing moss where the light is strongest; and footfall: ground
 // something is walking through or has trampled kindles in the biome's glow, fading as the growth rises again
 if (uNightK > 0.01 && vNw.y > 0.6) {
   vec4 gp = texture2D(uGlowPool, vWp.xz / uN);
   if (gp.a > 0.004) {
     vec3 gc = gp.rgb / gp.a;
-    float Iq = floor(gp.a * 3.0 + bayer4(pxw) * 0.8) / 3.0;
+    float Iq = smoothstep(0.0, 1.0, gp.a);
     emis += gc * Iq * uNightK * 0.32;
     float sp = h2(floor(vWp.xz * 16.0) + 7.0);
     if (sp < gp.a * gp.a * 0.03) emis += gc * uNightK * (0.2 + 0.05 * sin(uTime * 0.9 + sp * 60.0));
   }
-  // footfall: the moss kindles in a dim, dithered wash of the biome's glow where the growth is being pushed aside
+  // footfall: the moss kindles in a dim wash of the biome's glow where the growth is being pushed aside
   // (the spring bend; growth lying trampled flat does not keep glowing)
   vec4 ff = texture2D(uFieldN, pc / uN);
   float fk = clamp(length(ff.xy - 0.5) * 2.4 - ff.z * 1.5 - 0.06, 0.0, 1.0);
-  if (fk > 0.0) emis += uNightGlow * uNightK * floor(fk * 3.0 + bayer4(pxw) * 0.9) / 3.0 * 0.12;
+  if (fk > 0.0) emis += uNightGlow * uNightK * fk * 0.12;
 }
 // darker under canopy
 float shade = texture2D(uShade, pc / uN).r;

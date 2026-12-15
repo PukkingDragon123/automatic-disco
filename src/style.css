@@ -14,7 +14,7 @@
   --scan: repeating-linear-gradient(180deg, rgba(0, 0, 0, 0.34) 0 1px, transparent 1px calc(1px * var(--s)));
 }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #050607; color: var(--ink); font-family: 'VT', monospace; cursor: var(--cur-point); user-select: none; -webkit-font-smoothing: none; font-smooth: never; }
-#view { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; }
+#view { display: block; width: 100vw; height: 100vh; image-rendering: auto; } /* the 3D view: drawn at device resolution, never a nearest upscale */
 #ui { position: fixed; inset: 0; pointer-events: none; z-index: 2; }
 #ui > * { pointer-events: auto; }
 #ui .ghost { pointer-events: none; }

@@ -31,12 +31,8 @@ const FRAG = /* glsl */`
 layout(location = 1) out highp vec4 gNormal;
 uniform sampler2D uAtlas;
 varying vec2 vUv; varying vec4 vCol; varying float vMode;
-float bay(vec2 p) {
-  vec2 q = mod(floor(p), 4.0); float x = q.x, y = q.y;
-  float v = mod(x, 2.0) * 2.0 + mod(y, 2.0) * 3.0 - mod(x, 2.0) * mod(y, 2.0) * 4.0;
-  float w = floor(x / 2.0) * 2.0 + floor(y / 2.0) * 3.0 - floor(x / 2.0) * floor(y / 2.0) * 4.0;
-  return (v * 4.0 + w + 0.5) / 16.0;
-}
+// (interleaved gradient noise: no ordered dot pattern on screen)
+float bay(vec2 p) { return fract(52.9829189 * fract(dot(floor(p), vec2(0.06711056, 0.00583715)))); }
 void main() {
   vec4 c = vCol;
   if (vMode > 0.5) { vec4 t = texture2D(uAtlas, vUv); if (t.a < 0.5) discard; c = vec4(t.rgb * vCol.rgb, vCol.a); }

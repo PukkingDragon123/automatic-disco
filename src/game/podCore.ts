@@ -225,9 +225,9 @@ function drapedChute(bin: Bin, g: Game, x: number, z: number, dirX: number, dirZ
 
 // ------------------------------------------------------------------ smoke
 // Hand-drawn pixel smoke: each puff is a camera-facing card shaded per screen pixel (native resolution, no texture):
-// a lumpy cluster of four lobes lit from above in ramp steps (dark underside, light crown, dithered between steps),
-// its edge a 4x4 Bayer dither instead of a blur or an outline. Puffs rise, slow, drift downwind, grow and thin out
-// (the dither eats them from the edge in). Premultiplied alpha, sorted back to front, no G-buffer write (no outline).
+// a lumpy cluster of four lobes lit from above along a smooth ramp (dark underside, light crown),
+// its edge a soft fall-off (no screen dither). Puffs rise, slow, drift downwind, grow and thin out
+// (thinning from the edge in). Premultiplied alpha, sorted back to front, no G-buffer write (no outline).
 const PUFF_V = `
 attribute vec3 iPos; attribute vec4 iD;
 varying vec2 vP; varying vec4 vD;
@@ -240,7 +240,6 @@ void main() {
 const PUFF_F = `
 uniform vec3 uR[15]; uniform vec3 uL;
 varying vec2 vP; varying vec4 vD;
-float pb2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
 void main() {
   float s = vD.z * 61.0, age = vD.y;
   float best = -1.0; vec2 bd = vec2(0.0);
@@ -251,13 +250,15 @@ void main() {
     vec2 d = (vP - c) / r; float k = 1.0 - dot(d, d);
     if (k > best) { best = k; bd = d; }
   }
-  float th = pb2(0.5 * gl_FragCoord.xy) * 0.25 + pb2(gl_FragCoord.xy);
-  if (best * 2.4 - age * age * 1.7 - age * 0.25 < th) discard;
+  // (a soft edge and a smooth ramp: no screen dither pattern in the smoke)
+  float cov = clamp((best * 2.4 - age * age * 1.7 - age * 0.25 - 0.5) * 2.2, 0.0, 1.0);
+  if (cov <= 0.0) discard;
   vec3 n = normalize(vec3(bd, sqrt(max(best, 0.0)) + 0.15));
   float lit = clamp(dot(n, uL) * 0.55 + 0.45, 0.0, 1.0);
-  float st = clamp(floor(lit * 4.0 + (th - 0.5) * 0.7 + 0.5), 0.0, 4.0);
-  vec3 col = uR[int(vD.w + 0.5) * 5 + int(st)];
-  float a = 0.8 - age * 0.35;
+  float st = lit * 4.0;
+  int b0 = int(vD.w + 0.5) * 5, i0 = int(min(floor(st), 3.0));
+  vec3 col = mix(uR[b0 + i0], uR[b0 + i0 + 1], clamp(st - float(i0), 0.0, 1.0));
+  float a = (0.8 - age * 0.35) * cov;
   gl_FragColor = vec4(col * a, a);
   gNormal = vec4(0.0);
 }`;

@@ -93,7 +93,8 @@ const DFRAG = /* glsl */`
 ${GN_DECL}
 uniform sampler2D map; uniform float uLight;
 varying vec2 vUv; varying vec4 vCol; varying float vCell;
-float bayer(vec2 p) { vec2 q = mod(floor(p), 4.0); float b = mod(q.x * 2.0 + q.y * 3.0, 4.0) * 4.0 + mod(q.x + q.y * 2.0, 4.0); return (b + 0.5) / 16.0; }
+// (interleaved gradient noise: no ordered dot pattern on screen)
+float bayer(vec2 p) { return fract(52.9829189 * fract(dot(floor(p), vec2(0.06711056, 0.00583715)))); }
 void main() {
   vec4 t = texture2D(map, vec2((vCell + clamp(vUv.x, 0.002, 0.998)) / 8.0, vUv.y));
   if (t.a < 0.5 || vCol.a < bayer(gl_FragCoord.xy)) discard;
