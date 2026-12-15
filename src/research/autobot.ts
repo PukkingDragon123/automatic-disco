@@ -48,6 +48,12 @@ export class Bot {
     g.on('teo-dead', (d: { grave?: Spot | null }) => { this.grave = d?.grave ?? null; this.log(`TEO DIED: grave ${this.grave ? `${this.grave.x.toFixed(0)},${this.grave.z.toFixed(0)}` : 'none'}`); });
     g.on('beast-caught' as never, ((d: { species?: string }) => this.log(`CAUGHT a ${d?.species}`)) as never);
     g.on('room-enclosed', () => this.log('a room is enclosed'));
+    // (a rogue episode: what was in the red, and what it did)
+    const who = (id: unknown) => { const b = (this.ranch?.beasts as Any[] | undefined)?.find((x) => x.id === id); return b ? `${b.name} (${b.lineageName ?? '?'}, ${b.jobs?.[0] ?? 'no job'}; food ${b.needs.food | 0} rest ${b.needs.rest | 0} comfort ${b.needs.comfort | 0} load ${b.needs.load | 0})` : String(id); };
+    g.on('beast-alert' as never, ((d: { id?: unknown }) => this.log(`ROGUE ALERT ${who(d?.id)}`)) as never);
+    g.on('beast-wrecked' as never, ((d: { id?: unknown; kind?: string }) => this.log(`ROGUE ${who(d?.id)} unbolted the ${d?.kind}`)) as never);
+    g.on('destroyed' as never, ((d: { kind?: string; by?: Any }) => this.log(`ROGUE? a ${d?.kind} destroyed by ${d?.by?.species ?? d?.by?.kind ?? d?.by?.name ?? typeof d?.by}`)) as never);
+    g.on('beast-escaped' as never, ((d: { id?: unknown }) => this.log(`ESCAPED ${who(d?.id)}`)) as never);
     for (const ev of ['beast-escaped', 'beast-died', 'beast-tamed', 'beast-born']) g.on(ev as never, ((d: { id?: number; cause?: string }) => this.log(`${ev.slice(6).toUpperCase()}: beast ${d?.id}${d?.cause ? ' (' + d.cause + ')' : ''}`)) as never);
   }
   private once(key: string, s: string) { if (!this.said.has(key)) { this.said.add(key); this.log(s); } }
@@ -93,7 +99,7 @@ export class Bot {
   /** what the colony is short of, most wanted first (claw items) */
   private wants(): string[] {
     const p = this.path, w: string[] = [];
-    const wood = this.has('wood') + this.has('plank') / 4, leaves = this.has('leaves') + this.has('fodder') * 4 + this.has('fibre') * 2;
+    const wood = this.has('wood') + this.has('plank') / 4, leaves = this.has('leaves') + this.has('fodder') * 1.5 + this.has('fibre') * 2;
     const ore = this.has('ore') + this.has('iron_ingot') * 1.5;
     if (wood < 10) w.push('wood');
     if (p.has('hand:fodder') && leaves < 16) w.push('leaves');
@@ -161,9 +167,9 @@ export class Bot {
     const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead).length + (this.f.sites.list as Any[]).filter((s) => s.kind === 'cage_trap').length;
     // (and the beds' and nests' fibre: two leaves a fibre)
     const herdN = this.herd().length, fibreLow = this.path.has('hand:fibre') && this.path.done('capture') && this.has('fibre') < 8;
-    const leafLow = this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < 12 + herdN * 8 + (fibreLow ? 16 : 0);
+    const leafLow = this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 1.5 < 12 + herdN * 8 + (fibreLow ? 16 : 0);
     // (a felled crown's leaves are a flight of their own: the carrier leaves the crown to rot unless leaves are wanted)
-    const leafWant = leafLow || (this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < 40);
+    const leafWant = leafLow || (this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 1.5 < 40);
     for (const d of this.c.drones as Any[]) {
       if (d.kind !== 'carrier' || leafWant) continue;
       const r = d.order?.k === 'mine' ? d.order : d.resume, src = r ? S.sourceAt(r.x, r.z) : null;
@@ -173,7 +179,7 @@ export class Bot {
     }
     // (in order: the herd's next meals, wood when it is nearly out, rock and coal past the arms, the beds' leaves, the
     // wood stock)
-    const foodLow = this.path.has('hand:fodder') && herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < herdN * 8;
+    const foodLow = this.path.has('hand:fodder') && herdN > 0 && this.has('leaves') + this.has('fodder') * 1.5 < herdN * 8;
     const farOk = (it: string) => this.wants().includes(it) && this.has(it) < 12 && !(this.spots.get(it) ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)));
     if (carrierBusy) return;
     const order: string[] = [];
@@ -224,20 +230,20 @@ export class Bot {
     if (!fab.cur && fab.queue?.length && fab.stuck && fab.stuck !== 'NO POWER') { this.once('fab-drop-' + fab.queue[0].r?.id + fab.stuck, `fabricator: dropped ${fab.queue[0].r?.id} (${fab.stuck})`); fab.cancel(0); }
     if ((fab.queue?.length ?? 0) + (fab.cur ? 1 : 0) >= 2) return;
     // a Neural Tab for each tame beast with no job (the first to haul; the rest take their own best job)
-    const p = this.path, needTab = this.herd().some((b) => b.tamed && !b.jobs?.length && !b.implants.some((i: Any) => i.id === 'neural_tab')) && this.has('neural_tab') < 1;
+    const p = this.path, herdN = this.herd().length, needTab = this.herd().some((b) => b.tamed && !b.jobs?.length && !b.implants.some((i: Any) => i.id === 'neural_tab')) && this.has('neural_tab') < 1;
     const want: [string, () => boolean][] = [
       ['neural_tab', () => needTab && this.has('copper_wire') >= 2 && this.has('iron_plate') >= 1],
       // (a catch with no bed is in the red and escapes: the pen's first straw bed before the bait)
       ['fibre', () => p.has('hand:fibre') && !!this.pen && this.inRoom(this.pen, 'straw_bed') < 1 && this.has('fibre') < 4 && this.has('leaves') >= 2],
       // (a little of everything that waits first: a trap's bait, a wall's planks, a door's rod; then the stocks. The
       // fodder the herd eats would otherwise keep the fabricator from ever reaching the planks)
-      ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 && this.has('leaves') >= 4],
+      ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 + herdN && this.has('leaves') >= 4],
       ['planks', () => this.has('plank') < 24 && this.has('wood') >= 2 && p.done('plates')],
       ['iron_ingot', () => this.has('iron_ingot') < 3 && this.has('ore') >= 2 && this.has('wood') >= 1 && p.done('plates')],
       ['iron_rod', () => this.has('iron_rod') < 3 && this.has('iron_ingot') >= 1 && p.done('plates')],
       // (the pen's straw beds take fibre: before the herd's second helping, or the herd eats the leaves first)
       ['fibre', () => p.has('hand:fibre') && p.done('capture') && this.has('fibre') < (this.bpen || this.bunk ? 16 : 8) && this.has('leaves') >= 2],
-      ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 4 && this.has('leaves') >= 4],
+      ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 4 + herdN * 2 && this.has('leaves') >= 4],
       // (the ten plates by hand come before the planks: the shed is staked the moment they are in)
       ['planks', () => this.has('plank') < 40 && this.has('wood') >= 2 && (p.done('plates') || this.has('ore') < 2)],
       // (the 0:04 lesson first: plates as soon as three ingots are in, the ingots for them next)
@@ -561,7 +567,7 @@ export class Bot {
     if (want && p.has('cage_trap') && this.pen) {
       const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead);
       const pending = (this.f.sites.list as Any[]).some((s) => s.kind === 'cage_trap');
-      const target = (!p.done('capture') ? this.herdFor(null, have, (s) => this.canHaul(s)) : null) ?? this.herdFor(want.sp, have) ?? this.herdFor(null, have) ?? (want.sp ? null : this.herdFor(null, new Set()));
+      const target = (!p.done('capture') ? this.herdFor(null, have, (s) => this.canHaul(s)) : null) ?? this.herdFor(want.sp, have) ?? (herd.length < 3 ? this.herdFor(null, have) : null) ?? (want.sp ? null : this.herdFor(null, new Set()));
       if (!this.herdFor(want.sp, have)) this.once('noherd-' + want.sp, `no ${want.sp ?? 'new'} herd in reach${target ? ': a ' + target.sp + ' instead' : ''}`);
       // (at most three empty traps stand at once, a new one only where no empty one lures the herd wanted)
       const empty = traps.filter((t) => t.status !== 'blocked');

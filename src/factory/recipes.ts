@@ -100,7 +100,7 @@ export const RECIPES: Recipe[] = [
   R('compost_grass', 'compost', 'Fertilizer (dung and cuttings)', { dung: 2, grass: 3 }, { fertilizer: 2 }, 20),
   R('compost_biomass', 'compost', 'Fertilizer (dung and biomass)', { dung: 3, carbon: 2 }, { fertilizer: 2 }, 24),
   R('fodder_grass', 'mixer', 'Fodder (grass)', { grass: 4, water: 1 }, { fodder: 2 }, 8),
-  R('fodder_leaves', 'mixer', 'Fodder (leaf)', { leaves: 6, water: 1 }, { fodder: 1 }, 8),
+  R('fodder_leaves', 'mixer', 'Fodder (leaf)', { leaves: 4, water: 1 }, { fodder: 4 }, 8),
   R('fodder_tuber', 'mixer', 'Fodder (grass and tubers)', { grass: 3, tuber: 1 }, { fodder: 3 }, 10),
   R('cloth_wool', 'loom', 'Cloth (wool)', { wool: 3 }, { cloth: 1 }, 10),
   R('cloth_silk', 'loom', 'Cloth (silk)', { silk: 3 }, { cloth: 1 }, 8),

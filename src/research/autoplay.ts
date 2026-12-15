@@ -31,6 +31,11 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   // (the harness prints only its first 120 console lines: the bot's lines stay here and come back through drain())
   let drained = 0;
   const log = (s: string) => { const t = `[ap ${fmtTime(path()?.played?.() ?? 0)}] ${s}`; lines.push(t); if (P.has('verbose')) console.log(t); };
+  // (the warn toasts go in the log too: a site that could not be finished, a machine unbolted)
+  const toastWatch = setInterval(() => {
+    const box = document.querySelector('.toasts7'); if (!box) return; clearInterval(toastWatch);
+    new MutationObserver((ms) => { for (const m of ms) for (const n of m.addedNodes) if (n instanceof HTMLElement && n.classList.contains('warn')) log(`TOAST ${(n.textContent ?? '').trim().slice(0, 140)}`); }).observe(box, { childList: true });
+  }, 2000);
   // the harness keeps the first 120 console lines: the bot's own and the errors (each text at most twice)
   const seen = new Map<string, number>();
   for (const k of ['log', 'info', 'debug', 'warn'] as const) { const f = console[k].bind(console); console[k] = (...a: unknown[]) => { if (typeof a[0] === 'string' && a[0].startsWith('[ap')) f(...a); }; }

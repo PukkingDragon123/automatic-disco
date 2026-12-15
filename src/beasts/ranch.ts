@@ -283,7 +283,10 @@ export class Ranch {
       rt.acc -= 1;
       const room = this.roomAt(c.x, c.z), home = this.roomOf(rt);
       let score: number | null = null;
-      if (room) { try { score = room.score().comfort + this.effect(room, 'comfort'); } catch { score = null; } }
+      // (out of doors a beast with a home keeps its home's comfort: a hauler on its round lives in its pen; only a
+      // room-less beast feels the open)
+      const felt = room ?? home;
+      if (felt) { try { score = felt.score().comfort + this.effect(felt, 'comfort'); } catch { score = null; } }
       const inBed = rt.act === 'sleep' && !!rt.bed && Math.hypot(c.x - rt.bed.x, c.z - rt.bed.z) < 1.6;
       const working = rt.act === 'work';
       // the trough in front of it: one unit at a time while it is hungry
