@@ -192,7 +192,14 @@ export class Bot {
   }
   /** wood past the arms: a felled log or trunk lying near the pod first (the trees the carrier already cut), else the
    *  nearest standing tree */
+  private farMiss = new Map<string, number>();
   private treeFar(item = 'wood'): (Spot & { log: boolean }) | null {
+    // (a miss is remembered for 20 s: the scan is 2,500 probes)
+    const now = this.path.played(); if ((this.farMiss.get(item) ?? -1e9) > now - 20) return null;
+    const r = this.treeFar0(item); if (!r) this.farMiss.set(item, now);
+    return r;
+  }
+  private treeFar0(item: string): (Spot & { log: boolean }) | null {
     const S = this.c.salvage, p = this.c.pod;
     let best: (Spot & { log: boolean }) | null = null, bd = 1e9;
     // (out to the edge of the pod's control range: the trees near it are soon all felled)
