@@ -148,4 +148,6 @@ b.box((0.5, 0.3, 0.3), at=(0.2, 0.45, 1.08), zone='paint_olive', bevel=0.015)   
 status_lamp(m, b, (CX + 0.4, PY + 0.95, CZ + 0.4), post=0.06)
 # ---- hero pass (V9 4.1): colour, hardware, function cues, wear
 D.pad_dress(m, b, 3, 3, number='R1', ext=[(-1.32, -1.32), (1.32, -1.32), (-1.32, 1.32), (1.32, 1.32)])
+import _diy as DY  # noqa: E402
+DY.scrap_pass(m, n=6, seed=4, top=0, size=(0.18, 0.34))  # V9 4.2: scrap patches stitch-welded over its old damage
 m.export()

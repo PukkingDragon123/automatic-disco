@@ -141,4 +141,6 @@ m.anchor('eat', (0, 0.0, 0.85))
 # ---- hero pass (V9 4.1): colour, hardware, function cues, wear
 import _detail as D
 D.stencil(m, D.hit(m, (0.0, 0.45, 3), D.FRONT), 'FEED', (0.5, 0.2), fg=0xe5dbc3)
+import _diy as DY  # noqa: E402
+DY.scrap_pass(m, n=4, seed=8, size=(0.1, 0.2), top=0, zones=('raw_steel', 'chip_orange', 'tin'))  # V9 4.2: scrap patches stitch-welded over its old damage
 m.export(decimate=0.75)  # V9 4.1: props a little lower poly (the silhouette holds)

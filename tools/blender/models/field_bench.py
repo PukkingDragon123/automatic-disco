@@ -172,4 +172,6 @@ b.tube([(0.28, TOP + 0.11, -0.26), (0.36, TOP + 0.19, -0.22)], 0.006, zone='bras
 D.drum(b, (-0.58, 0.106, -0.8), r=0.19, h=0.56, zone='enamel_blue')
 D.stencil(m, ((-0.58, 0.42, -0.61), (0, 0, 1)), 'H2O', (0.36, 0.2), fg=0xe5dbc3)
 D.can(b, (-0.16, 0.106, -0.8), 'enamel_orange', yaw=0.25)
+import _diy as DY  # noqa: E402
+DY.scrap_pass(m, n=4, seed=9, size=(0.1, 0.2), top=1, weld=False, zones=('tin', 'chip_red', 'raw_steel', 'chip_teal'))  # V9 4.2: scrap patches stitch-welded over its old damage
 m.export()

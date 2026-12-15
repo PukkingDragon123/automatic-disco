@@ -216,4 +216,6 @@ c = D.spot(m, [(-0.8, 0.75), (-0.75, 0.2), (0.75, -0.75), (-0.8, -0.85)], 0.13, 
 if c:
     D.can(b, (c[0], D.top(m, *c), c[1]), 'enamel_orange', yaw=0.4)
 D.jbox(m, b, D.hit(m, (-3, DK + 0.3, EZ), D.LEFT), zone='enamel_blue', drop=True)
+import _diy as DY  # noqa: E402
+DY.scrap_pass(m, n=4, seed=6, size=(0.12, 0.22), top=0)  # V9 4.2: scrap patches stitch-welded over its old damage
 m.export()

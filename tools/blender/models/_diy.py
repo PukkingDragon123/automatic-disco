@@ -191,14 +191,14 @@ def _perp(a, ang):
     return tuple(math.cos(ang) * u[i] + math.sin(ang) * v[i] for i in range(3))
 
 
-def bead(p, pts, r=0.006, seed=1, zone='weld_bead'):
+def bead(p, pts, r=0.006, seed=1, zone='weld_bead', step=None):
     """a hand-laid weld bead along a polyline: the ripples of each dab of the rod (a 4-sided tube, its section
     swelling and pinching every few millimetres, wandering a little off the seam)"""
     rng = random.Random(seed)
     out, sc = [], []
     for i in range(len(pts) - 1):
         d, L = _dir(pts[i], pts[i + 1])
-        n = max(2, int(L / (r * 1.7)))
+        n = max(2, int(L / (step or r * 1.7)))
         for k in range(n):
             t = k / n
             q = tuple(pts[i][j] + d[j] * L * t for j in range(3))
@@ -236,7 +236,7 @@ def ztie(p, at, axis='x', r=0.03, ang=2.2, zone='ziptie'):
     p.cyl(0.0022, 0.03, _add(c, t, 0.017), _rot_to(t), zone, sides=3)
 
 
-def cut(p, w, h, t, at=(0, 0, 0), rot=(0, 0, 0), zone='chip_green', seed=1, holes=2, corner=0.25, rough=0.05):
+def cut(p, w, h, t, at=(0, 0, 0), rot=(0, 0, 0), zone='chip_green', seed=1, holes=2, corner=0.25, rough=0.05, bevel=None):
     """a hand-cut plate (w x h, t thick, faces local +-z): grinder-cut edges that wander, one or two corners lopped
     off, the edges chamfered, a few holes left from its old life"""
     rng = random.Random(seed)
@@ -260,7 +260,7 @@ def cut(p, w, h, t, at=(0, 0, 0), rot=(0, 0, 0), zone='chip_green', seed=1, hole
             pts.append((x0 + dx * f + nx * j, y0 + dy * f + ny * j))
         if k > 0:
             pts.append((x1 - ux * k * rng.uniform(0.6, 1.2), y1 - uy * k * rng.uniform(0.6, 1.2)))
-    p.prism(pts, t, at, rot, zone, bevel=min(0.003, t * 0.3))
+    p.prism(pts, t, at, rot, zone, bevel=min(0.003, t * 0.3) if bevel is None else bevel)
     with p.at(at, rot):
         for i in range(holes):
             q = (rng.uniform(-0.3, 0.3) * w, rng.uniform(-0.3, 0.3) * h, t / 2 + 0.0006)
@@ -330,15 +330,89 @@ def segs(p, a, b, r=0.024, n=3, zone='chitin'):
         p.cyl(r * 0.82, L / n * 1.08, q, rot, zone, sides=6, r2=r * 1.12)
 
 
-def patch(p, at, rot, w, h, zone='chip_cream', seed=1, t=0.008, r=0.005):
+def patch(p, at, rot, w, h, zone='chip_cream', seed=1, t=0.008, r=0.005, step=None, bevel=None):
     """a scrap patch laid on a face (local +z out of the face at `at`): a hand-cut plate stitch-welded along two or
     three of its sides"""
     import random as _r
     rng = _r.Random(seed)
     with p.at(at, rot):
-        cut(p, w, h, t, (0, 0, t / 2), (0, 0, 0), zone, seed=seed, holes=0, corner=0.3, rough=0.04)
+        cut(p, w, h, t, (0, 0, t / 2), (0, 0, 0), zone, seed=seed, holes=0, corner=0.3, rough=0.04, bevel=bevel)
         hw, hh = w / 2 * 0.9, h / 2 * 0.9
         cs = [(-hw, -hh, t), (hw, -hh, t), (hw, hh, t), (-hw, hh, t)]
         k = rng.randrange(4)
-        n = rng.choice((3, 4))
-        bead(p, [cs[(k + i) % 4] for i in range(n)], r=r, seed=seed)
+        n = rng.choice((3, 4)) if step is None else rng.choice((2, 3))
+        bead(p, [cs[(k + i) % 4] for i in range(n)], r=r, seed=seed, step=step)
+
+
+def scrap_pass(m, n=6, seed=1, zones=('chip_teal', 'raw_steel', 'chip_orange', 'chip_cream'), size=(0.14, 0.28),
+               ylo=0.2, yhi=0.85, top=1, weld=True, part='body', shell=0.45):
+    """V9 4.2 on a machine: the colony built it from scrap, so scrap patches cover its old damage. Casts rays at the
+    model's sides from outside; where one meets a flat outer face big enough (five rays agree on the depth and the
+    normal) it lays a hand-cut patch, stitch-welded (weld) or nailed with odd bolts, square to the face. `top` patches
+    go on flat tops. Only the named part is hit and built on."""
+    import _detail as DD
+    from mathutils import Vector as V
+    rng = random.Random(seed)
+    b = m.parts[part]
+    lo, hi = [1e9] * 3, [-1e9] * 3
+    for v in b.bm.verts:
+        for i in range(3):
+            lo[i] = min(lo[i], v.co[i])
+            hi[i] = max(hi[i], v.co[i])
+    ext = [hi[i] - lo[i] for i in range(3)]
+    placed, tries = [], 0
+    want = n + top
+    while len(placed) < want and tries < want * 14:
+        tries += 1
+        w = rng.uniform(*size)
+        h = rng.uniform(size[0], size[1]) * 0.8
+        if len(placed) < n:
+            ax = rng.choice((0, 2))
+            sg = rng.choice((-1, 1))
+            o = [0.0, 0.0, 0.0]
+            o[1] = lo[1] + ext[1] * rng.uniform(ylo, yhi)
+            o[2 - ax] = lo[2 - ax] + ext[2 - ax] * rng.uniform(0.15, 0.85)
+            o[ax] = (hi[ax] + 0.5) if sg > 0 else (lo[ax] - 0.5)
+            d = [0.0, 0.0, 0.0]
+            d[ax] = -sg
+            up = (0, 1, 0)
+        else:
+            o = [lo[0] + ext[0] * rng.uniform(0.2, 0.8), hi[1] + 0.5, lo[2] + ext[2] * rng.uniform(0.2, 0.8)]
+            d = [0.0, -1.0, 0.0]
+            up = (0, 0, -1)
+        o, d = V(o), V(d)
+        r = DD._ray(m, o, d, [part])
+        if r is None:
+            continue
+        pt, nrm, dist = r
+        if nrm.dot(-d) < 0.9:
+            continue
+        if len(placed) < n and dist > 0.5 + ext[ax] * shell:
+            continue
+        if any((pt - q).length < max(w, h) for q in placed):
+            continue
+        # the four corners must land on the same face
+        fx = V(up).cross(nrm).normalized()
+        fy = nrm.cross(fx)
+        ok = True
+        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+            q = o + fx * (sx * w * 0.5) + fy * (sy * h * 0.5)
+            rr = DD._ray(m, q, d, [part])
+            if rr is None or abs(rr[2] - dist) > 0.012 or rr[1].dot(nrm) < 0.98:
+                ok = False
+                break
+        if not ok:
+            continue
+        placed.append(pt)
+        z = zones[len(placed) % len(zones)]
+        k = len(placed) + seed * 7
+        with DD.on(b, (pt, nrm), up):
+            rot = (0, 0, rng.uniform(-0.12, 0.12))
+            if weld:
+                patch(b, (0, 0, 0), rot, w, h, z, seed=k, t=0.012, r=0.01, step=0.032, bevel=0.0)
+                if rng.random() < 0.5:
+                    bolts(b, [(-w * 0.32, h * 0.3, 0.012), (w * 0.3, -h * 0.28, 0.012)], (0, 0, 1), seed=k, size=0.022)
+            else:
+                cut(b, w, h, 0.008, (0, 0, 0.004), rot, z, seed=k, holes=1, corner=0.3, rough=0.04, bevel=0.0)
+                bolts(b, [(sx * w * 0.38, sy * h * 0.36, 0.009) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))], (0, 0, 1), seed=k, size=0.014)
+    return len(placed)

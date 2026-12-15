@@ -45,4 +45,6 @@ b.box((0.1, 0.02, 0.1), at=(-0.5, 0.122, 0.3), zone='steel_dark')
 b.tube([(0.5, 0.15, 0.31), (0.5, 0.15, 0.36), (0.5, 0.45, 0.36), (0.42, 0.45, 0.36)], 0.012, zone='steel', sides=6, bend=0.02)
 b.cyl(0.018, 0.08, at=(0.4, 0.45, 0.36), rot=AX, zone='wood', sides=6)
 m.anchor('smoke', (-0.5, 1.3, 0.26))
+import _diy as DY  # noqa: E402
+DY.scrap_pass(m, n=4, seed=5, size=(0.1, 0.2))  # V9 4.2: scrap patches stitch-welded over its old damage
 m.export()

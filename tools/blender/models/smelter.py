@@ -120,4 +120,6 @@ D.lamps(m, b, D.hit(m, (0.42, 1.12, 3), D.FRONT), ('green', 'amber', 'red'))
 D.plate(m, b, D.hit(m, (-0.48, 0.66, 3), D.FRONT), (0.32, 0.17), 'enamel_yellow', text='HOT')
 D.jbox(m, b, D.hit(m, (3, 1.0, -0.5), D.RIGHT), zone='enamel_blue', drop=True)
 D.warn(m, D.hit(m, (-3, 1.0, 0.0), D.LEFT), 0.16)
+import _diy as DY  # noqa: E402
+DY.scrap_pass(m, n=7, seed=3, size=(0.2, 0.4))  # V9 4.2: scrap patches stitch-welded over its old damage
 m.export()

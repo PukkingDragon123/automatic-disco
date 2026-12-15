@@ -761,8 +761,8 @@
  "burner": {
   "name": "burner",
   "file": "models/v9/burner.glb",
-  "bytes": 103088,
-  "tris": 2794,
+  "bytes": 104948,
+  "tris": 2867,
   "atlas": 256,
   "density": 32,
   "min": [
@@ -801,8 +801,8 @@
  "burner_drill": {
   "name": "burner_drill",
   "file": "models/v9/burner_drill.glb",
-  "bytes": 281948,
-  "tris": 7121,
+  "bytes": 286760,
+  "tris": 7275,
   "atlas": 512,
   "density": 32,
   "min": [
@@ -2279,8 +2279,8 @@
  "feed_mixer": {
   "name": "feed_mixer",
   "file": "models/v9/feed_mixer.glb",
-  "bytes": 154796,
-  "tris": 3684,
+  "bytes": 179828,
+  "tris": 4506,
   "atlas": 256,
   "density": 32,
   "min": [
@@ -2364,8 +2364,8 @@
  "field_bench": {
   "name": "field_bench",
   "file": "models/v9/field_bench.glb",
-  "bytes": 215176,
-  "tris": 4981,
+  "bytes": 245164,
+  "tris": 5724,
   "atlas": 512,
   "density": 32,
   "min": [
@@ -3400,8 +3400,8 @@
  "pen_trough": {
   "name": "pen_trough",
   "file": "models/v9/pen_trough.glb",
-  "bytes": 168244,
-  "tris": 4332,
+  "bytes": 179260,
+  "tris": 4666,
   "atlas": 512,
   "density": 32,
   "min": [
@@ -3653,8 +3653,8 @@
  "refinery": {
   "name": "refinery",
   "file": "models/v9/refinery.glb",
-  "bytes": 277772,
-  "tris": 7697,
+  "bytes": 283680,
+  "tris": 7878,
   "atlas": 512,
   "density": 32,
   "min": [
@@ -7041,8 +7041,8 @@
  "smelter": {
   "name": "smelter",
   "file": "models/v9/smelter.glb",
-  "bytes": 151528,
-  "tris": 3656,
+  "bytes": 184684,
+  "tris": 4768,
   "atlas": 256,
   "density": 32,
   "min": [

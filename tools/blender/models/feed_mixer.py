@@ -118,4 +118,6 @@ plate(m, b, 'FODDER', (DX, DY - 0.36, DZ - DR - 0.034), (0, 0, -1), size=(0.8, 0
 status_lamp(m, b, (DX + 0.6, DY + 0.35, DZ - 0.3), post=0.1)
 # ---- hero pass (V9 4.1): colour, hardware, function cues, wear
 D.pad_dress(m, b, 2, 2, number='X1', ext=[(-0.82, -0.82), (0.82, -0.82), (-0.82, 0.82), (0.82, 0.82)])
+import _diy as DY  # noqa: E402
+DY.scrap_pass(m, n=7, seed=7, size=(0.18, 0.36))  # V9 4.2: scrap patches stitch-welded over its old damage
 m.export()
