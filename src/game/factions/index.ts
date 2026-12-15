@@ -42,6 +42,8 @@ export class Factions {
   readonly shells: Shells; readonly boom: Boom; readonly radio: Radio;
   /** factions at peace with Unit 07 (a paid-off expedition) */
   truce = new Set<Faction>();
+  /** V9 1 (research/index.ts): no threat before 1:45 of game time; the expeditions and Unit 07 hold fire until then */
+  calm = false;
   t = 0;
   /** difficulty multiplier on production and wave size */
   diff = 1;
@@ -128,6 +130,7 @@ export class Factions {
   hostile(a: Faction, b: Faction): boolean {
     if (a === b || a === 'wild' || b === 'wild') return false;
     if ((a === 'veyr' && this.truce.has(b)) || (b === 'veyr' && this.truce.has(a))) return false;
+    if (this.calm && (a === 'veyr' || b === 'veyr')) return false;
     return true;
   }
   /** Unit 07, when it is up and about */
