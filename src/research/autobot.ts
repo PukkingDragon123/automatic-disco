@@ -269,7 +269,8 @@ export class Bot {
     // (the first hauler's tab too: a Stiltwool takes the wool job untabbed, so "no job" never asked for one)
     const needTab = this.has('neural_tab') < 1 && this.herd().some((b) => b.tamed && noTab(b) && (!b.jobs?.length || (!this.herd().some((o) => o.jobs?.includes('hauler')) && this.canHaul(this.spB(b)))));
     const want: [string, () => boolean][] = [
-      ['neural_tab', () => needTab && this.has('copper_wire') >= 2 && this.has('iron_plate') >= 1],
+      // (once the hauler has its tab, the lab benches' wire is kept back: the crosses' calves took it tab by tab)
+      ['neural_tab', () => needTab && this.has('copper_wire') >= 2 + (p.done('hauls') ? this.wireNeed() : 0) && this.has('iron_plate') >= 1],
       // (a catch with no bed is in the red and escapes: the pen's first straw bed before the bait)
       ['fibre', () => p.has('hand:fibre') && !!this.pen && this.inRoom(this.pen, 'straw_bed') < 1 && this.has('fibre') < 4 && this.has('leaves') >= 2],
       // (a little of everything that waits first: a trap's bait, a wall's planks, a door's rod; then the stocks. The
