@@ -389,8 +389,8 @@ def KHARVOS():
     return dict(
         id='kharvos', name='Kharvos', family='theropod', role='apex predator',
         size=14.0, mass=9000, life=120, tris=25000,
-        blurb='The apex: fourteen metres of flightless wyvern. A crown of horns, an armoured brow, a throat sac that '
-              'glows when it roars, folded wing-arms and a spiked club at the end of its tail.',
+        blurb='The apex: fourteen metres of flightless wyvern. An armoured brow, a throat sac that flushes when it '
+              'roars, folded wing-arms it spreads to loom, and a spiked club at the end of its tail.',
         P=dict(
             scale=4.62,
             femur=0.36, tibia=0.33, meta=0.17, toe=0.13, pad=0.03, legA=(0.34, 0.52, 0.42), hipW=0.13, sacrum=0.1,
@@ -401,12 +401,12 @@ def KHARVOS():
             brow=1.9, jawW=0.94, jawR=(0.3, 0.17), eyeSink=0.7,
             eyeR=0.017, eyeY=0.33, eyeZ=0.3,
             teethN=15, toothL=0.034, teethZ=(0.18, 0.92), toothW=0.3,
-            TL=1.45, TR0=0.19, TR1=0.035, tailDeep=1.35, tailDroop=0.18, tailExp=1.2, tailLift=0.15,
+            TL=1.6, TR0=0.19, TR1=0.035, tailDeep=1.35, tailDroop=0.18, tailExp=1.2, tailLift=0.15,
             humerus=0.26, radius=0.24, hand=0.08, finger=0.42, armR=0.05,
             wing=1, shoulder=(0.8, -0.1, -0.06),
             armDirs=((0.3, 0.85, -0.42), (0.1, -0.62, 0.78), (0.0, -0.8, 0.6), (0.12, -0.38, -0.92)),
         ),
-        features=[kharvos_crown, kharvos_brow, kharvos_sac, kharvos_plates, kharvos_club, kharvos_wings],
+        features=[kharvos_brow, kharvos_sac, kharvos_plates, kharvos_club, kharvos_wings],
         zones=kharvos_zones,
         paint=dict(
             back=(0.27, 0.25, 0.23), belly=(0.55, 0.49, 0.41), pattern=(0.06, 0.053, 0.05), display=(0.62, 0.1, 0.05),
@@ -731,10 +731,9 @@ def _head_horns(C, spec, gene, mat='horn', part='crown'):
 
 
 def ommuk_horns(C):
-    """a long nasal horn sweeping up and back off the snout, forward-curving brow horns, blunt cheek knobs"""
+    """the weapon: one long nasal horn sweeping up and back off the snout; blunt cheek knobs shield the face"""
     _head_horns(C, [
         ((0.0, 0.1, 0.74), (0.0, 1.0, 0.2), (0.0, 0.78, 0.62), (0.0, 0.45, -1.0), 0.75, 1.15, 0.17, 0.78, 0.12, False),
-        ((0.26, 0.32, 0.3), (0.45, 1.0, 0.1), (0.4, 0.5, 0.77), (0.0, 0.3, 0.6), 0.35, 0.55, 0.075, 0.85, 0.1, True),
         ((0.38, -0.05, 0.12), (1.0, -0.15, -0.1), (0.85, -0.25, -0.45), (0.0, 0.0, -1.0), 0.2, 0.2, 0.065, 0.9, 0.0, True),
     ], 'horns')
 
@@ -842,8 +841,8 @@ def OMMUK():
     return dict(
         id='ommuk', name='Ommuk', family='quadruped', role='playable armoured herbivore',
         size=6.4, mass=3000, life=60, tris=15000,
-        blurb='Three tonnes of horn and bone plate: a long curved nasal horn, brow horns, rows of osteoderms over '
-              'the back under a shaggy flank coat, a rust hide banded in cream and a bony tail club.',
+        blurb='Three tonnes of horn and bone plate: one long curved nasal horn for the charge, rows of osteoderms '
+              'over the back, a shaggy flank coat and a rust hide banded in cream.',
         P=dict(
             femur=0.85, tibia=0.62, meta=0.3, toe=0.2, pad=0.07, legA=(0.1, 0.16, 0.55), hipW=0.42, sacrum=0.18,
             thighR=0.42, shinR=0.24, metaR=0.17, legOut=0.05, shinTaper=0.72,
@@ -857,7 +856,7 @@ def OMMUK():
             TL=2.4, TR0=0.42, TR1=0.07, tailDeep=1.0, tailDroop=0.12, tailExp=1.0, tailLift=0.05,
             plateS=0.36, furL=0.62, furW=0.075,
         ),
-        features=[ommuk_horns, ommuk_armour, ommuk_club],
+        features=[ommuk_horns, ommuk_armour],
         zones=ommuk_zones,
         paint=dict(
             back=(0.52, 0.27, 0.13), belly=(0.78, 0.66, 0.5), pattern=(0.8, 0.66, 0.48), display=(0.75, 0.5, 0.15),
@@ -1178,7 +1177,7 @@ def SAWJAW():
         P=dict(
             femur=0.4, tibia=0.28, meta=0.18, toe=0.16, pad=0.04, legA=(0.25, 0.12, 1.0), legOut=2.0, shinOut=0.35,
             metaOut=0.2, hipW=0.22, sacrum=0.06, thighR=0.17, shinR=0.1, metaR=0.07, shinTaper=0.7,
-            humerus=0.32, radius=0.26, hand=0.12, finger=0.1, padF=0.035, armA=(0.25, 0.12, 0.9), armOut=2.0,
+            humerus=0.32, radius=0.26, hand=0.12, finger=0.1, padF=0.035, armA=(0.25, 0.12, 0.9), armOut=2.0, nToe=4, nFinger=5,
             farmOut=0.3, handOut=0.15, shW=0.24, armR=0.12, farmR=0.085, handR=0.06, withers=0.1,
             body=1.5, chestW=0.42, chestD=0.26, bellyD=0.26, k=0.06,
             neckL=0.45, neckBase=0.05, neckTop=-0.05, neckR0=0.22, neckR1=0.21, neckDeep=0.75,

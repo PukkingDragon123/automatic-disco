@@ -8,6 +8,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ROSTER, PARENT, REGIONS, type SpeciesRec, type PartName } from './roster.gen';
 import { smoothTex } from '../game/look';
+import { pixelTexture } from '../../life/kit';
 import { NB, BI, clamp } from './rig';
 
 const BASE = (import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
@@ -26,6 +27,17 @@ const tl = new THREE.TextureLoader();
 const tex = (url: string, srgb: boolean) => tl.loadAsync(url).then((t) => {
   t.flipY = false; t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; smoothTex(t); t.anisotropy = 8; t.needsUpdate = true; return t;
 });
+/** the hand-painted pixel skin (CREATURE-BIBLE, ODDWORLD look): colour and recolour masks drawn texel-crisp, their
+ *  smaller mips taking each 2x2 block's most frequent colour so a far creature keeps its palette (life/kit.ts) */
+const pixTex = (url: string, srgb: boolean) => tl.loadAsync(url).then((t) => {
+  const im = t.image as HTMLImageElement, W = im.width, H = im.height;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0);
+  const d = g.getImageData(0, 0, W, H).data;
+  const p = pixelTexture(new Uint8Array(d.buffer, d.byteOffset, d.byteLength), W, H);
+  p.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace; p.userData.pixel = true; p.needsUpdate = true;
+  t.dispose(); return p as THREE.Texture;
+});
 
 export const hasModel = (id: string) => !!ROSTER[id];
 
@@ -37,7 +49,7 @@ export function loadAsset(id: string): Promise<Asset> {
   p = (async () => {
     loader ??= new GLTFLoader();
     const D = MODEL_DIR;
-    const [gl, c, n, m, z] = await Promise.all([loader.loadAsync(D + rec.glb), tex(D + rec.tex.c, true), tex(D + rec.tex.n, false), tex(D + rec.tex.m, false), tex(D + rec.tex.z, false)]);
+    const [gl, c, n, m, z] = await Promise.all([loader.loadAsync(D + rec.glb), pixTex(D + rec.tex.c, true), tex(D + rec.tex.n, false), tex(D + rec.tex.m, false), pixTex(D + rec.tex.z, false)]);
     const parts: Asset['parts'] = {};
     gl.scene.traverse((o) => {
       const me = o as THREE.Mesh;

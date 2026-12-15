@@ -403,6 +403,16 @@ def theropod(C):
     C.digits('finger_L', hn, hn_dir, nrm(np.cross(hn_dir, V3(1, 0, 0)) * -1), fspec, 'fore', 'finger_L')
 
 
+def fan(n, L, r, yaw):
+    """n digits fanned across +-yaw, the middle one longest (§3.8: a sprawler's 4 toes and 5 fingers, a grazer's 3)"""
+    out = []
+    for i in range(n):
+        t = (i / (n - 1)) * 2 - 1 if n > 1 else 0.0
+        k = 1.0 - 0.25 * abs(t) ** 1.5
+        out.append((yaw * t, L * k, r * (1.1 - 0.1 * abs(t)), 2, L * 0.31 * k, 0.15, 0.0, 1.5 + 0.1 * (1 - abs(t))))
+    return out
+
+
 def quadruped(C):
     """four legs on the same bones (the forelimb chain upperarm/forearm/hand/finger walks): pillars under a heavy
     trunk, or with legOut/armOut large, legs sprawled out to the sides"""
@@ -492,14 +502,10 @@ def quadruped(C):
     flesh_fore_quad(C)
     up = V3(0, 1, 0)
     tr = P['metaR'] * 0.5
-    spec = P.get('toeSpec') or [(-0.45, P['toe'] * 0.75, tr, 2, P['toe'] * 0.3, 0.15, 0.0, 1.5),
-                                (0.0, P['toe'], tr * 1.1, 2, P['toe'] * 0.32, 0.15, 0.0, 1.6),
-                                (0.45, P['toe'] * 0.75, tr, 2, P['toe'] * 0.3, 0.15, 0.0, 1.5)]
+    spec = P.get('toeSpec') or fan(P.get('nToe', 3), P['toe'], tr, 0.45)
     C.digits('toe_L', ball + V3(0, P['pad'] * 0.2, -P['metaR'] * 0.2), nrm(V3(P.get('toeYaw', 0.06), 0, 1)), up, spec, 'hind', 'toe_L')
     fr = P['handR'] * 0.5
-    fspec = P.get('fingerSpec') or [(-0.5, P['finger'] * 0.75, fr, 2, P['finger'] * 0.3, 0.15, 0.0, 1.5),
-                                    (0.0, P['finger'], fr * 1.1, 2, P['finger'] * 0.32, 0.15, 0.0, 1.6),
-                                    (0.5, P['finger'] * 0.75, fr, 2, P['finger'] * 0.3, 0.15, 0.0, 1.5)]
+    fspec = P.get('fingerSpec') or fan(P.get('nFinger', 3), P['finger'], fr, 0.5)
     C.digits('finger_L', fb + V3(0, padF * 0.2, -P['handR'] * 0.2), nrm(V3(P.get('fingerYaw', 0.1), 0, 1)), up, fspec, 'fore', 'finger_L')
 
 

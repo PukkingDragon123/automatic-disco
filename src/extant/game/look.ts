@@ -7,7 +7,7 @@ import { gbuf } from '../../gfx/gbuf';
 
 const KEYS = ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap'] as const;
 export function smoothTex(t: THREE.Texture | null | undefined) {
-  if (!t || !t.isTexture || t.userData.smooth) return;
+  if (!t || !t.isTexture || t.userData.smooth || t.userData.pixel) return; // pixel skins stay texel-crisp
   t.userData.smooth = true;
   t.magFilter = THREE.LinearFilter;
   const hasMips = t.generateMipmaps || (t.mipmaps && t.mipmaps.length > 1);

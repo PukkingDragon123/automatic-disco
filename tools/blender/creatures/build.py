@@ -21,7 +21,7 @@ OUT = os.path.join(REPO, 'public', 'models', 'creatures')
 GEN = os.path.join(REPO, 'src', 'extant', 'creatures', 'roster.gen.ts')
 
 import numpy as np  # noqa: E402
-from extant import geo, anatomy, species, shade, glb  # noqa: E402
+from extant import geo, anatomy, species, shade, glb, pixel, validate  # noqa: E402
 from extant.anatomy import PARTS, BONES, PARENT  # noqa: E402
 
 T0 = time.time()
@@ -401,7 +401,7 @@ def build(sid, res=2048, fast=False, proof=False):
         log(f'bake {key}: {time.time() - t:.1f}s')
     # ---- textures
     os.makedirs(OUT, exist_ok=True)
-    tex = save_textures(sid, imgs, res)
+    tex = save_textures(sid, imgs, res, area=sum(p.area for p in me.polygons))
     # ---- LOD1 and the export
     lod1 = decimate(me.copy(), 0.3)
     tri_only(lod1)
@@ -425,7 +425,7 @@ def build(sid, res=2048, fast=False, proof=False):
     return rec
 
 
-def save_textures(sid, imgs, res):
+def save_textures(sid, imgs, res, area=4.0):
     from PIL import Image
 
     def px(im):
@@ -445,11 +445,16 @@ def save_textures(sid, imgs, res):
     mA = px(imgs['mA'])[..., :3]
     mB = px(imgs['mB'])[..., :3]
     glow = up(mB, res)[..., 1]
-    col = col * (0.6 + 0.4 * ao[..., None] ** 0.8)
     files = {}
-    for key, arr, q, mode in (('c', col, 90, 'RGB'), ('n', nrm, 94, 'RGB'),
-                              ('m', np.stack([ao, rough, glow], axis=-1), 90, 'RGB'),
-                              ('z', np.concatenate([mA, mB[..., :1]], axis=-1), 90, 'RGBA')):
+    # the hide's colour and recolour masks as a hand-painted pixel skin (extant/pixel.py); normal, AO and roughness
+    # stay smooth for the engine's light
+    pres = pixel.res_for(area)
+    z8 = (np.clip(np.concatenate([mA, mB[..., :1]], axis=-1), 0, 1) * 255 + 0.5).astype(np.uint8)
+    for key, arr, mode in (('c', pixel.skin(col, ao, pres), 'RGB'), ('z', pixel.mask(z8, pres), 'RGBA')):
+        files[key] = f'{sid}_{key}.webp'
+        pixel.save(os.path.join(OUT, files[key]), arr, mode)
+    log(f'pixel skin {pres}px for {area:.1f} m2')
+    for key, arr, q, mode in (('n', nrm, 94, 'RGB'), ('m', np.stack([ao, rough, glow], axis=-1), 90, 'RGB')):
         name = f'{sid}_{key}.webp'
         Image.fromarray((np.clip(arr, 0, 1) * 255 + 0.5).astype(np.uint8), mode).save(os.path.join(OUT, name), 'WEBP', quality=q, method=5)
         files[key] = name
@@ -668,6 +673,9 @@ def main():
     fast = '--fast' in args
     proof = '--proof' in args
     ids = [a for a in args if not a.startswith('--') and not a.isdigit()] or [s for s in species.ORDER if s in species.SPECIES]
+    bad = validate.main(ids)
+    if bad:
+        sys.exit(f'anatomy validator failed: {", ".join(bad)} (CREATURE-BIBLE.md; fix the species or its card)')
     recs = []
     for sid in ids:
         recs.append(build(sid, res=res, fast=fast, proof=proof))

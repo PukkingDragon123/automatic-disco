@@ -111,7 +111,9 @@ export function hideMaterial(t: Tex, U: BodyU, rat: THREE.Vector3[]): THREE.Mesh
   };
   m.customProgramCacheKey = () => 'extant-hide-1';
   m.userData.exU = own;
-  return inkless(m, 0);
+  // ODDWORLD's look: the hide is outlined in ink (G-buffer flag 1); noInk() keeps the flag it finds in __exFlag
+  (m as unknown as { __exFlag: number }).__exFlag = 1;
+  return inkless(m, 1);
 }
 
 /** shadows follow the genome-sized parts (an absent crest casts none) */
