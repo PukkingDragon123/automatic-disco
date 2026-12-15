@@ -122,8 +122,8 @@ function injectHideCSS() {
 .qt7, .sub7, .toasts7, .h7-crumb { zoom: var(--h8z, 1); }
 .h7-root > * { pointer-events: none; }
 .h7-root > .h7-sel { pointer-events: auto; }
-.b8 { position: fixed; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 36; display: flex; align-items: stretch; gap: 18px; padding: 0 18px 15px; height: 122px; box-sizing: border-box; max-width: calc(100vw / var(--h8z, 1) - 16px); pointer-events: none; transition: translate .35s cubic-bezier(.2,.9,.3,1.2), opacity .25s; }
-.b8.big { height: 130px; gap: 34px; padding: 0 26px 15px; }
+.b8 { position: fixed; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 36; display: flex; align-items: stretch; gap: 18px; padding: 0 18px 24px; height: 130px; box-sizing: border-box; max-width: calc(100vw / var(--h8z, 1) - 16px); pointer-events: none; transition: translate .35s cubic-bezier(.2,.9,.3,1.2), opacity .25s; }
+.b8.big { height: 138px; gap: 34px; padding: 0 26px 24px; }
 .b9-rail { position: absolute; left: 0; bottom: 0; z-index: 0; image-rendering: pixelated; pointer-events: none; }
 .b8 > .b8-sec { z-index: 1; }
 .b8-sec { position: relative; display: flex; align-items: stretch; pointer-events: none; }

@@ -10,7 +10,7 @@ import { padPx, accVars, type Sys } from '../hud7/enamel';
 
 const SPR: Record<string, [string, Sys]> = {
   continue: ['hud:drone', 'beasts'], new: ['item:seed_tree', 'build'], load: ['item:tape', 'power'],
-  settings: ['hud:gear', 'path'], codex: ['hud:scroll', 'lab'], quit: ['hud:dish', 'troops'],
+  settings: ['hud:wrench', 'path'], codex: ['hud:scroll', 'lab'], quit: ['hud:dish', 'troops'],
 };
 
 /** dress a .tt-item: plinth (off/on), sprite, hotkey letter; returns the sprite for the press pop */

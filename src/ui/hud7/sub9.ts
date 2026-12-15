@@ -44,8 +44,8 @@ export function skinSub(box: HTMLElement, face: HTMLElement) {
 .sub7.s9 .s8-face > canvas:not(.s9-bz):not(.s9-lamp), .sub7.s9 .s8-face > img { position: absolute; left: 50%; top: 50%; translate: -50% -50%; transform: none; clip-path: circle(45px at 50% 50%); animation: s9-breathe 2.6s ease-in-out infinite alternate; }
 .sub7.s9 .s8-face::before { content: ''; position: absolute; inset: 14px; background: radial-gradient(circle at 40% 35%, #2e4a50, #0b1214 72%); clip-path: circle(46px at 50% 50%); }
 .sub7.s9.talk .s8-face > canvas:not(.s9-bz):not(.s9-lamp) { animation: s9-talk .15s steps(2) infinite alternate; }
-.sub7.s9 .s9-bz { position: absolute; left: 0; top: 0; z-index: 2; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.55)); }
-.sub7.s9 .s9-lamp { position: absolute; right: 12px; bottom: 12px; z-index: 3; image-rendering: pixelated; opacity: .35; }
+.sub7.s9 .s9-bz { position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 2; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.55)); }
+.sub7.s9 .s9-lamp { position: absolute; right: 12px; bottom: 12px; left: auto; top: auto; translate: none; z-index: 3; image-rendering: pixelated; opacity: .35; }
 .sub7.s9.talk .s9-lamp { opacity: 1; animation: k8-led .3s steps(2) infinite; filter: drop-shadow(0 0 4px #ffc24a); }
 @keyframes s9-breathe { from { translate: -50% -50%; } to { translate: -50% calc(-50% - 1px); } }
 @keyframes s9-talk { from { translate: -50% -50%; scale: 1 1; } to { translate: -50% calc(-50% - 2px); scale: 1.01 1.03; } }
