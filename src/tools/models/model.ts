@@ -9,9 +9,11 @@ import { cloneGlb, glbInfo, glbReady, loadGlb } from '../../models/glb';
 /** V9 4.1 "tools are DIY and weird": the scrap-built Blender heads (tools/blender/models/tool_diy.py) that replace the
  *  code-built look of these tools once their .glb is loaded. The code-built parts stay (hidden) for callouts and
  *  framing; the .glb is fitted onto their bounds and its named part moves with the tool's drives. */
-const DIY: Record<string, { node: string; spin?: 'x' | 'z'; speed?: number; recoil?: boolean; flex?: boolean }> = {
+const DIY: Record<string, { node: string; spin?: 'x' | 'y' | 'z'; speed?: number; recoil?: boolean; flex?: boolean }> = {
   drill: { node: 'bit', spin: 'x', speed: 26 }, grab: { node: 'claw', flex: true }, cannon: { node: 'barrel', recoil: true },
   carry: { node: 'spool', spin: 'z', speed: 5 }, lift: { node: 'ring', spin: 'x', speed: 4 },
+  scanner: { node: 'turntable', spin: 'y', speed: 1.6 }, sampler: { node: 'carousel', spin: 'x', speed: 1.2 },
+  seeder: { node: 'bit', spin: 'x', speed: 18 }, weld: { node: 'torch' },
 };
 
 export type ToolMode = 'idle' | 'active' | 'charging';

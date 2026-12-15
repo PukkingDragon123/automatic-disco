@@ -59,28 +59,30 @@ def lash(t, u, half, v=0.0):
 # ------------------------------------------------------------------ Unit 07's arm tools
 def drill():
     t = T((3, 29), (29, 3), seed=1)
-    t.seg(0.0, 0.06, 6.5, ramp='olive', lv=3.0)
+    t.seg(0.0, 0.06, 6.5, ramp='rust', lv=3.6)                                          # the cut flange
     t.bolts([(0.03, -4), (0.03, 4), (0.03, 0)])
-    pid = t.seg(0.06, 0.4, 5.5, ramp='quartz', lv=3.2)
-    t.seg(0.2, 0.28, 5.6, ramp='coral', lv=3.4)
-    t.stroke([(0.13, -3), (0.18, -3)], 'quartz', 5, part=pid)
-    t.pix(0.24, 0, 'paper', 5)
-    tape(t, 0.09, 5.6)
-    tape(t, 0.37, 5.6)
-    t.stroke([(0.1, -6.5), (0.13, -9), (0.33, -9), (0.36, -6.5)], 'iron', 3.4, w=2)      # the bent-pipe handle
-    lash(t, 0.115, 1.3, v=-7.2)
-    t.seg(0.4, 0.48, 4.4, 2.6, ramp='iron', lv=2.8)                                     # the reducer chuck
-    t.pix(0.42, 2, 'rust', 3)
-    t.pix(0.44, -3, 'steel', 5)
-    t.seg(0.48, 0.88, 1.0, 1.0, ramp='iron', lv=3.4)                                    # the rebar shaft
-    for i in range(5):                                                                   # welded flights
-        u = 0.5 + i * 0.08
-        r = 3.8 - i * 0.4
+    pid = t.seg(0.07, 0.34, 5.6, ramp='slate', lv=3.0)                                  # the finned motor
+    for u in (0.17, 0.23):
+        t.stroke([(u, -5.0), (u, 5.0)], 'slate', 2.3, part=pid)
+    for u in (0.13, 0.28):                                                               # hose clamps
+        t.band(u, 1.4, 6.0, 'quartz', 5.2)
+    t.stroke([(0.1, -6.5), (0.13, -9), (0.31, -9), (0.34, -6.5)], 'iron', 3.4, w=2)      # the handle, a bone grip
+    t.stroke([(0.16, -9), (0.28, -9)], 'bone', 4.6, w=2)
+    lash(t, 0.15, 1.2, v=-9)
+    t.seg(0.34, 0.44, 5.8, ramp='ochre', lv=4.0)                                        # the welded gearbox
+    t.stroke([(0.34, -5.8), (0.34, 5.8)], 'steel', 2.2)
+    t.pix(0.4, -4, 'stampRed', 3.6)
+    t.pix(0.2, 6.4, 'sapphire', 3.4)
+    t.seg(0.44, 0.5, 3.8, 2.6, ramp='iron', lv=2.6)                                     # the chuck
+    t.seg(0.5, 0.86, 1.0, 1.0, ramp='iron', lv=3.4)                                    # the rebar shaft
+    for i in range(4):                                                                   # welded flights
+        u = 0.52 + i * 0.085
+        r = 4.4 - i * 0.6
         t.stroke([(u, -r), (u + 0.05, r)], 'steel', 4.6)
         t.pix(u, -r, 'steel', 6)
-    lash(t, 0.87, 1.4)
-    t.seg(0.88, 1.0, 2.4, 0.2, ramp='bone', lv=4.4)                                     # a beast's tooth for a point
-    t.stroke([(0.9, -1.4), (0.97, -0.3)], 'bone', 5.6)
+    lash(t, 0.86, 1.4)
+    t.seg(0.86, 1.0, 2.6, 0.2, ramp='bone', lv=4.4)                                     # a beast's tooth for a point
+    t.stroke([(0.88, -1.4), (0.97, -0.3)], 'bone', 5.6)
     return t.done()
 
 
@@ -173,41 +175,46 @@ def lift():
 
 def scanner():
     t = T((4, 29), (26, 7), seed=6)
-    t.seg(0.0, 0.07, 6, ramp='olive', lv=3.0)
-    t.seg(0.07, 0.45, 1.8, ramp='iron', lv=3.2)
-    lash(t, 0.3, 1.8)
-    t.seg(0.3, 0.52, 3.6, ramp='basalt', lv=2.4, v=4.4)                                 # a pocket screen
-    t.seg(0.33, 0.49, 2.4, ramp='glowTeal', lv=1.8, v=4.4, flat=True)
-    t.pix(0.37, 3.8, 'glowTeal', 4)
-    t.pix(0.42, 4.6, 'glowTeal', 4)
-    t.seg(0.45, 0.62, 9.5, 11.5, ramp='quartz', lv=3.2)                                 # the pan-lid dish
-    t.seg(0.55, 0.62, 11.0, 11.5, ramp='quartz', lv=2.0)
-    t.stroke([(0.47, -8.8), (0.56, -10.8)], 'quartz', 5.2)
-    t.seg(0.6, 0.72, 1.0, ramp='brass', lv=3.4)                                         # the feed horn
-    t.pix(0.73, 0, 'stampRed', 3.4)
-    t.stroke([(0.62, -2), (0.9, -8), (1.0, -9)], 'steel', 4, w=1)                        # rabbit ears
-    t.stroke([(0.62, 2), (0.95, 3), (1.0, 6)], 'steel', 4, w=1)
-    t.pix(1.0, -9, 'stampRed', 3.6)
-    t.pix(1.0, 6, 'stampRed', 3.6)
-    tape(t, 0.64, 1.2, ramp='stampRed', lv=3.2)
+    t.seg(0.0, 0.07, 6, ramp='teal', lv=3.0)
+    t.seg(0.07, 0.52, 5.0, ramp='paper', lv=3.4, v=1.5)                                # the old radio box
+    t.stroke([(0.07, -3.5), (0.52, -3.5)], 'paper', 5.2)
+    for u in (0.14, 0.19, 0.24):                                                         # its louvre
+        t.stroke([(u, 1), (u, 5)], 'basalt', 2.2)
+    t.seg(0.32, 0.46, 1.6, ramp='glowTeal', lv=2.0, v=2.5, flat=True)                  # the cracked readout
+    t.pix(0.36, 2, 'glowTeal', 4.2)
+    t.stroke([(0.3, 0.8), (0.48, 4.2)], 'basalt', 2.0)                                  # tape over it
+    t.pix(0.45, 5.6, 'basalt', 2.8)
+    t.stroke([(0.36, -3.6), (0.42, -7.5)], 'iron', 3.4, w=2)                           # the mast
+    t.band(0.4, 1.2, 1.6, 'quartz', 5.0, v=-5.6)
+    t.ell(*t.at(0.48, -11.4), 5.2, 3.0, 'quartz', 3.4)                                 # the headlamp dish
+    t.stroke([(0.38, -11), (0.5, -14)], 'quartz', 5.4)
+    t.pix(0.62, -11.6, 'brass', 4.6)                                                   # its feed horn
+    t.stroke([(0.08, -3.6), (0.02, -12), (0.0, -16)], 'steel', 4, w=1)                # the coat-hanger whip
+    t.pix(0.0, -16.5, 'stampRed', 4.2)
+    t.seg(0.52, 0.6, 3.4, ramp='quartz', lv=3.0, v=1.5)                                # the jar-lid lens
+    t.seg(0.6, 0.64, 2.6, ramp='sky', lv=4.4, v=1.5)
+    t.bolts([(0.1, -2), (0.48, 4.6)])
     return t.done()
 
 
 def sampler():
     t = T((4, 28), (29, 3), seed=7)
-    t.ell(*t.at(0.08, 0), 4.2, 4.2, 'basalt', 2.8)                                     # the rubber squeeze bulb
-    t.pix(0.04, -2, 'basalt', 4.4)
-    t.seg(0.14, 0.2, 2.2, ramp='steel', lv=3.4)
-    pid = t.seg(0.2, 0.62, 4.2, ramp='sky', lv=3.4)                                     # a bottle for a barrel
-    t.seg(0.24, 0.5, 3.2, ramp='blood', lv=3.0, flat=True)                              # a sample in it
-    t.stroke([(0.24, -3.6), (0.58, -3.6)], 'snow', 5, part=pid)
-    for u in (0.3, 0.4, 0.5):
-        t.pix(u, 3.6, 'stampRed', 3.6)
-    tape(t, 0.6, 4.2)
-    t.seg(0.62, 0.7, 2.6, 1.4, ramp='sky', lv=3.0)
-    lash(t, 0.7, 1.2)
-    t.seg(0.72, 0.98, 1.2, 0.2, ramp='bone', lv=4.4)                                    # a bone needle
-    t.pix(0.8, -0.8, 'bone', 5.6)
+    t.seg(0.0, 0.07, 6, ramp='paper', lv=3.2)
+    t.seg(0.07, 0.5, 2.8, ramp='coral', lv=3.0)                                        # the bicycle-pump barrel
+    t.stroke([(0.1, -2.4), (0.46, -2.4)], 'coral', 4.6)
+    for u in (0.18, 0.4):
+        t.band(u, 1.2, 3.2, 'quartz', 5.0)
+    t.ell(*t.at(0.3, -7.2), 4.4, 4.4, 'quartz', 3.0)                                   # the carousel tin
+    for k in range(6):                                                                    # its sample jars
+        a = k * 1.047
+        x, y = t.at(0.3, -7.2)
+        t.dot(int(round(x + math.cos(a) * 2.8)), int(round(y + math.sin(a) * 2.8)), ('malachite', 'ochre', 'teal')[k % 3], 4.2)
+    t.seg(0.18, 0.26, 1.4, ramp='plum', lv=3.0, v=5.5)                                 # the chitin grip
+    t.seg(0.5, 0.66, 1.8, ramp='steel', lv=3.4)                                        # the telescoped probe
+    t.band(0.5, 1.2, 2.4, 'quartz', 5.0)
+    t.seg(0.66, 0.8, 1.2, ramp='quartz', lv=4.0)
+    lash(t, 0.8, 1.0)
+    t.seg(0.8, 1.0, 0.6, 0.1, ramp='steel', lv=4.6)                                    # the needle
     return t.done()
 
 
@@ -232,21 +239,24 @@ def seeder():
 
 def weld():
     t = T((4, 28), (28, 4), seed=9)
-    t.seg(0.0, 0.07, 6, ramp='olive', lv=3.0)
-    t.seg(0.06, 0.44, 4.0, ramp='stampRed', lv=3.0, v=-1.0)                             # a gas canister
-    t.seg(0.06, 0.12, 3.0, ramp='stampRed', lv=4.0, v=-1.0)
-    t.band(0.2, 1.8, 4.5, 'straw', 3.0, v=-1.0)
-    t.band(0.36, 1.8, 4.5, 'straw', 3.0, v=-1.0)
-    t.seg(0.44, 0.5, 1.6, ramp='brass', lv=3.6, v=-1.0)
-    t.stroke([(0.5, -1), (0.58, -3), (0.62, -1)], 'basalt', 2.4, w=1)                   # hose loop
-    t.seg(0.5, 0.82, 1.3, ramp='iron', lv=3.2, v=1.0)                                  # the pipe torch
-    tape(t, 0.6, 1.4, ramp='basalt', lv=2.6, v=1.0)
-    t.seg(0.82, 0.9, 1.6, 1.0, ramp='brass', lv=3.6, v=1.0)
-    t.seg(0.62, 0.7, 4.6, ramp='slate', lv=2.6, v=5.0)                                 # a jar-lid shield lens
-    t.stroke([(0.63, 2.8), (0.69, 3.4)], 'sky', 5)
-    for (u, v) in ((0.95, 1), (0.98, -1), (0.97, 3), (1.02, 1)):                       # sparks
-        t.pix(u, v, 'glowAmber', 4)
-    t.pix(0.92, 1, 'glowTeal', 4)
+    t.seg(0.0, 0.07, 6, ramp='ochre', lv=3.4)
+    t.seg(0.07, 0.42, 5.2, ramp='ochre', lv=3.8, v=1.2)                                 # the transformer box
+    t.ell(*t.at(0.22, 3.0), 2.4, 2.4, 'basalt', 2.2)                                  # its fan
+    t.pix(0.22, 3.0, 'brass', 4.4)
+    t.stroke([(0.07, -4.0), (0.42, -4.0)], 'steel', 2.4)                                # a weld bead
+    t.seg(0.08, 0.42, 1.8, ramp='stampRed', lv=3.0, v=-6.0)                            # the bottles on top
+    t.seg(0.1, 0.44, 1.6, ramp='sapphire', lv=3.2, v=-8.6)
+    t.band(0.18, 1.6, 4.0, 'steel', 4.6, v=-7.3)
+    t.band(0.34, 1.6, 4.0, 'steel', 4.6, v=-7.3)
+    t.seg(0.44, 0.5, 1.4, ramp='brass', lv=3.8, v=-6.0)                                # the regulator
+    t.stroke([(0.5, -6), (0.56, -3), (0.48, 0)], 'stampRed', 3.0)                       # the hose
+    t.stroke([(0.42, 0.5), (0.62, 0.8), (0.8, 2.6), (0.88, 5.0)], 'iron', 3.2, w=2)     # the gooseneck
+    t.band(0.56, 2.0, 1.8, 'hide', 3.0, v=0.6)                                          # its grip
+    for u in (0.72, 0.76):
+        t.band(u, 1.0, 2.8, 'steel', 4.4, v=1.6)
+    t.seg(0.88, 0.95, 1.4, 0.9, ramp='copper', lv=3.8, v=5.4)                          # the copper nozzle
+    t.pix(0.97, 6, 'glowTeal', 4)
+    t.pix(1.0, 6.5, 'glowTeal', 3)
     return t.done()
 
 

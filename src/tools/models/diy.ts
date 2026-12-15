@@ -8,7 +8,7 @@ import { cloneGlb, loadGlb } from '../../models/glb';
 import { pxCanvas } from '../../ui/icons8/px';
 
 const CY = ['cy_drill', 'cy_saw', 'cy_welder', 'cy_gripper', 'cy_digclaw'];
-const DIY = ['drill', 'grab', 'cannon', 'carry', 'lift'];
+const DIY = ['drill', 'grab', 'cannon', 'carry', 'lift', 'scanner', 'sampler', 'seeder', 'weld'];
 function cell(title: string, c: HTMLCanvasElement | null) {
   const d = document.createElement('div'); d.style.cssText = 'display:inline-flex;flex-direction:column;align-items:center;margin:6px;font:12px monospace;color:#cfc6a8';
   if (c) { c.style.imageRendering = 'pixelated'; d.append(c); }

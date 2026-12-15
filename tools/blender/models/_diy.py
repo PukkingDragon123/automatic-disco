@@ -9,7 +9,16 @@ they show how they are held together and what they used to be:
   bone(p, a, b, r)                 a beast bone used as a lever or haft (knuckled ends)
   claw(p, a, b, r)                 a curved chitin hook or tooth (tapered, bent)
   plate(p, size, at, rot)          a cut-off scrap of sheet with a hole pattern from its old life
-Everything low poly (6-8 sides) and painted at 32 texels/m or coarser so the pixels read.
+V9 4.2 adds the welder's and fitter's marks:
+  bead(p, pts, r)                  a hand-laid weld bead: rippled lumps along a seam
+  clamp(p, at, axis, r)            a worm-drive hose clamp: the band and its screw housing
+  zip(p, at, axis, r)              a zip tie: band, square head, the cut tail sticking out
+  cut(p, w, h, t, at, rot)         a hand-cut plate: grinder-cut uneven edges, a chamfer, old holes
+  motor(p, at, axis, r, L)         a salvaged electric motor: finned can, end bells, tie rods, terminal box, shaft
+  pack(p, at, size)                a battery pack of cells in shrink wrap, taped round, red and black leads
+  wrap(p, a, b, r)                 a grip wound in tape (overlapping skewed turns)
+  segs(p, a, b, r)                 a chitin grip: overlapping tapered segments like a beast's leg
+Low poly (5-10 sides), painted at 40+ texels/m: chipped paint over rust, grease in the creases.
 """
 import math
 import random
@@ -32,6 +41,23 @@ for _k, _z in {
     'scrap_green': tex.Z(ramp=_R('olive'), base=3.0, wear=0.65, bare=_R('rust'), grime=0.9, noise=0.6, edge=1.3),
     'scrap_teal': tex.Z(ramp=_R('teal'), base=3.2, wear=0.6, bare=_R('rust'), grime=0.9, noise=0.6, edge=1.3),
     'scrap_yellow': tex.Z(ramp=_R('ochre'), base=3.8, wear=0.6, bare=_R('steel'), grime=0.9, noise=0.6, edge=1.3),
+    # V9 4.2 hand-painted scrap: chipped paint over rust, grease low down and in the creases, rust weeping from seams
+    'chip_red': tex.Z(ramp=_R('coral'), base=3.0, wear=0.8, bare=_R('rust'), grime=1.0, noise=0.6, edge=1.2, streaks=0.5),
+    'chip_orange': tex.Z(ramp=_R('rust'), base=4.3, wear=0.75, bare=_R('iron'), grime=1.0, noise=0.6, edge=1.2, streaks=0.4),
+    'chip_yellow': tex.Z(ramp=_R('ochre'), base=4.2, wear=0.8, bare=_R('rust'), grime=1.0, noise=0.6, edge=1.3, streaks=0.5),
+    'chip_teal': tex.Z(ramp=_R('teal'), base=3.4, wear=0.75, bare=_R('rust'), grime=1.0, noise=0.6, edge=1.2, streaks=0.5),
+    'chip_green': tex.Z(ramp=_R('olive'), base=3.2, wear=0.8, bare=_R('rust'), grime=1.0, noise=0.6, edge=1.2, streaks=0.5),
+    'chip_blue': tex.Z(ramp=_R('sapphire'), base=3.2, wear=0.75, bare=_R('rust'), grime=1.0, noise=0.6, edge=1.2, streaks=0.4),
+    'chip_cream': tex.Z(ramp=_R('paper'), base=3.4, wear=0.8, bare=_R('rust'), grime=1.2, noise=0.6, edge=1.0, streaks=0.6),
+    'motor_grey': tex.Z(ramp=_R('slate'), base=3.0, wear=0.6, bare=_R('steel'), grime=1.2, noise=0.5, edge=1.4, crease=1.4),
+    'raw_steel': tex.Z(ramp=_R('steel'), base=3.4, pat='brushed', wear=0.0, grime=1.0, noise=0.7, edge=1.5, crease=1.3, streaks=0.4),
+    'greasy': tex.Z(ramp=_R('steel'), base=2.0, pat='brushed', wear=0.0, grime=1.6, noise=0.8, edge=1.6, crease=1.6),
+    'weld_bead': tex.Z(ramp=_R('steel'), base=2.6, pat='clumps', wear=0.0, grime=0.3, noise=0.9, edge=1.6, crease=0.8),
+    'clamp': tex.Z(ramp=_R('quartz'), base=3.6, pat='brushed', wear=0.0, grime=0.6, noise=0.4, edge=1.8),
+    'ziptie': tex.Z(ramp=_R('basalt'), base=2.4, wear=0.0, grime=0.2, noise=0.3, edge=1.2),
+    'ziptie_white': tex.Z(ramp=_R('paper'), base=3.6, wear=0.0, grime=0.9, noise=0.3, edge=1.0),
+    'cell_wrap': tex.Z(ramp=_R('sapphire'), base=3.0, wear=0.35, bare=_R('quartz'), grime=0.8, noise=0.4, edge=1.2),
+    'cell_wrap2': tex.Z(ramp=_R('malachite'), base=2.8, wear=0.35, bare=_R('quartz'), grime=0.8, noise=0.4, edge=1.2),
 }.items():
     tex.ZONES.setdefault(_k, _z)
 
@@ -143,3 +169,176 @@ def plate(p, size, at, rot=(0, 0, 0), zone='scrap_green', holes=3, seed=1):
     for i in range(holes):
         q = (at[0] + rng.uniform(-0.35, 0.35) * size[0], at[1] + size[1] / 2 + 0.001, at[2] + rng.uniform(-0.35, 0.35) * size[2])
         p.cyl(0.007, 0.002, q, rot, 'steel_dark', sides=6)
+
+
+def _dir(a, b):
+    d = (b[0] - a[0], b[1] - a[1], b[2] - a[2])
+    L = math.sqrt(sum(c * c for c in d)) or 1.0
+    return (d[0] / L, d[1] / L, d[2] / L), L
+
+
+def _cross(a, b):
+    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+
+
+def _perp(a, ang):
+    """a unit vector square to axis vector a, turned ang about it"""
+    u = (0, 1, 0) if abs(a[1]) < 0.9 else (1, 0, 0)
+    u = _cross(a, u)
+    L = math.sqrt(sum(c * c for c in u))
+    u = (u[0] / L, u[1] / L, u[2] / L)
+    v = _cross(a, u)
+    return tuple(math.cos(ang) * u[i] + math.sin(ang) * v[i] for i in range(3))
+
+
+def bead(p, pts, r=0.006, seed=1, zone='weld_bead'):
+    """a hand-laid weld bead along a polyline: the ripples of each dab of the rod (a 4-sided tube, its section
+    swelling and pinching every few millimetres, wandering a little off the seam)"""
+    rng = random.Random(seed)
+    out, sc = [], []
+    for i in range(len(pts) - 1):
+        d, L = _dir(pts[i], pts[i + 1])
+        n = max(2, int(L / (r * 1.7)))
+        for k in range(n):
+            t = k / n
+            q = tuple(pts[i][j] + d[j] * L * t for j in range(3))
+            j_ = _perp(d, rng.uniform(0, TAU))
+            q = _add(q, j_, rng.uniform(-0.25, 0.25) * r)
+            out.append(q)
+            sc.append(1.0 if (len(out) % 2) else 0.62 + rng.uniform(-0.08, 0.1))
+    out.append(pts[-1])
+    sc.append(0.5)
+    prof = [(math.cos(PI / 4 + TAU * i / 4) * r, math.sin(PI / 4 + TAU * i / 4) * r * 0.75) for i in range(4)]
+    p.sweep(prof, out, zone, True, False, True, scale=sc)
+
+
+def clamp(p, at, axis='x', r=0.05, w=0.012, ang=0.6, zone='clamp'):
+    """a worm-drive hose clamp round a round part: the band and its screw housing standing off one side"""
+    a = _ax(axis) if isinstance(axis, str) else axis
+    from lib import _rot_to
+    p.cyl(r + 0.0035, w, at, _rot_to(a), zone, sides=9)
+    d = _perp(a, ang)
+    t = _cross(a, d)
+    c = _add(at, d, r + 0.008)
+    p.cyl(0.007, w * 2.2, c, _rot_to(t), zone, sides=5)
+    p.cyl(0.0055, 0.012, _add(c, t, w * 1.4), _rot_to(t), 'steel_dark', sides=6)
+
+
+def ztie(p, at, axis='x', r=0.03, ang=2.2, zone='ziptie'):
+    """a zip tie: the band, its square head and the cut-off tail"""
+    a = _ax(axis) if isinstance(axis, str) else axis
+    from lib import _rot_to
+    p.cyl(r + 0.0025, 0.0055, at, _rot_to(a), zone, sides=7)
+    d = _perp(a, ang)
+    t = _cross(a, d)
+    c = _add(at, d, r + 0.006)
+    p.cyl(0.0065, 0.009, c, _rot_to(d), zone, sides=4)
+    p.cyl(0.0022, 0.03, _add(c, t, 0.017), _rot_to(t), zone, sides=3)
+
+
+def cut(p, w, h, t, at=(0, 0, 0), rot=(0, 0, 0), zone='chip_green', seed=1, holes=2, corner=0.25, rough=0.05):
+    """a hand-cut plate (w x h, t thick, faces local +-z): grinder-cut edges that wander, one or two corners lopped
+    off, the edges chamfered, a few holes left from its old life"""
+    rng = random.Random(seed)
+    hw, hh = w / 2, h / 2
+    cs = [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)]
+    pts = []
+    for i in range(4):
+        x0, y0 = cs[i]
+        x1, y1 = cs[(i + 1) % 4]
+        k = min(w, h) * corner * rng.uniform(0.2, 1.0) if rng.random() < 0.55 else 0.0
+        dx, dy = (x1 - x0), (y1 - y0)
+        L = math.hypot(dx, dy)
+        ux, uy = dx / L, dy / L
+        nx, ny = uy, -ux       # outward (the outline runs counter-clockwise)
+        if k > 0:
+            pts.append((x0 + ux * k, y0 + uy * k))
+        else:
+            pts.append((x0, y0))
+        for f in (0.33, 0.68):
+            j = rng.uniform(-1, 0.4) * rough * min(w, h)
+            pts.append((x0 + dx * f + nx * j, y0 + dy * f + ny * j))
+        if k > 0:
+            pts.append((x1 - ux * k * rng.uniform(0.6, 1.2), y1 - uy * k * rng.uniform(0.6, 1.2)))
+    p.prism(pts, t, at, rot, zone, bevel=min(0.003, t * 0.3))
+    with p.at(at, rot):
+        for i in range(holes):
+            q = (rng.uniform(-0.3, 0.3) * w, rng.uniform(-0.3, 0.3) * h, t / 2 + 0.0006)
+            p.cyl(rng.choice((0.006, 0.008, 0.011)), 0.0012, q, (PI / 2, 0, 0), 'plastic_black', sides=6)
+
+
+def motor(p, at, axis='x', r=0.07, L=0.16, zone='motor_grey', seed=1, fins=5, box=True):
+    """a salvaged electric motor on its side: a finned can, two end bells held by tie rods, a terminal box with its
+    cable gland, the shaft stub out the front (+axis)"""
+    from lib import _rot_to
+    a = _ax(axis) if isinstance(axis, str) else axis
+    rot = _rot_to(a)
+    h = L / 2
+    prof = [(0.0, -h - 0.02), (r * 0.6, -h - 0.02), (r * 0.92, -h), (r, -h + 0.008)]
+    for i in range(fins):
+        y = -h + 0.02 + (L - 0.04) * (i + 0.5) / fins
+        prof += [(r, y - 0.009), (r + 0.012, y - 0.005), (r + 0.012, y + 0.005), (r, y + 0.009)]
+    prof += [(r, h - 0.008), (r * 0.92, h), (r * 0.62, h + 0.022), (0.0, h + 0.022)]
+    with p.at(at, rot):
+        p.lathe(prof, zone=zone, sides=10)
+        p.cyl(r * 0.16, 0.06, (0, h + 0.05, 0), zone='raw_steel', sides=6)
+        p.box((r * 0.08, 0.03, r * 0.08), (r * 0.16, h + 0.06, 0), zone='steel_dark')
+        for k in range(4):
+            q = (math.cos(k * TAU / 4 + 0.4) * r * 0.8, 0, math.sin(k * TAU / 4 + 0.4) * r * 0.8)
+            p.cyl(0.004, L + 0.05, q, zone='raw_steel', sides=4)
+        if box:
+            p.box((r * 0.75, r * 0.6, r * 0.9), (r * 0.98, -h * 0.25, 0), (0, 0, 0), zone, bevel=0.004)
+            p.cyl(0.009, 0.02, (r * 1.42, -h * 0.25, 0), (0, 0, PI / 2), 'brass', sides=6)
+    return rot
+
+
+def pack(p, at, size=(0.12, 0.07, 0.09), rot=(0, 0, 0), cells=4, zone='cell_wrap', seed=1, leads=True):
+    """a battery pack: cells side by side in shrink wrap (their round ends showing), two bands of tape, a pair of
+    leads off one end (local frame: cells along local x, side by side along z)"""
+    rng = random.Random(seed)
+    w, h, d = size
+    with p.at(at, rot):
+        cr = min(h, d / cells) / 2
+        for i in range(cells):
+            z = -d / 2 + cr + i * (d - 2 * cr) / max(1, cells - 1)
+            p.cyl(cr, w, (0, 0, z), (0, 0, PI / 2), zone, sides=7)
+            p.cyl(cr * 0.45, 0.006, (w / 2 + 0.003, 0, z), (0, 0, PI / 2), 'raw_steel', sides=6)
+        for x in (-w * 0.28, w * 0.24):
+            p.box((w * 0.16, h + 0.008, d + 0.008), (x + rng.uniform(-0.01, 0.01), 0, 0), (rng.uniform(-0.08, 0.08), 0, 0), 'tape', bevel=0.002)
+    return p
+
+
+def wrap(p, a, b, r=0.022, zone='tape_black', seed=1, turns=4):
+    """a grip wound in tape: overlapping turns, each a little skewed, a loose end"""
+    from lib import _rot_to
+    rng = random.Random(seed)
+    d, L = _dir(a, b)
+    rot = _rot_to(d)
+    for i in range(turns):
+        q = _add(a, d, L * (i + 0.5) / turns)
+        sk = rng.uniform(-0.18, 0.18)
+        p.cyl(r + 0.004 + (i % 2) * 0.0015, L / turns * 1.12, q, (rot[0] + sk, rot[1], rot[2] + sk * 0.6), zone, sides=7)
+
+
+def segs(p, a, b, r=0.024, n=3, zone='chitin'):
+    """a chitin grip: overlapping tapered segments (each wider at its front lip), like a beast's leg"""
+    from lib import _rot_to
+    d, L = _dir(a, b)
+    rot = _rot_to(d)
+    for i in range(n):
+        q = _add(a, d, L * (i + 0.5) / n)
+        p.cyl(r * 0.82, L / n * 1.08, q, rot, zone, sides=6, r2=r * 1.12)
+
+
+def patch(p, at, rot, w, h, zone='chip_cream', seed=1, t=0.008, r=0.005):
+    """a scrap patch laid on a face (local +z out of the face at `at`): a hand-cut plate stitch-welded along two or
+    three of its sides"""
+    import random as _r
+    rng = _r.Random(seed)
+    with p.at(at, rot):
+        cut(p, w, h, t, (0, 0, t / 2), (0, 0, 0), zone, seed=seed, holes=0, corner=0.3, rough=0.04)
+        hw, hh = w / 2 * 0.9, h / 2 * 0.9
+        cs = [(-hw, -hh, t), (hw, -hh, t), (hw, hh, t), (-hw, hh, t)]
+        k = rng.randrange(4)
+        n = rng.choice((3, 4))
+        bead(p, [cs[(k + i) % 4] for i in range(n)], r=r, seed=seed)

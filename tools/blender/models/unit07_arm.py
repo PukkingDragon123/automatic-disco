@@ -134,26 +134,47 @@ def build():
     w.lathe([(0, -0.15), (0.1, -0.11), (0.15, 0.0), (0.1, 0.11), (0, 0.15)], at=W, rot=RZ, zone=DARK, sides=10)
     w.cyl(0.13, 0.2, at=add(W, (0, 0, 0.12)), rot=RZ, zone=STEEL, sides=12)
 
+    # the claw (V9 4.2: the colony's tools are scrap-built; the claw was rebuilt in the field): the palm a tin of a
+    # housing with hand-cut gussets stitch-welded round it, a hose clamp, a salvaged servo taped to its flank
+    import _diy as Y
     pm = m.part('palm', pivot=HD)
     pm.cyl(0.2, 0.24, at=add(HD, (0, 0, 0.12)), rot=RZ, zone=PAINT, sides=12, r2=0.16)
     pm.cyl(0.165, 0.02, at=add(HD, (0, 0, 0.24)), rot=RZ, zone=DARK, sides=12)
     pm.box((0.08, 0.08, 0.04), at=add(HD, (0.1, 0.12, 0.16)), zone='glow_green')
-    m.rivets(ring_pts(add(HD, (0, 0, 0.2506)), 'z', 0.12, 6), **BOLT)
+    Y.clamp(pm, add(HD, (0, 0, 0.06)), 'z', r=0.195, w=0.02, ang=2.2)
+    for i in range(3):
+        a = i / 3 * math.tau + math.pi / 3
+        d = (math.sin(a), math.cos(a), 0)
+        with pm.at(add(HD, (d[0] * 0.2, d[1] * 0.2, 0.12)), (0, 0, -a)):
+            Y.cut(pm, 0.016, 0.07, 0.2, (0, 0.03, 0), (0, 0, 0), 'chip_orange', seed=30 + i, holes=0, rough=0.02)
+            Y.bead(pm, [(0.012, 0.0, -0.09), (0.012, 0.0, 0.09)], r=0.007, seed=31 + i)
+    Y.motor(pm, add(HD, (-0.17, -0.12, 0.13)), 'z', r=0.055, L=0.1, zone='motor_grey', fins=2, seed=7)
+    Y.tape(pm, add(HD, (-0.15, -0.1, 0.13)), 'z', r=0.075, w=0.04, seed=3, tail=True)
+    pm.hose([add(HD, (-0.2, -0.16, 0.08)), add(HD, (-0.22, -0.18, -0.05)), add(HD, (-0.15, -0.12, -0.12))], 0.012, zone='cable_black')
+    Y.bolts(pm, [add(HD, (math.sin(a) * 0.12, math.cos(a) * 0.12, 0.251)) for a in (0.5, 1.6, 2.6, 3.7, 4.7, 5.8)], (0, 0, 1), seed=4, size=0.02)
     for i in range(3):
         a = i / 3 * math.tau
         c = add(HD, (math.sin(a) * 0.13, math.cos(a) * 0.13, 0.24))
         with pm.at(c, (0, 0, -a)):
             for s in (-1, 1):
-                pm.box((0.015, 0.05, 0.06), at=(s * 0.045, 0, 0.0), zone=DARK, bevel=0.004)
+                Y.cut(pm, 0.016, 0.06, 0.075, (s * 0.045, 0, 0.0), (0, math.pi / 2, 0), 'raw_steel', seed=40 + i + s, holes=0, rough=0.03)
 
+    # a finger: two hand-cut side plates welded over a box-section core, a knuckle bolt with a washer, a chitin hook
+    # for a tip on a bolted clevis, a strip of tyre tread for a pad, the tendon cable zip-tied along its back
     fg = m.part('finger', pivot=F0)
-    fg.box((0.07, 0.06, 0.26), at=add(F0, (0, 0, 0.13)), zone=STEEL, bevel=0.012)
-    fg.cyl(0.03, 0.08, at=F0, rot=RX, zone=DARK, sides=8)
-    fg.cyl(0.026, 0.074, at=add(F0, (0, -0.005, 0.255)), rot=RX, zone=DARK, sides=8)
+    fg.box((0.05, 0.05, 0.26), at=add(F0, (0, 0, 0.13)), zone=STEEL, bevel=0.008)
+    for s in (-1, 1):
+        Y.cut(fg, 0.3, 0.07, 0.012, add(F0, (s * 0.032, 0, 0.13)), (0, math.pi / 2, math.pi / 2), 'chip_orange', seed=50 + s, holes=1, rough=0.04)
+        Y.bead(fg, [add(F0, (s * 0.027, 0.03, 0.03)), add(F0, (s * 0.027, 0.03, 0.24))], r=0.006, seed=52 + s)
+    fg.cyl(0.03, 0.09, at=F0, rot=RX, zone=DARK, sides=8)
+    Y.bolts(fg, [add(F0, (0.046, 0, 0)), add(F0, (-0.046, 0, 0))], (1, 0, 0), seed=5, size=0.02)
+    fg.cyl(0.026, 0.084, at=add(F0, (0, -0.005, 0.255)), rot=RX, zone='brass', sides=8)
     with fg.at(add(F0, (0, -0.04, 0.32)), (0.5, 0, 0)):
-        fg.box((0.06, 0.05, 0.2), zone=DARK, bevel=0.01)
-        fg.box((0.07, 0.03, 0.06), at=(0, -0.035, 0.07), zone='rubber', bevel=0.006)
-    fg.hose([add(F0, (0.0, 0.035, 0.02)), add(F0, (0.0, 0.04, 0.14)), add(F0, (0.0, 0.03, 0.24))], 0.008, zone='cable_black')
+        fg.box((0.06, 0.05, 0.1), at=(0, 0, -0.04), zone=DARK, bevel=0.01)
+        Y.claw(fg, (0, 0.0, 0.0), (0, -0.07, 0.17), r=0.034, bend=(0, 0.035, 0.0))
+        fg.box((0.065, 0.018, 0.07), at=(0, -0.032, -0.02), zone='tread', bevel=0.004)
+    fg.hose([add(F0, (0.0, 0.035, 0.02)), add(F0, (0.0, 0.045, 0.14)), add(F0, (0.0, 0.035, 0.24))], 0.009, zone='cable_black')
+    Y.ztie(fg, add(F0, (0, 0.0, 0.12)), 'z', r=0.045, ang=1.6)
 
     ram(m, 'ram_s_barrel', 1.2, 0.075, False)
     ram(m, 'ram_s_rod', 1.6, 0.075, True)

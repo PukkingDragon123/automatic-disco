@@ -1270,18 +1270,18 @@
  "cy_drill": {
   "name": "cy_drill",
   "file": "models/v9/cy_drill.glb",
-  "bytes": 77560,
-  "tris": 1967,
+  "bytes": 105324,
+  "tris": 3017,
   "atlas": 128,
-  "density": 32,
+  "density": 40,
   "min": [
    -0.1684,
    -0.0523,
    -0.2169
   ],
   "max": [
-   3.9072,
-   0.6005,
+   3.9297,
+   0.6206,
    0.2169
   ],
   "nodes": {
@@ -1373,17 +1373,17 @@
  "cy_gripper": {
   "name": "cy_gripper",
   "file": "models/v9/cy_gripper.glb",
-  "bytes": 74464,
-  "tris": 2035,
+  "bytes": 83504,
+  "tris": 2314,
   "atlas": 128,
-  "density": 32,
+  "density": 40,
   "min": [
    -0.1654,
    -0.0523,
    -0.2118
   ],
   "max": [
-   3.89,
+   3.8999,
    0.5092,
    0.2118
   ],
@@ -1757,17 +1757,17 @@
  "cy_saw": {
   "name": "cy_saw",
   "file": "models/v9/cy_saw.glb",
-  "bytes": 74732,
-  "tris": 1871,
+  "bytes": 90592,
+  "tris": 2410,
   "atlas": 128,
-  "density": 32,
+  "density": 40,
   "min": [
    -0.1693,
    -0.0523,
    -0.216
   ],
   "max": [
-   3.8914,
+   3.896,
    0.5092,
    0.216
   ],
@@ -2065,17 +2065,17 @@
  "cy_welder": {
   "name": "cy_welder",
   "file": "models/v9/cy_welder.glb",
-  "bytes": 73584,
-  "tris": 1817,
+  "bytes": 83632,
+  "tris": 2115,
   "atlas": 128,
-  "density": 32,
+  "density": 40,
   "min": [
    -0.198,
    -0.0523,
    -0.188
   ],
   "max": [
-   3.9074,
+   3.9139,
    0.5092,
    0.1908
   ],
@@ -9078,24 +9078,24 @@
  "tool_cannon": {
   "name": "tool_cannon",
   "file": "models/v9/tool_cannon.glb",
-  "bytes": 33616,
-  "tris": 827,
-  "atlas": 128,
-  "density": 28,
+  "bytes": 107412,
+  "tris": 2901,
+  "atlas": 256,
+  "density": 120,
   "min": [
    -0.0,
-   -0.2166,
-   -0.1201
+   -0.4074,
+   -0.137
   ],
   "max": [
-   1.57,
-   0.2053,
-   0.1201
+   1.61,
+   0.2185,
+   0.1408
   ],
   "nodes": {
    "barrel": {
     "at": [
-     0.3,
+     0.35,
      0.0,
      0.0
     ],
@@ -9104,29 +9104,29 @@
    }
   },
   "screens": {},
-  "notes": "scrap coilgun: mismatched pipes, hand-wound coils, gas bottle, bone stock"
+  "notes": "scrap coilgun: welded breech, taped tin capacitors, mismatched pipe barrel, hand-wound coils"
  },
  "tool_carry": {
   "name": "tool_carry",
   "file": "models/v9/tool_carry.glb",
-  "bytes": 26964,
-  "tris": 678,
-  "atlas": 64,
-  "density": 28,
+  "bytes": 77764,
+  "tris": 2018,
+  "atlas": 256,
+  "density": 120,
   "min": [
    -0.0,
-   -0.7506,
-   -0.1683
+   -0.795,
+   -0.385
   ],
   "max": [
-   0.9036,
-   0.182,
-   0.37
+   0.9339,
+   0.194,
+   0.19
   ],
   "nodes": {
    "spool": {
     "at": [
-     0.48,
+     0.5,
      0.03,
      0.0
     ],
@@ -9135,29 +9135,29 @@
    }
   },
   "screens": {},
-  "notes": "scrap winch: plate cheeks, tin spool, pipe crank, chitin hook"
+  "notes": "scrap winch: odd cut-plate cheeks, geared motor, tin spool, crank, chitin hook"
  },
  "tool_drill": {
   "name": "tool_drill",
   "file": "models/v9/tool_drill.glb",
-  "bytes": 51644,
-  "tris": 1552,
-  "atlas": 128,
-  "density": 28,
+  "bytes": 135248,
+  "tris": 3618,
+  "atlas": 256,
+  "density": 120,
   "min": [
    -0.0,
-   -0.1827,
-   -0.154
+   -0.19,
+   -0.1804
   ],
   "max": [
-   1.8609,
-   0.3364,
-   0.275
+   1.621,
+   0.3806,
+   0.2722
   ],
   "nodes": {
    "bit": {
     "at": [
-     0.68,
+     0.7,
      0.0,
      0.0
     ],
@@ -9166,29 +9166,29 @@
    }
   },
   "screens": {},
-  "notes": "scrap drill: tin motor, pipe handle, rebar auger, tooth tip"
+  "notes": "scrap drill: finned motor in welded saddles, plate gearbox, bone handle, rebar auger"
  },
  "tool_grab": {
   "name": "tool_grab",
   "file": "models/v9/tool_grab.glb",
-  "bytes": 38468,
-  "tris": 1037,
-  "atlas": 64,
-  "density": 28,
+  "bytes": 109040,
+  "tris": 2924,
+  "atlas": 256,
+  "density": 120,
   "min": [
    -0.0,
-   -0.1636,
-   -0.1992
+   -0.2122,
+   -0.1515
   ],
   "max": [
-   1.3829,
-   0.1914,
-   0.1438
+   1.3635,
+   0.2287,
+   0.2375
   ],
   "nodes": {
    "claw": {
     "at": [
-     0.88,
+     0.84,
      0.0,
      0.0
     ],
@@ -9197,24 +9197,24 @@
    }
   },
   "screens": {},
-  "notes": "scrap grabber: pipe arm, tin palm, bone fingers, chitin hooks"
+  "notes": "scrap claw: pipe arm, servo on a cut bracket, welded palm, bone fingers, chitin hooks"
  },
  "tool_lift": {
   "name": "tool_lift",
   "file": "models/v9/tool_lift.glb",
-  "bytes": 28672,
-  "tris": 722,
-  "atlas": 64,
-  "density": 28,
+  "bytes": 70780,
+  "tris": 1716,
+  "atlas": 256,
+  "density": 120,
   "min": [
    -0.0,
-   -0.2948,
-   -0.31
+   -0.2994,
+   -0.2994
   ],
   "max": [
    0.74,
-   0.2948,
-   0.31
+   0.2994,
+   0.2994
   ],
   "nodes": {
    "ring": {
@@ -9228,13 +9228,137 @@
    }
   },
   "screens": {},
-  "notes": "scrap tractor emitter: hubcap dish, coil ring on bottle insulators, taped crystal"
+  "notes": "scrap tractor emitter: hubcap dish, motor and battery pack, coil ring on bottle insulators"
+ },
+ "tool_sampler": {
+  "name": "tool_sampler",
+  "file": "models/v9/tool_sampler.glb",
+  "bytes": 76172,
+  "tris": 1857,
+  "atlas": 256,
+  "density": 120,
+  "min": [
+   -0.0,
+   -0.3303,
+   -0.211
+  ],
+  "max": [
+   1.29,
+   0.3379,
+   0.145
+  ],
+  "nodes": {
+   "carousel": {
+    "at": [
+     0.3,
+     0.2,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "scrap sampler: bicycle-pump probe, pump motor and hose loop, tin carousel of jars, chitin grip"
+ },
+ "tool_scanner": {
+  "name": "tool_scanner",
+  "file": "models/v9/tool_scanner.glb",
+  "bytes": 90024,
+  "tris": 2569,
+  "atlas": 256,
+  "density": 120,
+  "min": [
+   -0.0,
+   -0.1962,
+   -0.1932
+  ],
+  "max": [
+   0.5694,
+   0.7058,
+   0.1932
+  ],
+  "nodes": {
+   "turntable": {
+    "at": [
+     0.36,
+     0.34,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "scrap scanner: radio box, cracked readout, coat-hanger whip, headlamp dish on a fan hub"
+ },
+ "tool_seeder": {
+  "name": "tool_seeder",
+  "file": "models/v9/tool_seeder.glb",
+  "bytes": 71284,
+  "tris": 1899,
+  "atlas": 256,
+  "density": 120,
+  "min": [
+   -0.0,
+   -0.2079,
+   -0.2028
+  ],
+  "max": [
+   1.065,
+   0.44,
+   0.2028
+  ],
+  "nodes": {
+   "bit": {
+    "at": [
+     0.78,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "scrap seeder: tin-funnel hopper of seed, pipe auger housing, extinguisher air tank, planting bit"
+ },
+ "tool_weld": {
+  "name": "tool_weld",
+  "file": "models/v9/tool_weld.glb",
+  "bytes": 98780,
+  "tris": 2808,
+  "atlas": 256,
+  "density": 120,
+  "min": [
+   -0.0,
+   -0.346,
+   -0.1382
+  ],
+  "max": [
+   1.093,
+   0.2225,
+   0.152
+  ],
+  "nodes": {
+   "torch": {
+    "at": [
+     0.36,
+     0.0,
+     0.0
+    ],
+    "parent": "body",
+    "kind": "part"
+   }
+  },
+  "screens": {},
+  "notes": "scrap welder: plate transformer box, two odd gas bottles, brass regulator, gooseneck torch"
  },
  "unit07_arm": {
   "name": "unit07_arm",
   "file": "models/v9/unit07_arm.glb",
-  "bytes": 183708,
-  "tris": 4296,
+  "bytes": 247472,
+  "tris": 6791,
   "atlas": 256,
   "density": 32,
   "min": [
@@ -9245,7 +9369,7 @@
   "max": [
    2.448,
    1.0,
-   6.3749
+   6.3992
   ],
   "nodes": {
    "turret": {
