@@ -471,6 +471,9 @@ export class Bot {
       const onCu = cu && [...(this.f.buildings as Any[]), ...(this.f.sites.list as Any[])].some((b) => b.kind === 'burner_drill' && Math.hypot((b.x ?? b.cx + 1) - cu.x, (b.z ?? b.cz + 1) - cu.z) < 4);
       if (cu && !onCu && p.has('sampler')) this.site('burner_drill', { x: cu.x, z: cu.z }, { seam: true, n: this.count('burner_drill') + 1 });
     }
+    // a powered machine off the grid gets a pole line from the pod (one pole at a time)
+    const cold = p.has('pole') ? (this.f.buildings as Any[]).find((b) => !b.dead && b.def?.power > 0 && !b.grid && b.kind !== 'pole' && b.kind !== 'refinery') : null;
+    if (cold) { this.once('cold-' + cold.id, `POWER: a pole line to the ${cold.kind}`); this.poleTo({ x: cold.x, z: cold.z }); }
     // the smelter: glass while the lab waits on it, else ingots
     for (const b of this.f.buildings as Any[]) {
       if (b.kind !== 'smelter' || b.dead) continue;

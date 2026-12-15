@@ -141,7 +141,7 @@ export const NODES: PathNode[] = [
   T(1, 'field_bench', 'Field Bench', 'works', ['field_bench', 'hand:bench', 'hand:iron_rod', 'hand:gear', 'hand:copper_wire', 'hand:screw', 'hand:planks'], { pic: 'i:gear', words: 'Rods, gears, wire, planks. Slow by hand, but yours.' }, 'tool_bench', 'gear'),
   // 0:08 the first shed
   T(2, 'burner_drill', 'Burner Drill', 'works', ['burner_drill'], { pic: 'b:burner_drill', words: 'Your burner engine drives a drill. Let it dig.' }, 'b:miner1', 'drill'),
-  T(2, 'smelter', 'Smelter', 'works', ['smelter'], { pic: 'b:smelter', words: 'A real furnace. Ingots without burning your arms off.' }, 'b:smelter', 'furnace', 1),
+  T(2, 'smelter', 'Smelter', 'works', ['smelter', 'pole'], { pic: 'b:smelter', words: 'A real furnace. Ingots without burning your arms off.' }, 'b:smelter', 'furnace', 1),
   T(2, 'belt', 'Belt', 'works', ['belt'], { pic: 'b:belt1', words: 'Lay a belt and stop carrying everything yourself.' }, 'b:belt1', 'belt', 2),
   // 0:12 the first machine plate
   T(3, 'cage_trap', 'Cage Trap', 'beasts', ['cage_trap', 'hand:fodder'], { pic: 'b:cage_trap', words: 'Press leaves into fodder. Bait it. Wait. Do not chase them.' }, 'b:pen', 'socket'),
@@ -171,7 +171,7 @@ export const NODES: PathNode[] = [
   T(10, 'field_zone', 'Field', 'beasts', ['field', 'item:grass', 'planter'], { pic: 'i:grass', words: 'Fertilize a field and the grass comes back thicker.' }, 'b:planter', 'sprout', 2),
   // 1:05 CI 3
   T(11, 'research_desk', 'Research Desk', 'lab', ['research_desk', 'shelf', 'room:research_room', 'sys:rp'], { pic: 'b:research_desk', words: 'A desk and a shelf of samples. Read them, learn more.' }, 'station', 'lens'),
-  T(11, 'refinery', 'Refinery', 'works', ['refinery', 'pole', 'item:plastic', 'item:rubber', 'belt2', 'lift'], { pic: 'b:refinery', words: 'Oil and water into plastic and rubber.' }, 'b:refinery', 'drop', 1),
+  T(11, 'refinery', 'Refinery', 'works', ['refinery', 'item:plastic', 'item:rubber', 'belt2', 'lift'], { pic: 'b:refinery', words: 'Oil and water into plastic and rubber.' }, 'b:refinery', 'drop', 1),
   T(11, 'cortex_chip', 'Cortex Chip (N2)', 'lab', ['item:cortex_chip'], { pic: 'i:cortex_chip', words: 'Two jobs, machines, a fight. A smarter beast.' }, 'logic', 'nodes', 2),
   // 1:20 an N2 beast runs a machine
   T(12, 'clinic', 'Clinic', 'rooms', ['room:clinic'], { pic: 'b:implant_table', words: 'A clean floor and a lamp. Implants heal faster here.' }, 'station', 'cross'),
@@ -250,6 +250,8 @@ export const SKILL_FEATURE: Record<string, string> = {
 export const MENU_ENTRY: Record<string, string> = {
   crate: 'fittings', shelf: 'fittings', trough: 'fittings', straw_bed: 'fittings', nest: 'fittings', lamp: 'fittings', cage_trap: 'fittings',
   burner_drill: 'machines', smelter: 'machines',
+  // the Power Pole comes with the Smelter (0:08): the core's plug reaches 10 m, a shed's smelter or a lab's benches stand further
+  pole: 'machines',
   // the Water Pump (with the Foundry, CI 2: the Boiler's water; the Feed Mixer's wet fodder; the Refinery's plastic) stands with the drills
   pump: 'machines',
   // the Boiler and the Steam Generator (with the Foundry, CI 2: the core's 20 MW runs out with the Foundry and the
