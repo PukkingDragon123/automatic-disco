@@ -886,8 +886,8 @@
  "campfire_forge": {
   "name": "campfire_forge",
   "file": "models/v9/campfire_forge.glb",
-  "bytes": 284064,
-  "tris": 6497,
+  "bytes": 278056,
+  "tris": 6299,
   "atlas": 512,
   "density": 32,
   "min": [
@@ -2364,7 +2364,7 @@
  "field_bench": {
   "name": "field_bench",
   "file": "models/v9/field_bench.glb",
-  "bytes": 215160,
+  "bytes": 215176,
   "tris": 4981,
   "atlas": 512,
   "density": 32,
