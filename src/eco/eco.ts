@@ -560,7 +560,10 @@ export class Eco {
           const k = this.cell(fl.x[i], fl.z[i]);
           this.nutr[k] = Math.min(2, this.nutr[k] + 0.15); this.seedN[k] = Math.min(20, this.seedN[k] + 3); this.seedSp[k] = fl.sp[i];
           this.pst[i] = 1; fruitShow(fl, i, 0); this.fruit[i] = 0;
-          fl.remove(i); this.felled++;
+          // V9: nothing pops out of existence. The tree FALLS (physics felling, pushed the titan's way); with no physics
+          // (a light QA page) it is stripped and trampled to a withered stand instead of vanishing
+          if (!this.fellTree?.(i, { x: c.vx, z: c.vz })) fl.eat(i, Math.max(0, fl.bio[i] - 0.06));
+          this.felled++;
           this.onFell?.(fl.x[i], fl.z[i]);
         }
       }
@@ -569,6 +572,8 @@ export class Eco {
   /** set by the view: a lightning bolt (for its flash) and a felled tree (for its dust) */
   onStrike: ((x: number, z: number) => void) | null = null;
   onFell: ((x: number, z: number) => void) | null = null;
+  /** set by the physics (src/physics/system.ts): fell plant i toward dir as a falling body; false when it cannot */
+  fellTree: ((i: number, dir: { x: number; z: number }) => boolean) | null = null;
   /** trees felled by titans */
   felled = 0;
 

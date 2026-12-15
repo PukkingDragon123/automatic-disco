@@ -45,6 +45,9 @@ export function install(g: Game) {
     const chips = new Chips(g.world.scene, gy);
     world.chips = chips;
     const fell = new Felling(g, world, chips);
+    // a titan's path: the trees it walks through fall (eco.ts), never vanish (past 40 trunks lying about, eco
+    // tramples them to withered stands instead, to keep the bodies few)
+    g.world.eco.fellTree = (i, dir) => fell.trees.length < 40 && !!fell.fell(i, dir, 1.6);
     const shells = new Shells(g, world, chips);
     // a blast flattens the growth round it too
     world.onExplode((at, r, power) => g.world.flora.impulse(at.x, at.z, r, Math.min(3, power / 4)));

@@ -439,6 +439,17 @@ export class Factory {
       if (R.b[k] !== B.ORE && R.b[k] !== B.CRYSTAL && this.seamAt[k] < 0) R.b[k] = B.GRAVEL;
       R.dirty.add(k);
     }
+    // the loose stones on the footprint (a seam's ring of ore nodes stood through a drill): each shifted off in a puff of
+    // grit, as a room's site is cleared (rocks.take); big formation rocks stay (why() keeps machines off those)
+    const T = this.g.world.terrain as unknown as { rocks?: { take?(p: { x: number; z: number; sx: number; sz: number; sy: number }): boolean } };
+    if (T.rocks?.take) for (const p of [...R.rocks]) {
+      const rr = Math.max(p.sx, p.sz); if (rr > 1.6) continue;
+      if (p.x + rr * 0.6 < cx || p.x - rr * 0.6 > cx + w || p.z + rr * 0.6 < cz || p.z - rr * 0.6 > cz + d) continue;
+      if (!T.rocks.take(p)) continue;
+      const salv = (this.g.colony as unknown as { salvage?: { nearRocks?: unknown[] } } | null)?.salvage, q = salv?.nearRocks?.indexOf(p) ?? -1;
+      if (q >= 0) salv!.nearRocks!.splice(q, 1);
+      try { this.g.fx.burst(p.x, R.heightAt(p.x, p.z) + Math.min(1, p.sy * 0.5), p.z, 6 + Math.min(10, Math.round(p.sx * 4)), 0x8c8478, { speed: 1.4, up: 1.6, size: 3, life: 0.7, grav: 7 }); } catch { /* no fx */ }
+    }
     const mx = cx + w / 2, mz = cz + d / 2, rad = Math.hypot(w, d) / 2 + 0.6, look = Math.max(CANOPY_MAX, CROWN_SEARCH);
     // the plants on the footprint, and every neighbour whose crown would hang over the crate or machine: a tree
     // within ~2.4 m of its trunk, a bush, fern or tall herb by its OWN crown (the real mesh's spread at its size and
