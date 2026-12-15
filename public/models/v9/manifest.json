@@ -761,18 +761,18 @@
  "burner": {
   "name": "burner",
   "file": "models/v9/burner.glb",
-  "bytes": 115432,
-  "tris": 3191,
-  "atlas": 256,
-  "density": 32,
+  "bytes": 216812,
+  "tris": 4802,
+  "atlas": 512,
+  "density": 120,
   "min": [
-   -0.5727,
-   -0.002,
-   -0.376
+   -0.5668,
+   -0.0098,
+   -0.396
   ],
   "max": [
-   0.55,
-   1.29,
+   0.56,
+   1.2807,
    0.378
   ],
   "nodes": {
@@ -801,35 +801,35 @@
  "burner_drill": {
   "name": "burner_drill",
   "file": "models/v9/burner_drill.glb",
-  "bytes": 286760,
-  "tris": 7275,
-  "atlas": 512,
-  "density": 32,
+  "bytes": 400368,
+  "tris": 7276,
+  "atlas": 1024,
+  "density": 120,
   "min": [
-   -1.0953,
-   -0.2,
-   -0.9951
+   -0.9936,
+   -0.17,
+   -0.9
   ],
   "max": [
-   0.98,
-   2.5625,
+   0.9936,
+   2.5632,
    1.0834
   ],
   "nodes": {
-   "part1": {
-    "at": [
-     -0.07,
-     0.57,
-     -0.48
-    ],
-    "parent": "body",
-    "kind": "part"
-   },
    "part0": {
     "at": [
      0.2,
      0.0,
      0.22
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
+   "part1": {
+    "at": [
+     -0.26,
+     0.57,
+     -0.62
     ],
     "parent": "body",
     "kind": "part"
@@ -854,9 +854,9 @@
    },
    "smoke": {
     "at": [
-     -0.31,
+     -0.8,
      2.46,
-     -0.12
+     -0.3
     ],
     "parent": "body",
     "kind": "anchor"
@@ -2279,19 +2279,19 @@
  "feed_mixer": {
   "name": "feed_mixer",
   "file": "models/v9/feed_mixer.glb",
-  "bytes": 179828,
-  "tris": 4506,
-  "atlas": 256,
-  "density": 32,
+  "bytes": 358132,
+  "tris": 6057,
+  "atlas": 1024,
+  "density": 120,
   "min": [
    -0.98,
    -0.085,
    -0.98
   ],
   "max": [
-   1.05,
+   0.98,
    1.78,
-   1.11
+   1.0908
   ],
   "nodes": {
    "part0": {
@@ -2303,20 +2303,20 @@
     "parent": "body",
     "kind": "part"
    },
+   "lamp": {
+    "at": [
+     0.715,
+     1.675,
+     -0.6
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
    "part1": {
     "at": [
      -0.25,
      0.55,
      0.45
-    ],
-    "parent": "body",
-    "kind": "part"
-   },
-   "lamp": {
-    "at": [
-     0.65,
-     1.47,
-     -0.55
     ],
     "parent": "body",
     "kind": "part"
@@ -2339,20 +2339,20 @@
     "parent": "body",
     "kind": "anchor"
    },
-   "out": {
-    "at": [
-     -0.25,
-     0.55,
-     0.95
-    ],
-    "parent": "body",
-    "kind": "anchor"
-   },
    "work": {
     "at": [
      -1.28,
      0.0,
      0.45
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "out": {
+    "at": [
+     -0.25,
+     0.55,
+     0.95
     ],
     "parent": "body",
     "kind": "anchor"
@@ -2364,18 +2364,18 @@
  "field_bench": {
   "name": "field_bench",
   "file": "models/v9/field_bench.glb",
-  "bytes": 245164,
-  "tris": 5724,
-  "atlas": 512,
-  "density": 32,
+  "bytes": 349416,
+  "tris": 5796,
+  "atlas": 1024,
+  "density": 120,
   "min": [
    -0.99,
    0.0,
-   -0.9951
+   -0.98
   ],
   "max": [
-   0.98,
-   1.7595,
+   0.997,
+   1.872,
    0.87
   ],
   "nodes": {
@@ -3222,19 +3222,19 @@
  "pen_cage_trap": {
   "name": "pen_cage_trap",
   "file": "models/v9/pen_cage_trap.glb",
-  "bytes": 172304,
-  "tris": 4092,
-  "atlas": 256,
-  "density": 32,
+  "bytes": 261756,
+  "tris": 3867,
+  "atlas": 1024,
+  "density": 120,
   "min": [
    -0.985,
    -0.0,
-   -0.985
+   -0.97
   ],
   "max": [
-   1.0,
-   2.31,
-   1.0247
+   0.985,
+   2.3658,
+   1.0437
   ],
   "nodes": {
    "door": {
@@ -3400,19 +3400,19 @@
  "pen_trough": {
   "name": "pen_trough",
   "file": "models/v9/pen_trough.glb",
-  "bytes": 179260,
-  "tris": 4666,
-  "atlas": 512,
-  "density": 32,
+  "bytes": 247432,
+  "tris": 4287,
+  "atlas": 1024,
+  "density": 120,
   "min": [
-   -1.0582,
-   -0.0217,
-   -0.8867
+   -1.04,
+   -0.009,
+   -0.8608
   ],
   "max": [
-   1.0371,
-   1.592,
-   0.5839
+   1.06,
+   1.638,
+   0.6449
   ],
   "nodes": {
    "in0": {
@@ -3653,10 +3653,10 @@
  "refinery": {
   "name": "refinery",
   "file": "models/v9/refinery.glb",
-  "bytes": 283680,
-  "tris": 7878,
-  "atlas": 512,
-  "density": 32,
+  "bytes": 442836,
+  "tris": 7950,
+  "atlas": 1024,
+  "density": 120,
   "min": [
    -1.48,
    -0.085,
@@ -3664,10 +3664,19 @@
   ],
   "max": [
    1.48,
-   3.6008,
+   3.559,
    1.5834
   ],
   "nodes": {
+   "lamp": {
+    "at": [
+     -0.45,
+     3.3,
+     -0.3
+    ],
+    "parent": "body",
+    "kind": "part"
+   },
    "part1": {
     "at": [
      0.05,
@@ -3686,29 +3695,11 @@
     "parent": "body",
     "kind": "part"
    },
-   "lamp": {
-    "at": [
-     -0.45,
-     3.3,
-     -0.3
-    ],
-    "parent": "body",
-    "kind": "part"
-   },
    "smoke": {
     "at": [
      0.35,
      2.3,
      -0.25
-    ],
-    "parent": "body",
-    "kind": "anchor"
-   },
-   "work": {
-    "at": [
-     -1.0,
-     0.0,
-     1.28
     ],
     "parent": "body",
     "kind": "anchor"
@@ -3736,6 +3727,15 @@
      0.2,
      0.5,
      1.6
+    ],
+    "parent": "body",
+    "kind": "anchor"
+   },
+   "work": {
+    "at": [
+     -1.0,
+     0.0,
+     1.28
     ],
     "parent": "body",
     "kind": "anchor"
@@ -7041,17 +7041,17 @@
  "smelter": {
   "name": "smelter",
   "file": "models/v9/smelter.glb",
-  "bytes": 184684,
-  "tris": 4768,
-  "atlas": 256,
-  "density": 32,
+  "bytes": 392824,
+  "tris": 7327,
+  "atlas": 1024,
+  "density": 120,
   "min": [
    -0.98,
    -0.085,
    -1.06
   ],
   "max": [
-   1.03,
+   1.0155,
    3.31,
    1.0834
   ],
