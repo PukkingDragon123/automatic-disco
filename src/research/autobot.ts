@@ -99,7 +99,7 @@ export class Bot {
       const k = d.docked ? (d.battery < d.def.battery - 1 ? 'charge' : 'idle') : `${d.order?.k ?? 'none'}${what}${d.working ? '+w' : ''}`;
       this.stats.carrier[k] = (this.stats.carrier[k] ?? 0) + 2;
     }
-    for (const [k, f] of [['salvage', () => this.salvage()], ['claw', () => this.claw()], ['hand', () => this.hand()], ['rooms', () => this.rooms()], ['machines', () => this.machines()], ['industry', () => this.industry()], ['beasts', () => this.beasts()], ['research', () => this.research()]] as [string, () => void][]) {
+    for (const [k, f] of [['salvage', () => this.salvage()], ['claw', () => this.claw()], ['hand', () => this.hand()], ['rooms', () => this.rooms()], ['machines', () => this.machines()], ['industry', () => this.industry()], ['beasts', () => this.beasts()], ['defence', () => this.defence()], ['research', () => this.research()]] as [string, () => void][]) {
       try { f(); } catch (e) { this.once('err-' + k + String(e).slice(0, 40), `bot ${k} error: ${String((e as Error)?.stack ?? e).slice(0, 300)}`); }
     }
   }
@@ -254,7 +254,8 @@ export class Bot {
     if (best || item !== 'wood' && item !== 'leaves') return best;
     const F = this.g.world.flora as unknown as Any;
     F.near(p.x, p.z, R, (i: number) => {
-      if (F.bio[i] < 0.35 || !F.species[F.sp[i]]?.tree || !ok(F.x[i], F.z[i]) || this.isBad(F.x[i], F.z[i])) return;
+      // (a grown tree: a stump's sapling is left to grow back, V9 pacing round 3)
+      if (F.bio[i] < 0.8 || !F.species[F.sp[i]]?.tree || !ok(F.x[i], F.z[i]) || this.isBad(F.x[i], F.z[i])) return;
       const d = Math.hypot(F.x[i] - p.x, F.z[i] - p.z); if (d < bd) { bd = d; best = { x: F.x[i], z: F.z[i], log: false }; }
     });
     return best;
@@ -578,7 +579,10 @@ export class Bot {
     // the works hall south of the pod: its first row on the pod's power (the constructor and assembler), the kiln
     // and the refinery (a pole at CI 3) behind
     const near = (o: Outline) => { const b = boundsOf(o); return Math.hypot(b.cx - pod.x, b.z0 - pod.z) <= 8 && Math.hypot(b.cx - pod.x, b.cz - pod.z) <= 12; };
-    if (!this.hall && this.has('plank') >= 30) this.hall = this.room(Math.min(10, maxSideFor(p.tier)), 8, at(0, 9), 'works hall', near);
+    // (else on any side of the pod within 16 m, on a pole line: south of the pod was "Too steep" in one run and the hall,
+    // the N2's assembler and the turrets' ammunition with it, never came)
+    const near16 = (o: Outline) => { const b = boundsOf(o); return Math.hypot(b.cx - pod.x, b.cz - pod.z) <= 16; };
+    if (!this.hall && this.has('plank') >= 30) this.hall = this.room(Math.min(10, maxSideFor(p.tier)), 8, at(0, 9), 'works hall', near) ?? (this.roomsBusy() ? null : this.roomNear(Math.min(10, maxSideFor(p.tier)), 8, [at(10, 0), at(-10, 0), at(0, -10), at(0, 13)], 'works hall', near16));
     if (this.hall?.done) this.furnish(this.hall, ['assembler', 'constructor', 'kiln', 'refinery'].filter((k) => p.has(k)));
     const built = (k: string) => (this.f.buildings as Any[]).find((b) => b.kind === k && !b.dead);
     // the kiln's earth: an excavator on the pod's power
@@ -600,7 +604,10 @@ export class Bot {
     const cable = motors * 2;
     this.recipe('constructor', [...(this.has('screw') < screws ? ['screw'] : []), ...(this.has('cable') < cable ? ['cable'] : []), ...(this.has('iron_rod') < 12 ? ['iron_rod'] : []), ...(this.has('copper_wire') < 10 ? ['copper_wire'] : []), 'iron_plate']);
     const chip = p.has('cortex_chip') && !this.tameWith('cortex_chip') && this.has('cortex_chip') < 1;
+    // (the turrets' ammunition first while they are short: the storyteller's raids come 90 s after the guard job)
+    const ammo = this.count('turret') > 0 && this.has('ammo') < 24;
     this.recipe('assembler', [
+      ...(ammo ? ['ammo', 'ammo_carbon'] : []),
       ...(chip ? ['cortex_chip'] : []),
       ...(chip && this.has('circuit') < 1 ? ['circuit'] : []),
       ...(this.has('vacuum_tube') < 1 ? ['vacuum_tube'] : []),
@@ -836,10 +843,19 @@ export class Bot {
     this.once(`pair-${m.id}-${f.id}-${why}`, why ? `no pairing ${m.name} x ${f.name}: ${why}` : `PAIR: ${m.name} x ${f.name} with a Gapejaw torso and a Mossback rump`);
   }
 
+  // ---------------------------------------------------------------- the defence (V9 pacing round 3)
+  /** once the guard job opens (the storyteller's first raid is 90 s behind it): two turrets on the pod's power, fed
+   *  ammunition from the assembler (industry's recipe list) */
+  private defence() {
+    const p = this.path, pod = this.c.pod; if (!p.has('turret')) return;
+    this.site('turret', { x: pod.x + 5, z: pod.z - 5 }, { power: true, n: 2 });
+  }
+
   // ---------------------------------------------------------------- the Research Desk: RP nodes in the PATH's order
   private research() {
     const p = this.path; if (!p.has('sys:rp')) return;
-    for (const n of NODES) {
+    // (the Sedative Dart first: the Fourhand's Knucklers are large beasts, and the cheaper nodes ahead of it spent the RP)
+    for (const n of p.has('capture:large') ? NODES : NODES.filter((q) => q.id === 'sedative_dart')) {
       if (!n.gate.rp || p.state(n.id) !== 'open') continue;
       const why = p.unlock(n.id);
       this.once('rp-' + n.id + why, why ? `RP: no ${n.name}: ${why}` : `RP: bought ${n.name} (${n.gate.rp} RP)`);
