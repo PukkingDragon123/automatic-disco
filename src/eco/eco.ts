@@ -23,10 +23,15 @@ import { RAMPS } from '../art/palette';
 import { profileOf, roleOf, type Guild } from './profile';
 import { StubClimate, SEASON, type ClimateLike, type SeasonFx, type Season } from './climate';
 import type { Role } from '../life/design';
+import { isBioSpecies } from '../beasts/biomes';
 
 /** metres per eco cell */
 export const CS = 4;
 const PASS_FRAMES = 40;
+/** growth-scale steps (a plant cropped to its nub grows back in 1/32 steps: no pop-in) */
+const GQ = 32;
+/** the share of its full size a plant shows from its forage: a cropped plant stands low and grows back up with it */
+const cropK = (bio: number) => 0.15 + 0.85 * Math.min(1, bio / 0.9);
 const ROLE_CAP: Partial<Record<Role | 'titan', number>> = { mite: 16, grazer: 9, tank: 4, stalker: 5, apex: 2, scavenger: 6, flyer: 10, snail: 8, titan: 3 };
 const SEASON_NAME: Record<Season, string> = { thaw: 'THAW', bloom: 'BLOOM', highsun: 'HIGH SUN', monsoon: 'MONSOON', eclipse: 'ECLIPSE', ember: 'EMBER', bloodtide: 'BLOOD TIDE', frost: 'FROST' };
 const SEASON_NOTE: Record<Season, string> = {
@@ -414,7 +419,7 @@ export class Eco {
     if ((this.trailT -= dt) <= 0) { this.trailT = 5; this.trailsTick(); }
     if ((this.trendT -= dt) <= 0) { this.trendT = 20; this.trendTick(); }
     if ((this.spreadT -= dt) <= 0) { this.spreadT = 2.5; this.spread(); }
-    if ((this.immT -= dt) <= 0) { this.immT = 75; this.immigrate(); }
+    if ((this.immT -= dt) <= 0) { this.immT = 30; this.immigrate(); }
     if ((this.groundT -= dt) <= 0) { this.groundT = 1; this.paintGround(); }
   }
 
@@ -461,7 +466,8 @@ export class Eco {
     this.moist0.set(this.moist);
     // plants: vigour from their habitat as it is now; per-cell starting stand
     const fl = w.flora, cap = fl.x.length;
-    this.vig = new Float32Array(cap); this.pst = new Uint8Array(cap); this.gq = new Uint8Array(cap).fill(8); this.tq = new Uint8Array(cap);
+    fl.onResprout = (i) => this.revive(i);
+    this.vig = new Float32Array(cap); this.pst = new Uint8Array(cap); this.gq = new Uint8Array(cap).fill(GQ); this.tq = new Uint8Array(cap);
     this.dd = new Float32Array(cap); this.fruit = new Uint8Array(cap); this.sprout = new Float32Array(cap);
     for (let i = 0; i < fl.n; i++) {
       const c = this.cell(fl.x[i], fl.z[i]);
@@ -625,14 +631,17 @@ export class Eco {
       if (tq !== this.tq[i] && this.tq[i] < 6) { this.tq[i] = tq; fl.setTint(i, DRY_TINT, tq * 0.16); }
       if (this.pst[i] === 2) {
         this.sprout[i] = Math.min(1, this.sprout[i] + dtp / 22);
-        const g = this.sprout[i] * (0.62 + 0.38 * v);
+        const g = Math.min(this.sprout[i], cropK(fl.bio[i])) * (0.62 + 0.38 * v);
         fl.setGrow(i, g);
-        if (this.sprout[i] >= 1) { this.pst[i] = 0; this.gq[i] = Math.round(g * 8); }
+        if (this.sprout[i] >= 1) { this.pst[i] = 0; this.gq[i] = Math.round(g * GQ); }
       } else {
         // the eclipse closes the flowers; frost shrinks the small growth back toward the root
         const close = (this.climate.season === 'eclipse' && FLOWER.has(sp.arch) ? 0.68 : 1) * (this.sfx.grow <= 0 && !sp.tree ? 0.8 : 1);
-        const gq = Math.round((0.62 + 0.38 * v) * 8 * close);
-        if (gq !== this.gq[i]) { this.gq[i] = gq; fl.setGrow(i, gq / 8); }
+        // ground cover cropped by grazing stands low and grows back up with its forage; a tree only as a sapling off its stump
+        const young = !sp.tree || this.young.has(i), ck = young ? cropK(fl.bio[i]) : 1;
+        if (ck >= 1 && sp.tree) this.young.delete(i);
+        const gq = Math.round((0.62 + 0.38 * v) * GQ * close * ck);
+        if (gq !== this.gq[i]) { this.gq[i] = gq; fl.setGrow(i, gq / GQ); }
       }
       // bare ground: eaten to the root and starved of water, or trampled flat by a crowd
       if (fl.bio[i] < 0.06 && (v < 0.3 || this.graze[c] > 0.55)) {
@@ -646,6 +655,17 @@ export class Eco {
       fruitShow(fl, i, this.pst[i] === 2 ? 0 : this.fruit[i] / 3);
       void NN;
     }
+  }
+  /** saplings off a felled tree's stump (they grow with their forage until full grown) */
+  private young = new Set<number>();
+  /** a felled tree's stump puts up a shoot (Flora.resprout): it stands again as a sapling at its nub */
+  revive(i: number) {
+    const fl = this.w.flora;
+    if (this.vig.length < fl.x.length) this.growArrays(fl.x.length);
+    this.pst[i] = 0; this.dd[i] = 0; this.fruit[i] = 0; this.young.add(i);
+    fruitShow(fl, i, 0);
+    this.gq[i] = Math.round((0.62 + 0.38 * this.vig[i]) * GQ * cropK(fl.bio[i]));
+    fl.setGrow(i, this.gq[i] / GQ);
   }
   private growFruit(i: number, v: number, dtp: number) {
     if (v > 0.6 && this.fruit[i] < 3 && hash01(i, Math.floor(this.t * 2), 23) < (dtp / 80) * this.sfx.fruit) this.fruit[i]++;
@@ -689,7 +709,7 @@ export class Eco {
   }
   private growArrays(cap: number) {
     const g = <T extends Float32Array | Uint8Array>(a: T, b: T, fill = 0) => { b.fill(fill as never); b.set(a); return b; };
-    this.vig = g(this.vig, new Float32Array(cap)); this.pst = g(this.pst, new Uint8Array(cap)); this.gq = g(this.gq, new Uint8Array(cap), 8);
+    this.vig = g(this.vig, new Float32Array(cap)); this.pst = g(this.pst, new Uint8Array(cap)); this.gq = g(this.gq, new Uint8Array(cap), GQ);
     this.tq = g(this.tq, new Uint8Array(cap)); this.dd = g(this.dd, new Float32Array(cap)); this.fruit = g(this.fruit, new Uint8Array(cap)); this.sprout = g(this.sprout, new Float32Array(cap));
   }
 
@@ -917,41 +937,52 @@ export class Eco {
     if (this.t - t < every) return;
     this.flags.set(key, this.t); f();
   }
-  /** a line that died out here may wander back in from the edge of the region when the land can feed it */
+  /** a line thinned out here walks back in from the edge of the region (V9 pacing round 3: every 30 s the thinnest
+   *  root species below 45% of what the land can carry, each at most once in 150 s; it enters on the edge farthest from
+   *  the camp, out of view, and walks to its range: the bestiary's catchable kinds to the camp's outskirts) */
   private immigrate() {
-    const w = this.w, R = w.region;
+    const w = this.w, R = w.region, L = R.landing;
     let wild = 0;
-    for (const c of w.creatures) if (!c.dead && c.faction === 'wild') wild++;
-    if (wild > WILD_CAP * 0.8) return;
-    const roots = w.reg.list.filter((s) => s.parent === null && s.owner === 'wild' && w.roles.has(s.id));
-    const cand = roots.filter((s) => { let n = 0; for (const c of w.creatures) if (!c.dead && c.faction === 'wild' && rootSp(w, c.sp) === s) n++; return n < 2; });
-    if (!cand.length || Math.random() > 0.45) return;
-    const sp = cand[Math.floor(Math.random() * cand.length)];
-    const role = w.roles.get(sp.id)!;
-    if (role === 'apex' && Math.random() < 0.6) return;
-    // enter where the land is best along an edge
+    const alive = new Map<Species, number>();
+    for (const c of w.creatures) if (!c.dead && c.faction === 'wild') { wild++; const r = rootSp(w, c.sp); alive.set(r, (alive.get(r) ?? 0) + 1); }
+    if (wild > WILD_CAP * 0.85) return;
+    let sp: Species | null = null, bk = 1;
+    for (const s of w.reg.list) {
+      if (s.parent !== null || s.owner !== 'wild' || !w.roles.has(s.id) || this.t < (this.immCD.get(s.id) ?? 0)) continue;
+      const n = alive.get(s) ?? 0, cap = Math.max(2, Math.round((ROLE_CAP[w.roles.get(s.id)!] ?? 6) * R.biome.fauna * this.sfx.cap));
+      if (n < Math.max(2, Math.round(cap * 0.45)) && n / cap < bk) { bk = n / cap; sp = s; }
+    }
+    if (!sp) return;
+    this.immCD.set(sp.id, this.t + 150);
+    const role = w.roles.get(sp.id)!, big = role === 'apex' || (role as string) === 'titan';
+    // enter where the land is best along an edge, far from the camp
     let bx = 0, bz = 0, bs = -1e9;
-    for (let k = 0; k < 10; k++) {
+    for (let k = 0; k < 16; k++) {
       const e = Math.floor(Math.random() * 4), t = 8 + Math.random() * (R.N - 16);
       const x = e === 0 ? 5 : e === 1 ? R.N - 5 : t, z = e === 2 ? 5 : e === 3 ? R.N - 5 : t;
       if (R.isWater(x, z) || R.isSolid(x, z)) continue;
-      const s = this.veg[this.cell(x, z)] + this.moist[this.cell(x, z)] * 0.3;
+      const s = this.veg[this.cell(x, z)] + this.moist[this.cell(x, z)] * 0.3 + Math.hypot(x - L.x, z - L.z) / R.N;
       if (s > bs) { bs = s; bx = x; bz = z; }
     }
     if (bs < -1e8) return;
-    const n = role === 'apex' ? 1 : 2 + Math.floor(Math.random() * 2);
+    // where it is headed: a catchable kind to the camp's outskirts (30-42 m out on its side), the rest a way inland
+    const bio = isBioSpecies(sp.design.beast), dl = Math.max(1, Math.hypot(bx - L.x, bz - L.z)), far = 30 + Math.random() * 12;
+    const hx = bio ? L.x + ((bx - L.x) / dl) * far : bx + (R.N / 2 - bx) * 0.3, hz = bio ? L.z + ((bz - L.z) / dl) * far : bz + (R.N / 2 - bz) * 0.3;
+    const n = big ? 1 : 2 + Math.floor(Math.random() * 3);
     const herd = w.newHerd();
     for (let k = 0; k < n; k++) {
       const c = w.spawn(sp, 'wild', bx + (Math.random() - 0.5) * 3, bz + (Math.random() - 0.5) * 3, false);
       if (!c) continue;
-      c.herd = herd; w.herds.get(herd)!.push(c); c.energy = 0.6;
-      c.homeX = clamp(bx + (R.N / 2 - bx) * 0.3, 6, R.N - 6); c.homeZ = clamp(bz + (R.N / 2 - bz) * 0.3, 6, R.N - 6);
+      c.herd = herd; w.herds.get(herd)!.push(c); c.energy = 0.7;
+      c.homeX = clamp(hx, 6, R.N - 6); c.homeZ = clamp(hz, 6, R.N - 6);
       if (role === 'apex') c.boss = true;
     }
     sp.extinct = false;
     const side = bx < 10 ? 'WEST' : bx > R.N - 10 ? 'EAST' : bz < 10 ? 'NORTH' : 'SOUTH';
     this.note('arrive', `${sp.name.toUpperCase()} WANDER IN FROM THE ${side}`, bx, bz);
   }
+  /** a species' next immigration (eco clock, s) */
+  private immCD = new Map<number, number>();
   private trailsTick() {
     const w = this.w;
     for (const [id, h] of w.herds) {

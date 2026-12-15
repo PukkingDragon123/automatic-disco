@@ -24,7 +24,7 @@ export interface PlantSpecies {
   /** habitat */
   fert: number; wetMin: number; wetMax: number; shore: boolean; water: boolean;
   weight: number; cluster: number;
-  /** biomass per plant when eaten / absorbed, regrowth s */
+  /** biomass per plant when eaten / absorbed, regrowth s (from a nub: 5 min for ground cover, 9 for a tree, V9 pacing round 3) */
   food: number; regrow: number; glow: boolean;
   /** blocks movement / casts big shadows */
   tree: boolean;
@@ -128,7 +128,7 @@ export function makeFlora(pal: Palette, biome: BiomeKey, seed: number): PlantSpe
       leaf: a === 'lily' ? RAMPS[sc.sec][3] : foliage, accent: a === 'fungus' ? r.pick([RAMPS.bone[4], RAMPS[sc.acc[0]][4], accent]) : a === 'crystalbloom' ? pal.crystal : accent, trunk: RAMPS[r.pick(sc.bark)][3],
       glowRamp: i % 2 === 0 ? sc.glow : sc.glow2, accent2: RAMPS[sc.acc2][4],
       fert: s.fert, wetMin: s.wet[0], wetMax: s.wet[1], shore: !!s.shore, water: !!s.water,
-      weight: s.weight, cluster: s.cluster, food: s.food, regrow: s.tree ? 240 : 60, glow, tree: !!s.tree, anim: ANIM[a] ?? 0, sprites: [],
+      weight: s.weight, cluster: s.cluster, food: s.food, regrow: s.tree ? 540 : 300, glow, tree: !!s.tree, anim: ANIM[a] ?? 0, sprites: [],
     });
   });
   // mineral-crust algae: placed only round hot springs (flora.ts), never by the normal roll (weight 0)

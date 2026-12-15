@@ -64,6 +64,9 @@ const STROKE = 2, BUCK_S = 2, PICK_S = 0.9, STRIP_S = 1.5;
 const LEAVES_ARMFUL = 16;
 /** a crown left lying rots away after this long (s) */
 const SLASH_LIFE = 150;
+/** seconds after a tree comes down before its stump puts up a shoot; the sapling grows back over its species'
+ *  regrow time (world/plantArt.ts, 9 min for a tree), and once full grown it can be felled again (V9 pacing round 3) */
+const RESPROUT_S = 45;
 const SAVE_KEY = (seed: number) => `oddworld.fell.${seed}`;
 
 /** the flora's per-plant variant, seed and state (its instance records: private there, read here) */
@@ -106,6 +109,8 @@ export class Felled {
   top: THREE.Mesh | null = null; clip = new THREE.Vector4(0, 1e9, 0, 0);
   butt: THREE.Object3D | null = null;
   bucked = 0;
+  /** seconds down, and whether the stump has put up its shoot */
+  sproutT = 0; sprouted = false;
   /** the next bucking cut (tree-local height) when a cutter with a limited reach picked its own, else -1 (LOG_LEN on) */
   cutHi = -1;
   constructor(readonly i: number, readonly sp: PlantSpecies, readonly si: number, readonly v: number, readonly base: THREE.Vector3, readonly sh: Shape, readonly seedF: number, readonly flex: number) {}
@@ -248,7 +253,7 @@ export class Felling {
     const FP = this.FP, si = F.sp[i], v = FP.pvar[i], sd = FP.pseed[i];
     const pg = F.plantGeo(si, v, 0); if (!pg) return null;
     const yaw = hash01(i, sd, 41) * Math.PI * 2, sc = 0.9 + hash01(i, sd, 43) * 0.2, grow = Math.max(0.3, FP.state[i * 12 + 3] / 255);
-    const moss = this.g.world.mossAtXZ(F.x[i], F.z[i]), gm = 1 - Math.max(0, Math.min(1, (moss - 0.4) * 1.8)) * 0.45;
+    const moss = this.g.world.mossAtXZ(F.x[i], F.z[i]), gm = 1 - Math.max(1 - F.bio[i], Math.max(0, Math.min(1, (moss - 0.4) * 1.8))) * 0.45; // (as the flora shader withers it)
     const sh = analyse(pg, sc * grow * gm, yaw); if (!sh) return null;
     const base = new THREE.Vector3(F.x[i], this.g.region.heightAt(F.x[i], F.z[i]), F.z[i]);
     return { sp, si, v, sd, sc: sc * grow, sh, base, seedF: hash01(i, 7, sd), flex: 0.8 + hash01(i, 3, sd) * 0.4 };
@@ -762,6 +767,10 @@ export class Felling {
   update(dt: number) {
     const F = this.g.world.flora;
     for (const t of this.trees) {
+      // the stump puts up a shoot: the plant stands again as a sapling, and is a tree that can be felled once grown
+      if (!t.sprouted && (t.phase === 'down' || t.phase === 'cleared') && (t.sproutT += dt) > RESPROUT_S) {
+        t.sprouted = true; this.byPlant.delete(t.i); F.resprout(t.i); this.dirty = true;
+      }
       if (t.phase === 'cleared') continue;
       t.t += dt;
       if (t.phase === 'cut') {
@@ -827,7 +836,7 @@ export class Felling {
     const out = this.trees.map((t) => {
       const b = t.body, p = b?.pos, q = b?.quat;
       return {
-        i: t.i, ph: t.phase === 'cut' ? (t.cuts > 0 ? 'cut' : 'cut0') : t.phase === 'falling' ? 'down' : t.phase, cuts: t.cuts, dir: [t.dir.x, t.dir.z], lo: t.lo, limbed: t.limbed, stripped: t.stripped, slashT: t.slashT,
+        sp: t.sprouted ? 1 : 0, i: t.i, ph: t.phase === 'cut' ? (t.cuts > 0 ? 'cut' : 'cut0') : t.phase === 'falling' ? 'down' : t.phase, cuts: t.cuts, dir: [t.dir.x, t.dir.z], lo: t.lo, limbed: t.limbed, stripped: t.stripped, slashT: t.slashT,
         pose: p && q ? [p.x, p.y, p.z, q.x, q.y, q.z, q.w] : null,
         logs: t.logs.map((l) => [l.body.pos.x, l.body.pos.y, l.body.pos.z, l.body.quat.x, l.body.quat.y, l.body.quat.z, l.body.quat.w, l.L, l.r, l.n]),
       };
@@ -836,7 +845,7 @@ export class Felling {
   }
   /** a resumed game: the felled trees stay felled, their trunks and logs lie where they were */
   restore() {
-    let d: { v: number; trees: { i: number; ph: string; cuts: number; dir: [number, number]; lo: number; limbed: boolean; stripped: number; slashT: number; pose: number[] | null; logs: number[][] }[] } | null = null;
+    let d: { v: number; trees: { i: number; ph: string; cuts: number; dir: [number, number]; lo: number; limbed: boolean; stripped: number; slashT: number; pose: number[] | null; logs: number[][]; sp?: number }[] } | null = null;
     try { d = JSON.parse(localStorage.getItem(SAVE_KEY(this.g.opts.seed)) ?? 'null'); } catch { d = null; }
     if (!d || d.v !== 1) return;
     for (const s of d.trees) {
@@ -849,6 +858,7 @@ export class Felling {
       this.startFall(t, 0);
       if (t.hinge) { this.P.unjoint(t.hinge as never); t.hinge = null; }
       stumpSolid(t, true);
+      if (s.sp) t.sproutT = RESPROUT_S;
       t.crashT = 0; t.phase = 'down'; t.lo = s.lo; t.limbed = s.limbed; t.stripped = s.stripped; t.slashT = s.slashT; t.clip.x = s.lo;
       const b = t.body!;
       if (s.ph === 'cleared' || !s.pose) { this.removeSlash(t); }

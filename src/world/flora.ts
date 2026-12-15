@@ -95,6 +95,8 @@ interface Rng { a: number; b: number; list: Int32Array; n: number; sig: number }
 const I3D: [string, number, number][] = [['iA', 4, 0], ['iB', 4, 4]];
 const ICARD: [string, number, number][] = [['cA', 4, 0], ['cB', 4, 4], ['cR', 4, 8], ['cC', 4, 12]];
 
+/** the least of a plant grazing leaves: a nub it grows back from (the shader hides a plant below 0.02) */
+export const NUB = 0.03;
 export class Flora {
   readonly species: PlantSpecies[];
   /** the painted sprites (far LOD, ground decals) */
@@ -839,9 +841,10 @@ export class Flora {
     }
     this.near(x, z, rad, (i) => { if (R.heightAt(this.x[i], this.z[i]) < R.water - 0.05 && this.bio[i] > 0) { this.bio[i] = 0; this.setHealth(i); } });
   }
-  /** take up to amt (fraction of the plant); returns biomass gained */
+  /** take up to amt (fraction of the plant); returns biomass gained. A plant cropped to the root keeps a nub (NUB) it
+   *  grows back from over its species' regrow time: nothing grazed winks out and pops back (V9 pacing round 3) */
   eat(i: number, amt: number): number {
-    const take = Math.min(this.bio[i], amt);
+    const take = Math.min(this.bio[i] - NUB, amt);
     if (take <= 0) return 0;
     this.bio[i] -= take;
     this.setHealth(i);
@@ -888,6 +891,18 @@ export class Flora {
     this.sset(i, 1, 0, (rgb >> 16) & 255); this.sset(i, 1, 1, (rgb >> 8) & 255); this.sset(i, 1, 2, rgb & 255);
     this.tintK[i] = Math.max(0, Math.min(63, Math.round(k * 63))); this.packB(i);
   }
+  /** a felled tree's stump puts up a shoot (world/fell.ts): plant i stands again at a nub and grows back over its
+   *  species' regrow time (8-10 min for a tree); only a plant `remove` took out */
+  resprout(i: number) {
+    if (i < 0 || i >= this.n || this.bio[i] > 0) return;
+    const key = (Math.floor(this.z[i] / 4) << 8) | Math.floor(this.x[i] / 4);
+    let c = this.cells.get(key); if (!c) this.cells.set(key, (c = [])); if (!c.includes(i)) c.push(i);
+    // (a shoot, not the old tree: the ecosystem sets its sapling size; without one it stands small)
+    this.bio[i] = NUB; this.setHealth(i); this.setGrow(i, 0.1); this.recovering.add(i); this.canopyDirty = true;
+    this.onResprout?.(i);
+  }
+  /** set by the ecosystem: a plant that stands again (its life cycle restarts) */
+  onResprout: ((i: number) => void) | null = null;
   /** take a plant out of the world for good */
   remove(i: number) {
     this.bio[i] = 0; this.setHealth(i); this.recovering.delete(i); this.canopyDirty = true;

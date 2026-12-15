@@ -68,11 +68,11 @@ export const ROWS: Row[] = [
   { t: '0:24', min: 24, trigger: 'Teo dies', gate: { step: 'teo_dies' }, unlocks: ['rogue_meter', 'memorial', 'colony_index'], world: ['grave', 'sky-clears'] },
   { t: '0:28', min: 28, trigger: '2nd species (Mossback)', gate: { step: 'second_species' }, unlocks: ['sampler_sequencer', 'splice_rig', 'breeding_pen'], world: [] },
   { t: '0:35', min: 35, trigger: 'CI 1', gate: { ci: 1 }, unlocks: ['constructor', 'brick_kiln', 'window'], world: ['memorial-poster'] },
-  { t: '0:45', min: 45, trigger: 'CI 2', gate: { ci: 2 }, unlocks: ['foundry', 'assembler', 'composter'], world: ['fields-green'] },
-  { t: '0:55', min: 55, trigger: 'First Dungbull', gate: { step: 'dungbull' }, unlocks: ['feed_mixer', 'barn', 'field_zone'], world: [] },
-  { t: '1:05', min: 65, trigger: 'CI 3', gate: { ci: 3 }, unlocks: ['research_desk', 'refinery', 'cortex_chip'], world: ['power-poles'] },
+  { t: '0:45', min: 45, trigger: 'CI 2', gate: { ci: 2 }, unlocks: ['foundry', 'assembler', 'composter', 'feed_mixer', 'field_zone'], world: ['fields-green'] },
+  { t: '0:55', min: 55, trigger: 'First Dungbull', gate: { step: 'dungbull' }, unlocks: ['barn'], world: [] },
+  { t: '1:05', min: 65, trigger: 'CI 3', gate: { ci: 3 }, unlocks: ['research_desk', 'refinery', 'cortex_chip', 'gripper_arm'], world: ['power-poles'] },
   { t: '1:20', min: 80, trigger: 'N2 beast runs a machine', gate: { step: 'n2_machine' }, unlocks: ['clinic', 'splice_slot3', 'cargo_frame'], world: [] },
-  { t: '1:35', min: 95, trigger: 'CI 4', gate: { ci: 4 }, unlocks: ['implant_fab', 'gripper_arm', 'sheet_iron'], world: ['survey-beacon'] },
+  { t: '1:35', min: 95, trigger: 'CI 4', gate: { ci: 4 }, unlocks: ['implant_fab', 'sheet_iron'], world: ['survey-beacon'] },
   { t: '1:50', min: 110, trigger: 'First Fourhand', gate: { step: 'fourhand' }, unlocks: ['guard_job', 'armour_plating'], world: ['predators-ridge', 'first-raid'] },
   { t: '2:00', min: 120, trigger: 'CI 5', gate: { ci: 5 }, unlocks: ['cortex_lattice', 'splice_slot4', 'concrete'], world: ['weather-mast'] },
 ];
@@ -165,21 +165,24 @@ export const NODES: PathNode[] = [
   T(9, 'foundry', 'Foundry', 'works', ['foundry', 'item:steel_ingot', 'boiler', 'steamgen', 'pump'], { pic: 'b:foundry', words: 'Steel from ore and coal. A boiler for more power.' }, 'b:foundry', 'furnace'),
   T(9, 'assembler', 'Assembler', 'works', ['assembler', 'miner2', 'sys:blueprint'], { pic: 'b:assembler', words: 'Two parts in, one better part out.' }, 'b:assembler', 'gear', 1),
   T(9, 'composter', 'Composter', 'beasts', ['composter', 'item:fertilizer'], { pic: 'b:composter', words: 'Dung and stalks rot into fertilizer. Nothing wasted.' }, 'b:spreader', 'sprout', 2),
+  // (the Field and the Feed Mixer with CI 2, before the Dungbull: the leaves in the pod's reach ran out at 1:25 and
+  // the herd starved waiting on them)
+  T(9, 'feed_mixer', 'Feed Mixer', 'beasts', ['feed_mixer', 'item:fodder'], { pic: 'b:feed_mixer', words: 'Grass and grain mixed right. A herd eats a lot.' }, 'b:feedvat', 'sapling', 3),
+  T(9, 'field_zone', 'Field', 'beasts', ['field', 'item:grass', 'planter'], { pic: 'i:grass', words: 'Fertilize a field and the grass comes back thicker.' }, 'b:planter', 'sprout', 4),
   // 0:55 the first Dungbull
-  T(10, 'feed_mixer', 'Feed Mixer', 'beasts', ['feed_mixer', 'item:fodder'], { pic: 'b:feed_mixer', words: 'Grass and grain mixed right. A herd eats a lot.' }, 'b:feedvat', 'sapling'),
   T(10, 'barn', 'Barn', 'rooms', ['room:barn', 'lamp'], { pic: 'b:floodlight', words: 'A pen with a window, a lamp and a bed each.' }, 'room_barn', 'shield', 1),
-  T(10, 'field_zone', 'Field', 'beasts', ['field', 'item:grass', 'planter'], { pic: 'i:grass', words: 'Fertilize a field and the grass comes back thicker.' }, 'b:planter', 'sprout', 2),
   // 1:05 CI 3
   T(11, 'research_desk', 'Research Desk', 'lab', ['research_desk', 'shelf', 'room:research_room', 'sys:rp'], { pic: 'b:research_desk', words: 'A desk and a shelf of samples. Read them, learn more.' }, 'station', 'lens'),
   T(11, 'refinery', 'Refinery', 'works', ['refinery', 'item:plastic', 'item:rubber', 'belt2', 'lift'], { pic: 'b:refinery', words: 'Oil and water into plastic and rubber.' }, 'b:refinery', 'drop', 1),
   T(11, 'cortex_chip', 'Cortex Chip (N2)', 'lab', ['item:cortex_chip'], { pic: 'i:cortex_chip', words: 'Two jobs, machines, a fight. A smarter beast.' }, 'logic', 'nodes', 2),
+  // (the Gripper Arm with CI 3: the Fourhand's two hands, before the 1:50 row)
+  T(11, 'gripper_arm', 'Gripper Arm', 'cyber', ['cy:cy_gripper'], { pic: 'cy_gripper', words: 'Two more hands on a Fourhand. Twice the work.' }, 'arm_grapple', 'claw', 1),
   // 1:20 an N2 beast runs a machine
   T(12, 'clinic', 'Clinic', 'rooms', ['room:clinic'], { pic: 'b:implant_table', words: 'A clean floor and a lamp. Implants heal faster here.' }, 'station', 'cross'),
   T(12, 'splice_slot3', 'Third Splice Slot', 'lab', ['splice:3'], { pic: 'dock_lab', words: 'Three grafts on one calf. Read the odds first.' }, 'dock_lab', 'dna', 1),
   T(12, 'cargo_frame', 'Cargo Frame', 'cyber', ['cy:cy_cargo'], { pic: 'cy_cargo', words: 'A frame on a long back. Thirty loads at a trot.' }, 'arm_grapple', 'crate', 2),
   // 1:35 CI 4
   T(13, 'implant_fab', 'Manufacturer + Implant Fab', 'works', ['manufacturer', 'implant_fab', 'belt3', 'miner3'], { pic: 'b:manufacturer', words: 'Servos, control units, implants. The big shop.' }, 'b:manufacturer', 'factory'),
-  T(13, 'gripper_arm', 'Gripper Arm', 'cyber', ['cy:cy_gripper'], { pic: 'cy_gripper', words: 'Two more hands on a Fourhand. Twice the work.' }, 'arm_grapple', 'claw', 1),
   T(13, 'sheet_iron', 'Sheet-Iron Walls', 'rooms', ['room:sheet_iron'], { pic: 'i:iron_plate', words: 'Corrugated iron on rails. Cold, but it holds.' }, 'pod_plating', 'shield', 2),
   // 1:50 the first Fourhand
   T(14, 'guard_job', 'Guard Job', 'beasts', ['job:guard', 'dock:troops', 'turret'], { pic: 'dock_troops', words: 'Something on the ridge is watching. Post a guard.' }, 'dock_troops', 'arms'),
@@ -238,7 +241,7 @@ export const SKILL_FEATURE: Record<string, string> = {
   works: 'dock:build', steam: 'foundry', chem: 'refinery', robotics: 'robotfab', haul: 'dock:beasts', operate: 'item:cortex_chip',
   // the rest of the v8 tree: each gate now opens with the PATH node that took its place
   belt2: 'belt2', belt3: 'belt3', miner2: 'miner2', miner3: 'miner3', turret: 'turret',
-  sow: 'planter',            // the Seed Planter comes with the Field (row 0:55)
+  sow: 'planter',            // the Seed Planter comes with the Field (row 0:45: the herd's grass before the Dungbull)
   convert: 'cage_trap',      // the Neural Graft's conversion is the Cage Trap's catch now (row 0:12)
   blueprint: 'sys:blueprint', // copy and paste a group of machines: with the Assembler (CI 2)
   atomic: 'robotfab',        // the Atomic Pile powers nothing in ODDWORLD before the robot works (RP, CI 5)

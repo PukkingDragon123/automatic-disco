@@ -263,13 +263,14 @@ export class World {
       // food and water set the cap (eco.capacity); the wild as a whole stays within a performance budget
       let wild = 0;
       for (const o of this.creatures) if (!o.dead && o.faction === 'wild') wild++;
-      return wild < WILD_CAP && this.countLineage(c.sp) < this.eco.capacity(c);
+      // (the wild line only: the colony's tame herd of the same kind left its wild cousins no room to breed)
+      return wild < WILD_CAP && this.countLineage(c.sp, 'wild') < this.eco.capacity(c);
     }
     return this.mossAtXZ(c.x, c.z) > 0.5 && (this.ownedSupply?.(c.faction) ?? 0) > 0;
   }
   ownedSupply?: (f: Faction) => number;
   private rootOf(sp: Species): Species { let s = sp; while (s.parent !== null) s = this.reg.get(s.parent); return s; }
-  private countLineage(sp: Species) { const root = this.rootOf(sp); let n = 0; for (const c of this.creatures) if (!c.dead && this.rootOf(c.sp) === root) n++; return n; }
+  private countLineage(sp: Species, faction?: Faction) { const root = this.rootOf(sp); let n = 0; for (const c of this.creatures) if (!c.dead && (!faction || c.faction === faction) && this.rootOf(c.sp) === root) n++; return n; }
 
   breed(c: Creature) {
     const r = new Rand(hash01(c.id, this.time * 1000, 3) * 1e9);
