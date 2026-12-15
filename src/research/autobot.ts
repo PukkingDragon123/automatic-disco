@@ -99,7 +99,8 @@ export class Bot {
     if (p.has('hand:fodder') && leaves < 16) w.push('leaves');
     if (ore < 12) w.push('ore');
     if (wood < 40) w.push('wood');
-    if (this.has('copper_ore') + this.has('copper_ingot') * 2 + this.has('copper_wire') < 12) w.push('copper_ore');
+    // (copper: the tabs and the Implant Table, then the lab's benches, the splice rig and the chips)
+    if (this.has('copper_ore') + this.has('copper_ingot') * 2 + this.has('copper_wire') < (p.has('sampler') ? 30 : 12)) w.push('copper_ore');
     if (this.has('gravel') < (this.glassNeed() > 0 ? 40 : 20)) w.push('gravel');
     if (p.has('hand:fodder') && leaves < 40) w.push('leaves');
     if (p.has('refinery') && this.has('coal') < 16) w.push('coal');
@@ -158,7 +159,6 @@ export class Bot {
     const carrierBusy = !(this.c.drones as Any[]).some((d) => d.kind === 'carrier' && d.hp > 0 && d.docked && !d.order && !d.steering && !d.cargo && !d.load && !d.loadObj && !d.carrying && !d.resume);
     // (the bait: a cage trap waits on leaf fodder, so a felled crown comes first while the leaves are short)
     const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead).length + (this.f.sites.list as Any[]).filter((s) => s.kind === 'cage_trap').length;
-    let far: string | undefined;
     // (and the beds' and nests' fibre: two leaves a fibre)
     const herdN = this.herd().length, fibreLow = this.path.has('hand:fibre') && this.path.done('capture') && this.has('fibre') < 8;
     const leafLow = this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < 12 + herdN * 8 + (fibreLow ? 16 : 0);
@@ -176,15 +176,19 @@ export class Bot {
     const foodLow = this.path.has('hand:fodder') && herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < herdN * 8;
     const farOk = (it: string) => this.wants().includes(it) && this.has(it) < 12 && !(this.spots.get(it) ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)));
     if (carrierBusy) return;
-    if (foodLow) far = 'leaves';
-    else if (woodLow < 8) far = 'wood';
-    else if (this.path.done('machine_plate') && (far = (['coal', 'gravel'] as const).find(farOk))) { /* rock or coal */ }
-    else if (leafLow) far = 'leaves';
-    else if (!armsWood && (woodLow < 16 || (woodLow < 30 && !(this.f?.sites?.list?.length)))) far = 'wood';
-    if (!far) return;
-    const t = this.treeFar(far === 'wood' ? undefined : far); if (!t) { this.once('far-none-' + far, `carrier: no ${far} in the control range`); return; }
-    const why = S.mineFar(t.x, t.z);
-    this.once('far-' + far + why + t.log, why ? `carrier: no ${far} (${why})` : `carrier: winch on ${far === 'wood' ? (t.log ? 'a felled log' : 'a tree') : far === 'leaves' ? (t.log ? 'a crown' : 'a tree') + ' for leaves' : far + ' past the arms'}`);
+    const order: string[] = [];
+    if (foodLow) order.push('leaves');
+    if (woodLow < 8) order.push('wood');
+    if (this.path.done('machine_plate')) order.push(...['copper_ore', 'coal', 'gravel'].filter(farOk));
+    if (leafLow) order.push('leaves');
+    if (!armsWood && (woodLow < 16 || (woodLow < 30 && !(this.f?.sites?.list?.length)))) order.push('wood');
+    // (the first errand with a source in the control range)
+    for (const it of order) {
+      const t = this.treeFar(it === 'wood' ? undefined : it); if (!t) { this.once('far-none-' + it, `carrier: no ${it} in the control range`); continue; }
+      const why = S.mineFar(t.x, t.z);
+      this.once('far-' + it + why + t.log, why ? `carrier: no ${it} (${why})` : `carrier: winch on ${it === 'wood' ? (t.log ? 'a felled log' : 'a tree') : it === 'leaves' ? (t.log ? 'a crown' : 'a tree') + ' for leaves' : it + ' past the arms'}`);
+      if (!why) return;
+    }
   }
   /** wood past the arms: a felled log or trunk lying near the pod first (the trees the carrier already cut), else the
    *  nearest standing tree */
@@ -198,7 +202,7 @@ export class Bot {
       const s = S.sourceAt(p.x + x, p.z + z);
       if (typeof s !== 'string' && s.k !== 'tree' && s.k !== 'piece' && s.item === item) { bd = d; best = { x: p.x + x, z: p.z + z, log: true }; }
     }
-    if (best || item === 'gravel' || item === 'coal') return best;
+    if (best || item !== 'wood' && item !== 'leaves') return best;
     const F = this.g.world.flora as unknown as Any;
     F.near(p.x, p.z, R, (i: number) => {
       if (F.bio[i] < 0.35 || !F.species[F.sp[i]]?.tree || !ok(F.x[i], F.z[i])) return;
