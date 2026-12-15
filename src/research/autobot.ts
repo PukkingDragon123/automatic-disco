@@ -44,7 +44,7 @@ export class Bot {
   stats = { mined: {} as Record<string, number>, carrier: {} as Record<string, number> };
   constructor(readonly g: Game, readonly log: (s: string) => void) {
     this.G = g as unknown as Any;
-    g.on('hand-mined', (d: { item?: string; by?: string; n?: number }) => { const k = `${d?.item}:${d?.by}`; this.stats.mined[k] = (this.stats.mined[k] ?? 0) + (d?.n ?? 1); });
+    g.on('hand-mined', (d: { item?: string; by?: string; n?: number }) => { if (String(d?.by).startsWith('CARRIER')) this.carMinedT = this.path.played(); const k = `${d?.item}:${d?.by}`; this.stats.mined[k] = (this.stats.mined[k] ?? 0) + (d?.n ?? 1); });
     g.on('teo-dead', (d: { grave?: Spot | null }) => { this.grave = d?.grave ?? null; this.log(`TEO DIED: grave ${this.grave ? `${this.grave.x.toFixed(0)},${this.grave.z.toFixed(0)}` : 'none'}`); });
     g.on('beast-caught' as never, ((d: { species?: string }) => this.log(`CAUGHT a ${d?.species}`)) as never);
     g.on('room-enclosed', () => this.log('a room is enclosed'));
@@ -83,7 +83,13 @@ export class Bot {
     if (this.thinkT > 0 || !this.c?.ready) return;
     this.thinkT = 2;
     for (const d of this.c.drones as Any[]) if (d.kind === 'carrier') {
-      const k = d.docked ? (d.battery < d.def.battery - 1 ? 'charge' : 'idle') : `${d.order?.k ?? 'none'}${d.working ? '+w' : ''}`;
+      const src = d.order?.k === 'mine' ? this.c.salvage?.sourceAt?.(d.order.x, d.order.z) : null, what = src ? `:${typeof src === 'string' ? src.slice(0, 18) : src.name ?? src.item}` : '';
+      // (a carrier on a mine order that has brought nothing in 90 s, 4 minutes at a winch, is called home: a spent source held it for good)
+      const now = this.path.played();
+      if (d.order !== this.carOrder) { this.carOrder = d.order; this.carOrderT = now; }
+      const lim = d.working ? 240 : 90;
+      if (d.order?.k === 'mine' && !d.load && now - this.carOrderT > lim && now - this.carMinedT > lim) { this.log(`carrier: called home from ${what.slice(1) || 'its mine order'} (nothing in ${lim} s)`); d.order = { k: 'return' }; d.resume = null; }
+      const k = d.docked ? (d.battery < d.def.battery - 1 ? 'charge' : 'idle') : `${d.order?.k ?? 'none'}${what}${d.working ? '+w' : ''}`;
       this.stats.carrier[k] = (this.stats.carrier[k] ?? 0) + 2;
     }
     for (const [k, f] of [['salvage', () => this.salvage()], ['claw', () => this.claw()], ['hand', () => this.hand()], ['rooms', () => this.rooms()], ['machines', () => this.machines()], ['industry', () => this.industry()], ['beasts', () => this.beasts()], ['research', () => this.research()]] as [string, () => void][]) {
@@ -199,6 +205,7 @@ export class Bot {
   }
   /** wood past the arms: a felled log or trunk lying near the pod first (the trees the carrier already cut), else the
    *  nearest standing tree */
+  private carOrder: unknown = null; private carOrderT = 0; private carMinedT = 0;
   private farMiss = new Map<string, number>();
   private treeFar(item = 'wood'): (Spot & { log: boolean }) | null {
     // (a miss is remembered for 20 s: the scan is 2,500 probes)
