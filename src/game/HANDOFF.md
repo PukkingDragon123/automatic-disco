@@ -45,8 +45,10 @@ Two games share this repo: **ODDWORLD** (colony sim, `index.html`) and **EXTANT*
 3. **ODDWORLD UI rebuilt in Blender** (render panels, screens, buttons, gauges, odometer counters; crisp
    condensed sans for body text). Sample one panel first.
 4. **EXTANT on ODDWORLD's engine** + pixel-art claws/bone/genetics UI, using the new creature system.
-- **Paused by the user:** gameplay fixes. ODDWORLD is unwinnable after about 1:45: leaf fodder runs out and all
-  faction waves hit at once. Partial pacing fixes are committed (up to c54712f).
+5. **Gameplay + release cleanup** (added by the user, runs last): finish the pacing round 3 plan (ODDWORLD is
+   unwinnable after about 1:45: fodder runs out and all faction waves hit at once; partial fixes up to c54712f),
+   then the [G], [M] and [R] items in `src/game/ISSUES.md`: blocked pacing rows, wildlife die-off, MERIDIAN fixes,
+   a slim single-file build under 16 MB, republishing the artifact, the Windows zips and a draft PR.
 
 ## Useful facts
 - Checks: `npx tsc --noEmit` and `node scripts/check-split.mjs` (there is no npm script for check-split).

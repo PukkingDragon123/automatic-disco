@@ -1,7 +1,7 @@
 # Open issues (all known, 2026-12-15) — each tagged with the queue step in HANDOFF.md that fixes it
 
 Tags: [Q1] colour/light/texture/declutter · [Q2] creature remake · [Q3] ODDWORLD Blender UI ·
-[Q4] EXTANT on ODDWORLD engine · [G] gameplay (paused by user) · [R] release QA · [M] MERIDIAN
+[Q4] EXTANT on ODDWORLD engine · [G] gameplay (step 5) · [R] release QA (step 5) · [M] MERIDIAN (step 5)
 
 ## User's big complaints (top priority)
 - [Q1] ODDWORLD looks messy: about 3,000 deco pieces, leaf litter, flowers, sparks, glows. Colours are oversaturated and the lighting ugly and unrealistic.
