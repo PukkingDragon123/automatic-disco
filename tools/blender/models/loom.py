@@ -14,6 +14,8 @@ from _factory import plank, stencil, deco, work_station, AX, AZ
 MODELS = ['loom']
 m = Model('loom', density=32, notes='loom; part0 = heddles (bob y), part1 = beater (rock x), part2 = spinning wheel (spin z)')
 b = m.body
+import _detail as D
+D.recolor(m, {'wood_dark': 'wood_paint_blue', 'iron': 'iron_rusty'})
 # ---- the floor: boards on bearers
 for z in (-0.7, 0.6):
     b.box((1.9, 0.07, 0.1), at=(0, 0.035, z), zone='wood_dark', bevel=0.012)
@@ -142,4 +144,6 @@ b.cyl(0.05, 0.03, at=(LXX, LYY + 0.12, LZZ), zone='iron', sides=8, r2=0.025)
 b.cyl(0.045, 0.02, at=(LXX, LYY - 0.1, LZZ), zone='iron', sides=8)
 lamp = m.part('lamp', pivot=(LXX, LYY + 0.01, LZZ))
 lamp.cyl(0.035, 0.18, at=(LXX, LYY + 0.01, LZZ), zone='glow_white', sides=8)
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+
 m.export()

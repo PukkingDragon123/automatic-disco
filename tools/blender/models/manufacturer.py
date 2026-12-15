@@ -16,6 +16,8 @@ from _factory import (pad, chute, intake, status_lamp, weld, weld_ring, gauge, h
 MODELS = ['manufacturer']
 m = Model('manufacturer', density=32, max_atlas=512, notes='manufacturer; part0 = crane bridge (slide x), part1 = robot arm (yaw), part2 = press head (press -y)')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_olive': 'enamel_blue', 'paint_yellow': 'enamel_yellow', 'paint_orange': 'enamel_orange', 'paint_blue': 'enamel_blue'})
 pad(b, 4, 4)
 Y0 = 0.18
 H = 3.2            # crane rail height
@@ -185,4 +187,6 @@ for i, x in enumerate((-1.2, -0.4, 0.4, 1.2)):
         b.square_tube((x, Y0 + 0.62, pz + 0.22), (x * 0.3, Y0 + 0.78, -1.5), 0.08, zone='sheet_galv')
 chute(m, b, 0, 0.55, 4.0)
 status_lamp(m, b, (C, H + 0.62, C), post=0.1)
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+D.pad_dress(m, b, 4, 4, number='MF1', ext=[(-1.82, -1.82), (1.82, -1.82), (-1.82, 1.82), (1.82, 1.82)])
 m.export()

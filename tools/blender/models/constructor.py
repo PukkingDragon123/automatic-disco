@@ -149,6 +149,6 @@ import _detail as D
 D.pad_dress(m, b, 2, 2, number='C1', ext=[(-0.82, -0.82), (0.82, -0.82), (-0.82, 0.82)])
 D.lamps(m, b, D.hit(m, (-0.3, (CR0 + CR1) / 2, 3), D.FRONT), ('green', 'amber', 'red'))
 D.jbox(m, b, D.hit(m, (-3, 1.15, 0.0), D.LEFT), zone='enamel_orange', drop=True)
-D.plate(m, b, D.hit(m, (0.3, (CR0 + CR1) / 2, 3), D.FRONT), (0.34, 0.2), 'enamel_yellow', text='8T')
+D.gauge(m, b, D.hit(m, (0.32, (CR0 + CR1) / 2, 3), D.FRONT), r=0.07, needle=1.2)
 D.stencil(m, D.hit(m, (-3, 0.9, -0.3), D.LEFT), 'PRESS', (0.5, 0.18), fg=0xe5dbc3)
 m.export()

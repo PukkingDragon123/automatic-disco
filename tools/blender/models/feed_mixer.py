@@ -14,6 +14,8 @@ from _factory import (pad, status_lamp, weld, weld_ring, gauge, hand_wheel, leve
 MODELS = ['feed_mixer']
 m = Model('feed_mixer', density=32, notes='feed mixer; part0 = paddle shaft (spin x), part1 = bale ram (press z)')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_olive': 'enamel_teal', 'paint_red': 'enamel_orange', 'paint_yellow': 'enamel_yellow', 'paint_blue': 'enamel_blue'})
 pad(b, 2, 2)
 Y0 = 0.18
 DX, DY, DZ = 0.05, 1.12, -0.25    # drum axis centre
@@ -114,4 +116,6 @@ gauge(m, b, (PX - 0.26, PY + 0.12, PZ + 0.1), normal=(-1, 0, 0), r=0.045, needle
 work_station(m, b, (-0.75, 0.45), (-1, 0), w=0.4, d=0.3, y=Y0)
 plate(m, b, 'FODDER', (DX, DY - 0.36, DZ - DR - 0.034), (0, 0, -1), size=(0.8, 0.22))
 status_lamp(m, b, (DX + 0.6, DY + 0.35, DZ - 0.3), post=0.1)
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+D.pad_dress(m, b, 2, 2, number='X1', ext=[(-0.82, -0.82), (0.82, -0.82), (-0.82, 0.82), (0.82, 0.82)])
 m.export()

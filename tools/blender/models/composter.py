@@ -12,8 +12,10 @@ from lib import Model, PI, TAU
 from _factory import plank, log, stencil, deco, work_station, gauge, weld, AX, AZ
 
 MODELS = ['composter']
-m = Model('composter', density=32, notes='composter; part0 = trommel (spin x)')
+m = Model('composter', density=32, max_atlas=512, notes='composter; part0 = trommel (spin x)')
 b = m.body
+import _detail as D
+D.recolor(m, {'wood_dark': 'wood_paint_teal', 'iron': 'iron_rusty'})
 rnd = random.Random(3)
 # ---- the ground: trodden earth with straw spilled, a drain gully
 b.cyl(0.98, 0.03, at=(0, 0.015, 0), zone='soil', sides=16)
@@ -107,4 +109,6 @@ b.cyl(0.05, 0.03, at=(LX, LY + 0.17, LZ), zone='iron', sides=8, r2=0.025)
 b.cyl(0.045, 0.02, at=(LX, LY - 0.06, LZ), zone='iron', sides=8)
 lamp = m.part('lamp', pivot=(LX, LY + 0.05, LZ))
 lamp.cyl(0.035, 0.15, at=(LX, LY + 0.05, LZ), zone='glow_white', sides=8)
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+
 m.export()

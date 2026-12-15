@@ -962,10 +962,10 @@
  "composter": {
   "name": "composter",
   "file": "models/v9/composter.glb",
-  "bytes": 168672,
+  "bytes": 173536,
   "tris": 3931,
-  "atlas": 256,
-  "density": 30.4,
+  "atlas": 512,
+  "density": 32,
   "min": [
    -1.0251,
    0.0,
@@ -1038,8 +1038,8 @@
  "constructor_press": {
   "name": "constructor_press",
   "file": "models/v9/constructor_press.glb",
-  "bytes": 200340,
-  "tris": 4752,
+  "bytes": 197900,
+  "tris": 4694,
   "atlas": 512,
   "density": 32,
   "min": [
@@ -2717,8 +2717,8 @@
  "implant_fab": {
   "name": "implant_fab",
   "file": "models/v9/implant_fab.glb",
-  "bytes": 255584,
-  "tris": 5235,
+  "bytes": 259352,
+  "tris": 5415,
   "atlas": 512,
   "density": 32,
   "min": [
@@ -2976,7 +2976,7 @@
  "loom": {
   "name": "loom",
   "file": "models/v9/loom.glb",
-  "bytes": 158516,
+  "bytes": 159076,
   "tris": 3647,
   "atlas": 256,
   "density": 32,

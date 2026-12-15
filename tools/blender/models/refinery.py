@@ -16,6 +16,8 @@ from _factory import (pad, chute, intake, status_lamp, weld, weld_ring, gauge, h
 MODELS = ['refinery']
 m = Model('refinery', density=32, max_atlas=512, notes='refinery; part0 = feed pump coupling (spin z), part1 = stirrer coupling (spin y)')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_red': 'enamel_orange', 'paint_yellow': 'enamel_yellow', 'paint_blue': 'enamel_blue'})
 pad(b, 3, 3)
 Y0 = 0.18
 # ---- the column at the back left: skirt, shell with tray bands, head, the caged ladder and a ring platform
@@ -144,4 +146,6 @@ m.anchor('in1', (0.55, 0.6, -1.5))
 chute(m, b, 0.2, 0.45, 3.0)
 b.box((0.5, 0.3, 0.3), at=(0.2, 0.45, 1.08), zone='paint_olive', bevel=0.015)       # product drop box over the chute
 status_lamp(m, b, (CX + 0.4, PY + 0.95, CZ + 0.4), post=0.06)
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+D.pad_dress(m, b, 3, 3, number='R1', ext=[(-1.32, -1.32), (1.32, -1.32), (-1.32, 1.32), (1.32, 1.32)])
 m.export()

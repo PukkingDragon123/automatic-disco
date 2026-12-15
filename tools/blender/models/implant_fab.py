@@ -18,6 +18,8 @@ from _factory import (pad, status_lamp, weld, gauge, hand_wheel, pipe, flange, r
 MODELS = ['implant_fab']
 m = Model('implant_fab', density=32, max_atlas=512, notes='implant fab; part0 = lathe chuck (spin x), part1/3/4 = roof fans (spin y), part2 = manipulator (yaw)')
 b = m.body
+import _detail as DT
+DT.recolor(m, {'sheet_cream': 'sheet_teal_hero', 'paint_dark': 'enamel_magenta'})
 pad(b, 4, 4)
 Y0 = 0.18
 W, D, H = 3.3, 2.9, 2.5        # enclosure (x, z, wall height); front at z = D/2 - 0.2
@@ -181,4 +183,6 @@ b.hose([(1.22, Y0 + 1.3, -1.78), (1.2, Y0 + 1.5, -1.6), (1.0, Y0 + 1.6, ZB - 0.0
 b.box((0.3, 0.3, 1.5), at=(0.7, Y0 + H + 0.2, ZF - 0.9), zone='sheet_galv', bevel=0.01)       # supply duct over the roof
 b.box((0.3, 0.3, 0.3), at=(0.7, Y0 + H + 0.2, ZF - 0.15), zone='sheet_galv', bevel=0.01)
 plate(m, b, 'IMPLANT FAB', (-0.6, Y0 + 0.24, ZF + 0.016), (0, 0, 1), size=(1.56, 0.22))
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+DT.pad_dress(m, b, 4, 4, number='IF1', ext=[(-1.82, -1.82), (1.82, -1.82), (-1.82, 1.82), (1.82, 1.82)])
 m.export()
