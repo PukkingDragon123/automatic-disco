@@ -374,7 +374,7 @@ export class Bot {
     // (the lab and the breeding pen then come before the mess hall: the Dungbull, 0:55, waits on their benches, the
     // vials and two births, and staked after the mess hall it came at 1:20)
     const ciRooms = !!this.store && (!this.grave || !!this.memorial || this.memoTried);
-    if (p.has('sampler') && max >= 7 && !this.lab && ciRooms && this.herd().length && this.has('plank') >= 24) this.lab = this.roomNear(7, 5, [at(0, -7), ...sides(7), at(7, -7), at(-7, -7), at(7, 7), at(-7, 7), ...sides(9)], 'gene lab', nearPod)
+    if (p.has('sampler') && max >= 7 && !this.lab && ciRooms && this.herd().length && this.has('plank') >= 20) this.lab = this.roomNear(7, 5, [at(0, -7), ...sides(7), at(7, -7), at(-7, -7), at(7, 7), at(-7, 7), ...sides(9)], 'gene lab', nearPod)
       // (else a little further out, a pole line to its benches: the camp round the pod was full at 0:38 and no lab came)
       ?? this.roomNear(7, 5, [...sides(11), at(10, -10), at(-10, -10), at(10, 10), at(-10, 10)], 'gene lab', (o: Outline) => { const b = boundsOf(o); return [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]].every(([x, z]) => Math.hypot(x - pod.x, z - pod.z) <= NEAR_POD + 5); });
     // (the Splice Rig after the Dungbull: the ranch splices at a pairing without it, and its 8 plates, 6 wire and 4 glass
@@ -384,7 +384,7 @@ export class Bot {
     if (!p.done('teo_dies')) return;
     // (the storeroom and the Memorial fit the 4 x 4 cap: they are the first Colony Index rooms; the breeding pen's
     // nest, trough and two beds wait for CI 1's 8 x 8)
-    if (p.has('room:breeding_pen') && max >= 7 && !this.bpen && ciRooms && this.has('plank') >= 20) this.bpen = this.room(8, 7, at(-11, -10), 'breeding pen');
+    if (p.has('room:breeding_pen') && max >= 7 && !this.bpen && ciRooms && (this.lab || !p.has('sampler')) && this.has('plank') >= 20) this.bpen = this.room(8, 7, at(-11, -10), 'breeding pen');
     if (this.bpen?.done) this.furnish(this.bpen, ['nest', 'trough', 'straw_bed', 'straw_bed']);
     if (p.has('crate') && !this.store && this.has('plank') >= 20) this.store = this.room(4, 4, at(10, -8), 'storeroom');
     if (this.store?.done) this.furnish(this.store, ['crate', 'crate']);
@@ -546,7 +546,9 @@ export class Bot {
       const want = short && (sand >= (RECIPE.glass?.in.sand ?? 2) || (b.recipe?.id === 'glass' && sand > 0)) ? 'glass' : wireShort && (cu >= 3 || (b.recipe?.id === 'copper_ingot' && cu > 0)) ? 'copper_ingot' : 'iron_ingot';
       // (and at most a switch a minute: a recipe change hands its hopper back to the stores, and it flipped every 2 s)
       const now = this.path.played();
-      if (b.recipe?.id !== want && RECIPE[want] && now - (b.__switchT ?? -1e9) > 60) { b.__switchT = now; this.f.setRecipe(b, RECIPE[want]); this.log(`SMELTER: ${want}`); }
+      // (and it keeps to a batch while that is still wanted and its input lasts: glass and copper flipped every minute)
+      const keep = (b.recipe?.id === 'glass' && short && sand > 0) || (b.recipe?.id === 'copper_ingot' && wireShort && cu > 0);
+      if (!keep && b.recipe?.id !== want && RECIPE[want] && now - (b.__switchT ?? -1e9) > 60) { b.__switchT = now; this.f.setRecipe(b, RECIPE[want]); this.log(`SMELTER: ${want}`); }
     }
   }
 
