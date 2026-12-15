@@ -821,6 +821,14 @@ function forage(c: Creature, w: World, P: Profile, hunger: number): boolean {
  *  the edge of the pod's ~24 m control range lures from 20 m, and at 46 m the Mossbacks grazed out of every trap's
  *  reach for half an hour in two autoplay runs of three */
 const HERD_LEASH = 36;
+/** the leader's next patch as well (V9 pacing round 3: a herd that walked in from the map's edge found grass there
+ *  and stayed, 60-110 m out, past every trap, while the camp's own herds thinned out) */
+function leash(c: Creature, w: World) {
+  const LD = w.region.landing;
+  if (!LD || c.faction !== 'wild' || !(c.sp.design as unknown as { beast?: string }).beast) return;
+  const d = Math.hypot(c.homeX - LD.x, c.homeZ - LD.z);
+  if (d > HERD_LEASH) { c.homeX = LD.x + ((c.homeX - LD.x) / d) * HERD_LEASH; c.homeZ = LD.z + ((c.homeZ - LD.z) / d) * HERD_LEASH; }
+}
 
 /** the daily round: follow the herd, answer lures, patrol, drift home in the evening */
 function roam(c: Creature, w: World, P: Profile, awake: number) {
@@ -872,6 +880,7 @@ function roam(c: Creature, w: World, P: Profile, awake: number) {
       const [x, z] = placeFor(c, w, P, c.x, c.z, here < 0.2 ? P.range * 1.6 : P.range * 0.8, 10);
       if (eco.placeScore(x, z, P.guild, c.faction) > here + 0.2) { c.homeX = x; c.homeZ = z; }
     }
+    leash(c, w);
   }
   if (L && L !== c) { c.homeX = L.homeX; c.homeZ = L.homeZ; }
   // evening: drift back toward the den
