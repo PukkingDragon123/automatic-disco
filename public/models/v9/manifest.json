@@ -886,8 +886,8 @@
  "campfire_forge": {
   "name": "campfire_forge",
   "file": "models/v9/campfire_forge.glb",
-  "bytes": 278056,
-  "tris": 6299,
+  "bytes": 284672,
+  "tris": 6515,
   "atlas": 512,
   "density": 32,
   "min": [

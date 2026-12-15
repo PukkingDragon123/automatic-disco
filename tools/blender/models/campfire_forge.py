@@ -150,8 +150,9 @@ for a in (-0.06, 0.06):
 # ---- hero pass (V9 4.1): salvage colour (the hood is a panel of the pod's hull), rust, a water drum and a fuel can
 import _detail as D
 D.stencil(m, ((FX, FT + 0.31, FZ + 0.11), (0, 1, 0)), 'U07', (0.62, 0.28), fg=0xe5dbc3, up=(0, 0, -1))
-for x, z in ((-0.62, -0.74),):
-    if D.free(m, x, z, 0.18):
+c = D.spot(m, [(-0.62, -0.74), (-0.72, -0.5), (0.7, 0.85), (-0.75, -0.2), (0.75, -0.95)], 0.18)
+for x, z in ([c] if c else []):
+    if True:
         D.drum(b, (x, D.top(m, x, z), z), r=0.18, h=0.5, zone='enamel_blue')
         D.stencil(m, ((x, 0.3, z + 0.18), (0, 0, 1)), 'H2O', (0.36, 0.2), fg=0xe5dbc3)
 if D.free(m, 0.86, 0.2, 0.1):
