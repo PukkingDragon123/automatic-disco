@@ -53,7 +53,7 @@ export class Bot {
     g.on('beast-alert' as never, ((d: { id?: unknown }) => this.log(`ROGUE ALERT ${who(d?.id)}`)) as never);
     g.on('beast-wrecked' as never, ((d: { id?: unknown; kind?: string }) => this.log(`ROGUE ${who(d?.id)} unbolted the ${d?.kind}`)) as never);
     g.on('destroyed' as never, ((d: { kind?: string; by?: Any }) => this.log(`ROGUE? a ${d?.kind} destroyed by ${d?.by?.species ?? d?.by?.kind ?? d?.by?.name ?? typeof d?.by}`)) as never);
-    g.on('beast-died' as never, ((d: { id?: unknown; cause?: string }) => { const rt = this.ranch?.rtOf?.({ id: d?.id }) ?? [...(this.ranch?.rt?.values?.() ?? [])].find((q: Any) => q.b?.id === d?.id); const by = rt?.c?.lastHitBy ? (this.g.world.creatures as Any[]).find((c) => c.id === rt.c.lastHitBy) : null; this.log(`ROGUE? beast ${d?.id} died (${d?.cause}), last hit by ${by ? `${by.faction} ${this.spOf(by) ?? by.sp?.name}` : 'nothing'}`); }) as never);
+    g.on('beast-died' as never, ((d: { id?: unknown; cause?: string }) => { const rt = this.ranch?.rtOf?.({ id: d?.id }) ?? [...(this.ranch?.rt?.values?.() ?? [])].find((q: Any) => q.b?.id === d?.id); const by = rt?.c?.lastHitBy ? (this.g.world.creatures as Any[]).find((c) => c.id === rt.c.lastHitBy) : null; this.log(`ROGUE? beast ${d?.id} died (${d?.cause}; ${rt?.c?.dieCause || '-'}, energy ${(rt?.c?.energy ?? -1).toFixed?.(2)}), last hit by ${by ? `${by.faction} ${this.spOf(by) ?? by.sp?.name}` : 'nothing'}`); }) as never);
     g.on('beast-escaped' as never, ((d: { id?: unknown }) => this.log(`ESCAPED ${who(d?.id)}`)) as never);
     for (const ev of ['beast-escaped', 'beast-died', 'beast-tamed', 'beast-born']) g.on(ev as never, ((d: { id?: number; cause?: string }) => this.log(`${ev.slice(6).toUpperCase()}: beast ${d?.id}${d?.cause ? ' (' + d.cause + ')' : ''}`)) as never);
   }
@@ -533,7 +533,7 @@ export class Bot {
   private herdFor(sp: string | null, have: Set<string>, ok: (sp: string) => boolean = () => true): { sp: string; x: number; z: number } | null {
     const R = this.ranch, pod = this.c.pod; if (!R) return null;
     // (a trap stands in the pod's control range, ~24 m, for the carrier to bait it, and lures from 20 m: herds out to 40 m)
-    const wild = (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__job && R.catchable(c) && (sp ? this.spOf(c) === sp : !have.has(this.spOf(c)!) && ok(this.spOf(c)!)) && Math.hypot(c.x - pod.x, c.z - pod.z) < 40);
+    const wild = (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__job && R.catchable(c) && (sp ? this.spOf(c) === sp : !have.has(this.spOf(c)!) && ok(this.spOf(c)!)) && Math.hypot(c.x - pod.x, c.z - pod.z) < 44);
     let best: { sp: string; x: number; z: number } | null = null, bd = 1e9;
     for (const c of wild) {
       const s = this.spOf(c)!, n = wild.filter((o) => this.spOf(o) === s && Math.hypot(o.x - c.x, o.z - c.z) < 10).length;
@@ -573,7 +573,8 @@ export class Bot {
     if (want && p.has('cage_trap') && this.pen) {
       const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead);
       const pending = (this.f.sites.list as Any[]).some((s) => s.kind === 'cage_trap');
-      const target = want.haul ? this.herdFor(null, new Set(), (s) => this.canHaul(s)) ?? (!p.done('capture') ? this.herdFor(null, have) : null) : this.herdFor(want.sp, have) ?? (herd.length < 3 ? this.herdFor(null, have) : null) ?? (want.sp ? null : this.herdFor(null, new Set()));
+      const target = want.haul ? this.herdFor(null, new Set(), (s) => this.canHaul(s)) ?? (!p.done('capture') ? this.herdFor(null, have) : null) : want.sp ? this.herdFor(want.sp, have) : this.herdFor(null, have) ?? this.herdFor(null, new Set());
+      // (only by a herd of the kind wanted: a trap by another herd came down again at once, ten traps in 20 minutes)
       if (!this.herdFor(want.sp, have)) this.once('noherd-' + want.sp, `no ${want.sp ?? 'new'} herd in reach${target ? ': a ' + target.sp + ' instead' : ''}`);
       // (at most three empty traps stand at once, a new one only where no empty one lures the herd wanted)
       const empty = traps.filter((t) => t.status !== 'blocked');
@@ -589,7 +590,7 @@ export class Bot {
     if (p.done('capture')) for (const t of (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead && b.status !== 'blocked')) {
       const lured = (this.g.world.creatures as Any[]).find((c) => !c.dead && c.__lure === t.id);
       const near = lured ?? (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__lure && R.catchable(c) && Math.hypot(c.x - t.x, c.z - t.z) < 20).sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z))[0];
-      const sp = near ? this.spOf(near) : null, ok = !!want && !!sp && (want.haul ? this.canHaul(sp) : want.sp ? sp === want.sp : !have.has(sp));
+      const sp = near ? this.spOf(near) : null, ok = !!want && !!sp && (want.haul ? this.canHaul(sp) : want.sp ? sp === want.sp : true);
       if (ok || (!near && want)) continue;
       if (lured) { lured.__lure = 0; lured.__job = 0; }
       this.f.remove(t, true); this.log(`TRAP taken down at ${t.x.toFixed(0)},${t.z.toFixed(0)} (${sp ?? 'nothing'} by it, ${want ? want.sp ?? 'a new kind' : 'no catch'} wanted)`);

@@ -281,6 +281,9 @@ export class Ranch {
     // the model, in 1 s steps
     while (rt.acc >= 1) {
       rt.acc -= 1;
+      // (the needs model owns its hunger: the world's metabolism, game/world.ts, burnt the creature's own energy with
+      // nothing to refill it, and a fed, penned beast died of "injuries" 20 minutes after its catch)
+      c.energy = Math.max(c.energy, 0.6);
       const room = this.roomAt(c.x, c.z), home = this.roomOf(rt);
       let score: number | null = null;
       // (out of doors a beast with a home keeps its home's comfort: a hauler on its round lives in its pen; only a

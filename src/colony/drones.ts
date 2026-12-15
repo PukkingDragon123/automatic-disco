@@ -143,7 +143,7 @@ export class Drone {
     const sp = this.limping ? LIMP_SPEED : this.speed * (this.input.boost && this.steering ? 1.6 : 1);
     if (simDt > 0) {
       // battery: flying drains it, the pad charges it (from the pod's power)
-      if (this.docked) { this.limping = false; const ch = Math.min(this.def.battery - this.battery, simDt * 3.5); if (ch > 0 && c.vitals.powerOk) { this.battery += ch; c.vitals.spend(ch * 0.05); } }
+      if (this.docked) { this.limping = false; const ch = Math.min(this.def.battery - this.battery, simDt * 6); if (ch > 0 && c.vitals.powerOk) { this.battery += ch; c.vitals.spend(ch * 0.05); } }
       else this.battery = Math.max(0, this.battery - simDt * this.def.drain * (this.working ? 2 : 1) * (this.input.boost && this.steering ? 1.8 : 1));
       // flat: the work stops, whatever is on the hook stays on it, and it limps home on what the cells have left
       if (this.battery <= 0 && !this.docked && !this.limping) {
