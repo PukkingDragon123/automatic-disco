@@ -396,6 +396,11 @@ export class Bot {
     // the bench in the shed hammers plates (the first machine plate), then draws what is short: rods, gears
     const bench = !this.path.done('machine_plate') ? 'bench_plate' : this.has('iron_rod') < 8 ? 'bench_rod' : this.has('gear') < 4 && this.has('iron_plate') >= 10 ? 'bench_gear' : 'bench_plate';
     for (const b of this.f.buildings as Any[]) if (b.kind === 'field_bench' && !b.dead && b.recipe?.id !== bench && RECIPE[bench]) { this.f.setRecipe(b, RECIPE[bench]); this.once('bench-' + bench, `FIELD BENCH: ${bench}`); }
+    // the Campfire Forge by the pod (no power): ingots from ore and a log beside the fabricator's, from the first gravel
+    if (p.has('campfire_forge') && p.done('machine_plate') && (this.count('campfire_forge') || this.has('gravel') >= 14)) {
+      this.site('campfire_forge', { x: pod.x - 6, z: pod.z - 5 });
+      this.recipe('campfire_forge', ['forge_iron']);
+    }
     if (p.has('burner_drill') && this.shed?.done) {
       const seam = (this.f.seams as Any[])?.filter((s) => s.kind === 'ore' && !s.drill).sort((a, b) => Math.hypot(a.x - pod.x, a.z - pod.z) - Math.hypot(b.x - pod.x, b.z - pod.z))[0];
       if (seam && Math.hypot(seam.x - pod.x, seam.z - pod.z) < 40) this.site('burner_drill', { x: seam.x, z: seam.z }, { seam: true });
