@@ -36,6 +36,7 @@ import { Brood } from './brood';
 import { Senses } from './senses';
 import { keepInkless, inkless } from './look';
 import { placeholderBody } from './placeholder';
+import { prefs } from '../ui/prefs';
 
 export interface RunOpts {
   sp: string; mode: 'pack' | 'solo'; seed: number;
@@ -769,7 +770,8 @@ export class Game implements Screen {
     if (last && last.msg === msg && last.t < 3) return;
     this.toasts.push({ msg, t: 0 }); if (this.toasts.length > 5) this.toasts.shift();
   }
-  shake(k: number) { this.cam.shake = Math.max(this.cam.shake, k); }
+  /** camera shake; the calmer-motion setting (ui/prefs.ts) damps it to a fifth */
+  shake(k: number) { this.cam.shake = Math.max(this.cam.shake, k * (prefs.calm ? 0.2 : 1)); }
 
   // ------------------------------------------------------------------------------------------------ the end
   runEnd(): RunEnd {

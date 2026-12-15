@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { Rand, clamp, smooth } from '../../core/rand';
 import { Noise } from '../../core/noise';
 import { inkless } from './look';
+import { buildBlockTexture, L as BL, TILE_M } from '../../world/blockTex';
+import { PALETTES } from '../../world/palette';
 
 export const SIZE = 600;
 const N = SIZE, V = N + 1;
@@ -158,12 +160,18 @@ export class HollowRiver {
     g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0 });
     const U = this.U;
+    // ODDWORLD's ground (adapter): its hand-painted 48 texel/m block layers (world/blockTex.ts: grass, sun-cured grass,
+    // soil, mud), sampled texel-crisp in world space; the valley's own vertex colours still say where each lies
+    const blocks = buildBlockTexture(PALETTES[0], this.seed, 'meadow').tex;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uDry = U.uDry;
+      sh.uniforms.uBlocks = { value: blocks };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aGrass; attribute float aWet; varying float vGrass; varying float vWet; varying vec3 vWP;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGrass = aGrass; vWet = aWet; vWP = (modelMatrix * vec4(position, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 uniform float uDry; varying float vGrass; varying float vWet; varying vec3 vWP;
+precision highp sampler2DArray; uniform sampler2DArray uBlocks;
+vec3 blk(float layer) { return texture(uBlocks, vec3(vWP.xz / ${TILE_M.toFixed(1)}, layer)).rgb; }
 float th(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float tn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(th(i), th(i + vec2(1, 0)), f.x), mix(th(i + vec2(0, 1)), th(i + vec2(1, 1)), f.x), f.y); }
 float tf(vec2 p) { return tn(p) * 0.5 + tn(p * 2.03 + 7.1) * 0.25 + tn(p * 4.1 - 3.7) * 0.125 + tn(p * 8.3 + 1.3) * 0.0625; }`)
@@ -173,11 +181,12 @@ float tf(vec2 p) { return tn(p) * 0.5 + tn(p * 2.03 + 7.1) * 0.25 + tn(p * 4.1 -
   float n1 = tf(q * 0.35), n2 = tf(q * 2.2), n3 = tn(q * 9.0);
   // grass: tufts and bare patches, green in the wet season, straw in the dry (patchily)
   float gm = smoothstep(0.25, 0.75, vGrass + (n1 - 0.5) * 0.7);
-  vec3 wetG = mix(vec3(0.16, 0.22, 0.07), vec3(0.27, 0.33, 0.12), n2);
-  vec3 dryG = mix(vec3(0.42, 0.36, 0.2), vec3(0.55, 0.47, 0.29), n2);
+  vec3 wetG = mix(blk(${BL.grassA.toFixed(1)}), blk(${BL.grassB.toFixed(1)}), step(0.5, n1));
+  vec3 dryG = blk(${BL.dryA.toFixed(1)});
   vec3 gc = mix(wetG, dryG, clamp(uDry * (0.75 + n1 * 0.6), 0.0, 1.0));
-  gc *= 0.82 + n3 * 0.3;
-  diffuseColor.rgb = mix(diffuseColor.rgb * (0.86 + n2 * 0.24 + (n3 - 0.5) * 0.1), gc, gm);
+  vec3 soil = mix(blk(${BL.soil.toFixed(1)}), blk(${BL.mud.toFixed(1)}), vWet);
+  float sl = dot(soil, vec3(0.3333)) / 0.18;
+  diffuseColor.rgb = mix(diffuseColor.rgb * clamp(sl, 0.55, 1.45), gc, gm);
   // damp ground by the water: darker and a little glossier
   diffuseColor.rgb *= 1.0 - vWet * 0.32;
 }`)

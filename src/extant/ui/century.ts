@@ -15,13 +15,8 @@ import { drawing } from './specimen';
 
 export interface CenturyHooks { next(res: CenturyResult, genome: Genome): void; fresh(): void; title(): void }
 export type Shown = 'THRIVING' | 'ESTABLISHED' | 'ENDANGERED' | 'EXTINCT';
-/** the stamp: the sim's verdict, EXTANT read as established, or thriving when nearly every future lives and the
- *  median line has grown well past what was left */
-export function shownVerdict(res: CenturyResult): Shown {
-  if (res.verdict !== 'EXTANT') return res.verdict;
-  const p0 = Math.max(1, res.input.pop), p1 = res.median.pop[YEARS];
-  return res.p >= 0.9 && p1 >= Math.max(12, p0 * 1.5) ? 'THRIVING' : 'ESTABLISHED';
-}
+/** the stamp: the sim decides it (sim/century.ts tier) */
+export function shownVerdict(res: CenturyResult): Shown { return res.tier; }
 const EV_TRAIT: Record<string, Trait> = { drought: 'heat', heat: 'heat', flood: 'stamina', cold: 'cold', plague: 'immune', apex: 'armour', famine: 'diet', bloom: 'fertility' };
 const EV_COL: Record<string, string> = { drought: '#c99a55', heat: '#d08a4a', flood: '#7d9cb0', cold: '#9fb6c4', plague: '#b8a64e', apex: '#d2512f', famine: '#b07f4e', bloom: '#98a86a' };
 const T_IN = 1.5, T_RUN = 9.5, T_ODDS = 1.4;

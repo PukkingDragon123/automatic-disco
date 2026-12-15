@@ -1,12 +1,16 @@
-// EXTANT's look on the shared renderer (DESIGN.md 1): no ink and no pixel filter. Post outlines whatever writes a
-// G-buffer flag ≥ 0.25 and gbuf() snaps colour maps to nearest texels unless a texture says userData.smooth; EXTANT
-// draws everything with flag 0 and linear-filtered maps. noInk() is idempotent and also resets materials Post's own
-// sweep wrapped (flag 1) before EXTANT saw them.
+// EXTANT's look on the shared renderer (DESIGN.md 1): ODDWORLD's look. Post outlines whatever writes a G-buffer flag
+// >= 0.25 and gbuf() snaps colour maps to nearest texels unless a texture says userData.smooth. Every opaque EXTANT
+// material is drawn inked (flag 1) with texel-crisp maps, as ODDWORLD draws its world; see-through effects (rings,
+// markers, glass) stay uninked (flag 0) and water keeps its own flag (16). The old names (inkless, noInk,
+// keepInkless) are kept so every call site moved over at once: they now apply this look.
 import * as THREE from 'three';
 import { gbuf } from '../../gfx/gbuf';
 
 const KEYS = ['map', 'emissiveMap', 'alphaMap', 'normalMap', 'roughnessMap'] as const;
+/** ODDWORLD's look: texel-crisp maps and ink (false restores the rejected smooth, inkless look) */
+export const ODD_LOOK = true;
 export function smoothTex(t: THREE.Texture | null | undefined) {
+  if (ODD_LOOK) return; // the world's maps stay texel-crisp (gbuf snaps them)
   if (!t || !t.isTexture || t.userData.smooth || t.userData.pixel) return; // pixel skins stay texel-crisp
   t.userData.smooth = true;
   t.magFilter = THREE.LinearFilter;
@@ -15,8 +19,9 @@ export function smoothTex(t: THREE.Texture | null | undefined) {
   t.anisotropy = 4;
   if (t.version > 0 || t.image) t.needsUpdate = true;
 }
-/** a material drawn without outlines and with smooth maps (water keeps its own flag: 16) */
+/** a material in EXTANT's look: inked when opaque (ODD_LOOK), else uninked; water keeps its own flag (16) */
 export function inkless<T extends THREE.Material>(m: T, flag = 0): T {
+  if (ODD_LOOK && flag === 0 && !m.transparent && m.opacity >= 1) flag = 1;
   const r = m as unknown as Record<string, THREE.Texture | null>;
   for (const k of KEYS) smoothTex(r[k]);
   const a = m as unknown as { __gbFlag?: { value: number } };

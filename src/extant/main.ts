@@ -2,6 +2,7 @@
 // evolution tree) and the QA hooks: ?test=core starts a run at once and exposes window.__ex; ?century=1 shows a
 // CENTURY of a made-up group; ?species= ?mode= ?seed= pick the run.
 import './ui/style.css';
+import './ui/pixel.css';
 import { Engine } from '../app/engine';
 import { Input } from '../app/input';
 import { Game, type RunEnd } from './game/play';

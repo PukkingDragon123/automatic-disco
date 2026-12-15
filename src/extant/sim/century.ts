@@ -20,8 +20,12 @@ export interface CenturyInput {
 export type Verdict = 'EXTANT' | 'ENDANGERED' | 'EXTINCT';
 export interface CEvent { year: number; id: string; name: string; dead: number }
 export interface CRun { pop: number[]; div: number[]; range: number[]; events: CEvent[]; traits: Record<string, number>[]; maps: Uint8Array[]; extinct: number | null }
+export type Tier = 'THRIVING' | 'ESTABLISHED' | 'ENDANGERED' | 'EXTINCT';
 export interface CenturyResult {
   input: CenturyInput; p: number; verdict: Verdict; median: CRun;
+  /** the stamp the player sees: EXTANT splits into THRIVING (nearly every future lives and the median line has grown
+   *  well past what was left) and ESTABLISHED */
+  tier: Tier;
   band: { lo: number[]; med: number[]; hi: number[] };
   /** start and end trait means of the median run (selection's drift) */
   start: Record<string, number>; end: Record<string, number>;
@@ -144,5 +148,6 @@ export function century(I: CenturyInput, runs = RUNS): CenturyResult {
   const sorted = [...all].sort((a, b) => key(a) - key(b));
   const median = sorted[Math.floor(runs / 2)];
   const verdict: Verdict = p >= 0.6 && median.pop[YEARS] >= 2 ? 'EXTANT' : p >= 0.2 ? 'ENDANGERED' : 'EXTINCT';
-  return { input: I, p, verdict, median, band, start: median.traits[0], end: median.traits[median.traits.length - 1], habitat: H, runs };
+  const tier: Tier = verdict !== 'EXTANT' ? verdict : p >= 0.9 && median.pop[YEARS] >= Math.max(12, Math.max(1, I.pop) * 1.5) ? 'THRIVING' : 'ESTABLISHED';
+  return { input: I, p, verdict, tier, median, band, start: median.traits[0], end: median.traits[median.traits.length - 1], habitat: H, runs };
 }

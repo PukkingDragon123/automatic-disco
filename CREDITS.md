@@ -403,9 +403,10 @@ grid) and renamed 'OW ...', as Pixeloid's Reserved Font Name asks of modified co
 | face | web face | author | licence | source |
 |---|---|---|---|---|
 | Jersey 25 | OW Head | Sarah Cadigan-Fried (The Soft Type Project Authors) | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/jersey25 |
-| Jersey 15 | OW Sub | Sarah Cadigan-Fried (The Soft Type Project Authors) | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/jersey15 |
-| Pixeloid Sans, Pixeloid Sans Bold | OW Text, OW Text Bold | GGBotNet | SIL Open Font License 1.1 (Reserved Font Name "Pixeloid") | https://ggbot.itch.io/pixeloid-font |
-| Departure Mono | OW Num | Helena Zhang | SIL Open Font License 1.1 | https://departuremono.com/ |
+| Jersey 15 | OW Sub, EXT Head (EXTANT) | Sarah Cadigan-Fried (The Soft Type Project Authors) | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/jersey15 |
+| Pixeloid Sans, Pixeloid Sans Bold | OW Pixel (bitmap canvas text), EXT Serif (EXTANT) | GGBotNet | SIL Open Font License 1.1 (Reserved Font Name "Pixeloid") | https://ggbot.itch.io/pixeloid-font |
+| Departure Mono | OW Num, EXT Mono (EXTANT) | Helena Zhang | SIL Open Font License 1.1 | https://departuremono.com/ |
+| Barlow Condensed Medium, Bold (latin subset, via Fontsource) | OW Text, OW Text Bold (body text) | The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 | https://github.com/jpt/barlow |
 
 ### Posters
 The eight colony posters (`public/posters/<id>.png`, `public/posters/wall/<id>.png`) are built by

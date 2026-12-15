@@ -1,0 +1,21 @@
+/* EXTANT's pixel-art skin (DESIGN.md 1; loaded after style.css): bone frames with knuckle ends, a DNA helix for every
+   rule, claw gouges on the plates, and the repo's OFL pixel faces (licences in public/fonts/<face>/OFL.txt). The art is
+   drawn by tools/extant_ui/px.py at 1 art px per image px and shown at 2x, never smoothed. */
+@font-face { font-family: 'EXT Serif'; src: url('/fonts/pixeloid/ow-text.woff2') format('woff2'); font-weight: 400 500; font-style: normal; size-adjust: 86%; font-display: block; }
+@font-face { font-family: 'EXT Serif'; src: url('/fonts/pixeloid/ow-text-bold.woff2') format('woff2'); font-weight: 600 800; font-style: normal; size-adjust: 86%; font-display: block; }
+@font-face { font-family: 'EXT Serif'; src: url('/fonts/pixeloid/ow-text.woff2') format('woff2'); font-style: italic; size-adjust: 86%; font-display: block; }
+@font-face { font-family: 'EXT Mono'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-weight: 400 700; font-display: block; }
+@font-face { font-family: 'EXT Head'; src: url('/fonts/jersey15/ow-sub.woff2') format('woff2'); font-display: block; }
+:root { --x-serif: 'EXT Serif', monospace; --x-mono: 'EXT Mono', monospace; --x-head: 'EXT Head', 'EXT Serif', monospace; }
+#ui { font-variant-numeric: normal; }
+#ui .x-sc { font-variant-caps: normal; text-transform: uppercase; letter-spacing: 0.06em; }
+#ui img, .plate::before, .plate::after, .rule { image-rendering: pixelated; }
+/* plates: the bone frame on a layer behind the content, a little outside the box so the layout keeps its sizes */
+.plate { isolation: isolate; background: none; box-shadow: 0 14px 44px rgba(0, 0, 0, 0.65); }
+.plate::before { content: ''; position: absolute; inset: -8px; z-index: -1; pointer-events: none; border-style: solid; border-width: 32px;
+  border-image: url('/extant/ui/px/bone9.png') 16 fill / 32px round; }
+.plate::after { content: ''; position: absolute; right: 22px; top: 54px; width: 56px; height: 48px; pointer-events: none; opacity: 0.8;
+  background: url('/extant/ui/px/claw.png') 0 0 / 100% 100% no-repeat; }
+/* every hairline rule is a strand of DNA (drawn 20 px tall about the old line, so rows keep their height) */
+#ui .rule, #ui .x-title .orn .rule.l, #ui .plate .pn .rule, #ui .x-skills .card .pn .rule { height: 20px; margin: -10px 0; background: url('/extant/ui/px/helix.png') repeat-x 0 50% / 64px 20px; }
+#ui .x-title .orn .rule.l { transform: scaleX(-1); }

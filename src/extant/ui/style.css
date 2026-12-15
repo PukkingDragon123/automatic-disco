@@ -1,13 +1,11 @@
-/* EXTANT's interface (DESIGN.md 1): a field guide and a natural-history museum. Ink on the dark of the valley at
+/* EXTANT's interface (DESIGN.md 1). Layout and palette; the pixel-art skin and faces are in pixel.css. Originally
+   a field guide and a natural-history museum: Ink on the dark of the valley at
    night, vellum plates for the specimens, one serif (EB Garamond, real small caps and old-style figures) and one mono
    for figures (IBM Plex Mono), hairline rules, a muted pigment palette and a single accent (cinnabar). No boxes, no
    rounded bubbles, no key caps: keys are engraved letters. Self-hosted OFL faces (public/extant/ui/fonts, licences
    beside them): EB Garamond from the EB Garamond 12 project, subset to Latin with its features kept; IBM Plex Mono as
    distributed (Latin subset). */
-@font-face { font-family: 'EXT Serif'; src: url('/extant/ui/fonts/eb-garamond-roman.woff2') format('woff2'); font-weight: 400 800; font-style: normal; font-display: block; }
-@font-face { font-family: 'EXT Serif'; src: url('/extant/ui/fonts/eb-garamond-italic.woff2') format('woff2'); font-weight: 400 800; font-style: italic; font-display: block; }
-@font-face { font-family: 'EXT Mono'; src: url('/extant/ui/fonts/plex-mono-400.woff2') format('woff2'); font-weight: 400; font-display: block; }
-@font-face { font-family: 'EXT Mono'; src: url('/extant/ui/fonts/plex-mono-500.woff2') format('woff2'); font-weight: 500 700; font-display: block; }
+/* The faces are set in pixel.css (OFL pixel faces); the field-guide serif and mono were retired with that look. */
 
 :root {
   --x-ink: #0d0c09; --x-ink2: #16140f; --x-bone: #ece5d3; --x-dim: #b5ac97; --x-faint: #7c7464;

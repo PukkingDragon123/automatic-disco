@@ -5,9 +5,14 @@ behind before you die. On death the CENTURY screen simulates the next 100 years 
 Separate game in the ODDWORLD repo: `extant.html` → `src/extant/main.ts`; `npm run extant:dev | extant:build | extant:win`.
 
 ## 1. Look and feel
-- Realistic: physically lit (src/gfx Post + Sun), soft shadows, aerial haze. **No pixel filter, no black outlines**:
-  every EXTANT material is drawn with G-buffer flag 0 (`game/look.ts noInk`), every texture is linear-filtered
-  (`texture.userData.smooth = true`). Fonts and UI are clean and sober (field-guide / museum style), never pixel art.
+- **ODDWORLD's engine and look** (the separate photoreal pipeline was rejected): the same renderer (src/gfx Post +
+  Sun, soft shadows, natural light), black ink outlines on every opaque material (`game/look.ts`, ODD_LOOK: G-buffer
+  flag 1; see-through effects flag 0, water 16), texel-crisp hand-painted pixel textures (no screen pixelate filter, no
+  dither), ODDWORLD's gore (src/gore decals, spray, wounds) and physics ragdolls. Creatures follow
+  src/life/CREATURE-BIBLE.md: design cards, anatomy validator, pixel skins (tools/blender/creatures/extant).
+- UI: detailed pixel art with claw, bone and genetics motifs (`ui/pixel.css`, art from tools/extant_ui/px.py: bone
+  frames with knuckle ends, DNA-helix rules, claw gouges), set in the repo's OFL pixel faces (Pixeloid Sans, Departure
+  Mono, Jersey 15).
 - Camera: Project-Zomboid-like 3/4 view on the player; wheel zooms from close (6 m) to tactical (140 m). In tactical
   zoom the view detaches for RTS orders.
 - Monsters are original dinosaur-like animals with Monster-Hunter-readable parts: horns, crests, frills, plates,
