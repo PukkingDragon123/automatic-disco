@@ -8,7 +8,7 @@
 import type { Game } from '../../game/game';
 import { floatIcon, type FloatIcon } from '../kit/floatIcon';
 import { transition, cover, reveal, type TransitionKind } from '../kit/transitions';
-import { plate, skin, pxCanvas, type Mat } from '../kit/mat';
+import type { Mat } from '../kit/mat';
 import { uiSfx } from '../kit/sound';
 import { installKitStyle } from '../kit/style';
 import { bindTip, panel, keyHint } from '../kit/panel';
@@ -246,9 +246,9 @@ export class Dock {
     let st: HTMLDivElement | null = null, view: IconLive | null = null;
     await transition(kind, () => {
       st = document.createElement('div'); st.className = 'h7-stub';
-      const card = document.createElement('div'); card.className = 'h7-stub-card';
+      // the slot's stage: a painted steel plate of the console kit (olive for the beasts' and troops' screens)
+      const card = document.createElement('div'); card.className = 'h7-stub-card ind-p' + (STAGE[id] === 'olive' ? ' olive' : '');
       st.append(card);
-      skin(card, (w, h) => plate(w, h, { mat: STAGE[id], seed: 70 + id.length, screws: true, rivets: id !== 'build', wear: 0.7, chamfer: 6, hazard: id === 'troops' ? 6 : 0 }));
       view = new IconLive(DOCK8[id], { w: 300, h: 260, hotSpin: 1.2, anim: DOCK8_ANIM[id] }); // ICONS v8: the studio prop
       view.cv.classList.add('h7-stub-model');
       const nm = document.createElement('div'); nm.className = 'k7-name k7-t48'; nm.textContent = NAMES[id];
@@ -316,13 +316,16 @@ body.cine-on .h7-dock .h7-dkey { display: none; }
 .h7-crumb { position: fixed; left: 50%; bottom: 2px; transform: translate(-50%, 12px); z-index: 9450; opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s cubic-bezier(.2,.9,.3,1.3); }
 .h7-crumb.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .h7-crumb .kp-body { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.h7-crumb :is(.h7-crumb-home, .h7-crumb-sep, .h7-crumb-here).k7-t16 { font-family: 'IND Stencil', monospace; font-weight: 800; font-size: 17px; letter-spacing: .1em; text-transform: uppercase; text-shadow: 0 1px 0 #000; -webkit-font-smoothing: antialiased; }
 .h7-crumb-home { border: 0; background: none; padding: 0; cursor: pointer; color: #d8ceb0; }
 .h7-crumb-home:hover { color: #fff4cf; }
 .h7-crumb-sep { color: #8a8068; }
 .h7-crumb-here { color: #ffd98a; margin-right: 6px; }
 body.cine-on .h7-crumb, body.bp-on .h7-crumb { display: none; }
+/* THE PATH keeps its key legend along the bottom right: the crumb stands clear of it, left of centre */
+body.rt8-on .h7-crumb { left: calc(50% - 100px); }
 .h7-stub { position: fixed; inset: 0; z-index: 9400; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 45%, rgba(8,9,12,.55), rgba(8,9,12,.88)); }
-.h7-stub-card { position: relative; width: 560px; height: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.h7-stub-card { position: relative; width: 560px; height: 420px; --ind-b: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .h7-stub-card > * { position: relative; z-index: 1; }
 .h7-stub-model { display: block; }
 .h7-stub-back { position: absolute !important; right: 18px; top: 14px; }

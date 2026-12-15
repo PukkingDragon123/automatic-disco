@@ -1,6 +1,7 @@
-// UI KIT · CSS. Pixel text at its crisp sizes with an 8-way ink outline (one font pixel) and a stepped extrusion: k7-t16 is
-// OW Text (Pixeloid Sans) at 18 px, k7-t32 OW Sub (Jersey 15) at 27, k7-t48 OW Head (Jersey 25) at 41 (V9.md section 4);
-// the floating icon, the rolling counter, the floating numbers, badges. Injected once by installKitStyle().
+// UI KIT · CSS. Body text is pixel text at its crisp size with an 8-way ink outline (k7-t16: OW Text, Pixeloid Sans, at
+// 18 px); headings (k7-t32, k7-t48) are spray-stencilled in the industrial kit's stencil face (V9.md 4.2). The floating
+// icon, the rolling counter, the floating numbers, badges, and the console-kit dressing of screens that paint their own
+// 2D parts. Injected once by installKitStyle().
 import { indKitURL, installIndFonts } from './ind2d';
 
 let done = false;
@@ -10,6 +11,8 @@ const ink = (px: number, c = 'var(--k7-ink)') => {
   return o.join(', ');
 };
 const extrude = (px: number, n: number, col: string) => { const o: string[] = []; for (let k = 1; k <= n; k++) o.push(`${px * k}px ${px * (k + 1)}px 0 ${col}`); return o.join(', '); };
+/** the charcoal plate of the industrial kit as a border-image source */
+const PD = `url("${indKitURL('plate_dark')}")`;
 export function installKitStyle() {
   if (done) return; done = true;
   installIndFonts();
@@ -90,6 +93,45 @@ export function installKitStyle() {
 :is(.k7-fi.hot, .k7-fi.on):not(.d8-bay .k7-fi):not(.p9 .k7-fi) .k7-name { color: #000; }
 :is(.k7-fi.lock):not(.d8-bay .k7-fi):not(.p9 .k7-fi) .k7-name { color: #5a5444; }
 :is(.k7-fi):not(.d8-bay .k7-fi):not(.p9 .k7-fi) .k7-hint { font-family: 'IND Stencil', monospace; font-size: 11px; line-height: 15px; letter-spacing: .08em; padding: 0 5px; color: #ebe3c9; background: #1c1e1f; box-shadow: inset 0 0 0 1px #45494b, 0 1px 0 #000; text-shadow: none; -webkit-font-smoothing: antialiased; }
+/* headings and big labels are spray-stencilled (the rolling counters keep their stamped digits) */
+:is(.k7-t32, .k7-t48):not(.k7-count) { font-family: 'IND Stencil', 'OW Sub', monospace; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; -webkit-font-smoothing: antialiased; text-rendering: auto; }
+.k7-t32:not(.k7-count) { font-size: 28px; text-shadow: 0 2px 0 rgba(0,0,0,.75), 0 0 2px rgba(0,0,0,.6); }
+.k7-t48:not(.k7-count) { font-size: 44px; letter-spacing: .14em; text-shadow: 0 3px 0 rgba(0,0,0,.7), 0 0 3px rgba(0,0,0,.6); }
+.k7-name.k7-t48 { transform: none; }
+
+/* screens that dress their own 2D parts get the console kit too (CSS hooks only; their code and 3D are untouched) */
+/* the splice lab's overlay (src/scenes/lab.ts): charcoal plates, icons on key caps, stencilled words */
+body .sl-ttl, body .sl-steps, body .sl-bot, body .sl-tip { background: none; box-shadow: none; border: 9px solid transparent; border-image: ${PD} 40 fill / 9px round; filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
+body .sl-ttl { padding: 0 10px 0 4px; }
+body .sl-ttl .k7-t32 { font-size: 23px; line-height: 28px; color: #f2b518; }
+body .sl-steps { padding: 0 2px; gap: 2px; }
+body .sl-steps .ar { font: 800 15px 'IND Stencil', monospace; letter-spacing: -.1em; color: #f2b518; padding: 0 2px 14px; }
+body .sl-fi { padding: 0 3px; gap: 2px; }
+body .sl-fi > canvas, body .sl-fi > img { box-sizing: content-box; padding: 7px; background: url("${indKitURL('key_up')}") center / 100% 100% no-repeat; filter: drop-shadow(0 2px 2px rgba(0,0,0,.55)); }
+body .sl-fi.on > canvas, body .sl-fi.on > img { background-image: url("${indKitURL('key_down')}"); filter: drop-shadow(0 0 6px rgba(242,181,24,.6)) drop-shadow(0 2px 2px rgba(0,0,0,.55)); }
+body .sl-fi span { font: 800 13px/15px 'IND Stencil', monospace; letter-spacing: .12em; color: #e3dcc4; text-shadow: 0 1px 0 #000, 0 0 3px rgba(0,0,0,.8); -webkit-font-smoothing: antialiased; }
+body .sl-fi.on span { color: #f2b518; }
+body .sl-bot { padding: 0 4px; bottom: 10px; }
+body .sl-say { font: 800 16px/20px 'IND Stencil', monospace; letter-spacing: .06em; color: #ffbe3a; text-shadow: 0 0 5px rgba(255,170,40,.4), 0 1px 0 #000; -webkit-font-smoothing: antialiased; }
+body .sl-say.err { color: #ff6a4a; text-shadow: 0 0 5px rgba(255,75,50,.45), 0 1px 0 #000; }
+body .sl-say.ok { color: #7ee676; text-shadow: 0 0 5px rgba(102,214,94,.4), 0 1px 0 #000; }
+body .sl-plate .n { font: 800 17px 'IND Stencil', monospace; letter-spacing: .1em; text-transform: uppercase; text-shadow: 0 1px 0 #000, 0 0 4px rgba(0,0,0,.8); }
+body .sl-plate .r { font: 800 12px 'IND Stencil', monospace; letter-spacing: .12em; }
+body .sl-tip { padding: 0 4px; font: 800 15px 'IND Stencil', monospace; letter-spacing: .08em; color: #f2b518; -webkit-font-smoothing: antialiased; }
+body .sl-tip .s { font: 800 12px 'IND Stencil', monospace; letter-spacing: .1em; color: #d8d0b4; }
+body .sl-row { background: #0b0d0d; box-shadow: inset 1px 2px 3px rgba(0,0,0,.95), 0 1px 0 rgba(255,255,240,.12); }
+body .sl-row:hover { background: #15140e; box-shadow: inset 0 0 0 1px #f2b518, inset 1px 2px 3px rgba(0,0,0,.9); }
+body .sl-row.on { box-shadow: inset 0 0 0 2px #f2b518; }
+body .sl-row .t .bz-sub { font: 800 12px 'IND Stencil', monospace; letter-spacing: .1em; color: #a69f8a; }
+body.sl-open .h7-crumb.on { left: 12px; transform: none; }
+/* TROOPS (src/troops): squad and group tags on aluminium data plates, the column heads stencilled */
+body .trp-sqtag > .k7-skin, body .trp-gtag > .k7-skin { display: none; }
+body .trp-sqtag, body .trp-gtag { height: 14px; padding: 0 6px; border: 5px solid transparent; border-image: url("${indKitURL('nameplate')}") 24 fill / 5px round; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); }
+body .trp-sqtag .k7-t16, body .trp-gtag .k7-t16 { font: 800 13px/14px 'IND Stencil', monospace; letter-spacing: .12em; color: #1b1a16; text-shadow: 0 1px 0 rgba(255,250,230,.35); -webkit-font-smoothing: antialiased; }
+body .trp-gtag.on { filter: drop-shadow(0 0 5px rgba(242,181,24,.85)); }
+body .trs-colh.k7-t16 { font: 800 15px/18px 'IND Stencil', monospace; letter-spacing: .12em; color: #f2b518; text-shadow: 0 1px 0 rgba(0,0,0,.8); -webkit-font-smoothing: antialiased; }
+body .trs-crumb .k7-t16 { font-family: 'IND Stencil', monospace; font-weight: 800; font-size: 17px; letter-spacing: .1em; text-transform: uppercase; text-shadow: 0 1px 0 #000; -webkit-font-smoothing: antialiased; }
+body .trs-compact .trs-hd .k7-t48, body .trs-compact .trs-dcall.k7-t48 { text-shadow: 0 3px 0 rgba(0,0,0,.7), 0 0 3px rgba(0,0,0,.6); }
 `;
   document.head.append(st);
 }

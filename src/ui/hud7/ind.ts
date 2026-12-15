@@ -152,6 +152,15 @@ export function installIndCSS() {
 .bk9-tab .bk9-nm { font-family: 'IND Stencil', monospace !important; font-size: 12px !important; line-height: 14px !important; letter-spacing: .12em; color: var(--ind-paint) !important; text-shadow: 0 1px 0 rgba(0,0,0,.75) !important; -webkit-font-smoothing: antialiased; }
 .bk9-tab.on .bk9-nm { color: var(--ind-yel) !important; }
 .bk9-tab .bk-tab-n { font-family: 'IND Plate', monospace !important; background: var(--ind-yel) !important; color: var(--ind-ink) !important; }
+/* the catalogue cards' words: the tier on a stencilled aluminium tag (a dark one on the teaser), the name and the facts
+   stencilled on the steel, the built count and the variant stepper in stamped figures */
+.bk-card .bk-tier.k7-t16, .bk-card.teaser .bk-tier.k7-t16 { top: 8px; padding: 0 3px; border: 4px solid transparent; border-image: ${u('nameplate.png')} 24 fill / 4px round;
+  background: none !important; box-shadow: none !important; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6));
+  font: 800 12px/12px 'IND Stencil', monospace !important; letter-spacing: .14em; color: var(--ind-ink) !important; text-shadow: 0 1px 0 rgba(255,250,230,.35) !important; -webkit-font-smoothing: antialiased; }
+.bk-card.teaser .bk-tier.k7-t16 { border-image-source: ${u('plate_dark.png')}; border-image-slice: 40 fill; color: var(--ind-amb) !important; text-shadow: 0 1px 0 #000 !important; }
+.bk-card .bk-name.k7-t16 { font: 800 16px/18px 'IND Stencil', monospace !important; letter-spacing: .07em; text-transform: uppercase; text-shadow: 0 1px 0 #000, 0 0 3px rgba(0,0,0,.85) !important; -webkit-font-smoothing: antialiased; }
+.bk-card .bk-facts.k7-t16 { font: 700 14px/18px 'IND Stencil', monospace !important; letter-spacing: .1em; text-shadow: 0 1px 0 #000 !important; -webkit-font-smoothing: antialiased; }
+.bk-card .bk-built.k7-t16, .bk-var.step .bk-vn.k7-t16 { font: 14px/18px 'IND Plate', monospace !important; letter-spacing: .04em; text-shadow: 0 1px 0 #000, 0 0 4px rgba(0,0,0,.8) !important; -webkit-font-smoothing: antialiased; }
 `;
   document.head.append(s);
 }

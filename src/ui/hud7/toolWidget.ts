@@ -11,8 +11,8 @@ import { TOOL_ANIM, toolModel, hasToolModelProvider, type ToolLod } from '../kit
 import { type TurretState } from '../kit/hardware';
 import { StudioView } from '../icons8/studio';
 import { mTurret8, animTurret8 } from '../icons8/turret';
-import { shadowBlob, pxCanvas } from '../kit/mat';
-import { Px, P, INK } from '../kit/px';
+import { P } from '../kit/px';
+import { lamp, type Lamp } from './ind';
 import { uiSfx } from '../kit/sound';
 import { shake, burst, bounceEl, onFrame, floatUp, pop } from '../kit/juice';
 import { installKitStyle } from '../kit/style';
@@ -31,31 +31,28 @@ export function toolBuild(tool: ToolId | null, custom?: { parts: Record<string, 
 }
 /** the kit's own per-tool animation (only for its own models) */
 export const toolAnim = (t: ToolId | null) => (t && !hasToolModelProvider() ? TOOL_ANIM[t] : undefined);
-/** three level lamps (brass bezels, amber when lit) */
-function lamps(level: number): Px {
-  const p = new Px(26, 8);
-  for (let i = 0; i < 3; i++) {
-    const x = 1 + i * 8, on = i < level;
-    p.disc(x + 3, 4, 3.2, (d, l) => (d > 2.6 ? P.brass[l > 0 ? 4 : 2] : on ? (l > 0.3 ? P.glowAmber[4] : P.glowAmber[2]) : (l > 0.3 ? P.steel[2] : P.ink[1])));
-  }
-  p.outline(INK);
-  return p;
+/** the hold ring's canvas (288 CSS px square, drawn at the screen's resolution) */
+function ringCanvas(): HTMLCanvasElement {
+  const cv = document.createElement('canvas'), R = Math.max(1, Math.min(3, devicePixelRatio || 1));
+  cv.width = cv.height = Math.round(288 * R); cv.style.width = cv.style.height = '288px'; cv.className = 'h7-ring';
+  return cv;
 }
-/** the hold ring: amber cells round a circle, filled to k */
-function holdRing(k: number, R = 70): Px {
-  const S = R * 2 + 4, p = new Px(S, S), c = S / 2, n = 40;
+/** the hold ring: forty amber LEDs round the turret, lit to k */
+function holdRing(cv: HTMLCanvasElement, k: number) {
+  const c = cv.getContext('2d')!, R = cv.width / 288, n = 40;
+  c.setTransform(R, 0, 0, R, 0, 0); c.clearRect(0, 0, 288, 288);
   for (let i = 0; i < n; i++) {
-    const a = -Math.PI / 2 + (i / n) * Math.PI * 2, on = i / n < k;
-    const x = Math.round(c + Math.cos(a) * R), y = Math.round(c + Math.sin(a) * R);
-    p.rect(x - 1, y - 1, 3, 3, INK); p.rect(x - 1, y - 1, 2, 2, on ? P.glowAmber[4] : P.steel[2]); if (on) p.set(x - 1, y - 1, P.glowAmber[4]);
+    const a = -Math.PI / 2 + (i / n) * Math.PI * 2, on = i / n < k, x = 144 + Math.cos(a) * 138, y = 144 + Math.sin(a) * 138;
+    c.beginPath(); c.arc(x, y, 3.6, 0, Math.PI * 2); c.fillStyle = '#08090a'; c.fill();
+    c.beginPath(); c.arc(x, y, 2.6, 0, Math.PI * 2); c.shadowColor = on ? 'rgba(255,170,40,.9)' : 'transparent'; c.shadowBlur = on ? 6 : 0; c.fillStyle = on ? '#ffbe3a' : '#3a3d3a'; c.fill();
+    c.shadowColor = 'transparent';
   }
-  return p;
 }
 
 export class ToolWidget {
   readonly el: HTMLDivElement;
   private stage: HTMLButtonElement; private view: StudioView | null = null; private viewKey = '';
-  private nameEl: HTMLDivElement; private lampCv: HTMLCanvasElement; private ring: HTMLCanvasElement;
+  private nameEl: HTMLDivElement; private lampEl: HTMLDivElement; private lampEls: Lamp[]; private ring: HTMLCanvasElement;
   focus = 0;
   private press: { t0: number; x: number; y: number; moved: boolean; opened: boolean } | null = null;
   readonly arsenal: Arsenal; readonly bench: Bench;
@@ -66,14 +63,16 @@ export class ToolWidget {
     const el = this.el = document.createElement('div'); el.className = 'h7-tool';
     // the stage: the big model, its shadow, the hold ring
     const st = this.stage = document.createElement('button'); st.type = 'button'; st.className = 'h7-stage'; st.setAttribute('aria-label', 'Use tool (hold for the arsenal)');
-    st.append(pxCanvas(shadowBlob(110, 14, 0.6), 2, 'h7-stage-sh'));
-    this.ring = pxCanvas(holdRing(0), 2, 'h7-ring'); st.append(this.ring);
+    const sh = document.createElement('i'); sh.className = 'h7-stage-sh'; st.append(sh);
+    this.ring = ringCanvas(); holdRing(this.ring, 0); st.append(this.ring);
     const hint = document.createElement('span'); hint.className = 'k7-hint k7-t16 h7-hold'; hint.textContent = 'HOLD'; st.append(hint);
     // HUD v8: the name sits on the console under the turret: TOOL, the tool's name, its level lamps and the keys
     this.nameEl = document.createElement('div'); this.nameEl.className = 'ind-st h7-tname';
-    this.lampCv = pxCanvas(lamps(1), 2, 'h7-lamps');
+    // the level lamps: three glass lamps of the console kit, amber when lit
+    this.lampEl = document.createElement('div'); this.lampEl.className = 'h7-lamps';
+    this.lampEls = [0, 1, 2].map((i) => { const l = lamp('amber'); l.set(i < 1); return l; }); this.lampEl.append(...this.lampEls);
     const tl = document.createElement('span'); tl.className = 'ind-st h7-tlab'; tl.textContent = 'TOOL';
-    const nameRow = document.createElement('div'); nameRow.className = 'h7-trow'; nameRow.append(tl, this.nameEl, this.lampCv);
+    const nameRow = document.createElement('div'); nameRow.className = 'h7-trow'; nameRow.append(tl, this.nameEl, this.lampEl);
     const keysRow = document.createElement('div'); keysRow.className = 'h7-tk8'; keysRow.append(keyHint('F', 'use'), keyHint('G', 'arsenal'));
     const tp = document.createElement('i'); tp.className = 'h7-tplate ind-p dark';
     const right = document.createElement('div'); right.className = 'h7-tright'; right.append(tp, st, nameRow, keysRow);
@@ -105,11 +104,11 @@ export class ToolWidget {
       this.press = { t0: performance.now(), x: e.clientX, y: e.clientY, moved: false, opened: false };
       this.view?.press(0.8); uiSfx('tick', 0.4, 0.8);
       onFrame(() => {
-        const p = this.press; if (!p) { holdRing(0).canvas(this.ring); this.ring.classList.remove('on'); return false; }
+        const p = this.press; if (!p) { holdRing(this.ring, 0); this.ring.classList.remove('on'); return false; }
         if (p.moved || p.opened) return false;
         const k = (performance.now() - p.t0) / HOLD_MS;
-        if (k > 0.15) { this.ring.classList.add('on'); holdRing(Math.min(1, (k - 0.15) / 0.85)).canvas(this.ring); }
-        if (k >= 1) { p.opened = true; this.ring.classList.remove('on'); holdRing(0).canvas(this.ring); uiSfx('winch', 0.5, 1.3); this.openArsenal(); return false; }
+        if (k > 0.15) { this.ring.classList.add('on'); holdRing(this.ring, Math.min(1, (k - 0.15) / 0.85)); }
+        if (k >= 1) { p.opened = true; this.ring.classList.remove('on'); holdRing(this.ring, 0); uiSfx('winch', 0.5, 1.3); this.openArsenal(); return false; }
         return true;
       });
     });
@@ -190,7 +189,7 @@ export class ToolWidget {
       if (changed) { uiSfx('winch', 0.35, 1.4); uiSfx('clunk', 0.35, 1.3); }
       const nm = s.custom?.name ?? (s.level <= 0 ? 'LOCKED' : s.tool ? TOOLS[s.tool].name.toUpperCase() : 'EMPTY');
       this.nameEl.textContent = nm; if (changed) pop(this.nameEl, 0.4);
-      lamps(s.level).canvas(this.lampCv);
+      this.lampEls.forEach((l, j) => l.set(j < s.level));
       this.fillCard(i, s);
     }
     const st = this.view?.state<TurretState>();
@@ -252,13 +251,14 @@ body.h7-short .h7-tool:hover .h7-tcard { display: block; position: absolute; rig
 .h7-stage.hot .h7-tmodel { transform: translateY(-4px); filter: brightness(1.12) drop-shadow(0 0 8px rgba(120,220,210,.45)); }
 .h7-stage.live .h7-tmodel { filter: brightness(1.15) drop-shadow(0 0 10px rgba(255,170,60,.7)); }
 .h7-stage .h7-tmodel.dim { filter: grayscale(.85) brightness(.55); }
-.h7-stage-sh { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 0; }
+.h7-stage-sh { position: absolute; left: 50%; bottom: 8px; width: 220px; height: 28px; transform: translateX(-50%); z-index: 0; background: radial-gradient(closest-side, rgba(0,0,0,.6), rgba(0,0,0,.3) 55%, rgba(0,0,0,0)); }
 .h7-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.9); z-index: 2; opacity: 0; transition: opacity .1s, transform .2s; pointer-events: none; }
 .h7-ring.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .h7-stage .h7-hold { top: 2px; opacity: 0; position: absolute; left: 50%; transform: translateX(-50%); transition: opacity .15s; color: #ffd98a; z-index: 3; pointer-events: none; }
 .h7-stage.hot .h7-hold { opacity: 1; }
 .h7-trow { display: flex; align-items: center; gap: 8px; margin-top: -10px; }
-.h7-lamps { display: block; margin-top: 4px; }
+.h7-lamps { display: flex; gap: 1px; margin-top: 4px; }
+.h7-lamps .ind-lamp { width: 15px; height: 15px; }
 /* HUD v8: the tool section of the bottom console: the turret stands on the console's right end, rising above it */
 .b8 .h7-tool { position: relative; right: auto; bottom: auto; z-index: 2; width: 220px; align-self: stretch; pointer-events: none; }
 .b8.big .h7-tool { width: 268px; }

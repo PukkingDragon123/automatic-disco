@@ -7,7 +7,6 @@
 import type { Game } from '../../game/game';
 import { pxCanvas as pxIcon } from '../icons8/px';
 import { accVars, type Sys } from './enamel';
-import { shadowBlob, pxCanvas } from '../kit/mat';
 import { P } from '../kit/px';
 import { Counter, pop, floatUp, burst, squash } from '../kit/juice';
 import { uiSfx } from '../kit/sound';
@@ -43,7 +42,7 @@ export class StorageWidget {
     const big = bigHud();
     const col = document.createElement('div'); col.className = 's8-crate';
     const crate = document.createElement('button'); crate.type = 'button'; crate.className = 'h7-crate'; crate.setAttribute('aria-label', 'Stores');
-    crate.append(pxCanvas(shadowBlob(44, 8, 0.6), 2, 'h7-crate-sh'));
+    const sh = document.createElement('i'); sh.className = 'h7-crate-sh'; crate.append(sh);
     // V9 4.1: the stores crate is its 32 x 32 pixel sprite (an open crate heaped with goods) at 2x, nearest neighbour,
     // drawn at the device's whole multiple; it lifts on hover and squashes on a press
     const css = 64, dev = css * Math.max(1, Math.round((devicePixelRatio || 1) * hudZoom()));
@@ -165,7 +164,7 @@ function injectStorageCSS() {
 .h7-crate:hover { transform: translateY(-5px); filter: brightness(1.15) drop-shadow(0 0 8px rgba(255,200,110,.55)); }
 .h7-crate .k7-model { position: relative; z-index: 1; display: block; }
 .s8-crate-px { image-rendering: pixelated; }
-.h7-crate-sh { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 0; }
+.h7-crate-sh { position: absolute; left: 50%; bottom: 0; width: 88px; height: 16px; transform: translateX(-50%); z-index: 0; background: radial-gradient(closest-side, rgba(0,0,0,.6), rgba(0,0,0,.3) 55%, rgba(0,0,0,0)); }
 .s8-name { line-height: 18px; }
 .s8-total { line-height: 18px; display: flex; align-items: flex-start; }
 .s8-total .k7-count { color: var(--k8-cap); text-shadow: none; }

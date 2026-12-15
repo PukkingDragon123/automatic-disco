@@ -51,6 +51,8 @@ const im = (n: string): HTMLImageElement | null => { const i = IMG.get(n); retur
 const TONE: Record<Tone, PlateK> = { gun: 'grey', steel: 'grey', dark: 'dark', olive: 'olive', cream: 'grey', red: 'dark', yellow: 'yellow', blue: 'olive', teal: 'dark', brass: 'olive' };
 const LAMP: Record<LampCol, (typeof LAMPS)[number]> = { green: 'green', amber: 'amber', red: 'red', white: 'amber', teal: 'blue' };
 const hex = (n: number) => '#' + (n >>> 0).toString(16).padStart(6, '0').slice(-6);
+/** safety red: the yellow plate's paint turned to flame red (there is no red plate in the kit) */
+const RED_F = 'hue-rotate(-48deg) saturate(2.8) brightness(.66) contrast(1.12)';
 
 // ------------------------------------------------------------------ drawing primitives (CSS px; the context is scaled)
 /** a 9-slice: corners of b px, edges and centre tiled a whole number of times (the textures repeat seamlessly) */
@@ -130,7 +132,7 @@ function label(c: CanvasRenderingContext2D, p: Rect & { text: string; ground?: s
   const g = p.ground ?? 'yellow', b = Math.max(3, Math.min(9, p.h * 0.36));
   const alu = g === 'cream' || g === 'brass';
   if (alu) { const i = im('nameplate'); if (i) nine(c, i, 24, p.x, p.y, p.w, p.h, b); }
-  else steel(c, g === 'dark' || g === 'gun' ? 'dark' : g === 'olive' ? 'olive' : 'yellow', p.x, p.y, p.w, p.h, b, g === 'red' ? 'hue-rotate(-42deg) saturate(1.35) brightness(.82)' : '');
+  else steel(c, g === 'dark' || g === 'gun' ? 'dark' : g === 'olive' ? 'olive' : 'yellow', p.x, p.y, p.w, p.h, b, g === 'red' ? RED_F : '');
   const ink = alu || g === 'yellow' ? '#1b1a16' : g === 'red' ? '#fff1dc' : '#f2b518';
   const fs = p.tiny ? Math.min(10, p.h - 3) : Math.min(15, Math.max(8, p.h * 0.62));
   stencil(c, p.text.toUpperCase(), p.x + p.w / 2, p.y + p.h / 2 + 0.5, fs, p.w - b * 1.6, ink);
@@ -238,8 +240,8 @@ export function paintSocket(c: CanvasRenderingContext2D, S: number, st: SlotStat
 
 // ------------------------------------------------------------------ push keys
 const CAP: Record<Tone, PlateK | 'alu'> = { cream: 'alu', yellow: 'yellow', olive: 'olive', dark: 'grey', gun: 'grey', steel: 'grey', red: 'yellow', blue: 'grey', teal: 'grey', brass: 'alu' };
-/** the cap's paint for a key tone (the legend's ink follows it: dark on yellow and aluminium, cream on steel) */
-export const keyInk = (t: Tone) => (CAP[t] === 'alu' || CAP[t] === 'yellow' ? 'dark' : 'light');
+/** the cap's paint for a key tone (the legend's ink follows it: dark on yellow and aluminium, cream on steel and red) */
+export const keyInk = (t: Tone) => (t !== 'red' && (CAP[t] === 'alu' || CAP[t] === 'yellow') ? 'dark' : 'light');
 /** a push key w x h (its canvas is w + 2 pad by h + 2 pad): a painted cap in a dark bezel; down sinks and darkens it,
  *  latched keeps it half in with its lamp lit, hot lifts its paint, disabled greys it */
 export function paintKey(c: CanvasRenderingContext2D, s: KeySpec, st: KeyState, pad: number, k: number, lamp?: { x: number; y: number; r: number }) {
@@ -252,7 +254,7 @@ export function paintKey(c: CanvasRenderingContext2D, s: KeySpec, st: KeyState, 
   c.fillStyle = 'rgba(255,255,240,.14)'; c.fillRect(3, h - 1, w - 6, 1);
   const dy = st === 2 ? 1.5 : st === 3 ? 0.8 : 0, m = 2;
   const f = st === 4 ? 'grayscale(.7) brightness(.5)' : st === 2 ? 'brightness(.8)' : st === 1 ? 'brightness(1.1)' : st === 3 ? 'brightness(.95)' : '';
-  const filter = tone === 'red' ? `hue-rotate(-42deg) saturate(1.35) brightness(.82) ${f}` : f;
+  const filter = tone === 'red' ? `${RED_F} ${f}` : f;
   const b = Math.max(3, Math.min(8, h * 0.3));
   if (cap === 'alu') { const i = im('nameplate'); if (i) { c.save(); if (filter) c.filter = filter; nine(c, i, 24, m, m + dy, w - m * 2, h - m * 2 - 1, b); c.restore(); } }
   else steel(c, cap, m, m + dy, w - m * 2, h - m * 2 - 1, b, filter);
@@ -281,5 +283,40 @@ export function paintSliderKnob(c: CanvasRenderingContext2D, w: number, h: numbe
   c.shadowColor = 'transparent';
   for (const y of [h * 0.22, h * 0.78]) { c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(3, y - 1, w - 6, 1); c.fillStyle = 'rgba(255,250,230,.3)'; c.fillRect(3, y, w - 6, 1); }
   c.fillStyle = '#141414'; c.fillRect(w / 2 - 1, h * 0.3, 2, h * 0.4);
+  c.restore();
+}
+
+// ------------------------------------------------------------------ small parts as images (tabs, chips, trays)
+const URLS = new Map<string, string>();
+/** a small control key w x h CSS px as an image drawn s device px per CSS px: a steel cap (lifted when hovered,
+ *  safety yellow when latched) with a mark (rows of '#') stamped into it, cream on steel, black on yellow */
+export function ctlKeyURL(w: number, h: number, state: 0 | 1 | 2, mark?: string[], s = 2): string {
+  const key = `${w}x${h}|${state}|${mark?.join('/') ?? ''}|${s}|${loaded}`;
+  let u = URLS.get(key); if (u) return u;
+  const cv = document.createElement('canvas'); cv.width = Math.round(w * s); cv.height = Math.round(h * s);
+  const c = cv.getContext('2d')!;
+  paintKey(c, { w, h, tone: state === 2 ? 'yellow' : 'steel' }, state === 2 ? 3 : state === 1 ? 1 : 0, 0, s);
+  if (mark?.length) {
+    const gw = Math.max(...mark.map((r) => r.length)), gh = mark.length, dy = state === 2 ? 0.8 : 0;
+    const n = Math.max(1, Math.floor(Math.min((w - 7) / gw, (h - 8) / gh))), U = Math.max(1, Math.round(n * s));
+    const ox = Math.round((cv.width - gw * U) / 2), oy = Math.round(((h - 1 + dy * 2) * s - gh * U) / 2);
+    const ink = state === 2 ? '#1b1a16' : state === 1 ? '#fff6dc' : '#e3dcc4';
+    for (const [col, ddy] of [[state === 2 ? 'rgba(255,240,170,.45)' : 'rgba(0,0,0,.7)', Math.max(1, Math.round(s * 0.6))], [ink, 0]] as [string, number][]) {
+      c.fillStyle = col;
+      mark.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '#') c.fillRect(ox + x * U, oy + y * U + ddy, U, U); });
+    }
+  }
+  u = cv.toDataURL('image/png'); URLS.set(key, u);
+  return u;
+}
+/** an item tray cols x rows of cell CSS px pockets (its canvas is (cols cell + 2 m) by (rows cell + 2 m) at k): a
+ *  charcoal steel tray standing on the housing, each cell a pocket sunk into it */
+export function paintTray(c: CanvasRenderingContext2D, cols: number, rows: number, cell: number, m: number, k: number) {
+  const W = cols * cell, H = rows * cell;
+  c.save(); c.setTransform(k, 0, 0, k, m * k, m * k);
+  c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 5; c.shadowOffsetX = 1; c.shadowOffsetY = 2;
+  steel(c, 'dark', -m + 1, -m + 1, W + m * 2 - 2, H + m * 2 - 2, Math.min(14, cell / 2.6));
+  c.shadowColor = 'transparent';
+  for (let y = 0; y < rows; y++) for (let x = 0; x < cols; x++) well(c, { x: x * cell + 3, y: y * cell + 3, w: cell - 6, h: cell - 6 }, 3, 1.5, false, '#08090a');
   c.restore();
 }
