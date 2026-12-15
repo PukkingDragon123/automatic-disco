@@ -12,6 +12,7 @@
 //   __cq.lookFight()       the camera over the thick of the fight, the squad selected (the RTS pips and rings)
 //   __cq.ragdoll() / ragCheck()   a raider taken aside takes a killing ram from a Bulwark: mid-fall, then lying still
 //   await __cq.sever()     a raider is gored, then loses a leg (cut from its own mesh); lookAt the limb and the blood
+//   await __cq.crater()    a chunk torn out of a raider's trunk;  await __cq.goreReduced()  the reduced-gore kill
 //   __cq.corpse() / butcher() / stock()   a raider killed in the pod's claw reach; the claw butchers it
 //   __cq.goreOff()         settings.gore 'off': the blood goes, a killing blow leaves none (the ragdoll still falls)
 //   __cq.step(s)           run s sim seconds;  __cq.stats()  the live counts
@@ -313,8 +314,42 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
     say('SETTINGS · GORE: OFF  (THE SAME KILLING BLOW: NO BLOOD, NO WOUNDS, NO SEVERING)');
     return log(`COMBAT GORE OFF settings.gore=off: a ${v.sp.name} killed with overkill; drops ${C.gore.spray.live}, blood decals ${C.gore.decals.count}, wounds shown ${C.gore.skinOf(v, false)?.U.uWound.value.filter((w) => w.w > 0).length ?? 0}, severed ${v.severed.length}, ragdoll ${C.ragdolls?.of(v) ? 'yes' : 'no'}`);
   };
+  // ---------------------------------------------------------------- gore reduced: specks and small dry stains only
+  const goreReduced = async () => {
+    setSettings({ gore: 'reduced' });
+    const sx = ax + 26, sz = az + 25;
+    const v = fresh('Gallowneck', sx, sz); if (!v) return log('COMBAT GORE REDUCED: no spawn');
+    for (let i = 0; i < 160 && (v.mesh.geometry.index?.count ?? 0) <= 3; i++) await new Promise((r) => setTimeout(r, 125));
+    const a = squad.find((c) => !c.dead && !taken.has(c)) ?? nearestOf(v, squad);
+    aside(v, a, sx, sz);
+    const d0 = C.gore.decals.count, g0 = C.gore.stats.gibs, p0 = C.gore.pieces.length;
+    C.combat.attack(a!, v, 'horn', { dmg: v.hp / (1 - v.st.armor) + v.maxHp * 0.8 });
+    if (!v.dead) W.damage(v, 1e4, a);
+    step(2.6);
+    look(sx + 0.5, sz, 10, 200, 40, 0.5);
+    say('SETTINGS · GORE: REDUCED  (A FEW DARK SPECKS AND A SMALL DRY STAIN: NO WOUNDS, NO CRATERS, NO SEVERING)');
+    const r = log(`COMBAT GORE REDUCED: a ${v.sp.name} killed with overkill; drops ${C.gore.spray.live}, new decals ${C.gore.decals.count - d0}, wounds shown ${C.gore.skinOf(v, false)?.U.uWound.value.filter((w) => w.w > 0).length ?? 0}, severed ${v.severed.length}, chunks torn ${C.gore.stats.gibs - g0}, pieces ${C.gore.pieces.length - p0}`);
+    setSettings({ gore: 'on' });
+    return r;
+  };
+  // ---------------------------------------------------------------- a crater: a chunk torn out of the trunk
+  const crater = async () => {
+    setSettings({ gore: 'on' });
+    const sx = ax + 30, sz = az + 17;
+    const v = fresh('Gallowneck', sx, sz); if (!v) return log('COMBAT CRATER: no spawn');
+    for (let i = 0; i < 160 && (v.mesh.geometry.index?.count ?? 0) <= 3; i++) await new Promise((r) => setTimeout(r, 125));
+    aside(v, null, sx, sz);
+    step(1 / 30);
+    const d = new THREE.Vector3(1, 0, 0.2).normalize(), h = v.sp.pheno.height * v.growth;
+    const ok = C.gore.tear(v, new THREE.Vector3(v.x - d.x * v.radius * 0.5, v.y + v.air + h * 0.55, v.z - d.z * v.radius * 0.5), d, 0.16);
+    v.stunT = 4;
+    step(1.2);
+    look(v.x, v.z, 6, 250, 24, 0.9);
+    say('A HEAVY BLOW TEARS A CHUNK OUT: THE CRATER IN THE HIDE, THE CHUNK ON THE GROUND');
+    return log(`COMBAT CRATER ${v.sp.name}: ${ok ? `a chunk torn out (${C.gore.stats.gibs} torn so far), the body ${v.dead ? 'dead' : 'alive'}` : 'nothing torn'}; decals ${C.gore.decals.count}`);
+  };
   Object.assign(Q, {
-    g, C, squad, raid, step, fight, odd, ragdollFixed, cost, renderCost, ragdoll, ragCheck, sever, corpse, butcher, goreOff, look, say,
+    g, C, squad, raid, step, fight, odd, ragdollFixed, cost, renderCost, ragdoll, ragCheck, sever, corpse, butcher, goreOff, goreReduced, crater, look, say,
     stock: () => log(`COMBAT CORPSE now: ${stock()}`),
     goreOn: () => { setSettings({ gore: 'on' }); return 'on'; },
     lookFight: () => {
