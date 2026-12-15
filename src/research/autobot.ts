@@ -275,7 +275,9 @@ export class Bot {
       ['planks', () => this.has('plank') < 24 && this.has('wood') >= (this.poleWant ? 3 : 2) && p.done('plates')],
       ['iron_ingot', () => this.has('iron_ingot') < 3 && this.has('ore') >= 2 && this.has('wood') >= 1 && p.done('plates')],
       // (the lab's glass: its sand ahead of the stocks, or the smelter waited on it past the hour)
-      ['sand', () => p.has('hand:sand') && !!this.lab && this.glassNeed() > this.has('glass') + this.has('sand') * 0.6 && this.has('sand') < 9 && this.has('gravel') >= 2],
+      ['sand', () => p.has('hand:sand') && !!this.lab && this.glassNeed() > this.has('glass') + this.has('sand') * 0.6 && this.has('sand') < 9 && this.has('gravel') >= (this.count('smelter') ? 2 : 14)],
+      // (the forge's charcoal: a log is two)
+      ['charcoal', () => p.has('hand:charcoal') && this.count('campfire_forge') > 0 && this.has('charcoal') < 4 && this.has('wood') >= 2 && this.has('iron_ingot') + this.has('iron_plate') * 2 < 50],
       ['iron_rod', () => this.has('iron_rod') < 3 && this.has('iron_ingot') >= 1 && p.done('plates')],
       // (the pen's straw beds take fibre: before the herd's second helping, or the herd eats the leaves first)
       ['fibre', () => p.has('hand:fibre') && p.done('capture') && this.has('fibre') < (this.bpen || this.bunk ? 16 : 8) && this.has('leaves') >= 2],
@@ -285,7 +287,7 @@ export class Bot {
       // (the 0:04 lesson first: plates as soon as three ingots are in, the ingots for them next)
       ['iron_plate', () => !p.done('plates') && this.has('iron_ingot') >= 3],
       // (wood is for planks first: the forge burns it only once the planks are stocked or the colony has plenty)
-      ['iron_ingot', () => this.has('iron_ingot') < 12 && this.has('ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && (this.has('plank') >= 24 || !p.done('machine_plate'))))],
+      ['iron_ingot', () => this.has('iron_ingot') < (this.count('campfire_forge') ? 4 : 12) && this.has('ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && (this.has('plank') >= 24 || !p.done('machine_plate'))))],
       ['copper_ingot', () => this.has('copper_ingot') < 4 && this.has('copper_ore') >= 2 && (this.has('wood') >= 4 || (this.has('wood') >= 1 && this.has('plank') >= 24))],
       ['copper_wire', () => this.has('copper_wire') < 8 && this.has('copper_ingot') >= 1],
       // (rods before more plates once the lesson is in: doors, troughs, traps and the Implant Table take them)
@@ -293,7 +295,7 @@ export class Bot {
       ['iron_plate', () => this.has('iron_plate') < 16 && this.has('iron_ingot') >= 3],
       // (fibre for the beds only once the traps' bait is in hand)
       ['fibre', () => p.has('hand:fibre') && this.has('fibre') < 12 && this.has('leaves') >= 2 && (this.has('fodder') >= 4 || !p.has('cage_trap') || p.done('capture'))],
-      ['sand', () => p.has('hand:sand') && this.glassNeed() > this.has('glass') && this.has('sand') < 9 && this.has('gravel') >= 2],
+      ['sand', () => p.has('hand:sand') && this.glassNeed() > this.has('glass') && this.has('sand') < 9 && this.has('gravel') >= (this.count('smelter') ? 2 : 14)],
       ['charcoal', () => p.has('hand:reagent') && this.has('charcoal') < 2 && this.has('wood') >= 2],
       ['reagent', () => p.has('hand:reagent') && this.has('reagent') < 2 && this.has('charcoal') >= 1 && this.has('leaves') >= 3],
       ['gear', () => this.has('gear') < 6 && this.has('iron_ingot') >= 1],
@@ -488,12 +490,23 @@ export class Bot {
   private machines() {
     const p = this.path, pod = this.c.pod;
     // the bench in the shed hammers plates (the first machine plate), then draws what is short: rods, gears
-    const bench = !this.path.done('machine_plate') ? 'bench_plate' : this.has('iron_rod') < 8 ? 'bench_rod' : this.has('gear') < 4 && this.has('iron_plate') >= 10 ? 'bench_gear' : 'bench_plate';
-    for (const b of this.f.buildings as Any[]) if (b.kind === 'field_bench' && !b.dead && b.recipe?.id !== bench && RECIPE[bench]) { this.f.setRecipe(b, RECIPE[bench]); this.once('bench-' + bench, `FIELD BENCH: ${bench}`); }
+    // (and rests once the stocks are in: it hammered sixty plates by 0:54, two ingots each, every ingot a log in the forge)
+    const bench = !this.path.done('machine_plate') ? 'bench_plate' : this.has('iron_rod') < 8 ? 'bench_rod' : this.has('gear') < 4 && this.has('iron_plate') >= 10 ? 'bench_gear' : this.has('iron_plate') < 30 ? 'bench_plate' : '';
+    for (const b of this.f.buildings as Any[]) if (b.kind === 'field_bench' && !b.dead && (b.recipe?.id ?? '') !== bench && (!bench || RECIPE[bench])) { this.f.setRecipe(b, bench ? RECIPE[bench] : null); this.once('bench-' + bench, `FIELD BENCH: ${bench || 'rests'}`); }
     // the Campfire Forge by the pod (no power): ingots from ore and a log beside the fabricator's, from the first gravel
     if (p.has('campfire_forge') && p.done('machine_plate') && (this.count('campfire_forge') || this.has('gravel') >= 14)) {
       this.site('campfire_forge', { x: pod.x - 6, z: pod.z - 5 });
-      this.recipe('campfire_forge', ['forge_iron']);
+      // (on charcoal: a log by hand is two charcoal, four ingots, where the wood fire takes a log an ingot; the wood
+      // fire only while the logs are plenty, and none once the ingots and plates are stocked)
+      const ironOk = this.has('iron_ingot') + this.has('iron_plate') * 2 >= 50;
+      for (const b of this.f.buildings as Any[]) {
+        if (b.kind !== 'campfire_forge' || b.dead) continue;
+        // (what is in its hopper counts: the carrier's load leaves the stores, and the recipe flipped back on it)
+        const cur = b.recipe?.id ?? '', char = this.has('charcoal') + (b.inBuf.get('charcoal') ?? 0), wood = this.has('wood') + (b.inBuf.get('wood') ?? 0);
+        const fid = ironOk ? '' : char >= 1 || (cur === 'forge_iron_charcoal' && this.has('wood') >= 2) ? 'forge_iron_charcoal' : wood >= 8 || (cur === 'forge_iron' && wood >= 1) ? 'forge_iron' : '';
+        const now = this.path.played();
+        if (cur !== fid && (!fid || RECIPE[fid]) && now - (b.__switchT ?? -1e9) > 30) { b.__switchT = now; this.f.setRecipe(b, fid ? RECIPE[fid] : null); this.once('forge-' + fid, `FORGE: ${fid || 'out'}`); }
+      }
     }
     if (p.has('burner_drill') && this.shed?.done) {
       // the copper seam in the control range first: the wreck's 8 wire are two tabs and a pole, and the claws break
