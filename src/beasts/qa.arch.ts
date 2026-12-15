@@ -133,7 +133,7 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
     return [x0, y0, x0 + w, y0 + h];
   };
   // each label takes the nearest slot whose screen box is clear of every label already placed: its own place, then half
-  // a label to either side, then a tier further out (up over the back row, down under the front row), so a close row
+  // a label, one or a label and a half to either side, then a tier further out (up over the back row, down under the front row), so a close row
   // spreads sideways before it stacks into the bar
   onFrame(() => {
     for (const L of labs) {
@@ -147,7 +147,8 @@ function gallery(g: Game, R: Ranch, look: (x: number, z: number, d?: number, yaw
       const hit = (b: [number, number, number, number]) => placed.some((q) => b[0] < q[2] + 6 && b[2] > q[0] - 6 && b[1] < q[3] + 4 && b[3] > q[1] - 4);
       const half = L.el.offsetWidth / 2 + 6;
       let best: [number, number] = [4, 0];
-      find: for (let t = 0; t < 5; t++) for (const sx of [0, half, -half]) if (!hit(box(L, t, sx))) { best = [t, sx]; break find; }
+      // (as far as a label and a half to either side before a tier out: a deep stack under the front row runs into the bar)
+      find: for (let t = 0; t < 5; t++) for (const sx of [0, half, -half, half * 2, -half * 2, half * 3, -half * 3]) if (!hit(box(L, t, sx))) { best = [t, sx]; break find; }
       [L.tier, L.sx] = best; placed.push(box(L, L.tier, L.sx));
     }
     // the grass trodden down where each one stands, so the small ones are not lost in it
