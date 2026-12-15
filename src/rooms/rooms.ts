@@ -147,13 +147,22 @@ export class RoomSet {
     if (!room.enclosed) return res(false, cls === 'indoor' ? 'needs a room (not finished)' : 'room not finished');
     // clear of the walls
     const o = room.outline;
-    if (!corners.every(([x, z]) => insideInset(o, x, z, WALL_INSET))) return res(false, 'Too close to the wall');
+    // (flush with the wall's line is fine: the wall's thickness stands on its outer side of the 1 m grid, so a 4 x 4 room
+    // has 4 m of floor; a 2 x 3 straw bed and a trough fit the first pen, the 3 x 2 Implant Table the first clinic)
+    if (!corners.slice(0, 4).every(([x, z]) => insideInset(o, x + Math.sign(pos.x - x) * WALL_INSET, z + Math.sign(pos.z - z) * WALL_INSET, WALL_INSET))) return res(false, 'Too close to the wall');
     // clear of the other contents
     const hit = (c: Content, ax0: number, az0: number, ax1: number, az1: number) => {
       const cw = (c.w ?? 1) / 2, cd = (c.d ?? 1) / 2;
       return ax0 < c.x + cw && c.x - cw < ax1 && az0 < c.z + cd && c.z - cd < az1;
     };
     for (const c of room.contents) if (c !== ignore && hit(c, x0, z0, x1, z1)) return res(false, 'Something is in the way');
+    // the metre inside a door stays clear (a footprint may stand flush with the walls, never across the way in)
+    for (const op of room.openings) {
+      if (op.kind !== 'door') continue;
+      const sg = segments(o).find((q) => q.key === op.seg); if (!sg) continue;
+      const cx = sg.mx - sg.nx * 0.5, cz = sg.mz - sg.nz * 0.5;
+      if (x0 < cx + 0.45 && cx - 0.45 < x1 && z0 < cz + 0.45 && cz - 0.45 < z1) return res(false, 'Blocks the door');
+    }
     // 0.5 m clear in front of each port: inside the room, past nothing
     for (const p of pos.ports ?? []) {
       const ex = p.x + p.nx * PORT_CLEAR, ez = p.z + p.nz * PORT_CLEAR;

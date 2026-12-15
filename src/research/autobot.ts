@@ -18,7 +18,7 @@ import type { Game } from '../game/game';
 import type { Path } from './path';
 import { NODES } from './path';
 import { roomsOf } from '../rooms/system';
-import { outline, segments, boundsOf, type Outline } from '../rooms/grid';
+import { outline, segments, boundsOf, maxSideFor, type Outline } from '../rooms/grid';
 import { placeClass } from '../rooms/rooms';
 import { ranchOf } from '../beasts/ranch';
 import { setJob, scores } from '../beasts/beast';
@@ -279,6 +279,8 @@ export class Bot {
     const p = this.path, pod = this.c.pod, at = (dx: number, dz: number) => ({ x: pod.x + dx, z: pod.z + dz });
     for (const k of ['shed', 'work', 'lab', 'pen', 'bpen', 'store', 'mess', 'memorial', 'bunk', 'study', 'barn', 'hall'] as const) this[k] = this.alive(this[k]);
     if (!p.has('room')) return;
+    // (the ROOM tool's size cap: 4 x 4 until CI 1, 8 x 8 until CI 3, V9 2.7)
+    const max = maxSideFor(p.tier), S = (n: number) => Math.min(n, max);
     // (staked as soon as a first load of planks is in: the drones lay what comes in after)
     if (!this.shed && this.has('plank') >= 8) this.shed = this.room(4, 4, at(9, 6), 'shed');
     if (!this.shed?.done) return;
@@ -289,23 +291,29 @@ export class Bot {
     const nearPod = (o: Outline) => { const b = boundsOf(o); return [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]].every(([x, z]) => Math.hypot(x - pod.x, z - pod.z) <= NEAR_POD); };
     // (the pod stands on uneven ground: each side of it is tried in turn)
     const sides = (r: number) => [at(-r, 0), at(r, 0), at(0, r), at(0, -r)];
-    if (p.has('smelter') && !this.work && this.pen?.done && this.inRoom(this.pen, 'trough') && this.inRoom(this.pen, 'straw_bed') && this.has('plank') >= 24) this.work = this.roomNear(7, 4, sides(7), 'work room', nearPod);
-    if (this.work?.done) this.furnish(this.work, [...(p.has('implant_table') ? ['implant_table'] : []), ...(this.glassNeed() > 0 || p.has('implant_table') ? ['smelter'] : []), ...(p.has('lamp') ? ['lamp'] : [])]);
-    if (p.has('room:pen') && !this.pen && this.has('plank') >= 24) this.pen = this.room(7, 6, at(-11, 8), 'pen');
-    if (this.pen?.done) this.furnish(this.pen, ['trough', 'straw_bed', 'straw_bed']);
+    if (p.has('smelter') && !this.work && this.pen?.done && this.inRoom(this.pen, 'trough') && this.inRoom(this.pen, 'straw_bed') && this.has('plank') >= 24) this.work = this.roomNear(S(7), 4, sides(7), 'work room', nearPod);
+    // (the Implant Table first; the smelter where it fits, the work room or the shed)
+    if (this.work?.done) {
+      this.furnish(this.work, [...(p.has('implant_table') ? ['implant_table'] : []), ...(p.has('lamp') ? ['lamp'] : [])]);
+      if ((this.glassNeed() > 0 || p.has('implant_table')) && !this.count('smelter')) this.furnishIn([this.work, this.shed], 'smelter');
+    }
+    if (p.has('room:pen') && !this.pen && this.has('plank') >= 16) this.pen = this.room(S(7), S(6), at(-11, 8), 'pen');
+    if (this.pen?.done) this.furnish(this.pen, ['trough', 'straw_bed', ...(max > 4 ? ['straw_bed'] : [])]);
     // the gene lab by the pod: Sampler, Sequencer, Splice Rig
-    if (p.has('sampler') && !this.lab && this.herd().length && this.has('plank') >= 24) this.lab = this.roomNear(7, 5, [at(0, -7), ...sides(7), at(7, -7), at(-7, -7), at(7, 7), at(-7, 7), ...sides(9)], 'gene lab', nearPod);
+    if (p.has('sampler') && max >= 7 && !this.lab && this.herd().length && this.has('plank') >= 24) this.lab = this.roomNear(7, 5, [at(0, -7), ...sides(7), at(7, -7), at(-7, -7), at(7, 7), at(-7, 7), ...sides(9)], 'gene lab', nearPod);
     if (this.lab?.done) this.furnish(this.lab, ['sampler', 'sequencer', ...(p.has('splice_rig') ? ['splice_rig'] : [])]);
     // after Teo: the breeding pen, a storeroom, a mess hall, the Memorial round his grave
     if (!p.done('teo_dies')) return;
-    if (p.has('room:breeding_pen') && !this.bpen && this.has('plank') >= 30) this.bpen = this.room(8, 7, at(-11, -10), 'breeding pen');
+    // (the storeroom and the Memorial fit the 4 x 4 cap: they are the first Colony Index rooms; the breeding pen's
+    // nest, trough and two beds wait for CI 1's 8 x 8)
+    if (p.has('room:breeding_pen') && max >= 7 && !this.bpen && this.has('plank') >= 30) this.bpen = this.room(8, 7, at(-11, -10), 'breeding pen');
     if (this.bpen?.done) this.furnish(this.bpen, ['nest', 'trough', 'straw_bed', 'straw_bed']);
-    if (p.has('crate') && !this.store && this.bpen && this.has('plank') >= 20) this.store = this.room(4, 4, at(10, -8), 'storeroom');
+    if (p.has('crate') && !this.store && this.has('plank') >= 20) this.store = this.room(4, 4, at(10, -8), 'storeroom');
     if (this.store?.done) this.furnish(this.store, ['crate', 'crate']);
     if (this.grave && p.has('room:memorial') && !this.memorial && this.store && this.has('plank') >= 24) {
       const g = this.grave;
-      // (6 x 6, the grave inside it, a stride from the walls: the portrait board goes up 1.6 m from it at CI 1, inside too)
-      this.memorial = this.room(6, 6, g, 'memorial', (o) => { const b = boundsOf(o); return g.x > b.x0 + 1.2 && g.x < b.x1 - 1.2 && g.z > b.z0 + 1.2 && g.z < b.z1 - 1.2; });
+      // (up to 6 x 6, the grave inside it clear of the walls: the portrait board goes up 1.6 m from it at CI 1, inside too)
+      this.memorial = this.room(S(6), S(6), g, 'memorial', (o) => { const b = boundsOf(o); return g.x > b.x0 + 0.8 && g.x < b.x1 - 0.8 && g.z > b.z0 + 0.8 && g.z < b.z1 - 0.8; });
     }
     if (p.tier >= 1 && !this.mess && this.memorial && this.has('plank') >= 30) this.mess = this.room(6, 5, at(0, -14), 'mess hall');
     if (this.mess?.done) this.furnish(this.mess, ['trough', 'trough', 'crate']);
@@ -338,7 +346,7 @@ export class Bot {
       const spots: [number, number, number, number][] = [];
       for (const rot of [0, 1]) {
         const w = footW(def, rot), d = footD(def, rot);
-        for (let z = b.z0 + 1; z + d <= b.z1 - 1; z++) for (let x = b.x0 + 1; x + w <= b.x1 - 1; x++) spots.push([x, z, rot, def.power > 0 ? Math.hypot(x + w / 2 - pod.x, z + d / 2 - pod.z) : spots.length]);
+        for (let z = b.z0; z + d <= b.z1; z++) for (let x = b.x0; x + w <= b.x1; x++) spots.push([x, z, rot, def.power > 0 ? Math.hypot(x + w / 2 - pod.x, z + d / 2 - pod.z) : spots.length]);
       }
       spots.sort((a, c) => a[3] - c[3]);
       let last = '';
@@ -349,6 +357,11 @@ export class Bot {
       if (last === 'ok') return;
       this.once('furn-' + k + last, `no spot for a ${k} in the ${r.label()}: ${last}`);
     }
+  }
+
+  /** a kind in the first of these rooms it fits */
+  private furnishIn(rooms: Any[], kind: string) {
+    for (const r of rooms) { if (!r?.done) continue; this.furnish(r, [kind]); if (this.count(kind)) return; }
   }
 
   // ---------------------------------------------------------------- machines (construction sites the drones supply)
@@ -409,7 +422,7 @@ export class Bot {
     // the works hall south of the pod: its first row on the pod's power (the constructor and assembler), the kiln
     // and the refinery (a pole at CI 3) behind
     const near = (o: Outline) => { const b = boundsOf(o); return Math.hypot(b.cx - pod.x, b.z0 - pod.z) <= 8 && Math.hypot(b.cx - pod.x, b.cz - pod.z) <= 12; };
-    if (!this.hall && this.has('plank') >= 30) this.hall = this.room(10, 8, at(0, 9), 'works hall', near);
+    if (!this.hall && this.has('plank') >= 30) this.hall = this.room(Math.min(10, maxSideFor(p.tier)), 8, at(0, 9), 'works hall', near);
     if (this.hall?.done) this.furnish(this.hall, ['assembler', 'constructor', 'kiln', 'refinery'].filter((k) => p.has(k)));
     const built = (k: string) => (this.f.buildings as Any[]).find((b) => b.kind === k && !b.dead);
     // the kiln's earth: an excavator on the pod's power
