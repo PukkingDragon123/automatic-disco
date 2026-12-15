@@ -171,14 +171,20 @@ export class Bot {
       d.resume = null; if (d.order?.k === 'mine' && !d.load) d.order = { k: 'return' };
       this.once('crown-' + Math.round(r.x) + Math.round(r.z), `carrier: leaves the crown at ${r.x.toFixed(0)},${r.z.toFixed(0)} (no leaves wanted)`);
     }
-    if (!carrierBusy && leafLow) {
-      const t = this.treeFar('leaves'); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-leaves' + why + t.log, why ? `carrier: no crown (${why})` : `carrier: winch on a ${t.log ? 'crown' : 'tree'} for leaves`); }
-    } else if (!carrierBusy && this.path.done('machine_plate') && (far = (['coal', 'gravel'] as const).find((it) => this.wants().includes(it) && this.has(it) < 12 && !(this.spots.get(it) ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)))))) {
-      // (loose rock past the arms: the smelter and the kiln are built of it; a coal seam for the refinery)
-      const t = this.treeFar(far); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-' + far + why, why ? `carrier: no ${far} (${why})` : `carrier: winch on ${far} past the arms`); }
-    } else if ((!armsWood || woodLow < 8) && !carrierBusy && (woodLow < 16 || (woodLow < 30 && !(this.f?.sites?.list?.length)))) {
-      const t = this.treeFar(); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-wood' + why + t.log, why ? `carrier: no ${t.log ? 'log' : 'tree'} (${why})` : `carrier: winch on a ${t.log ? 'felled log' : 'tree'} past the arms`); }
-    }
+    // (in order: the herd's next meals, wood when it is nearly out, rock and coal past the arms, the beds' leaves, the
+    // wood stock)
+    const foodLow = this.path.has('hand:fodder') && herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < herdN * 8;
+    const farOk = (it: string) => this.wants().includes(it) && this.has(it) < 12 && !(this.spots.get(it) ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)));
+    if (carrierBusy) return;
+    if (foodLow) far = 'leaves';
+    else if (woodLow < 8) far = 'wood';
+    else if (this.path.done('machine_plate') && (far = (['coal', 'gravel'] as const).find(farOk))) { /* rock or coal */ }
+    else if (leafLow) far = 'leaves';
+    else if (!armsWood && (woodLow < 16 || (woodLow < 30 && !(this.f?.sites?.list?.length)))) far = 'wood';
+    if (!far) return;
+    const t = this.treeFar(far === 'wood' ? undefined : far); if (!t) { this.once('far-none-' + far, `carrier: no ${far} in the control range`); return; }
+    const why = S.mineFar(t.x, t.z);
+    this.once('far-' + far + why + t.log, why ? `carrier: no ${far} (${why})` : `carrier: winch on ${far === 'wood' ? (t.log ? 'a felled log' : 'a tree') : far === 'leaves' ? (t.log ? 'a crown' : 'a tree') + ' for leaves' : far + ' past the arms'}`);
   }
   /** wood past the arms: a felled log or trunk lying near the pod first (the trees the carrier already cut), else the
    *  nearest standing tree */
