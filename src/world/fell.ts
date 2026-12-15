@@ -60,8 +60,8 @@ const LOG_LEN = 1.3, LOG_MAX = 6;
 const UNIT_VOL = 0.01;
 /** seconds of claw work per cut stroke, per bucking cut, per log picked up, per armful of crown stripped */
 const STROKE = 2, BUCK_S = 2, PICK_S = 0.9, STRIP_S = 1.5;
-/** Leaves in one armful stripped off a felled crown (three armfuls a crown) */
-const LEAVES_ARMFUL = 4;
+/** Leaves in one armful stripped off a felled crown (three armfuls a crown: a beast eats a crown in about 15 minutes) */
+const LEAVES_ARMFUL = 8;
 /** a crown left lying rots away after this long (s) */
 const SLASH_LIFE = 150;
 const SAVE_KEY = (seed: number) => `oddworld.fell.${seed}`;
