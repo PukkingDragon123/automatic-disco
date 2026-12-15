@@ -299,6 +299,8 @@ function preyFor(c: Creature, w: World): Creature | null {
     if (o.dead || o === c || o.air > 1.5) return;
     if (o.sp === c.sp) return;
     if (c.faction !== 'wild' && o.faction === c.faction) return;
+    // (the calm, V9 1: before 1:45 of play the wild leaves the colony's own beasts alone too)
+    if (c.faction === 'wild' && o.faction !== 'wild' && (GOLEM_REF.g as { calm?: boolean } | null)?.calm) return;
     if (o.titan || o.mass > c.mass * (c.boss ? 3 : 1.6) * (c.rage > 0.5 ? 1.8 : 1)) return;
     if (o.canFly && !c.canFly && o.mind !== 'sleep') return;
     // a plated roller: hardly worth the teeth (mostly left alone, never while it is balled up)
@@ -924,6 +926,7 @@ function enemyNear(c: Creature, w: World, r: number): Creature | null {
   w.near(c.x, c.z, r, (o) => {
     if (o.dead || o.faction === c.faction) return;
     if (c.faction !== 'wild' && o.faction === 'wild' && o.target !== c.id && c.diet === 'herb') return;
+    if (c.faction === 'wild' && o.faction !== 'wild' && o.target !== c.id && (GOLEM_REF.g as { calm?: boolean } | null)?.calm) return;
     const d = (o.x - c.x) ** 2 + (o.z - c.z) ** 2;
     if (d < bd) { bd = d; best = o; }
   });

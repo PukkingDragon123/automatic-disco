@@ -279,8 +279,8 @@ export class Bot {
     if (this.store?.done) this.furnish(this.store, ['crate', 'crate']);
     if (this.grave && p.has('room:memorial') && !this.memorial && this.store && this.has('plank') >= 24) {
       const g = this.grave;
-      // (6 x 6, the grave in its middle: the portrait board goes up 1.6 m from it at CI 1, inside too)
-      this.memorial = this.room(6, 6, g, 'memorial', (o) => { const b = boundsOf(o); return g.x > b.x0 + 2 && g.x < b.x1 - 2 && g.z > b.z0 + 2 && g.z < b.z1 - 2; });
+      // (6 x 6, the grave inside it, a stride from the walls: the portrait board goes up 1.6 m from it at CI 1, inside too)
+      this.memorial = this.room(6, 6, g, 'memorial', (o) => { const b = boundsOf(o); return g.x > b.x0 + 1.2 && g.x < b.x1 - 1.2 && g.z > b.z0 + 1.2 && g.z < b.z1 - 1.2; });
     }
     if (p.tier >= 1 && !this.mess && this.memorial && this.has('plank') >= 30) this.mess = this.room(6, 5, at(0, -14), 'mess hall');
     if (this.mess?.done) this.furnish(this.mess, ['trough', 'trough', 'crate']);
