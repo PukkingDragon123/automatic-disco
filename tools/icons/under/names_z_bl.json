@@ -1,0 +1,31 @@
+{
+ "cols": 6,
+ "cell": 64,
+ "rows": 1,
+ "subs": [
+  {
+   "key": "machine:burner_drill",
+   "kind": "model"
+  },
+  {
+   "key": "machine:feed_mixer",
+   "kind": "model"
+  },
+  {
+   "key": "machine:field_bench",
+   "kind": "model"
+  },
+  {
+   "key": "machine:refinery",
+   "kind": "model"
+  },
+  {
+   "key": "machine:smelter",
+   "kind": "model"
+  },
+  {
+   "key": "machine:trough",
+   "kind": "model"
+  }
+ ]
+}

@@ -1,7 +1,9 @@
 """PIXEL ICONS · build every 32 x 32 icon: tools/blender/.venv/bin/python tools/icons/make.py [--only prefix,..] [--sheet DIR]
+                                         [--recapture machine:<kind>,..]
 
 Sources, in priority: a hand map (hand/*.txt), a hand-drawn tool (tools.py), a family generator (gen.py), the underpaint capture (under/, made by
-tools/icons/capture.sh). Each paint is finished by px.finish. Writes:
+tools/icons/capture.sh; --recapture first reshoots the named machines from their .glb models with blcap.py, no browser,
+and builds only those unless --only says otherwise). Each paint is finished by px.finish. Writes:
   public/icons/px/<key>.png         one sprite per key (':' -> '_')
   public/icons/px/atlas.png/.json   all sprites, 16 per row; json: key -> [x, y]
   src/ui/icons8/px.gen.ts           the sprites as palette + run-length base64 (decoded synchronously by icons8/px.ts)
@@ -67,6 +69,10 @@ def main():
     args = sys.argv[1:]
     only = args[args.index('--only') + 1].split(',') if '--only' in args else None
     sheet_dir = args[args.index('--sheet') + 1] if '--sheet' in args else None
+    if '--recapture' in args:
+        import blcap
+        got = blcap.recapture(args[args.index('--recapture') + 1].split(','))
+        only = only or got
     os.makedirs(OUT, exist_ok=True)
     subs = under.load()
     maps = hand.all_maps()
