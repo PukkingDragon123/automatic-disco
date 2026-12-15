@@ -94,7 +94,7 @@ export function gbuf<T extends THREE.Material>(mat: T, flag: GFlag | number = 1)
   if (m.__gb) { if (typeof flag !== 'number') m.__gbFlag = flag; else m.__gbFlag.value = flag; return mat; }
   m.__gb = true;
   m.__gbFlag = typeof flag === 'number' ? { value: flag } : flag;
-  crispMaps(mat);
+  if (!m.__gbSwept) crispMaps(mat);
   const prev = mat.onBeforeCompile;
   const prevKey = mat.customProgramCacheKey();
   mat.onBeforeCompile = (sh, r) => {
@@ -116,6 +116,29 @@ export function gbuf<T extends THREE.Material>(mat: T, flag: GFlag | number = 1)
   };
   mat.customProgramCacheKey = () => (m.__area ? 'gbA|' : 'gb|') + prevKey;
   return mat;
+}
+
+/**
+ * Every material drawn into the 2-attachment main target must write gNormal: one that does not leaves draw buffer 1
+ * without an output, and the driver logs GL_INVALID_OPERATION "missing fragment shader outputs" on each draw. post.ts
+ * sweeps the scene now and then and wraps any newcomer (opaque: outlined; transparent: a zero-alpha write that leaves
+ * the buffer as it was). Raw and GLSL3 shaders declare their own outputs and are left alone; their maps keep their
+ * filtering (only gbuf's own callers opt into crisp texels).
+ */
+export function gbufSweep(root: THREE.Object3D) {
+  root.traverse((o) => {
+    const mm = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    if (!mm) return;
+    for (const mat of Array.isArray(mm) ? mm : [mm]) {
+      const m = mat as any;
+      if (m.__gb || m.__gbSkip) continue;
+      const sm = mat as THREE.ShaderMaterial;
+      if ((mat as THREE.RawShaderMaterial).isRawShaderMaterial || sm.glslVersion === THREE.GLSL3 || (sm.isShaderMaterial && (/gNormal|layout\s*\(\s*location|gl_FragData/.test(sm.fragmentShader) || !sm.fragmentShader.includes('void main() {')))) { m.__gbSkip = true; continue; }
+      m.__gbSwept = true;
+      gbuf(mat, mat.transparent ? 0 : 1);
+      mat.needsUpdate = true;
+    }
+  });
 }
 
 const SHARP: Partial<Record<THREE.TextureFilter, THREE.TextureFilter>> = {

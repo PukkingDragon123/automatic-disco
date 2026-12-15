@@ -26,7 +26,7 @@ import * as THREE from 'three';
 import type { Sun, InteriorLight } from './lights';
 import { settings, qualityProfile, motionBlurK } from '../settings';
 import { RAMPS } from '../art/palette';
-import { AREA_U, AREA_MAX } from './gbuf';
+import { AREA_U, AREA_MAX, gbufSweep } from './gbuf';
 
 const VERT = /* glsl */`
 varying vec2 vUv;
@@ -976,6 +976,7 @@ export class Post {
   readonly fx: THREE.WebGLRenderTarget;
   private bloomRts: THREE.WebGLRenderTarget[] = [];
   private upRts: THREE.WebGLRenderTarget[] = [];
+  private gbSweep = 0; private gbHooked = new WeakSet<THREE.Scene>();
   private quad: THREE.Mesh;
   private ortho = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private scene = new THREE.Scene();
@@ -1084,6 +1085,11 @@ export class Post {
     // the camera as it will draw (the area lights go to the materials in view space)
     if (camera.parent === null) camera.updateMatrixWorld(); else camera.updateWorldMatrix(true, false);
     this.areaLights(ia, camera, qp.area);
+    // a material that does not write gNormal leaves the second draw buffer without an output (gbuf.ts gbufSweep)
+    // (what is added straight to the scene is wrapped at once: a short-lived line or spray drawn before the next sweep
+    // logged one warning)
+    if (!this.gbHooked.has(scene)) { this.gbHooked.add(scene); scene.addEventListener('childadded', (e) => gbufSweep(e.child)); }
+    if (this.gbSweep++ % 30 === 0) gbufSweep(scene);
     r.setRenderTarget(this.main);
     r.setClearColor(0x000000, 0);
     r.clear(true, true, true);
