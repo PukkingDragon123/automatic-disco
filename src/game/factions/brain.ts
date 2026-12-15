@@ -287,15 +287,24 @@ export class Programme implements SOwner {
 
   private tryWave() {
     const F = this.F, home = this.home();
-    const need = Math.round(this.P.waveSize(this.wave) * this.strength * (1 + F.playerPower() / 30));
+    // V9 pacing round 3: one raid at a time, none before the storyteller's gate, each held to its threat budget
+    // (both programmes' first waves went at the pod in the same second the opening calm ended, and the pod was gone
+    // in 13 minutes)
+    const story = !F.test;
+    if (story && !F.mayRaid()) { this.waveT = Math.max(this.waveT, 10); return; }
+    const budget = story ? F.raidBudget() : Infinity;
+    const need = Math.min(budget, Math.round(this.P.waveSize(this.wave) * this.strength * (1 + F.playerPower() / 30)));
     const overdue = this.waveT < -45;
     if (home.length < Math.max(3, need * 0.75) && !(overdue && home.length >= 3)) return;
     // keep a guard: the slowest (Concord) / the sturdiest (Consortium) stay home
     home.sort((a, b) => statOf(a.kind).speed - statOf(b.kind).speed);
     const guard = this.P.guard + (this.wave > 3 ? 1 : 0);
-    const go = this.P.raid ? home.slice(0, Math.max(0, home.length - guard)).reverse() : home.slice(guard);
+    let go = this.P.raid ? home.slice(0, Math.max(0, home.length - guard)).reverse() : home.slice(guard);
+    // (the first raid is one scout group: the lightest machines, at Unit 07's works)
+    if (story && !F.raids) go = [...go].sort((a, b) => statOf(a.kind).hp - statOf(b.kind).hp);
+    if (story) go = go.slice(0, budget);
     if (go.length < 3) return;
-    if (this.launch(go)) { this.wave++; this.waveT = this.P.waveEvery(this.wave); }
+    if (this.launch(go, story && !F.raids)) { this.wave++; this.waveT = this.P.waveEvery(this.wave); if (story) F.raided(!this.waves[this.waves.length - 1]?.vsOther); }
     else this.waveT = 25;
   }
   /** choose a target and send the units; false when there is nothing to hit */

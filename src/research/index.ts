@@ -188,7 +188,17 @@ export function installProgression(game: Game) {
     // for the hull in the first minutes: the pod is "calm" to the wild until then (game/ai.ts golemMind)
     const PT = G.colony?.podTarget as { calm?: boolean } | undefined; if (PT) PT.calm = path.played() < CALM_UNTIL;
     // (and the expeditions' towers and bunkers: a watchtower by a rig 25 m out shot the shed's machines at 0:20)
-    const FC = G.factions as { test?: boolean; calm?: boolean } | undefined; if (FC && !FC.test) FC.calm = path.played() < CALM_UNTIL;
+    const FC = G.factions as { test?: boolean; calm?: boolean; t: number; raidGate: number; raids: number; defence: number } | undefined;
+    if (FC && !FC.test) {
+      // V9 pacing round 3, the storyteller (game/factions/index.ts): the first raid 90 s after the colony can defend
+      // itself (the guard job, or a turret up), never inside the opening calm; the towers hold fire until it goes
+      const fb = (G.factory?.buildings ?? []) as { kind: string; dead?: boolean }[];
+      const turrets = fb.filter((b) => b.kind === 'turret' && !b.dead).length;
+      if (FC.raidGate === Infinity && (path.has('job:guard') || turrets > 0)) FC.raidGate = FC.t + Math.max(90, CALM_UNTIL - path.played());
+      const guards = [...((G.beasts?.rt as Map<number, { b: { dead?: boolean; jobs?: string[] } }> | undefined)?.values() ?? [])].filter((r) => !r.b.dead && r.b.jobs?.[0] === 'guard').length;
+      FC.defence = turrets * 2 + guards;
+      FC.calm = path.played() < CALM_UNTIL || FC.raids === 0;
+    }
     if (dt <= 0) return;
     slow += dt;
     if (slow >= 2) { slow = 0; try { pollRooms(); } catch (e) { console.error('path rooms', e); } }

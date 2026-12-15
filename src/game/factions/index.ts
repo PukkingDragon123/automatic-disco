@@ -42,8 +42,17 @@ export class Factions {
   readonly shells: Shells; readonly boom: Boom; readonly radio: Radio;
   /** factions at peace with Unit 07 (a paid-off expedition) */
   truce = new Set<Faction>();
-  /** V9 1 (research/index.ts): no threat before 1:45 of game time; the expeditions and Unit 07 hold fire until then */
+  /** V9 1 (research/index.ts): no threat before 1:45 of game time; the expeditions and Unit 07 hold fire until then
+   *  (V9 pacing round 3: and the towers and bunkers until the first raid on Unit 07's works) */
   calm = false;
+  /** V9 pacing round 3, the storyteller: no raid on Unit 07's works before raidGate (this clock; research/index.ts sets
+   *  it 90 s after the guard job or the first turret is there, never inside the director's opening calm), then one raid
+   *  at a time, 60-90 s apart at the least, each sized by the threat budget (raidBudget) */
+  raidGate = Infinity;
+  /** raids sent at Unit 07's works so far, when the last went (this clock) and the gap before the next */
+  raids = 0; lastRaid = -1e9; raidGap = 75;
+  /** the colony's defence rating (research/index.ts: 2 a turret, 1 a guard on duty) */
+  defence = 0;
   t = 0;
   /** difficulty multiplier on production and wave size */
   diff = 1;
@@ -166,6 +175,17 @@ export class Factions {
     }
     return best;
   }
+  /** a raid may go now (the gate is open and the last raid is far enough back) */
+  mayRaid(): boolean { return this.t >= this.raidGate && this.t - this.lastRaid >= this.raidGap; }
+  /** the threat budget: how many machines the next raid brings. The first is one scout group; then more with each
+   *  raid, with time since the gate and with the colony's wealth, held to what its defence can meet */
+  raidBudget(): number {
+    if (!this.raids) return 3;
+    const want = 3 + this.raids * 1.2 + Math.max(0, this.t - this.raidGate) / 600 + this.playerPower() / 20;
+    return Math.max(3, Math.round(Math.min(want * this.diff, 4 + this.defence * 2.5)));
+  }
+  /** a raid went (at Unit 07's works, or at the other programme: either way the next waits its gap) */
+  raided(atPlayer: boolean) { if (atPlayer) this.raids++; this.lastRaid = this.t; this.raidGap = 60 + Math.random() * 30; }
   playerPower(): number {
     let p = 0;
     const robots = (this.g as any).robots as Unit[] | undefined;
