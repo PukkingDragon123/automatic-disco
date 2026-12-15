@@ -63,7 +63,8 @@ Two games share this repo: **ODDWORLD** (colony sim, `index.html`) and **EXTANT*
   - Build the Windows zips: `npm run desktop:win`, `space:win`, `extant:win`.
   - Open a draft PR via `gh api` (REST).
 
-## Known open issues (short)
+## Known open issues
+FULL list, tagged by queue step: `src/game/ISSUES.md`. Short version:
 - ODDWORLD: in the far view, cliff edges show 1 m stair steps. TROOPS names are cut at 9 chars. Foundry robot
   icons are blank. The machine sprites have white specks.
 - EXTANT: the CENTURY verdict tiers are computed in the UI, not in the sim. `scripts/check-spawns` flags
