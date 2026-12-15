@@ -483,8 +483,8 @@ export class Bot {
     if (want && p.has('cage_trap') && this.pen) {
       const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead);
       const pending = (this.f.sites.list as Any[]).some((s) => s.kind === 'cage_trap');
-      const target = this.herdFor(want.sp, have) ?? (want.sp ? null : this.herdFor(null, new Set()));
-      if (!target) this.once('noherd-' + want.sp, `no ${want.sp ?? 'new'} herd in reach`);
+      const target = this.herdFor(want.sp, have) ?? this.herdFor(null, have) ?? (want.sp ? null : this.herdFor(null, new Set()));
+      if (!this.herdFor(want.sp, have)) this.once('noherd-' + want.sp, `no ${want.sp ?? 'new'} herd in reach${target ? ': a ' + target.sp + ' instead' : ''}`);
       // (at most three empty traps stand at once, a new one only where no empty one lures the herd wanted)
       const empty = traps.filter((t) => t.status !== 'blocked');
       if (target && !pending && empty.length < 3 && !empty.some((t) => Math.hypot(t.x - target.x, t.z - target.z) < 16)) {
