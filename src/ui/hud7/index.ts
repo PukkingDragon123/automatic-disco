@@ -11,8 +11,8 @@ import { MiniMap, MapScreen } from './map';
 import { SelPanel } from './select';
 import { onFrame } from '../kit/juice';
 import { installKitStyle } from '../kit/style';
-import { hudZoom, bigHud, vhz, relBox } from './frame8';
-import { railPx, type Sys } from './enamel';
+import { hudZoom, bigHud, vhz } from './frame8';
+import { installIndCSS } from './ind';
 import { onSettings } from '../../settings';
 import { uiSfx } from '../kit/sound';
 
@@ -27,7 +27,7 @@ let liveHuds = 0;
 export const HUD7_ON = typeof location === 'undefined' || !location.search.includes('hud6');
 
 export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
-  installKitStyle(); injectHideCSS();
+  installKitStyle(); installIndCSS(); injectHideCSS();
   const g = game as G, want = (k: string) => !o.only || o.only === k || (o.only === 'arsenal' || o.only === 'bench' ? k === 'tool' : false) || (o.only === 'storage' && k === 'storage');
   const root = document.createElement('div'); root.className = 'h7-root';
   document.body.append(root);
@@ -46,28 +46,18 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
   const bl = document.createElement('div'), bm = document.createElement('div'), br = document.createElement('div');
   bl.className = 'b8-sec b8-left'; bm.className = 'b8-sec b8-mid'; br.className = 'b8-sec b8-right';
   if (storage) bl.append(storage.el); if (dock) bm.append(dock.el); if (tool) br.append(tool.el);
-  // V9 UI: no housing round the console. The stores, the dock and the tool float over ONE slim enamel rail along the
-  // screen's foot (brass bead, rivets), coloured cables running along it and rising to each dock plinth's lamp
-  const rail = document.createElement('canvas'); rail.className = 'b9-rail';
+  // V9 4.2: the stores, the dock and the tool stand on ONE heavy steel beam along the screen's foot: a charcoal plate
+  // with hazard trim along its top edge and a cable conduit run along its face
+  const rail = document.createElement('div'); rail.className = 'b9-rail ind-p dark';
+  const hz = document.createElement('i'); hz.className = 'b9-hz ind-hz'; const cd = document.createElement('i'); cd.className = 'b9-cd ind-cd';
+  rail.append(hz, cd);
   bar.append(rail, bl, bm, br);
   if (storage || dock || tool) root.append(bar);
   // the HUD's scale (--h8z: 2x from 2560 x 1440 up, or the player's UI SCALE) and the big layout on 1080p screens
   const sizeBar = () => { document.documentElement.style.setProperty('--h8z', String(hudZoom())); bar.classList.toggle('big', bigHud()); };
   sizeBar(); addEventListener('resize', sizeBar);
   const offSet = onSettings((_s, ch) => { if (ch.includes('uiScale')) sizeBar(); });
-  let railKey = '';
-  const paintRail = () => {
-    if (!bar.isConnected || bar.offsetWidth < 40) return;
-    const W = Math.round(bar.offsetWidth / 2), H = 22, BEAM = 7;
-    const cables = Array.from(bar.querySelectorAll<HTMLElement>('.d9-bay')).filter((b) => b.offsetParent).map((b) => { const r = relBox(b.querySelector<HTMLElement>('.d8-led') ?? b, bar); return r ? { x: Math.round((r.x + r.w / 2) / 2), sys: (b.dataset.sys ?? 'build') as Sys, up: Math.max(1, Math.round((bar.offsetHeight - r.y - r.h) / 2) - BEAM) } : null; }).filter((c): c is { x: number; sys: Sys; up: number } => !!c);
-    const key = W + '|' + cables.map((c) => c.x + c.sys + c.up).join(',');
-    if (key === railKey) return; railKey = key;
-    const p = railPx(W, H, { cables, seed: 31, beam: BEAM });
-    p.canvas(rail); rail.style.width = W * 2 + 'px'; rail.style.height = H * 2 + 'px';
-  };
-  const barFr = { repaint: () => paintRail(), dispose: () => { railRO?.disconnect(); } };
-  const railRO = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => paintRail()) : null; railRO?.observe(bar);
-  requestAnimationFrame(() => requestAnimationFrame(paintRail));
+  const barFr = { repaint: () => {}, dispose: () => {} };
   for (const x of [corner, mini, sel]) if (x) root.append(x.el);
   if (dock) { g.dock = dock; (window as unknown as { __dock: Dock }).__dock = dock; }
   if (map) g.map7 = map;
@@ -124,7 +114,10 @@ function injectHideCSS() {
 .h7-root > .h7-sel { pointer-events: auto; }
 .b8 { position: fixed; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 36; display: flex; align-items: stretch; gap: 18px; padding: 0 18px 24px; height: 130px; box-sizing: border-box; max-width: calc(100vw / var(--h8z, 1) - 16px); pointer-events: none; transition: translate .35s cubic-bezier(.2,.9,.3,1.2), opacity .25s; }
 .b8.big { height: 138px; gap: 34px; padding: 0 26px 24px; }
-.b9-rail { position: absolute; left: 0; bottom: 0; z-index: 0; image-rendering: pixelated; pointer-events: none; }
+.b9-rail { position: absolute; left: -6px; right: -6px; bottom: -4px; height: 30px; z-index: 0; pointer-events: none; --ind-b: 14px; }
+.b9-hz { position: absolute; left: 14px; right: 14px; top: 3px; height: 9px; }
+.b9-cd { position: absolute; left: 16px; right: 16px; bottom: 2px; height: 14px; }
+.b8, .b8.big { padding-bottom: 30px; }
 .b8 > .b8-sec { z-index: 1; }
 .b8-sec { position: relative; display: flex; align-items: stretch; pointer-events: none; }
 .b8-mid { align-items: flex-end; }

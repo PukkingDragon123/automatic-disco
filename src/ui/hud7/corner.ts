@@ -20,10 +20,8 @@ import { Globe8 } from './globe8';
 import { makePlanet, type Planet } from '../../world/planet';
 import { empireHost } from '../../empire/host';
 import { CiPanel } from './ciPanel';
-import { dialPx, needlePx, bezel, enamelPlate, lampPx, accVars, ACC, type Sys } from './enamel';
-import { Px, INK } from '../kit/px';
-import { skin, strip, pxCanvas } from '../kit/mat';
-import { RAMPS } from '../../art/palette';
+import { accVars, type Sys } from './enamel';
+import { gauge, lamp, key, indURL, type Gauge, type Lamp } from './ind';
 import { pxURL } from '../icons8/px';
 
 type G = Game & Record<string, any>;
@@ -40,7 +38,7 @@ type VitalK = 'power' | 'oxygen' | 'food' | 'hull' | 'morale' | 'crew';
 interface PodView { gen: number; draw: number; net: number; battery: number; batteryCap: number; charge: number; hull: number; stores: { fill: number; items: number; boxes: number; kinds: number }; beasts: { n: number; content: number; fed?: number; hungry?: number; starving?: number; fodder?: number; health?: number } | null; teo?: { well: number; o2: number | null; coughs: number; storm: boolean; state: string } | null; crew: boolean }
 interface Tile { k: VitalK; el: HTMLDivElement; ic: HTMLCanvasElement; val: Counter; unit: HTMLSpanElement; arrow: HTMLImageElement; delta: HTMLSpanElement; lvl: string; icKey: string;
   /** V9 dial: its face, needle layer and sprite, the shown and wanted needle, a short history for the sparkline */
-  face: HTMLCanvasElement; ndl: HTMLCanvasElement; spr: HTMLImageElement; sys: Sys; k0: number; k1: number; faceK: string; hist: number[]; histT: number; sprK: string }
+  gauge: Gauge; spr: HTMLImageElement; sys: Sys; k0: number; k1: number; hist: number[]; histT: number; sprK: string }
 const TILE: Record<VitalK, [string, string, string]> = {
   power: ['POWER', 'battery', 'kWh'], oxygen: ['OXYGEN', 'o2', '%'], food: ['MEALS', 'meal', ''],
   hull: ['HULL', 'pod', '%'], morale: ['MORALE', 'badge', '%'], crew: ['CREW', 'worker', ''],
@@ -63,7 +61,7 @@ export class Corner {
   private globe: Globe8 | null = null; private globeKey = ''; private gWell: HTMLDivElement;
   private sol: HTMLSpanElement; private hour: HTMLSpanElement; private sub: HTMLDivElement;
   private keys: { k: 'pause' | 'x1' | 'x2' | 'x3'; b: HTMLButtonElement & { setOn(on: boolean): void }; on: boolean }[] = [];
-  private lampEls: HTMLElement[] = []; private wiggle: VitalK | null = null;
+  private lampEls: Lamp[] = []; private wiggle: VitalK | null = null;
   private tiles = new Map<VitalK, Tile>();
   private st: Status; private alerts: HTMLDivElement; private alertKey = '';
   private trends: Record<string, Trend> = { power: new Trend(), oxygen: new Trend(), food: new Trend(), hull: new Trend(), morale: new Trend(), rogue: new Trend() };
@@ -79,16 +77,17 @@ export class Corner {
     // icons, a lamp lit under the running speed); under it six round DIALS hung on a rail, one per vital, each in its
     // system's colour: a cream face with a lit arc to the value, its 32 x 32 sprite printed on the face, a needle
     // that swings to the value, a sparkline of the last minute in the dial's foot, its name and rolling number below
-    const top = document.createElement('div'); top.className = 'c8-top c9-head';
-    this.gWell = document.createElement('div'); this.gWell.className = 'c8-globe';
-    const bz = new Px(56, 56); bezel(bz, 28, 28, 28, 7, { screws: 6, phase: -Math.PI / 2 }); this.gWell.append(pxCanvas(bz, 2, 'c9-bezel'));
+    // V9 4.2: an olive steel plate carries the planet on a screen behind a bolted window, the settlement's aluminium
+    // data plate, the three status lamps and the time keys; a grey plate under it carries six analogue gauges
+    const top = document.createElement('div'); top.className = 'c8-top c9-head ind-p olive';
+    this.gWell = document.createElement('div'); this.gWell.className = 'c8-globe ind-fr';
+    const glassEl = document.createElement('i'); glassEl.className = 'ind-glass'; this.gWell.append(glassEl);
     const arm = document.createElement('div'); arm.className = 'c9-arm';
-    skin(arm, (w, h) => enamelPlate(w, h, { ramp: RAMPS.slate, base: 2, ch: 4, seed: 23, wear: 0.6, grime: 0.5, trim: RAMPS.brass, trimInset: 3, rivets: true }));
     const clk = document.createElement('div'); clk.className = 'c8-clk';
-    const plateEl = document.createElement('div'); plateEl.className = 'c9-plate k7-t16';
-    plateEl.textContent = String(g.regionName ?? 'SETTLEMENT').toUpperCase();
-    skin(plateEl, (w, h) => strip(w, h, 'brass', 23));
-    this.lampEls = (['beasts', 'power', 'rogue'] as Sys[]).map((sy) => { const l = document.createElement('i'); l.className = 'c9-lamp'; l.append(pxCanvas(lampPx(sy, false), 2, 'c9-off'), pxCanvas(lampPx(sy, true), 2, 'c9-on')); return l; });
+    const plateEl = document.createElement('div'); plateEl.className = 'c9-plate ind-np';
+    const plateTx = document.createElement('span'); plateTx.className = 'ind-st'; plateTx.textContent = String(g.regionName ?? 'SETTLEMENT').toUpperCase(); plateEl.append(plateTx);
+    // safety colours: green all well, amber attention, red danger
+    this.lampEls = (['green', 'amber', 'red'] as const).map((c) => lamp(c, 'c9-lamp' + (c === 'green' ? '' : ' blink')));
     const lamps = document.createElement('div'); lamps.className = 'c9-lamps'; lamps.append(...this.lampEls);
     const tl = document.createElement('div'); tl.className = 'c8-tl';
     this.sol = document.createElement('span'); this.sol.className = 'k7-t32 c8-sol'; this.sol.textContent = 'SOL 1';
@@ -99,7 +98,7 @@ export class Corner {
     const KEYDESC: Record<string, [string, string, string]> = { pause: ['PAUSE', 'Stop the clock. Orders can still be given while paused.', 'SPACE'], x1: ['NORMAL SPEED', 'Run the settlement at 1x.', '1'], x2: ['FAST', 'Run the settlement at 2x.', '2'], x3: ['FASTEST', 'Run the settlement at 3x.', '3'] };
     for (const k of ['pause', 'x1', 'x2', 'x3'] as const) {
       const b = document.createElement('button') as HTMLButtonElement & { setOn(on: boolean): void }; b.type = 'button'; b.className = 'c9-spd';
-      b.append(hudIcon(k, 24, '', 'c8-kic'));
+      b.append(key(), hudIcon(k, 24, '', 'c8-kic'));
       b.setOn = (on: boolean) => { if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); if (on) pop(b, 0.35); } };
       b.addEventListener('click', () => { uiSfx('switch', 0.5); this.speed(k); });
       b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') uiSfx('hover', 0.3); });
@@ -114,19 +113,17 @@ export class Corner {
     arm.append(clk);
     top.append(arm, this.gWell);
     // ---- the dials
-    const grid = document.createElement('div'); grid.className = 'c8-grid c9-dials';
-    const bar = document.createElement('div'); bar.className = 'c9-dbar'; grid.append(bar);
-    skin(bar, (w, h) => enamelPlate(w, h, { ramp: RAMPS.slate, base: 2, ch: 2, seed: 29, wear: 0.8, grime: 0.2, trim: null }));
+    const grid = document.createElement('div'); grid.className = 'c8-grid c9-dials ind-p grey';
     for (const k of ['power', 'oxygen', 'food', 'hull', 'morale', 'crew'] as VitalK[]) {
       const t = document.createElement('div'); t.className = 'c8-tile c9-ins'; t.dataset.v = k;
       const sys = DIAL_SYS[k]; accVars(t, sys);
       const dial = document.createElement('div'); dial.className = 'c9-dial';
-      const face = document.createElement('canvas'); face.className = 'c9-face';
+      const gg = gauge('c9-gauge');
       const spr = document.createElement('img'); spr.className = 'c9-spr'; spr.alt = ''; spr.draggable = false;
-      const ndl = document.createElement('canvas'); ndl.className = 'c9-ndl';
       const ic = hudIcon(TILE[k][1], 26, '', 'c8-tic');
-      dial.append(face, spr, ndl);
-      const lab = document.createElement('span'); lab.className = 'k8-label c8-lab'; lab.textContent = TILE[k][0];
+      gg.el.insertBefore(spr, gg.ndl);
+      dial.append(gg.el);
+      const lab = document.createElement('span'); lab.className = 'ind-st c8-lab'; lab.textContent = TILE[k][0];
       const arrow = deltaArrow(0); arrow.classList.add('c8-arw');
       const vw = document.createElement('span'); vw.className = 'c8-val';
       const val = new Counter(vw, { size: 16, sound: false });
@@ -134,7 +131,7 @@ export class Corner {
       const delta = document.createElement('span'); delta.className = 'k8-cap c8-dl'; delta.textContent = '';
       t.append(dial, lab, delta, vw);
       grid.append(t);
-      const tile: Tile = { k, el: t, ic, val, unit, arrow, delta, lvl: 'ok', icKey: '', face, ndl, spr, sys, k0: 0, k1: 0, faceK: '', hist: [], histT: -99, sprK: '' };
+      const tile: Tile = { k, el: t, ic, val, unit, arrow, delta, lvl: 'ok', icKey: '', gauge: gg, spr, sys, k0: 0, k1: 0, hist: [], histT: -99, sprK: '' };
       this.tiles.set(k, tile); this.paintDial(tile);
       t.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') { uiSfx('hover', 0.25); this.wiggle = k; } });
       bindTip(t, () => this.tip(k));
@@ -218,23 +215,12 @@ export class Corner {
     if (o.icon && o.icon !== t.icKey) { t.icKey = o.icon; const [n, s] = o.icon.split('#'); paintHudIcon(t.ic, n, 26, s ?? ''); }
     this.paintDial(t);
   }
-  /** a dial's layers: the face (arc to the needle, ticks, the crit tint) when its step or level changes; the needle
-   *  eased toward its value and the sparkline in the foot every update */
+  /** a gauge: its needle eased toward the value (a wiggle while hovered); the sprite printed on its face */
   private paintDial(t: Tile) {
-    const D = 34, now = this.t;
+    const now = this.t;
     t.k0 += (t.k1 - t.k0) * 0.45; if (Math.abs(t.k1 - t.k0) < 0.004) t.k0 = t.k1;
-    if (now - t.histT >= 2 || !t.hist.length) { t.histT = now; t.hist.push(t.k1); if (t.hist.length > 18) t.hist.shift(); }
-    const lvl = (t.lvl === 'crit' ? 'crit' : t.lvl === 'warn' ? 'warn' : 'ok') as 'ok' | 'warn' | 'crit';
-    const fk = Math.round(t.k0 * 40) + '|' + lvl;
-    if (fk !== t.faceK) { t.faceK = fk; dialPx(D, t.k0, t.sys, lvl, { lowRed: t.k === 'oxygen' || t.k === 'hull' || t.k === 'morale' }).canvas(t.face); }
     const wig = this.wiggle === t.k ? Math.sin(now * 40) * 0.02 : 0; if (this.wiggle === t.k && now % 1 > 0.6) this.wiggle = null;
-    const p = needlePx(D, t.k0 + wig);
-    // the sparkline: an LCD slot in the dial's open foot, the last half minute in the system's colour
-    const A = ACC(t.sys), sx = 11, sy = 27, sw = 12, sh = 4;
-    p.rect(sx - 1, sy - 1, sw + 2, sh + 2, INK); p.rect(sx, sy, sw, sh, 0x0b1214);
-    const hs = t.hist, n = hs.length;
-    for (let i = 0; i < n; i++) { const x = sx + sw - n + i; if (x < sx) continue; const y = sy + sh - 1 - Math.round(hs[i] * (sh - 1)); p.set(x, y, A[A.length - 1]); for (let yy = y + 1; yy < sy + sh; yy++) p.set(x, yy, A[2]); }
-    p.canvas(t.ndl);
+    t.gauge.set(t.k0 + wig);
     const key = SPRITE[t.k] + (t.k === 'morale' && this.podK.endsWith('|false') ? 'r' : '');
     if (key !== t.sprK) { t.sprK = key; const u = pxURL(t.k === 'morale' && key.endsWith('r') ? 'hud:helix' : SPRITE[t.k], 32); if (u) t.spr.src = u; }
   }
@@ -399,7 +385,7 @@ export class Corner {
       let e = keep.get(a.id) as (HTMLDivElement & { _a?: A }) | undefined;
       if (!e || e.dataset.n !== String(a.n)) {
         e?.remove();
-        e = document.createElement('div') as HTMLDivElement & { _a?: A }; e.className = `c8-al ${a.level}`; e.dataset.n = String(a.n);
+        e = document.createElement('div') as HTMLDivElement & { _a?: A }; e.className = `c8-al ind-p dark ${a.level}`; e.dataset.n = String(a.n);
         const l = document.createElement('i'); l.className = 'c8-al-l';
         const t = document.createElement('span'); t.className = 'k8-val c8-al-t'; t.textContent = a.text;
         const m = document.createElement('span'); m.className = 'k8-cap c8-al-m'; m.textContent = (a.n > 1 ? `x${a.n}  ` : '') + this.stamp(a.t);
@@ -501,6 +487,52 @@ body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 .c8-al-t { white-space: normal; text-shadow: 1px 1px 0 #08090c; }
 .c8-al.warn .c8-al-t { color: #ffe0a8; }
 .c8-al-m { white-space: nowrap; }
+/* ---- V9 4.2 · the industrial cluster (overrides the v9 enamel rules above) */
+.c8 { width: 424px; }
+.c9-head { height: auto; display: flex; align-items: center; gap: 12px; padding: 13px 14px 13px 14px; --ind-b: 20px; }
+.c8-globe { position: relative; left: auto; top: auto; width: 84px; height: 84px; background: radial-gradient(circle at 50% 50%, #0b1416, #030405 70%); --ind-fb: 13px; --ind-fo: 7px; }
+.c8-globe:hover { transform: none; filter: brightness(1.12); }
+.c8-globe > canvas { position: absolute !important; left: 0 !important; top: 0 !important; z-index: 1; }
+.c8-globe.c8-noglobe > canvas { left: 10px !important; top: 10px !important; }
+.c9-arm { position: relative; left: auto; right: auto; top: auto; height: auto; flex: 1; min-width: 0; filter: none; }
+.c9-arm .c8-clk { padding: 0 0 0 6px; gap: 3px; }
+.c9-plate { padding: 3px 12px 2px; max-width: 196px; line-height: 16px; color: var(--ind-ink) !important; text-shadow: none !important; --ind-b: 10px; }
+.c9-plate .ind-st { font-size: 14px; letter-spacing: .12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+.c9-lamps { gap: 3px; }
+.c9-lamp { width: 18px; height: 18px; }
+.c9-lamp canvas { display: none; }
+.c8-sol, .c8-hour { font-family: 'IND Plate', monospace !important; font-size: 22px !important; line-height: 26px !important; letter-spacing: .04em; color: var(--ind-paint) !important; text-shadow: 0 1px 0 rgba(0,0,0,.75), 0 0 1px rgba(0,0,0,.8) !important; }
+.c8-sub { font-family: 'IND Stencil', monospace !important; font-size: 11px !important; letter-spacing: .14em !important; color: #d6ceb2 !important; text-shadow: 0 1px 0 rgba(0,0,0,.7) !important; }
+.c9-spd { width: 30px; height: 30px; }
+.c9-spd .ind-key { position: absolute; inset: 0; width: 30px; height: 30px; }
+.c9-spd canvas { position: relative; z-index: 1; width: 18px !important; height: 18px !important; filter: brightness(.85) saturate(.7) !important; transform: none !important; }
+.c9-spd:hover canvas { filter: brightness(1.15) !important; }
+.c9-spd.on canvas { filter: brightness(1.2) drop-shadow(0 0 3px rgba(255,174,26,.9)) !important; translate: 0 1px; }
+.c9-spd::after { left: 12px; right: 12px; bottom: -5px; height: 3px; background: #2b2416; box-shadow: 0 0 0 1px #050505; }
+.c9-spd.on::after { background: var(--ind-amb); box-shadow: 0 0 0 1px #050505, 0 0 5px var(--ind-amb); }
+.c9-dials { margin: 6px 0 0; padding: 12px 10px 9px; gap: 0; --ind-b: 16px; }
+.c9-dbar { display: none; }
+.c9-ins { width: 66px; }
+.c9-ins:hover { transform: translateY(-1px); }
+.c9-dial { width: 64px; height: 64px; filter: none; }
+.c9-gauge { width: 64px; height: 64px; }
+.c9-gauge .c9-spr { position: absolute; inset: auto; left: 16px; top: 29px; width: 32px; height: 32px; image-rendering: pixelated; mix-blend-mode: multiply; opacity: .8; }
+.c9-ins .c8-lab { margin-top: 2px; font-family: 'IND Stencil', monospace; font-size: 10px; line-height: 12px; letter-spacing: .1em; color: var(--ind-paint); text-shadow: 0 1px 0 rgba(0,0,0,.75); }
+.c9-ins .c8-dl { font-family: 'IND Stencil', monospace; font-size: 10px; line-height: 12px; text-shadow: 0 1px 0 rgba(0,0,0,.8); }
+.c9-ins .c8-val { font-family: 'IND Plate', monospace; font-size: 14px; line-height: 16px; color: var(--ind-paint); text-shadow: 0 1px 0 rgba(0,0,0,.75); }
+.c9-ins .c8-val .k7-count, .c9-ins .c8-val .k7-count * { font-family: 'IND Plate', monospace !important; font-size: 14px !important; text-shadow: 0 1px 0 rgba(0,0,0,.8) !important; -webkit-font-smoothing: antialiased; }
+.c9-ins.warn .c8-val .k7-count { color: var(--ind-amb); } .c9-ins.crit .c8-val .k7-count { color: var(--ind-red); }
+.c9-ins .k8-unit { font-family: 'IND Stencil', monospace; font-size: 9px; color: #c9c1a5; text-shadow: 0 1px 0 rgba(0,0,0,.7); }
+.c9-ins.warn .c9-dial { animation: c9i-warn 1.6s ease-in-out infinite; }
+.c9-ins.crit .c9-dial { animation: c9i-crit .7s ease-in-out infinite; }
+@keyframes c9i-warn { 50% { filter: drop-shadow(0 0 6px rgba(255,174,26,.8)); } }
+@keyframes c9i-crit { 50% { filter: drop-shadow(0 0 8px rgba(255,75,50,.95)); } }
+.c8-al { padding: 9px 14px 9px 12px; --ind-b: 12px; }
+.c8-st { position: relative; isolation: isolate; margin: 6px 0 0; padding: 8px 14px 8px 12px; }
+.c8-st::before { content: ''; position: absolute; inset: 0; z-index: -1; border-style: solid; border-width: 12px; border-image: url("${indURL('plate_dark')}") 40 fill / 12px round; filter: drop-shadow(0 2px 0 rgba(0,0,0,.5)); }
+.c8-st, .c8-st * { font-family: 'IND Stencil', monospace !important; font-size: 14px !important; line-height: 17px !important; letter-spacing: .06em; text-shadow: 0 1px 0 rgba(0,0,0,.75) !important; -webkit-font-smoothing: antialiased; }
+.c8-al .c8-al-t { font-family: 'IND Stencil', monospace; font-size: 13px; line-height: 16px; letter-spacing: .06em; color: var(--ind-paint); text-shadow: 0 1px 0 rgba(0,0,0,.7); }
+.c8-al-l { border-radius: 50%; width: 9px; height: 9px; }
 `;
   document.head.append(s);
 }

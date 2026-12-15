@@ -17,9 +17,9 @@ import type { Post } from '../../gfx/post';
 import type { Flow } from '../../flow';
 import { TitleBackdrop } from './backdrop';
 import { MenuAmbience } from './audio';
-import { ruleCanvas } from './logo';
 import { type NavId, NavIcon } from './icons';
-import { MechLogo } from './mechLogo';
+import type { MechLogo } from './mechLogo';
+import { indURL } from '../hud7/ind';
 import { panel, para, kv, status, keyHint, bindTip, type Panel, hideTip } from '../kit/panel';
 import { mkey } from './mkit';
 import { tpanel } from './housing';
@@ -32,7 +32,7 @@ import { installServices, renderScale } from './services';
 import { ensureLegacy, latestSlot, hasLive, oldLive, thumbOf, playedText, agoText, type SlotMeta } from './saves';
 import { makePlanet } from '../../world/planet';
 import { TITLE_CSS } from './style';
-import { DPR, setUiZoom, uiFont, planetStill } from './pview';
+import { setUiZoom, uiFont, planetStill } from './pview';
 import { setMxRes } from '../kit/machine';
 import { newGamePanel } from './newgame';
 import { loadPanel } from './load';
@@ -158,12 +158,11 @@ export class TitleScreen implements Screen {
   private console: NavConsole | null = null;
   private ics: HTMLElement[] = [];
   private buildLogo() {
-    const wrap = div('tt-wm', this.logo);
-    try { this.mech = new MechLogo(620, 132); wrap.append(this.mech.view.cv); } catch (e) { console.error('mech logo', e); }
-    const sub = div('tt-subl', this.logo);
-    let l = ruleCanvas(64, true, DPR()), r = ruleCanvas(64, false, DPR());
-    sub.append(l); div('k7-t16 tt-prog', sub, 'UNAA COLONISATION PROGRAMME'); sub.append(r);
-    this.repaintRules = () => { const l2 = ruleCanvas(64, true, DPR()), r2 = ruleCanvas(64, false, DPR()); l.replaceWith(l2); r.replaceWith(r2); l = l2; r = r2; };
+    // V9 4.2: the wordmark is a 3D industrial piece rendered in Blender (tools/blender/ui/logo.py): cut steel letters
+    // welded to a riveted backplate with hazard trim and the programme's embossed data plate; it drops in on a clunk
+    const wrap = div('tt-wm tt-ind', this.logo);
+    const im = document.createElement('img'); im.src = indURL('logo'); im.alt = 'ODDWORLD · UNAA COLONISATION PROGRAMME'; im.draggable = false; im.className = 'tt-logo-im';
+    wrap.append(im);
   }
 
   private buildNav() {

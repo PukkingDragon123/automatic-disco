@@ -70,12 +70,13 @@ export class ToolWidget {
     this.ring = pxCanvas(holdRing(0), 2, 'h7-ring'); st.append(this.ring);
     const hint = document.createElement('span'); hint.className = 'k7-hint k7-t16 h7-hold'; hint.textContent = 'HOLD'; st.append(hint);
     // HUD v8: the name sits on the console under the turret: TOOL, the tool's name, its level lamps and the keys
-    this.nameEl = document.createElement('div'); this.nameEl.className = 'k8-val h7-tname';
+    this.nameEl = document.createElement('div'); this.nameEl.className = 'ind-st h7-tname';
     this.lampCv = pxCanvas(lamps(1), 2, 'h7-lamps');
-    const tl = document.createElement('span'); tl.className = 'k8-label h7-tlab'; tl.textContent = 'TOOL';
+    const tl = document.createElement('span'); tl.className = 'ind-st h7-tlab'; tl.textContent = 'TOOL';
     const nameRow = document.createElement('div'); nameRow.className = 'h7-trow'; nameRow.append(tl, this.nameEl, this.lampCv);
     const keysRow = document.createElement('div'); keysRow.className = 'h7-tk8'; keysRow.append(keyHint('F', 'use'), keyHint('G', 'arsenal'));
-    const right = document.createElement('div'); right.className = 'h7-tright'; right.append(st, nameRow, keysRow);
+    const tp = document.createElement('i'); tp.className = 'h7-tplate ind-p dark';
+    const right = document.createElement('div'); right.className = 'h7-tright'; right.append(tp, st, nameRow, keysRow);
     // the TOOL CARD beside the turret: what it is, what it does, its numbers with units, who carries it, what to press
     this.card = panel({ title: 'TOOL', tone: 'gun', serial: 'QUICK SLOTS', lamps: ['green', 'amber'], glands: 1, vents: false, foot: 14, cls: 'h7-tcard' });
     this.cDesc = this.card.text('', { dim: true });
@@ -283,6 +284,14 @@ body.h7-short .h7-tool:hover .h7-tcard { display: block; position: absolute; rig
   .h7-stage { width: 232px; height: 198px; }
   .h7-stage .h7-tmodel { width: 232px !important; height: 198px !important; }
 }
+/* ---- V9 4.2 · the tool readout: a charcoal steel data plate under the turret */
+.b8 .h7-tplate { position: absolute; left: 6px; right: 6px; bottom: 6px; height: 50px; z-index: 0; --ind-b: 14px; pointer-events: none; }
+.b8 .h7-stage { bottom: 50px; }
+.b8 .h7-trow { bottom: 30px; gap: 7px; z-index: 1; }
+.b8 .h7-tk8 { bottom: 11px; z-index: 1; }
+.b8 .h7-tname { font-size: 15px !important; line-height: 18px; letter-spacing: .1em; color: var(--ind-paint) !important; text-shadow: 0 1px 0 rgba(0,0,0,.75) !important; }
+.b8 .h7-tlab { font-size: 11px !important; letter-spacing: .14em; color: var(--ind-yel) !important; text-shadow: 0 1px 0 rgba(0,0,0,.75) !important; }
+.b8 .h7-tk8 .kp-kh { filter: none; }
 `;
   document.head.append(s);
 }

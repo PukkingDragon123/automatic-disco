@@ -39,7 +39,7 @@ export class StorageWidget {
     // HUD v8: the STORES section of the bottom console: the crate (3D, turns on hover, click for the container grids)
     // over its name and the total, then five sunk resource CELLS: the item icon, the rolling count, the category's
     // name and, when it moved lately, an arrow with the change (Anno's resource bar)
-    const el = this.el = document.createElement('div'); el.className = 'h7-store';
+    const el = this.el = document.createElement('div'); el.className = 'h7-store ind-p grey';
     const big = bigHud();
     const col = document.createElement('div'); col.className = 's8-crate';
     const crate = document.createElement('button'); crate.type = 'button'; crate.className = 'h7-crate'; crate.setAttribute('aria-label', 'Stores');
@@ -53,7 +53,7 @@ export class StorageWidget {
     crate.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') uiSfx('hover', 0.5); });
     crate.addEventListener('pointerdown', (e) => { e.stopPropagation(); squash(crate, 0.6); uiSfx('clunk', 0.6); });
     crate.addEventListener('click', (e) => { e.stopPropagation(); this.expand(true); });
-    this.cap = document.createElement('div'); this.cap.className = 'k8-label s8-name'; this.cap.textContent = 'STORES'; accVars(col, 'stores');
+    this.cap = document.createElement('div'); this.cap.className = 'ind-st s8-name'; this.cap.textContent = 'STORES'; accVars(col, 'stores');
     // the total rolls digit by digit too (the kit Counter), its unit after it
     this.total = document.createElement('div'); this.total.className = 'k8-cap s8-total';
     this.totalN = new Counter(this.total, { size: 16, fmt, sound: false });
@@ -63,10 +63,10 @@ export class StorageWidget {
     for (const cat of CATS) {
       const s = document.createElement('div'); s.className = 'h7-res s8-cell'; accVars(s, cat.k as Sys);
       const ic = document.createElement('img'); ic.className = 'h7-res-ic'; ic.alt = cat.name; ic.src = itemIcon(cat.icon, 64); ic.draggable = false;
-      const cw = document.createElement('div'); cw.className = 'h7-res-n';
+      const cw = document.createElement('div'); cw.className = 'h7-res-n ind-well';
       const count = new Counter(cw, { size: 16, fmt, sound: false });
       const arrow = deltaArrow(0); arrow.classList.add('s8-arw');
-      const nm = document.createElement('div'); nm.className = 'k8-label h7-res-name'; nm.textContent = cat.name;
+      const nm = document.createElement('div'); nm.className = 'ind-st h7-res-name'; nm.textContent = cat.name;
       s.append(ic, arrow, cw, nm); cells.append(s);
       s.addEventListener('pointerenter', () => { uiSfx('hover', 0.4); s.classList.add('hot'); });
       s.addEventListener('pointerleave', () => s.classList.remove('hot'));
@@ -199,6 +199,25 @@ function injectStorageCSS() {
 .b8 .s8-total { white-space: nowrap; }
 .b8 .s8-total .s8-tu { font-family: 'OW Num', monospace; font-size: 11px; line-height: 18px; color: #b8ae92; text-shadow: -1px 0 #08090c, 1px 0 #08090c, 0 1px #08090c; }
 .b8.big .s8-crate { width: 104px; }
+/* ---- V9 4.2 · the stores: a bolted olive steel strip, each category's count stamped in a black readout window */
+.b8 .h7-store { padding: 12px 14px 12px 10px; gap: 6px; align-items: stretch; --ind-b: 16px; margin-bottom: 6px; }
+.b8 .s8-crate { width: 74px; justify-content: center; }
+.b8 .s8-crate .h7-crate { margin: -6px 0 0; }
+.b8 .s8-crate .s8-crate-px { width: 48px !important; height: 48px !important; }
+.h7-crate:hover { filter: brightness(1.15); transform: translateY(-2px); }
+.b8 .s8-crate .s8-name { font-size: 12px; line-height: 14px; color: var(--ind-paint); text-shadow: 0 1px 0 rgba(0,0,0,.7); letter-spacing: .14em; }
+.b8 .s8-total .k7-count { color: var(--ind-paint); font-family: 'IND Plate', monospace; }
+.b8 .s8-total .s8-tu { font-family: 'IND Stencil', monospace; font-size: 9px; color: #cfc7ab; text-shadow: 0 1px 0 rgba(0,0,0,.7); }
+.b8 .s8-cells { gap: 6px; align-items: stretch; }
+.b8 .s8-cell { width: 56px; padding: 0; justify-content: flex-start; }
+.b8 .s8-cell::before { display: none; }
+.b8 .s8-cell .h7-res-ic { animation: none; filter: drop-shadow(1px 2px 0 rgba(0,0,0,.55)); margin-top: -4px; }
+.b8 .s8-cell.hot .h7-res-ic { transform: translateY(-3px); }
+.b8 .s8-cell .h7-res-n { margin-top: 2px; width: 52px; height: 18px; align-items: center; overflow: hidden; }
+.b8 .s8-cell .h7-res-n .k7-count, .b8 .s8-cell .h7-res-n .k7-count * { font-family: 'IND Plate', monospace !important; font-size: 13px !important; line-height: 18px !important; color: #ffc23a !important; text-shadow: 0 0 4px rgba(255,170,30,.55) !important; letter-spacing: .06em; }
+.b8 .s8-cell .h7-res-name { margin-top: 3px; font-size: 9px; line-height: 11px; letter-spacing: .12em; color: var(--ind-paint); text-shadow: 0 1px 0 rgba(0,0,0,.75); font-family: 'IND Stencil', monospace; }
+.b8 .s8-cell.hot .h7-res-name { color: #fff; }
+.b8.big .s8-cell { width: 62px; }
 `;
   document.head.append(s);
 }

@@ -6,10 +6,10 @@ import { panel, pkey, keyHint, type Panel } from '../kit/panel';
 import { uiSfx } from '../kit/sound';
 import { tween, ease, pop, wobble } from '../kit/juice';
 import { status as kStatus } from '../kit/panel';
-import { skin, strip, pxCanvas } from '../kit/mat';
 import { floatIcon } from '../kit/floatIcon';
 import { pxURL, pxCanvas as pxIcon } from '../icons8/px';
-import { dialPx, needlePx, padPx, haloPx, accVars, type Sys } from './enamel';
+import { accVars, type Sys } from './enamel';
+import { gauge, button, type BtnC } from './ind';
 import { hudZoom } from './frame8';
 import { installKitStyle } from '../kit/style';
 
@@ -29,24 +29,27 @@ export function openPause(game: Game, h: PauseHooks) {
   // the settlement's state as a row of DIALS (each in its system's colour, its sprite on the face), and three FLOATING
   // ICONS on lit plinths (RESUME green, SAVE amber, QUIT red), each name under its sprite and its key beside it
   const veil = document.createElement('div'); veil.className = 'p7-veil p9-veil';
-  const root = document.createElement('div'); root.className = 'p9';
-  const title = document.createElement('div'); title.className = 'p9-title'; title.textContent = 'PAUSED';
+  // V9 4.2: an olive steel console with hazard trim; PAUSED stencilled on a safety-yellow plate, the place on an
+  // aluminium data plate, the state on analogue gauges on a grey plate, three heavy push-buttons
+  const root = document.createElement('div'); root.className = 'p9 ind-p olive';
+  const hz = document.createElement('i'); hz.className = 'p9-hz ind-hz'; root.append(hz);
+  const title = document.createElement('div'); title.className = 'p9-title ind-p yellow'; title.textContent = 'PAUSED';
   const c = g.colony, v = c?.vitals;
   const day = g.world?.day ?? 0, hh = Math.floor(((day + 0.25) % 1) * 24), mm = Math.floor(((((day + 0.25) % 1) * 24) % 1) * 60);
-  const plateEl = document.createElement('div'); plateEl.className = 'p9-plate k7-t16';
+  const plateEl = document.createElement('div'); plateEl.className = 'p9-plate ind-np ind-st';
   plateEl.textContent = `${h.region.toUpperCase()} · SOL ${c?.sol ?? 1} · ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-  skin(plateEl, (w, hh2) => strip(w, hh2, 'brass', 41));
   // the dials: what the pod AI watches (colony/vitals.ts podView) when no one aboard eats or breathes, else the crew's
-  const dials = document.createElement('div'); dials.className = 'p9-dials';
+  const dials = document.createElement('div'); dials.className = 'p9-dials ind-p grey';
   const dial = (name: string, sys: Sys, sprite: string, frac: number, val: string, lvl: 'ok' | 'warn' | 'crit' = 'ok') => {
     const d = document.createElement('div'); d.className = 'p9-dial'; accVars(d, sys);
     const w = document.createElement('div'); w.className = 'p9-dw';
     const f = frac > 0 ? Math.max(0, Math.min(1, frac)) : 0;
-    w.append(pxCanvas(dialPx(34, f, sys, lvl), 2, 'p9-face'));
-    const u = pxURL(sprite, 32); if (u) { const im = document.createElement('img'); im.className = 'p9-spr'; im.src = u; im.alt = ''; w.append(im); }
-    w.append(pxCanvas(needlePx(34, f), 2, 'p9-ndl'));
-    const n = document.createElement('span'); n.className = 'p9-dn'; n.textContent = name;
-    const vv = document.createElement('span'); vv.className = 'k7-t16 p9-dv'; vv.textContent = val;
+    const gg = gauge('p9-g'); d.classList.add(lvl);
+    const u = pxURL(sprite, 32); if (u) { const im = document.createElement('img'); im.className = 'p9-spr'; im.src = u; im.alt = ''; gg.el.insertBefore(im, gg.ndl); }
+    gg.set(0); requestAnimationFrame(() => requestAnimationFrame(() => gg.set(f)));
+    w.append(gg.el);
+    const n = document.createElement('span'); n.className = 'ind-st p9-dn'; n.textContent = name;
+    const vv = document.createElement('span'); vv.className = 'ind-num p9-dv'; vv.textContent = val;
     d.append(w, n, vv); dials.append(d);
   };
   const pv = v?.podView?.() as { gen: number; draw: number; net: number; charge: number; hull: number; stores: { fill: number; items: number }; beasts: { n: number; fed?: number; starving?: number } | null; teo?: { well: number; o2: number | null } | null; crew: boolean } | undefined;
@@ -75,15 +78,17 @@ export function openPause(game: Game, h: PauseHooks) {
   };
   const save = () => { try { h.save(); lastSave = performance.now(); st.set('Saved just now', 'ok'); uiSfx('confirm', 0.6); pop(st.el, 0.4); } catch (e) { console.error('save', e); st.set('Could not save: browser storage is off', 'bad'); uiSfx('error', 0.6); } };
   const dev = Math.max(1, Math.round((devicePixelRatio || 1) * hudZoom()));
+  const BC: Partial<Record<Sys, BtnC>> = { beasts: 'green', power: 'yellow', troops: 'red' };
   const add = (label: string, key: string, sprite: string, sys: Sys, fn: () => void, tip: string) => {
     const cv = pxIcon(sprite, 64 * dev) ?? document.createElement('canvas'); cv.style.width = cv.style.height = '64px'; cv.style.imageRendering = 'pixelated';
     const fi = floatIcon({ canvas: cv, name: label, size: [34, 34], scale: 2, sound: 'click', nameSize: 16, onClick: () => fn() });
     const slot = document.createElement('div'); slot.className = 'p9-key'; accVars(slot, sys);
-    const pad = pxCanvas(padPx(40, sys, true), 2, 'p9-pad'), halo = pxCanvas(haloPx(56, 20, sys), 2, 'p9-halo');
-    const kc = document.createElement('b'); kc.className = 'k7-t16 p9-kc'; kc.textContent = key;
+    const btn = button(BC[sys] ?? 'yellow', 'p9-btn');
+    fi.el.querySelector('.k7-name')?.classList.add('ind-np', 'ind-st');
+    const kc = document.createElement('b'); kc.className = 'ind-st p9-kc'; kc.textContent = key;
     fi.el.title = tip;
     fi.el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') wobble(cv); });
-    slot.append(halo, pad, fi.el, kc); keys.append(slot);
+    slot.append(btn, fi.el, kc); keys.append(slot);
   };
   add('RESUME', 'ESC', 'hud:drone', 'beasts', () => close(), 'Back to the settlement.');
   add('SAVE', 'S', 'hud:scroll', 'power', save, 'Write the run to this browser (the settlement also saves itself every minute).');
@@ -150,6 +155,35 @@ function css() {
 .p9-key .k7-fi.hot .k7-ic { transform: translateY(-10px); }
 .p9-kc { position: absolute; right: 4px; top: 10px; color: var(--acc); font-size: 18px; opacity: .85; pointer-events: none; }
 .p9-st { margin-top: 2px; }
+
+/* ---- V9 4.2 · the pause console */
+.p9 { padding: 30px 34px 22px; gap: 12px; --ind-b: 22px; }
+.p9-hz { position: absolute; left: 24px; right: 24px; top: 8px; height: 12px; }
+.p9-title { font-family: 'IND Stencil', monospace !important; font-size: 40px !important; line-height: 44px !important; letter-spacing: .2em !important; color: var(--ind-ink) !important; text-shadow: 0 0 1px rgba(23,21,15,.5) !important; padding: 10px 30px 8px 36px; --ind-b: 16px; -webkit-font-smoothing: antialiased; }
+.p9-plate { padding: 3px 14px 2px; --ind-b: 10px; font-size: 14px; letter-spacing: .14em; }
+.p9-dials { gap: 6px; padding: 14px 16px 10px; --ind-b: 16px; margin-top: 2px; }
+.p9-dial { width: 76px; }
+.p9-dw { width: 64px; height: 64px; filter: none; }
+.p9-dw > .ind-g { position: relative; width: 64px; height: 64px; }
+.p9-g .p9-spr { position: absolute; inset: auto; left: 16px; top: 27px; width: 32px; height: 32px; image-rendering: pixelated; mix-blend-mode: multiply; }
+.p9-dial.warn .p9-dw { filter: drop-shadow(0 0 6px rgba(255,174,26,.75)); }
+.p9-dial.crit .p9-dw { filter: drop-shadow(0 0 8px rgba(255,75,50,.9)); }
+.p9-dn { font-family: 'IND Stencil', monospace; font-size: 10px; letter-spacing: .12em; color: var(--ind-paint); text-shadow: 0 1px 0 rgba(0,0,0,.75); margin-top: 3px; }
+.p9-dv { font-size: 14px; line-height: 17px; }
+.p9-keys { gap: 22px; margin-top: 4px; }
+.p9-key { width: 104px; height: 122px; }
+.p9-btn { position: absolute; left: 50%; top: 4px; margin-left: -36px; }
+.p9-key:has(.k7-fi.down) .p9-btn .ind-b0 { opacity: 0; } .p9-key:has(.k7-fi.down) .p9-btn .ind-b1 { opacity: 1; }
+.p9-key:has(.k7-fi.hot) .p9-btn { filter: brightness(1.12); }
+.p9-key .k7-fi { justify-content: flex-start; }
+.p9-key .k7-fi .k7-ic { position: absolute; left: 50%; top: 22px; margin: 0 0 0 -18px !important; width: 36px; height: 36px; display: grid; place-items: center; transform: none !important; }
+.p9-key .k7-fi.down .k7-ic { translate: 0 1px; }
+.p9-key .k7-fi .k7-bob { animation: none !important; transform: none !important; display: grid; place-items: center; }
+.p9-key .k7-fi .k7-model { width: 32px !important; height: 32px !important; image-rendering: pixelated; }
+.p9-key .k7-fi .k7-sh { display: none !important; }
+.p9-key .k7-fi .k7-name { position: absolute; left: 50%; bottom: 4px; translate: -50% 0; padding: 3px 10px 2px; --ind-b: 9px; font-size: 13px !important; line-height: 15px !important; letter-spacing: .14em; color: var(--ind-ink) !important; text-shadow: none !important; white-space: nowrap; }
+.p9-kc { right: 0; top: 0; font-size: 11px; line-height: 15px; padding: 0 4px; color: var(--ind-paint); background: #1c1e1f; box-shadow: inset 0 0 0 1px #45494b, 0 1px 0 #000; opacity: 1; }
+.p9-st { margin-top: 0; }
 `;
   document.head.append(s);
 }

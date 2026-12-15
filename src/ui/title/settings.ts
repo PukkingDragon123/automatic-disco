@@ -12,6 +12,7 @@ import { mslider, mkeyText } from './mkit';
 import { uiSfx, type UiSfx } from '../kit/sound';
 import { fkey, type FKey } from '../hud7/fkey';
 import { accVars } from '../hud7/enamel';
+import { indURL, installIndCSS } from '../hud7/ind';
 import { settings, setSettings, resetSettings, onSettings, qualityProfile, MOTION_BLUR_LEVELS, type Settings, type Quality, type Gore } from '../../settings';
 import { displayModes, displayMode, setDisplayMode, onDisplayMode, lastSavedAt } from './services';
 import { desktop } from '../../desktop';
@@ -58,7 +59,24 @@ const CSS = `
 .st-k.st-bind.on .s9-cap .mk-t { color: #fff6da; animation: kp-blink .8s steps(2) infinite; }
 .st9 .tt-pf { outline: none !important; box-shadow: none !important; }
 .st9 .st-sl.tt-pf { filter: drop-shadow(0 0 6px var(--acc)); }
-.st9 .f9.tt-pf .f9-pad.f9-on { opacity: 1; }
+.st9 .f9.tt-pf .f9-btn { filter: brightness(1.2) drop-shadow(0 0 6px rgba(255,174,26,.7)); }
+/* V9 4.2 · the settings console: an olive steel plate, stencilled names, choices lit by lamps */
+.st9 { padding: 18px 28px 14px 30px; }
+.st9::before { inset: -6px -10px; background: none; border-style: solid; border-width: 22px; border-image: url("${indURL('plate_olive')}") 40 fill / 22px round; filter: drop-shadow(0 3px 0 rgba(0,0,0,.5)) drop-shadow(0 8px 14px rgba(0,0,0,.45)); }
+.s9-ttl { margin-bottom: 10px; }
+.s9-ttl .k7-t48 { font-family: 'IND Stencil', monospace !important; font-size: 34px !important; line-height: 38px !important; letter-spacing: .16em; color: var(--ind-paint) !important; text-shadow: 0 0 1px rgba(235,227,201,.5), 0 2px 0 rgba(0,0,0,.6) !important; -webkit-font-smoothing: antialiased; }
+.s9-ttl .k7-t16 { font-family: 'IND Stencil', monospace !important; font-size: 12px !important; letter-spacing: .24em !important; color: var(--ind-yel) !important; opacity: 1 !important; text-shadow: 0 1px 0 rgba(0,0,0,.6) !important; -webkit-font-smoothing: antialiased; }
+.st-l.k7-t16 { font-family: 'IND Stencil', monospace !important; font-size: 14px !important; letter-spacing: .12em; color: var(--ind-yel) !important; text-shadow: 0 1px 0 rgba(0,0,0,.65) !important; -webkit-font-smoothing: antialiased; }
+.st9 .kp-sec-t.k7-t16 { font-family: 'IND Stencil', monospace !important; font-size: 13px !important; letter-spacing: .18em; color: var(--ind-paint) !important; -webkit-font-smoothing: antialiased; }
+.st9 .kp-sec { box-shadow: 0 1px 0 rgba(0,0,0,.4), 0 2px 0 rgba(255,255,255,.06); }
+.st9 .st-row { box-shadow: 0 1px 0 rgba(0,0,0,.35), 0 2px 0 rgba(255,255,255,.05); }
+.s9-o::before { width: 16px; height: 16px; background: url("${indURL('lamp_green_off')}") center / contain no-repeat; box-shadow: none; }
+.s9-o.on::before { background: url("${indURL('lamp_green_on')}") center / contain no-repeat; box-shadow: none; filter: drop-shadow(0 0 4px rgba(102,214,94,.85)); }
+.s9-o .mk-t { font-family: 'IND Stencil', monospace !important; font-size: 14px !important; line-height: 18px !important; letter-spacing: .1em; color: #c9c2a6 !important; text-shadow: 0 1px 0 rgba(0,0,0,.65) !important; -webkit-font-smoothing: antialiased; }
+.s9-o:hover .mk-t, .s9-o.tt-pf .mk-t { color: #fffaf0 !important; }
+.s9-o.on .mk-t { color: #fffaf0 !important; }
+.s9-o.s9-cap .mk-t { color: var(--ind-yel) !important; }
+.st-v.k7-t16, .st-d.k7-t16, .st-k .a.k7-t16 { text-shadow: 0 1px 0 rgba(0,0,0,.7); }
 `;
 type TKey = HTMLButtonElement & { setOn(on: boolean): void; setDisabled(d: boolean): void };
 /** a floating word that acts as a key: a small lamp before it (lit when on), no keycap */
@@ -81,6 +99,7 @@ const FIXED: [string, [string, string][]][] = [
 ];
 
 export function settingsPanel(ctx: PanelCtx): TitlePanel {
+  installIndCSS();
   if (!styled) { styled = true; const s = document.createElement('style'); s.textContent = CSS; document.head.append(s); }
   // no housing: the panel floats over the title scene in the settings entry's colour (nav9: teal)
   const P = { el: div('st9'), body: null as unknown as HTMLElement };

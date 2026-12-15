@@ -99,4 +99,11 @@ export const TITLE_CSS = /* css */`
 .tt-input { font-family: 'OW Sub', monospace; font-size: var(--f32, 27px); line-height: var(--l32, 33px); height: calc(var(--l32, 33px) + 6px); padding: 0 12px; color: #ffe8a8; background: #05070a; border: 0; outline: 0; letter-spacing: 3px; text-transform: uppercase; box-shadow: inset 0 0 0 2px #07080b, inset 0 3px 0 3px #14181c, 0 1px 0 rgba(255,255,255,.1); text-shadow: 0 0 8px rgba(255,200,90,.45); caret-color: #ffc860; -webkit-font-smoothing: none; }
 .tt-input::placeholder { color: #5a5444; }
 .tt-input:focus { box-shadow: inset 0 0 0 2px #07080b, inset 0 3px 0 3px #14181c, 0 0 0 2px #c89a40, 0 0 14px rgba(255,180,70,.35); }
+/* V9 4.2: the Blender logo (1800 x 660 render) drops in with a clunk; the nav console sits under it */
+.tt-wm.tt-ind { margin: 0 0 0 -16px; }
+.tt-logo-im { display: block; width: 540px; height: auto; filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)) drop-shadow(0 14px 22px rgba(0,0,0,.55)); }
+.tt.s-logo .tt-logo-im { animation: tt-clunk .55s cubic-bezier(.3,1.4,.5,1) both; }
+@keyframes tt-clunk { 0% { transform: translateY(-40px); opacity: 0; } 60% { transform: translateY(3px); opacity: 1; } 100% { transform: none; } }
+.tt-logo { left: 30px; top: 18px; }
+.tt-nav { top: 228px; }
 `;

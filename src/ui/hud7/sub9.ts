@@ -1,69 +1,56 @@
-// HUD v9 · THE SUBTITLE STRIP (src/social/subs.ts keeps the lines, the typing, the choices). No housing: the speaker's
-// portrait in a round brass PORTHOLE (the same bezel as the planet's), overlapping the left end of a slim dark-glass
-// strip with a brass bead along its top and bottom that fades out in a dither on the right; the name in the speaker's
-// colour, the line in cream. The portrait breathes, bobs while the line types and its lamp blinks; the strip slides
-// up with an ease-out-back. A small blinking arrow replaces the "click: next" words.
+// HUD v9 · THE SUBTITLE STRIP (src/social/subs.ts keeps the lines, the typing, the choices). V9 4.2: an INTERCOM PLATE.
+// The speaker's portrait sits on a dark screen behind glass in a bolted steel window frame; a green TALK lamp in the
+// frame's corner lights while the line types; the name is stencilled on an aluminium data plate; the line runs in
+// cream on the olive steel plate; a speaker grille is screwed to the plate's right end. A small blinking arrow
+// replaces the "click: next" words.
 //   const s = skinSub(box, face); s.repaint()
-import { Px, INK, bayer } from '../kit/px';
-import { skin, pxCanvas } from '../kit/mat';
-import { RAMPS } from '../../art/palette';
-import { bezel, lampPx } from './enamel';
+import { img, lamp, installIndCSS } from './ind';
 
-const F = 120, BZ = 60; // the porthole in CSS px, its art size
-
-function stripPx(w: number, h: number): Px {
-  const p = new Px(w, h), x0 = Math.round(F / 4), y0 = 7, y1 = h - 7, B = RAMPS.brass, S = RAMPS.slate;
-  for (let y = y0; y <= y1; y++) for (let x = x0; x < w; x++) {
-    const fade = Math.max(0, (x - (w - 30)) / 30);
-    if (fade > 0 && bayer(x, y) < fade) continue;
-    let c: number, a = 255;
-    if (y === y0 || y === y1) c = INK;
-    else if (y === y0 + 1) c = B[5];
-    else if (y === y0 + 2) c = B[2];
-    else if (y === y1 - 1) c = B[1];
-    else if (y === y1 - 2) c = B[4];
-    else { c = (y & 1) ? S[0] : S[1]; a = 222; if (y === y0 + 3) c = INK; }
-    p.set(x, y, c, a);
-  }
-  // brass clips along the beads
-  for (let x = x0 + 40; x < w - 40; x += 56) for (const y of [y0 + 1, y1 - 2]) { p.rect(x, y - 1, 3, 3, B[4]); p.set(x, y - 1, B[5]); p.set(x + 2, y + 1, B[1]); }
-  return p;
-}
+const F = 112; // the portrait window in CSS px
 
 let css = false;
 export function skinSub(box: HTMLElement, face: HTMLElement) {
+  installIndCSS();
   if (!css) {
     css = true;
     const s = document.createElement('style'); s.id = 'sub9-css';
     s.textContent = `
-.sub7.s9 { transition: opacity .18s ease-out, transform .18s cubic-bezier(.34,1.56,.64,1); transform: translate(-50%, 22px) scale(.97); }
-.sub7.s9.on { transform: translate(-50%, 0) scale(1); }
-.sub7.s9 .s8-box { grid-template-columns: ${F}px 1fr; column-gap: 12px; padding: 0 22px 0 0; min-height: ${F}px; align-items: center; isolation: isolate; }
-.sub7.s9 .s8-box > .k7-skin { z-index: -1 !important; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.45)); }
-.sub7.s9 .s8-face { width: ${F}px; height: ${F}px; overflow: visible; background: none; align-self: center; }
-.sub7.s9 .s8-face > canvas:not(.s9-bz):not(.s9-lamp), .sub7.s9 .s8-face > img { position: absolute; left: 50%; top: 50%; translate: -50% -50%; transform: none; clip-path: circle(45px at 50% 50%); animation: s9-breathe 2.6s ease-in-out infinite alternate; }
-.sub7.s9 .s8-face::before { content: ''; position: absolute; inset: 14px; background: radial-gradient(circle at 40% 35%, #2e4a50, #0b1214 72%); clip-path: circle(46px at 50% 50%); }
-.sub7.s9.talk .s8-face > canvas:not(.s9-bz):not(.s9-lamp) { animation: s9-talk .15s steps(2) infinite alternate; }
-.sub7.s9 .s9-bz { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); translate: none; z-index: 2; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.55)); }
-.sub7.s9 .s9-lamp { position: absolute; right: 12px; bottom: 12px; left: auto; top: auto; transform: none; translate: none; z-index: 3; image-rendering: pixelated; opacity: .35; }
-.sub7.s9.talk .s9-lamp { opacity: 1; animation: k8-led .3s steps(2) infinite; filter: drop-shadow(0 0 4px #ffc24a); }
+.sub7.s9 { transition: opacity .18s ease-out, transform .2s cubic-bezier(.2,.9,.3,1.1); transform: translate(-50%, 22px); }
+.sub7.s9.on { transform: translate(-50%, 0); }
+.sub7.s9 .s8-box { grid-template-columns: ${F}px 1fr 52px; column-gap: 16px; padding: 16px 16px 16px 18px; min-height: ${F + 32}px; align-items: center; --ind-b: 20px; }
+.sub7.s9 .s8-box > .k7-skin { display: none !important; }
+.sub7.s9 .s8-face { width: ${F}px; height: ${F}px; overflow: visible; background: radial-gradient(ellipse 80% 80% at 45% 40%, #1d2b2a, #060909 75%); align-self: center; --ind-fb: 14px; --ind-fo: 7px; }
+.sub7.s9 .s8-face > canvas:not(.s9-bz), .sub7.s9 .s8-face > img:not(.s9-bz) { position: absolute; left: 50%; top: 50%; translate: -50% -50%; transform: none; clip-path: inset(0); max-width: ${F}px; max-height: ${F}px; animation: s9-breathe 2.6s ease-in-out infinite alternate; }
+.sub7.s9.talk .s8-face > canvas:not(.s9-bz) { animation: s9-talk .15s steps(2) infinite alternate; }
+.sub7.s9 .s8-face > .ind-glass { z-index: 4; }
+.sub7.s9 .s9-lamp { position: absolute; right: -10px; bottom: -10px; left: auto; top: auto; width: 20px; height: 20px; z-index: 6; translate: none; }
+.sub7.s9 .s9-grille { grid-column: 3; width: 52px; height: 52px; align-self: center; filter: drop-shadow(0 2px 1px rgba(0,0,0,.5)); pointer-events: none; }
 @keyframes s9-breathe { from { translate: -50% -50%; } to { translate: -50% calc(-50% - 1px); } }
 @keyframes s9-talk { from { translate: -50% -50%; scale: 1 1; } to { translate: -50% calc(-50% - 2px); scale: 1.01 1.03; } }
-.sub7.s9 .s8-col { padding: 16px 0 14px; gap: 4px; }
+.sub7.s9 .s8-col { padding: 2px 0 0; gap: 6px; }
 .sub7.s9 .s8-head { align-items: center; }
-.sub7.s9 .s8-name { font-family: 'OW Sub', monospace; font-size: 27px; line-height: 28px; letter-spacing: .02em; text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c, 2px 3px #08090c; }
+.sub7.s9 .s8-name { position: relative; isolation: isolate; padding: 3px 12px 2px; --ind-b: 10px; font-family: 'IND Stencil', monospace; font-size: 15px; line-height: 17px; letter-spacing: .14em; color: var(--ind-ink) !important; text-shadow: 0 0 1px rgba(23,21,15,.4) !important; }
+.sub7.s9 .s8-name::before { content: ''; position: absolute; inset: 0; z-index: -1; border-style: solid; border-width: 10px; border-image: url("${img('nameplate').src}") 24 fill / 10px round; filter: drop-shadow(0 1px 0 rgba(0,0,0,.55)); }
 .sub7.s9 .s8-role { display: none; }
 .sub7.s9 .s8-head::after { content: ''; flex: 1; }
-.sub7.s9 .s8-skip { order: 3; font-size: 0; width: 12px; height: 14px; opacity: 1; background: #ffd86a; clip-path: polygon(0 0, 100% 50%, 0 100%); filter: drop-shadow(1px 1px 0 #08090c); animation: s9-nudge .8s steps(2) infinite; }
+.sub7.s9 .s8-skip { order: 3; font-size: 0; width: 12px; height: 14px; opacity: 1; background: var(--ind-yel); clip-path: polygon(0 0, 100% 50%, 0 100%); filter: drop-shadow(1px 1px 0 #08090c); animation: s9-nudge .8s steps(2) infinite; }
 @keyframes s9-nudge { 50% { translate: 3px 0; } }
-.sub7.s9 .s8-text { font-size: 18px; line-height: 22px; min-height: 44px; }
+.sub7.s9 .s8-text { font-size: 18px; line-height: 22px; min-height: 44px; color: #f2ead2; text-shadow: 0 1px 0 #000, 1px 1px 0 #000, 0 0 2px rgba(0,0,0,.8); }
 `;
     document.head.append(s);
   }
   box.parentElement?.classList.add('s9');
-  const bz = new Px(BZ, BZ); bezel(bz, BZ / 2, BZ / 2, BZ / 2, 7, { screws: 6, phase: -Math.PI / 2 });
-  face.append(pxCanvas(bz, 2, 's9-bz'), pxCanvas(lampPx('power', true), 2, 's9-lamp'));
-  return skin(box, (w, h) => stripPx(w, h));
+  box.classList.add('ind-p', 'olive');
+  face.classList.add('ind-fr');
+  const glass = document.createElement('i'); glass.className = 'ind-glass s9-bz';
+  const talk = lamp('green', 's9-lamp');
+  face.append(glass, talk);
+  const grille = img('grille', 's9-grille'); box.append(grille);
+  // the talk lamp follows the strip's typing state
+  const strip = box.parentElement;
+  const sync = () => talk.set(!!strip?.classList.contains('talk'));
+  const mo = strip ? new MutationObserver(sync) : null; mo?.observe(strip!, { attributes: true, attributeFilter: ['class'] });
+  return { repaint() { sync(); }, dispose() { mo?.disconnect(); grille.remove(); } };
 }
-/** keep the porthole's ring and lamp when the portrait is swapped */
+/** keep the window's glass and lamp when the portrait is swapped */
 export function keepBezel(face: HTMLElement): HTMLElement[] { return Array.from(face.querySelectorAll<HTMLElement>('.s9-bz, .s9-lamp')); }

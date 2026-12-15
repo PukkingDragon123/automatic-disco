@@ -6,7 +6,6 @@
 // the pointer in whole-pixel steps, drag pans with a fling, double-click zooms in, click looks there and closes.
 import type { Game } from '../../game/game';
 import { Px, P, INK, hex } from '../kit/px';
-import { plate, skin, pxCanvas } from '../kit/mat';
 import { floatIcon } from '../kit/floatIcon';
 import { uiSfx } from '../kit/sound';
 import { transition } from '../kit/transitions';
@@ -17,9 +16,9 @@ import { type MarkKind } from './glyphs';
 import { hudIcon, hudIconBitmap } from './icons3d';
 import * as THREE from 'three';
 import { panel, kv, keyHint, showTip, hideTip, bindTip, pkey, type Panel, type Kv, type PKey, type TipContent } from '../kit/panel';
-import { bitText, bitMeasure } from '../kit/bitfont';
-import { bezelFrame, accVars } from './enamel';
-import { strip } from '../kit/mat';
+import { bitText, bitMeasure, bitIsReady, bitReady } from '../kit/bitfont';
+import { accVars } from './enamel';
+import { key as indKey } from './ind';
 import { frame8, installFrame8CSS, vwz, vhz, hudZoom, type Frame8 } from './frame8';
 /** what each mark is (legend + tooltips) */
 const KIND_INFO: Partial<Record<MarkKind, [string, string]>> = {
@@ -79,7 +78,8 @@ export class MiniMap {
     const key = (id: string, icon: string | null, label: string, fn: () => void, tip: () => TipContent) => {
       // V9 UI: floating icons beside the bezel (no keycaps): the glyph lifts and tilts on hover, pops on a press
       const b = document.createElement('button') as unknown as PKey; b.type = 'button'; b.className = 'm9-key';
-      if (icon) b.append(hudIcon(icon, 26, '', 'm8-kic')); else { const t = document.createElement('span'); t.className = 'k7-t16 m9-kt'; t.textContent = label; b.append(t); }
+      b.append(indKey());
+      if (icon) b.append(hudIcon(icon, 26, '', 'm8-kic')); else { const t = document.createElement('span'); t.className = 'ind-st m9-kt'; t.textContent = label; b.append(t); }
       b.addEventListener('click', () => { uiSfx('click', 0.5); fn(); });
       b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') uiSfx('hover', 0.3); });
       b.dataset.k = id; b.setAttribute('aria-label', label);
@@ -102,10 +102,11 @@ export class MiniMap {
     const name = String((g as unknown as { regionName?: string }).regionName ?? 'REGION').toUpperCase();
     // V9 UI: a CHUNKY BEZEL round the map (thick teal enamel, brass bead, four big screws, a sunk window) and the
     // region's name on a brass plate across its top edge; no housing round the rest
-    const BZ = 9;
-    skin(well, (w, h) => bezelFrame(w, h, { x: BZ, y: BZ, w: w - BZ * 2, h: h - BZ * 2 }, 'map', 29));
-    const plateEl = document.createElement('div'); plateEl.className = 'm9-plate k7-t16'; plateEl.textContent = name;
-    skin(plateEl, (w, h) => strip(w, h, 'brass', 29)); well.append(plateEl);
+    // V9 4.2: the map is a screen behind glass in a bolted steel window frame, on a grey steel plate with the rail's
+    // push keys; the region's name stencilled on an aluminium data plate across the frame's top
+    box.classList.add('ind-p', 'grey'); well.classList.add('ind-fr');
+    const glassEl = document.createElement('i'); glassEl.className = 'ind-glass m9-glass'; well.append(glassEl);
+    const plateEl = document.createElement('div'); plateEl.className = 'm9-plate ind-np'; const plateTx = document.createElement('span'); plateTx.className = 'ind-st'; plateTx.textContent = name; plateEl.append(plateTx); well.append(plateEl);
     accVars(el, 'map');
     box.addEventListener('pointerdown', (e) => e.stopPropagation());
     const at = (e: MouseEvent) => { const r = this.cv.getBoundingClientRect(), v = this.view(); return { x: v.x0 + ((e.clientX - r.left) / r.width) * v.span, z: v.z0 + ((e.clientY - r.top) / r.height) * v.span }; };
@@ -115,6 +116,8 @@ export class MiniMap {
     this.cv.addEventListener('wheel', (e) => { e.preventDefault(); this.setZoom(this.zoom + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
     bindTip(well, () => ({ title: name, sub: 'SURVEY WINDOW', desc: 'Click to look there; right-click sends the selected units; the wheel zooms; double-click opens the survey map.', hint: [['M', 'survey map'], ['O', 'empire']] }));
     this.caption();
+    // the names are written in the pixel face: repaint once it has loaded
+    void bitReady().then(() => { this.acc = 0; });
     onFrame((dt) => { if (!this.el.isConnected) return false; this.update(dt); return true; });
   }
   /** a badge on one of the rail's keys (the empire's news) */
@@ -171,7 +174,8 @@ export class MiniMap {
     // the camera's view
     const q = viewQuad(g); if (q) { c.strokeStyle = hex(P.snow[5]); c.lineWidth = Math.max(1, Math.round(1.5 * d)); c.beginPath(); q.forEach(([x, z], i) => { const [X, Y] = P2(x, z); if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); c.closePath(); c.stroke(); }
     // the names of the nearest seen landmarks, written on the glass (Alagard, inked), never over each other
-    if (this.layer !== 'people') {
+    // (never in a fallback face: the names wait for the pixel face to load)
+    if (this.layer !== 'people' && bitIsReady()) {
       // (the north letter in the top-right corner is kept clear)
       const pod = col?.pod, boxes: [number, number, number, number][] = [[W - Math.round(20 * d), 0, Math.round(20 * d), Math.round(24 * d)]];
       const near = this.marks.filter((m) => seen(m.x, m.z) && (m.kind !== 'peak' || m.big)).map((m) => ({ m, dd: pod ? Math.hypot(m.x - pod.x, m.z - pod.z) : 0 })).sort((a, b) => a.dd - b.dd).slice(0, 4);
@@ -192,7 +196,7 @@ export class MiniMap {
       }
     }
     // north
-    bitText(c, 'N', W - Math.round(16 * d), Math.round(4 * d), { scale: d, color: '#ffd98a' });
+    if (bitIsReady()) bitText(c, 'N', W - Math.round(16 * d), Math.round(4 * d), { scale: d, color: '#ffd98a' });
   }
 }
 
@@ -450,6 +454,26 @@ function injectMapCSS() {
 .h7-map-rail { position: absolute !important; right: 64px; top: 7px; z-index: 3; display: flex; gap: 6px; align-items: center; }
 .h7-map-rail .m8-kic { width: 20px; height: 20px; }
 .h7-map-scale { position: absolute; bottom: 16px; z-index: 2; pointer-events: none; }
+/* ---- V9 4.2 · the survey window: a screen in a bolted frame on a grey steel plate, push keys beside it */
+.m8-box { padding: 8px 8px 8px 6px; --ind-b: 18px; }
+.m8-well { padding: 18px; filter: none; --ind-fo: -9px; --ind-fb: 13px; }
+.m8-well::before { content: ''; position: absolute; inset: 14px; background: #040505; box-shadow: inset 0 0 0 1px #000; }
+.m9-glass { inset: 18px; }
+.m9-plate { top: 0; padding: 2px 12px 1px; --ind-b: 9px; z-index: 6; color: var(--ind-ink) !important; text-shadow: none !important; font-size: 13px; line-height: 15px; white-space: nowrap; }
+.m9-plate .ind-st { font-size: 13px; letter-spacing: .14em; }
+.m8-rail { gap: 4px; padding-top: 18px; }
+.m9-key { width: 32px; height: 32px; }
+.m9-key .ind-key { position: absolute; inset: 1px; width: 30px; height: 30px; }
+.m9-key canvas { position: relative; z-index: 1; width: 20px; height: 20px; filter: none; }
+.m9-key:hover canvas { transform: none; filter: brightness(1.2); }
+.m9-key:active canvas, .m9-key:active .m9-kt { translate: 0 1px; }
+.m9-kt { position: relative; z-index: 1; font-size: 16px; line-height: 16px; color: var(--ind-paint); }
+.m9-key:hover .m9-kt { color: #fff; transform: none; }
+.m8-cap { margin: 2px 14px 0 46px; font-family: 'IND Stencil', monospace; font-size: 10px; letter-spacing: .12em; color: var(--ind-paint); text-shadow: 0 1px 0 rgba(0,0,0,.75); }
+.m8-cap .m9-sv { color: var(--ind-paint); }
+.m8-cap .m9-bar { background: #0b0d0d; box-shadow: inset 0 1px 1px #000, 0 1px 0 rgba(255,255,255,.12); }
+.m8-cap .m9-bar i { background: var(--ind-grn); box-shadow: 0 0 4px var(--ind-grn); }
+.m8-cap .m9-z { color: var(--ind-yel); }
 `;
   document.head.append(s);
 }
