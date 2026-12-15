@@ -2,7 +2,7 @@
 // shadow frustum follows the camera focus and snaps to whole shadow texels (no shimmer).
 // SHADOWS: every built-in material's sun shadow is a contact-hardening PCF (the shadow chunk is patched below): a few
 // wide taps compared against a depth pulled toward the light tell a far caster (a canopy: a wide, soft penumbra) from
-// a near one (a post on the ground: crisp at the foot), then a 6-tap rotated Vogel disk filters at that width.
+// a near one (a post on the ground: crisp at the foot), then three's 5-tap rotated Vogel disk filters at that width.
 // SKY LIGHT: the hemisphere fill (sky over ground bounce, set by the climate) gains a light probe (spherical
 // harmonics) with the sky's directional detail: the bright aureole and warm horizon on the sun's side, the cooler,
 // dimmer sky opposite, so shaded faces turned toward the sun read warmer than those turned away.
@@ -52,11 +52,11 @@ export interface Env {
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
   /shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( 0, 5, phi \)[\s\S]*?\) \* 0\.2;/,
   `float far = 0.0;
-				for ( int i = 0; i < 3; i ++ ) far += 1.0 - texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 3, phi + 1.7 ) * radius * 2.6, shadowCoord.z - 0.006 ) );
-				float rr = radius * mix( 0.4, 1.7, far / 3.0 );
+				for ( int i = 0; i < 2; i ++ ) far += 1.0 - texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 2, phi + 1.7 ) * radius * 2.6, shadowCoord.z - 0.006 ) );
+				float rr = radius * mix( 0.4, 1.7, far * 0.5 );
 				shadow = 0.0;
-				for ( int i = 0; i < 6; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 6, phi ) * rr, shadowCoord.z ) );
-				shadow /= 6.0;`);
+				for ( int i = 0; i < 5; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 5, phi ) * rr, shadowCoord.z ) );
+				shadow *= 0.2;`);
 
 const WARM_KEY = new THREE.Color(0xffd9a8), COOL_SKY = new THREE.Color(0x8fb4ff), WARM_BOUNCE = new THREE.Color(0x9a7450);
 
