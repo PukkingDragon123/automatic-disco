@@ -56,18 +56,20 @@ def main():
     text('letters', 'ODDWORLD', 'saira', 2.55, 0.36, 0.5, yel, loc=(0, ly), spacing=1.12, bev=0.03)
     text('weld', 'ODDWORLD', 'saira', 2.55, 0.36, 0.06, weld('weld'), loc=(0, ly), spacing=1.12, offset=0.045)
     # the data plate: black-painted aluminium with raised letters worn bright
-    dy = -1.42
+    dy = -1.3
     dp = paint('dp', '#1d1f20', P=6, wear=0.7, seed=6, chip=0.7, rough=0.45, scale=2, edge=0.02)
-    d = prism('dplate', rect(8.6, 0.66, 0.08, 0, dy), 0.36, 0.46, dp)
+    d = prism('dplate', rect(8.9, 0.9, 0.1, 0, dy), 0.36, 0.46, dp)
     bevel(d, 0.025, 2)
     alu = metal('alu', PAL['alu'], 0.28, P=6, brushed=0.5)
-    rim = prism('drim', rect(8.36, 0.5, 0.06, 0, dy), 0.46, 0.472, alu)
+    rim = prism('drim', rect(8.62, 0.74, 0.07, 0, dy), 0.46, 0.472, alu)
     # the inset field is a thin skin over the rim, so its paint gets a tiny edge distance or it reads as all edge
     dpf = paint('dpf', '#141617', P=6, wear=0.45, seed=6.5, chip=0.7, rough=0.4, scale=2, edge=0.002)
-    hole = prism('dhole', rect(8.24, 0.4, 0.05, 0, dy), 0.472, 0.475, dpf)
-    text('sub', 'UNAA COLONISATION PROGRAMME', 'stencil', 0.36, 0.46, 0.045, alu, loc=(0, dy - 0.01), spacing=1.25)
+    hole = prism('dhole', rect(8.48, 0.62, 0.06, 0, dy), 0.472, 0.475, dpf)
+    # raised letters in bright polished aluminium, big enough to read at 720p (12 px glyphs on a 600 px logo)
+    bright = metal('alu2', '#d9dddd', 0.2, P=6, brushed=0.3)
+    text('sub', 'UNAA COLONISATION PROGRAMME', 'stencil', 0.47, 0.46, 0.055, bright, loc=(0, dy - 0.015), spacing=1.32)
     for sx in (-1, 1):
-        rivet((sx * 4.12, dy, 0.46), 0.06, metal('drv', '#9a9c9d', 0.35))
+        rivet((sx * 4.38, dy, 0.46), 0.05, metal('drv', '#9a9c9d', 0.35))
     _ = (rim, hole, flat)
     sc.render.filepath = ''
     render(f'{OUT}/logo.png')

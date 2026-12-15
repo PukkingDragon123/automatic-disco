@@ -1,6 +1,8 @@
 // UI KIT · CSS. Pixel text at its crisp sizes with an 8-way ink outline (one font pixel) and a stepped extrusion: k7-t16 is
 // OW Text (Pixeloid Sans) at 18 px, k7-t32 OW Sub (Jersey 15) at 27, k7-t48 OW Head (Jersey 25) at 41 (V9.md section 4);
 // the floating icon, the rolling counter, the floating numbers, badges. Injected once by installKitStyle().
+import { indKitURL, installIndFonts } from './ind2d';
+
 let done = false;
 const ink = (px: number, c = 'var(--k7-ink)') => {
   const o: string[] = [];
@@ -10,6 +12,7 @@ const ink = (px: number, c = 'var(--k7-ink)') => {
 const extrude = (px: number, n: number, col: string) => { const o: string[] = []; for (let k = 1; k <= n; k++) o.push(`${px * k}px ${px * (k + 1)}px 0 ${col}`); return o.join(', '); };
 export function installKitStyle() {
   if (done) return; done = true;
+  installIndFonts();
   // a button clicked with the pointer keeps the keyboard focus in the browser, and Space / Enter then "click" it again:
   // after a click on a dock slot, Space (pause) reopened that mode; after a click on the pause key, Space toggled twice.
   // Pointer clicks hand the focus back to the page (keyboard focus by Tab still works)
@@ -77,6 +80,16 @@ export function installKitStyle() {
 .k7-float { position: fixed; z-index: 9100; pointer-events: none; transform: translate(-50%, 0); }
 .k7-tip { position: fixed; z-index: 9200; pointer-events: none; transform: translate(-50%, -100%); opacity: 0; transition: opacity .12s; }
 .k7-tip.on { opacity: 1; }
+
+/* V9 4.2 · the industrial console: a floating icon is an object on a charcoal push key (pressed in while its mode is on),
+   its name stencilled on an embossed aluminium plate; the dock and the pause keys dress their own (hud7) */
+:is(.k7-fi):not(.d8-bay .k7-fi):not(.p9 .k7-fi) .k7-ic::before { content: ''; position: absolute; left: 50%; top: 50%; width: calc(100% + 16px); height: calc(100% + 16px); transform: translate(-50%, -50%); z-index: 0; pointer-events: none; background: url("${indKitURL('key_up')}") center / 100% 100% no-repeat; filter: drop-shadow(0 2px 2px rgba(0,0,0,.5)); }
+:is(.k7-fi.on, .k7-fi.down):not(.d8-bay .k7-fi):not(.p9 .k7-fi) .k7-ic::before { background-image: url("${indKitURL('key_down')}"); }
+:is(.k7-fi):not(.d8-bay .k7-fi):not(.p9 .k7-fi) .k7-sh { display: none; }
+:is(.k7-fi):not(.d8-bay .k7-fi):not(.p9 .k7-fi) .k7-name { transform: none !important; margin-top: 6px; padding: 1px 7px 0; border: 5px solid transparent; border-image: url("${indKitURL('nameplate')}") 24 fill / 5px round; font-family: 'IND Stencil', monospace; font-size: 13px; line-height: 15px; letter-spacing: .12em; text-transform: uppercase; color: #1b1a16; text-shadow: 0 1px 0 rgba(255,250,230,.35); -webkit-font-smoothing: antialiased; white-space: nowrap; }
+:is(.k7-fi.hot, .k7-fi.on):not(.d8-bay .k7-fi):not(.p9 .k7-fi) .k7-name { color: #000; }
+:is(.k7-fi.lock):not(.d8-bay .k7-fi):not(.p9 .k7-fi) .k7-name { color: #5a5444; }
+:is(.k7-fi):not(.d8-bay .k7-fi):not(.p9 .k7-fi) .k7-hint { font-family: 'IND Stencil', monospace; font-size: 11px; line-height: 15px; letter-spacing: .08em; padding: 0 5px; color: #ebe3c9; background: #1c1e1f; box-shadow: inset 0 0 0 1px #45494b, 0 1px 0 #000; text-shadow: none; -webkit-font-smoothing: antialiased; }
 `;
   document.head.append(st);
 }

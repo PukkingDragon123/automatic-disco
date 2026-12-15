@@ -21,7 +21,7 @@ import { makePlanet, type Planet } from '../../world/planet';
 import { empireHost } from '../../empire/host';
 import { CiPanel } from './ciPanel';
 import { accVars, type Sys } from './enamel';
-import { gauge, lamp, key, indURL, type Gauge, type Lamp } from './ind';
+import { gauge, lamp, knob, indURL, type Gauge, type Lamp } from './ind';
 import { pxURL } from '../icons8/px';
 
 type G = Game & Record<string, any>;
@@ -94,12 +94,25 @@ export class Corner {
     this.hour = document.createElement('span'); this.hour.className = 'k7-t32 c8-hour'; this.hour.textContent = '06:00';
     tl.append(this.sol, this.hour);
     this.sub = document.createElement('div'); this.sub.className = 'k8-cap c8-sub'; this.sub.textContent = 'MORNING · 1x';
-    const keys = document.createElement('div'); keys.className = 'c8-keys';
+    // V9 4.2: the TIME SELECTOR, a rotary switch: the knob turns to the running speed; its four positions (pause, 1x,
+    // 2x, 3x) are printed round it and each is pressable; the knob steps up a speed when pressed and turns with the wheel
+    const keys = document.createElement('div'); keys.className = 'c8-keys c9-sel';
     const KEYDESC: Record<string, [string, string, string]> = { pause: ['PAUSE', 'Stop the clock. Orders can still be given while paused.', 'SPACE'], x1: ['NORMAL SPEED', 'Run the settlement at 1x.', '1'], x2: ['FAST', 'Run the settlement at 2x.', '2'], x3: ['FASTEST', 'Run the settlement at 3x.', '3'] };
-    for (const k of ['pause', 'x1', 'x2', 'x3'] as const) {
-      const b = document.createElement('button') as HTMLButtonElement & { setOn(on: boolean): void }; b.type = 'button'; b.className = 'c9-spd';
-      b.append(key(), hudIcon(k, 24, '', 'c8-kic'));
-      b.setOn = (on: boolean) => { if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); if (on) pop(b, 0.35); } };
+    const ANG = { pause: -75, x1: -25, x2: 25, x3: 75 } as const, R = 31, KX = 43, KY = 41;
+    const kb = document.createElement('button'); kb.type = 'button'; kb.className = 'c9-kb'; kb.setAttribute('aria-label', 'TIME SELECTOR');
+    const kn = knob('c9-knob'); kb.append(kn); kn.style.rotate = ANG.x1 + 'deg';
+    const order = ['pause', 'x1', 'x2', 'x3'] as const;
+    const cur = () => (this.g.paused ? 0 : Math.max(1, Math.min(3, this.g.speed ?? 1)));
+    kb.addEventListener('click', () => { uiSfx('switch', 0.5); const i = cur(); this.speed(i === 0 ? ('x' + (this.g.speed ?? 1)) as 'x1' : order[i >= 3 ? 1 : i + 1]); });
+    kb.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const i = cur(), j = Math.max(0, Math.min(3, i + (e.deltaY < 0 ? 1 : -1))); if (j === i) return; uiSfx('switch', 0.4); this.speed(j === 0 ? 'pause' : order[j]); }, { passive: false });
+    kb.addEventListener('pointerdown', (e) => e.stopPropagation());
+    bindTip(kb, () => ({ title: 'TIME SELECTOR', desc: 'Turn it to set the clock: pause, 1x, 2x or 3x. Press it to step up a speed; the wheel turns it either way.', hint: [['SPACE', 'pause / resume'], ['1 2 3', 'speed']] }));
+    for (const k of order) {
+      const a = (ANG[k] * Math.PI) / 180;
+      const b = document.createElement('button') as HTMLButtonElement & { setOn(on: boolean): void }; b.type = 'button'; b.className = 'c9-spd c9-pos';
+      b.style.left = (KX + R * Math.sin(a)).toFixed(1) + 'px'; b.style.top = (KY - R * Math.cos(a)).toFixed(1) + 'px';
+      b.append(hudIcon(k, 24, '', 'c8-kic'));
+      b.setOn = (on: boolean) => { if (b.classList.contains('on') !== on) { b.classList.toggle('on', on); if (on) { kn.style.rotate = ANG[k] + 'deg'; pop(b, 0.35); } } };
       b.addEventListener('click', () => { uiSfx('switch', 0.5); this.speed(k); });
       b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') uiSfx('hover', 0.3); });
       b.setAttribute('aria-label', KEYDESC[k][0]);
@@ -107,6 +120,7 @@ export class Corner {
       bindTip(b, () => ({ title: KEYDESC[k][0], desc: KEYDESC[k][1], status: this.keys.find((x) => x.k === k)?.on ? ['Running now', 'ok'] : undefined, hint: [[KEYDESC[k][2], k === 'pause' ? 'pause / resume' : 'this speed']] }));
       keys.append(b); this.keys.push({ k, b, on: false });
     }
+    keys.append(kb);
     const row1 = document.createElement('div'); row1.className = 'c9-row1'; row1.append(plateEl, lamps);
     const row2 = document.createElement('div'); row2.className = 'c9-row2'; row2.append(tl, keys);
     clk.append(row1, row2, this.sub);
@@ -441,6 +455,14 @@ body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 .c8-hour { color: #ffd86a; font-family: 'OW Sub', monospace; }
 .c8-sub { font-family: 'OW Num', monospace; font-size: 11px; line-height: 12px; letter-spacing: .08em; color: #9fb4b4; text-shadow: 1px 1px 0 #08090c; margin-top: -1px; }
 .c8-keys { display: flex; gap: 0; margin: 0; }
+.c8-keys.c9-sel { position: relative; display: block; flex: none; width: 86px; height: 60px; margin: -6px 4px -4px 0; }
+.c9-sel .c9-pos { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; }
+.c9-sel .c9-pos canvas, .c9-sel .c9-pos img { width: 18px !important; height: 18px !important; }
+.c9-sel .c9-pos::after { display: none; }
+.c9-kb { position: absolute; left: 24px; top: 22px; width: 38px; height: 38px; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; border-radius: 50%; }
+.c9-kb .c9-knob { display: block; width: 38px; height: 38px; transition: rotate .28s cubic-bezier(.3,1.5,.5,1); filter: drop-shadow(0 3px 2px rgba(0,0,0,.6)); }
+.c9-kb:hover .c9-knob { filter: drop-shadow(0 3px 2px rgba(0,0,0,.6)) brightness(1.15); }
+.c9-kb:active .c9-knob { scale: .96; }
 .c9-spd { position: relative; width: 30px; height: 34px; border: 0; padding: 0; margin: 0; background: none; cursor: pointer; display: grid; place-items: center; }
 .c9-spd canvas { display: block; width: 24px; height: 24px; filter: drop-shadow(1px 2px 0 #08090c) brightness(.72) saturate(.6); transition: filter .15s, transform .2s cubic-bezier(.2,.9,.3,1.6); }
 .c9-spd::after { content: ''; position: absolute; left: 9px; right: 9px; bottom: 1px; height: 4px; background: #2a2414; box-shadow: 0 0 0 1px #08090c; transition: background .15s, box-shadow .15s; }

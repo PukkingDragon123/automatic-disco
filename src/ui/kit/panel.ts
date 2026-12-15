@@ -1,31 +1,34 @@
-// UI KIT · PANELS (the standard detailed box for every agent): a DOM element in a 3D machine housing drawn by the
-// kit's machine renderer (machine.ts, ported from Limbophobia's machine kit), one art pixel per CSS pixel. Library
-// material faces worn by hand, a raised rail, corner guards, bolts and rivets, a printed NAMEPLATE in Alagard, lamps,
-// vents, cable glands, a hazard foot, and the content sunk in a dark WELL behind a screwed lip (inner bevel). The DOM
-// stays DOM: text, focus, scrolling and clicks work as usual; the housing repaints only when the element changes size.
+// UI KIT · PANELS (the standard detailed box for every agent): a DOM element in a housing painted by the kit's
+// industrial painter (ind2d.ts, V9 4.2) from the Blender plate kit: worn painted steel, the content sunk in a dark
+// WELL behind a machined lip, a stencilled NAMEPLATE, glass lamps, vents, bolts and a hazard foot (the HousingSpec
+// is machine.ts's). The DOM stays DOM: text, focus, scrolling and clicks work as usual; the housing repaints only when
+// the element changes size.
 //   const p = panel({ title: 'PARTS', tone: 'gun', lamps: ['green', 'amber'] });  p.body.append(...); parent.append(p.el)
 //   p.lamp(i, on)  p.setTitle(t)  p.repaint()  p.dispose()
 //   frame(el, spec => HousingSpec, { pad })     hang any housing on any element (the low-level hook)
-//   slot(size, { n, tone, onClick })            an ITEM SLOT: a sunk cup with depth, a rubber bed, a number tag and a
-//                                               lamp; .set({ icon, count, state }) (state 0 empty 1 filled 2 hot 3 picked 4 locked)
+//   slot(size, { n, tone, onClick })            an ITEM SLOT: a sunk cup in a charcoal bezel with a number tag;
+//                                               .set({ icon, count, state }) (state 0 empty 1 filled 2 hot 3 picked 4 locked)
 //   slotGrid(n, cols, size, o)                  a grid of slots in a sunk tray
 //   meter(label, frac, o)                       a readout: a glass well with lit LED segments and a rolling number
-//   pkey(label, fn, o)                          a push key in a bezel with a lamp (hardware keys on a panel: tabs, toggles)
+//   pkey(label, fn, o)                          a push key: a painted cap in a dark bezel with a lamp (tabs, toggles)
 // The standard look for everyone: panel() for boxes, slot() for anything an item sits in, meter() for numbers.
-import { housing, shoot, disposeTree, sheet, socketPart, keyPart, keyLayout, KEY_Z, setLamp, mxOk, mxRes, tinyText, tinyW, type HousingSpec, type Tone, type LampCol, type SlotState, type KeyState, type Rect } from './machine';
+import { keyLayout, mxRes, tinyText, tinyW, type HousingSpec, type Tone, type LampCol, type SlotState, type KeyState, type Rect } from './machine';
+import { paintHousing, paintSocket, paintKey, indReady, indLoaded, keyInk, installIndFonts } from './ind2d';
 import { bitText, bitMeasure, bitReady } from './bitfont';
 import { uiSfx, type UiSfx } from './sound';
 import { Counter } from './juice';
 import { settings } from '../../settings';
 
 // ------------------------------------------------------------------ the frame hook
-/** the device px per CSS px an element's housing is drawn at: 1 (art size) unless a screen raised mxRes (setMxRes);
- *  then the element's effective zoom x the device ratio, so a zoomed UI is drawn at its size, not stretched */
+/** the device px per CSS px an element's housing is drawn at: its effective zoom x the device ratio (the plates are
+ *  photographic, so they are drawn at the size they are shown, never stretched), or more if a screen raised mxRes */
 function resOf(el: Element | null): number {
-  const k = mxRes(); if (k === 1) return 1;
   const z = (el as unknown as { currentCSSZoom?: number } | null)?.currentCSSZoom;
-  return typeof z === 'number' && z > 0 ? Math.max(1, Math.min(4, (devicePixelRatio || 1) * z)) : k;
+  const zz = typeof z === 'number' && z > 0 ? z : 1;
+  return Math.max(1, Math.min(4, Math.max(mxRes(), (devicePixelRatio || 1) * zz)));
 }
+/** the resolution for parts drawn once at creation (sockets, keys): the device ratio, or a screen's raised mxRes */
+const partRes = () => Math.max(1, Math.min(4, Math.max(mxRes(), devicePixelRatio || 1)));
 const HCACHE = new Map<string, HTMLCanvasElement>();
 export interface Frame { cv: HTMLCanvasElement; repaint(): void; dispose(): void; lamp(i: number, on: boolean): void; readonly size: { w: number; h: number } }
 /** hang a 3D housing behind `el`; spec(w, h) gives the housing for the element's current size */
@@ -46,9 +49,9 @@ export function frame(el: HTMLElement, spec: (w: number, h: number) => HousingSp
     const key = `${w}x${h}|${pad}|${k}|` + JSON.stringify({ ...s, lamps });
     const hit = HCACHE.get(key);
     if (hit) { c.drawImage(hit, 0, 0); return; }
-    const H = housing({ ...s, lamps });
-    shoot(H.root, w, h, pad, c, 0, 0, { shadow: [3, 4], shadowA: 0.5, res: k });
-    disposeTree(H.root);
+    // V9 4.2: the console look, painted from the Blender plate kit (ind2d.ts); cached only once the kit is in
+    paintHousing(c, { ...s, lamps }, pad, k);
+    if (!indLoaded()) return;
     const cp = document.createElement('canvas'); cp.width = W2; cp.height = H2; cp.getContext('2d')!.drawImage(cv, 0, 0);
     HCACHE.set(key, cp); if (HCACHE.size > 60) HCACHE.delete(HCACHE.keys().next().value as string);
   };
@@ -67,6 +70,7 @@ export function frame(el: HTMLElement, spec: (w: number, h: number) => HousingSp
   try { ro = new ResizeObserver(later); ro.observe(el); } catch { /* old browser */ }
   requestAnimationFrame(() => repaint());
   void bitReady().then(() => repaint(true));
+  void indReady().then(() => repaint(true));
   return { cv, size, repaint: () => repaint(true), dispose: () => { ro?.disconnect(); cv.remove(); el.classList.remove('kp-f'); }, lamp: (i, on) => { if (lampOn[i] === on) return; lampOn[i] = on; draw(); } };
 }
 
@@ -119,7 +123,7 @@ export function panel(o: PanelOpts = {}): Panel {
   el.style.padding = `${head + 6}px ${side + 6}px ${foot + 6}px`;
   const body = document.createElement('div'); body.className = 'kp-body'; el.append(body);
   let title = o.title;
-  const fr = mxOk() ? frame(el, (w, h) => panelSpec(w, h, { ...o, title })) : null;
+  const fr: Frame | null = frame(el, (w, h) => panelSpec(w, h, { ...o, title }));
   if (!fr) el.classList.add('kp-flat');
   return {
     el, body, frame: fr,
@@ -248,12 +252,11 @@ export function bindTip(el: Element, content: () => TipContent | null, o: { foll
 // ------------------------------------------------------------------ item slots
 export interface Slot { el: HTMLButtonElement; icon: HTMLDivElement; set(o: { icon?: HTMLCanvasElement | HTMLImageElement | null; count?: string | number | null; state?: SlotState; n?: string }): void; readonly state: SlotState }
 const SPAD = 6;
-const slotSheet = (S: number, tone: Tone) => sheet(`slot|${S}|${tone}`, S, S, SPAD, 5, (f) => socketPart(S, f as SlotState, { tone, n: ' ' }), { shadow: [2, 3], shadowA: 0.45 });
 export function slot(S = 52, o: { n?: string; tone?: Tone; onClick?: (e: MouseEvent) => void; hover?: UiSfx | ''; title?: string } = {}): Slot {
   installPanelCSS();
   const el = document.createElement('button'); el.type = 'button'; el.className = 'kslot'; el.style.width = el.style.height = S + 'px';
   if (o.title) el.setAttribute('aria-label', o.title);
-  const k = mxRes(), FS = Math.round((S + SPAD * 2) * k);
+  const k = partRes(), FS = Math.round((S + SPAD * 2) * k);
   const cv = document.createElement('canvas'); cv.className = 'kslot-cv'; cv.width = cv.height = FS; cv.style.left = cv.style.top = -SPAD + 'px'; cv.style.width = cv.style.height = S + SPAD * 2 + 'px';
   const icon = document.createElement('div'); icon.className = 'kslot-ic';
   const lip = Math.max(5, Math.round(S * 0.12)); icon.style.inset = `${lip}px`;
@@ -261,12 +264,12 @@ export function slot(S = 52, o: { n?: string; tone?: Tone; onClick?: (e: MouseEv
   el.append(cv, icon, cnt);
   let st: SlotState = 0, n = o.n ?? '';
   const draw = () => {
-    const sh = slotSheet(S, o.tone ?? 'gun'), c = cv.getContext('2d')!; c.clearRect(0, 0, cv.width, cv.height);
-    if (sh) c.drawImage(sh, 0, st * FS, FS, FS, 0, 0, FS, FS);
+    const c = cv.getContext('2d')!; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+    paintSocket(c, S, st, SPAD, k);
     if (n) { c.save(); c.scale(k, k); tinyText(c, n, SPAD + 2 + Math.round((tinyW(n) + 6 - tinyW(n)) / 2), SPAD + 2 + 3, st === 3 ? '#1a1408' : '#e8c440', null); c.restore(); }
     el.classList.toggle('picked', st === 3); el.classList.toggle('locked', st === 4); el.classList.toggle('hot', st === 2);
   };
-  draw();
+  draw(); if (!indLoaded()) void indReady().then(draw);
   el.addEventListener('pointerenter', () => { if (o.hover !== '') uiSfx(o.hover ?? 'hover', 0.3); });
   if (o.onClick) el.addEventListener('click', (e) => o.onClick!(e));
   const api: Slot = {
@@ -333,7 +336,8 @@ export function pkey(label: string, fn: () => void, o: { w?: number; h?: number;
   const w = o.w ?? Math.max(70, bitMeasure(label) + 40 + (o.icon ? 26 : 0)), h = o.h ?? 34;
   const spec = { w, h, tone: o.tone ?? 'cream', lamp: o.lamp === undefined ? 'amber' as LampCol : o.lamp, hazard: o.hazard, seed: label.length * 7 };
   const b = document.createElement('button') as PKey; b.type = 'button'; b.className = 'kkey'; b.style.width = w + 'px'; b.style.height = h + 'px';
-  const kr = mxRes(), KW = Math.round((w + KPAD * 2) * kr), KH = Math.round((h + KPAD * 2) * kr);
+  b.dataset.ink = keyInk(spec.tone);
+  const kr = partRes(), KW = Math.round((w + KPAD * 2) * kr), KH = Math.round((h + KPAD * 2) * kr);
   const cv = document.createElement('canvas'); cv.className = 'kkey-cv'; cv.width = KW; cv.height = KH; cv.style.left = cv.style.top = -KPAD + 'px'; cv.style.width = w + KPAD * 2 + 'px'; cv.style.height = h + KPAD * 2 + 'px';
   const L = keyLayout(spec);
   const leg = document.createElement('span'); leg.className = 'kkey-t k7-t16'; leg.textContent = label;
@@ -343,14 +347,13 @@ export function pkey(label: string, fn: () => void, o: { w?: number; h?: number;
   let down = false, on = false, dis = false, hot = false;
   const st = (): KeyState => (dis ? 4 : down ? 2 : on ? 3 : hot ? 1 : 0);
   const draw = () => {
-    const s = st(), sh = sheet(`key|${w}|${h}|${spec.tone}|${spec.lamp}|${!!o.hazard}`, w, h, KPAD, 5, (f) => keyPart(spec, f as KeyState), { shadow: [2, 2], shadowA: 0.4 });
-    const c = cv.getContext('2d')!; c.clearRect(0, 0, cv.width, cv.height);
-    if (sh) c.drawImage(sh, 0, s * KH, KW, KH, 0, 0, KW, KH);
-    // the legend rides on the cap (the oblique camera slides a raised face up-left)
-    const z = KEY_Z[s]; leg.style.transform = `translate(${Math.round(-0.22 * z)}px, ${Math.round(-0.36 * z)}px)`;
+    const s = st(), c = cv.getContext('2d')!; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+    paintKey(c, spec, s, KPAD, kr, spec.lamp ? { x: L.lx, y: L.ly, r: L.lr } : undefined);
+    // the legend rides on the cap: it sinks with it when pressed
+    leg.style.transform = s === 2 ? 'translateY(1.5px)' : s === 3 ? 'translateY(1px)' : '';
     b.classList.toggle('dis', dis);
   };
-  draw();
+  draw(); if (!indLoaded()) void indReady().then(draw);
   b.addEventListener('pointerenter', () => { hot = true; if (!dis) uiSfx('hover', 0.3); draw(); });
   b.addEventListener('pointerleave', () => { hot = false; down = false; draw(); });
   b.addEventListener('pointerdown', (e) => { if (e.button > 0 || dis) return; down = true; uiSfx(o.sound ?? 'click', 0.5); draw(); });
@@ -365,38 +368,42 @@ export function pkey(label: string, fn: () => void, o: { w?: number; h?: number;
 let css = false;
 export function installPanelCSS() {
   if (css) return; css = true;
+  installIndFonts();
   const s = document.createElement('style'); s.id = 'k7-panel-css';
   s.textContent = `
 :where(.kp-f) { position: relative; isolation: isolate; }
-.kp-cv { position: absolute; z-index: -1; pointer-events: none; image-rendering: pixelated; }
+.kp-cv { position: absolute; z-index: -1; pointer-events: none; }
 .kp { box-sizing: border-box; color: #e8e2c8; font-family: 'OW Text', monospace; }
 .kp.kp-flat { background: #22272c; outline: 2px solid #08090c; }
 .kp-body { position: relative; min-width: 0; min-height: 0; }
 .kslot { position: relative; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; isolation: isolate; flex: none; }
 .kslot:focus-visible { outline: none; }
-.kslot-cv { position: absolute; z-index: -1; pointer-events: none; image-rendering: pixelated; }
+.kslot-cv { position: absolute; z-index: -1; pointer-events: none; }
 .kslot-ic { position: absolute; display: grid; place-items: center; pointer-events: none; transition: transform .12s cubic-bezier(.3,1.6,.5,1); }
 .kslot-ic > .kslot-img { max-width: 100%; max-height: 100%; image-rendering: pixelated; }
 .kslot:hover .kslot-ic { transform: translate(-1px, -2px) scale(1.06); }
 .kslot:active .kslot-ic { transform: translate(0, 1px) scale(.96); }
 .kslot.locked .kslot-ic { filter: grayscale(1) brightness(.45); }
 .kslot-n { position: absolute; right: 5px; bottom: 2px; color: #fff4d0; pointer-events: none; }
+.kslot-n.k7-t16 { font-family: 'IND Plate', monospace; font-size: 13px; line-height: 15px; color: #ffcf5a; text-shadow: 0 1px 0 #000, 0 0 5px rgba(255,170,40,.45); -webkit-font-smoothing: antialiased; }
 .kslot-grid { display: grid; }
 .kmeter { display: grid; grid-template-columns: minmax(44px, auto) auto 1fr; align-items: center; gap: 8px; }
 .kmeter-l { color: #d8c890; }
-.kmeter-cv { image-rendering: pixelated; display: block; }
+.kmeter-l.k7-t16 { font-family: 'IND Stencil', monospace; font-size: 13px; letter-spacing: .12em; text-transform: uppercase; color: #f2b518; text-shadow: 0 1px 0 rgba(0,0,0,.75); -webkit-font-smoothing: antialiased; }
+.kmeter-cv { display: block; }
 .kmeter-v { color: #fff4d0; text-align: right; min-width: 28px; }
 .kkey { position: relative; padding: 0; margin: 0; border: 0; background: none; cursor: pointer; isolation: isolate; flex: none; }
 .kkey:focus-visible { outline: none; }
-.kkey-cv { position: absolute; z-index: -1; pointer-events: none; image-rendering: pixelated; }
+.kkey-cv { position: absolute; z-index: -1; pointer-events: none; }
 .kkey-t { position: absolute; display: flex; align-items: center; justify-content: center; gap: 6px; pointer-events: none; white-space: nowrap; }
-.kkey .kkey-t.k7-t16 { color: #1a1408; text-shadow: 0 1px 0 rgba(255,240,200,.35); }
-.kkey.dis .kkey-t.k7-t16 { color: #5a5444; }
+.kkey .kkey-t.k7-t16 { font-family: 'IND Stencil', monospace; font-size: 14px; letter-spacing: .1em; text-transform: uppercase; color: #1b1a16; text-shadow: 0 1px 0 rgba(255,250,230,.35); -webkit-font-smoothing: antialiased; transition: transform .06s; }
+.kkey[data-ink=light] .kkey-t.k7-t16 { color: #ebe3c9; text-shadow: 0 1px 0 rgba(0,0,0,.8); }
+.kkey.dis .kkey-t.k7-t16 { color: #5a5444; text-shadow: none; }
 .kkey-ic { image-rendering: pixelated; }
 .kp-sec { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 10px 0 6px; padding-bottom: 4px; box-shadow: 0 2px 0 #060708, 0 3px 0 rgba(150,160,150,.22); }
 .kp-sec:first-child { margin-top: 0; }
-.kp-body .kp-sec .kp-sec-t { color: #f2c862; letter-spacing: .04em; text-transform: uppercase; }
-.kp-body .kp-sec .kp-sec-r { color: #b8b8a0; }
+.kp-body .kp-sec .kp-sec-t { font-family: 'IND Stencil', monospace; font-size: 14px; line-height: 18px; color: #f2b518; letter-spacing: .14em; text-transform: uppercase; text-shadow: 0 1px 0 rgba(0,0,0,.75); -webkit-font-smoothing: antialiased; }
+.kp-body .kp-sec .kp-sec-r { font-family: 'IND Stencil', monospace; font-size: 13px; letter-spacing: .12em; color: #c9c2a6; text-shadow: 0 1px 0 rgba(0,0,0,.75); -webkit-font-smoothing: antialiased; }
 .k7-t16.kp-p { white-space: normal; color: #ddd8c2; line-height: 18px; margin: 2px 0 6px; }
 .k7-t16.kp-p.dim { color: #9aa294; }
 .kp-kv { position: relative; display: flex; align-items: baseline; gap: 6px; margin: 1px 0; flex-wrap: wrap; }
@@ -406,21 +413,22 @@ export function installPanelCSS() {
 .kp-kv-bar { flex-basis: 100%; height: 3px; background: #0a0c0e; box-shadow: inset 0 0 0 1px #1c2024; position: relative; }
 .kp-kv-bar::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--k, 0) * 100%); background: var(--c, #e8a83a); }
 .kp-st { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0 2px; }
-.kp-st-l { flex: none; width: 8px; height: 8px; margin-top: 5px; background: #40f0e0; box-shadow: 0 0 0 1px #050607, 0 0 6px currentColor; color: #40f0e0; }
-.kp-st[data-k=ok] .kp-st-l { background: #4cff78; color: #4cff78; }
-.kp-st[data-k=warn] .kp-st-l { background: #ffb02a; color: #ffb02a; }
-.kp-st[data-k=bad] .kp-st-l { background: #ff4a2a; color: #ff4a2a; }
-.kp-st[data-k=busy] .kp-st-l { background: #ffb02a; color: #ffb02a; animation: kp-blink .6s steps(2) infinite; }
+.kp-st-l { flex: none; width: 10px; height: 10px; margin-top: 4px; border-radius: 50%; background: radial-gradient(circle at 35% 32%, #fff 0 8%, transparent 26%), #5aa8ff; box-shadow: 0 0 0 2px #2a2c2d, 0 0 0 3px #000, 0 0 6px currentColor; color: #5aa8ff; }
+.kp-st[data-k=ok] .kp-st-l { background: radial-gradient(circle at 35% 32%, #fff 0 8%, transparent 26%), #4cdc68; color: #4cdc68; }
+.kp-st[data-k=warn] .kp-st-l { background: radial-gradient(circle at 35% 32%, #fff 0 8%, transparent 26%), #ffb02a; color: #ffb02a; }
+.kp-st[data-k=bad] .kp-st-l { background: radial-gradient(circle at 35% 32%, #fff 0 8%, transparent 26%), #ff4a2a; color: #ff4a2a; }
+.kp-st[data-k=busy] .kp-st-l { background: radial-gradient(circle at 35% 32%, #fff 0 8%, transparent 26%), #ffb02a; color: #ffb02a; animation: kp-blink .6s steps(2) infinite; }
 @keyframes kp-blink { 50% { opacity: .25; } }
 .kp-st .kp-st-t { white-space: normal; color: #e8e2c8; line-height: 18px; }
 .kp-st[data-k=bad] .kp-st-t { color: #ffb0a0; }
 .kp-st[data-k=warn] .kp-st-t { color: #ffd89a; }
 .kp-kh { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; white-space: nowrap; }
-.kp-kh b.k7-t16 { color: #ffc65a; background: none; padding: 0; box-shadow: none; text-shadow: 1px 0 0 #07080a, -1px 0 0 #07080a, 0 1px 0 #07080a, 0 -1px 0 #07080a, 1px 2px 0 rgba(5,6,8,.55), 0 0 6px rgba(255,170,60,.35); }
-.kp-kh span.k7-t16 { color: #c8c4ae; }
+.kp-kh b.k7-t16 { font-family: 'IND Stencil', monospace; font-size: 11px; line-height: 15px; letter-spacing: .08em; padding: 0 5px; color: #ebe3c9; background: #1c1e1f; box-shadow: inset 0 0 0 1px #45494b, 0 1px 0 #000; text-shadow: none; -webkit-font-smoothing: antialiased; }
+.kp-kh span.k7-t16 { font-family: 'IND Stencil', monospace; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #d8d0b4; text-shadow: 0 1px 0 rgba(0,0,0,.8); -webkit-font-smoothing: antialiased; }
 .kp-tip { position: fixed; z-index: 9800; pointer-events: none; display: none; max-width: 360px; }
 .kp-tip.on { display: block; }
 .kp-tip .kp-tip-t { color: #ffe39a; margin-bottom: 2px; white-space: normal; }
+.kp-tip .kp-tip-t.k7-t16 { font-family: 'IND Stencil', monospace; font-size: 16px; line-height: 19px; letter-spacing: .12em; text-transform: uppercase; color: #f2b518; text-shadow: 0 1px 0 rgba(0,0,0,.8); -webkit-font-smoothing: antialiased; }
 .kp-tip .kp-tip-sub { color: #8fd8c8; }
 .kp-tip-rows { margin: 4px 0; }
 .kp-tip-hint { margin-top: 6px; display: flex; flex-wrap: wrap; row-gap: 4px; }

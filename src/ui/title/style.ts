@@ -101,9 +101,10 @@ export const TITLE_CSS = /* css */`
 .tt-input:focus { box-shadow: inset 0 0 0 2px #07080b, inset 0 3px 0 3px #14181c, 0 0 0 2px #c89a40, 0 0 14px rgba(255,180,70,.35); }
 /* V9 4.2: the Blender logo (1800 x 660 render) drops in with a clunk; the nav console sits under it */
 .tt-wm.tt-ind { margin: 0 0 0 -16px; }
-.tt-logo-im { display: block; width: 540px; height: auto; filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)) drop-shadow(0 14px 22px rgba(0,0,0,.55)); }
+.tt-logo-im { display: block; width: 640px; height: auto; filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)) drop-shadow(0 14px 22px rgba(0,0,0,.55)); }
 .tt.s-logo .tt-logo-im { animation: tt-clunk .55s cubic-bezier(.3,1.4,.5,1) both; }
 @keyframes tt-clunk { 0% { transform: translateY(-40px); opacity: 0; } 60% { transform: translateY(3px); opacity: 1; } 100% { transform: none; } }
 .tt-logo { left: 30px; top: 18px; }
-.tt-nav { top: 228px; }
+.tt-nav { top: 262px; }
+.tt-card { top: 268px; }
 `;

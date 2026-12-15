@@ -9,6 +9,7 @@
 //   .ind-fr                                 the bolted window frame OVER el's content (::after)
 //   .ind-np                                 the aluminium data plate under el's content
 // Safety colours carry meaning: green running / good, amber attention, red danger / locked, blue information.
+import { installIndFonts } from '../kit/ind2d';
 const B = (import.meta.env.BASE_URL ?? '/') + 'ui/ind/';
 export const indURL = (n: string) => `${B}${n}.png`;
 export type Paint = 'olive' | 'grey' | 'yellow' | 'dark';
@@ -74,12 +75,10 @@ export function knob(cls = ''): HTMLImageElement { installIndCSS(); return img('
 let done = false;
 export function installIndCSS() {
   if (done || typeof document === 'undefined') return; done = true;
+  installIndFonts();
   const u = (n: string) => `url("${B}${n}")`;
   const s = document.createElement('style'); s.id = 'ind-kit';
   s.textContent = `
-@font-face { font-family: 'IND Stencil'; src: ${u('fonts/big-shoulders-stencil-800.woff2')} format('woff2'); font-weight: 100 900; font-display: block; }
-@font-face { font-family: 'IND Plate'; src: ${u('fonts/black-ops-one.woff2')} format('woff2'); font-weight: 100 900; font-display: block; }
-@font-face { font-family: 'IND Logo'; src: ${u('fonts/saira-stencil-one.woff2')} format('woff2'); font-weight: 100 900; font-display: block; }
 :root { --ind-paint: #ebe3c9; --ind-ink: #17150f; --ind-yel: #f2b518; --ind-amb: #ffae1a; --ind-red: #ff4b32; --ind-grn: #66d65e; --ind-blu: #5aa2ff; --ind-dim: #a69f8a;
   --ind-drop: drop-shadow(0 2px 0 rgba(0,0,0,.5)) drop-shadow(0 5px 8px rgba(0,0,0,.4)); }
 /* the plates: a 9-slice on a ::before layer; --ind-b is the drawn corner (the bolt sits in it) */
@@ -136,25 +135,13 @@ export function installIndCSS() {
 .ind-key > img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 2px 1px rgba(0,0,0,.45)); }
 .ind-key .ind-k1, .on > .ind-key .ind-k0, .ind-key.on .ind-k0, :active > .ind-key .ind-k0 { opacity: 0; }
 .on > .ind-key .ind-k1, .ind-key.on .ind-k1, :active > .ind-key .ind-k1 { opacity: 1; }
-.b8 .kp-kh b.k7-t16, .tt .kp-kh b.k7-t16, .h7-map .kp-kh b.k7-t16, .p9 .kp-kh b.k7-t16, .bp-root .kp-kh b.k7-t16 { font-family: 'IND Stencil', monospace; font-size: 11px; line-height: 15px; letter-spacing: .08em; padding: 0 5px; color: var(--ind-paint); background: #1c1e1f; box-shadow: inset 0 0 0 1px #45494b, 0 1px 0 #000; text-shadow: none; -webkit-font-smoothing: antialiased; }
-.b8 .kp-kh span.k7-t16, .tt .kp-kh span.k7-t16, .h7-map .kp-kh span.k7-t16, .p9 .kp-kh span.k7-t16, .bp-root .kp-kh span.k7-t16 { font-family: 'IND Stencil', monospace; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: #d8d0b4; text-shadow: 0 1px 0 rgba(0,0,0,.8); -webkit-font-smoothing: antialiased; }
-.c8-st .kp-st-l, .p9-st .kp-st-l { width: 10px; height: 10px; margin-top: 3px; border-radius: 50%; box-shadow: 0 0 0 2px #2a2c2d, 0 0 0 3px #000, 0 0 6px currentColor; }
 .ind-knob { width: 40px; height: 40px; transition: transform .25s cubic-bezier(.3,1.5,.5,1); filter: drop-shadow(0 3px 2px rgba(0,0,0,.55)); }
 
-/* ---- build mode (V9 4.2): the catalogue, the data sheet and the small placing cards are bolted steel plates with a
-   safety-yellow title plate; their old housings stay hidden */
-.bk.kp > .kp-cv, .bd.kp > .kp-cv, .bv.kp > .kp-cv, .bp-gcard.kp > .kp-cv { visibility: hidden; }
-.bk.kp::before, .bd.kp::before, .bv.kp::before, .bp-gcard.kp::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-style: solid; border-width: 22px;
-  border-image: ${u('plate_olive.png')} 40 fill / 22px round; filter: var(--ind-drop); }
-.bd.kp::before, .bv.kp::before, .bp-gcard.kp::before { border-image-source: ${u('plate_dark.png')}; border-width: 16px; border-image-width: 16px; }
-.bk.kp::after, .bd.kp::after, .bv.kp::after, .bp-gcard.kp::after { position: absolute; left: 20px; top: 8px; z-index: 2; pointer-events: none; padding: 2px 10px 1px; border-style: solid; border-width: 6px;
-  border-image: ${u('plate_yellow.png')} 40 fill / 6px round; font-family: 'IND Stencil', monospace; font-size: 14px; line-height: 16px; letter-spacing: .16em; color: var(--ind-ink); white-space: nowrap; filter: drop-shadow(0 1px 0 rgba(0,0,0,.5)); }
-.bk.kp::after { content: 'BUILD CATALOGUE'; }
-.bd.kp::after { content: 'BUILDING DATA'; }
-.bv.kp::after { content: none; }
-.bp-gcard.kp::after { content: 'PLACING'; font-size: 12px; top: 6px; left: 14px; }
-.bp-room.kp::after { content: 'ROOM'; }
-.bk .kp-body, .bd .kp-body { background: rgba(8,10,10,.62); box-shadow: inset 0 2px 5px rgba(0,0,0,.85), 0 1px 0 rgba(255,255,255,.1); }
+/* ---- build mode (V9 4.2): the catalogue, the data sheet and the placing cards are kit panels (the industrial painter,
+   kit/ind2d.ts); the VIEW bar's keys fill its whole face, so it is a bare charcoal plate with no title plate */
+.bv.kp > .kp-cv { visibility: hidden; }
+.bv.kp::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-style: solid; border-width: 16px;
+  border-image: ${u('plate_dark.png')} 40 fill / 16px round; filter: var(--ind-drop); }
 .bk .bk-head .bk-head-t, .bk .kp-sec-t.k7-t16, .bd .kp-sec-t.k7-t16 { font-family: 'IND Stencil', monospace !important; font-size: 14px !important; letter-spacing: .14em; color: var(--ind-yel) !important; text-shadow: 0 1px 0 rgba(0,0,0,.7) !important; -webkit-font-smoothing: antialiased; }
 .bk9-tab .bk9-pad { display: none; }
 .bk9-tab { isolation: isolate; }
