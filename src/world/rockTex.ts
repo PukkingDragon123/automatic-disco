@@ -13,6 +13,7 @@ import { Rand } from '../core/rand';
 import { RAMPS, nearestRamp, type RampName } from '../art/palette';
 import { plates, crackLine, fillPoly, nugget, prism, type P2 } from './pixelKit';
 import type { Palette } from './palette';
+import { calibrateRGBA, calmTile } from './albedo';
 
 export const RS = 96;
 /** families in layer order (RockMat -> family: GRANITE 0, SANDSTONE 1, BASALT 2, LIMESTONE 3, SLATE 4, TUFF 5) */
@@ -347,7 +348,12 @@ function crystalLayer(pc: PixelCanvas, r: Rand, ramp: Ramp, glow: boolean) {
 export function buildRockTexture(pal: Palette, seed: number): THREE.DataArrayTexture {
   const data = new Uint8Array(RS * RS * 4 * RLAYERS);
   const F = famRamps(pal);
-  const paint = (layer: number, fn: (pc: PixelCanvas) => void) => { const pc = canvas(); pc.fill(0); fn(pc); data.set(pc.data, layer * RS * RS * 4); };
+  // (look3: stone at a real-world albedo, its fine speckle calmed; albedo.ts)
+  const paint = (layer: number, fn: (pc: PixelCanvas) => void) => {
+    const pc = canvas(); pc.fill(0); fn(pc);
+    calibrateRGBA(pc.data, 'rock', 0, pc.w * pc.h, true); calmTile(pc.data, pc.w, pc.h, 0.25);
+    data.set(pc.data, layer * RS * RS * 4);
+  };
   const s = seed * 977 + 13;
   const painters = { granite, sandstone, basalt, limestone, slate, tuff } as const;
   FAMS.forEach((f, k) => {

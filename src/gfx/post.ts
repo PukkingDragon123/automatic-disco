@@ -5,8 +5,9 @@
 // in drifting patches, light shafts through the canopy (the view ray marched through the sun's shadow map), wet
 // ground after rain (darker, richer, puddles reflecting the sky with raindrop rings), dew glints on leaves in the
 // morning, heat shimmer over hot ground. Water marks itself in the G-buffer with flag bit 16.
-// Sunlit ground also splits warm where the sun lands from the cool sky fill in the shade (the sun's shadow map, by
-// daylight; LIMBOPHOBIA's outdoor look) under a gentle film S-curve.
+// The sunlit world is graded naturally (look3): AgX tone mapping after a narrow-band eye adaptation, a mild S-curve on
+// luminance only, no saturation boost and no tint; the warmth of the sun and the cool of the shade come from the
+// lights themselves (lights.ts), the air is a neutral blue-grey, and only lamps, fires and glowing life bloom.
 //
 // For an interior (scene.userData.interior, an InteriorLight from lights.ts) it shades the soft ceiling panels on
 // area-lit materials (gbuf.areaLit), lays glowing haze under the panels and round the practicals (subtle volumetric
@@ -44,19 +45,35 @@ void main() { vUv = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0
 /** the end of every frame: tone map, grade, vignette, fade, sRGB, film curve (the composite's, or the motion blur's) */
 const FINISH = /* glsl */`
 uniform sampler2D tExpo;
-uniform float uTone, uSat, uVig, uFade, uContrast, uExpK, uFilm;
+uniform float uTone, uSat, uVig, uFade, uContrast, uExpK, uFilm, uAgX, uNatural;
 uniform vec3 uLift, uGamma, uGain, uFadeCol, uSplitLo, uSplitHi;
 // FOCUS (post.focus; the pod interior): outside a soft screen ellipse the image dims and greys (uFocusK 0 = off)
 uniform vec4 uFocus; uniform float uFocusK;
 vec3 srgb(vec3 c) { c = max(c, 0.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
+/** AgX (Blender's view transform, Filament's fit as three r186 has it): log2 encoding in an inset Rec.2020 space, a
+ *  sigmoid, back out. Linear sRGB in and out. Bright colours desaturate gracefully toward white instead of skewing hue
+ *  or clipping to a primary, and mid-tones keep the chroma the scene really has (no ACES "sweetener" boost). */
+vec3 agx(vec3 c) {
+  c = mat3(0.6274, 0.0691, 0.0164, 0.3293, 0.9195, 0.0880, 0.0433, 0.0113, 0.8956) * c;
+  c = mat3(0.856627153315983, 0.137318972929847, 0.11189821299995, 0.0951212405381588, 0.761241990602591, 0.0767994186031903, 0.0482516061458583, 0.101439036467562, 0.811302368396859) * c;
+  c = clamp((log2(max(c, 1e-10)) + 12.47393) / 16.5, 0.0, 1.0);
+  vec3 x2 = c * c, x4 = x2 * x2;
+  c = 15.5 * x4 * x2 - 40.14 * x4 * c + 31.96 * x4 - 6.868 * x2 * c + 0.4298 * x2 + 0.1191 * c - 0.00232;
+  c = mat3(1.1271005818144368, -0.1413297634984383, -0.14132976349843826, -0.11060664309660323, 1.157823702216272, -0.11060664309660294, -0.016493938717834573, -0.016493938717834257, 1.2519364065950405) * c;
+  c = pow(max(vec3(0.0), c), vec3(2.2));
+  return clamp(mat3(1.6605, -0.1246, -0.0182, -0.5876, 1.1329, -0.1006, -0.0728, -0.0083, 1.1187) * c, 0.0, 1.0);
+}
 vec3 finish(vec3 col, vec2 uv) {
   if (uTone > 0.5 && uTone < 1.5) {
-    // filmic tone mapping after the eye's adaptation to the scene's light: the ACES reference transform (RRT + ODT,
-    // Hill's fit) in its own working space, so bright colours roll off toward white with their hue kept
-    vec3 x = max(col, 0.0) * texture2D(tExpo, vec2(0.5)).r * 1.6;
-    x = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * x;
-    x = (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.4329510) + 0.238081);
-    col = clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * x, 0.0, 1.0);
+    // filmic tone mapping after the eye's adaptation to the scene's light: AgX (the natural default), or the ACES
+    // reference transform (RRT + ODT, Hill's fit) in its own working space
+    vec3 x = max(col, 0.0) * texture2D(tExpo, vec2(0.5)).r;
+    if (uAgX > 0.5) col = agx(x * 1.05);
+    else {
+      x = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * (x * 1.6);
+      x = (x * (x + 0.0245786) - 0.000090537) / (x * (0.983729 * x + 0.4329510) + 0.238081);
+      col = clamp(mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * x, 0.0, 1.0);
+    }
   } else if (uTone > 1.5) {
     // interiors: exposure, then a soft shoulder on luminance only (lamps and screens roll off, every colour keeps
     // its saturation); a channel past white burns toward a creamy white instead of clipping to a flat primary
@@ -81,7 +98,13 @@ vec3 finish(vec3 col, vec2 uv) {
   col *= 1.0 - uVig * dot(q, q) * 1.6;
   col = mix(col, uFadeCol, uFade);
   vec3 s = srgb(col);
-  if (uContrast > 0.0) {
+  if (uContrast > 0.0 && uNatural > 0.5) {
+    // the natural grade: a mild S-curve on luminance only (every pixel scaled by its own curve, so neither hue nor
+    // saturation moves), no tint
+    vec3 sc = clamp(s, 0.0, 1.0);
+    float l0 = dot(sc, vec3(0.2126, 0.7152, 0.0722)), l1 = l0 * l0 * (3.0 - 2.0 * l0);
+    s = clamp(sc * mix(1.0, l1 / max(l0, 1e-4), uContrast), 0.0, 1.0);
+  } else if (uContrast > 0.0) {
     // film: a light S-curve in display space over cool shadows and warm light
     vec3 sc = clamp(s, 0.0, 1.0);
     s = mix(s, sc * sc * (3.0 - 2.0 * sc), uContrast);
@@ -212,7 +235,6 @@ vec3 atmosphere(vec3 col, vec3 P, vec3 rd, float dist, bool bg, float litP) {
   // and a breath of it through the middle distance, so the land steps back in layers
   if (!bg) hz = max(hz, (1.0 - exp(-max(0.0, D - 22.0) * uHaze * 0.8)) * 0.35);
   vec3 hc = mix(uHazeCol, uHazeCol * 0.55 + uSunCol * 0.3, pow(max(0.0, dot(rd, uSunDir)), 5.0));
-  col *= mix(vec3(1.03, 1.0, 0.965), vec3(1.0), smoothstep(3.0, 36.0, D));
   return mix(col, hc, hz);
 }
 // flags: outline + 2 sel + 4 hover + 8 enemy + 32 emit
@@ -387,7 +409,8 @@ void main() {
     }
   }
   if (env && !bgC && water < 0.5) col = seasonal(col, P, N0, emitF, oC);
-  // outdoors: warm where the sun lands, the cool sky fill in the shade (the sun's own shadow map), by daylight
+  // outdoors under the trees: the sun flecks (the sun's own shadow map, by daylight). (look3: no tint is laid over sun
+  // and shade any more: the key and the sky fill already light them as daylight does)
   if (env && !bgC && uSplit > 0.0 && uShadowOn > 0.5 && emitF < 0.5) {
     // (the sun's shadow as soft as the materials' own: gathered at half resolution with the contact shadows)
     float lit = aoC.a;
@@ -395,15 +418,12 @@ void main() {
     // direct light with the flecks over that without, against a fill of about 0.4 of the key)
     float ndl = clamp(dot(N0, uSunDir), 0.0, 1.0);
     col *= (0.4 + ndl * aoC.a) / (0.4 + ndl * aoC.g);
-    lit *= smoothstep(0.0, 0.3, dot(N0, uSunDir));
-    col *= mix(vec3(1.0), mix(vec3(0.84, 0.93, 1.14), vec3(1.1, 1.0, 0.84), lit), uSplit * (1.0 - smoothstep(60.0, 140.0, dist)));
   }
-  // a rim of light round solid forms (creatures, props, trunks: the ink-outlined kinds), the sky's along every edge
-  // turned away from the eye and the sun's warmer on the edges that face it, so they part from the foliage behind
+  // a faint rim of sky light round solid forms (creatures, props, trunks: the ink-outlined kinds) on the edges turned
+  // away from the eye, so they part from what lies behind without a painted glow
   if (env && !bgC && oC > 0.75 && emitF < 0.5 && water < 0.5) {
     float fr = pow(1.0 - clamp(dot(N0, -rd), 0.0, 1.0), 3.0) * (1.0 - smoothstep(40.0, 90.0, dist));
-    float sunE = clamp(dot(N0, uSunDir), 0.0, 1.0) * mix(0.35, 1.0, aoC.g);
-    col *= 1.0 + fr * (0.22 * max(0.0, N0.y * 0.5 + 0.5) + 0.55 * sunE * uDay);
+    col *= 1.0 + fr * 0.06 * max(0.0, N0.y * 0.5 + 0.5);
   }
   if (env && !bgC) {
     // in the eclipse glowing life is the light
@@ -486,15 +506,14 @@ void main() {
     occ = aoC.r;
     if (uIntr > 0.5) occ = min(occ, 0.85 / max(uAO, 0.01));
   }
-  // contact shadows: deeper in the corners, the surface's own colour bouncing in the occlusion (multi-bounce, after
-  // Jimenez's GTAO fit, with the lit colour's chroma standing in for the albedo), losing the warm key first
-  if (occ > 0.0 && uRealism < 0.5) col *= 1.0 - uAO * occ * fade * (1.0 - step(31.5, nC.a) * 0.6) * vec3(1.0, 0.96, 0.88);
+  // contact shadows: deeper in the corners, with a grey multi-bounce (Jimenez's GTAO fit at a mid albedo): the
+  // occlusion darkens, it never tints
+  if (occ > 0.0 && uRealism < 0.5) col *= 1.0 - uAO * occ * fade * (1.0 - step(31.5, nC.a) * 0.6);
   else if (occ > 0.0) {
     float vis = clamp(1.0 - uAO * occ * fade * (1.0 - step(31.5, nC.a) * 0.6), 0.0, 1.0);
-    vec3 alb = clamp(col / max(max(col.r, max(col.g, col.b)), 1e-4), 0.0, 1.0) * 0.7;
-    vec3 ma = 2.0404 * alb - 0.3324, mb = -4.7951 * alb + 0.6417, mc = 2.7552 * alb + 0.6903;
-    vec3 mvis = max(vec3(vis), ((vis * ma + mb) * vis + mc) * vis);
-    col *= mvis * mix(vec3(1.0, 0.96, 0.88), vec3(1.0), vis);
+    const float alb = 0.3;
+    float ma = 2.0404 * alb - 0.3324, mb = -4.7951 * alb + 0.6417, mc = 2.7552 * alb + 0.6903;
+    col *= max(vis, ((vis * ma + mb) * vis + mc) * vis);
   }
   float edge = max(sil, cr) * fade;
 
@@ -547,7 +566,7 @@ void main() {
 const EXPO = /* glsl */`
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D tColor, tPrev, tDepth; uniform float uRate, uKey, uMode, uMaxE;
+uniform sampler2D tColor, tPrev, tDepth; uniform float uRate, uKey, uMode, uMaxE, uMinE;
 void main() {
   float target;
   if (uMode < 0.5) {
@@ -557,8 +576,9 @@ void main() {
       vec2 uv = 0.15 + (vec2(float(x), float(y)) + 0.5) / vec2(12.0, 8.0) * 0.7;
       s += log(max(dot(texture2D(tColor, uv).rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-4));
     }
-    // (by day the eye opens further into a dim jungle than at night, when the dark is meant to be dark)
-    target = clamp(uKey / max(exp(s / 96.0), 1e-4), 0.5, uMaxE);
+    // (a narrow band by day, like a camera on daylight exposure: a dim wood stays dim, a bright clearing never
+    // blows; wider at night, so moonlight reads)
+    target = clamp(uKey / max(exp(s / 96.0), 1e-4), uMinE, uMaxE);
   } else {
     // interiors: centre weighted, the void outside the hull is nothing the eye adapts to; a narrow band, so a dim
     // room opens up and a blazing one settles, never murky, never blown
@@ -1108,6 +1128,9 @@ export interface Grade { lift: THREE.Color; gamma: THREE.Color; gain: THREE.Colo
 export function resetGrade(g: Grade) { const d = defaultGrade(); g.lift.copy(d.lift); g.gamma.copy(d.gamma); g.gain.copy(d.gain); g.sat = d.sat; g.vig = d.vig; g.bloom = d.bloom; }
 export const defaultGrade = (): Grade => ({ lift: new THREE.Color(0.0035, 0.004, 0.007), gamma: new THREE.Color(1.06, 1.06, 1.07), gain: new THREE.Color(1.12, 1.09, 1.03), sat: 1.14, vig: 0.34, bloom: 0.34 });
 
+const NEUTRAL_LIFT = new THREE.Color(0, 0, 0), NEUTRAL_ONE = new THREE.Color(1, 1, 1);
+/** the air's colour at unit luminance (linear): a neutral blue-grey by day, a little bluer by moonlight */
+const HAZE_DAY = new THREE.Color().setRGB(0.86, 0.97, 1.16), HAZE_NIGHT = new THREE.Color().setRGB(0.8, 0.92, 1.25);
 const _t = new THREE.Color(), _a = new THREE.Vector3(), _n3 = new THREE.Matrix3(), _cc = new THREE.Color(), _cc2 = new THREE.Color(), _hc = new THREE.Vector3();
 /** whether o hangs in some scene (not in a group cut loose) */
 function inAScene(o: THREE.Object3D) { let p = o; while (p.parent) p = p.parent; return (p as THREE.Scene).isScene === true; }
@@ -1192,7 +1215,7 @@ export class Post {
       // contact shadows by tier; interiors (beams, film curve)
       uAOTaps: { value: 12 }, uRealism: { value: 1 }, uViewProj: { value: new THREE.Matrix4() }, uIntr: { value: 0 }, uBeam: { value: 0 }, uCeilY: { value: 3.4 }, uFloorY: { value: 0 },
       uGlowN: { value: 0 }, uGlowP: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uGlowC: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) },
-      uContrast: { value: 0 }, uExpK: { value: 1 }, uFilm: { value: 1 }, uSplitLo: { value: new THREE.Color(1, 1, 1) }, uSplitHi: { value: new THREE.Color(1, 1, 1) },
+      uContrast: { value: 0 }, uExpK: { value: 1 }, uFilm: { value: 1 }, uAgX: { value: 1 }, uNatural: { value: 0 }, uSplitLo: { value: new THREE.Color(1, 1, 1) }, uSplitHi: { value: new THREE.Color(1, 1, 1) },
     };
     this.mComp = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: COMPOSITE, uniforms: this.U, depthTest: false, depthWrite: false });
     this.mCompHdr = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: COMPOSITE, uniforms: this.U, defines: { HDR_OUT: '' }, depthTest: false, depthWrite: false });
@@ -1201,7 +1224,7 @@ export class Post {
     // the eye's adaptation: two 1x1 targets, ping-ponged
     this.expA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
     this.expB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
-    this.mExpo = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: EXPO, uniforms: { tColor: this.U.tColor, tDepth: this.U.tDepth, tPrev: { value: this.expA.texture }, uRate: { value: 0.05 }, uKey: { value: 0.13 }, uMode: { value: 0 }, uMaxE: { value: 1.15 } }, depthTest: false, depthWrite: false });
+    this.mExpo = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: EXPO, uniforms: { tColor: this.U.tColor, tDepth: this.U.tDepth, tPrev: { value: this.expA.texture }, uRate: { value: 0.05 }, uKey: { value: 0.13 }, uMode: { value: 0 }, uMaxE: { value: 1.15 }, uMinE: { value: 0.5 } }, depthTest: false, depthWrite: false });
     this.U.tExpo.value = this.expA.texture;
     const U = this.U;
     this.mAO = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: AO, uniforms: { tDepth: U.tDepth, tNormal: U.tNormal, tShadow: U.tShadow, uShadowM: U.uShadowM, uShadowOn: U.uShadowOn, uSplit: U.uSplit, uSunDir: U.uSunDir, tCanopy: U.tCanopy, uCanN: U.uCanN, uTime: U.uTime, uAO: U.uAO, uNear: U.uNear, uFar: U.uFar, uAORad: U.uAORad, uIntr: U.uIntr, uAOTaps: U.uAOTaps, uInvProj: U.uInvProj, uCamWorld: U.uCamWorld, uViewProj: U.uViewProj }, depthTest: false, depthWrite: false });
@@ -1298,6 +1321,12 @@ export class Post {
     this.U.uTone.value = 0; this.U.uContrast.value = 0;
     this.atmosphere(scene);
     this.interior(ia, camera, qp.beams);
+    // the sunlit world grades naturally (look3): no lift, gamma or gain tint, never more saturation than the scene
+    // has, a light vignette, the bloom kept to the glow of lamps and fires; every other scene keeps its own grade
+    const nat = !ia && (this.U.uEnv.value as number) > 0.5;
+    this.U.uNatural.value = nat ? 1 : 0; this.U.uAgX.value = this.tone === 'aces' ? 0 : 1;
+    this.U.uLift.value = nat ? NEUTRAL_LIFT : gr.lift; this.U.uGamma.value = nat ? NEUTRAL_ONE : gr.gamma; this.U.uGain.value = nat ? NEUTRAL_ONE : gr.gain;
+    if (nat) { this.U.uSat.value = Math.min(1, gr.sat); this.U.uVig.value = gr.vig * 0.45; this.U.uBloom.value = qp.bloom ? gr.bloom * 0.6 : 0; }
     this.U.uRealism.value = this.realism ? 1 : 0;
     if (!this.realism) { this.U.uSplit.value = 0; if (!ia) this.U.uContrast.value = 0; }
     // contact shadows and the sun's soft shadow at half resolution, then smoothed by depth (across, down)
@@ -1322,8 +1351,11 @@ export class Post {
       this.mExpo.uniforms.tPrev.value = this.expA.texture;
       this.mExpo.uniforms.uRate.value = 1 - Math.exp(-dt * 1.4);
       this.mExpo.uniforms.uMode.value = tone > 1.5 ? 1 : 0;
-      this.mExpo.uniforms.uKey.value = tone > 1.5 ? ia!.key : 0.155;
-      this.mExpo.uniforms.uMaxE.value = 1.15 + 0.17 * Math.min(1, Math.max(0, this.U.uDay.value as number));
+      // daylight: a key a little under mid grey in a narrow band; night: a lower key the eye may open a long way to
+      const dk = Math.min(1, Math.max(0, this.U.uDay.value as number));
+      this.mExpo.uniforms.uKey.value = tone > 1.5 ? ia!.key : 0.075 + 0.09 * dk;
+      this.mExpo.uniforms.uMaxE.value = tone > 1.5 ? 1.15 : 2.6 - 1.2 * dk;
+      this.mExpo.uniforms.uMinE.value = tone > 1.5 ? 0.5 : 0.7;
       this.pass(this.mExpo, this.expB);
       const t = this.expA; this.expA = this.expB; this.expB = t;
       this.U.tExpo.value = this.expA.texture;
@@ -1332,8 +1364,10 @@ export class Post {
     if (blur) { this.pass(this.mCompHdr, this.hdr); this.blur.apply(this.hdr.texture, null); }
     else this.pass(this.mComp, null);
   }
-  /** contact-shadow strength (SSAO) when the quality tier has it on */
-  ao = 1;
+  /** contact-shadow strength (SSAO) when the quality tier has it on (outdoors: subtle, a darkening in the contacts) */
+  ao = 0.62;
+  /** the sunlit world's tone map: 'agx' (natural, the default) or 'aces' (QA comparison; ?tone=aces) */
+  tone: 'agx' | 'aces' = new URLSearchParams(location.search).get('tone') === 'aces' ? 'aces' : 'agx';
   /** QA: false renders the sunlit look as it was before the realism pass (no coloured multi-bounce occlusion, no warm
    *  sun / cool shade split, no film curve); interiors switch off by deleting scene.userData.interior */
   realism = true;
@@ -1366,7 +1400,7 @@ export class Post {
   /** outdoors: the night air glowing round the fires and lamps nearest the view (halo.ts), dim by day */
   private outdoorHalos(scene: THREE.Scene, camera: THREE.Camera) {
     const U = this.U, P = U.uGlowP.value as THREE.Vector4[], C = U.uGlowC.value as THREE.Vector4[];
-    const sun = scene.userData.sun as Sun | undefined, k = 0.006 * (1 - 0.85 * Math.min(1, Math.max(0, sun ? sun.env.day : 1)));
+    const sun = scene.userData.sun as Sun | undefined, k = 0.0035 * (1 - 0.85 * Math.min(1, Math.max(0, sun ? sun.env.day : 1)));
     const cp = _hc.setFromMatrixPosition(camera.matrixWorld);
     const near: { l: THREE.PointLight; p: THREE.Vector3; d: number }[] = [];
     for (const l of halos) {
@@ -1381,7 +1415,8 @@ export class Post {
     for (const { l, p } of near) {
       if (n >= 8) break;
       const q = l.intensity * k;
-      P[n].set(p.x, p.y, p.z, l.distance > 0 ? Math.min(6, l.distance * 0.45) : 4); C[n].set(l.color.r * q, l.color.g * q, l.color.b * q, 0); n++;
+      // (a small glow: the air close round the flame or the lamp, not a ball of light over the camp)
+      P[n].set(p.x, p.y, p.z, l.distance > 0 ? Math.min(3.2, l.distance * 0.3) : 2.5); C[n].set(l.color.r * q, l.color.g * q, l.color.b * q, 0); n++;
     }
     U.uGlowN.value = n;
   }
@@ -1420,10 +1455,11 @@ export class Post {
     // daylight from the key's strength; the sun's colour as it stands after the day/night grading in the game
     const k = Math.min(1, sun.light.intensity / 3.3), sc = U.uSunCol.value as THREE.Color;
     sc.copy(sun.light.color).multiplyScalar(0.35 + sun.light.intensity * 0.32);
-    // haze, mist and the sky in puddles are steps of the master palette's sky ramp, indexed by the light
+    // haze, mist and the sky in puddles: a neutral blue-grey air (no teal or green cast), as bright as the daylight
     const sky = U.uSkyCol.value as THREE.Color, hz = U.uHazeCol.value as THREE.Color, mc = U.uMistCol.value as THREE.Color;
-    const S = RAMPS.sky, si = Math.max(0, Math.min(S.length - 1, Math.round(k * 4.4 - sun.overcast * 1.2)));
-    sky.setHex(S[Math.min(S.length - 1, si + 1)]); hz.setHex(S[si]); mc.setHex(S[Math.max(0, si - 1)]);
+    const dl = Math.min(1, Math.max(0, e.day)), al = Math.max(0.05, 0.075 + 0.325 * dl - sun.overcast * 0.08);
+    hz.copy(HAZE_NIGHT).lerp(HAZE_DAY, dl).multiplyScalar(al);
+    mc.copy(hz).multiplyScalar(0.72); sky.copy(hz).multiplyScalar(1.25);
     U.uHaze.value = e.haze; U.uMist.value = e.mist * (lo ? 0.35 : 1); U.uMistY.value = e.mistY; U.uMistH.value = e.mistH; U.uPatch.value = e.patch;
     U.uWet.value = e.wet; U.uRain.value = e.rain; U.uDew.value = e.dew; U.uHeat.value = lo ? 0 : e.heat;
     U.uSnow.value = e.snow; U.uFrost.value = e.frost; U.uIce.value = e.ice; U.uDry.value = e.dry; U.uAutumn.value = e.autumn;
@@ -1443,7 +1479,7 @@ export class Post {
     if (e.ash > 0) { const ac = _t.setHex(RAMPS.stone[3]).multiplyScalar(0.3 + 0.7 * k); hz.lerp(ac, e.ash * 0.6); mc.lerp(ac, e.ash * 0.6); zen.lerp(ac, e.ash * 0.6); }
     if (e.red > 0) { const rc = _t.setHex(RAMPS.coral[3]).multiplyScalar(0.3 + 0.7 * k); hz.lerp(rc, e.red * 0.55); mc.lerp(rc, e.red * 0.5); hor.lerp(rc, e.red * 0.7); zen.lerp(_t.setHex(RAMPS.plum[2]), e.red * 0.6); }
     // golden hour: pink-orange in the haze and the mist, a burning horizon
-    if (e.golden > 0) { const gc = _t.setHex(RAMPS.coral[5]).multiplyScalar(0.5 + 0.5 * k); hz.lerp(gc, e.golden * 0.35); mc.lerp(gc, e.golden * 0.2); hor.lerp(_t.setHex(RAMPS.rust[6]), e.golden * 0.7); }
+    if (e.golden > 0) { const gc = _t.setHex(RAMPS.coral[5]).multiplyScalar(0.5 + 0.5 * k); hz.lerp(gc, e.golden * 0.2); mc.lerp(gc, e.golden * 0.12); hor.lerp(_t.setHex(RAMPS.rust[6]), e.golden * 0.5); }
     if (e.eclipse > 0) { zen.lerp(_t.setRGB(0.004, 0.006, 0.02), e.eclipse); hor.lerp(_t.setRGB(0.02, 0.03, 0.06), e.eclipse); hz.lerp(_t.setRGB(0.02, 0.03, 0.06), e.eclipse * 0.8); mc.lerp(_t.setRGB(0.04, 0.06, 0.1), e.eclipse * 0.8); }
     (U.uWind.value as THREE.Vector2).copy(e.wind);
     // shafts need the sun's shadow map (it exists after the first shadowed frame)
@@ -1457,8 +1493,8 @@ export class Post {
     // the canopy map for the sun flecks (flora.ts paints it)
     U.tCanopy.value = canopy.tex ?? this.noCanopy; U.uCanN.value = canopy.tex ? canopy.N : 0;
     U.uSplit.value = sh ? 0.62 * Math.min(1, e.day * 1.5) * (1 - sun.overcast * 0.7) * (1 - e.eclipse) : 0;
-    // a gentle film S-curve, cool in the shadows and warm in the light, by day
-    U.uContrast.value = 0.12 * Math.min(1, 0.4 + e.day);
-    (U.uSplitLo.value as THREE.Color).setRGB(0.97, 0.99, 1.03); (U.uSplitHi.value as THREE.Color).setRGB(1.02, 1.0, 0.97);
+    // a mild S-curve on luminance (the natural grade: no split tone)
+    U.uContrast.value = 0.14 * Math.min(1, 0.4 + e.day);
+    (U.uSplitLo.value as THREE.Color).setRGB(1, 1, 1); (U.uSplitHi.value as THREE.Color).setRGB(1, 1, 1);
   }
 }

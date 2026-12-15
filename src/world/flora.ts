@@ -30,6 +30,7 @@ import { Region } from './region';
 import { makeFlora, buildFloraAtlas, schemeFor, type PlantSpecies, type FloraAtlas } from './plantArt';
 import { RAMPS } from '../art/palette';
 import type { GroundKind } from './groundArt';
+import { albedo } from './albedo';
 import { B } from './blockTex';
 import { Rand, hash01 } from '../core/rand';
 import { VEYR, RIVALS } from './palette';
@@ -159,11 +160,12 @@ export class Flora {
       uField: { value: this.field.tex }, uBark: { value: this.tex.bark },
       uFocus: { value: new THREE.Vector3() }, uCut: { value: new THREE.Vector4(0, 2.2, 3.4, 0) }, uDay: { value: 1 },
       uSeasonA: { value: new THREE.Vector4(0, 0, 0, 0) }, uSeasonB: { value: new THREE.Vector4(0, 0, 0, 0) },
-      uAutumn: { value: [rampNamed('rust')[4], rampNamed('ochre')[5], rampNamed('coral')[4], rampNamed('plum')[3]].map((c) => new THREE.Color(c)) },
+      uAutumn: { value: [rampNamed('rust')[4], rampNamed('ochre')[5], rampNamed('coral')[4], rampNamed('plum')[3]].map((c) => new THREE.Color(albedo(c, 'ground'))) },
       uWindDir: { value: new THREE.Vector2(Math.cos(region.seed * 1.7), Math.sin(region.seed * 1.7)) }, uWind: { value: WIND[region.biome.key] ?? 1 },
       uGraftCol: { value: [VEYR.vein, ...RIVALS.map((r) => r.vein)].slice(0, 4).map((c) => new THREE.Color(c)) },
       // meadow flower tints: the world's accent ramps and a pale one (not every bloom hue at full strength)
-      uBloom: { value: bloomTints(pal, region.biome.key).map((c) => new THREE.Color(c).convertSRGBToLinear()) },
+      // (look3: at a flower's real albedo, converted to linear once)
+      uBloom: { value: bloomTints(pal, region.biome.key).map((c) => new THREE.Color(albedo(c, 'plant')).multiplyScalar(0.8)) },
       // night: the biome's glow colour, lit in growth something walks through (floraNight)
       uNightGlow: nightLink(region).uNightGlow, uGlowPool: nightLink(region).uGlowPool, uNightK: nightLink(region).uNightK,
     };
@@ -332,7 +334,11 @@ export class Flora {
     const kinds = new Map<GroundKind, number[]>(), flowers: number[][] = [];
     this.atlas.detailInfo.forEach((g, i) => { let l = kinds.get(g.kind); if (!l) kinds.set(g.kind, (l = [])); l.push(i); if (g.kind === 'flower') (flowers[g.tint] ??= []).push(i); });
     const pick = (k: GroundKind) => { const l = kinds.get(k); return l ? l[r.int(0, l.length - 1)] : -1; };
-    const putD = (k: number, dx: number, dz: number, y?: number) => { if (k >= 0) det.push([dx, y ?? R.heightAt(dx, dz), dz, k]); };
+    // look3: calmer ground: the scatter thinned by kind (dead leaves, twigs and flowers the most) by a hash of the
+    // spot, so the rng's sequence and with it every plant's place stay as they were
+    const THIN: Partial<Record<GroundKind, number>> = { litter: 0.3, twig: 0.35, flower: 0.35, pebble: 0.6, clover: 0.5, mush: 0.5, fern: 0.65, grass: 0.75, tall: 0.7, dry: 0.7, sedge: 0.7 };
+    const keepK = this.atlas.detailInfo.map((g) => THIN[g.kind] ?? 1);
+    const putD = (k: number, dx: number, dz: number, y?: number) => { if (k >= 0 && hash01(Math.floor(dx * 64), Math.floor(dz * 64), 0x7d3) < keepK[k]) det.push([dx, y ?? R.heightAt(dx, dz), dz, k]); };
     for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
       const i = z * N + x, f = R.fert[i], w = R.wet[i], h = R.h[i];
       const dl = hyp(x + 0.5 - L.x, z + 0.5 - L.z);
@@ -387,7 +393,8 @@ export class Flora {
         for (let k = 0; k < nClover; k++) putD(pick('clover'), x + r.next(), z + r.next());
         if (nFl) {
           // flowers grow in patches of one kind
-          const tint = Math.floor(hash01(Math.floor(x / 7), Math.floor(z / 7), 11) * flowers.length), list = flowers[tint] ?? flowers[0];
+          // (look3: two bloom colours a world, not every accent at once)
+          const tint = Math.floor(hash01(Math.floor(x / 7), Math.floor(z / 7), 11) * Math.min(2, flowers.length)), list = flowers[tint] ?? flowers[0];
           if (list) for (let k = 0; k < nFl; k++) putD(list[r.int(0, list.length - 1)], x + r.next(), z + r.next());
         }
         for (let k = 0; k < nFern; k++) putD(pick('fern'), x + r.next(), z + r.next());

@@ -121,7 +121,8 @@ addTextureModule(() => {
   A.add('zp_bricks', 32, 64, (pc) => {
     pc.wrap = false;
     pc.fill(0x8a867a);
-    const reds = [0x8a3a2a, 0x7a3426, 0x9a4a32, 0x6a3024, 0xa05a3c, 0x5a2a20];
+    // (look3: weathered brick, brown-red and grey, not fresh terracotta)
+    const reds = [0x74503f, 0x6a4a3c, 0x7c5a46, 0x5e4438, 0x80604a, 0x584038];
     for (let row = 0; row < 16; row++) {
       const y0 = row * 4, off = row % 2 ? 4 : 0;
       for (let bx = -off; bx < 32; bx += 8) {

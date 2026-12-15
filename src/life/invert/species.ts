@@ -46,7 +46,7 @@ export const BUGS: Record<string, BugSpecies> = {
   glimmerfly: S({ id: 'glimmerfly', name: 'Glimmerfly', kind: 'swarm', habit: 'lantern', role: 'pollinator', gentle: true,
     bio: 'Fireflies (Photinus, and the synchronous Pteroptyx of mangrove rivers): soft-bodied beetles whose last abdominal segments are a cold lantern.',
     web: 'Adults sip nectar; the larvae hunt snails and slugs. Bats, frogs and spiders eat them, though most find them bitter.',
-    biomes: ['meadow', 'marsh', 'jungle', 'savanna', 'coast'], count: [22, 34], active: 'night', speed: 0.9, shy: 2,
+    biomes: ['meadow', 'marsh', 'jungle', 'savanna', 'coast'], count: [10, 16], active: 'night', speed: 0.9, shy: 2,
     call: { snd: 'bug-wing', k: 1.6, every: 9 },
     display: { name: 'Flash Dialogue', choosy: 0.35, bio: 'Photinus: the male flies and flashes his species\' code; a female in the grass answers after her own delay, and the whole swarm drifts into one rhythm.',
       moves: [{ k: 'flash', dur: 3, col: 0xeecc8e, hz: 1.2, glow: true }, { k: 'dance', style: 'wave', dur: 2 }, { k: 'flash', dur: 2, col: 0xeecc8e, hz: 2, glow: true }] },

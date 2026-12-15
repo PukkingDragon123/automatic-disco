@@ -15,6 +15,7 @@ import { Rand } from '../core/rand';
 import { rampFor, rampNamed, kinRamps, stone, nugget, prism, crackLine, leafStroke, fillPoly, Mask, toPalette, type P2 } from './pixelKit';
 import { VEYR, RIVALS, turfFor, type Palette, type Turf } from './palette';
 import type { RampName } from '../art/palette';
+import { calibrateRGBA, calmTile, type AlbedoCtx } from './albedo';
 
 /** ground pixel density: pixels per metre (the terrain, water and rock shaders read it) */
 export const TS = 48;
@@ -835,11 +836,24 @@ export function buildBlockTexture(pal: Palette, seed: number, biome?: string): {
   const t0 = performance.now();
   const data = new Uint8Array(T * T * 4 * LAYERS);
   const avg: number[] = [];
+  // look3: every ground and rock layer lands in a real-world albedo range (albedo.ts) and its fine speckle is calmed
+  // (each texel's value pulled toward its 5 x 5 neighbourhood: the broad variation and the texel grid stay); the
+  // signature layers (Veyr moss, rival creep), craters, ore veins, spring crusts and snow keep their drawn colours
+  const G = (k: number): [AlbedoCtx, number] => ['ground', k], R = (k: number): [AlbedoCtx, number] => ['rock', k];
+  const CAL: Partial<Record<number, [AlbedoCtx, number]>> = {
+    [L.grassA]: G(0.5), [L.grassB]: G(0.5), [L.grassSide]: G(0), [L.soil]: G(0.45), [L.soilB]: G(0.4), [L.sandA]: G(0.45), [L.sandB]: G(0.45),
+    [L.mud]: G(0.45), [L.clay]: G(0.45), [L.litter]: G(0.6), [L.litterB]: G(0.6), [L.dryA]: G(0.5), [L.drySide]: G(0), [L.mudSide]: G(0),
+    [L.gravel]: G(0.3), [L.ash]: G(0.35), [L.rockA]: R(0.3), [L.rockB]: R(0.3), [L.rockSide]: R(0.25), [L.snowSide]: R(0),
+    [L.basalt]: R(0.3), [L.basaltSide]: R(0.25), [L.ore]: R(0.2), [L.oreSide]: R(0.2), [L.crystal]: R(0), [L.crystalSide]: R(0),
+    [L.sandstoneSide]: R(0.25), [L.limestoneSide]: R(0.25), [L.slateSide]: R(0.25), [L.graniteSide]: R(0.25), [L.tuffSide]: R(0.25),
+  };
   const paint = (layer: number, fn: (pc: PixelCanvas) => void, palette = true) => {
     const pc = new PixelCanvas(T, T);
     pc.fill(0x000000);
     fn(pc);
     if (palette) toPalette(pc);
+    const cal = CAL[layer];
+    if (cal) { calibrateRGBA(pc.data, cal[0], 0, T * T, true); if (cal[1] > 0) calmTile(pc.data, T, T, cal[1]); }
     data.set(pc.data, layer * T * T * 4);
     let r = 0, g = 0, b = 0, n = 0;
     for (let i = 0; i < T * T; i++) { if (pc.data[i * 4 + 3] === 0) continue; r += pc.data[i * 4]; g += pc.data[i * 4 + 1]; b += pc.data[i * 4 + 2]; n++; }

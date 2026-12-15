@@ -173,6 +173,8 @@ vec2 fb = (fld.xy - 0.5) * 4.0;
 // floating growth (lily pads) drifts aside from whatever wades through
 p.xz += fb * 0.1 * uBob;
 vTr = fld.z;
+// (look3) ground cover held fully flat (a room's floor stands on it) lies down to a hand's height, not through the boards
+p.y *= 1.0 - 0.85 * step(0.5, uGround) * smoothstep(0.8, 1.0, fld.z);
 // at night, growth that is being pushed (something walking through it) lights up in the biome's glow
 vPushG = clamp(length(fb) * 0.7 - fld.z * 1.2 - 0.06, 0.0, 1.0);
 vec2 bend = (wnd.xy * flex * uFlex + fb * uPushK) * (1.0 + uSeasonB.z * 0.8);
@@ -309,25 +311,26 @@ if (vKind < 0.5 || (vKind > 3.5 && vKind < 6.5) || (vKind > 10.5 && vKind < 12.5
 vec3 nonPerturbedNormal = normal;`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 float night = 1.0 - uDay;
-float sss = ((vKind > 0.5 && vKind < 3.5) || (vKind > 6.5 && vKind < 10.5) || vKind > 14.5) ? 0.17 : isK(vKind, 13.0) ? 0.1 : 0.05;
+// (a breath of light through thin leaves: enough to keep a shaded crown from going dead, not a glow in its own colour)
+float sss = ((vKind > 0.5 && vKind < 3.5) || (vKind > 6.5 && vKind < 10.5) || vKind > 14.5) ? 0.06 : isK(vKind, 13.0) ? 0.04 : 0.02;
 totalEmissiveRadiance += diffuseColor.rgb * sss * (1.0 - vWither * 0.6) + graftE;
 // lures and glowing tissue: dim by day, bright at night
 float ecl = 1.0 + uSeasonB.x * 2.5;
 if (uFungus > 0.5 && uSeasonB.y > 0.0 && (isK(vKind, 3.0) || isK(vKind, 4.0))) { float sp = h2(floor(vLocal.xz * 55.0) + floor(vLocal.y * 55.0) * 7.0); if (sp > 0.8) totalEmissiveRadiance += vec3(1.0, 0.1, 0.08) * uSeasonB.y * (0.5 + 0.6 * sin(uTime * 3.0 + sp * 40.0)); }
-if (isK(vKind, 3.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.35 + 1.0 * night) * (0.85 + 0.3 * sin(uTime * 1.4 + vBase.x * 2.0)) * (1.0 - vWither);
+if (isK(vKind, 3.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.2 + 0.55 * night) * (0.85 + 0.3 * sin(uTime * 1.4 + vBase.x * 2.0)) * (1.0 - vWither);
 if (isK(vKind, 6.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.4 + 0.4 * night);
 // vein tissue (Blender plants: trap throats, pitcher rims and lids, pad veins, flower hearts, sail veins): only the
 // drawing's GLOW texels glow (alpha 255; the rest of a vein drawing is 200, every other drawing 255)
 float veinM = smoothstep(0.84, 0.97, texel.a);
 if (isK(vKind, 10.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * ((0.12 + 0.55 * night) * mix(0.3, 1.0, veinM) + (glbT ? veinM * 1.8 * night * night : 0.0));
-if (vKind > 14.5) totalEmissiveRadiance += ecl * diffuseColor.rgb * veinM * (0.06 + 2.0 * night * night) * (0.85 + 0.15 * sin(uTime * 1.1 + vBase.z * 1.3 + vBase.x)) * (1.0 - vWither);
+if (vKind > 14.5) totalEmissiveRadiance += ecl * diffuseColor.rgb * veinM * (0.04 + 0.9 * night * night) * (0.85 + 0.15 * sin(uTime * 1.1 + vBase.z * 1.3 + vBase.x)) * (1.0 - vWither);
 // touched at night: the biome's glow kindles softly in growth something walks through, a few pixel clusters brighter
 if (vPushG > 0.0 && night > 0.05 && !(vKind < 0.5 || (vKind > 3.5 && vKind < 5.5))) totalEmissiveRadiance += uNightGlow * night * vPushG * (h2(floor(vLocal.xz * 40.0) + floor(vLocal.y * 40.0) * 3.0) < vPushG * 0.3 ? 0.5 : 0.1);
 // the lantern kinds glow softly all over at night in their species' hue, following the drawing's light tones (veins,
 // ribs, rims), and more strongly underneath (leaves, petals, lobes, caps)
 if (night > 0.05 && uGlowHue.r + uGlowHue.g + uGlowHue.b > 0.0 && ((vKind > 0.5 && vKind < 2.5) || isK(vKind, 4.0) || isK(vKind, 8.0) || isK(vKind, 10.0) || vKind > 14.5)) {
   float tl = dot(texel.rgb, vec3(0.3, 0.59, 0.11));
-  totalEmissiveRadiance += uGlowHue * night * (gl_FrontFacing ? 0.04 + tl * 0.5 : 0.25 + 0.35 * veinM) * (1.0 - vWither);
+  totalEmissiveRadiance += uGlowHue * night * (gl_FrontFacing ? 0.02 + tl * 0.25 : 0.12 + 0.18 * veinM) * (1.0 - vWither);
 }
 // the glow pools light the growth standing in them from below: stems, the undersides of leaves, the lower foliage
 if (uNightK > 0.01) {
@@ -338,10 +341,10 @@ if (uNightK > 0.01) {
   }
 }
 if (isK(vKind, 11.0)) totalEmissiveRadiance += diffuseColor.rgb * 0.25;
-if (isK(vKind, 12.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.3 + 1.1 * night) * (0.85 + 0.3 * sin(uTime * 2.1 + vBase.z * 3.0));
+if (isK(vKind, 12.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.2 + 0.6 * night) * (0.85 + 0.3 * sin(uTime * 2.1 + vBase.z * 3.0));
 // bioluminescent tissue (Blender plants: weeper strand tips, fiddlehead hearts, gills, lantern bulbs, polyps, eyes):
 // pale by day, glowing at night with a slow breath
-if (isK(vKind, 14.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.05 + 3.2 * night * night) * (0.85 + 0.15 * sin(uTime * 1.3 + vBase.x * 1.7 + vBase.z)) * (1.0 - vWither);`)
+if (isK(vKind, 14.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.03 + 1.2 * night * night) * (0.85 + 0.15 * sin(uTime * 1.3 + vBase.x * 1.7 + vBase.z)) * (1.0 - vWither);`)
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
 gl_FragColor.rgb = applyFow(gl_FragColor.rgb, vBase);
 // ink: solids (bark, caps, stems, crystals, lobes, tentacles, veins) outlined with their creases, the foliage and
@@ -513,7 +516,8 @@ diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lumW) * vec3(0.62, 0.5, 0.36), vWi
 }
 ${GRAFT_CARD}`)
       .replace('#include <alphatest_fragment>', 'if (diffuseColor.a < 0.5) discard;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (glowA < 0.98) totalEmissiveRadiance += glowC * 1.3 * (1.0 - vWither);\ntotalEmissiveRadiance += diffuseColor.rgb * 0.22 + graftE;')
+      // (cards: the light through a thin blade, a breath; the glowing texels of far growth, dimmer)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (glowA < 0.98) totalEmissiveRadiance += glowC * 0.7 * (1.0 - vWither);\ntotalEmissiveRadiance += diffuseColor.rgb * 0.06 + graftE;')
       .replace('#include <dithering_fragment>', `#include <dithering_fragment>
 gl_FragColor.rgb = applyFow(gl_FragColor.rgb, vBase);
 gNormal = vec4(inverseTransformDirection(normalize(normal), viewMatrix) * 0.5 + 0.5, dot(graftE, graftE) > 0.04 ? 32.0 : 0.0);`);

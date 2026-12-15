@@ -180,7 +180,7 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
           const lamp = D.pick(BENCH_LAMP), lb = kindBox(lamp);
           if (lb && lb[1] < clear) { const c = Math.cos(at.ry), sn = Math.sin(at.ry), lx = t.x1 - 0.14, lz = (t.z0 + t.z1) / 2 + 0.05; D.put(lamp, at.x + lx * c + lz * sn, t.y, at.z - lx * sn + lz * c, at.ry + D.r(-0.4, 0.4)); t = { ...t, x1: t.x1 - 0.28 }; }
         }
-        D.fill(at, t, clear, tidy ? shelf : kit.top, { tidy, density: tidy ? 1 : 0.95, lpS: tidy ? 1.6 : 1.35, rows: !tidy, gap: tidy ? [0.004, 0.025] : [0.006, 0.04] });
+        D.fill(at, t, clear, tidy ? shelf : kit.top, { tidy, density: tidy ? 0.35 : 0.3, lpS: tidy ? 1.6 : 1.35, rows: !tidy, gap: tidy ? [0.004, 0.025] : [0.006, 0.04] });
       }
       void segAt;
       cur += along + D.r(0.02, 0.25);
@@ -193,21 +193,22 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
   const corner = kit.floor.filter((k) => /crate|Barrel|drum|carton|compost|trashbag|jerrycan|military|bucket|basket|ammo/.test(k));
   if (corner.length) for (const s of segs) {
     if (!s.corner0 || doors.has(s.key)) continue;
-    for (let j = 0, n = 0; j < 8 && n < 3; j++) {
+    for (let j = 0, n = 0; j < 8 && n < 1; j++) {
       const kind = D.pick(corner), bx = kindBox(kind); if (!bx) continue;
       const a = WALL_IN + bx[2] / 2 + 0.02 + (n === 2 ? bx[2] + 0.05 : 0), b = WALL_IN + bx[0] / 2 + 0.02 + (n === 1 ? bx[0] + 0.05 : 0);
       const x = s.x0 - s.nx * a + s.dx * b, z = s.z0 - s.nz * a + s.dz * b, ry = Math.atan2(-s.nx, -s.nz) + D.r(-0.12, 0.12);
       if (!D.floor(kind, x, y, z, ry, ok)) continue;
       n++;
       const tops = D.tops(kind, { x, y, z, ry });
-      if (tops.length && /crate|carton|military|ammo/.test(kind) && D.chance(0.75)) {
+      if (tops.length && /crate|carton|military|ammo/.test(kind) && D.chance(0.4)) {
         const t = tops[tops.length - 1];
         if (bx[1] < 0.7) { D.put(kind, x + D.r(-0.03, 0.03), t.y, z + D.r(-0.03, 0.03), ry + D.r(-0.2, 0.2)); const t2 = D.tops(kind, { x, y: t.y, z, ry }); if (t2.length && D.chance(0.6)) D.fill({ x, y: t.y, z, ry }, t2[t2.length - 1], 0.4, kit.top, { density: 0.8, lpS: 1.25 }); }
-        else D.fill({ x, y, z, ry }, t, 0.45, kit.top, { density: 0.9, lpS: 1.25 });
+        else D.fill({ x, y, z, ry }, t, 0.45, kit.top, { density: 0.45, lpS: 1.25 });
       }
     }
   }
-  const nFloor = Math.round(wallSegs.length * 1.7);
+  // (look3: a third of the floor stock it had, so the walls and the machines read)
+  const nFloor = Math.round(wallSegs.length * 0.4);
   for (let k = 0, placed = 0; k < nFloor * 6 && placed < nFloor; k++) {
     const s = D.pick(wallSegs), kind = D.pick(kit.floor), bx = kindBox(kind);
     if (!bx) continue;
@@ -218,18 +219,18 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
     if (!id) continue;
     placed++;
     // a crate gets another on top, or a few things
-    if (/crate|ammo_box|carton|drum|Barrel/.test(kind) && D.chance(0.85)) {
+    if (/crate|ammo_box|carton|drum|Barrel/.test(kind) && D.chance(0.35)) {
       const at: At = { x, y, z, ry };
       const tops = D.tops(kind, at);
       if (tops.length) {
         const t = tops[tops.length - 1];
         if (/crate_01|plastic_crate|carton/.test(kind) && D.chance(0.4)) D.put(kind, x + D.r(-0.03, 0.03), t.y, z + D.r(-0.03, 0.03), ry + D.r(-0.25, 0.25));
-        else D.fill(at, t, 0.45, kit.top, { density: 0.9, lpS: 1.25 });
+        else D.fill(at, t, 0.45, kit.top, { density: 0.45, lpS: 1.25 });
       }
     }
   }
   // ---------------------------------------------------------------- the edges: sacks, toolboxes, cable coils within 1 m of the walls
-  if (kit.edge) for (const s of wallSegs) for (let k = 0, n = 0; k < 6 && n < 2; k++) {
+  if (kit.edge) for (const s of wallSegs) if (D.chance(0.25)) for (let k = 0, n = 0; k < 6 && n < 1; k++) {
     const kind = D.pick(kit.edge), bx = kindBox(kind); if (!bx) continue;
     const q = kind.startsWith('lp:') ? 1.35 : 1, dep = Math.min(bx[0], bx[2]) * q, out = WALL_IN + dep / 2 + D.r(0.02, Math.max(0.03, 0.95 - WALL_IN - dep));
     const t = D.r(0.15, 0.85), x = s.x0 + s.dx * t - s.nx * out, z = s.z0 + s.dz * t - s.nz * out;
@@ -256,10 +257,10 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
     return false;
   };
   if (kit.rug) for (const sc of [2.4, 2.0, 1.6]) if (flatOn('pic:rug', sc, 0.008, 30, () => [D.r(b0.x0 + 0.9, b0.x1 - 0.9), D.r(b0.z0 + 0.9, b0.z1 - 0.9)])) break;
-  for (let k = 0; k < (kit.stains ?? 0); k++) flatOn('pic:oilstain', D.r(1.6, 2.6), 0.011 + k * 0.002, 8, () => { const m = mach.length && D.chance(0.6) ? D.pick(mach) : null; return m ? [m.x + D.r(-1.2, 1.2), m.z + D.r(-1.2, 1.2)] : [D.r(b0.x0 + 0.5, b0.x1 - 0.5), D.r(b0.z0 + 0.5, b0.z1 - 0.5)]; });
+  for (let k = 0; k < Math.min(1, kit.stains ?? 0); k++) flatOn('pic:oilstain', D.r(1.6, 2.6), 0.011 + k * 0.002, 8, () => { const m = mach.length && D.chance(0.6) ? D.pick(mach) : null; return m ? [m.x + D.r(-1.2, 1.2), m.z + D.r(-1.2, 1.2)] : [D.r(b0.x0 + 0.5, b0.x1 - 0.5), D.r(b0.z0 + 0.5, b0.z1 - 0.5)]; });
   // ---------------------------------------------------------------- dropped things: a few small pieces on the open floor
   const small = kit.top.filter((k) => { const b = kindBox(k); return b && Math.max(b[0], b[2]) < 0.35; });
-  const nSmall = Math.round(((b0.x1 - b0.x0) * (b0.z1 - b0.z0)) / 5);
+  const nSmall = Math.round(((b0.x1 - b0.x0) * (b0.z1 - b0.z0)) / 48);
   for (let k = 0, n = 0; k < nSmall * 8 && n < nSmall; k++) {
     const x = D.r(b0.x0 + 0.4, b0.x1 - 0.4), z = D.r(b0.z0 + 0.4, b0.z1 - 0.4);
     if (D.floor(D.pick(small), x, y, z, D.r(0, Math.PI * 2), ok)) n++;
@@ -267,7 +268,7 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
   // ---------------------------------------------------------------- scrap piles against the walls (flat pieces stacked)
   if (kit.pile) for (let p = 0, np = 1 + (wallSegs.length > 18 ? 1 : 0); p < np; p++) {
     const s = D.pick(wallSegs), cx = s.mx - s.nx * (WALL_IN + 0.45), cz = s.mz - s.nz * (WALL_IN + 0.45);
-    for (let k = 0; k < 16; k++) {
+    for (let k = 0; k < 9; k++) {
       const kind = D.pick(kit.pile), b = kindBox(kind); if (!b) continue;
       const x = cx + D.r(-0.45, 0.45), z = cz + D.r(-0.3, 0.3), ry = D.r(0, Math.PI * 2);
       if (!D.floor(kind, x, y, z, ry, ok, { s: 1.25 })) continue;
@@ -283,11 +284,11 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
     const inx = -s.nx, inz = -s.nz, ry = Math.atan2(inx, inz), wall = dirOf(s.nx, s.nz);
     const fx = s.mx + inx * (WALL_IN - 0.035), fz = s.mz + inz * (WALL_IN - 0.035);
     if (s === clockSeg) { D.put('pic:clock', fx, y + 1.9, fz, ry, { wall }); continue; }
-    if (!tall.has(s.key) && peg.length && D.chance(0.45)) {
+    if (!tall.has(s.key) && peg.length && D.chance(0.3)) {
       // a pegboard over the bench with the tools hung on it, each square to the board
       D.put('pic:pegboard', fx, y + 1.15, fz, ry, { wall });
       const tx = Math.cos(ry), tz = -Math.sin(ry), base = 0.006;
-      for (let u = -0.31, k = 0; u < 0.31 && k < 20; k++) {
+      for (let u = -0.31, k = 0; u < 0.31 && k < 7; k++) {
         const kind = D.pick(peg), b = kindBox(kind)!, along = b[0] >= b[2], len = along ? b[0] : b[2], wid = along ? b[2] : b[0];
         if (u + wid > 0.32) break;
         const vt = u + wid / 2, vy = y + 1.15 + 0.4 - len / 2 - D.r(0, 0.06);
@@ -298,10 +299,10 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
       }
       continue;
     }
-    if (!tall.has(s.key) && D.chance(0.85)) {
+    if (!tall.has(s.key) && D.chance(0.4)) {
       const pic = D.pick(kit.hang), off = D.r(-0.18, 0.18);
       D.put(pic, fx + s.dx * off, y + D.r(1.15, 1.45), fz + s.dz * off, ry, { rz: D.r(-0.07, 0.07), wall });
-      if (D.chance(0.5)) { const p2 = D.pick(pics('ph_crew', 'ph_earth', 'ph_mars', 'ph_wave', 'ph_aurora', 'ph_himal', 'ph_ship', 'ph_crew2')); D.put(p2, fx + s.dx * (off + (off > 0 ? -0.36 : 0.36)), y + D.r(1.25, 1.6), fz + s.dz * (off + (off > 0 ? -0.36 : 0.36)), ry, { rz: D.r(-0.15, 0.15), wall }); }
+      if (D.chance(0.15)) { const p2 = D.pick(pics('ph_crew', 'ph_earth', 'ph_mars', 'ph_wave', 'ph_aurora', 'ph_himal', 'ph_ship', 'ph_crew2')); D.put(p2, fx + s.dx * (off + (off > 0 ? -0.36 : 0.36)), y + D.r(1.25, 1.6), fz + s.dz * (off + (off > 0 ? -0.36 : 0.36)), ry, { rz: D.r(-0.15, 0.15), wall }); }
     }
     if (s.along % 3 === 1 && D.chance(0.7)) {
       const lamp = D.pick(kit.lamp), bx = kindBox(lamp);

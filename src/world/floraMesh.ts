@@ -23,6 +23,7 @@ import { FloraTex, BARK, barkU, type Rect, type SprayStyle } from './floraTex';
 import type { PlantSpecies } from './plantArt';
 import { turfFor, type Palette } from './palette';
 import { rampFor, rampNamed } from './pixelKit';
+import { albedo } from './albedo';
 import { trunkStyle, sculptTrunk, soilCollar, trunkLife, mushroom, flower } from './floraHero';
 
 export const PXM = 32;
@@ -34,7 +35,8 @@ export const FRINGE_Y = -99;
 const TAU = Math.PI * 2;
 const lin = (c: number) => Math.pow(c / 255, 2.2);
 /** a hex colour as linear rgb, times k */
-const linHex = (hex: number, k = 1): [number, number, number] => [lin((hex >> 16) & 255) * k, lin((hex >> 8) & 255) * k, lin(hex & 255) * k];
+// (look3: through the albedo calibration first, as the painted leaves are, so stems and fruit sit with them)
+const linHex = (hex: number, k = 1): [number, number, number] => { hex = albedo(hex, 'plant'); return [lin((hex >> 16) & 255) * k, lin((hex >> 8) & 255) * k, lin(hex & 255) * k]; };
 /** mean linear value of each neutral bark slot (the tint compensates so a limb keeps its ramp colour) */
 const SLOT_GAIN: Record<number, number> = { [BARK.FURROW]: 1 / 0.34, [BARK.PLATE]: 1 / 0.42, [BARK.RING]: 1 / 0.41, [BARK.STEM]: 1 / 0.49, [BARK.FIBRE]: 1 / 0.35, [BARK.FLESH]: 1 / 0.49, [BARK.SMOOTH]: 1 / 0.67, [BARK.SCALE]: 1 / 0.33, [BARK.PEEL]: 1 / 0.57, [BARK.SHAG]: 1 / 0.41 };
 export { SLOT_GAIN };

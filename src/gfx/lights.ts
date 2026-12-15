@@ -1,5 +1,6 @@
-// Sun + sky light: a warm key from the sun against a cool sky fill and a warm ground bounce, soft PCF shadows. The
-// shadow frustum follows the camera focus and snaps to whole shadow texels (no shimmer).
+// Sun + sky light: a near-neutral daylight key (about 5600 K) against a cool, low-chroma sky fill and a neutral ground
+// bounce, soft PCF shadows (look3: photographic daylight; the light carries no saturated tint of its own, so shade is
+// shade, not blue or green). The shadow frustum follows the camera focus and snaps to whole shadow texels (no shimmer).
 // SHADOWS: every built-in material's sun shadow is a contact-hardening PCF (the shadow chunk is patched below): a few
 // wide taps compared against a depth pulled toward the light tell a far caster (a canopy: a wide, soft penumbra) from
 // a near one (a post on the ground: crisp at the foot), then three's 5-tap rotated Vogel disk filters at that width.
@@ -59,7 +60,8 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
 				for ( int i = 0; i < 5; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 5, phi ) * rr, shadowCoord.z ) );
 				shadow *= 0.2;`);
 
-const WARM_KEY = new THREE.Color(0xffd9a8), COOL_SKY = new THREE.Color(0x8fb4ff), WARM_BOUNCE = new THREE.Color(0x9a7450);
+// (linear) daylight at about 5600 K, a clear sky's fill at about 8000 K, the ground's bounce a warm-neutral grey
+const WARM_KEY = new THREE.Color().setRGB(1, 0.87, 0.78), COOL_SKY = new THREE.Color().setRGB(0.8, 0.87, 1), WARM_BOUNCE = new THREE.Color().setRGB(1, 0.95, 0.88);
 
 export class Sun {
   readonly light: THREE.DirectionalLight;
@@ -142,13 +144,15 @@ export class Sun {
     this.light.updateMatrixWorld();
   }
   private fillSet = -1; private keySet = -1;
-  private readonly bounceSet = new THREE.Color(-1, -1, -1); private readonly goldSet = new THREE.Color(-1, -1, -1);
+  private readonly bounceSet = new THREE.Color(-1, -1, -1); private readonly goldSet = new THREE.Color(-1, -1, -1); private readonly skySet = new THREE.Color(-1, -1, -1);
   /** the modelling light over what the climate set: the key never climbs past ~52 degrees (a noon sun straight down
-   *  flattens every form; this one still throws a shadow a form can sit in), and by day the sky fill is held a little
-   *  under the key, so the shade reads as shade, cool and blue, not a second key; the day's key is golden; the land's
-   *  bounce keeps its warmth but not its full green (a grass world would otherwise paint every shade green); by night
-   *  the moon is a touch stronger, enough to model the land in cool light round the lamps' warm pools.
-   *  (Each is applied once to what the climate set: a value it has not set again this frame is left alone.) */
+   *  flattens every form; this one still throws a shadow a form can sit in). Then the light is made photographic
+   *  (look3): by day the key is daylight at about 5600 K, warming only as the sun nears the horizon; the sky fill keeps
+   *  its level but only a little of its blue (about 8000 K, a clear sky's light, never a saturated blue that turns
+   *  green leaves cyan); the ground's bounce is a warm-neutral grey at the land's own brightness (a grass world would
+   *  otherwise paint every shade green); by night the moon is a blue-grey, a touch stronger, enough to model the land
+   *  round the lamps' warm pools. (Each is applied once to what the climate set: a value it has not set again this
+   *  frame is left alone.) */
   private look() {
     const d = this.dir;
     if (d.y > 0.79) {
@@ -159,12 +163,19 @@ export class Sun {
       d.set(hx * k, 0.79, hz * k).normalize();
     }
     const h = this.hemi, day = Math.min(1, Math.max(0, this.env.day));
-    if (h.intensity !== this.fillSet) { h.intensity *= 1 - 0.15 * day; this.fillSet = h.intensity; }
+    // (a high sun: the key and sky are neutral; near the horizon the climate's warmth comes through, tamed)
+    const high = Math.min(1, Math.max(0, (this.env.sunSky.y - 0.08) / 0.3));
+    if (h.intensity !== this.fillSet) { h.intensity *= 1 - 0.05 * day; this.fillSet = h.intensity; }
+    if (!h.color.equals(this.skySet)) { const l = lum(h.color); h.color.lerp(_w.copy(day > 0.15 ? COOL_SKY : MOON_SKY).multiplyScalar(l / lum(day > 0.15 ? COOL_SKY : MOON_SKY)), 0.85); this.skySet.copy(h.color); }
     const gc = h.groundColor;
-    if (!gc.equals(this.bounceSet)) { const l = lum(gc); gc.lerp(_w.setRGB(l * 1.12, l * 0.98, l * 0.84), 0.55); this.bounceSet.copy(gc); }
+    if (!gc.equals(this.bounceSet)) { const l = lum(gc); gc.lerp(_w.copy(WARM_BOUNCE).multiplyScalar(l / lum(WARM_BOUNCE)), 0.9); this.bounceSet.copy(gc); }
     const L = this.light, night = 1 - Math.min(1, this.env.day / 0.15);
-    if (L.intensity !== this.keySet) { L.intensity *= 1 + 0.5 * night; this.keySet = L.intensity; }
-    if (!L.color.equals(this.goldSet)) { const l = lum(L.color); L.color.lerp(_w.copy(GOLD).multiplyScalar(l / lum(GOLD)), 0.3 * day); this.goldSet.copy(L.color); }
+    if (L.intensity !== this.keySet) { L.intensity *= 1 + 0.6 * night; this.keySet = L.intensity; }
+    if (!L.color.equals(this.goldSet)) {
+      const l = lum(L.color), tgt = night > 0.5 ? MOON : WARM_KEY;
+      L.color.lerp(_w.copy(tgt).multiplyScalar(l / lum(tgt)), night > 0.5 ? 0.8 : 0.55 + 0.4 * high);
+      this.goldSet.copy(L.color);
+    }
   }
   /** the sky probe from the fill's colours and the sun: S(w) - H(w), with H the hemisphere light's own radiance
    *  (a + b y), projected on 64 directions; its mean is dropped so only the direction of the light changes */
@@ -204,8 +215,8 @@ const SKY_DIRS: THREE.Vector3[] = (() => {
   return out;
 })();
 const _s = new THREE.Color(), _gc = new THREE.Color(), _sc = new THREE.Color(), _r = new THREE.Vector3(), _basis: number[] = new Array(9).fill(0);
-/** the day's key: golden sunlight */
-const GOLD = new THREE.Color(1, 0.8, 0.55);
+/** moonlight: a blue-grey key, and the night sky's fill (both linear, low chroma) */
+const MOON = new THREE.Color().setRGB(0.78, 0.85, 1), MOON_SKY = new THREE.Color().setRGB(0.72, 0.8, 1);
 const lum = (c: THREE.Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
 const _w = new THREE.Color();
 const _g = new THREE.Color(), _q = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _z = new THREE.Vector3(), _p = new THREE.Vector3();

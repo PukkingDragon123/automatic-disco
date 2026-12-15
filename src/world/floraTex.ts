@@ -13,6 +13,7 @@ import { Rand } from '../core/rand';
 import { PROF, type Shape } from './plantStyle';
 import { RAMPS } from '../art/palette';
 import { fillPoly } from './pixelKit';
+import { albedo } from './albedo';
 const M = (k: keyof typeof RAMPS) => [...RAMPS[k]] as number[];
 
 export interface Rect { u0: number; v0: number; du: number; dv: number }
@@ -298,7 +299,11 @@ export class FloraTex {
     const at = this.alloc(w, h);
     if (!at) return this.fallback ?? { u0: 0, v0: 0, du: 1 / this.S, dv: 1 / this.SH };
     const d = this.data, S = this.S;
-    paint((x, y, r, g, b, a) => { const i = ((at.y + y) * S + at.x + x) * 4; d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = a; });
+    // (look3: every texel calibrated to a plant's real-world albedo, albedo.ts)
+    paint((x, y, r, g, b, a) => {
+      const i = ((at.y + y) * S + at.x + x) * 4, c = a ? albedo((r << 16) | (g << 8) | b, 'plant') : 0;
+      d[i] = (c >> 16) & 255; d[i + 1] = (c >> 8) & 255; d[i + 2] = c & 255; d[i + 3] = a;
+    });
     const rc = { u0: at.x / S, v0: at.y / this.SH, du: w / S, dv: h / this.SH };
     this.cache.set(key, rc);
     if (this.done) this.stale = true;
@@ -318,7 +323,10 @@ export class FloraTex {
     const px = paint((ramps) => new Px(w, h, ramps));
     // drawn at its own size, onto the atlas doubled (Scale2x on the packed colours)
     const src = new Uint32Array(w * h);
-    px.ink((x, y, r, g, b, al) => { src[y * w + x] = (r | (g << 8) | (b << 16) | (al << 24)) >>> 0; });
+    px.ink((x, y, r, g, b, al) => {
+      const c = al ? albedo((r << 16) | (g << 8) | b, 'plant') : 0;
+      src[y * w + x] = (((c >> 16) & 255) | (((c >> 8) & 255) << 8) | ((c & 255) << 16) | (al << 24)) >>> 0;
+    });
     const up = scale2x(src, w, h), d = this.data;
     for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) {
       const c = up[y * w2 + x], i = ((y0 + y) * S + x0 + x) * 4;

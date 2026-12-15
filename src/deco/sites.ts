@@ -82,17 +82,18 @@ const SMALL = [...lpKinds('tool', 'hardware', 'scrap'), ...ph('can_rusted', 'cle
 function podYard(c: Ctx, seed: number) {
   const col = c.g.colony; if (!col) return;
   const D = new Dresser(c.L, 'site:pod', seed * 31 + 7);
-  for (let k = 0; k < 7; k++) {
-    const a = (k / 7) * Math.PI * 2 + D.r(-0.3, 0.3), d = D.r(5.2, 8.5);
+  // (look3: four deliberate clusters with open ground between them, not a ring of clutter)
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + D.r(-0.3, 0.3), d = D.r(5.6, 8.5);
     const cx = col.pod.x + Math.cos(a) * d, cz = col.pod.z + Math.sin(a) * d, yaw = a + Math.PI / 2 + D.r(-0.3, 0.3);
     // a cluster: two or three big pieces, then small things round them and on their tops
     for (let j = 0; j < 3; j++) {
       const kind = D.pick(YARD), x = cx + D.r(-1.2, 1.2), z = cz + D.r(-1.2, 1.2), ry = yaw + (D.chance(0.5) ? Math.PI / 2 : 0) + D.r(-0.15, 0.15);
       const id = ground(c, D, kind, x, z, ry); if (!id) continue;
       const at = { x, y: c.L.piece(id)!.y, z, ry }, tops = D.tops(kind, at);
-      if (tops.length && D.chance(0.75)) D.fill(at, tops[tops.length - 1], 0.5, SMALL, { density: 0.7 });
+      if (tops.length && D.chance(0.25)) D.fill(at, tops[tops.length - 1], 0.5, SMALL, { density: 0.4 });
     }
-    for (let j = 0; j < 6; j++) ground(c, D, D.pick(SMALL), cx + D.r(-2, 2), cz + D.r(-2, 2), D.r(0, 6.28));
+    for (let j = 0; j < 2; j++) ground(c, D, D.pick(SMALL), cx + D.r(-1.6, 1.6), cz + D.r(-1.6, 1.6), D.r(0, 6.28));
   }
 }
 
@@ -142,8 +143,8 @@ function camp(c: Ctx, seed: number) {
   const fire = cp.fire.clone().applyMatrix4(root.matrixWorld);
   const cc: Ctx = { ...c, blocked: (x, z, r) => { const R = anyG(c.g).region; return !!R.isWater?.(x, z) || Math.hypot(x - root.position.x, z - root.position.z) > 6.5 + r || c.tree(x, z, r); } };
   // the cookware round the fire: pots, the kettle, pans, mugs and bowls on the warm ground by the stones
-  for (let k = 0, n = 0; k < 40 && n < 9; k++) {
-    const a = (n / 9) * Math.PI * 2 + D.r(-0.2, 0.2), d = D.r(0.85, 1.2), x = fire.x + Math.cos(a) * d, z = fire.z + Math.sin(a) * d;
+  for (let k = 0, n = 0; k < 40 && n < 5; k++) {
+    const a = (n / 5) * Math.PI * 2 + D.r(-0.2, 0.2), d = D.r(0.85, 1.2), x = fire.x + Math.cos(a) * d, z = fire.z + Math.sin(a) * d;
     if (ground(cc, D, D.pick(COOK), x, z, D.r(0, 6.28), probe)) n++;
   }
   D.keepDisc(fire.x, fire.z, 1.25);
@@ -156,8 +157,9 @@ function camp(c: Ctx, seed: number) {
   }
   dryingLine(cc, D, fire.x, fire.z, probe);
   let n = 0;
-  for (let k = 0; k < 2200 && n < 175; k++) {
-    const a = D.r(0, Math.PI * 2), d = D.r(1.4, 5.8), x = fire.x + Math.cos(a) * d, z = fire.z + Math.sin(a) * d;
+  // (look3: a few dozen things kept close to the fire, the outskirts left open)
+  for (let k = 0; k < 2200 && n < 28; k++) {
+    const a = D.r(0, Math.PI * 2), d = D.r(1.4, 4.2), x = fire.x + Math.cos(a) * d, z = fire.z + Math.sin(a) * d;
     const kind = D.chance(0.5) ? D.pick(CAMP_PH) : D.pick(CAMP_LP);
     if (ground(cc, D, kind, x, z, Math.atan2(fire.x - x, fire.z - z) + D.r(-0.5, 0.5), probe)) n++;
   }
@@ -198,7 +200,7 @@ function wreck(c: Ctx, seed: number) {
   const around = () => { let t = D.r(0, wsum), i = 0; while (i < wt.length - 1 && (t -= wt[i]) > 0) i++; const p = w.pieces[i], a = D.r(0, Math.PI * 2), d = p.r + 0.15 + 2.6 * D.r(0, 1) ** 1.6; return [p.x + Math.cos(a) * d, p.z + Math.sin(a) * d]; };
   const near = () => (D.chance(0.82) ? around() : strip());
   // scorch on the ground first (decals under the debris): flat, on level ground only
-  for (let k = 0, n = 0; k < 60 && n < 12; k++) {
+  for (let k = 0, n = 0; k < 60 && n < 6; k++) {
     const [x, z] = near(), sz = D.r(2.2, 3.6), h = 0.46 * sz / 2;
     const hs = [c.gy(x - h, z - h), c.gy(x + h, z - h), c.gy(x - h, z + h), c.gy(x + h, z + h), c.gy(x, z)];
     if (Math.max(...hs) - Math.min(...hs) > 0.05 || cc.blocked(x, z, h)) continue;
@@ -207,24 +209,25 @@ function wreck(c: Ctx, seed: number) {
     n++;
   }
   // torn hull panels, big, tipped on the rubble
-  for (let k = 0, n = 0; k < 900 && n < 40; k++) {
+  for (let k = 0, n = 0; k < 900 && n < 16; k++) {
     const [x, z] = near(), kind = D.pick(PANELS), rx = D.r(0.06, 0.3) * (D.chance(0.5) ? 1 : -1);
     if (ground(cc, D, kind, x, z, D.r(0, 6.28), probe, { pick: { ...pickOf(kind), n: 2 }, s: D.r(2.4, 3.6), rx })) n++;
   }
   // spilled cargo: a crate and what fell out of it, fanned out
-  for (let k = 0, n = 0; k < 120 && n < 9; k++) {
+  for (let k = 0, n = 0; k < 120 && n < 5; k++) {
     const [x, z] = near(), kind = D.pick(CARGO_BOX), ry = D.r(0, 6.28);
     if (!ground(cc, D, kind, x, z, ry, probe, { pick: pickOf(kind) })) continue;
     n++;
-    for (let j = 0, m = 0; j < 30 && m < 9; j++) {
+    for (let j = 0, m = 0; j < 30 && m < 2; j++) {
       const a = ry + D.r(-0.9, 0.9), d = D.r(0.4, 1.6), it = D.pick(CARGO);
       if (ground(cc, D, it, x + Math.sin(a) * d, z + Math.cos(a) * d, D.r(0, 6.28), probe, { pick: pickOf(it) })) m++;
     }
   }
   let n = 0;
-  for (let k = 0; k < 9000 && n < 380; k++) {
+  // (look3: about a third of what it was, nearly all of it against the hull)
+  for (let k = 0; k < 9000 && n < 90; k++) {
     // packed against the hull first; once the ring there is full, the rest spills down the skid
-    const [x, z] = k < 5000 ? near() : strip();
+    const [x, z] = k < 6000 ? around() : near();
     const kind = D.chance(0.55) ? D.pick(SCRAP_PH) : D.pick(SCRAP_BIG);
     if (ground(cc, D, kind, x, z, D.r(0, 6.28), probe, { pick: pickOf(kind), ...(kind.startsWith('lp:') ? { s: /wire|cable|hose|harness/.test(kind) ? 2.4 : 2 } : {}) })) n++;
   }
@@ -244,7 +247,7 @@ export function machineSurrounds(c: Ctx, b: import('../factory/factory').FBuildi
   for (const a of ['in0', 'in1', 'out']) { const p = glbAnchor(b, a); if (p) D.keepDisc(p.x, p.z, 0.8); }
   const [fx, fz] = b.fwd; D.keepDisc(b.x + fx * (b.fd / 2 + 0.8), b.z + fz * (b.fd / 2 + 0.8), 1.0);
   const cc: Ctx = { ...c, blocked: (x, z, r) => c.blocked(x, z, r, b) };
-  const n = Math.min(6, 2 + Math.round((b.fw + b.fd) / 2));
+  const n = Math.min(3, 1 + Math.round((b.fw + b.fd) / 4));
   for (let k = 0, m = 0; k < n * 10 && m < n; k++) {
     const side = Math.floor(D.r(0, 4)), t = D.r(0, 1), off = D.r(0.25, 0.75);
     const x = side === 0 ? b.cx - off : side === 1 ? b.cx + b.fw + off : b.cx + t * b.fw, z = side === 2 ? b.cz - off : side === 3 ? b.cz + b.fd + off : b.cz + t * b.fd;
@@ -263,13 +266,14 @@ function trails(c: Ctx, seed: number, out: [number, number][]) {
   for (const [ex, ez] of ends) {
     const L = Math.hypot(ex - col.pod.x, ez - col.pod.z); if (L < 8) continue;
     const ux = (ex - col.pod.x) / L, uz = (ez - col.pod.z) / L;
-    for (let s = 6; s < L - 1.5; s += D.r(6, 10)) {
+    for (let s = 6, i = 0; s < L - 1.5; s += D.r(6, 10), i++) {
       const wob = Math.sin(s * 0.21 + seed) * 1.4, x = col.pod.x + ux * s - uz * wob, z = col.pod.z + uz * s + ux * wob;
       out.push([x, z]);
+      if (i % 2) continue;
       const side = D.chance(0.5) ? 1 : -1, mx = x - uz * side * 1.3, mz = z + ux * side * 1.3;
       if (D.chance(0.45)) cairn(c, D, mx, mz);
       else stake(c, D, mx, mz);
-      if (D.chance(0.35)) { const kind = D.pick(GEAR); ground(c, D, kind, x + D.r(-1.2, 1.2), z + D.r(-1.2, 1.2), D.r(0, 6.28), undefined, { pick: pickOf(kind) }); }
+      if (D.chance(0.15)) { const kind = D.pick(GEAR); ground(c, D, kind, x + D.r(-1.2, 1.2), z + D.r(-1.2, 1.2), D.r(0, 6.28), undefined, { pick: pickOf(kind) }); }
     }
   }
 }

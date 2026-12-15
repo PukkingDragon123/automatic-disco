@@ -11,6 +11,7 @@ import { paintGround, type GroundSprite } from './groundArt';
 import { HERO_FLAT } from './heroArt';
 import { RAMPS, type RampName } from '../art/palette';
 import { scale2x } from './floraTex';
+import { calibrateRGBA, type AlbedoCtx } from './albedo';
 
 export type Arch = 'tuft' | 'reed' | 'fern' | 'shrub' | 'broadleaf' | 'umbrella' | 'palm' | 'weeper' | 'spike' | 'rosette' | 'coral' | 'fungus' | 'bulb' | 'barrel' | 'crystalbloom' | 'lily' | 'eyeflower' | 'fiddle' | 'snaptrap' | 'pitcher' | 'sundew' | 'sail' | 'lure' | 'bloom' | 'crust';
 export const PX = 32;
@@ -116,6 +117,10 @@ export function makeFlora(pal: Palette, biome: BiomeKey, seed: number): PlantSpe
   };
   const nextF = () => RAMPS[sc.dom][3];
   const nextB = () => RAMPS[sc.acc[ai++ % sc.acc.length]][4];
+  // look3: only the first two flowering kinds keep a bright bloom; the others carry a leaf-kin accent (their own leaf
+  // colour drawn a little toward it), so the accents stay accents and the floor does not turn to confetti
+  const FLOWERING = new Set<Arch>(['bloom', 'spike', 'bulb', 'rosette', 'eyeflower', 'lure', 'sundew', 'shrub']);
+  let nBright = 0;
   archs.forEach((a, i) => {
     const s = ARCHS.find((x) => x.arch === a)!;
     const glow = a === 'crystalbloom' || a === 'lure' || (a === 'fungus' && r.chance(0.3)) || (a === 'bulb' && r.chance(0.04));
@@ -123,10 +128,13 @@ export function makeFlora(pal: Palette, biome: BiomeKey, seed: number): PlantSpe
     // red-orange spikes), always rooted in a foliage hue so it reads as a plant rather than paint
     const leafR = pickLeaf(a), tone = r.pick([2, 3, 3, 4]);
     const foliage = RAMPS[leafR][Math.min(RAMPS[leafR].length - 2, tone)], accent = nextB();
+    const bright = (FLOWERING.has(a) && nBright < 2) || a === 'fungus' || a === 'crystalbloom' || glow;
+    if (bright && FLOWERING.has(a)) nBright++;
+    const kin = (c: number) => (bright ? c : mixHex(foliage, c, 0.35));
     out.push({
       id: i, name: binomial(r), arch: a, hmin: s.h[0], hmax: s.h[1],
-      leaf: a === 'lily' ? RAMPS[sc.sec][3] : foliage, accent: a === 'fungus' ? r.pick([RAMPS.bone[4], RAMPS[sc.acc[0]][4], accent]) : a === 'crystalbloom' ? pal.crystal : accent, trunk: RAMPS[r.pick(sc.bark)][3],
-      glowRamp: i % 2 === 0 ? sc.glow : sc.glow2, accent2: RAMPS[sc.acc2][4],
+      leaf: a === 'lily' ? RAMPS[sc.sec][3] : foliage, accent: a === 'fungus' ? r.pick([RAMPS.bone[4], RAMPS[sc.acc[0]][4], accent]) : a === 'crystalbloom' ? pal.crystal : kin(accent), trunk: RAMPS[r.pick(sc.bark)][3],
+      glowRamp: i % 2 === 0 ? sc.glow : sc.glow2, accent2: kin(RAMPS[sc.acc2][4]),
       fert: s.fert, wetMin: s.wet[0], wetMax: s.wet[1], shore: !!s.shore, water: !!s.water,
       weight: s.weight, cluster: s.cluster, food: s.food, regrow: s.tree ? 540 : 300, glow, tree: !!s.tree, anim: ANIM[a] ?? 0, sprites: [],
     });
@@ -183,8 +191,9 @@ export function buildFloraAtlas(species: PlantSpecies[], pal: Palette, seed: num
   let sx = 1, sy = 1, rowH = 0;
   /** where a w x h image would go (the next place on the row, else the start of the next row), or null when full */
   const spot = (w: number, h: number) => sx + w + 1 <= S ? (sy + h + 1 <= S ? { x: sx, y: sy, wrap: false } : null) : (sy + rowH + 2 + h + 1 <= S ? { x: 1, y: sy + rowH + 2, wrap: true } : null);
-  /** pc on the atlas, after up Scale2x passes while there is room (its size in metres stays the drawing's) */
-  const place = (pc: PixelCanvas, hm: number, up = 0): Sprite => {
+  /** pc on the atlas, after up Scale2x passes while there is room (its size in metres stays the drawing's), its
+   *  colours calibrated to real-world albedo (albedo.ts: a plant's, or the ground's for the detail sprites) */
+  const place = (pc: PixelCanvas, hm: number, up = 0, ctx: AlbedoCtx = 'plant'): Sprite => {
     let px = new Uint32Array(new Uint8Array(pc.data).buffer), w = pc.w, h = pc.h;
     for (let k = 0; k < up && spot(w * 2, h * 2); k++) { px = scale2x(px, w, h); w *= 2; h *= 2; }
     const at = spot(w, h);
@@ -192,6 +201,7 @@ export function buildFloraAtlas(species: PlantSpecies[], pal: Palette, seed: num
     if (at.wrap) { sy = at.y; rowH = 0; }
     sx = at.x;
     const b8 = new Uint8Array(px.buffer);
+    calibrateRGBA(b8, ctx);
     for (let y = 0; y < h; y++) data.set(b8.subarray(y * w * 4, (y + 1) * w * 4), ((sy + y) * S + sx) * 4);
     const sp: Sprite = { u0: sx / S, v0: sy / S, du: w / S, dv: h / S, w: pc.w / PX, h: pc.h / PX, pw: w, ph: h, ax: 0.5 };
     sx += w + 2; rowH = Math.max(rowH, h);
@@ -212,7 +222,7 @@ export function buildFloraAtlas(species: PlantSpecies[], pal: Palette, seed: num
   }
   // ground cover: tussocks, clover, flowers, young ferns, mushrooms, sedges, pebbles, litter and twig decals
   const detail: Sprite[] = [], detailInfo: GroundSprite[] = [];
-  for (const g of paintGround(pal, seed, biome)) { detail.push(place(g.pc, 0.2, 2)); detailInfo.push(g); }
+  for (const g of paintGround(pal, seed, biome)) { detail.push(place(g.pc, 0.2, 2, g.kind === 'flower' ? 'plant' : 'ground')); detailInfo.push(g); }
   const tex = new THREE.DataTexture(new Uint8Array(data.buffer), S, S, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.mipmaps = mipChain(new Uint8Array(data.buffer), S);
   tex.generateMipmaps = false;

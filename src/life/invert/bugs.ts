@@ -243,7 +243,7 @@ export class Invert {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(s.bugs.length * 3), 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(s.bugs.length * 3), 3));
-      const mat = new THREE.PointsMaterial({ map: haloTexture(), size: 0.55, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+      const mat = new THREE.PointsMaterial({ map: haloTexture(), size: 0.32, sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
       // (additive: it writes nothing into the G-buffer's normals)
       s.halo = new THREE.Points(geo, gbufNone(mat));
       s.halo.frustumCulled = false;
