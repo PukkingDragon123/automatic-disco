@@ -324,6 +324,8 @@ export class Bot {
     }
     if (p.has('room:pen') && !this.pen && this.has('plank') >= 16) this.pen = this.room(S(7), S(6), at(-11, 8), 'pen');
     if (this.pen?.done) this.furnish(this.pen, ['trough', 'straw_bed', ...(max > 4 ? ['straw_bed'] : [])]);
+    // (a plank floor once the beasts wear tabs: a bare plank pen scores 23 comfort against a tab's 25, the herd in the red)
+    if (this.pen?.done && !this.pen.floor && p.done('hauls') && this.inRoom(this.pen, 'straw_bed') && this.has('plank') >= 24) { this.pen.setFloor('plank'); this.log('FLOOR: planks in the pen'); }
     // the gene lab by the pod: Sampler, Sequencer, Splice Rig
     if (p.has('sampler') && max >= 7 && !this.lab && this.herd().length && this.has('plank') >= 24) this.lab = this.roomNear(7, 5, [at(0, -7), ...sides(7), at(7, -7), at(-7, -7), at(7, 7), at(-7, 7), ...sides(9)], 'gene lab', nearPod);
     if (this.lab?.done) this.furnish(this.lab, ['sampler', 'sequencer', ...(p.has('splice_rig') ? ['splice_rig'] : [])]);
@@ -331,7 +333,7 @@ export class Bot {
     if (!p.done('teo_dies')) return;
     // (the storeroom and the Memorial fit the 4 x 4 cap: they are the first Colony Index rooms; the breeding pen's
     // nest, trough and two beds wait for CI 1's 8 x 8)
-    if (p.has('room:breeding_pen') && max >= 7 && !this.bpen && this.has('plank') >= 30) this.bpen = this.room(8, 7, at(-11, -10), 'breeding pen');
+    if (p.has('room:breeding_pen') && max >= 7 && !this.bpen && this.has('plank') >= 30) this.bpen = this.room(8, 7, at(-11, -10), 'breeding pen', null, { floor: true });
     if (this.bpen?.done) this.furnish(this.bpen, ['nest', 'trough', 'straw_bed', 'straw_bed']);
     if (p.has('crate') && !this.store && this.has('plank') >= 20) this.store = this.room(4, 4, at(10, -8), 'storeroom');
     if (this.store?.done) this.furnish(this.store, ['crate', 'crate']);
@@ -351,7 +353,7 @@ export class Bot {
     if (p.has('research_desk') && !this.study && this.has('plank') >= 24) this.study = this.room(6, 4, at(12, -4), 'research room');
     if (this.study?.done) this.furnish(this.study, ['research_desk', 'shelf']);
     // the Barn: a pen with a window, a lamp and a bed each
-    if (p.has('room:barn') && p.has('opening:window') && !this.barn && this.bunk && this.has('plank') >= 36) this.barn = this.room(8, 6, at(-14, 18), 'barn', null, { window: true });
+    if (p.has('room:barn') && p.has('opening:window') && !this.barn && this.bunk && this.has('plank') >= 36) this.barn = this.room(8, 6, at(-14, 18), 'barn', null, { window: true, floor: true });
     if (this.barn?.done) this.furnish(this.barn, ['trough', 'straw_bed', 'straw_bed', 'lamp']);
   }
   /** the kinds standing (or staked) in a room */
@@ -556,7 +558,7 @@ export class Bot {
     // the Deepwood (CI 3): two Knucklers and a Spiracle for the Fourhand (its arms)
     if (p.tier >= 3 && n('knuckler') < 2) return { sp: 'knuckler' };
     if (p.tier >= 3 && n('spiracle') < 1) return { sp: 'spiracle' };
-    if (herd.length < 4 + p.tier) return { sp: null };
+    if (herd.length < 3 + p.tier) return { sp: null };
     return null;
   }
   private beasts() {
@@ -577,6 +579,16 @@ export class Bot {
         const s = this.site('cage_trap', at, { n: traps.length + 1 });
         if (s && typeof s !== 'string') this.log(`TRAP for the ${target.sp} herd at ${target.x.toFixed(0)},${target.z.toFixed(0)}`);
       }
+    }
+    // (an empty trap whose nearest wild beast is not one wanted comes down: a baited trap by the first herd lured the same
+    // kind again and again, six mouths at 0:30 the leaves could not feed)
+    if (p.done('capture')) for (const t of (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead && b.status !== 'blocked')) {
+      const lured = (this.g.world.creatures as Any[]).find((c) => !c.dead && c.__lure === t.id);
+      const near = lured ?? (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__lure && R.catchable(c) && Math.hypot(c.x - t.x, c.z - t.z) < 20).sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z))[0];
+      const sp = near ? this.spOf(near) : null, ok = !!want && !!sp && (want.sp ? sp === want.sp : !have.has(sp));
+      if (ok || (!near && want)) continue;
+      if (lured) { lured.__lure = 0; lured.__job = 0; }
+      this.f.remove(t, true); this.log(`TRAP taken down at ${t.x.toFixed(0)},${t.z.toFixed(0)} (${sp ?? 'nothing'} by it, ${want ? want.sp ?? 'a new kind' : 'no catch'} wanted)`);
     }
     // the first tame beast: the Neural Tab, then the hauler job
     const hauler = herd.find((b) => b.jobs?.includes('hauler'));
