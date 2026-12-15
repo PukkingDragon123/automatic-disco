@@ -6,19 +6,19 @@
 import * as THREE from 'three';
 import { GN_DECL, gbuf, F_EMIT } from '../../gfx/gbuf';
 
-const V = `attribute vec3 aCol; attribute float aSize; attribute float aA; uniform float uScale; varying vec3 vCol; varying float vA;
-void main(){ vCol = aCol; vA = aA; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(aSize * uScale / max(1.0, -mv.z), 1.0, 72.0); gl_Position = projectionMatrix * mv; }`;
+const V = `attribute vec3 aCol; attribute float aSize; attribute float aA; uniform float uScale, uMax; varying vec3 vCol; varying float vA;
+void main(){ vCol = aCol; vA = aA; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = clamp(aSize * uScale / max(1.0, -mv.z), 1.0, uMax); gl_Position = projectionMatrix * mv; }`;
 const F_ALPHA = `varying vec3 vCol; varying float vA;
 // smoke and dust as pixel art: a round puff whose cover is dithered on the SCREEN's pixels (4 x 4 Bayer), so a big
 // near puff frays at its edge pixel by pixel instead of breaking into a sprite-sized 8 x 8 grid of blocks
 float b2(vec2 v) { return mod(2.0 * v.x + 3.0 * v.y, 4.0); }
 float bayer4(vec2 p) { vec2 q = mod(floor(p), 4.0); return (4.0 * b2(mod(q, 2.0)) + b2(floor(q / 2.0)) + 0.5) / 16.0; }
 void main(){ vec2 q = gl_PointCoord - 0.5; float r = length(q) * 2.0; if (r > 1.0) discard;
-  float a = vA * (1.0 - r * r * 0.85); if (a < bayer4(gl_FragCoord.xy) * 0.95) discard;
+  float a = vA * 0.72 * (1.0 - r * r * 0.9); if (a < bayer4(gl_FragCoord.xy) * 0.95) discard;
   float sh = floor((1.08 - r * 0.3 - q.y * 0.25) * 4.0 + 0.5) / 4.0;
   gl_FragColor = vec4(vCol * sh, 0.62); gNormal = vec4(0.0); }`;
 const F_ADD = `varying vec3 vCol; varying float vA;
-void main(){ vec2 d = abs(gl_PointCoord - 0.5); float r = max(d.x, d.y); if (r > 0.5) discard; float a = floor(vA * 4.0 + 0.5) / 4.0 * (r < 0.25 ? 1.0 : 0.45); gl_FragColor = vec4(vCol * a * 2.0, 0.0); gNormal = vec4(0.0); }`;
+void main(){ vec2 d = abs(gl_PointCoord - 0.5); float r = max(d.x, d.y); if (r > 0.5) discard; float a = floor(vA * 4.0 + 0.5) / 4.0 * (r < 0.2 ? 1.0 : 0.3); gl_FragColor = vec4(vCol * a * 1.5, 0.0); gNormal = vec4(0.0); }`;
 
 class Pool {
   readonly pts: THREE.Points;
@@ -26,8 +26,10 @@ class Pool {
   private P: Float32Array; private Vv: Float32Array; private C: Float32Array; private S: Float32Array; private A: Float32Array;
   private life: Float32Array; private age: Float32Array; private drag: Float32Array; private grow: Float32Array; private s0: Float32Array;
   private geo = new THREE.BufferGeometry();
-  readonly u = { uScale: { value: 1100 } };
+  readonly u = { uScale: { value: 1100 }, uMax: { value: 72 } };
   constructor(readonly cap: number, additive: boolean) {
+    // a block's on-screen cap: fire and sparks stay small pixel squares, smoke may spread wider (and thins)
+    this.u.uMax.value = additive ? 18 : 34;
     this.P = new Float32Array(cap * 3); this.Vv = new Float32Array(cap * 3); this.C = new Float32Array(cap * 3);
     this.S = new Float32Array(cap); this.A = new Float32Array(cap); this.life = new Float32Array(cap); this.age = new Float32Array(cap);
     this.drag = new Float32Array(cap); this.grow = new Float32Array(cap); this.s0 = new Float32Array(cap);
@@ -114,18 +116,18 @@ export class BattleFx {
   scale(h: number, fov: number) { const s = h / (2 * Math.tan(THREE.MathUtils.degToRad(fov) / 2)); this.hot.u.uScale.value = s; this.soft.u.uScale.value = s; }
 
   boom(x: number, y: number, z: number, size: number, vx = 0, vz = 0) {
-    const n = Math.round(60 * size);
+    const n = Math.round(44 * size);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2, e = r(0.8), sp = (6 + Math.random() * 26) * Math.sqrt(size);
-      this.hot.add(x + r(2), y + r(2), z + r(2), vx + Math.cos(a) * Math.cos(e) * sp, Math.sin(e) * sp, vz + Math.sin(a) * Math.cos(e) * sp, pickc(FIRE), (2.2 + Math.random() * 3.5) * Math.sqrt(size), 0.5 + Math.random() * 0.9, 1.6, 0.8);
+      this.hot.add(x + r(2), y + r(2), z + r(2), vx + Math.cos(a) * Math.cos(e) * sp, Math.sin(e) * sp, vz + Math.sin(a) * Math.cos(e) * sp, pickc(FIRE), (1.1 + Math.random() * 1.6) * Math.sqrt(size), 0.4 + Math.random() * 0.7, 1.8, 0.3);
     }
     for (let i = 0; i < n * 0.6; i++) {
       const a = Math.random() * Math.PI * 2, sp = 30 + Math.random() * 70;
       this.hot.add(x, y, z, vx + Math.cos(a) * sp, r(20), vz + Math.sin(a) * sp, pickc(SPARK), 0.9 + Math.random() * 0.8, 0.6 + Math.random() * 1.1, 0.7);
     }
-    for (let i = 0; i < n * 0.5; i++) {
+    for (let i = 0; i < n * 0.35; i++) {
       const a = Math.random() * Math.PI * 2, sp = 3 + Math.random() * 10;
-      this.soft.add(x + r(3), y + r(3), z + r(3), vx * 0.6 + Math.cos(a) * sp, r(4), vz * 0.6 + Math.sin(a) * sp, pickc(SMOKE), (4 + Math.random() * 4) * Math.sqrt(size), 2.5 + Math.random() * 3, 0.35, 1.8);
+      this.soft.add(x + r(3), y + r(3), z + r(3), vx * 0.6 + Math.cos(a) * sp, r(4), vz * 0.6 + Math.sin(a) * sp, pickc(SMOKE), (2.4 + Math.random() * 2.4) * Math.sqrt(size), 2 + Math.random() * 2.4, 0.35, 1.1);
     }
     this.rings.add(x, y, z, 16 * size, 0xffb060, 0.55);
     this.rings.add(x, y, z, 9 * size, 0xfff4d0, 0.3);
