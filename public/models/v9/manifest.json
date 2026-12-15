@@ -3222,8 +3222,8 @@
  "pen_cage_trap": {
   "name": "pen_cage_trap",
   "file": "models/v9/pen_cage_trap.glb",
-  "bytes": 137956,
-  "tris": 3069,
+  "bytes": 172304,
+  "tris": 4092,
   "atlas": 256,
   "density": 32,
   "min": [

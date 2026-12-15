@@ -109,4 +109,13 @@ m.anchor('in', (0.0, 0.0, 0.3))
 # ---- hero pass (V9 4.1): colour, hardware, function cues, wear
 import _detail as D
 D.stencil(m, D.hit(m, (-3, 0.9, 0.0), D.LEFT), 'TRAP', (0.5, 0.2), fg=0x1e232c)
+# V9 4.2: bodged together: copper wire lashed and zip-tied where the bars cross the stiffeners
+import _diy as DY  # noqa: E402
+for s in (-1, 1):
+    for k in (2, 5, 8):
+        DY.lash(b, (s * x0, 0.67, -z0 + k * 1.84 / 11), "y", r=0.012, turns=3, wire=0.005)
+    for k in (3, 7, 10):
+        DY.ztie(b, (s * x0, 1.05, -z0 + k * 1.84 / 11), "y", r=0.011, ang=s * 1.57, zone='ziptie_white')
+for k in (2, 6, 9):
+    DY.ztie(b, (-x0 + k * W / 11, 0.67, -z0), 'y', r=0.011, ang=3.14, zone='ziptie_white')
 m.export()
