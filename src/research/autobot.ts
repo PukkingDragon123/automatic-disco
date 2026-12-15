@@ -215,12 +215,12 @@ export class Bot {
       // (a little of everything that waits first: a trap's bait, a wall's planks, a door's rod; then the stocks. The
       // fodder the herd eats would otherwise keep the fabricator from ever reaching the planks)
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 && this.has('leaves') >= 4],
-      ['planks', () => this.has('plank') < 16 && this.has('wood') >= 2 && p.done('plates')],
+      ['planks', () => this.has('plank') < 24 && this.has('wood') >= 2 && p.done('plates')],
       ['iron_ingot', () => this.has('iron_ingot') < 3 && this.has('ore') >= 2 && this.has('wood') >= 1 && p.done('plates')],
       ['iron_rod', () => this.has('iron_rod') < 3 && this.has('iron_ingot') >= 1 && p.done('plates')],
       // (the pen's straw beds take fibre: before the herd's second helping, or the herd eats the leaves first)
       ['fibre', () => p.has('hand:fibre') && p.done('capture') && this.has('fibre') < (this.bpen || this.bunk ? 16 : 8) && this.has('leaves') >= 2],
-      ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 6 && this.has('leaves') >= 4],
+      ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 4 && this.has('leaves') >= 4],
       // (the ten plates by hand come before the planks: the shed is staked the moment they are in)
       ['planks', () => this.has('plank') < 40 && this.has('wood') >= 2 && (p.done('plates') || this.has('ore') < 2)],
       // (the 0:04 lesson first: plates as soon as three ingots are in, the ingots for them next)
@@ -293,7 +293,7 @@ export class Bot {
     const nearPod = (o: Outline) => { const b = boundsOf(o); return [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]].every(([x, z]) => Math.hypot(x - pod.x, z - pod.z) <= NEAR_POD); };
     // (the pod stands on uneven ground: each side of it is tried in turn)
     const sides = (r: number) => [at(-r, 0), at(r, 0), at(0, r), at(0, -r)];
-    if (p.has('smelter') && !this.work && this.pen?.done && this.inRoom(this.pen, 'trough') && this.inRoom(this.pen, 'straw_bed') && this.has('plank') >= 24) this.work = this.roomNear(S(7), 4, sides(7), 'work room', nearPod);
+    if (p.has('smelter') && !this.work && this.pen?.done && this.inRoom(this.pen, 'trough') && this.inRoom(this.pen, 'straw_bed') && this.has('plank') >= 16) this.work = this.roomNear(S(7), 4, sides(7), 'work room', nearPod);
     // (the Implant Table first; the smelter where it fits, the work room or the shed)
     if (this.work?.done) {
       this.furnish(this.work, [...(p.has('implant_table') ? ['implant_table'] : []), ...(p.has('lamp') ? ['lamp'] : [])]);
