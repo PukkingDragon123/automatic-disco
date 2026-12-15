@@ -211,7 +211,8 @@ export class Bot {
     if (foodLow) order.push('leaves');
     if (woodLow < 8) order.push('wood');
     // (the gravel first while the lab waits on glass: its sand, and the smelter's own twelve)
-    if (this.path.done('machine_plate')) order.push(...(this.glassNeed() > this.has('glass') ? ['gravel', 'copper_ore', 'coal'] : ['copper_ore', 'coal', 'gravel']).filter(farOk));
+    // (and the lab's copper before that: twelve wire, six ore, and the Sequencer waited on them to 0:57)
+    if (this.path.done('machine_plate')) order.push(...(this.copperShort() ? ['copper_ore', 'gravel', 'coal'] : this.glassNeed() > this.has('glass') ? ['gravel', 'copper_ore', 'coal'] : ['copper_ore', 'coal', 'gravel']).filter(farOk));
     if (leafLow) order.push('leaves');
     if (!armsWood && (woodLow < 16 || (woodLow < 30 && !(this.f?.sites?.list?.length)))) order.push('wood');
     // (the first errand with a source in the control range)
@@ -277,7 +278,8 @@ export class Bot {
       // fodder the herd eats would otherwise keep the fabricator from ever reaching the planks)
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 + herdN && this.has('leaves') >= 2],
       // (the lab benches' wire and sand once the lab stands: behind the planks, 27 copper ingots sat unwound at 0:48)
-      ['copper_wire', () => !!this.lab?.done && this.wireNeed() > this.has('copper_wire') && this.has('copper_ingot') >= 1],
+      ['copper_wire', () => this.wireNeed() > this.has('copper_wire') && this.has('copper_ingot') >= 1],
+      ['copper_ingot', () => this.copperShort(true) && !this.count('smelter') && this.has('copper_ore') >= 2 && this.has('wood') >= 1],
       // (and the Sequencer's reagent, a vial each: last in the list, the vials waited on it for a quarter of an hour)
       ['reagent', () => p.has('hand:reagent') && this.count('sequencer') > 0 && !this.path.done('dungbull') && this.has('reagent') < 2 && this.has('charcoal') >= 1 && this.has('leaves') >= 3],
       ['charcoal', () => p.has('hand:reagent') && this.count('sequencer') > 0 && !this.path.done('dungbull') && this.has('reagent') < 2 && this.has('charcoal') < 1 && this.has('wood') >= 1],
@@ -630,6 +632,8 @@ export class Bot {
     this.site('pole', at, { n: this.count('pole') + 1 });
     return false;
   }
+  /** the lab benches' wire not yet in hand (as wire, ingots and, unless `noOre`, ore) */
+  copperShort(noOre = false) { return this.wireNeed() > this.has('copper_wire') + this.has('copper_ingot') * 2 + (noOre ? 0 : this.has('copper_ore') * 2); }
   /** copper wire the lab benches still to be built want */
   wireNeed() {
     if (!this.path.has('sampler')) return 0;
@@ -678,9 +682,10 @@ export class Bot {
     // what the Dungbull and the Fourhand want, in order; the first with a herd in reach is trapped for (the herds wander:
     // a Mossback herd 90 m out held the Gapejaw at 30 m back, and the 0:28 row with it)
     const list: string[] = [];
-    if (n('mossback') < 1) list.push('mossback');
-    if (n('gapejaw') < 1) list.push('gapejaw');
+    // (both Mossbacks first while their herd is near: the second was wanted after the Gapejaw, and by then the herd
+    // had wandered out of the traps' reach for the hour)
     if (n('mossback') < 2) list.push('mossback');
+    if (n('gapejaw') < 1) list.push('gapejaw');
     // the Deepwood (CI 3): two Knucklers and a Spiracle for the Fourhand (its arms)
     if (p.tier >= 3 && n('knuckler') < 2) list.push('knuckler');
     if (p.tier >= 3 && n('spiracle') < 1) list.push('spiracle');
