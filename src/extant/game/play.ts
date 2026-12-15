@@ -36,6 +36,7 @@ import { Brood } from './brood';
 import { Senses } from './senses';
 import { keepInkless, inkless } from './look';
 import { placeholderBody } from './placeholder';
+import { loadEnv } from '../env/assets';
 
 export interface RunOpts {
   sp: string; mode: 'pack' | 'solo'; seed: number;
@@ -129,6 +130,7 @@ export class Game implements Screen {
 
   private async build() {
     const o = this.opts;
+    await loadEnv();
     this.W = new HollowRiver(o.seed);
     this.scene.add(this.W.meshes());
     this.flora = new Flora(this.W, o.seed ^ 0x3c1);

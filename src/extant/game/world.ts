@@ -8,6 +8,9 @@ import * as THREE from 'three';
 import { Rand, clamp, smooth } from '../../core/rand';
 import { Noise } from '../../core/noise';
 import { inkless } from './look';
+import { envAssets } from '../env/assets';
+import { GroundField, groundMaterial } from '../env/ground';
+import { waterMesh as valleyWater } from '../env/water';
 
 export const SIZE = 600;
 const N = SIZE, V = N + 1;
@@ -28,7 +31,14 @@ export class HollowRiver {
   readonly group = new THREE.Group();
   waterObj: THREE.Mesh | null = null;
   terrainMat: THREE.MeshStandardMaterial | null = null;
-  readonly U = { uDry: { value: 0 }, uDrop: { value: 0 }, uTime: { value: 0 }, uSky: { value: new THREE.Color(0x9ab4c8) } };
+  readonly U = { uDry: { value: 0 }, uDrop: { value: 0 }, uTime: { value: 0 }, uSky: { value: new THREE.Color(0x9ab4c8) },
+    // the light the valley's materials see (env/valley.ts sets them each frame)
+    uDay: { value: 1 }, uSunC: { value: new THREE.Color(1, 0.95, 0.85) }, uSkyZ: { value: new THREE.Color(0.35, 0.5, 0.75) }, uSkyH: { value: new THREE.Color(0.6, 0.68, 0.75) },
+    uSunDir: { value: new THREE.Vector3(0.5, 0.8, 0.3).normalize() }, uWind: { value: new THREE.Vector2(0.35, 0.12) } };
+  /** the ground's layers and water levels on the 2 m grid (the environment's terrain; null without its assets) */
+  field: GroundField | null = null;
+  /** each wallow's wet-season surface: under the lowest point of its rim, so its water stays in the bowl */
+  private wl: number[] = [];
 
   constructor(seed: number) {
     this.seed = seed;
@@ -47,6 +57,11 @@ export class HollowRiver {
     const oc: [number, number, number, number][] = [[150, -150, 30, 15], [80, 150, 18, 9], [300, 165, 20, 10], [420, -140, 22, 11], [520, 170, 16, 8], [230, -200, 14, 7]];
     for (const [z, dx, rr, h] of oc) this.outcrops.push({ x: clamp(this.riverX(z) + dx + r.range(-15, 15), 40, 560), z: z + r.range(-12, 12), r: rr, h: h * r.range(0.85, 1.2) });
     this.build();
+    for (const w of this.wallows) {
+      let rim = Infinity;
+      for (let a = 0; a < 32; a++) { const t = (a / 32) * Math.PI * 2; rim = Math.min(rim, this.height(w.x + Math.sin(t) * w.r, w.z + Math.cos(t) * w.r)); }
+      this.wl.push(Math.min(this.height(w.x, w.z) + 0.45, rim - 0.1));
+    }
   }
   riverX(z: number) { const t = z / SIZE * Math.PI * 2; return 300 + 72 * Math.sin(t * 0.9 + this.phi[0]) + 22 * Math.sin(t * 2.3 + this.phi[1]); }
   /** valley floor height (the river's banks), falling to the south */
@@ -90,9 +105,23 @@ export class HollowRiver {
     const L = this.lake;
     if (Math.hypot((x - L.x) / L.rx, (z - L.z) / L.rz) < 1.3) return L.level;
     if (Math.abs(x - this.riverX(z)) < this.halfW(z) + 5) return this.riverLevel(z);
-    for (const w of this.wallows) if (Math.hypot(x - w.x, z - w.z) < w.r * 1.2) return this.height(w.x, w.z) + 0.45;
+    for (let i = 0; i < this.wallows.length; i++) { const w = this.wallows[i]; if (Math.hypot(x - w.x, z - w.z) < w.r * 1.15) return this.wl[i]; }
     return -Infinity;
   }
+  /** the nearest body of water and its wet-season level (the river's at this z when nothing is nearer); real when
+   *  the point is within that body's reach (the shoreline itself is per pixel, from the heights) */
+  waterNear(x: number, z: number): { level: number; wallow: boolean; lake: boolean; real: boolean } {
+    const lq = this.lakeQ(x, z);
+    if (lq < 1.6) return { level: this.lake.level, wallow: false, lake: true, real: lq < 1.4 };
+    let bi = -1, bq = Infinity;
+    for (let i = 0; i < this.wallows.length; i++) { const w = this.wallows[i], q = Math.hypot(x - w.x, z - w.z) / w.r; if (q < bq) { bq = q; bi = i; } }
+    if (bq < 1.7) return { level: this.wl[bi], wallow: true, lake: false, real: bq < 1.2 };
+    return { level: this.riverLevel(z), wallow: false, lake: false, real: this.riverDist(x, z) < this.halfW(z) + 12 };
+  }
+  /** distance from the lake's centre in its radii */
+  lakeQ(x: number, z: number) { const L = this.lake; return Math.hypot((x - L.x) / L.rx, (z - L.z) / L.rz); }
+  /** distance to the nearest outcrop's centre in its radii */
+  outcropQ(x: number, z: number) { let q = Infinity; for (const o of this.outcrops) q = Math.min(q, Math.hypot(x - o.x, z - o.z) / o.r); return q; }
   /** the water surface now (the dry season lowers it; wallows dry out faster) */
   water = (x: number, z: number): number => {
     const l = this.levelAt(x, z); if (l === -Infinity) return l;
@@ -123,8 +152,51 @@ export class HollowRiver {
 
   // ------------------------------------------------------------------------------------------------ meshes
   meshes() {
-    this.group.add(this.terrainMesh(), this.waterMesh(), this.rockMesh());
+    const A = envAssets, rocks = this.rockMesh(!A);
+    if (A) {
+      // the environment's ground and water (env/ground.ts, env/water.ts); the boulders are the flora's (env/plants.ts)
+      this.field = new GroundField(this, 2, N);
+      this.group.add(this.groundMesh(this.field, A), valleyWater(this, A, this.U, this.heightTex()));
+      // (?ab=1: the placeholder ground and water too, hidden, so ab() can compare the two in one page)
+      if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('ab') === '1') {
+        const plain = new THREE.Group(); plain.name = 'plain'; plain.visible = false;
+        plain.add(this.terrainMesh(), this.waterMesh());
+        this.group.add(plain);
+      }
+    } else this.group.add(this.terrainMesh(), this.waterMesh());
+    if (rocks) this.group.add(rocks);
     return this.group;
+  }
+  /** QA: show the placeholder ground and water (built with ?ab=1) instead of the environment's */
+  ab(plain: boolean) {
+    for (const o of this.group.children) {
+      if (o.name === 'plain') o.visible = plain;
+      else if (o.name === 'terrain' || o.name === 'water') o.visible = !plain;
+    }
+  }
+  private hTex: THREE.DataTexture | null = null;
+  /** the heights as a float texture (1 m texels, read with texelFetch) */
+  heightTex() {
+    if (this.hTex) return this.hTex;
+    const t = (this.hTex = new THREE.DataTexture(this.H, V, V, THREE.RedFormat, THREE.FloatType));
+    t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true;
+    return t;
+  }
+  private groundMesh(F: GroundField, A: NonNullable<typeof envAssets>) {
+    const S = 2, M = N / S, VV = M + 1, pos = new Float32Array(VV * VV * 3);
+    for (let j = 0; j < VV; j++) for (let i = 0; i < VV; i++) { const k = (j * VV + i) * 3; pos[k] = i * S; pos[k + 1] = this.H[j * S * V + i * S]; pos[k + 2] = j * S; }
+    const idx = new Uint32Array(M * M * 6);
+    let p = 0;
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const a = j * VV + i, b = a + 1, c = a + VV, d = c + 1; idx[p++] = a; idx[p++] = c; idx[p++] = b; idx[p++] = b; idx[p++] = c; idx[p++] = d; }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
+    F.attributes(g);
+    const m = groundMaterial(A, this.U);
+    this.terrainMat = m;
+    const mesh = new THREE.Mesh(g, inkless(m));
+    mesh.receiveShadow = true; mesh.name = 'terrain'; mesh.userData.noBlur = true;
+    return mesh;
   }
   private terrainMesh() {
     const S = 2, M = N / S, VV = M + 1, pos = new Float32Array(VV * VV * 3), col = new Float32Array(VV * VV * 3), grass = new Float32Array(VV * VV), wet = new Float32Array(VV * VV);
@@ -251,8 +323,14 @@ gl_FragColor.a = smoothstep(0.0, mix(0.12, 0.07, vWal), wD) * mix(mix(0.5, 0.92,
     return mesh;
   }
   /** boulders: noise-displaced stones, clustered on the outcrops, strewn on the slopes and in the riverbed */
-  private rockMesh() {
+  private rockMesh(draw: boolean) {
     const r = new Rand(this.seed ^ 0x5eed), grp = new THREE.Group(), geos: THREE.BufferGeometry[] = [];
+    if (!draw) {
+      // the same draws as the drawn stones' shapes take, so the boulders stand where they always did
+      for (let v = 0; v < 5; v++) { r.range(0.8, 1.3); r.range(0.45, 0.8); r.range(0.8, 1.2); }
+      this.placeRocks(r);
+      return null;
+    }
     for (let v = 0; v < 5; v++) {
       const g = new THREE.IcosahedronGeometry(1, 3), p = g.attributes.position as THREE.BufferAttribute, col: number[] = [];
       const nz = new Noise(this.seed + v * 31), q = new THREE.Vector3(), sq = [r.range(0.8, 1.3), r.range(0.45, 0.8), r.range(0.8, 1.2)];
@@ -270,16 +348,7 @@ gl_FragColor.a = smoothstep(0.0, mix(0.12, 0.07, vWal), wD) * mix(mix(0.5, 0.92,
       geos.push(g);
     }
     const mat = inkless(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.93, metalness: 0 }));
-    const place: [number, number, number][] = [];
-    for (const o of this.outcrops) {
-      const n = Math.round(o.r / 2.2);
-      for (let i = 0; i < n; i++) { const a = r.range(0, 6.28), d = Math.sqrt(r.next()) * o.r * 0.95; place.push([o.x + Math.sin(a) * d, o.z + Math.cos(a) * d, r.range(1.8, 4.5) * (1 - d / o.r * 0.5)]); }
-    }
-    for (let i = 0; i < 140; i++) {
-      const x = r.range(10, 590), z = r.range(10, 590), d = this.riverDist(x, z), w = this.halfW(z);
-      if (d < w + 1 ? r.chance(0.6) : d > 110 ? r.chance(0.55) : r.chance(0.15)) place.push([x, z, d < w + 1 ? r.range(0.4, 1.1) : r.range(0.5, 2.2)]);
-    }
-    this.rocks = place;
+    const place = this.placeRocks(r);
     const counts = [0, 0, 0, 0, 0];
     const meshes = geos.map((g, v) => { const im = new THREE.InstancedMesh(g, mat, place.length); im.castShadow = true; im.receiveShadow = true; im.count = 0; counts[v] = 0; return im; });
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
@@ -292,6 +361,20 @@ gl_FragColor.a = smoothstep(0.0, mix(0.12, 0.07, vWal), wD) * mix(mix(0.5, 0.92,
     for (const im of meshes) { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); grp.add(im); }
     grp.name = 'rocks';
     return grp;
+  }
+  /** where the boulders lie: clustered on the outcrops, strewn on the slopes and in the riverbed */
+  private placeRocks(r: Rand) {
+    const place: [number, number, number][] = [];
+    for (const o of this.outcrops) {
+      const n = Math.round(o.r / 2.2);
+      for (let i = 0; i < n; i++) { const a = r.range(0, 6.28), d = Math.sqrt(r.next()) * o.r * 0.95; place.push([o.x + Math.sin(a) * d, o.z + Math.cos(a) * d, r.range(1.8, 4.5) * (1 - d / o.r * 0.5)]); }
+    }
+    for (let i = 0; i < 140; i++) {
+      const x = r.range(10, 590), z = r.range(10, 590), d = this.riverDist(x, z), w = this.halfW(z);
+      if (d < w + 1 ? r.chance(0.6) : d > 110 ? r.chance(0.55) : r.chance(0.15)) place.push([x, z, d < w + 1 ? r.range(0.4, 1.1) : r.range(0.5, 2.2)]);
+    }
+    this.rocks = place;
+    return place;
   }
   /** boulder positions and radii (physics colliders, AI obstacles) */
   rocks: [number, number, number][] = [];

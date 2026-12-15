@@ -560,3 +560,43 @@ and its item textures (the same author's game; hand-built, no third-party assets
 The wall pictures are the colony posters (`public/posters/wall`, see "Colony posters" above) and copies of the ship
 hub's prints and photos in `public/models/deco/pics/` (see "Real pictures" above for their sources and licences).
 
+
+## EXTANT (src/extant, public/extant)
+
+### EXTANT environment: Hollow River (tools/blender/extant_env, public/extant/env)
+The valley's ground layers, the plant atlas and the bark are cut from these Poly Haven scans (fetched and packed by
+`tools/blender/extant_env/build.py`, `npm run extant:env:build`): the ground textures resized and packed into two
+texture arrays; leaves, fronds, needles, grass blades and moss cut out of the plant models' own leaf textures into one
+alpha-tested atlas (some recoloured, the cycad's leaflets drawn); the plant and prop shapes (tree ferns, cycads,
+araucarias, podocarps, ferns, horsetails, reeds, logs, stumps, branches, boulders, bones) are built procedurally in
+Blender. The macro-variation, caustic, ripple and foam maps are generated. No other third-party assets.
+
+| file (use) | source asset | page | author(s) | licence |
+|---|---|---|---|---|
+| `ground_a.webp`, `ground_n.webp` (ground: floodplain grass) | Sparse Grass | https://polyhaven.com/a/sparse_grass | Amal Kumar | CC0 1.0 |
+| `ground_a.webp`, `ground_n.webp` (ground: moss and short turf) | Forest Ground 01 | https://polyhaven.com/a/forrest_ground_01 | Rob Tuytel | CC0 1.0 |
+| `ground_a.webp`, `ground_n.webp` (ground: damp dark soil) | Mud Forest | https://polyhaven.com/a/mud_forest | eye-candy.xyz | CC0 1.0 |
+| `ground_a.webp`, `ground_n.webp` (ground: wallow mud) | Brown Mud 02 | https://polyhaven.com/a/brown_mud_02 | Rob Tuytel | CC0 1.0 |
+| `ground_a.webp`, `ground_n.webp` (ground: sand bars) | Forest Sand 01 | https://polyhaven.com/a/forrest_sand_01 | Rob Tuytel | CC0 1.0 |
+| `ground_a.webp`, `ground_n.webp` (ground: gravel bars and river stones) | Ganges River Pebbles | https://polyhaven.com/a/ganges_river_pebbles | Amal Kumar | CC0 1.0 |
+| `ground_a.webp`, `ground_n.webp` (ground: leaf litter under the conifers) | Forest Leaves 04 | https://polyhaven.com/a/forest_leaves_04 | Rob Tuytel | CC0 1.0 |
+| `ground_a.webp`, `ground_n.webp` (ground: outcrop rock seen from above) | Aerial Rocks 02 | https://polyhaven.com/a/aerial_rocks_02 | Rob Tuytel | CC0 1.0 |
+| `ground_a.webp`, `ground_n.webp` (ground: boulder rock) | Rock Face 03 | https://polyhaven.com/a/rock_face_03 | Dario Barresi, Rico Cilliers | CC0 1.0 |
+| `flora_c.webp`, `flora_n.webp`, `flora.glb` (plant atlas) | Fern 02 | https://polyhaven.com/a/fern_02 | Rob Tuytel, Rico Cilliers | CC0 1.0 |
+| `flora_c.webp`, `flora_n.webp`, `flora.glb` (plant atlas) | Fir Tree 01 | https://polyhaven.com/a/fir_tree_01 | Rob Tuytel, Rico Cilliers | CC0 1.0 |
+| `flora_c.webp`, `flora_n.webp`, `flora.glb` (plant atlas) | Pine Tree 01 | https://polyhaven.com/a/pine_tree_01 | Rob Tuytel, Rico Cilliers | CC0 1.0 |
+| `flora_c.webp`, `flora_n.webp`, `flora.glb` (plant atlas) | Grass Medium 01 | https://polyhaven.com/a/grass_medium_01 | Rob Tuytel, Rico Cilliers | CC0 1.0 |
+| `flora_c.webp`, `flora_n.webp`, `flora.glb` (plant atlas) | Grass Medium 02 | https://polyhaven.com/a/grass_medium_02 | Rico Cilliers | CC0 1.0 |
+| `flora_c.webp`, `flora_n.webp`, `flora.glb` (plant atlas) | Moss 01 | https://polyhaven.com/a/moss_01 | Rob Tuytel | CC0 1.0 |
+| `flora_c.webp`, `flora_n.webp`, `flora.glb` (plant atlas) | Shrub 02 | https://polyhaven.com/a/shrub_02 | Rico Cilliers | CC0 1.0 |
+| `flora_c.webp`, `flora_n.webp`, `flora.glb` (plant atlas) | Palm Bark | https://polyhaven.com/a/palm_bark | Charlotte Baglioni | CC0 1.0 |
+| `flora_c.webp`, `flora_n.webp`, `flora.glb` (plant atlas) | Pine Bark | https://polyhaven.com/a/pine_bark | Dimitrios Savva | CC0 1.0 |
+| `flora_c.webp`, `flora_n.webp`, `flora.glb` (plant atlas) | Bark Brown 02 | https://polyhaven.com/a/bark_brown_02 | Rob Tuytel | CC0 1.0 |
+
+### EXTANT UI fonts (public/extant/ui/fonts)
+Web subsets (woff2) of two open fonts; each face's licence is beside it.
+
+| face | files | author | licence | licence file |
+|---|---|---|---|---|
+| EB Garamond (roman, italic) | `eb-garamond-roman.woff2`, `eb-garamond-italic.woff2` | The EB Garamond Project Authors; Deborah Khodanovich (citation glyphs) | SIL Open Font License 1.1 | `OFL-EBGaramond.txt` |
+| IBM Plex Mono (400, 500) | `plex-mono-400.woff2`, `plex-mono-500.woff2` | IBM Corp. | SIL Open Font License 1.1 | `OFL-IBMPlexMono.txt` |
