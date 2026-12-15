@@ -294,7 +294,7 @@ export class Bot {
     if (p.has('room:pen') && !this.pen && this.has('plank') >= 24) this.pen = this.room(7, 6, at(-11, 8), 'pen');
     if (this.pen?.done) this.furnish(this.pen, ['trough', 'straw_bed', 'straw_bed']);
     // the gene lab by the pod: Sampler, Sequencer, Splice Rig
-    if (p.has('sampler') && !this.lab && this.herd().length && this.has('plank') >= 24) this.lab = this.roomNear(7, 5, [at(0, -7), ...sides(7), ...sides(9)], 'gene lab', nearPod);
+    if (p.has('sampler') && !this.lab && this.herd().length && this.has('plank') >= 24) this.lab = this.roomNear(7, 5, [at(0, -7), ...sides(7), at(7, -7), at(-7, -7), at(7, 7), at(-7, 7), ...sides(9)], 'gene lab', nearPod);
     if (this.lab?.done) this.furnish(this.lab, ['sampler', 'sequencer', ...(p.has('splice_rig') ? ['splice_rig'] : [])]);
     // after Teo: the breeding pen, a storeroom, a mess hall, the Memorial round his grave
     if (!p.done('teo_dies')) return;
@@ -333,15 +333,18 @@ export class Bot {
     for (const [k, n] of need) {
       if (!FDEFS[k as FKind] || !this.path.has(k)) continue;
       if (this.inRoom(r, k) >= n) continue;
-      const b = boundsOf(r.outline), def = FDEFS[k as FKind];
-      let last = '';
+      const b = boundsOf(r.outline), def = FDEFS[k as FKind], pod = this.c.pod;
+      // (a powered machine takes the spot nearest the pod: its plug reaches 7.5 m)
+      const spots: [number, number, number, number][] = [];
       for (const rot of [0, 1]) {
         const w = footW(def, rot), d = footD(def, rot);
-        for (let z = b.z0 + 1; z + d <= b.z1 - 1 && !last.startsWith('ok'); z++) for (let x = b.x0 + 1; x + w <= b.x1 - 1; x++) {
-          const why = this.f.sites.why(k, x, z, rot) ?? this.f.build?.insideWhy?.(k, x, z, rot); if (why) { last = why; continue; }
-          if (this.f.sites.place(k, x, z, rot)) { this.log(`FURNISH ${k} in the ${r.label()}`); last = 'ok'; break; }
-        }
-        if (last === 'ok') break;
+        for (let z = b.z0 + 1; z + d <= b.z1 - 1; z++) for (let x = b.x0 + 1; x + w <= b.x1 - 1; x++) spots.push([x, z, rot, def.power > 0 ? Math.hypot(x + w / 2 - pod.x, z + d / 2 - pod.z) : spots.length]);
+      }
+      spots.sort((a, c) => a[3] - c[3]);
+      let last = '';
+      for (const [x, z, rot] of spots) {
+        const why = this.f.sites.why(k, x, z, rot) ?? this.f.build?.insideWhy?.(k, x, z, rot); if (why) { last = why; continue; }
+        if (this.f.sites.place(k, x, z, rot)) { this.log(`FURNISH ${k} in the ${r.label()}`); last = 'ok'; break; }
       }
       if (last === 'ok') return;
       this.once('furn-' + k + last, `no spot for a ${k} in the ${r.label()}: ${last}`);
