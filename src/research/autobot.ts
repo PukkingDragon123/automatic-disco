@@ -448,10 +448,10 @@ export class Bot {
   spB(b: Any): string { try { return bodyOf(b.genome).base; } catch { return '?'; } }
   private spOf(c: Any): string | null { return c?.sp?.design?.beast ?? null; }
   /** the nearest herd of catchable wild beasts (of `sp`, or of any species the colony lacks), by size and distance */
-  private herdFor(sp: string | null, have: Set<string>): { sp: string; x: number; z: number } | null {
+  private herdFor(sp: string | null, have: Set<string>, ok: (sp: string) => boolean = () => true): { sp: string; x: number; z: number } | null {
     const R = this.ranch, pod = this.c.pod; if (!R) return null;
     // (a trap stands in the pod's control range, ~24 m, for the carrier to bait it, and lures from 20 m: herds out to 40 m)
-    const wild = (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__job && R.catchable(c) && (sp ? this.spOf(c) === sp : !have.has(this.spOf(c)!)) && Math.hypot(c.x - pod.x, c.z - pod.z) < 40);
+    const wild = (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__job && R.catchable(c) && (sp ? this.spOf(c) === sp : !have.has(this.spOf(c)!) && ok(this.spOf(c)!)) && Math.hypot(c.x - pod.x, c.z - pod.z) < 40);
     let best: { sp: string; x: number; z: number } | null = null, bd = 1e9;
     for (const c of wild) {
       const s = this.spOf(c)!, n = wild.filter((o) => this.spOf(o) === s && Math.hypot(o.x - c.x, o.z - c.z) < 10).length;
@@ -459,6 +459,13 @@ export class Bot {
       if (d < bd) { bd = d; best = { sp: s, x: c.x, z: c.z }; }
     }
     return best;
+  }
+  private haulers = new Map<string, boolean>();
+  /** a species whose wild body can haul once it wears a Neural Tab (the first catch's job, the 0:20 row) */
+  canHaul(sp: string): boolean {
+    let v = this.haulers.get(sp);
+    if (v === undefined) { try { v = allowedJobs(scores({ genome: this.ranch.wildGenome(sp, 1), implants: [] } as never), 1).includes('hauler'); } catch { v = false; } this.haulers.set(sp, v); }
+    return v;
   }
   /** the species the next trap is for: any first; after Teo the Dungbull's (two Mossbacks and a Gapejaw), then the
    *  newly opened biomes' (lineages and workers for the Colony Index) */
@@ -483,7 +490,7 @@ export class Bot {
     if (want && p.has('cage_trap') && this.pen) {
       const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead);
       const pending = (this.f.sites.list as Any[]).some((s) => s.kind === 'cage_trap');
-      const target = this.herdFor(want.sp, have) ?? this.herdFor(null, have) ?? (want.sp ? null : this.herdFor(null, new Set()));
+      const target = (!p.done('capture') ? this.herdFor(null, have, (s) => this.canHaul(s)) : null) ?? this.herdFor(want.sp, have) ?? this.herdFor(null, have) ?? (want.sp ? null : this.herdFor(null, new Set()));
       if (!this.herdFor(want.sp, have)) this.once('noherd-' + want.sp, `no ${want.sp ?? 'new'} herd in reach${target ? ': a ' + target.sp + ' instead' : ''}`);
       // (at most three empty traps stand at once, a new one only where no empty one lures the herd wanted)
       const empty = traps.filter((t) => t.status !== 'blocked');
