@@ -53,6 +53,7 @@ export class Bot {
     g.on('beast-alert' as never, ((d: { id?: unknown }) => this.log(`ROGUE ALERT ${who(d?.id)}`)) as never);
     g.on('beast-wrecked' as never, ((d: { id?: unknown; kind?: string }) => this.log(`ROGUE ${who(d?.id)} unbolted the ${d?.kind}`)) as never);
     g.on('destroyed' as never, ((d: { kind?: string; by?: Any }) => this.log(`ROGUE? a ${d?.kind} destroyed by ${d?.by?.species ?? d?.by?.kind ?? d?.by?.name ?? typeof d?.by}`)) as never);
+    g.on('beast-died' as never, ((d: { id?: unknown; cause?: string }) => { const rt = this.ranch?.rtOf?.({ id: d?.id }) ?? [...(this.ranch?.rt?.values?.() ?? [])].find((q: Any) => q.b?.id === d?.id); const by = rt?.c?.lastHitBy ? (this.g.world.creatures as Any[]).find((c) => c.id === rt.c.lastHitBy) : null; this.log(`ROGUE? beast ${d?.id} died (${d?.cause}), last hit by ${by ? `${by.faction} ${this.spOf(by) ?? by.sp?.name}` : 'nothing'}`); }) as never);
     g.on('beast-escaped' as never, ((d: { id?: unknown }) => this.log(`ESCAPED ${who(d?.id)}`)) as never);
     for (const ev of ['beast-escaped', 'beast-died', 'beast-tamed', 'beast-born']) g.on(ev as never, ((d: { id?: number; cause?: string }) => this.log(`${ev.slice(6).toUpperCase()}: beast ${d?.id}${d?.cause ? ' (' + d.cause + ')' : ''}`)) as never);
   }
@@ -230,7 +231,9 @@ export class Bot {
     if (!fab.cur && fab.queue?.length && fab.stuck && fab.stuck !== 'NO POWER') { this.once('fab-drop-' + fab.queue[0].r?.id + fab.stuck, `fabricator: dropped ${fab.queue[0].r?.id} (${fab.stuck})`); fab.cancel(0); }
     if ((fab.queue?.length ?? 0) + (fab.cur ? 1 : 0) >= 2) return;
     // a Neural Tab for each tame beast with no job (the first to haul; the rest take their own best job)
-    const p = this.path, herdN = this.herd().length, needTab = this.herd().some((b) => b.tamed && !b.jobs?.length && !b.implants.some((i: Any) => i.id === 'neural_tab')) && this.has('neural_tab') < 1;
+    const p = this.path, herdN = this.herd().length, noTab = (b: Any) => !b.implants.some((i: Any) => i.id === 'neural_tab');
+    // (the first hauler's tab too: a Stiltwool takes the wool job untabbed, so "no job" never asked for one)
+    const needTab = this.has('neural_tab') < 1 && this.herd().some((b) => b.tamed && noTab(b) && (!b.jobs?.length || (!this.herd().some((o) => o.jobs?.includes('hauler')) && this.canHaul(this.spB(b)))));
     const want: [string, () => boolean][] = [
       ['neural_tab', () => needTab && this.has('copper_wire') >= 2 && this.has('iron_plate') >= 1],
       // (a catch with no bed is in the red and escapes: the pen's first straw bed before the bait)
