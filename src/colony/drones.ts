@@ -19,7 +19,7 @@ export type DroneKind = 'scout' | 'carrier' | 'repair';
 export interface DroneDef { name: string; short: string; speed: number; battery: number; drain: number; hp: number; alt: number; paint: string; size: number }
 export const DRONE_DEF: Record<DroneKind, DroneDef> = {
   scout: { name: 'Scout Drone', short: 'SCOUT', speed: 9, battery: 100, drain: 0.55, hp: 60, alt: 3.2, paint: COL.orange, size: 0.8 },
-  carrier: { name: 'Carrier Drone', short: 'CARRIER', speed: 5, battery: 100, drain: 0.8, hp: 120, alt: 3.6, paint: '#c79a2a', size: 1.25 },
+  carrier: { name: 'Carrier Drone', short: 'CARRIER', speed: 5, battery: 100, drain: 0.6, hp: 120, alt: 3.6, paint: '#c79a2a', size: 1.25 },
   repair: { name: 'Repair Drone', short: 'REPAIR', speed: 6.5, battery: 100, drain: 0.65, hp: 90, alt: 2.8, paint: '#5d7a8a', size: 1.0 },
 };
 export type DroneOrder = { k: 'move'; x: number; z: number } | { k: 'patrol'; pts: [number, number][]; i: number } | { k: 'return' } | { k: 'work'; x: number; z: number } | { k: 'salvage'; piece: WreckPiece } | { k: 'mine'; x: number; z: number };
@@ -143,7 +143,7 @@ export class Drone {
     const sp = this.limping ? LIMP_SPEED : this.speed * (this.input.boost && this.steering ? 1.6 : 1);
     if (simDt > 0) {
       // battery: flying drains it, the pad charges it (from the pod's power)
-      if (this.docked) { this.limping = false; const ch = Math.min(this.def.battery - this.battery, simDt * 2.2); if (ch > 0 && c.vitals.powerOk) { this.battery += ch; c.vitals.spend(ch * 0.05); } }
+      if (this.docked) { this.limping = false; const ch = Math.min(this.def.battery - this.battery, simDt * 3.5); if (ch > 0 && c.vitals.powerOk) { this.battery += ch; c.vitals.spend(ch * 0.05); } }
       else this.battery = Math.max(0, this.battery - simDt * this.def.drain * (this.working ? 2 : 1) * (this.input.boost && this.steering ? 1.8 : 1));
       // flat: the work stops, whatever is on the hook stays on it, and it limps home on what the cells have left
       if (this.battery <= 0 && !this.docked && !this.limping) {

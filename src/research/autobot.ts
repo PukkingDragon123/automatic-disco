@@ -40,8 +40,11 @@ export class Bot {
   shed: Any = null; work: Any = null; lab: Any = null; pen: Any = null; bpen: Any = null; store: Any = null; mess: Any = null; memorial: Any = null; bunk: Any = null; study: Any = null; barn: Any = null; hall: Any = null;
   grave: Spot | null = null;
   private spots = new Map<string, Spot[]>(); private scanT = -1e9;
+  /** the pacing log's tallies: what the claw and the carrier brought in, and where the carrier's seconds went */
+  stats = { mined: {} as Record<string, number>, carrier: {} as Record<string, number> };
   constructor(readonly g: Game, readonly log: (s: string) => void) {
     this.G = g as unknown as Any;
+    g.on('hand-mined', (d: { item?: string; by?: string; n?: number }) => { const k = `${d?.item}:${d?.by}`; this.stats.mined[k] = (this.stats.mined[k] ?? 0) + (d?.n ?? 1); });
     g.on('teo-dead', (d: { grave?: Spot | null }) => { this.grave = d?.grave ?? null; this.log(`TEO DIED: grave ${this.grave ? `${this.grave.x.toFixed(0)},${this.grave.z.toFixed(0)}` : 'none'}`); });
     g.on('beast-caught' as never, ((d: { species?: string }) => this.log(`CAUGHT a ${d?.species}`)) as never);
     g.on('room-enclosed', () => this.log('a room is enclosed'));
@@ -72,6 +75,10 @@ export class Bot {
     this.thinkT -= dt;
     if (this.thinkT > 0 || !this.c?.ready) return;
     this.thinkT = 2;
+    for (const d of this.c.drones as Any[]) if (d.kind === 'carrier') {
+      const k = d.docked ? (d.battery < d.def.battery - 1 ? 'charge' : 'idle') : `${d.order?.k ?? 'none'}${d.working ? '+w' : ''}`;
+      this.stats.carrier[k] = (this.stats.carrier[k] ?? 0) + 2;
+    }
     for (const [k, f] of [['salvage', () => this.salvage()], ['claw', () => this.claw()], ['hand', () => this.hand()], ['rooms', () => this.rooms()], ['machines', () => this.machines()], ['industry', () => this.industry()], ['beasts', () => this.beasts()], ['research', () => this.research()]] as [string, () => void][]) {
       try { f(); } catch (e) { this.once('err-' + k + String(e).slice(0, 40), `bot ${k} error: ${String((e as Error)?.stack ?? e).slice(0, 300)}`); }
     }
@@ -203,6 +210,8 @@ export class Bot {
       ['planks', () => this.has('plank') < 16 && this.has('wood') >= 2 && p.done('plates')],
       ['iron_ingot', () => this.has('iron_ingot') < 3 && this.has('ore') >= 2 && this.has('wood') >= 1 && p.done('plates')],
       ['iron_rod', () => this.has('iron_rod') < 3 && this.has('iron_ingot') >= 1 && p.done('plates')],
+      // (the pen's straw beds take fibre: before the herd's second helping, or the herd eats the leaves first)
+      ['fibre', () => p.has('hand:fibre') && p.done('capture') && this.has('fibre') < 8 && this.has('leaves') >= 2],
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 6 && this.has('leaves') >= 4],
       // (the ten plates by hand come before the planks: the shed is staked the moment they are in)
       ['planks', () => this.has('plank') < 40 && this.has('wood') >= 2 && (p.done('plates') || this.has('ore') < 2)],
