@@ -285,6 +285,8 @@ export class Bot {
   /** a plank room w x d about (dx, dz) from `at` (the pod), the door on the wall facing the pod */
   private room(w: number, d: number, at: Spot, tag: string, must?: ((o: Outline) => boolean) | null, opt: { floor?: boolean; window?: boolean; exact?: boolean } = {}): Any {
     const R = roomsOf(this.g); if (!R) return null;
+    // (one room at a time: four staked at Teo's death split the planks four ways and none was done for 13 minutes)
+    if ((['shed', 'work', 'lab', 'pen', 'pen2', 'bpen', 'store', 'mess', 'memorial', 'bunk', 'study', 'barn', 'hall'] as const).some((k) => this[k] && !this[k].done)) return null;
     const p = this.c.pod;
     let lastWhy = '';
     for (let k = 0; k < (opt.exact ? 1 : 120); k++) {
@@ -585,7 +587,9 @@ export class Bot {
     if (!p.done('capture')) return { sp: null, haul: true };
     if (!p.done('hauls')) return herd.some((b) => this.canHaul(this.spB(b))) ? null : { sp: null, haul: true };
     if (n('mossback') < 1) return { sp: 'mossback' };
-    if (n('gapejaw') < 1) return { sp: 'gapejaw' };
+    // (the second species: a Gapejaw for the Dungbull when a herd is in reach, else any new kind for the 0:28 row)
+    const gapeNear = n('gapejaw') < 1 && !!this.herdFor('gapejaw', new Set());
+    if (n('gapejaw') < 1 && (gapeNear || !p.done('second_species'))) return gapeNear ? { sp: 'gapejaw' } : { sp: null };
     if (n('mossback') < 2) return { sp: 'mossback' };
     // the Deepwood (CI 3): two Knucklers and a Spiracle for the Fourhand (its arms)
     if (p.tier >= 3 && n('knuckler') < 2) return { sp: 'knuckler' };
