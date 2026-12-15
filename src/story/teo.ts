@@ -125,17 +125,17 @@ export function installTeo(g: Game, o: { path: Path; director: Director; quests:
 }
 
 /** a room standing round the grave holds it as content 'teo_grave' (rooms/classify: the Memorial's key); the board with
- *  his portrait (research/world.ts, CI 1) is the Memorial's poster when it stands in the same room */
+ *  his portrait (research/world.ts, CI 1) is the Memorial's poster when it stands in the same room. Both are a content
+ *  source of the rooms system: it rebuilds every room's contents twice a second, and contents pushed in by hand were
+ *  gone half a second later (no Memorial was ever typed) */
+const graveSources = new WeakSet<object>();
 function graveInRoom(g: Game, at: { x: number; z: number }) {
-  const R = roomsOf(g); if (!R) return;
-  const board = g.world.scene.getObjectByName('path:memorial-poster');
-  const put = (defId: string, x: number, z: number, on: boolean) => {
-    for (const r of R.set.list) {
-      const inRoom = on && r.contains(x, z), has = r.contents.some((c) => c.defId === defId);
-      if (inRoom && !has) r.contents.push({ defId, x, z } as never);
-      if (!inRoom && has) r.contents = r.contents.filter((c) => c.defId !== defId);
-    }
-  };
-  put('teo_grave', at.x, at.z, true);
-  put('poster_teo_board', board?.position.x ?? 0, board?.position.z ?? 0, !!board);
+  const R = roomsOf(g); if (!R || graveSources.has(R)) return;
+  graveSources.add(R);
+  let board: { position: { x: number; z: number } } | null = null;
+  R.contentSources.push(() => {
+    board ??= g.world.scene.getObjectByName('path:memorial-poster') ?? null;
+    return [{ defId: 'teo_grave', x: at.x, z: at.z }, ...(board ? [{ defId: 'poster_teo_board', x: board.position.x, z: board.position.z }] : [])];
+  });
+  R.syncContents();
 }
