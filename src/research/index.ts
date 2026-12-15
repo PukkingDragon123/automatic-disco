@@ -192,11 +192,13 @@ export function installProgression(game: Game) {
     if (FC && !FC.test) {
       // V9 pacing round 3, the storyteller (game/factions/index.ts): the first raid 90 s after the colony can defend
       // itself (the guard job, or a turret up), never inside the opening calm; the towers hold fire until it goes
-      const fb = (G.factory?.buildings ?? []) as { kind: string; dead?: boolean }[];
-      const turrets = fb.filter((b) => b.kind === 'turret' && !b.dead).length;
-      if (FC.raidGate === Infinity && (path.has('job:guard') || turrets > 0)) FC.raidGate = FC.t + Math.max(90, CALM_UNTIL - path.played());
+      const fb = (G.factory?.buildings ?? []) as { kind: string; dead?: boolean; inBuf?: Map<string, number> }[];
+      const turrets = fb.filter((b) => b.kind === 'turret' && !b.dead);
+      if (FC.raidGate === Infinity && (path.has('job:guard') || turrets.length > 0)) FC.raidGate = FC.t + Math.max(90, CALM_UNTIL - path.played());
+      // (a turret counts toward the defence while it has ammunition to fire)
+      const armed = turrets.filter((b) => (b.inBuf?.get('ammo') ?? 0) > 0).length;
       const guards = [...((G.beasts?.rt as Map<number, { b: { dead?: boolean; jobs?: string[] } }> | undefined)?.values() ?? [])].filter((r) => !r.b.dead && r.b.jobs?.[0] === 'guard').length;
-      FC.defence = turrets * 2 + guards;
+      FC.defence = armed * 2 + guards;
       FC.calm = path.played() < CALM_UNTIL || FC.raids === 0;
     }
     if (dt <= 0) return;

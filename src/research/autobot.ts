@@ -419,7 +419,9 @@ export class Bot {
     // (the Mess Hall, two troughs and a crate, fits the 4 x 4 cap: with the storeroom it is CI 1's ten points; the
     // Memorial's portrait board only goes up at CI 1, so it pays after)
     // (after the breeding pen once the cap allows it: the hall took its planks at 0:38 and the pen waited)
-    if (!this.mess && this.store && (this.bpen || max < 7 || !p.has('room:breeding_pen')) && this.has('plank') >= 24) this.mess = this.room(S(6), S(5), at(0, -14), 'mess hall');
+    // (and after the works hall once the Constructor is in: staked after the mess hall and the Memorial it came at 1:04,
+    // and the N2's assembler, refinery and chip were not done by 1:30)
+    if (!this.mess && this.store && (this.bpen || max < 7 || !p.has('room:breeding_pen')) && (this.hall || !p.has('constructor')) && this.has('plank') >= 24) this.mess = this.room(S(6), S(5), at(0, -14), 'mess hall');
     if (this.mess?.done) this.furnish(this.mess, ['trough', 'trough', 'crate']);
     // the big pen once the cap allows (CI 1): 7 x 6 with a plank floor, a trough and three beds; the herd moves in (a
     // 4 x 4 bare pen for three beasts scores 21 comfort against a tab's 25: the haulers were always in the red)
@@ -806,7 +808,10 @@ export class Bot {
     // (while the herd is small: each cross is a litter, and the crosses ran the herd to 13 by 1:00, every one on fodder)
     // (and not while the Dungbull's vials are on the way: a cross holds the rig and the pen's trough)
     const R = this.ranch, p = this.path; if (!R || R.rig || this.bpen?.type !== 'breeding_pen' || !p.done('second_species') || this.herd().length >= 6 + p.tier) return;
-    if (!p.done('dungbull') && this.count('sequencer') > 0) return;
+    // (only while the Dungbull's pairing could go now: held back for want of a Gapejaw, it held every cross back too, and
+    // the Colony Index's lineages with them, CI 3 missed by 1:30)
+    const bank = R.bank as { vials: Any[] }, moss = this.herd().filter((b) => b.tamed && this.spB(b) === 'mossback').length;
+    if (!p.done('dungbull') && this.count('sequencer') > 0 && moss >= 2 && bank.vials.some((v) => v.sp === 'gapejaw' && v.slot === 'torso') && bank.vials.some((v) => v.sp === 'mossback' && v.slot === 'extra')) return;
     const now = R.now ?? 0, dung = p.done('dungbull');
     const ok = this.herd().filter((b) => b.tamed && !b.pregnancy && (b.cooldownUntil ?? 0) <= now && !R.rtOf(b)?.op && (dung || this.spB(b) !== 'mossback') && (p.done('fourhand') || this.spB(b) !== 'knuckler'));
     for (let i = 0; i < ok.length; i++) for (let j = 0; j < ok.length; j++) {

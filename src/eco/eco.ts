@@ -28,6 +28,9 @@ import { isBioSpecies } from '../beasts/biomes';
 /** metres per eco cell */
 export const CS = 4;
 const PASS_FRAMES = 40;
+/** the camp's surroundings (m from the landing) where the catchable kinds' numbers are counted for immigration: a trap at
+ *  the edge of the pod's control range lures from 20 m */
+const LOCAL_R = 46;
 /** growth-scale steps (a plant cropped to its nub grows back in 1/32 steps: no pop-in) */
 const GQ = 32;
 /** the share of its full size a plant shows from its forage: a cropped plant stands low and grows back up with it */
@@ -938,19 +941,31 @@ export class Eco {
     this.flags.set(key, this.t); f();
   }
   /** a line thinned out here walks back in from the edge of the region (V9 pacing round 3: every 30 s the thinnest
-   *  root species below 45% of what the land can carry, each at most once in 150 s; it enters on the edge farthest from
-   *  the camp, out of view, and walks to its range: the bestiary's catchable kinds to the camp's outskirts) */
+   *  root species below 45% of what the land can carry, else a catchable kind with fewer than two left round the camp,
+   *  each at most once in 150 s; it enters on the edge farthest from the camp, out of view, and walks to its range: the
+   *  bestiary's catchable kinds to the camp's outskirts) */
   private immigrate() {
     const w = this.w, R = w.region, L = R.landing;
     let wild = 0;
-    const alive = new Map<Species, number>();
-    for (const c of w.creatures) if (!c.dead && c.faction === 'wild') { wild++; const r = rootSp(w, c.sp); alive.set(r, (alive.get(r) ?? 0) + 1); }
-    if (wild > WILD_CAP * 0.85) return;
+    const alive = new Map<Species, number>(), local = new Map<Species, number>();
+    for (const c of w.creatures) {
+      if (c.dead || c.faction !== 'wild') continue;
+      wild++; const r = rootSp(w, c.sp); alive.set(r, (alive.get(r) ?? 0) + 1);
+      if (Math.hypot(c.x - L.x, c.z - L.z) < LOCAL_R) local.set(r, (local.get(r) ?? 0) + 1);
+    }
+    // (a crowded region takes back only a line that is gone: the mites' boom held every other kind out)
+    if (wild >= WILD_CAP - 4) return;
+    const full = wild > WILD_CAP * 0.85;
     let sp: Species | null = null, bk = 1;
     for (const s of w.reg.list) {
       if (s.parent !== null || s.owner !== 'wild' || !w.roles.has(s.id) || this.t < (this.immCD.get(s.id) ?? 0)) continue;
       const n = alive.get(s) ?? 0, cap = Math.max(2, Math.round((ROLE_CAP[w.roles.get(s.id)!] ?? 6) * R.biome.fauna * this.sfx.cap));
-      if (n < Math.max(2, Math.round(cap * 0.45)) && n / cap < bk) { bk = n / cap; sp = s; }
+      // thin in the region; or a catchable kind gone from round the camp (its herds wandered off to water or worse
+      // ground), while the land can carry more of it: a herd walks in to the camp's outskirts
+      const thin = full ? n === 0 : n < Math.max(2, Math.round(cap * 0.45));
+      const gone = !full && n < cap && (local.get(s) ?? 0) < 2 && isBioSpecies(s.design.beast);
+      const k = thin ? n / cap : gone ? 0.5 + (local.get(s) ?? 0) / cap : 1;
+      if (k < bk) { bk = k; sp = s; }
     }
     if (!sp) return;
     this.immCD.set(sp.id, this.t + 150);

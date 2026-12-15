@@ -313,7 +313,7 @@ export class Ranch {
       // a Pen rests 25% faster (on top of the bed or the idle rest)
       const restK = this.effect(home && room === home ? home : room, 'rest');
       if (restK && b.needs.rest > restBefore) b.needs.rest = Math.min(100, b.needs.rest + (b.needs.rest - restBefore) * restK);
-      if (out.ate && rt.trough) { this.emote(c, 9, 1.2); if (this.r.chance(0.5)) kickDust(this.g, c.x + Math.sin(c.yaw) * c.radius, c.y + 0.05, c.z + Math.cos(c.yaw) * c.radius, 3, { rx: 0.2, speed: 0.5, up: 0.4, size: 2.2, life: 0.6 }); }
+      if (out.ate && (rt.trough || (rt.graze ?? -1) >= 0)) { this.emote(c, 9, 1.2); if (this.r.chance(0.5)) kickDust(this.g, c.x + Math.sin(c.yaw) * c.radius, c.y + 0.05, c.z + Math.cos(c.yaw) * c.radius, 3, { rx: 0.2, speed: 0.5, up: 0.4, size: 2.2, life: 0.6 }); }
       for (const e of out.events) this.event(rt, e);
       if (b.dead) return;
       this.produce(rt, 1);
