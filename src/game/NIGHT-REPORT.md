@@ -4,3 +4,8 @@
 - Changed: design cards for all 8 EXTANT species + anatomy validator gating the Blender build (R4/R9/R11/R12/R16/R17, §1.2-1.3, §3.8); Kharvos crown and Ommuk brow horns + tail club cut to 1 weapon / ≤2 display; Sawjaw 4 toes + 5 fingers; pixel-art skins (72 texels/m, 40-colour palette, crisp mips), AO in albedo ≤15 %, ink on the hide; creature assets 41 → 36 MB.
 - Commits: 127553e. Shot: /tmp/claude-0/s/812398838353/scratchpad/q2/compare.png (top before, bottom after; zoo renders without Post, so ink shows only in game).
 - Open: history marks are on the cards but not painted on the skins; no per-part mesh variants yet; bodies keep their old forms (sack-like torsos not re-sculpted); ODDWORLD src/life beasts not touched; sculpt.ts not retired.
+
+## Step 3: ODDWORLD UI
+- Changed: body text is Barlow Condensed (OFL) instead of the pixel face (bitmap canvas text keeps Pixeloid); new Blender pieces: recessed smoked-glass screen bezel (painted into every panel well), odometer drum cells + slot shades under the stores' rolling counters, glass dome over every gauge; blueprint sheet in the steel frame; troop names 14 chars; map names wait for the font and keep clear of N. public/ui +0.3 MB.
+- Commits: 22e4f43. Shot: /tmp/claude-0/s/812398838353/scratchpad/q3/compare.png (left before, right after; HUD top, panels bottom).
+- Open: panels/plates themselves are not re-modelled (still the old Blender plates), no new 3D buttons/toggles/knob states, no stamped nameplate set, title logo subtitle and knob use not touched, inventory slot trays still plain black, HUD dock icon check not done.
