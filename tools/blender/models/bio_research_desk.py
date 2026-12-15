@@ -128,5 +128,11 @@ mound(b, (-0.62, 0.5), 0.24, 0.16, 0.06, 'straw', seed=31, n=9, rings=2, y0=0.16
 m.anchor('work', (0.15, 0.0, 0.95))
 # ---- hero pass (V9 4.1): colour, hardware, function cues, wear
 import _detail as D
+# a woven rug where the reader stands: a ruby field, an ochre border, a teal medallion
+import tex
+tex.ZONES.setdefault('rug', tex.Z(ramp=tex.ramp('ruby'), base=2.8, pat='weave', wear=0.0, grime=0.5, noise=0.3, edge=0.3, crease=0.3))
+b.box((1.4, 0.01, 0.72), at=(0.1, 0.005, 0.46), zone='rug', bevel=0.003)
+for (w, d, c) in ((1.34, 0.66, 0xdaa614), (1.22, 0.54, 0x8c2238), (0.56, 0.3, 0x127567), (0.4, 0.16, 0xda66a9)):
+    m.decal('band', at=(0.1, 0.01, 0.46), normal=(0, 1, 0), up=(0, 0, -1), size=(w, d), fg=c, worn=0.15, zones=['rug'])
 D.plate(m, b, D.hit(m, (0.2, DY - 0.08, 3), D.FRONT), (0.5, 0.21), 'enamel_teal', text='LAB', fg=0xe5dbc3, bolts=0, t=0.006)
 m.export()

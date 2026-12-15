@@ -40,6 +40,8 @@ def prop(p, c, r, blades, zone, pitch=0.3, chord=0.05):
 def survey():
     m = Model('unit07_survey', density=48, max_atlas=256, ground=False, ao_dist=0.2)
     b = m.body
+    import _detail as D   # hero pass (V9 4.1): the pod's signal enamels
+    D.recolor(m, {'paint_orange': 'enamel_orange', 'paint_yellow': 'enamel_yellow'})
     # the fuselage: a chamfered white hull, the orange canopy over the electronics, a battery sled underneath
     b.box((0.36, 0.14, 0.62), at=(0, 0, 0), zone='u7_white', bevel=0.04)
     b.box((0.3, 0.07, 0.44), at=(0, 0.09, -0.03), zone='paint_orange', bevel=0.03)
@@ -80,6 +82,8 @@ def survey():
 def hauler():
     m = Model('unit07_hauler', density=40, max_atlas=512, ground=False, ao_dist=0.25)
     b = m.body
+    import _detail as D   # hero pass (V9 4.1): the pod's signal enamels
+    D.recolor(m, {'paint_orange': 'enamel_orange', 'paint_yellow': 'enamel_yellow'})
     # the chassis: two box rails and cross members, a deck plate, the avionics box on top
     for s in (-1, 1):
         b.box((0.06, 0.1, 0.92), at=(s * 0.22, 0, 0), zone='paint_yellow', bevel=0.01)

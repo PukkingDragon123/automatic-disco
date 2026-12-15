@@ -520,8 +520,8 @@
  "bio_research_desk": {
   "name": "bio_research_desk",
   "file": "models/v9/bio_research_desk.glb",
-  "bytes": 195076,
-  "tris": 4811,
+  "bytes": 195808,
+  "tris": 4817,
   "atlas": 256,
   "density": 32,
   "min": [
@@ -532,7 +532,7 @@
   "max": [
    0.926,
    1.8593,
-   0.7564
+   0.82
   ],
   "nodes": {
    "lamp": {
@@ -9233,8 +9233,8 @@
  "unit07_arm": {
   "name": "unit07_arm",
   "file": "models/v9/unit07_arm.glb",
-  "bytes": 159132,
-  "tris": 3722,
+  "bytes": 183708,
+  "tris": 4296,
   "atlas": 256,
   "density": 32,
   "min": [
@@ -9345,7 +9345,7 @@
  "unit07_hauler": {
   "name": "unit07_hauler",
   "file": "models/v9/unit07_hauler.glb",
-  "bytes": 94632,
+  "bytes": 94760,
   "tris": 2272,
   "atlas": 256,
   "density": 40,
@@ -9421,7 +9421,7 @@
  "unit07_survey": {
   "name": "unit07_survey",
   "file": "models/v9/unit07_survey.glb",
-  "bytes": 59152,
+  "bytes": 59080,
   "tris": 1228,
   "atlas": 128,
   "density": 48,

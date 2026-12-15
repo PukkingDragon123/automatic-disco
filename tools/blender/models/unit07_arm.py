@@ -25,7 +25,7 @@ E = (0.0, SY, SZ + L1)
 W = (0.0, SY, SZ + L1 + L2)
 HD = (0.0, SY, SZ + L1 + L2 + 0.22)
 F0 = (0.0, SY + 0.13, HD[2] + 0.24)
-PAINT, DARK, STEEL = 'paint_orange', 'steel_dark', 'steel'
+PAINT, DARK, STEEL = 'enamel_orange', 'steel_dark', 'steel'   # the pod's signal orange (hero pass)
 BOLT = dict(hi=0xa3aaab, lo=0x2a2f32)
 RX = (0, 0, math.pi / 2)     # a cylinder's axis turned onto x
 RZ = (math.pi / 2, 0, 0)     # onto z
@@ -121,7 +121,7 @@ def build():
     f = m.part('fore', pivot=E)
     f.cyl(0.14, 0.26, at=E, rot=RX, zone=DARK, sides=12)
     f.box((0.24, 0.26, L2 - 0.25), at=add(E, (0, 0, L2 / 2)), zone=PAINT, bevel=0.04)
-    f.box((0.26, 0.05, L2 - 0.5), at=add(E, (0, 0.14, L2 / 2)), zone='hazard', bevel=0.01)
+    f.box((0.26, 0.05, L2 - 0.5), at=add(E, (0, 0.14, L2 / 2)), zone='hazard_hero', bevel=0.01)
     for i in range(2):
         z = 0.6 + i * (L2 - 1.1)
         f.cyl(0.055, 0.265, at=add(E, (0, 0, z)), rot=RX, zone=DARK, sides=10)
@@ -159,6 +159,16 @@ def build():
     ram(m, 'ram_s_rod', 1.6, 0.075, True)
     ram(m, 'ram_e_barrel', 2.0, 0.06, False)
     ram(m, 'ram_e_rod', 2.4, 0.06, True)
+    # ---- hero pass (V9 4.1): stencils, a load plate, lamp strips, a work lamp at the wrist, a blue power box
+    import _detail as D
+    for sx in (1, -1):
+        h = D.hit(m, (sx * 2, SY, SZ + 1.5), (-sx, 0, 0), parts=['upper'])
+        D.stencil(m, h, 'U07', (0.5, 0.22), fg=0x1e232c)
+        D.plate(m, u, D.hit(m, (sx * 2, SY, SZ + 2.15), (-sx, 0, 0), parts=['upper']), (0.3, 0.21), 'enamel_yellow', text='2T', t=0.01)
+        D.stencil(m, D.hit(m, (sx * 2, SY, E[2] + 1.0), (-sx, 0, 0), parts=['fore']), '07', (0.3, 0.2), fg=0x1e232c)
+    D.lamps(m, u, D.hit(m, (0, 2, SZ + 0.75), (0, -1, 0), parts=['upper']), ('green', 'amber', 'red'), up=(0, 0, 1))
+    D.lamp(f, D.hit(m, (0, 2, W[2] - 0.35), (0, -1, 0), parts=['fore']), 'white', r=0.035, up=(0, 0, 1))
+    D.jbox(m, t, D.hit(m, (-2, SY * 0.5, 0.0), (1, 0, 0), parts=['turret']), size=(0.16, 0.2, 0.07), zone='enamel_blue')
     m.export()
 
 
