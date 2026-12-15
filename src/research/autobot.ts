@@ -315,7 +315,7 @@ export class Bot {
     if (this.grave && p.has('room:memorial') && !this.memorial && this.store && this.has('plank') >= 24) {
       const g = this.grave;
       // (up to 6 x 6, the grave inside it clear of the walls: the portrait board goes up 1.6 m from it at CI 1, inside too)
-      this.memorial = this.room(S(6), S(6), g, 'memorial', (o) => { const b = boundsOf(o); return g.x > b.x0 + 0.8 && g.x < b.x1 - 0.8 && g.z > b.z0 + 0.8 && g.z < b.z1 - 0.8; });
+      this.memorial = this.room(S(6), S(6), g, 'memorial', (o) => { const b = boundsOf(o); return g.x > b.x0 + 0.3 && g.x < b.x1 - 0.3 && g.z > b.z0 + 0.3 && g.z < b.z1 - 0.3; });
     }
     // (the Mess Hall, two troughs and a crate, fits the 4 x 4 cap: with the storeroom it is CI 1's ten points; the
     // Memorial's portrait board only goes up at CI 1, so it pays after)

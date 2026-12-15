@@ -38,7 +38,8 @@ function pathOrder(p: Path, kind: FKind): number {
 export function menuEntries(g: Game): MenuView {
   const p = pathOf(g);
   const min = p ? p.played() / 60 : 0;
-  const open: string[] = [], kinds: Record<string, FKind[]> = {};
+  // (no prototype: an entry may be called 'constructor')
+  const open: string[] = [], kinds: Record<string, FKind[]> = Object.create(null);
   let teaser: string | null = null, teaserKind: FKind | null = null, best = Infinity;
   const locked: FKind[] = [];
   for (const k of menuKinds()) {
