@@ -766,7 +766,8 @@ export class Bot {
   /** new lineages (the Colony Index): a cross of two species, or a hybrid with anything, while the rig is free; before
    *  the Dungbull the Mossbacks are its own */
   private cross() {
-    const R = this.ranch, p = this.path; if (!R || R.rig || this.bpen?.type !== 'breeding_pen' || !p.done('second_species')) return;
+    // (while the herd is small: each cross is a litter, and the crosses ran the herd to 13 by 1:00, every one on fodder)
+    const R = this.ranch, p = this.path; if (!R || R.rig || this.bpen?.type !== 'breeding_pen' || !p.done('second_species') || this.herd().length >= 6 + p.tier) return;
     const now = R.now ?? 0, dung = p.done('dungbull');
     const ok = this.herd().filter((b) => b.tamed && !b.pregnancy && (b.cooldownUntil ?? 0) <= now && !R.rtOf(b)?.op && (dung || this.spB(b) !== 'mossback') && (p.done('fourhand') || this.spB(b) !== 'knuckler'));
     for (let i = 0; i < ok.length; i++) for (let j = 0; j < ok.length; j++) {

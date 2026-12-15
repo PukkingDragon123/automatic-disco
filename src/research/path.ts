@@ -63,7 +63,7 @@ export const ROWS: Row[] = [
   { t: '0:04', min: 4, trigger: '10 plates by hand', gate: { step: 'plates' }, unlocks: ['room_tool', 'door', 'field_bench'], world: [] },
   { t: '0:08', min: 8, trigger: 'First shed', gate: { step: 'shed' }, unlocks: ['burner_drill', 'smelter', 'belt'], world: ['chimney-smoke'] },
   { t: '0:12', min: 12, trigger: 'First machine plate', gate: { step: 'machine_plate' }, unlocks: ['cage_trap', 'pen'], world: ['stiltwool-herd'] },
-  { t: '0:16', min: 16, trigger: 'First capture', gate: { step: 'capture' }, unlocks: ['neural_tab', 'implant_table'], world: ['teo-coughs'] },
+  { t: '0:16', min: 16, trigger: 'First capture', gate: { step: 'capture' }, unlocks: ['neural_tab', 'implant_table'], world: ['teo-coughs', 'mossback-herd'] },
   { t: '0:20', min: 20, trigger: 'The beast hauls', gate: { step: 'hauls' }, unlocks: [], world: ['storm'] },
   { t: '0:24', min: 24, trigger: 'Teo dies', gate: { step: 'teo_dies' }, unlocks: ['rogue_meter', 'memorial', 'colony_index'], world: ['grave', 'sky-clears'] },
   { t: '0:28', min: 28, trigger: '2nd species (Mossback)', gate: { step: 'second_species' }, unlocks: ['sampler_sequencer', 'splice_rig', 'breeding_pen'], world: [] },

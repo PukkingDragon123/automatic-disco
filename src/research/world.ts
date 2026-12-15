@@ -1,7 +1,7 @@
 // THE PATH IN THE WORLD (V9 1): every table row and every Colony Index tier fires one VISIBLE world change. The PATH
 // emits 'world-change' { id, row }; this file makes the ones that belong to the world itself (smoke, the memorial
 // board by Teo's grave, the greener meadow, the power poles, the survey beacon, the weather mast); the story owns the
-// storm, the grave and the sky clearing (story/teo.ts), the beasts agent the stiltwool herd ('stiltwool-herd') and the
+// storm, the grave and the sky clearing (story/teo.ts), the beasts agent the stiltwool and mossback herds ('stiltwool-herd', 'mossback-herd') and the
 // predators on the ridge and the first wild raid ('predators-ridge', 'first-raid'). A loaded run re-applies the rows
 // it had reached.
 //   bindWorld(game, path) -> { applied: Set<string> }

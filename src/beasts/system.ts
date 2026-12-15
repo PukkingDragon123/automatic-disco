@@ -5,7 +5,8 @@
 //                 operator's Assembler job +50% (2x overjoyed: ranch.machineBoost); a Cage Trap
 //                 wants its 2 fodder of bait from the haulers
 //   the harvest   a harvested carcass gives 3 tissue samples (game/dnaHarvest.ts Harvest.onSamples)
-//   the world     the Stiltwool herd walks in on the PATH's 0:12 world change ('stiltwool-herd'; at 12:00 anyway)
+//   the world     the Stiltwool herd walks in on the PATH's 0:12 world change ('stiltwool-herd'; at 12:00 anyway), a
+//                 Mossback herd on the 0:16 one ('mossback-herd')
 //   the dock      BEASTS opens the herd screen (ui/lab7/beasts.ts); LAB the Splice Rig (ui/lab7/fit.ts installLabSlot)
 //   the save      the ranch saves itself every 20 s and loads with a resumed colony
 // Events out: beast-caught, beast-tamed, beast-born, beast-conceived, beast-rogue, beast-rogue-end, beast-escaped,
@@ -76,6 +77,10 @@ export function install(g: Game) {
   const stilt = () => { if (herd) return; herd = true; g.world.spawnBioHerds(new Rand(hashi(g.world.seed, 0x571)), ['stiltwool']); };
   g.on('world-change', (d: { id?: string }) => { if (d?.id === 'stiltwool-herd') stilt(); });
   g.update$.push(() => { if (!herd && g.world.time > 12 * 60) stilt(); });
+  // and a Mossback herd at the first capture (0:16): the 0:28 row is the Mossback, the Dungbull's two parents, and the
+  // landing's own Mossbacks had often wandered out of the traps' reach by then
+  let moss = false;
+  g.on('world-change', (d: { id?: string }) => { if (d?.id === 'mossback-herd' && !moss) { moss = true; g.world.spawnBioHerds(new Rand(hashi(g.world.seed, 0x3055)), ['mossback']); } });
 
   // the other biomes open with the CI tiers (beasts/biomes.ts): their herds wander into reach; a loaded run brings
   // back those of the tiers it had reached
