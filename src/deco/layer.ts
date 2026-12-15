@@ -21,6 +21,8 @@ export interface DecoPut {
   wall?: number;
   /** the size tier to cull by (default from the model's size): 0 small, 1 medium, 2 big */
   lod?: number;
+  /** a non-uniform scale (a conduit stretched along a wall, a line between two poles) */
+  sv?: [number, number, number];
 }
 interface Piece extends DecoPut { id: number; m: THREE.Matrix4; ck: string; tier: number; r: number }
 interface Chunk { key: string; ids: Set<number>; meshes: THREE.Mesh[]; dirty: boolean; cx: number; cz: number }
@@ -100,7 +102,7 @@ export class DecoLayer {
 
   add(p: DecoPut): number {
     const id = this.nextId++;
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rx ?? 0, p.ry ?? 0, p.rz ?? 0, 'YXZ')), new THREE.Vector3().setScalar(p.s ?? 1));
+    const m = new THREE.Matrix4().compose(new THREE.Vector3(p.x, p.y, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(p.rx ?? 0, p.ry ?? 0, p.rz ?? 0, 'YXZ')), p.sv ? new THREE.Vector3(...p.sv) : new THREE.Vector3().setScalar(p.s ?? 1));
     const cx = Math.floor(p.x / CHUNK), cz = Math.floor(p.z / CHUNK), ck = cx + ',' + cz;
     const sz = kindSize(p.kind);
     const piece: Piece = { ...p, id, m, ck, tier: p.lod ?? tierOf(sz), r: sz ? Math.max(sz[0], sz[2]) * 0.5 * (p.s ?? 1) : 0.3 };

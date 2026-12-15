@@ -26,6 +26,8 @@ export class DecoAtlas {
     t.needsUpdate = true;
     this.texture = t;
     this.material = atlasMaterial(t, this.size, true);
+    // the pictures' clear pixels (a scorch's ragged edge) are cut out
+    this.material.alphaTest = 0.5;
   }
   get(key: string) { return this.rects.get(key) ?? null; }
   private alloc(w: number, h: number): [number, number] | null {
@@ -54,7 +56,7 @@ export class DecoAtlas {
       const sj = Math.min(h - 1, Math.max(0, j));
       for (let i = -1; i <= w; i++) {
         const si = Math.min(w - 1, Math.max(0, i)), o = ((y + j) * S + x + i) * 4, q = (sj * w + si) * 4;
-        D[o] = px[q]; D[o + 1] = px[q + 1]; D[o + 2] = px[q + 2]; D[o + 3] = 255;
+        D[o] = px[q]; D[o + 1] = px[q + 1]; D[o + 2] = px[q + 2]; D[o + 3] = px[q + 3];
       }
     }
     this.texture.needsUpdate = true;

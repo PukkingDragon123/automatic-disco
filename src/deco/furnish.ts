@@ -25,46 +25,61 @@ const STYLE_OF: Record<string, Style> = {
   storeroom: 'storage', breeding_pen: 'pen', barn: 'pen', pen: 'pen', clinic: 'med', memorial: 'memorial',
 };
 type W = readonly (readonly [string, number])[];
-interface Kit { wall: W; top: string[]; floor: string[]; hang: string[]; lamp: string[] }
+interface Kit { bulk?: string[]; wall: W; top: string[]; floor: string[]; hang: string[]; lamp: string[]; peg?: string[]; pile?: string[]; conduit?: boolean }
+const BENCH_LAMP = ['ph:Lantern_01', 'lp:lantern', 'ph:vintage_oil_lamp', 'lp:signal_lantern'];
 const LAMPS = ph('industrial_wall_sconce', 'industrial_caged_sconce', 'lab_wall_lamp');
 const KITS: Record<Style, Kit> = {
   workshop: {
+    bulk: [...ph('lab_carton', 'can_rusted', 'cleaner_tin_01', 'lubricant_spray', 'spray_paint_bottles', 'lab_toolbox', 'ammo_box', 'multi_cleaner_5_litre', 'lightbulb_01'), 'lp:toolbox_item', 'lp:tool_roll', 'lp:spray_paint', 'lp:fire_extinguisher', 'lp:empty_jar', 'lp:epoxy_tin', 'lp:car_battery', 'lp:glue', 'lp:duct_tape'],
+    peg: lpKinds('tool', 'tool', 'hardware'), pile: lpKinds('scrap', 'scrap', 'hardware'), conduit: true,
     wall: [['ph:wooden_table_02', 3], ['ph:painted_wooden_table', 2], ['ph:lab_tool_cart', 2], ['ph:worn_metal_rack', 2], ['ph:lab_shelves', 2], ['ph:steel_frame_shelves_03', 1], ['ph:lab_tool_chest', 2], ['ph:lab_welder', 1], ['ph:old_drill_press', 1], ['ph:vintage_wooden_drawer_01', 1]],
-    top: [...lpKinds('tool', 'tool', 'hardware', 'hardware', 'scrap'), ...ph('Drill_01', 'brass_blowtorch', 'measuring_tape_01', 'screwdrivers_02', 'tongue_groove_pliers', 'can_rusted', 'lubricant_spray', 'spray_paint_bottles', 'lab_toolbox', 'cleaner_tin_01', 'lightbulb_01', 'small_plastic_torch', 'propane_torch', 'pipe_wrench', 'flathead_screwdriver', 'wooden_hammer_01', 'rusted_hacksaw', 'crowbar_01', 'hatchet', 'cassette_player', 'lab_radio')],
+    top: [...lpKinds('tool', 'tool', 'hardware', 'hardware', 'scrap'), ...ph('Drill_01', 'brass_blowtorch', 'measuring_tape_01', 'screwdrivers_02', 'tongue_groove_pliers', 'can_rusted', 'lubricant_spray', 'spray_paint_bottles', 'lab_toolbox', 'cleaner_tin_01', 'lightbulb_01', 'small_plastic_torch', 'propane_torch', 'pipe_wrench', 'flathead_screwdriver', 'wooden_hammer_01', 'rusted_hacksaw', 'crowbar_01', 'hatchet', 'cassette_player', 'lab_radio'), ...lpKinds('paper', 'light'), 'lp:mug', 'lp:thermos', 'lp:tool_roll', 'lp:toolbox_item'],
     floor: ph('Barrel_01', 'Barrel_02', 'wooden_crate_01', 'plastic_crate_02', 'lab_drum', 'plastic_jerrycan', 'multi_cleaner_5_litre', 'old_tyre', 'rusted_wheel_rim_01', 'modular_electric_cables', 'lab_gas_tank', 'lab_propane', 'old_military_compressor', 'metal_trash_can', 'wooden_bucket_01', 'sledgehammer_01', 'rusted_spade_01', 'plastic_broom', 'tire_pump', 'lab_hand_truck', 'lab_power_box', 'ammo_box', 'wooden_stool_01', 'metal_stool_03'),
     hang: pics('tools', 'safety', 'poster_build_for_the_colony', 'poster_every_plate_counts', 'chart', 'reactor', 'pinup', 'calendar', 'unaa'), lamp: LAMPS,
   },
   lab: {
+    bulk: [...ph('lab_carton', 'lab_gallon', 'bleach_bottle', 'jug_01', 'lab_plant_small', 'lightbulb_01'), 'lp:empty_jar', 'lp:beaker', 'lp:incubator', 'lp:pickle_jar', 'lp:sample_tissue', 'lp:sample_fluid', 'lp:sample_spores', 'lp:first_aid_kit', 'lp:laptop', 'lp:novel', 'lp:notebook'],
+    peg: [...lpKinds('paper'), 'lp:scissors', 'lp:timer'], conduit: true,
     wall: [['ph:lab_shelves', 4], ['ph:wooden_display_shelves_01', 2], ['ph:lab_storage_cart', 2], ['ph:lab_tool_cart', 1], ['ph:small_wooden_table_01', 2], ['ph:painted_wooden_shelves', 2], ['ph:standing_chalkboard_01', 1], ['ph:steel_frame_shelves_03', 1]],
     top: [...lpKinds('lab', 'lab', 'lab', 'med', 'paper'), ...ph('lab_bunsen', 'lab_chem_set', 'lab_microscope_old', 'lab_gallon', 'lab_kettle', 'lab_stationery', 'lab_clipboard', 'jug_01', 'bleach_bottle', 'lab_carton', 'lab_plant_small', 'seeding_tray_01', 'lab_radio')],
     floor: ph('lab_drum', 'lab_gas_tank', 'lab_carton', 'plastic_crate_02', 'metal_trash_can', 'lab_stool_tall', 'lab_stool_low', 'wooden_crate_02', 'modular_electric_cables', 'lab_power_box', 'lab_propane', 'lab_plant_small', 'trashbag'),
     hang: pics('bio', 'nebula', 'chart', 'eye', 'poster_splice_for_strength', 'poster_the_eagle_watches', 'saturn', 'planet', 'earth', 'band'), lamp: LAMPS,
   },
   kitchen: {
+    bulk: [...ph('brass_pot_01', 'wooden_bowl_02', 'jug_01', 'can_rusted', 'wicker_basket_01', 'modified_thermos'), 'lp:pot', 'lp:kettle', 'lp:pickle_jar', 'lp:water_jug', 'lp:potted_meat', 'lp:bowl', 'lp:mug', 'lp:empty_jar', 'lp:salted_eggs', 'lp:moon_cheese'],
+    peg: ['lp:frying_pan', 'lp:pot', 'lp:knife_kitchen', 'lp:mug', 'lp:kettle', 'lp:can_opener', 'lp:towel_item', 'lp:rag'], conduit: true,
     wall: [['ph:wooden_table_02', 3], ['ph:painted_wooden_table', 2], ['ph:painted_wooden_shelves', 2], ['ph:wooden_display_shelves_01', 1], ['ph:side_table_01', 1], ['ph:lab_shelves', 2], ['ph:barrel_stove', 1]],
     top: [...lpKinds('kitchen', 'kitchen', 'food', 'food'), ...ph('brass_pot_01', 'wooden_bowl_02', 'wooden_cutting_board', 'jug_01', 'lab_kettle', 'modified_thermos', 'wicker_basket_01', 'can_rusted', 'Lantern_01')],
     floor: ph('wooden_bucket_01', 'wooden_bucket_02', 'compost_bags', 'wicker_basket_01', 'Barrel_02', 'plastic_crate_02', 'wooden_stool_01', 'folding_wooden_stool', 'metal_trash_can', 'trashbag', 'plastic_jerrycan', 'wooden_crate_01'),
     hang: pics('menu', 'poster_keep_em_fed', 'poster_quiet_hands_full_bellies', 'calendar', 'ph_earth', 'ph_himal', 'ph_wave'), lamp: LAMPS,
   },
   barracks: {
+    bulk: [...ph('cassette_player', 'Lantern_01', 'binoculars', 'modified_thermos'), 'lp:briefcase', 'lp:novel', 'lp:journal', 'lp:book_carpentry', 'lp:book_firstaid', 'lp:radio_portable', 'lp:alarm_clock', 'lp:wristwatch', 'lp:headphones', 'lp:camera_polaroid', 'lp:towel_item', 'lp:pillow_item'],
+    peg: lpKinds('cloth', 'personal'),
     wall: [['ph:side_table_01', 3], ['ph:vintage_wooden_drawer_01', 2], ['ph:painted_wooden_shelves', 2], ['ph:small_wooden_table_01', 2], ['ph:lab_shelves', 1], ['ph:lab_tool_chest', 1]],
     top: [...lpKinds('personal', 'personal', 'paper', 'light', 'cloth', 'elec'), ...ph('Lantern_01', 'vintage_oil_lamp', 'cassette_player', 'lab_radio', 'binoculars', 'modified_thermos', 'small_plastic_torch', 'old_gas_mask')],
     floor: [...ph('vintage_suitcase', 'wooden_stool_01', 'folding_wooden_stool', 'wooden_crate_01', 'ammo_box', 'trashbag', 'wicker_basket_01', 'plastic_crate_02', 'wooden_military_crate'), ...lpKinds('camp').filter((k) => /backpack|duffel|tent_kit|sleeping/.test(k)), ...lpKinds('cloth').filter((k) => /blanket|pillow|sleeping|towel/.test(k))],
     hang: pics('ph_crew', 'ph_crew2', 'ph_aurora', 'ph_mars', 'ph_ship', 'ph_earth', 'pinup', 'kid', 'band', 'mars', 'poster_teo_barrera_he_taught_us', 'unaa', 'calendar'), lamp: LAMPS,
   },
   storage: {
+    bulk: [...ph('lab_carton', 'lab_toolbox', 'ammo_box', 'can_rusted', 'cleaner_tin_01', 'jug_01', 'bleach_bottle', 'multi_cleaner_5_litre', 'lab_gallon', 'wicker_basket_01'), 'lp:kit_crate', 'lp:toolbox_item', 'lp:briefcase', 'lp:fire_extinguisher', 'lp:empty_jar', 'lp:pickle_jar', 'lp:first_aid_kit', 'lp:plastic_bag', 'lp:bleach'],
+    peg: lpKinds('tool', 'hardware'), pile: lpKinds('scrap', 'hardware', 'store'), conduit: true,
     wall: [['ph:steel_frame_shelves_03', 3], ['ph:worn_metal_rack', 3], ['ph:lab_shelves', 3], ['ph:lab_storage_cart', 1], ['ph:wooden_display_shelves_01', 1]],
     top: [...lpKinds('store', 'hardware', 'kitchen', 'med', 'camp', 'food'), ...ph('lab_carton', 'lab_carton', 'lab_toolbox', 'ammo_box', 'plastic_crate_02', 'can_rusted', 'cleaner_tin_01', 'jug_01', 'bleach_bottle', 'multi_cleaner_5_litre', 'lab_gallon', 'wicker_basket_01')],
     floor: ph('wooden_crate_01', 'wooden_crate_02', 'wooden_military_crate', 'plastic_crate_02', 'Barrel_01', 'Barrel_02', 'lab_drum', 'compost_bags', 'plastic_jerrycan', 'lab_gas_tank', 'trashbag', 'lab_hand_truck', 'seeding_tray_01', 'ammo_box', 'lab_carton'),
     hang: pics('calendar', 'safety', 'poster_every_plate_counts', 'chart'), lamp: LAMPS,
   },
   pen: {
+    bulk: [...ph('wooden_bucket_02', 'watering_can_metal_01', 'seeding_tray_01', 'wicker_basket_01', 'can_rusted'), 'lp:feed_sack', 'lp:bucket', 'lp:fertilizer', 'lp:compost', 'lp:empty_jar', 'lp:rope'],
+    peg: ['lp:shovel', 'lp:hoe', 'lp:shears', 'lp:rope', 'lp:bucket', 'lp:watering_can', 'lp:trowel', 'lp:scissors'], pile: ['lp:feed_sack', 'lp:twigs', 'lp:firewood', 'lp:compost', 'lp:plank', 'lp:rope'],
     wall: [['ph:wooden_table_02', 2], ['ph:painted_wooden_shelves', 2], ['ph:lab_shelves', 1], ['ph:worn_metal_rack', 1]],
     top: [...lpKinds('camp', 'kitchen', 'tool'), ...ph('wooden_bucket_02', 'watering_can_metal_01', 'seeding_tray_01', 'wicker_basket_01', 'trowel_01', 'Lantern_01')],
     floor: [...ph('compost_bags', 'wooden_bucket_01', 'wooden_bucket_02', 'Barrel_02', 'wicker_basket_01', 'watering_can_metal_01', 'rusted_spade_01', 'plastic_broom', 'dustpan', 'trowel_01', 'metal_trash_can', 'wooden_crate_01'), 'lp:feed_sack', 'lp:feed_sack', 'lp:bucket', 'lp:watering_can'],
     hang: pics('poster_care_or_chaos', 'poster_keep_em_fed', 'bio', 'calendar'), lamp: LAMPS,
   },
   med: {
+    bulk: [...ph('lab_carton', 'bleach_bottle', 'lab_gallon', 'jug_01'), 'lp:first_aid_kit', 'lp:disinfectant', 'lp:empty_jar', 'lp:beaker', 'lp:bandage', 'lp:gauze', 'lp:antibiotics', 'lp:vitamins', 'lp:cough_syrup', 'lp:iron_tonic'],
+    peg: [...lpKinds('paper'), 'lp:scissors', 'lp:tweezers', 'lp:splint', 'lp:bandage'],
     wall: [['ph:lab_shelves', 3], ['ph:wooden_display_shelves_01', 2], ['ph:lab_storage_cart', 2], ['ph:small_wooden_table_01', 1], ['ph:side_table_01', 1]],
     top: [...lpKinds('med', 'med', 'med', 'lab', 'paper'), ...ph('lab_gallon', 'bleach_bottle', 'lab_clipboard', 'lab_kettle', 'lab_microscope_old', 'jug_01', 'lab_bunsen')],
     floor: ph('lab_stool_tall', 'lab_stool_low', 'metal_trash_can', 'lab_gas_tank', 'lab_carton', 'plastic_crate_02', 'trashbag', 'wooden_bucket_01'),
@@ -146,10 +161,18 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
       if (isTall) for (let i = Math.floor(cur); i < Math.min(len, Math.ceil(cur + along)); i++) tall.add(run[i].key);
       const at: At = { x: cxw, y, z: czw, ry: Math.atan2(inx, inz) + (bx[0] >= bx[2] ? 0 : Math.PI / 2) };
       // the model's origin is its footprint centre (Poly Haven models are centred by the converter)
-      const tops = D.tops(kind, at);
+      const tops = D.tops(kind, at), tidy = /shelves|rack|display|cart/.test(kind);
+      // shelves: the bulk of the room's stock (jars, tins, boxes, bottles) with the smaller things between
+      const shelf = [...(kit.bulk ?? []), ...(kit.bulk ?? []), ...kit.top.filter((k) => { const b = kindBox(k); return b && Math.max(b[0], b[1], b[2]) >= 0.09; })];
       for (let i = 0; i < tops.length; i++) {
-        const t = tops[i], clear = i + 1 < tops.length ? tops[i + 1].y - t.y : 0.6;
-        D.fill(at, t, clear, kit.top, { tidy: /shelves|rack|display/.test(kind), density: 0.9 });
+        let t = tops[i];
+        const clear = i + 1 < tops.length ? tops[i + 1].y - t.y : 0.6;
+        // a bench's top gets a lamp at one end, then clusters front and back
+        if (!tidy && i === tops.length - 1 && t.len > 0.8 && D.chance(0.6)) {
+          const lamp = D.pick(BENCH_LAMP), lb = kindBox(lamp);
+          if (lb && lb[1] < clear) { const c = Math.cos(at.ry), sn = Math.sin(at.ry), lx = t.x1 - 0.14, lz = (t.z0 + t.z1) / 2 + 0.05; D.put(lamp, at.x + lx * c + lz * sn, t.y, at.z - lx * sn + lz * c, at.ry + D.r(-0.4, 0.4)); t = { ...t, x1: t.x1 - 0.28 }; }
+        }
+        D.fill(at, t, clear, tidy ? shelf : kit.top, { tidy, density: tidy ? 1 : 0.95, lpS: tidy ? 1.6 : 1.35, rows: !tidy, gap: tidy ? [0.004, 0.025] : [0.006, 0.04] });
       }
       void segAt;
       cur += along + D.r(0.02, 0.25);
@@ -157,7 +180,25 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
   }
   // ---------------------------------------------------------------- the floor: crates, drums and sacks in the gaps
   const wallSegs = segs.filter((s) => !doors.has(s.key));
-  const nFloor = Math.round(wallSegs.length * 0.9);
+  // the corners: a stack of crates or a huddle of drums and sacks in each
+  const corner = kit.floor.filter((k) => /crate|Barrel|drum|carton|compost|trashbag|jerrycan|military|bucket|basket|ammo/.test(k));
+  if (corner.length) for (const s of segs) {
+    if (!s.corner0 || doors.has(s.key)) continue;
+    for (let j = 0, n = 0; j < 8 && n < 3; j++) {
+      const kind = D.pick(corner), bx = kindBox(kind); if (!bx) continue;
+      const a = WALL_IN + bx[2] / 2 + 0.02 + (n === 2 ? bx[2] + 0.05 : 0), b = WALL_IN + bx[0] / 2 + 0.02 + (n === 1 ? bx[0] + 0.05 : 0);
+      const x = s.x0 - s.nx * a + s.dx * b, z = s.z0 - s.nz * a + s.dz * b, ry = Math.atan2(-s.nx, -s.nz) + D.r(-0.12, 0.12);
+      if (!D.floor(kind, x, y, z, ry, ok)) continue;
+      n++;
+      const tops = D.tops(kind, { x, y, z, ry });
+      if (tops.length && /crate|carton|military|ammo/.test(kind) && D.chance(0.75)) {
+        const t = tops[tops.length - 1];
+        if (bx[1] < 0.7) { D.put(kind, x + D.r(-0.03, 0.03), t.y, z + D.r(-0.03, 0.03), ry + D.r(-0.2, 0.2)); const t2 = D.tops(kind, { x, y: t.y, z, ry }); if (t2.length && D.chance(0.6)) D.fill({ x, y: t.y, z, ry }, t2[t2.length - 1], 0.4, kit.top, { density: 0.8, lpS: 1.25 }); }
+        else D.fill({ x, y, z, ry }, t, 0.45, kit.top, { density: 0.9, lpS: 1.25 });
+      }
+    }
+  }
+  const nFloor = Math.round(wallSegs.length * 1.7);
   for (let k = 0, placed = 0; k < nFloor * 6 && placed < nFloor; k++) {
     const s = D.pick(wallSegs), kind = D.pick(kit.floor), bx = kindBox(kind);
     if (!bx) continue;
@@ -168,13 +209,13 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
     if (!id) continue;
     placed++;
     // a crate gets another on top, or a few things
-    if (/crate|ammo_box|carton|drum|Barrel/.test(kind) && D.chance(0.7)) {
+    if (/crate|ammo_box|carton|drum|Barrel/.test(kind) && D.chance(0.85)) {
       const at: At = { x, y, z, ry };
       const tops = D.tops(kind, at);
       if (tops.length) {
         const t = tops[tops.length - 1];
         if (/crate_01|plastic_crate|carton/.test(kind) && D.chance(0.4)) D.put(kind, x + D.r(-0.03, 0.03), t.y, z + D.r(-0.03, 0.03), ry + D.r(-0.25, 0.25));
-        else D.fill(at, t, 0.45, kit.top, { density: 0.75 });
+        else D.fill(at, t, 0.45, kit.top, { density: 0.9, lpS: 1.25 });
       }
     }
   }
@@ -185,20 +226,58 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
     const x = D.r(b0.x0 + 0.4, b0.x1 - 0.4), z = D.r(b0.z0 + 0.4, b0.z1 - 0.4);
     if (D.floor(D.pick(small), x, y, z, D.r(0, Math.PI * 2), ok)) n++;
   }
-  // ---------------------------------------------------------------- on the walls: pictures and lamps
+  // ---------------------------------------------------------------- scrap piles against the walls (flat pieces stacked)
+  if (kit.pile) for (let p = 0, np = 1 + (wallSegs.length > 18 ? 1 : 0); p < np; p++) {
+    const s = D.pick(wallSegs), cx = s.mx - s.nx * (WALL_IN + 0.45), cz = s.mz - s.nz * (WALL_IN + 0.45);
+    for (let k = 0; k < 16; k++) {
+      const kind = D.pick(kit.pile), b = kindBox(kind); if (!b) continue;
+      const x = cx + D.r(-0.45, 0.45), z = cz + D.r(-0.3, 0.3), ry = D.r(0, Math.PI * 2);
+      if (!D.floor(kind, x, y, z, ry, ok, { s: 1.25 })) continue;
+      if (b[1] * 1.25 < 0.07) for (let j = 1, n = Math.floor(D.r(1, 4)); j <= n; j++) D.put(kind, x + D.r(-0.04, 0.04), y + b[1] * 1.25 * j, z + D.r(-0.04, 0.04), ry + D.r(-0.5, 0.5), { s: 1.25 });
+    }
+  }
+  // ---------------------------------------------------------------- on the walls: a clock, pegboards, pictures, lamps, conduit
+  const plain = wallSegs.filter((s) => !wins.has(s.key) && !tall.has(s.key));
+  const clockCands = plain.filter((s) => s.along % 3 !== 1), clockSeg = clockCands.length ? D.pick(clockCands) : null;
+  const peg = (kit.peg ?? []).filter((k) => { const b = kindBox(k); return b && b[1] < 0.08 && Math.max(b[0], b[2]) < 0.4 && Math.max(b[0], b[2]) > 0.08; });
   for (const s of wallSegs) {
     if (wins.has(s.key)) continue;
     const inx = -s.nx, inz = -s.nz, ry = Math.atan2(inx, inz), wall = dirOf(s.nx, s.nz);
     const fx = s.mx + inx * (WALL_IN - 0.035), fz = s.mz + inz * (WALL_IN - 0.035);
-    if (!tall.has(s.key) && D.chance(0.62)) {
+    if (s === clockSeg) { D.put('pic:clock', fx, y + 1.9, fz, ry, { wall }); continue; }
+    if (!tall.has(s.key) && peg.length && D.chance(0.45)) {
+      // a pegboard over the bench with the tools hung on it, each square to the board
+      D.put('pic:pegboard', fx, y + 1.15, fz, ry, { wall });
+      const tx = Math.cos(ry), tz = -Math.sin(ry), base = 0.006;
+      for (let u = -0.31, k = 0; u < 0.31 && k < 20; k++) {
+        const kind = D.pick(peg), b = kindBox(kind)!, along = b[0] >= b[2], len = along ? b[0] : b[2], wid = along ? b[2] : b[0];
+        if (u + wid > 0.32) break;
+        const vt = u + wid / 2, vy = y + 1.15 + 0.4 - len / 2 - D.r(0, 0.06);
+        const bx = fx + inx * base, bz = fz + inz * base;
+        if (along) D.ids.push(D.L.add({ kind, x: bx + tx * (vt - b[4]), y: vy - b[3], z: bz + tz * (vt - b[4]), ry: ry + Math.PI / 2, rz: Math.PI / 2, wall, tag: D.tag }));
+        else D.ids.push(D.L.add({ kind, x: bx + tx * (vt + b[3]), y: vy - b[4], z: bz + tz * (vt + b[3]), ry: ry + Math.PI, rx: -Math.PI / 2, wall, tag: D.tag }));
+        u += wid + D.r(0.03, 0.07);
+      }
+      continue;
+    }
+    if (!tall.has(s.key) && D.chance(0.85)) {
       const pic = D.pick(kit.hang), off = D.r(-0.18, 0.18);
       D.put(pic, fx + s.dx * off, y + D.r(1.15, 1.45), fz + s.dz * off, ry, { rz: D.r(-0.07, 0.07), wall });
-      if (D.chance(0.35)) { const p2 = D.pick(pics('ph_crew', 'ph_earth', 'ph_mars', 'ph_wave', 'ph_aurora', 'ph_himal', 'ph_ship', 'ph_crew2')); D.put(p2, fx + s.dx * (off + (off > 0 ? -0.36 : 0.36)), y + D.r(1.25, 1.6), fz + s.dz * (off + (off > 0 ? -0.36 : 0.36)), ry, { rz: D.r(-0.15, 0.15), wall }); }
+      if (D.chance(0.5)) { const p2 = D.pick(pics('ph_crew', 'ph_earth', 'ph_mars', 'ph_wave', 'ph_aurora', 'ph_himal', 'ph_ship', 'ph_crew2')); D.put(p2, fx + s.dx * (off + (off > 0 ? -0.36 : 0.36)), y + D.r(1.25, 1.6), fz + s.dz * (off + (off > 0 ? -0.36 : 0.36)), ry, { rz: D.r(-0.15, 0.15), wall }); }
     }
     if (s.along % 3 === 1 && D.chance(0.7)) {
       const lamp = D.pick(kit.lamp), bx = kindBox(lamp);
       if (bx) D.put(lamp, fx + inx * (bx[2] / 2), y + 2.05, fz + inz * (bx[2] / 2), ry, { wall });
     }
+  }
+  // a conduit along each wall run, under the plate
+  const pb = kindBox('lp:pipe');
+  if (kit.conduit && pb) for (const run of runs) {
+    if (run.length < 2) continue;
+    const s0 = run[0], inx = -s0.nx, inz = -s0.nz, len = run.length - 0.3, wall = dirOf(s0.nx, s0.nz);
+    const off = WALL_IN - 0.035 + pb[2] / 2;
+    const cx = s0.x0 + s0.dx * (run.length / 2) + inx * off, cz = s0.z0 + s0.dz * (run.length / 2) + inz * off;
+    D.put('lp:pipe', cx, y + 2.45, cz, Math.atan2(-s0.dz, s0.dx), { sv: [len / pb[0], 1, 1], wall, lod: 1 });
   }
   return D.ids.length;
 }

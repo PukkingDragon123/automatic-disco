@@ -30,7 +30,7 @@ interface Ctx { g: Game; L: DecoLayer; gy: (x: number, z: number) => number; tre
 function ctxOf(g: Game, L: DecoLayer): Ctx {
   const G = anyG(g), N = G.region.N as number;
   const gy = (x: number, z: number) => G.world.surfaceY(Math.max(0, Math.min(N - 0.01, x)), Math.max(0, Math.min(N - 0.01, z))) as number;
-  const tree = (x: number, z: number, r: number) => { let t = false; G.world.flora.near(x, z, r + 0.9, (i: number) => { if (G.world.flora.species[G.world.flora.sp[i]]?.tree) t = true; }); return t; };
+  const tree = (x: number, z: number, r: number) => { let t = false; G.world.flora.near(x, z, r + 0.5, (i: number) => { if (G.world.flora.species[G.world.flora.sp[i]]?.tree) t = true; }); return t; };
   const blocked = (x: number, z: number, r: number, skip?: object) => {
     if (x < 2 || z < 2 || x > N - 2 || z > N - 2) return true;
     const R = G.region;
@@ -52,22 +52,28 @@ function ctxOf(g: Game, L: DecoLayer): Ctx {
 /** a probe against some objects: the highest hit under (x, z), or null */
 function prober(objs: THREE.Object3D[]): Probe {
   const ray = new THREE.Raycaster(), v = new THREE.Vector3(), down = new THREE.Vector3(0, -1, 0);
-  return (x, z) => { ray.set(v.set(x, 200, z), down); const h = ray.intersectObjects(objs, true); return h.length ? h[0].point.y : null; };
+  // solid meshes only: the smoke, sparks and glow (points, sprites, see-through quads) are not in the way
+  const solid: THREE.Object3D[] = [];
+  for (const o of objs) o.traverse((n) => { const m = n as THREE.Mesh; if (m.isMesh && !(Array.isArray(m.material) ? m.material.every((q) => q.transparent) : m.material.transparent)) solid.push(m); });
+  return (x, z) => { ray.set(v.set(x, 200, z), down); const h = ray.intersectObjects(solid, false); return h.length ? h[0].point.y : null; };
 }
 
 /** stand a kind on open ground at (x, z): its four corners within 12 cm of level, no obstacle or probe hit over it */
-function ground(c: Ctx, D: Dresser, kind: string, x: number, z: number, ry: number, probe?: Probe, extra: { pick?: Pick } = {}): number {
+function ground(c: Ctx, D: Dresser, kind: string, x: number, z: number, ry: number, probe?: Probe, extra: { pick?: Pick; s?: number; rx?: number } = {}): number {
   // LIMBOPHOBIA's items are true to size: outdoors, seen from the colony camera, they are shown a little larger
-  const sc = kind.startsWith('lp:') ? OUT_S : 1, f0 = D.foot(kind, x, z, ry, 0.02); if (!f0) return 0;
+  const sc = extra.s ?? (kind.startsWith('lp:') ? OUT_S : 1), f0 = D.foot(kind, x, z, ry, 0.02); if (!f0) return 0;
   const f = f0.map((v, i) => (i % 2 ? z : x) + (v - (i % 2 ? z : x)) * sc) as [number, number, number, number];
   const r = Math.max(f[2] - f[0], f[3] - f[1]) / 2;
   if (c.blocked(x, z, r) || !D.free(...f)) return 0;
   // the support under each corner: the ground, or a flat surface of the site's own (the camp's sand, the scorch)
-  const hs = [[f[0], f[1]], [f[2], f[1]], [f[0], f[3]], [f[2], f[3]], [x, z]].map(([px, pz]) => { const gy = c.gy(px, pz), h = probe?.(px, pz); return h != null && h > gy ? h : gy; });
+  let onSite = false;
+  const hs = [[f[0], f[1]], [f[2], f[1]], [f[0], f[3]], [f[2], f[3]], [x, z]].map(([px, pz]) => { const gy = c.gy(px, pz), h = probe?.(px, pz); if (h != null && h > gy + 0.005) { onSite = true; return h; } return gy; });
   const lo = Math.min(...hs), hi = Math.max(...hs);
-  if (hi - lo > (probe ? 0.06 : 0.12)) return 0;
+  if (hi - lo > (onSite ? 0.1 : 0.14)) return 0;
   D.take(...f);
-  return D.put(kind, x, lo, z, ry, { ...(extra.pick ? { pick: extra.pick } : {}), ...(sc !== 1 ? { s: sc } : {}) });
+  // a tilted piece (a torn panel on the rubble): its low edge is sunk into the ground, never floating
+  const sink = extra.rx ? Math.abs(Math.sin(extra.rx)) * (f[3] - f[1] + f[2] - f[0]) * 0.18 : 0;
+  return D.put(kind, x, lo - sink, z, ry, { ...(extra.pick ? { pick: extra.pick } : {}), ...(sc !== 1 ? { s: sc } : {}), ...(extra.rx ? { rx: extra.rx } : {}) });
 }
 
 // ------------------------------------------------------------------ the pod's yard
@@ -94,6 +100,39 @@ function podYard(c: Ctx, seed: number) {
 const CAMP_FLOOR = [...ph('brass_pot_01', 'wooden_bucket_01', 'wooden_bucket_02', 'wicker_basket_01', 'plastic_jerrycan', 'jug_01', 'Lantern_01', 'vintage_oil_lamp', 'lab_kettle', 'vintage_suitcase', 'ammo_box', 'wooden_crate_01', 'wooden_cutting_board', 'wooden_bowl_02', 'hatchet', 'handsaw_wood', 'rusted_spade_01', 'can_rusted', 'watering_can_metal_01', 'cassette_player', 'lab_radio', 'modified_thermos', 'binoculars', 'old_gas_mask', 'barrel_stove', 'seeding_tray_01', 'wooden_stool_01', 'folding_wooden_stool'),
   ...lpKinds('camp', 'kitchen', 'personal', 'paper', 'light')];
 const CAMP_PH = CAMP_FLOOR.filter((k) => k.startsWith('ph:'));
+const CAMP_LP = CAMP_FLOOR.filter((k) => { const b = kindBox(k); return k.startsWith('lp:') && b && !(b[1] > 0.25 && b[1] > 2.2 * Math.max(b[0], b[2])); });
+const COOK = ['ph:brass_pot_01', 'ph:lab_kettle', 'ph:wooden_bowl_02', 'lp:pot', 'lp:kettle', 'lp:frying_pan', 'lp:mug', 'lp:bowl', 'lp:canteen', 'ph:can_rusted', 'lp:water_jug'];
+const LINE = ['lp:towel_item', 'lp:rag', 'lp:rag_dirty', 'lp:bedsheet', 'lp:cloth', 'lp:denim_strips', 'lp:cloth_strips', 'lp:blanket'];
+/** a drying line: two pipe poles 2.4 m apart, a cord between them, washing hung on it */
+function dryingLine(c: Ctx, D: Dresser, fx: number, fz: number, probe: Probe) {
+  const pb = kindBox('lp:pipe'); if (!pb) return;
+  for (let k = 0; k < 30; k++) {
+    const a = D.r(0, Math.PI * 2), d = D.r(2.6, 4.6), mx = fx + Math.cos(a) * d, mz = fz + Math.sin(a) * d, t = a + Math.PI / 2 + D.r(-0.4, 0.4);
+    const ux = Math.cos(t), uz = Math.sin(t), L = 2.4;
+    const ends = [[mx - ux * L / 2, mz - uz * L / 2], [mx + ux * L / 2, mz + uz * L / 2]];
+    // the whole strip under the line must be clear ground
+    let ok = true;
+    for (let i = 0; i <= 8 && ok; i++) { const px = ends[0][0] + ux * L * i / 8, pz = ends[0][1] + uz * L * i / 8, h = probe(px, pz); if (c.blocked(px, pz, 0.3) || !D.free(px - 0.3, pz - 0.3, px + 0.3, pz + 0.3) || (h !== null && h > c.gy(px, pz) + 0.05)) ok = false; }
+    if (!ok) continue;
+    for (let i = 0; i <= 8; i++) { const px = ends[0][0] + ux * L * i / 8, pz = ends[0][1] + uz * L * i / 8; D.take(px - 0.3, pz - 0.3, px + 0.3, pz + 0.3); }
+    const H = 1.75, sv: [number, number, number] = [(H + 0.2) / pb[0], 1.3, 1.3];
+    for (const [px, pz] of ends) D.put('lp:pipe', px, c.gy(px, pz) - 0.2 + (H + 0.2) / 2, pz, 0, { rz: Math.PI / 2, sv, lod: 1 });
+    const gyM = (c.gy(ends[0][0], ends[0][1]) + c.gy(ends[1][0], ends[1][1])) / 2, cy = gyM + H - 0.06, ry = Math.atan2(-uz, ux);
+    D.put('lp:pipe', mx, cy, mz, ry, { sv: [L / pb[0], 0.35, 0.35], lod: 1 });
+    // the washing: flat cloth hung square to the line, its top on the cord
+    let u = -L / 2 + 0.25;
+    for (let j = 0; j < 12 && u < L / 2 - 0.25; j++) {
+      const kind = D.pick(LINE), b = kindBox(kind); if (!b || b[1] > 0.08) continue;
+      const along = b[0] >= b[2], len = along ? b[0] : b[2], wid = along ? b[2] : b[0];
+      if (len > 1.1 || u + wid > L / 2 - 0.2) { u += 0.1; continue; }
+      const vt = u + wid / 2, vy = cy - len / 2, nry = ry, tx = Math.cos(nry), tz = -Math.sin(nry);
+      if (along) D.ids.push(D.L.add({ kind, x: mx + tx * (vt - b[4]), y: vy - b[3], z: mz + tz * (vt - b[4]), ry: nry + Math.PI / 2, rz: Math.PI / 2, tag: D.tag }));
+      else D.ids.push(D.L.add({ kind, x: mx + tx * (vt + b[3]), y: vy - b[4], z: mz + tz * (vt + b[3]), ry: nry + Math.PI, rx: -Math.PI / 2, tag: D.tag }));
+      u += wid + D.r(0.08, 0.2);
+    }
+    return;
+  }
+}
 function camp(c: Ctx, seed: number) {
   const G = anyG(c.g), cp = G.guide?.camp as { root: THREE.Object3D; fire: THREE.Vector3; seat: THREE.Vector3 } | undefined;
   if (!cp) return false;
@@ -101,15 +140,25 @@ function camp(c: Ctx, seed: number) {
   const root = cp.root, probe = prober([root]);
   root.updateMatrixWorld(true);
   const fire = cp.fire.clone().applyMatrix4(root.matrixWorld);
+  const cc: Ctx = { ...c, blocked: (x, z, r) => { const R = anyG(c.g).region; return !!R.isWater?.(x, z) || Math.hypot(x - root.position.x, z - root.position.z) > 6.5 + r || c.tree(x, z, r); } };
+  // the cookware round the fire: pots, the kettle, pans, mugs and bowls on the warm ground by the stones
+  for (let k = 0, n = 0; k < 40 && n < 9; k++) {
+    const a = (n / 9) * Math.PI * 2 + D.r(-0.2, 0.2), d = D.r(0.85, 1.2), x = fire.x + Math.cos(a) * d, z = fire.z + Math.sin(a) * d;
+    if (ground(cc, D, D.pick(COOK), x, z, D.r(0, 6.28), probe)) n++;
+  }
   D.keepDisc(fire.x, fire.z, 1.25);
   const seat = cp.seat.clone().applyMatrix4(root.matrixWorld);
   D.keepDisc(seat.x, seat.z, 0.6);
-  // the camp ground is clear of trees by design: only the camp's own pieces (probe) and the fire stand in the way
-  const cc: Ctx = { ...c, blocked: (x, z, r) => { const R = anyG(c.g).region; return !!R.isWater?.(x, z) || Math.hypot(x - root.position.x, z - root.position.z) > 6.5 + r || c.tree(x, z, r); } };
+  // set pieces first: the radio and a lantern by the seat, a bedroll and blanket, lanterns, a drying line
+  const toSeat = Math.atan2(fire.x - seat.x, fire.z - seat.z);
+  for (const [kind, d, a] of [['ph:lab_radio', 0.75, 1.2], ['ph:Lantern_01', 0.7, -1.1], ['ph:modified_thermos', 0.6, 2.0], ['lp:sleeping_bag_item', 2.2, 2.6], ['lp:blanket', 2.4, -2.5], ['lp:pillow_item', 2.6, 2.9], ['ph:vintage_oil_lamp', 3.2, 1.6], ['ph:Lantern_01', 3.5, -1.8]] as [string, number, number][]) {
+    for (let k = 0; k < 6; k++) { const aa = toSeat + Math.PI + a + D.r(-0.3, 0.3), dd = d + D.r(-0.2, 0.4); if (ground(cc, D, kind, seat.x + Math.sin(aa) * dd, seat.z + Math.cos(aa) * dd, aa + D.r(-0.4, 0.4), probe)) break; }
+  }
+  dryingLine(cc, D, fire.x, fire.z, probe);
   let n = 0;
-  for (let k = 0; k < 500 && n < 60; k++) {
+  for (let k = 0; k < 2200 && n < 175; k++) {
     const a = D.r(0, Math.PI * 2), d = D.r(1.4, 5.8), x = fire.x + Math.cos(a) * d, z = fire.z + Math.sin(a) * d;
-    const kind = D.chance(0.5) ? D.pick(CAMP_PH) : D.pick(CAMP_FLOOR);
+    const kind = D.chance(0.5) ? D.pick(CAMP_PH) : D.pick(CAMP_LP);
     if (ground(cc, D, kind, x, z, Math.atan2(fire.x - x, fire.z - z) + D.r(-0.5, 0.5), probe)) n++;
   }
   // a chalkboard of survey notes and a couple of photos propped against things near the seat
@@ -130,17 +179,49 @@ function camp(c: Ctx, seed: number) {
 
 // ------------------------------------------------------------------ the wreck's scrap (pickable)
 const SCRAP_PH = SCRAP.filter((k) => k.startsWith('ph:'));
+const SCRAP_BIG = SCRAP.filter((k) => { const b = kindBox(k); return k.startsWith('lp:') && b && Math.max(b[0], b[2]) >= 0.18; });
+const PANELS = ['lp:sheet_metal', 'lp:steel_plate', 'lp:scrap_metal', 'lp:plank'];
+const CARGO_BOX = ['ph:wooden_crate_01', 'ph:wooden_crate_02', 'ph:wooden_military_crate', 'ph:plastic_crate_02', 'ph:ammo_box', 'ph:lab_carton', 'ph:vintage_suitcase'];
+const CARGO = [...lpKinds('food', 'store', 'med', 'camp').filter((k) => !/seeds_|kit_/.test(k)), ...ph('can_rusted', 'lab_carton', 'jug_01', 'bleach_bottle', 'cleaner_tin_01')];
 function wreck(c: Ctx, seed: number) {
   const w = wreckIn(c.g.world.scene); if (!w || !w.pieces.length) return false;
   const D = new Dresser(c.L, 'site:wreck', seed * 13 + 5);
   const probe = prober([w.layer, w.decor].filter(Boolean) as THREE.Object3D[]);
   for (const p of w.pieces) D.keepDisc(p.x, p.z, p.r + 0.35);
   const cc: Ctx = { ...c, blocked: (x, z, r) => { if (c.g.colony && Math.hypot(x - c.g.colony.pod.x, z - c.g.colony.pod.z) < 4.2 + r) return true; return !!anyG(c.g).region.isWater?.(x, z) || w.at(x, z, r + 0.2) !== null || c.tree(x, z, r); } };
+  // the debris field: the strip along the skid where the pieces lie (from the nearest to well past the farthest)
+  const sk = w.skid, al = w.pieces.map((p) => (p.x - sk.x) * sk.dirX + (p.z - sk.z) * sk.dirZ), sd = w.pieces.map((p) => -(p.x - sk.x) * sk.dirZ + (p.z - sk.z) * sk.dirX);
+  const a0 = Math.min(...al) - 2, a1 = Math.max(...al) + 7, s0 = Math.min(...sd) - 3, s1 = Math.max(...sd) + 3;
+  const near = () => { const a = D.r(a0, a1), sw = D.r(s0, s1) * (1 - 0.35 * Math.abs(a - (a0 + a1) / 2) / ((a1 - a0) / 2)); return [sk.x + sk.dirX * a - sk.dirZ * sw, sk.z + sk.dirZ * a + sk.dirX * sw]; };
+  // scorch on the ground first (decals under the debris): flat, on level ground only
+  for (let k = 0, n = 0; k < 60 && n < 12; k++) {
+    const [x, z] = near(), sz = D.r(2.2, 3.6), h = 0.46 * sz / 2;
+    const hs = [c.gy(x - h, z - h), c.gy(x + h, z - h), c.gy(x - h, z + h), c.gy(x + h, z + h), c.gy(x, z)];
+    if (Math.max(...hs) - Math.min(...hs) > 0.05 || cc.blocked(x, z, h)) continue;
+    const ry = D.r(0, 6.28);
+    c.L.add({ kind: 'pic:scorch', x: x - Math.sin(ry) * -h, y: Math.max(...hs) + 0.012, z: z - Math.cos(ry) * -h, ry, rx: -Math.PI / 2, s: sz, tag: D.tag, lod: 1 });
+    n++;
+  }
+  // torn hull panels, big, tipped on the rubble
+  for (let k = 0, n = 0; k < 300 && n < 34; k++) {
+    const [x, z] = near(), kind = D.pick(PANELS), rx = D.r(0.06, 0.3) * (D.chance(0.5) ? 1 : -1);
+    if (ground(cc, D, kind, x, z, D.r(0, 6.28), probe, { pick: { ...pickOf(kind), n: 2 }, s: D.r(2.4, 3.6), rx })) n++;
+  }
+  // spilled cargo: a crate and what fell out of it, fanned out
+  for (let k = 0, n = 0; k < 40 && n < 7; k++) {
+    const [x, z] = near(), kind = D.pick(CARGO_BOX), ry = D.r(0, 6.28);
+    if (!ground(cc, D, kind, x, z, ry, probe, { pick: pickOf(kind) })) continue;
+    n++;
+    for (let j = 0, m = 0; j < 30 && m < 9; j++) {
+      const a = ry + D.r(-0.9, 0.9), d = D.r(0.4, 1.6), it = D.pick(CARGO);
+      if (ground(cc, D, it, x + Math.sin(a) * d, z + Math.cos(a) * d, D.r(0, 6.28), probe, { pick: pickOf(it) })) m++;
+    }
+  }
   let n = 0;
-  for (let k = 0; k < 1200 && n < 110; k++) {
-    const p = D.pick(w.pieces), a = D.r(0, Math.PI * 2), d = p.r + D.r(0.4, 3.6);
-    const kind = D.chance(0.45) ? D.pick(SCRAP_PH) : D.pick(SCRAP), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
-    if (ground(cc, D, kind, x, z, D.r(0, 6.28), probe, { pick: pickOf(kind) })) n++;
+  for (let k = 0; k < 4000 && n < 300; k++) {
+    const [x, z] = near();
+    const kind = D.chance(0.55) ? D.pick(SCRAP_PH) : D.pick(SCRAP_BIG);
+    if (ground(cc, D, kind, x, z, D.r(0, 6.28), probe, { pick: pickOf(kind), ...(kind.startsWith('lp:') ? { s: /wire|cable|hose|harness/.test(kind) ? 2.4 : 2 } : {}) })) n++;
   }
   return true;
 }
