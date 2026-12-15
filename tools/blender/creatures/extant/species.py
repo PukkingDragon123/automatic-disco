@@ -860,8 +860,8 @@ def OMMUK():
         features=[ommuk_horns, ommuk_armour, ommuk_club],
         zones=ommuk_zones,
         paint=dict(
-            back=(0.52, 0.27, 0.13), belly=(0.78, 0.66, 0.5), pattern=(0.88, 0.8, 0.64), display=(0.75, 0.5, 0.15),
-            pattern_kind='bands', pattern_scale=0.42, pattern_amt=0.75, pattern_amt_col=0.85, band=(0.76, 0.94), dorsal=0.0, stripe_warp=2.0,
+            back=(0.52, 0.27, 0.13), belly=(0.78, 0.66, 0.5), pattern=(0.8, 0.66, 0.48), display=(0.75, 0.5, 0.15),
+            pattern_kind='bands', pattern_scale=0.42, pattern_amt=0.75, pattern_amt_col=0.72, band=(0.8, 0.96), dorsal=0.0, stripe_warp=2.0,
             iris=(0.45, 0.32, 0.15), pupil='round', claw=(0.3, 0.26, 0.2), horn=(0.66, 0.6, 0.48), horn_tip=(0.24, 0.2, 0.16),
             horn_rings=14.0, plate=(0.55, 0.47, 0.38), fur=((0.3, 0.15, 0.08), (0.62, 0.42, 0.26)), mouth=(0.45, 0.25, 0.22),
             dirt=(0.25, 0.2, 0.15), scale_mm=9.0, rough=0.78, glow=(0.9, 0.7, 0.3),
