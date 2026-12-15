@@ -199,6 +199,8 @@ export class Bot {
   /** the fabricator: what the next build wants, by hand */
   private hand() {
     const fab = this.c.fab; if (!fab) return;
+    // (an order whose inputs went elsewhere in the meantime, a site's share, blocks the queue: drop it)
+    if (!fab.cur && fab.queue?.length && fab.stuck && fab.stuck !== 'NO POWER') { this.once('fab-drop-' + fab.queue[0].r?.id + fab.stuck, `fabricator: dropped ${fab.queue[0].r?.id} (${fab.stuck})`); fab.cancel(0); }
     if ((fab.queue?.length ?? 0) + (fab.cur ? 1 : 0) >= 2) return;
     // a Neural Tab for each tame beast with no job (the first to haul; the rest take their own best job)
     const p = this.path, needTab = this.herd().some((b) => b.tamed && !b.jobs?.length && !b.implants.some((i: Any) => i.id === 'neural_tab')) && this.has('neural_tab') < 1;
