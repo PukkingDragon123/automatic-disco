@@ -255,7 +255,7 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
     }
     return false;
   };
-  if (kit.rug) flatOn('pic:rug', D.r(1.9, 2.4), 0.008, 12, () => [D.r(b0.x0 + 1.2, b0.x1 - 1.2), D.r(b0.z0 + 1.2, b0.z1 - 1.2)]);
+  if (kit.rug) for (const sc of [2.4, 2.0, 1.6]) if (flatOn('pic:rug', sc, 0.008, 30, () => [D.r(b0.x0 + 0.9, b0.x1 - 0.9), D.r(b0.z0 + 0.9, b0.z1 - 0.9)])) break;
   for (let k = 0; k < (kit.stains ?? 0); k++) flatOn('pic:oilstain', D.r(1.6, 2.6), 0.011 + k * 0.002, 8, () => { const m = mach.length && D.chance(0.6) ? D.pick(mach) : null; return m ? [m.x + D.r(-1.2, 1.2), m.z + D.r(-1.2, 1.2)] : [D.r(b0.x0 + 0.5, b0.x1 - 0.5), D.r(b0.z0 + 0.5, b0.z1 - 0.5)]; });
   // ---------------------------------------------------------------- dropped things: a few small pieces on the open floor
   const small = kit.top.filter((k) => { const b = kindBox(k); return b && Math.max(b[0], b[2]) < 0.35; });
