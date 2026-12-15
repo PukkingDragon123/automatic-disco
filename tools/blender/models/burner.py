@@ -47,4 +47,11 @@ b.cyl(0.018, 0.08, at=(0.4, 0.45, 0.36), rot=AX, zone='wood', sides=6)
 m.anchor('smoke', (-0.5, 1.3, 0.26))
 import _diy as DY  # noqa: E402
 DY.scrap_pass(m, n=4, seed=5, size=(0.1, 0.2))  # V9 4.2: scrap patches stitch-welded over its old damage
+# and bodged: the exhaust hose-clamped, the silencer wired to its bracket, the fuel line taped and zip-tied
+DY.clamp(b, (-0.3, 0.74, 0.26), 'x', r=0.032, w=0.016, ang=1.6)
+DY.clamp(b, (-0.5, 0.92, 0.26), 'y', r=0.032, w=0.016, ang=0.8)
+DY.lash(b, (-0.5, 1.02, 0.26), 'y', r=0.062, turns=3, wire=0.005)
+DY.bead(b, [(-0.5 + 0.035 * __import__('math').cos(a * 0.785), 0.97, 0.26 + 0.035 * __import__('math').sin(a * 0.785)) for a in range(9)], r=0.008, step=0.02)
+DY.tape(b, (0.0, 0.45, -0.05), 'z', r=0.009, w=0.04, seed=3)
+DY.ztie(b, (-0.17, 0.4, 0.12), (1, 0, 0.6), r=0.01, ang=1.0)
 m.export()

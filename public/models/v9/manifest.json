@@ -761,12 +761,12 @@
  "burner": {
   "name": "burner",
   "file": "models/v9/burner.glb",
-  "bytes": 104948,
-  "tris": 2867,
+  "bytes": 115432,
+  "tris": 3191,
   "atlas": 256,
   "density": 32,
   "min": [
-   -0.5571,
+   -0.5727,
    -0.002,
    -0.376
   ],

@@ -61,11 +61,11 @@ def drill():
     t = T((3, 29), (29, 3), seed=1)
     t.seg(0.0, 0.06, 6.5, ramp='rust', lv=3.6)                                          # the cut flange
     t.bolts([(0.03, -4), (0.03, 4), (0.03, 0)])
-    pid = t.seg(0.07, 0.34, 5.6, ramp='slate', lv=3.0)                                  # the finned motor
-    for u in (0.17, 0.23):
-        t.stroke([(u, -5.0), (u, 5.0)], 'slate', 2.3, part=pid)
+    pid = t.seg(0.07, 0.34, 5.6, ramp='slate', lv=3.4)                                  # the finned motor
+    t.stroke([(0.2, -5.0), (0.2, 5.0)], 'slate', 2.2, part=pid)
+    t.stroke([(0.09, -3.6), (0.32, -3.6)], 'slate', 4.6, part=pid)
     for u in (0.13, 0.28):                                                               # hose clamps
-        t.band(u, 1.4, 6.0, 'quartz', 5.2)
+        t.band(u, 1.2, 6.0, 'steel', 4.0)
     t.stroke([(0.1, -6.5), (0.13, -9), (0.31, -9), (0.34, -6.5)], 'iron', 3.4, w=2)      # the handle, a bone grip
     t.stroke([(0.16, -9), (0.28, -9)], 'bone', 4.6, w=2)
     lash(t, 0.15, 1.2, v=-9)
