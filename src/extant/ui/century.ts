@@ -306,10 +306,10 @@ export class CenturyView {
     // the events: a hairline from the line up to its glyph, the dead under the line, a ring as it lands
     for (const ev of res.median.events) {
       if (ev.year > y) break;
-      const x = X(ev.year), col = EV_COL[ev.id] ?? DIM, py = Y(pop[ev.year]);
+      const x = Math.max(L + 12, X(ev.year)), col = EV_COL[ev.id] ?? DIM, py = Y(pop[ev.year]);
       if (!this.evGlyph.has(ev)) { c.fillStyle = col; c.globalAlpha = 0.55; c.beginPath(); c.arc(x, T - 13, 1.6, 0, 7); c.fill(); c.globalAlpha = 1; continue; }
       c.strokeStyle = col; c.globalAlpha = 0.4; c.lineWidth = 0.8; c.setLineDash([2, 3]);
-      c.beginPath(); c.moveTo(x + 0.5, T - 3); c.lineTo(x + 0.5, py - 5); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+      c.beginPath(); c.moveTo(x + 0.5, T - 3); c.lineTo(X(ev.year) + 0.5, py - 5); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
       const age = t - (this.evT.get(ev) ?? -9);
       if (age < 0.9) { const k = age / 0.9; c.strokeStyle = col; c.globalAlpha = 1 - k; c.lineWidth = 1.2; c.beginPath(); c.arc(x, T - 13, 9 + k * 16, 0, 7); c.stroke(); c.globalAlpha = 1; }
       const pop1 = Math.min(1, age / 0.25);
@@ -318,9 +318,10 @@ export class CenturyView {
       if (this.evDead.has(ev)) { c.font = '10px "EXT Mono", ui-monospace, monospace'; c.fillStyle = col; c.textAlign = 'center'; c.fillText(`−${ev.dead}`, x, Math.min(T + ph - 4, py + 16)); }
     }
     // the median fate, its pen at the head
+    // (a line that dies ends where it died)
+    const ext = res.median.extinct, ye = ext !== null ? Math.min(y, ext) : y, ne = Math.floor(ye);
     c.strokeStyle = BONE; c.lineWidth = 2; c.lineJoin = 'round'; c.lineCap = 'round';
-    c.beginPath(); for (let i = 0; i <= n; i++) c.lineTo(X(i), Y(pop[i])); c.lineTo(X(y), Y(at(pop, y))); c.stroke();
-    const ext = res.median.extinct;
+    c.beginPath(); for (let i = 0; i <= ne; i++) c.lineTo(X(i), Y(pop[i])); c.lineTo(X(ye), Y(at(pop, ye))); c.stroke();
     if (ext !== null && y >= ext) drawGlyph(c, 'dagger', X(ext), Y(0) - 13, 16, BONE, 1.4);
     else this.penAt(c, X(y), Y(at(pop, y)), Math.round(at(pop, y)), 1);
     // the first count, where the run left it

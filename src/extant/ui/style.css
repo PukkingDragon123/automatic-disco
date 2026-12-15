@@ -263,7 +263,7 @@ html, body { margin: 0; height: 100%; background: var(--x-ink); overflow: hidden
 .x-radial .say .x-sc { display: block; font-size: 19px; color: var(--x-bone); }
 
 /* the senses key, the drag box */
-.x-senses { position: absolute; left: 10px; top: 140px; width: 300px; padding: 12px 14px 14px; opacity: 0; color: var(--x-bone); font: italic 14px var(--x-serif); background: radial-gradient(ellipse at 30% 50%, rgba(8, 7, 5, 0.78), rgba(8, 7, 5, 0.5) 60%, transparent 100%); }
+.x-senses { position: absolute; left: 0; top: 132px; width: 340px; padding: 22px 30px 26px 24px; opacity: 0; color: var(--x-bone); font: italic 14px var(--x-serif); background: radial-gradient(closest-side at 42% 50%, rgba(8, 7, 5, 0.74), rgba(8, 7, 5, 0.5) 62%, transparent); }
 .x-senses .li > .x-ico { color: var(--x-dim); }
 .x-senses .h { border-bottom: 1px solid var(--x-rule2); padding-bottom: 2px; margin-bottom: 6px; }
 .x-senses .li { display: flex; gap: 9px; align-items: flex-start; margin: 7px 0 3px; }

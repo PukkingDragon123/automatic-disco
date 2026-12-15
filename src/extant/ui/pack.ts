@@ -61,9 +61,9 @@ export class Pack {
     const sp = c.sp.id, put = (d: Drawing | null) => {
       if (!d) return;
       // the head and neck fill the disc
-      const head = d.anchors.head ?? [0.12, 0.3], W = 34 / 0.36, H = W / d.aspect;
+      const head = d.anchors.head ?? [0.12, 0.3], W = 34 / 0.22, H = W / d.aspect;
       m.img.setAttribute('href', d.url); m.img.setAttribute('width', W.toFixed(1)); m.img.setAttribute('height', H.toFixed(1));
-      m.img.setAttribute('x', (27 - head[0] * W - 4).toFixed(1)); m.img.setAttribute('y', (27 - head[1] * H + 3).toFixed(1));
+      m.img.setAttribute('x', (27 - head[0] * W - 5).toFixed(1)); m.img.setAttribute('y', (27 - head[1] * H + 2).toFixed(1));
       root.classList.add('drawn');
     };
     if (art.has(sp)) put(art.get(sp)!);
