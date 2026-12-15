@@ -276,6 +276,9 @@ export class Bot {
       // (a little of everything that waits first: a trap's bait, a wall's planks, a door's rod; then the stocks. The
       // fodder the herd eats would otherwise keep the fabricator from ever reaching the planks)
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 + herdN && this.has('leaves') >= 2],
+      // (the lab benches' wire and sand once the lab stands: behind the planks, 27 copper ingots sat unwound at 0:48)
+      ['copper_wire', () => !!this.lab?.done && this.wireNeed() > this.has('copper_wire') && this.has('copper_ingot') >= 1],
+      ['sand', () => p.has('hand:sand') && !!this.lab?.done && this.count('smelter') > 0 && this.glassNeed() > this.has('glass') + this.has('sand') && this.has('sand') < 6 && this.has('gravel') >= 2],
       ['planks', () => this.has('plank') < 24 && this.has('wood') >= (this.poleWant ? 3 : 2) && p.done('plates')],
       ['iron_ingot', () => this.has('iron_ingot') < 3 && this.has('ore') >= 2 && this.has('wood') >= 1 && p.done('plates')],
       // (the forge's charcoal: a log is two)
