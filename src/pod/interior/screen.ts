@@ -12,6 +12,7 @@ import * as THREE from 'three';
 import type { Engine, Screen } from '../../app/engine';
 import type { Post } from '../../gfx/post';
 import type { Game } from '../../game/game';
+import { dressPod } from '../../deco/pod';
 import { buildRoom, R as ROOM_R, FLOOR_Y, HULL_R, H as ROOM_H, type Room } from './room';
 import type { PodStage } from './stage';
 import { Cloth, Cluster, softFor, boxCol, type Col } from './soft';
@@ -97,7 +98,7 @@ export class PodInterior implements Screen {
     PodInterior.current = this; (window as unknown as { __pod?: PodInterior }).__pod = this;
     if (!document.getElementById('pod7-css')) { const s = document.createElement('style'); s.id = 'pod7-css'; s.textContent = CSS; document.head.append(s); }
     this.cam = stage.cam;
-    this.room = buildRoom();
+    this.room = buildRoom(); dressPod(this.room);
     const pod = stage.pod;
     this.room.root.position.set(pod.x, pod.y + FLOOR_Y, pod.z); this.room.root.rotation.y = pod.yaw;
     stage.scene.add(this.room.root); stage.fx.add(this.room.fx);

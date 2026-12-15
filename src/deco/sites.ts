@@ -23,12 +23,14 @@ import { kindBox, type DecoLayer, type Pick } from './layer';
 import { GEAR, SCRAP, pickOf } from './kinds';
 
 
+const OUT_S = 1.6;
 type Probe = (x: number, z: number) => number | null;
-interface Ctx { g: Game; L: DecoLayer; gy: (x: number, z: number) => number; blocked: (x: number, z: number, r: number, skip?: object) => boolean }
+interface Ctx { g: Game; L: DecoLayer; gy: (x: number, z: number) => number; tree: (x: number, z: number, r: number) => boolean; blocked: (x: number, z: number, r: number, skip?: object) => boolean }
 
 function ctxOf(g: Game, L: DecoLayer): Ctx {
   const G = anyG(g), N = G.region.N as number;
   const gy = (x: number, z: number) => G.world.surfaceY(Math.max(0, Math.min(N - 0.01, x)), Math.max(0, Math.min(N - 0.01, z))) as number;
+  const tree = (x: number, z: number, r: number) => { let t = false; G.world.flora.near(x, z, r + 0.9, (i: number) => { if (G.world.flora.species[G.world.flora.sp[i]]?.tree) t = true; }); return t; };
   const blocked = (x: number, z: number, r: number, skip?: object) => {
     if (x < 2 || z < 2 || x > N - 2 || z > N - 2) return true;
     const R = G.region;
@@ -42,11 +44,9 @@ function ctxOf(g: Game, L: DecoLayer): Ctx {
     const rooms = roomsOf(g);
     for (const rm of rooms?.set.list ?? []) { const q = boundsOf(rm.outline); if (x > q.x0 - 1.2 - r && x < q.x1 + 1.2 + r && z > q.z0 - 1.2 - r && z < q.z1 + 1.2 + r) return true; }
     for (const k of R.rocks as { x: number; z: number; sx: number; sz: number; kind: string }[]) if (k.kind !== 'floater' && Math.abs(k.x - x) < 6 && Math.abs(k.z - z) < 6 && Math.hypot(k.x - x, k.z - z) < Math.max(k.sx, k.sz) * 0.75 + r + 0.2) return true;
-    let tree = false;
-    G.world.flora.near(x, z, r + 0.9, (i: number) => { if (G.world.flora.species[G.world.flora.sp[i]]?.tree) tree = true; });
-    return tree;
+    return tree(x, z, r);
   };
-  return { g, L, gy, blocked };
+  return { g, L, gy, tree, blocked };
 }
 
 /** a probe against some objects: the highest hit under (x, z), or null */
@@ -57,15 +57,17 @@ function prober(objs: THREE.Object3D[]): Probe {
 
 /** stand a kind on open ground at (x, z): its four corners within 12 cm of level, no obstacle or probe hit over it */
 function ground(c: Ctx, D: Dresser, kind: string, x: number, z: number, ry: number, probe?: Probe, extra: { pick?: Pick } = {}): number {
-  const f = D.foot(kind, x, z, ry, 0.02); if (!f) return 0;
+  // LIMBOPHOBIA's items are true to size: outdoors, seen from the colony camera, they are shown a little larger
+  const sc = kind.startsWith('lp:') ? OUT_S : 1, f0 = D.foot(kind, x, z, ry, 0.02); if (!f0) return 0;
+  const f = f0.map((v, i) => (i % 2 ? z : x) + (v - (i % 2 ? z : x)) * sc) as [number, number, number, number];
   const r = Math.max(f[2] - f[0], f[3] - f[1]) / 2;
   if (c.blocked(x, z, r) || !D.free(...f)) return 0;
-  const hs = [c.gy(f[0], f[1]), c.gy(f[2], f[1]), c.gy(f[0], f[3]), c.gy(f[2], f[3]), c.gy(x, z)];
+  // the support under each corner: the ground, or a flat surface of the site's own (the camp's sand, the scorch)
+  const hs = [[f[0], f[1]], [f[2], f[1]], [f[0], f[3]], [f[2], f[3]], [x, z]].map(([px, pz]) => { const gy = c.gy(px, pz), h = probe?.(px, pz); return h != null && h > gy ? h : gy; });
   const lo = Math.min(...hs), hi = Math.max(...hs);
-  if (hi - lo > 0.12) return 0;
-  if (probe) for (const [px, pz] of [[x, z], [f[0], f[1]], [f[2], f[1]], [f[0], f[3]], [f[2], f[3]]]) { const h = probe(px, pz); if (h !== null && h > c.gy(px, pz) + 0.03) return 0; }
+  if (hi - lo > (probe ? 0.06 : 0.12)) return 0;
   D.take(...f);
-  return D.put(kind, x, lo, z, ry, extra.pick ? { pick: extra.pick } : {});
+  return D.put(kind, x, lo, z, ry, { ...(extra.pick ? { pick: extra.pick } : {}), ...(sc !== 1 ? { s: sc } : {}) });
 }
 
 // ------------------------------------------------------------------ the pod's yard
@@ -91,6 +93,7 @@ function podYard(c: Ctx, seed: number) {
 // ------------------------------------------------------------------ Teo's camp
 const CAMP_FLOOR = [...ph('brass_pot_01', 'wooden_bucket_01', 'wooden_bucket_02', 'wicker_basket_01', 'plastic_jerrycan', 'jug_01', 'Lantern_01', 'vintage_oil_lamp', 'lab_kettle', 'vintage_suitcase', 'ammo_box', 'wooden_crate_01', 'wooden_cutting_board', 'wooden_bowl_02', 'hatchet', 'handsaw_wood', 'rusted_spade_01', 'can_rusted', 'watering_can_metal_01', 'cassette_player', 'lab_radio', 'modified_thermos', 'binoculars', 'old_gas_mask', 'barrel_stove', 'seeding_tray_01', 'wooden_stool_01', 'folding_wooden_stool'),
   ...lpKinds('camp', 'kitchen', 'personal', 'paper', 'light')];
+const CAMP_PH = CAMP_FLOOR.filter((k) => k.startsWith('ph:'));
 function camp(c: Ctx, seed: number) {
   const G = anyG(c.g), cp = G.guide?.camp as { root: THREE.Object3D; fire: THREE.Vector3; seat: THREE.Vector3 } | undefined;
   if (!cp) return false;
@@ -102,11 +105,11 @@ function camp(c: Ctx, seed: number) {
   const seat = cp.seat.clone().applyMatrix4(root.matrixWorld);
   D.keepDisc(seat.x, seat.z, 0.6);
   // the camp ground is clear of trees by design: only the camp's own pieces (probe) and the fire stand in the way
-  const cc: Ctx = { ...c, blocked: (x, z, r) => { const R = anyG(c.g).region; return !!R.isWater?.(x, z) || Math.hypot(x - root.position.x, z - root.position.z) > 6.5 + r; } };
+  const cc: Ctx = { ...c, blocked: (x, z, r) => { const R = anyG(c.g).region; return !!R.isWater?.(x, z) || Math.hypot(x - root.position.x, z - root.position.z) > 6.5 + r || c.tree(x, z, r); } };
   let n = 0;
-  for (let k = 0; k < 260 && n < 46; k++) {
+  for (let k = 0; k < 500 && n < 60; k++) {
     const a = D.r(0, Math.PI * 2), d = D.r(1.4, 5.8), x = fire.x + Math.cos(a) * d, z = fire.z + Math.sin(a) * d;
-    const kind = D.pick(CAMP_FLOOR);
+    const kind = D.chance(0.5) ? D.pick(CAMP_PH) : D.pick(CAMP_FLOOR);
     if (ground(cc, D, kind, x, z, Math.atan2(fire.x - x, fire.z - z) + D.r(-0.5, 0.5), probe)) n++;
   }
   // a chalkboard of survey notes and a couple of photos propped against things near the seat
@@ -126,16 +129,17 @@ function camp(c: Ctx, seed: number) {
 }
 
 // ------------------------------------------------------------------ the wreck's scrap (pickable)
+const SCRAP_PH = SCRAP.filter((k) => k.startsWith('ph:'));
 function wreck(c: Ctx, seed: number) {
   const w = wreckIn(c.g.world.scene); if (!w || !w.pieces.length) return false;
   const D = new Dresser(c.L, 'site:wreck', seed * 13 + 5);
   const probe = prober([w.layer, w.decor].filter(Boolean) as THREE.Object3D[]);
   for (const p of w.pieces) D.keepDisc(p.x, p.z, p.r + 0.35);
-  const cc: Ctx = { ...c, blocked: (x, z, r) => { if (c.g.colony && Math.hypot(x - c.g.colony.pod.x, z - c.g.colony.pod.z) < 4.2 + r) return true; return !!anyG(c.g).region.isWater?.(x, z) || w.at(x, z, r + 0.2) !== null; } };
+  const cc: Ctx = { ...c, blocked: (x, z, r) => { if (c.g.colony && Math.hypot(x - c.g.colony.pod.x, z - c.g.colony.pod.z) < 4.2 + r) return true; return !!anyG(c.g).region.isWater?.(x, z) || w.at(x, z, r + 0.2) !== null || c.tree(x, z, r); } };
   let n = 0;
-  for (let k = 0; k < 700 && n < 70; k++) {
+  for (let k = 0; k < 1200 && n < 110; k++) {
     const p = D.pick(w.pieces), a = D.r(0, Math.PI * 2), d = p.r + D.r(0.4, 3.6);
-    const kind = D.pick(SCRAP), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
+    const kind = D.chance(0.45) ? D.pick(SCRAP_PH) : D.pick(SCRAP), x = p.x + Math.cos(a) * d, z = p.z + Math.sin(a) * d;
     if (ground(cc, D, kind, x, z, D.r(0, 6.28), probe, { pick: pickOf(kind) })) n++;
   }
   return true;
@@ -207,7 +211,7 @@ function stake(c: Ctx, D: Dresser, x: number, z: number) {
   const y = c.gy(x, z), ry = D.r(0, 6.28), pb = kindBox('lp:pipe');
   if (!pb) return;
   // the pipe lies along x: stood up, sunk 15 cm
-  D.L.add({ kind: 'lp:pipe', x, y: y - 0.15 + pb[0] / 2, z, ry, rz: Math.PI / 2 + D.r(-0.06, 0.06), tag: D.tag });
+  D.L.add({ kind: 'lp:pipe', x, y: y - 0.15 + pb[0] / 2, z, ry, rz: Math.PI / 2 + D.r(-0.06, 0.06), tag: D.tag, lod: 1 });
   const top = y - 0.15 + pb[0];
   D.L.add({ kind: 'lp:glowstick', x: x + Math.cos(ry) * 0.035, y: top - 0.22, z: z - Math.sin(ry) * 0.035, ry, rz: Math.PI / 2, tag: D.tag });
   D.L.add({ kind: 'lp:duct_tape', x, y: top - 0.32, z, ry, s: 0.55, tag: D.tag });

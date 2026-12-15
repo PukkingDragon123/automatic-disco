@@ -29,6 +29,7 @@ import './c_research';
 import './c_literature';
 import './c_seeds';
 import './c_bags';
+import './c_fill';
 import { DETAIL, type Detail } from './detail1';
 import { DETAIL3 } from './detail3';
 import { DETAIL4 } from './detail4';

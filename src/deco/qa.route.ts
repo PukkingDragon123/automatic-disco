@@ -75,7 +75,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   const dq = {
     g, rooms,
     async go(v: View) {
-      if (v === 'pod') { const { enterPod } = await import('../pod/interior/index'); await enterPod(g); return 'pod'; }
+      if (v === 'pod') { const u = G.unlocks as { has(f: string): boolean } | undefined; if (u) { const h = u.has.bind(u); u.has = (f: string) => f === 'pod:interior' || h(f); } const { enterPod } = await import('../pod/interior/index'); await enterPod(g); return 'pod'; }
       if (v === 'overview') { look(ox, oz + 2, 92, 205); return v; }
       if (v === 'camp') { const c = G.guide?.camp?.root as THREE.Object3D | undefined; if (c) look(c.position.x, c.position.z, 13, 215); return !!c; }
       if (v === 'wreck') { const w = wreckIn(g.world.scene) as unknown as { pieces?: { x: number; z: number }[] } | null; const p = w?.pieces ?? []; if (p.length) { const x = p.reduce((s, q) => s + q.x, 0) / p.length, z = p.reduce((s, q) => s + q.z, 0) / p.length; look(x, z, 18, 200); } return p.length; }
@@ -85,7 +85,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     fps(s = 6): Promise<number> {
       return new Promise((res) => { let n = 0; const t0 = performance.now(); const tick = () => { n++; if (performance.now() - t0 < s * 1000) requestAnimationFrame(tick); else res(+(n / ((performance.now() - t0) / 1000)).toFixed(2)); }; requestAnimationFrame(tick); });
     },
-    stats() { const d = G.deco as { layer?: { count: number; root: THREE.Object3D } } | undefined; let draws = 0; d?.layer?.root.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.visible) draws++; }); return { pieces: d?.layer?.count ?? 0, draws, calls: (engine as unknown as { renderer?: THREE.WebGLRenderer }).renderer?.info.render.calls }; },
+    stats() { const d = G.deco as { layer?: { count: number; root: THREE.Object3D } } | undefined; let draws = 0; d?.layer?.root.traverse((o) => { if ((o as THREE.Mesh).isMesh && o.visible) draws++; }); const tags: Record<string, number> = {}; for (const p of (d?.layer as unknown as { pieces?: Map<number, { tag?: string }> })?.pieces?.values() ?? []) { const t = (p.tag ?? '-').split(':')[0] + ':' + ((p.tag ?? '').startsWith('site') ? p.tag!.split(':')[1] : ''); tags[t] = (tags[t] ?? 0) + 1; } return { tags, pieces: d?.layer?.count ?? 0, draws, calls: (engine as unknown as { renderer?: THREE.WebGLRenderer }).renderer?.info.render.calls }; },
   };
   look(ox, oz, 60, 205);
   (window as unknown as { __dq: typeof dq }).__dq = dq;
