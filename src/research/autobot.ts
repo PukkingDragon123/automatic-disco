@@ -153,6 +153,15 @@ export class Bot {
     const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead).length + (this.f.sites.list as Any[]).filter((s) => s.kind === 'cage_trap').length;
     let far: string | undefined;
     const herdN = this.herd().length, leafLow = this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < 12 + herdN * 8;
+    // (a felled crown's leaves are a flight of their own: the carrier leaves the crown to rot unless leaves are wanted)
+    const leafWant = leafLow || (this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < 40);
+    for (const d of this.c.drones as Any[]) {
+      if (d.kind !== 'carrier' || leafWant) continue;
+      const r = d.order?.k === 'mine' ? d.order : d.resume, src = r ? S.sourceAt(r.x, r.z) : null;
+      if (!src || typeof src === 'string' || src.item !== 'leaves') continue;
+      d.resume = null; if (d.order?.k === 'mine' && !d.load) d.order = { k: 'return' };
+      this.once('crown-' + Math.round(r.x) + Math.round(r.z), `carrier: leaves the crown at ${r.x.toFixed(0)},${r.z.toFixed(0)} (no leaves wanted)`);
+    }
     if (!carrierBusy && leafLow) {
       const t = this.treeFar('leaves'); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-leaves' + why + t.log, why ? `carrier: no crown (${why})` : `carrier: winch on a ${t.log ? 'crown' : 'tree'} for leaves`); }
     } else if (!carrierBusy && this.path.done('machine_plate') && (far = (['coal', 'gravel'] as const).find((it) => this.wants().includes(it) && this.has(it) < 12 && !(this.spots.get(it) ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)))))) {
