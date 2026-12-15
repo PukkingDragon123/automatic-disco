@@ -106,6 +106,38 @@ def decimate(me, ratio):
     return me2
 
 
+def stitch(C, lows):
+    """each part is decimated on its own, so a parent's open edge wanders off its child's surface (a crack or a step
+    where it recedes, a lip where it lifts): snap the edge onto the neighbouring parts, a hair proud of them. A child's
+    skirt, rim and all, stays sunk under its parent."""
+    from mathutils.bvhtree import BVHTree
+    cuts = anatomy.cut_planes(C)
+    thr, lift = C.length * 0.01, C.length * 0.0003
+    n_s = 0
+    for i, (part, Vd, Fd, sa) in enumerate(lows):
+        others = [(V2, F2[s2 == 0]) for j, (_, V2, F2, s2) in enumerate(lows) if j != i]
+        offs = np.cumsum([0] + [len(o[0]) for o in others])
+        Vo = np.concatenate([o[0] for o in others])
+        Fo = np.concatenate([o[1] + k for o, k in zip(others, offs)])
+        bvh = BVHTree.FromPolygons(Vo.tolist(), Fo.tolist())
+        F0 = Fd[sa == 0]
+        e = np.sort(np.concatenate([F0[:, [0, 1]], F0[:, [1, 2]], F0[:, [2, 0]]]), axis=1)
+        u, cnt = np.unique(e, axis=0, return_counts=True)
+        edge = np.unique(u[cnt == 1].ravel())
+        for k in edge:
+            p = Vd[k]
+            if part != 'torso':
+                key = part if part in ('neck', 'head', 'tail') else f"{part}_{'L' if p[0] >= 0 else 'R'}"
+                o, nn, m = cuts[key]
+                if (p - o) @ nn < 0.02 * m:     # the child's skirt (its rim included) stays sunk
+                    continue
+            loc, nrm_, _, dist = bvh.find_nearest(p.tolist())
+            if loc is not None and dist < thr:
+                Vd[k] = np.array(loc) + np.array(nrm_) * lift
+                n_s += 1
+    log(f'stitched {n_s} edge verts')
+
+
 def tri_only(me):
     """triangulate a mesh in place (bmesh)"""
     import bmesh
@@ -214,6 +246,7 @@ def build(sid, res=2048, fast=False, proof=False):
             o, nn, m = anatomy.cut_planes(C)[part if part in ('neck', 'head', 'tail') else part + '_L']
             sk = vpart[used] != part
             depth = np.clip(vsd[used] / max(m, 1e-6), 0, 1)
+            # diving at once under the parent: a skirt left near the surface swings out of it when the limb moves
             delta = 0.14 * m * depth ** 0.7
             Vp[sk] -= Np[sk] * delta[sk, None]
         src = np.zeros(len(Fp), np.int32)
@@ -239,6 +272,7 @@ def build(sid, res=2048, fast=False, proof=False):
             me2.attributes['src'].data.foreach_get('value', sa)
         lows.append((part, Vd, Fd, sa))
         log(f'part {part}: {len(Fp) * 2} -> {len(Fd)} tris')
+    stitch(C, lows)
     # ---- the combined low mesh: body parts + parametric features
     Vs, Fs, fpart_i, fsrc, fmat, pts = [], [], [], [], [], dict(root=[], disp=[], u=[], v=[], a=[], seed=[], e=[], side=[], zA=[], zB=[], bc=[], grp=[], anc=[], gene=[])
     kinds = ['lowbody']

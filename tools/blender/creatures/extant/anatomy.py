@@ -94,7 +94,7 @@ class Creature:
         self.prims = {0: [], 1: []}
         self.feats = []
         self.marks = {}
-        {'theropod': theropod, 'quadruped': quadruped, 'sprawler': sprawler}[self.family](self)
+        {'theropod': theropod, 'quadruped': quadruped}[self.family](self)
         self.length = float(np.linalg.norm(self.tip['tail8'] - self.tip['head']))
         self.h = sp.get('voxel', self.length / 330.0)
         for f in sp.get('features', []):
@@ -404,11 +404,123 @@ def theropod(C):
 
 
 def quadruped(C):
-    raise NotImplementedError('quadruped')
+    """four legs on the same bones (the forelimb chain upperarm/forearm/hand/finger walks): pillars under a heavy
+    trunk, or with legOut/armOut large, legs sprawled out to the sides"""
+    P = C.P
+    s = P.get('scale', 1.0)
+    for k in ('femur', 'tibia', 'meta', 'toe', 'pad', 'padF', 'hipW', 'shW', 'sacrum', 'withers', 'body', 'chestW', 'chestD',
+              'bellyD', 'neckL', 'neckR0', 'neckR1', 'HL', 'HH', 'HW', 'TL', 'TR0', 'TR1', 'humerus', 'radius', 'hand',
+              'finger', 'armR', 'farmR', 'handR', 'thighR', 'shinR', 'metaR', 'eyeR', 'toothL'):
+        if k in P:
+            P[k] = P[k] * s
+    a1, a2, a3 = P['legA']
+    so = P.get('legOut', 0.04)
+    dk = nrm(V3(so, -math.cos(a1), math.sin(a1)))
+    ds = nrm(V3(P.get('shinOut', so * 0.3), -math.cos(a2), -math.sin(a2)))
+    dm = nrm(V3(P.get('metaOut', 0.0), -math.cos(a3), math.sin(a3)))
+    H = -(P['femur'] * dk[1] + P['tibia'] * ds[1] + P['meta'] * dm[1]) + P['pad']
+    J = V3(P['hipW'], H, 0.0)
+    knee = J + P['femur'] * dk
+    ankle = knee + P['tibia'] * ds
+    ball = ankle + P['meta'] * dm
+    ball[1] = P['pad']
+    toe_tip = ball + V3(0, -P['pad'] * 0.4, P['toe'])
+    b1, b2, b3 = P['armA']
+    ao = P.get('armOut', 0.03)
+    de = nrm(V3(ao, -math.cos(b1), -math.sin(b1)))
+    dw = nrm(V3(P.get('farmOut', ao * 0.3), -math.cos(b2), math.sin(b2)))
+    dh = nrm(V3(P.get('handOut', 0.0), -math.cos(b3), math.sin(b3)))
+    padF = P.get('padF', P['pad'])
+    Hf = -(P['humerus'] * de[1] + P['radius'] * dw[1] + P['hand'] * dh[1]) + padF
+    body = P['body']
+    hips = V3(0, H + P['sacrum'], 0)
+    pitch = math.asin(max(-0.6, min(0.6, (Hf + P['withers'] - hips[1]) / body)))
+    d = V3(0, math.sin(pitch), math.cos(pitch))
+    chest = hips + d * body
+    C.bone('root', V3(0, 0, 0), hips * V3(0, 1, 0), 0.05)
+    C.bone('hips', hips, hips + d * body / 3, P['chestW'])
+    C.bone('spine1', hips + d * body / 3, hips + d * body * 2 / 3, P['chestW'])
+    C.bone('spine2', hips + d * body * 2 / 3, chest, P['chestW'])
+    nb, nt = P['neckBase'], P['neckTop']
+    t0 = V3(0, math.sin(nb), math.cos(nb))
+    t1 = V3(0, math.sin(nt), math.cos(nt))
+    p0 = chest + d * body * 0.06 + V3(0, P['chestD'] * 0.05, 0)
+    tm = nrm(t0 + t1 * 0.8)
+    p3 = p0 + tm * P['neckL'] * 0.93
+    curve = geo.bezier(p0, p0 + t0 * P['neckL'] * 0.45, p3 - t1 * P['neckL'] * 0.4, p3, 64)
+    nk = geo.resample(curve, NECK_N + 1)
+    C.bone('chest', chest, nk[0], P['chestW'])
+    for i in range(NECK_N):
+        C.bone(f'neck{i + 1}', nk[i], nk[i + 1], lerp(P['neckR0'], P['neckR1'], i / (NECK_N - 1)))
+    hp_ = P.get('headPitch', 0.15)
+    hd = V3(0, -math.sin(hp_), math.cos(hp_))
+    C.Rh = frame(hd, (0, 1, 0))
+    C.pos['head'] = nk[-1]
+    C.bone('head', nk[-1], C.hp(0, 0.02, 0.95), P['HH'] * 0.5)
+    C.bone('jaw', C.hp(0, P['lipY'] - 0.14, 0.04), C.hp(0, P['lipY'] - 0.2, 0.9), P['HH'] * 0.3)
+    C.bone('crest', C.hp(0, 0.42, 0.35), C.hp(0, 0.9, 0.2), P['HH'] * 0.3)
+    C.bone('sac', lerp(nk[-2], nk[-1], 0.55) + V3(0, -P['neckR1'] * 0.95, 0.02 * s), C.hp(0, -0.9, 0.1), P['neckR1'])
+    C.bone('mane', chest + V3(0, P['chestD'] * 0.4, 0), chest + V3(0, P['chestD'], 0), P['chestW'])
+    dr = P.get('tailDroop', 0.12)
+    tl0 = hips + V3(0, -P['sacrum'] * 0.15, -P['TL'] * 0.03)
+    tdir = V3(0, -math.sin(dr), -math.cos(dr))
+    tcurve = geo.bezier(tl0, tl0 + tdir * P['TL'] * 0.35, tl0 + V3(0, -math.sin(dr) * 0.6, -1) * P['TL'] * 0.7 + V3(0, P.get('tailLift', 0.0), 0),
+                        tl0 + V3(0, -math.sin(dr) * 0.7 + P.get('tailLift', 0.0) / P['TL'], -1) * P['TL'] * 0.98, 64)
+    tk = geo.resample(tcurve, TAIL_N + 1)
+    for i in range(TAIL_N):
+        C.bone(f'tail{i + 1}', tk[i], tk[i + 1], lerp(P['TR0'], P['TR1'], (i / TAIL_N) ** P.get('tailExp', 0.8)))
+    C.bone('thigh_L', J, knee, P['thighR'])
+    C.bone('shin_L', knee, ankle, P['shinR'])
+    C.bone('foot_L', ankle, ball, P['metaR'])
+    C.bone('toe_L', ball, toe_tip, P['metaR'] * 0.7)
+    S = V3(P['shW'], Hf, chest[2] - body * P.get('shBack', 0.08))
+    el = S + de * P['humerus']
+    wr = el + dw * P['radius']
+    fb = wr + dh * P['hand']
+    fb[1] = padF
+    ftip = fb + V3(0, -padF * 0.4, P['finger'])
+    C.bone('upperarm_L', S, el, P['armR'])
+    C.bone('forearm_L', el, wr, P['farmR'])
+    C.bone('hand_L', wr, fb, P['handR'])
+    C.bone('finger_L', fb, ftip, P['handR'] * 0.7)
+    C.marks.update(H=H, ball=ball, spine=d, body=body)
+    flesh_trunk(C, d)
+    flesh_neck(C)
+    flesh_head(C)
+    flesh_tail(C)
+    flesh_hind_digitigrade(C)
+    flesh_fore_quad(C)
+    up = V3(0, 1, 0)
+    tr = P['metaR'] * 0.5
+    spec = P.get('toeSpec') or [(-0.45, P['toe'] * 0.75, tr, 2, P['toe'] * 0.3, 0.15, 0.0, 1.5),
+                                (0.0, P['toe'], tr * 1.1, 2, P['toe'] * 0.32, 0.15, 0.0, 1.6),
+                                (0.45, P['toe'] * 0.75, tr, 2, P['toe'] * 0.3, 0.15, 0.0, 1.5)]
+    C.digits('toe_L', ball + V3(0, P['pad'] * 0.2, -P['metaR'] * 0.2), nrm(V3(P.get('toeYaw', 0.06), 0, 1)), up, spec, 'hind', 'toe_L')
+    fr = P['handR'] * 0.5
+    fspec = P.get('fingerSpec') or [(-0.5, P['finger'] * 0.75, fr, 2, P['finger'] * 0.3, 0.15, 0.0, 1.5),
+                                    (0.0, P['finger'], fr * 1.1, 2, P['finger'] * 0.32, 0.15, 0.0, 1.6),
+                                    (0.5, P['finger'] * 0.75, fr, 2, P['finger'] * 0.3, 0.15, 0.0, 1.5)]
+    C.digits('finger_L', fb + V3(0, padF * 0.2, -P['handR'] * 0.2), nrm(V3(P.get('fingerYaw', 0.1), 0, 1)), up, fspec, 'fore', 'finger_L')
 
 
-def sprawler(C):
-    raise NotImplementedError('sprawler')
+def flesh_fore_quad(C):
+    """a walking forelimb: the shoulder's muscle mass, the upper arm, the elbow, a tapering forearm, the wrist and a
+    padded hand"""
+    P = C.P
+    p = C.pos
+    k = P.get('k', 0.045) * P.get('scale', 1.0) * 0.8
+    S, el, wr, fb = p['upperarm_L'], p['forearm_L'], p['hand_L'], p['finger_L']
+    ar, fr, hr = P['armR'], P['farmR'], P['handR']
+    Ra = frame(nrm(el - S), V3(0, 0, 1))
+    C.add(ell(lerp(S, el, 0.12) + V3(-ar * 0.15, ar * 0.35, 0), (ar * 1.05, ar * 1.25, P['humerus'] * 0.5), Ra, k=k * 1.6), mirror=True)
+    C.add(ell(lerp(S, el, 0.55), (ar * 0.8, ar * 0.85, P['humerus'] * 0.42), Ra, k=k), mirror=True)
+    C.add(ell(el, (fr * 0.95,) * 3, k=k * 0.6), mirror=True)
+    Rf = frame(nrm(wr - el), V3(0, 0, 1))
+    C.add(cone(el, wr, fr, fr * P.get('farmTaper', 0.68), wx=0.85, up=Rf[:, 1], k=k * 0.7), mirror=True)
+    C.add(ell(lerp(el, wr, 0.3) + Rf[:, 1] * fr * 0.3, (fr * 0.7, fr * 0.75, P['radius'] * 0.3), Rf, k=k), mirror=True)
+    C.add(ell(wr, (hr * 1.0,) * 3, k=k * 0.5), mirror=True)
+    C.add(cone(wr, fb, hr, hr * 0.85, wx=0.85, up=frame(nrm(fb - wr), V3(0, 0, 1))[:, 1], k=k * 0.5), mirror=True)
+    C.add(ell(fb + V3(0, 0, hr * 0.2), (hr * 1.3, P.get('padF', P['pad']) * 0.9, hr * 1.3), k=k * 0.5), mirror=True)
 
 
 # ------------------------------------------------------------------------------------------------ the masses
@@ -663,6 +775,49 @@ def weights(C, P, part, solid, fixed=None):
     if fixed is not None:
         Wfull[:, bi[fixed]] = 1.0
         return _top4(Wfull)
+    Wfull = _wfull(C, P, part)
+    if part in ('torso', 'hind', 'fore') and solid == 0:
+        Wfull = _limb_seam(C, P, part, Wfull)
+    if part == 'head' and solid == 1:
+        q = C.to_head(P)
+        wj = sstep(-0.32, -0.02, q[:, 2])
+        Wfull *= (1 - wj)[:, None]
+        Wfull[:, bi['jaw']] += wj
+    return _top4(Wfull)
+
+
+def _limb_seam(C, P, part, W):
+    """one weight field across each limb's cut, the same for the trunk and for the limb (its skirt included) at the
+    same point: the trunk's weights a little short of the cut, blending to the limb's past it. A skirt sunk under the
+    trunk then moves with the trunk, and a swinging limb cannot lift it out through the hide."""
+    cuts = cut_planes(C)
+    for kind in ('hind', 'fore'):
+        if part not in ('torso', kind) or (kind == 'fore' and C.P.get('wing')):
+            continue    # a folded wing crosses back over its own cut: it keeps the limb's weights
+        for side in 'LR':
+            names = limb_names(kind, side)
+            o, nn, m = cuts[f'{kind}_{side}']
+            sgn = (P[:, 0] >= 0) if side == 'L' else (P[:, 0] < 0)
+            env = C.brad[names[0]] * 1.9
+            if part == 'torso':
+                dl = chain_dist(C, P, names)
+                h = sstep(-0.1 * m, 0.2 * m, (P - o) @ nn) * (1 - sstep(env * 1.8, env * 2.2, dl)) * sgn
+            else:
+                h = np.where(sgn, sstep(-0.1 * m, 0.2 * m, (P - o) @ nn), 1.0)
+            sel = (h > 0) if part == 'torso' else (h < 1)
+            if not sel.any():
+                continue
+            other = _wfull(C, P[sel], kind if part == 'torso' else 'torso')
+            hs = h[sel][:, None]
+            W[sel] = W[sel] * (1 - hs) + other * hs if part == 'torso' else other * (1 - hs) + W[sel] * hs
+    return W
+
+
+def _wfull(C, P, part):
+    """the (n, len(BONES)) weight field of a part, before the limb seam and the jaw"""
+    n = len(P)
+    Wfull = np.zeros((n, len(BONES)))
+    bi = {b: i for i, b in enumerate(BONES)}
     if part in ('torso', 'neck', 'head', 'tail', 'back'):
         names = [b for b in AXIAL if b in GATE[part]]
         W, _ = _chain_weights(C, P, names)
@@ -695,12 +850,7 @@ def weights(C, P, part, solid, fixed=None):
             idx = np.where(sel)[0]
             for j, b in enumerate(names):
                 Wfull[idx, bi[b]] += W[:, j]
-    if part == 'head' and solid == 1:
-        q = C.to_head(P)
-        wj = sstep(-0.32, -0.02, q[:, 2])
-        Wfull *= (1 - wj)[:, None]
-        Wfull[:, bi['jaw']] += wj
-    return _top4(Wfull)
+    return Wfull
 
 
 def _top4(W):
@@ -792,6 +942,8 @@ def zones(C, P, N, part, solid):
         display = z.get('display', display)
         glow = z.get('glow', glow)
         mark = z.get('mark', mark)
+        fold = z.get('fold', fold)
+        dirt = z.get('dirt', dirt)
         if z.get('belly') is not None:
             belly = np.clip(belly + z['belly'], 0, 1)
     return dict(belly=belly, display=display, dirt=dirt, scale=scale, mouth=mouth, glow=glow, fold=fold, mark=mark * (1 - mouth))

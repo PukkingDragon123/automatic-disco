@@ -36,7 +36,7 @@ sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.
 scene.add(sun, sun.target);
 // the valley floor
 {
-  const D = Math.max(160, 8 * Math.max(8, sp.length * 2.6) + 60);
+  const D = Math.max(160, 8 * Math.max(8, sp.length * 4) + 60);
   const g = new THREE.PlaneGeometry(400, D, 400, Math.min(240, Math.round(D))); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position as THREE.BufferAttribute, col = new Float32Array(p.count * 3), c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
@@ -56,7 +56,7 @@ interface Cell {
 }
 const cells: Cell[] = [];
 const len = sp.length, hip = rec ? rec.hip * len / rec.length : len * 0.3;
-const lane = (i: number) => i * Math.max(8, len * 2.6);
+const lane = (i: number) => i * Math.max(8, len * 4);
 
 async function make(i: number, name: string): Promise<Cell> {
   const c: Cell = { name, label: name, body: null, extra: [], pos: new THREE.Vector3(10, 0, lane(i)), vel: new THREE.Vector3(), face: 0.7, gait: 'walk', cam: new THREE.PerspectiveCamera(30, 1, 0.1, 500), yaw: 0.9, pitch: 0.18, dist: len * 2.45 + 1.5, look: null, ev: [] };
@@ -137,6 +137,7 @@ function render() {
     _p.set(c.pos.x, ground(c.pos.x, c.pos.z) + hip * 0.75, c.pos.z);
     const yaw = c.yaw + (LIVE ? t * 0.0 : 0), d = c.dist;
     c.cam.position.set(_p.x + Math.sin(yaw) * Math.cos(c.pitch) * d, _p.y + Math.sin(c.pitch) * d, _p.z + Math.cos(yaw) * Math.cos(c.pitch) * d);
+    c.cam.position.y = Math.max(c.cam.position.y, ground(c.cam.position.x, c.cam.position.z) + Math.max(0.4, hip * 0.4));
     c.cam.lookAt(_p);
     sun.position.set(_p.x + 30, _p.y + 50, _p.z + 20); sun.target.position.copy(_p);
     const sc = sun.shadow.camera as THREE.OrthographicCamera, e = len * 1.6 + 2;

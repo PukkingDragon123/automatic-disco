@@ -296,11 +296,13 @@ def hide(name, paint, size, image):
             ring = g.mul(g.ss(0.18, 0.26, d), g.ss(0.44, 0.34, d))
             gap = g.ss(0.42, 0.58, g.noise(warp, 3.0, 2, 0.5))
             pat = g.m('MAXIMUM', g.mul(ring, gap), g.ss(0.12, 0.06, d))
-    elif kind in ('stripes', 'bands', 'tiger'):
+    elif kind in ('stripes', 'bands', 'tiger', 'saddle'):
         ph = g.add(g.mul(u, 2 * math.pi / ps), g.mul(g.noise(pos, 1.5 / ps * 0.12, 3, 0.55), paint.get('stripe_warp', 3.5)))
         s = g.m('SINE', ph)
-        if kind == 'bands':
-            pat = g.mul(g.ss(0.05, 0.55, s), g.ss(0.75, 0.25, belly))
+        if kind in ('bands', 'saddle'):
+            # saddles: broad bands across the back that die out high on the flanks
+            b0, b1 = paint.get('band', (0.05, 0.55))
+            pat = g.mul(g.ss(b0, b1, s), g.ss(0.75, 0.25, belly) if kind == 'bands' else g.ss(0.42, 0.08, belly))
         else:
             thin = g.ss(0.35, 0.75, g.noise(g.xyz(u, vv, 0.0), 1.0 / ps * 0.6, 2, 0.5))
             pat = g.ss(0.55 - 0.2 * 1, 0.8, g.add(s, g.mul(thin, 0.35)))
@@ -339,14 +341,14 @@ def hide(name, paint, size, image):
     keel = g.mul(g.ss(0.12, 0.0, g.m('ABSOLUTE', g.mul(lx, sfreq))), g.ss(0.25, 0.85, sa))
     ccol, _, _ = g.sepc(g.out(vf1, 'Color'))
     sh = g.mul(g.sub(1.0, mouth), 1.0)
-    col = g.mulc(col, g.rgb(g.mixf(sh, 1.0, g.add(g.mixf(dome, 0.58, 1.0), g.mul(g.sub(ccol, 0.5), 0.12)))))
+    col = g.mulc(col, g.rgb(g.mixf(sh, 1.0, g.add(g.mixf(dome, 1.0 - 0.42 * paint.get('scale_amt', 1.0), 1.0), g.mul(g.sub(ccol, 0.5), 0.12)))))
     # --- folds: wrinkles round the neck and the joints
     wr = g.wave(g.v('MULTIPLY', bc, (1.0, 0.25, 0.0)), 1.0 / (sc * 3.2), 6.0, 3.0, 'BANDS', 'X')
     wr_h = g.mul(g.ss(0.4, 0.9, wr), fold)
     col = g.mulc(col, g.rgb(g.sub(1.0, g.mul(wr_h, 0.25))))
     # --- height and normal
     lump = g.noise(pos, 5.0 / max(size, 0.3) * 2.6, 4, 0.6)
-    h = g.add(g.add(g.mul(dome, 0.55), g.mul(keel, 0.6)), g.add(g.mul(wr_h, -0.5), g.mul(lump, 0.9)))
+    h = g.add(g.add(g.mul(dome, 0.55 * paint.get('bump', 1.0)), g.mul(keel, 0.6 * paint.get('keel', 1.0))), g.add(g.mul(wr_h, -0.5), g.mul(lump, 0.9)))
     h = g.mul(h, g.sub(1.0, g.mul(mouth, 0.85)))
     nrm = g.bump(h, 1.0, sc * 0.35)
     # --- roughness: dry skin, glossier scale domes, wet mouth, waxy display skin
