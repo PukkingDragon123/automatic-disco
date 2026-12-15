@@ -88,8 +88,10 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     const evc = document.querySelector('.evc');
     if (evc) {
       const go = evc.querySelector('.evc-go') as HTMLElement | null; if (go) { go.click(); return 'continue'; }
-      const cards = [...evc.querySelectorAll('.evc-card, .evc-opt, [class*="evc-o"]')].filter((c) => !c.querySelector('.evc-lock')) as HTMLElement[];
-      const c = cards.find((e) => e.querySelector('.evc-num')) ?? cards[0]; if (c) { c.click(); (evc.querySelector('.evc-go') as HTMLElement | null)?.click(); return 'picked ' + (c.querySelector('.evc-label')?.textContent ?? '?') + ` (${document.querySelectorAll('.evc').length} consoles, ${evc.querySelector('.evc-go') ? 'go' : 'no go'})`; }
+      // (an option card itself, not its row: `[class*="evc-o"]` took the .evc-opts row first, the click fell on no card,
+      // and STRANGE SIGNAL stood over a still clock from 1:45 to the end of the run)
+      const cards = [...evc.querySelectorAll('.evc-opt:not(.off), .evc-card')].filter((c) => !c.querySelector('.evc-lock')) as HTMLElement[];
+      const c = cards[0]; if (c) { c.click(); (evc.querySelector('.evc-go') as HTMLElement | null)?.click(); return 'picked ' + (c.querySelector('.evc-label')?.textContent ?? '?') + ` (${document.querySelectorAll('.evc').length} consoles, ${evc.querySelector('.evc-go') ? 'go' : 'no go'})`; }
       return 'no option';
     }
     if (G.paused) { G.paused = false; return 'unpaused'; }
