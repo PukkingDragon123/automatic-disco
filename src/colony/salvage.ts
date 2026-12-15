@@ -387,7 +387,7 @@ export class Salvage {
     d.load = { item: s.item, n: (d.load?.n ?? 0) + got };
     this.loadModel(d);
     floatText(g, tip.x, gy + 1.3, tip.z, `+${got} ${itemName(s.item).toUpperCase()} · ${d.load.n}/${DRONE_LOAD}`, 'good' as never, { life: 1.4 });
-    g.emit('hand-mined', { item: s.item, source: s.k, x: tip.x, z: tip.z, by: d.name });
+    g.emit('hand-mined', { item: s.item, source: s.k, n: got, x: tip.x, z: tip.z, by: d.name });
     if (d.load.n < DRONE_LOAD) return false;
     d.resume = { x: o.x, z: o.z };
     return true;

@@ -208,7 +208,7 @@ export class Bot {
   }
   /** wood past the arms: a felled log or trunk lying near the pod first (the trees the carrier already cut), else the
    *  nearest standing tree */
-  private poleWant = false; private macT = -1; private carOrder: unknown = null; private carOrderT = 0; private carMinedT = 0;
+  private memoTried = false; private poleWant = false; private macT = -1; private carOrder: unknown = null; private carOrderT = 0; private carMinedT = 0;
   private farMiss = new Map<string, number>();
   private treeFar(item = 'wood'): (Spot & { log: boolean }) | null {
     // (a miss is remembered for 20 s: the scan is 2,500 probes)
@@ -288,7 +288,7 @@ export class Bot {
   private room(w: number, d: number, at: Spot, tag: string, must?: ((o: Outline) => boolean) | null, opt: { floor?: boolean; window?: boolean; exact?: boolean } = {}): Any {
     const R = roomsOf(this.g); if (!R) return null;
     // (one room at a time: four staked at Teo's death split the planks four ways and none was done for 13 minutes)
-    if ((['shed', 'work', 'lab', 'pen', 'pen2', 'bpen', 'store', 'mess', 'memorial', 'bunk', 'study', 'barn', 'hall'] as const).some((k) => this[k] && !this[k].done)) return null;
+    if (this.roomsBusy()) return null;
     const p = this.c.pod;
     let lastWhy = '';
     for (let k = 0; k < (opt.exact ? 1 : 120); k++) {
@@ -342,13 +342,15 @@ export class Bot {
     // (a plank floor once the beasts wear tabs: a bare plank pen scores 23 comfort against a tab's 25, the herd in the red)
     if (this.pen?.done && !this.pen.floor && p.done('hauls') && this.inRoom(this.pen, 'straw_bed') && this.has('plank') >= 24) { this.pen.setFloor('plank'); this.log('FLOOR: planks in the pen'); }
     // the gene lab by the pod: Sampler, Sequencer, Splice Rig
-    if (p.has('sampler') && max >= 7 && !this.lab && this.herd().length && this.has('plank') >= 24) this.lab = this.roomNear(7, 5, [at(0, -7), ...sides(7), at(7, -7), at(-7, -7), at(7, 7), at(-7, 7), ...sides(9)], 'gene lab', nearPod);
+    // (the CI's rooms first: the storeroom, the Memorial round the grave before the lab takes its ground, the mess hall)
+    const ciRooms = !!this.mess && (!this.grave || !!this.memorial || this.memoTried);
+    if (p.has('sampler') && max >= 7 && !this.lab && ciRooms && this.herd().length && this.has('plank') >= 24) this.lab = this.roomNear(7, 5, [at(0, -7), ...sides(7), at(7, -7), at(-7, -7), at(7, 7), at(-7, 7), ...sides(9)], 'gene lab', nearPod);
     if (this.lab?.done) this.furnish(this.lab, ['sampler', 'sequencer', ...(p.has('splice_rig') ? ['splice_rig'] : [])]);
     // after Teo: the breeding pen, a storeroom, a mess hall, the Memorial round his grave
     if (!p.done('teo_dies')) return;
     // (the storeroom and the Memorial fit the 4 x 4 cap: they are the first Colony Index rooms; the breeding pen's
     // nest, trough and two beds wait for CI 1's 8 x 8)
-    if (p.has('room:breeding_pen') && max >= 7 && !this.bpen && this.has('plank') >= 30) this.bpen = this.room(8, 7, at(-11, -10), 'breeding pen', null, { floor: true });
+    if (p.has('room:breeding_pen') && max >= 7 && !this.bpen && ciRooms && this.has('plank') >= 30) this.bpen = this.room(8, 7, at(-11, -10), 'breeding pen');
     if (this.bpen?.done) this.furnish(this.bpen, ['nest', 'trough', 'straw_bed', 'straw_bed']);
     if (p.has('crate') && !this.store && this.has('plank') >= 20) this.store = this.room(4, 4, at(10, -8), 'storeroom');
     if (this.store?.done) this.furnish(this.store, ['crate', 'crate']);
@@ -367,6 +369,7 @@ export class Bot {
         for (const [x0, z0] of c) { this.memorial = this.room(w, w, { x: x0 + w / 2, z: z0 + w / 2 }, 'memorial', inside, { exact: true }); if (this.memorial) break; }
         if (this.memorial) break;
       }
+      if (!this.memorial && !this.roomsBusy()) this.memoTried = true;
     }
     // (the Mess Hall, two troughs and a crate, fits the 4 x 4 cap: with the storeroom it is CI 1's ten points; the
     // Memorial's portrait board only goes up at CI 1, so it pays after)
@@ -393,6 +396,7 @@ export class Bot {
     if (p.has('room:barn') && p.has('opening:window') && !this.barn && this.bunk && this.has('plank') >= 36) this.barn = this.room(8, 6, at(-14, 18), 'barn', null, { window: true, floor: true });
     if (this.barn?.done) this.furnish(this.barn, ['trough', 'straw_bed', 'straw_bed', 'lamp']);
   }
+  private roomsBusy() { return (['shed', 'work', 'lab', 'pen', 'pen2', 'bpen', 'store', 'mess', 'memorial', 'bunk', 'study', 'barn', 'hall'] as const).some((k) => this[k] && !this[k].done); }
   /** the kinds standing (or staked) in a room */
   private inRoom(r: Any, kind: string): number {
     const f = this.f, R = roomsOf(this.g)!;
@@ -484,7 +488,9 @@ export class Bot {
       // (with hysteresis: a batch of sand in its hopper is smelted out before it turns back to ore)
       const sand = this.has('sand') + (b.inBuf.get('sand') ?? 0), short = this.glassNeed() > this.has('glass');
       const want = short && (sand >= 3 || (b.recipe?.id === 'glass' && sand > 0)) ? 'glass' : 'iron_ingot';
-      if (b.recipe?.id !== want && RECIPE[want]) { this.f.setRecipe(b, RECIPE[want]); this.log(`SMELTER: ${want}`); }
+      // (and at most a switch a minute: a recipe change hands its hopper back to the stores, and it flipped every 2 s)
+      const now = this.path.played();
+      if (b.recipe?.id !== want && RECIPE[want] && now - (b.__switchT ?? -1e9) > 60) { b.__switchT = now; this.f.setRecipe(b, RECIPE[want]); this.log(`SMELTER: ${want}`); }
     }
   }
 
