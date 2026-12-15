@@ -13,8 +13,10 @@ from lib import Model, PI, TAU
 from _factory import log, plank, stencil, deco, work_station, gauge, AX, AZ
 
 MODELS = ['kiln']
-m = Model('kiln', density=32, notes='beehive kiln; part0 = blower crank wheel (spin x)')
+m = Model('kiln', density=32, max_atlas=512, notes='beehive kiln; part0 = blower crank wheel (spin x)')
 b = m.body
+import _detail as D
+D.recolor(m, {'iron': 'iron_rusty'})
 KX, KZ = -0.05, 0.05
 R = 0.74
 # ---- the ground: a beaten clay floor, the plinth: a squat brick drum with a stone footing course
@@ -111,4 +113,10 @@ for row in range(3):
                   rot=(0, (row % 2) * 0.03, 0), zone='terracotta', bevel=0.008)
 m.anchor('out', (PX, 0.35, PZ))
 gauge(m, b, (KX + 0.32, 0.5, FZ + 0.1), normal=(0.3, 0, 1), r=0.045, needle=1.4)
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+if D.free(m, -0.72, -0.78, 0.18):
+    D.drum(b, (-0.72, 0, -0.78), r=0.18, h=0.52, zone='enamel_blue')
+    D.stencil(m, ((-0.72, 0.3, -0.6), (0, 0, 1)), 'CLAY', (0.36, 0.2), fg=0xe5dbc3)
+D.plate(m, b, D.hit(m, (-0.45, 0.9, 3), D.FRONT), (0.3, 0.16), 'enamel_yellow', text='HOT', bolts=2)
 m.export()

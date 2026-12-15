@@ -10,8 +10,10 @@ from lib import Model, PI, TAU
 from _factory import pad, chute, status_lamp
 
 MODELS = ['assembler']
-m = Model('assembler', density=32, notes='factory assembler: bed, conveyor, cabinet, two SCARA arms part0/part1 (yaw about y at their pivots)')
+m = Model('assembler', density=32, max_atlas=512, notes='factory assembler: bed, conveyor, cabinet, two SCARA arms part0/part1 (yaw about y at their pivots)')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_olive': 'enamel_blue', 'paint_yellow': 'enamel_yellow', 'paint_red': 'enamel_orange', 'paint_cream': 'enamel_yellow'})
 pad(b, 3, 3)
 Y0 = 0.18
 BW, BD, BH = 2.6, 2.6, 0.48            # machine bed
@@ -133,4 +135,11 @@ with b.at((1.0, Y0 + 0.56, 1.14), (-0.5, 0, 0)):
 
 chute(m, b, 0, 0.6, 3)
 status_lamp(m, b, (1.05, 1.95, -1.05), post=0.06)
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.pad_dress(m, b, 3, 3, number='A1', ext=[(-1.3, 1.3), (1.3, 1.3), (-1.3, -1.3), (1.3, -1.3), (-1.3, 0.0)])
+D.lamps(m, b, D.hit(m, (-0.5, 1.55, 3), D.FRONT), ('green', 'amber', 'red', 'cyan'))
+D.jbox(m, b, D.hit(m, (-3, 1.1, -0.9), D.LEFT), zone='enamel_blue', drop=True)
+D.plate(m, b, D.hit(m, (3, 0.3, 0.6), D.RIGHT), (0.6, 0.16), 'enamel_yellow', text='ROBOT')
+D.plate(m, b, D.hit(m, (-3, 0.3, 0.6), D.LEFT), (0.6, 0.16), 'enamel_yellow', text='ROBOT')
 m.export()

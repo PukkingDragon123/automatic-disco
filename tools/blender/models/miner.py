@@ -11,8 +11,10 @@ from _factory import pad, chute, status_lamp
 
 MODELS = ['miner1']
 H = 2.4                                    # tier 1 head centre height (src/factory/models.ts: 2.1 + tier * 0.3)
-m = Model('miner1', density=32, notes='factory miner tier 1: crawler, derrick, head; part0 = auger (spin y about x=z=0)')
+m = Model('miner1', density=32, max_atlas=512, notes='factory miner tier 1: crawler, derrick, head; part0 = auger (spin y about x=z=0)')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_olive': 'enamel_yellow', 'paint_yellow': 'enamel_orange'})
 pad(b, 2, 2)
 Y0 = 0.18
 
@@ -150,4 +152,10 @@ for k in range(3):
     a = k * TAU / 3
     drill.box((0.05, 0.06, 0.05), at=(math.cos(a) * 0.12, 0.24, math.sin(a) * 0.12), rot=(0, -a, 0.4), zone='brass')
 drill.cyl(0.1, 0.12, at=(0, top - 0.06, 0), zone='steel_dark', sides=8)
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.pad_dress(m, b, 2, 2, number='M1', ext=[(0.82, -0.82), (-0.82, -0.82), (0.82, 0.82), (-0.82, 0.82), (0.0, -0.85)])
+D.jbox(m, b, D.hit(m, (-3, 2.36, -0.2), D.LEFT), zone='enamel_blue', size=(0.2, 0.26, 0.08))
+D.lamps(m, b, D.hit(m, (-3, 2.42, 0.25), D.LEFT), ('green', 'amber', 'red'), up=(0, 1, 0))
+D.stencil(m, D.hit(m, (0.0, 2.3, -3), D.BACK), 'M-01', (0.6, 0.2), fg=0x1e232c)
 m.export()

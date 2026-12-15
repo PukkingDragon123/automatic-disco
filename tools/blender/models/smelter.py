@@ -9,8 +9,10 @@ from lib import Model, PI, TAU
 from _factory import pad, chute, intake, status_lamp
 
 MODELS = ['smelter']
-m = Model('smelter', density=32, notes='factory smelter: furnace, stack, blower; lamp node tinted by status')
+m = Model('smelter', density=32, max_atlas=512, notes='factory smelter: furnace, stack, blower; lamp node tinted by status')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_olive': 'enamel_orange'})
 pad(b, 2, 2)
 Y0 = 0.18                      # pad top
 FZ = -0.05                     # furnace centre z
@@ -110,4 +112,12 @@ m.decal('gauge', at=(W / 2 + 0.035, Y0 + 0.95, 0.25), normal=(1, 0, 0), size=(0.
 intake(m, b, 0, 1.85, 2)
 chute(m, b, 0.25, 0.4, 2)
 status_lamp(m, b, (0.62, 1.66, 0.5), post=0.08)
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.pad_dress(m, b, 2, 2, number='S1', ext=[(-0.82, -0.82), (0.82, -0.82), (-0.82, 0.82)])
+D.gauge(m, b, D.hit(m, (-0.5, 1.12, 3), D.FRONT), r=0.065, needle=2.2)
+D.lamps(m, b, D.hit(m, (0.42, 1.12, 3), D.FRONT), ('green', 'amber', 'red'))
+D.plate(m, b, D.hit(m, (-0.48, 0.66, 3), D.FRONT), (0.32, 0.17), 'enamel_yellow', text='HOT')
+D.jbox(m, b, D.hit(m, (3, 1.0, -0.5), D.RIGHT), zone='enamel_blue', drop=True)
+D.warn(m, D.hit(m, (-3, 1.0, 0.0), D.LEFT), 0.16)
 m.export()

@@ -2,10 +2,10 @@
  "assembler": {
   "name": "assembler",
   "file": "models/v9/assembler.glb",
-  "bytes": 170200,
-  "tris": 4176,
-  "atlas": 256,
-  "density": 24.76,
+  "bytes": 203160,
+  "tris": 4790,
+  "atlas": 512,
+  "density": 32,
   "min": [
    -1.48,
    -0.085,
@@ -801,14 +801,14 @@
  "burner_drill": {
   "name": "burner_drill",
   "file": "models/v9/burner_drill.glb",
-  "bytes": 251740,
-  "tris": 6455,
-  "atlas": 256,
-  "density": 28.88,
+  "bytes": 281948,
+  "tris": 7121,
+  "atlas": 512,
+  "density": 32,
   "min": [
-   -1.04,
+   -1.0953,
    -0.2,
-   -0.96
+   -0.9951
   ],
   "max": [
    0.98,
@@ -886,17 +886,17 @@
  "campfire_forge": {
   "name": "campfire_forge",
   "file": "models/v9/campfire_forge.glb",
-  "bytes": 261520,
-  "tris": 6077,
-  "atlas": 256,
-  "density": 26.06,
+  "bytes": 284064,
+  "tris": 6497,
+  "atlas": 512,
+  "density": 32,
   "min": [
    -0.96,
    -0.0107,
    -0.98
   ],
   "max": [
-   0.9554,
+   0.9992,
    1.87,
    0.98
   ],
@@ -1038,10 +1038,10 @@
  "constructor_press": {
   "name": "constructor_press",
   "file": "models/v9/constructor_press.glb",
-  "bytes": 171548,
-  "tris": 4037,
-  "atlas": 256,
-  "density": 28.88,
+  "bytes": 200340,
+  "tris": 4752,
+  "atlas": 512,
+  "density": 32,
   "min": [
    -0.98,
    -0.085,
@@ -2364,14 +2364,14 @@
  "field_bench": {
   "name": "field_bench",
   "file": "models/v9/field_bench.glb",
-  "bytes": 176548,
-  "tris": 3904,
-  "atlas": 256,
-  "density": 30.4,
+  "bytes": 215160,
+  "tris": 4981,
+  "atlas": 512,
+  "density": 32,
   "min": [
    -0.99,
    0.0,
-   -0.98
+   -0.9951
   ],
   "max": [
    0.98,
@@ -2440,8 +2440,8 @@
  "foundry": {
   "name": "foundry",
   "file": "models/v9/foundry.glb",
-  "bytes": 317660,
-  "tris": 8100,
+  "bytes": 344016,
+  "tris": 8799,
   "atlas": 512,
   "density": 32,
   "min": [
@@ -2900,8 +2900,8 @@
  "kiln": {
   "name": "kiln",
   "file": "models/v9/kiln.glb",
-  "bytes": 135220,
-  "tris": 3374,
+  "bytes": 147052,
+  "tris": 3687,
   "atlas": 256,
   "density": 32,
   "min": [
@@ -3173,10 +3173,10 @@
  "miner1": {
   "name": "miner1",
   "file": "models/v9/miner1.glb",
-  "bytes": 179620,
-  "tris": 4611,
-  "atlas": 256,
-  "density": 27.44,
+  "bytes": 199352,
+  "tris": 4935,
+  "atlas": 512,
+  "density": 32,
   "min": [
    -0.98,
    -0.085,
@@ -3747,8 +3747,8 @@
  "sawbench": {
   "name": "sawbench",
   "file": "models/v9/sawbench.glb",
-  "bytes": 158696,
-  "tris": 3692,
+  "bytes": 174720,
+  "tris": 4186,
   "atlas": 256,
   "density": 32,
   "min": [
@@ -7041,8 +7041,8 @@
  "smelter": {
   "name": "smelter",
   "file": "models/v9/smelter.glb",
-  "bytes": 125152,
-  "tris": 2921,
+  "bytes": 151528,
+  "tris": 3656,
   "atlas": 256,
   "density": 32,
   "min": [
@@ -7365,7 +7365,7 @@
  "space/door": {
   "name": "space/door",
   "file": "models/v9/space/door.glb",
-  "bytes": 42716,
+  "bytes": 42712,
   "tris": 831,
   "atlas": 256,
   "density": 28,
@@ -7591,7 +7591,7 @@
  "space/floor_deck": {
   "name": "space/floor_deck",
   "file": "models/v9/space/floor_deck.glb",
-  "bytes": 21044,
+  "bytes": 21040,
   "tris": 436,
   "atlas": 128,
   "density": 24,
@@ -7612,7 +7612,7 @@
  "space/floor_dug_a": {
   "name": "space/floor_dug_a",
   "file": "models/v9/space/floor_dug_a.glb",
-  "bytes": 17416,
+  "bytes": 17304,
   "tris": 322,
   "atlas": 64,
   "density": 20,
@@ -7628,12 +7628,12 @@
   ],
   "nodes": {},
   "screens": {},
-  "notes": "a dug tunnel floor tile"
+  "notes": "a dug tunnel floor tile (no ground AO: it blotched the tiles dark)"
  },
  "space/floor_dug_b": {
   "name": "space/floor_dug_b",
   "file": "models/v9/space/floor_dug_b.glb",
-  "bytes": 17480,
+  "bytes": 17344,
   "tris": 324,
   "atlas": 64,
   "density": 20,
@@ -7649,7 +7649,7 @@
   ],
   "nodes": {},
   "screens": {},
-  "notes": "a dug tunnel floor tile"
+  "notes": "a dug tunnel floor tile (no ground AO: it blotched the tiles dark)"
  },
  "space/hydroponics": {
   "name": "space/hydroponics",

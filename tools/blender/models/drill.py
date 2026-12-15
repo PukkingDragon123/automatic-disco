@@ -13,8 +13,10 @@ from _factory import (chute, status_lamp, burner_engine, weld, weld_ring, gauge,
                       work_station, AX, AZ)
 
 MODELS = ['burner_drill']
-m = Model('burner_drill', density=32, notes='burner drill: skid, derrick, engine; part0 = kelly/auger (spin y), part1 = flywheel (spin x)')
+m = Model('burner_drill', density=32, max_atlas=512, notes='burner drill: skid, derrick, engine; part0 = kelly/auger (spin y), part1 = flywheel (spin x)')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_olive': 'enamel_orange', 'paint_yellow': 'enamel_yellow'})
 BX, BZ = 0.2, 0.22          # bore centre
 DK = 0.3                    # deck top
 
@@ -206,4 +208,12 @@ b.tube([(-0.25, DK, 0.86), (-0.12, DK + 1.0, 0.72)], 0.014, zone='wood', sides=5
 b.box((0.16, 0.2, 0.02), at=(-0.27, DK + 0.06, 0.88), rot=(0.1, 0, -0.12), zone='steel_dark', bevel=0.004)
 status_lamp(m, b, (BX + 0.3, TOP - 0.1, BZ - 0.32), post=0.06)
 b.box((0.18, 0.02, 0.1), at=(BX + 0.3, TOP - 0.25, BZ - 0.3), zone='paint_dark')
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.lamps(m, b, D.hit(m, (EX, DK + 0.7, 3), D.FRONT), ('green', 'amber', 'red'))
+D.stencil(m, D.hit(m, (-0.4, DK - 0.12, 3), D.FRONT), 'BD-1', (0.5, 0.18), fg=0x1e232c)
+c = D.spot(m, [(-0.8, 0.75), (-0.75, 0.2), (0.75, -0.75), (-0.8, -0.85)], 0.13, below=DK + 0.05)
+if c:
+    D.can(b, (c[0], D.top(m, *c), c[1]), 'enamel_orange', yaw=0.4)
+D.jbox(m, b, D.hit(m, (-3, DK + 0.3, EZ), D.LEFT), zone='enamel_blue', drop=True)
 m.export()

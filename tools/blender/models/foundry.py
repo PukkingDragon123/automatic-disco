@@ -16,6 +16,8 @@ from _factory import (pad, chute, intake, status_lamp, weld, weld_ring, gauge, h
 MODELS = ['foundry']
 m = Model('foundry', density=32, max_atlas=512, notes='foundry; part0 = ladle (rock x), part1 = blower pulley (spin x), part2 = hoist trolley (slide x)')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_olive': 'enamel_blue', 'paint_yellow': 'enamel_yellow', 'paint_red': 'enamel_orange'})
 pad(b, 3, 3)
 Y0 = 0.18
 FZ = -0.5                       # furnace centres z
@@ -164,4 +166,11 @@ plate(m, b, 'STEEL', (-1.278, Y0 + 1.1, 0.35), (1, 0, 0), size=(0.68, 0.22))
 intake(m, b, -0.55, 0.8, 3.0, name='in0')
 intake(m, b, 0.55, 0.8, 3.0, name='in1')
 status_lamp(m, b, (1.25, MY + 0.2, PZ0 + 0.06), post=0.08)
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.pad_dress(m, b, 3, 3, number='F1', ext=[(-1.32, 1.3), (-1.32, -1.3), (1.32, -1.3), (0.0, 1.32)])
+D.gauge(m, b, D.hit(m, (FXS[0], 1.2, 3), D.FRONT), r=0.07, needle=2.5)
+D.gauge(m, b, D.hit(m, (FXS[1], 1.2, 3), D.FRONT), r=0.07, needle=1.9)
+D.jbox(m, b, D.hit(m, (-3, 1.0, -0.2), D.LEFT), zone='enamel_blue', drop=True)
+D.lamps(m, b, D.hit(m, (-3, 1.35, -0.2), D.LEFT), ('green', 'amber', 'red'))
 m.export()

@@ -13,8 +13,10 @@ from _factory import (pad, status_lamp, plank, log, weld, gusset, stencil, deco,
                       AX, AZ)
 
 MODELS = ['sawbench']
-m = Model('sawbench', density=32, notes='sawbench; part0 = blade (spin x), part1 = carriage (slide z), part2 = motor pulley (spin x)')
+m = Model('sawbench', density=32, max_atlas=512, notes='sawbench; part0 = blade (spin x), part1 = carriage (slide z), part2 = motor pulley (spin x)')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_green': 'enamel_orange', 'paint_yellow': 'enamel_yellow'})
 pad(b, 2, 2)
 Y0 = 0.18
 TY = 0.86              # table top
@@ -120,4 +122,9 @@ b.lathe([(0.3, Y0 + 0.0), (0.12, Y0 + 0.04), (0, Y0 + 0.05)], at=(BLX - 0.12, 0,
 plate(m, b, 'RIP', (BLX - 0.45, TY - 0.17, 0.0), (-1, 0, 0), size=(0.42, 0.2))
 gauge(m, b, (BLX - 0.46, TY - 0.2, -0.45), normal=(-1, 0, 0), r=0.045, needle=0.5)
 status_lamp(m, b, (-0.82, 1.45, -0.82), post=0.9)
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.pad_dress(m, b, 2, 2, number='W1', ext=[(-0.82, 0.82), (-0.82, -0.82), (0.82, -0.82)])
+D.jbox(m, b, D.hit(m, (-3, 0.55, -0.35), D.LEFT), zone='enamel_blue', drop=True)
+D.plate(m, b, D.hit(m, (-0.1, TY - 0.08, 3), D.FRONT), (0.3, 0.07), 'hazard_hero', bolts=0, t=0.006)
 m.export()

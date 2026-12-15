@@ -13,8 +13,10 @@ from lib import Model, PI, TAU
 from _factory import log, stencil, deco, work_station, plank, AX, AZ
 
 MODELS = ['campfire_forge']
-m = Model('campfire_forge', density=32, notes='campfire forge; part0 = bellows top board (rock x about the hinge)')
+m = Model('campfire_forge', density=32, max_atlas=512, notes='campfire forge; part0 = bellows top board (rock x about the hinge)')
 b = m.body
+import _detail as D0
+D0.recolor(m, {'iron': 'iron_rusty'})
 rnd = random.Random(7)
 
 
@@ -69,7 +71,7 @@ for s in (-1, 1):
     b.tube([(FX + s * 0.55, 0.0, FZ - 0.35), (FX + s * 0.42, FT + 0.2, FZ - 0.05)], 0.035, zone='bark', sides=6)
 b.loft([[(FX - 0.48, FT + 0.18, FZ - 0.2), (FX + 0.48, FT + 0.18, FZ - 0.2), (FX + 0.48, FT + 0.18, FZ - 0.18), (FX - 0.48, FT + 0.18, FZ - 0.18)],
         [(FX - 0.4, FT + 0.3, FZ + 0.1), (FX + 0.4, FT + 0.3, FZ + 0.1), (FX + 0.4, FT + 0.3, FZ + 0.12), (FX - 0.4, FT + 0.3, FZ + 0.12)],
-        [(FX - 0.44, FT + 0.22, FZ + 0.32), (FX + 0.44, FT + 0.22, FZ + 0.32), (FX + 0.44, FT + 0.22, FZ + 0.34), (FX - 0.44, FT + 0.22, FZ + 0.34)]], zone='leather')
+        [(FX - 0.44, FT + 0.22, FZ + 0.32), (FX + 0.44, FT + 0.22, FZ + 0.32), (FX + 0.44, FT + 0.22, FZ + 0.34), (FX - 0.44, FT + 0.22, FZ + 0.34)]], zone='sheet_orange_hero')  # a bent panel of the pod's hull
 for s in (-1, 1):
     b.tube([(FX + s * 0.43, FT + 0.23, FZ - 0.06), (FX + s * 0.47, FT + 0.18, FZ - 0.19)], 0.008, zone='straw', sides=4)
 m.anchor('smoke', (FX, FT + 0.1, FZ))
@@ -145,4 +147,13 @@ m.anchor('out', (0.1, 0.15, 0.82))
 # tongs leaning on the hearth
 for a in (-0.06, 0.06):
     b.tube([(0.5, 0.04, 0.0 + a), (0.38, 0.7, 0.12 + a * 2)], 0.009, zone='iron', sides=4)
+# ---- hero pass (V9 4.1): salvage colour (the hood is a panel of the pod's hull), rust, a water drum and a fuel can
+import _detail as D
+D.stencil(m, ((FX, FT + 0.31, FZ + 0.11), (0, 1, 0)), 'U07', (0.62, 0.28), fg=0xe5dbc3, up=(0, 0, -1))
+for x, z in ((-0.62, -0.74),):
+    if D.free(m, x, z, 0.18):
+        D.drum(b, (x, D.top(m, x, z), z), r=0.18, h=0.5, zone='enamel_blue')
+        D.stencil(m, ((x, 0.3, z + 0.18), (0, 0, 1)), 'H2O', (0.36, 0.2), fg=0xe5dbc3)
+if D.free(m, 0.86, 0.2, 0.1):
+    D.can(b, (0.86, D.top(m, 0.86, 0.2), 0.2), 'enamel_orange', yaw=1.4)
 m.export()

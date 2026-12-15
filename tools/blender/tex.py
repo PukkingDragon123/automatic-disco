@@ -66,7 +66,7 @@ GLOW = {
 # ------------------------------------------------------------------------------------------------ zones
 # class: 'body' (lit), 'emit' (unlit, blooms), 'glass' (transparent, lit), 'screen' (a live screen goes there)
 DEFAULT = dict(ramp=RAMPS['steel'], base=3.0, pat='plain', wear=0.35, grime=0.4, noise=0.35, edge=1.0, crease=1.0,
-               seams=None, rivets=None, light=1.0, ao=1.0, cls='body', alpha=255, bare=None, top=0.0, pat2=None)
+               seams=None, rivets=None, light=1.0, ao=1.0, cls='body', alpha=255, bare=None, top=0.0, pat2=None, streaks=0.0)
 
 
 def Z(**k):
@@ -170,6 +170,19 @@ ZONES = {
 }
 for _k, _r in GLOW.items():
     ZONES['glow_' + _k] = Z(ramp=_r, base=3.0, cls='emit', wear=0.0, grime=0.0, edge=0.0, crease=0.0, ao=0.0, light=0.0, noise=0.0, pat='glow')
+
+
+# hero paint (V9 4.1 "more colour"): saturated machine enamels per family from the palette's signal ramps, worn to
+# bare steel at the edges and weeping rust; their hazard stripes; and a magenta lamp for the bio family
+GLOW.setdefault('magenta', [0x4a1440, 0x8a2478, 0xd04ca8, 0xf68ad0, 0xffd0ec])
+ZONES['glow_magenta'] = Z(ramp=GLOW['magenta'], base=3.0, cls='emit', wear=0.0, grime=0.0, edge=0.0, crease=0.0, ao=0.0, light=0.0, noise=0.0, pat='glow')
+for _k, _rn, _b in (('yellow', 'signalYellow', 4.0), ('orange', 'signalOrange', 3.8), ('blue', 'powerBlue', 3.4),
+                    ('teal', 'bioTeal', 3.5), ('magenta', 'bioMagenta', 3.3)):
+    ZONES['enamel_' + _k] = Z(ramp=ramp(_rn), base=_b, wear=0.5, bare=ramp('steel'), grime=0.5, streaks=0.5, noise=0.16, dither=0.6)
+    ZONES['sheet_' + _k + '_hero'] = Z(ramp=ramp(_rn), base=_b, wear=0.5, bare=ramp('steel'), grime=0.5, streaks=0.6, seams=(0.6, 0.5), rivets=0.1, noise=0.16, dither=0.6)
+ZONES['hazard_hero'] = Z(ramp=ramp('signalYellow'), base=4.4, pat='hazard', pat2=ramp('ink', 'basalt'), wear=0.5, bare=ramp('steel'), streaks=0.3)
+ZONES['steel_rusty'] = Z(ramp=ramp('steel'), base=3.4, pat='brushed', wear=0.2, edge=1.2, streaks=0.9, grime=0.6)
+ZONES['iron_rusty'] = Z(ramp=ramp('iron'), base=2.6, wear=0.2, noise=0.5, streaks=0.8)
 
 
 def zone(name, **over):
@@ -361,6 +374,20 @@ def paint(buf, zones, decals, dots, density, seed=1):
             hn = hash3(np.floor(P * density * 0.5).astype(np.int64)[:, 0], np.floor(P * density * 0.5).astype(np.int64)[:, 1], np.floor(P * density * 0.5).astype(np.int64)[:, 2], seed + 31)
             chip = (dcv < tx * 1.0) & (hn < z['wear'] * 0.7)
             chip &= ~((P[:, 1] > 0) & (N[:, 1] < -0.9))
+        # rust streaks (hero paint): one-texel runs weeping down vertical faces from bands every 0.4 m (seams, bolt
+        # rows), a darker head and a dithered tail; `streaks` is the share of columns that weep
+        streak = np.zeros(n, bool)
+        if z.get('streaks'):
+            alongx = np.abs(N[:, 2]) >= np.abs(N[:, 0])
+            colc = np.where(alongx, np.floor(P[:, 0] * density), np.floor(P[:, 2] * density)).astype(np.int64)
+            plane = np.where(alongx, np.floor(P[:, 2] * 6), np.floor(P[:, 0] * 6) + 977).astype(np.int64)
+            band = np.ceil(P[:, 1] / 0.4).astype(np.int64)
+            below = band * 0.4 - P[:, 1]
+            hs = hash3(colc, plane * 37 + band, np.full(n, 51), seed)
+            ln = 0.06 + hash3(colc, plane * 37 + band, np.full(n, 52), seed) * 0.3
+            f = below / ln
+            streak = (np.abs(N[:, 1]) < 0.5) & (hs < z['streaks'] * 0.22) & (f < 1) & ~((f > 0.55) & (dith[m] > 0.0))
+            streak_head = streak & (below < tx * 1.5)
         r = np.array(z['ramp'], np.int64)
         # dither only where the value sits near halfway between two tones: flat areas stay flat (one tone), the
         # dither shows only in the bands between them
@@ -380,6 +407,9 @@ def paint(buf, zones, decals, dots, density, seed=1):
             b = np.array(z['bare'], np.int64)
             ib = np.clip(np.floor(4.2 + (v - z['base']) * 0.6 + dith[m] + 0.5), 0, len(b) - 1).astype(np.int64)
             col = np.where(chip, b[ib], col)
+        if streak.any():
+            rr = np.array(RAMPS['rust'], np.int64)
+            col = np.where(streak, np.where(streak_head, rr[1], rr[np.clip(np.floor(v - z['base'] + 2.6).astype(np.int64), 1, 3)]), col)
         idx_all[m] = v
         rgba[m, 0] = (col >> 16) & 255
         rgba[m, 1] = (col >> 8) & 255

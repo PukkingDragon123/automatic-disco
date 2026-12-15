@@ -12,7 +12,7 @@ from lib import Model, PI, TAU
 from _factory import plank, log, stencil, deco, work_station, weld, AX, AZ
 
 MODELS = ['field_bench']
-m = Model('field_bench', density=32, notes='field bench; part0 = grindstone (spin x), part1 = treadle (rock x)')
+m = Model('field_bench', density=32, max_atlas=512, notes='field bench; part0 = grindstone (spin x), part1 = treadle (rock x)')
 b = m.body
 TOP = 0.86
 # ---- ground boards under the bench (a rough plank floor on two bearers)
@@ -95,8 +95,8 @@ tr.tube([(GX + 0.03, 0.15, GZ + 0.2), (GX + 0.03, GY - 0.12, GZ + 0.24)], 0.008,
 # ---- the tool board along the back: two posts, a plank board, the tools hung on pegs, a lantern bracket
 for x in (-0.76, 0.76):
     b.box((0.08, 1.7, 0.08), at=(x, 0.85, -0.5), zone='wood_dark', bevel=0.01)
-for i in range(4):
-    plank(b, (-0.8, 1.05 + i * 0.17, -0.52), (0.8, 1.05 + i * 0.17, -0.52), w=0.16, t=0.024, zone='wood', up=(0, 0, 1))
+for i in range(4):   # scrap boards: two cut from the pod's orange hull, one blue crate side, one bare
+    plank(b, (-0.8, 1.05 + i * 0.17, -0.52), (0.8, 1.05 + i * 0.17, -0.52), w=0.16, t=0.024, zone=('enamel_orange', 'wood', 'enamel_blue', 'sheet_orange_hero')[i], up=(0, 0, 1))
 b.box((1.7, 0.06, 0.1), at=(0, 1.72, -0.5), zone='wood_dark', bevel=0.01)
 Zb = -0.49
 # saw
@@ -152,4 +152,24 @@ b.box((0.16, 0.012, 0.12), at=(TX - 0.08, 0.15, TZ), rot=(0, 0.3, 0), zone='stee
 b.cyl(0.02, 0.2, at=(TX + 0.1, 0.16, TZ), rot=AX, zone='iron', sides=6)
 m.anchor('out', (TX, 0.2, TZ + 0.1))
 work_station(m, b, (-0.4, 0.62), (0, 1), w=0.56, d=0.34, y=0.106, zone='leather', edge=None)
+# ---- hero pass (V9 4.1): salvage colour, hardware, wear
+import _detail as D
+# iron corner straps bolted over the trestle joints (front left, both back legs)
+for (x, z, d) in ((-0.66, 2, D.FRONT), (-0.66, -2, D.BACK), (0.66, -2, D.BACK)):
+    D.plate(m, b, D.hit(m, (x, 0.55, z), d), (0.075, 0.26), 'iron', t=0.007, bevel=0.002)
+D.stripes(m, b, D.hit(m, (-0.42, TOP - 0.14, 2), D.FRONT), (0.46, 0.1), t=0.008)
+# a red toolbox and an oil can on the bench, a blue water drum and an orange jerrycan behind it
+with b.at((0.52, TOP, -0.17), (0, 0.12, 0)):
+    b.box((0.38, 0.13, 0.19), at=(0, 0.065, 0), zone='plastic_red', bevel=0.012)
+    b.box((0.39, 0.035, 0.2), at=(0, 0.14, 0), zone='plastic_red', bevel=0.01)
+    b.tube([(-0.1, 0.16, 0), (-0.1, 0.2, 0), (0.1, 0.2, 0), (0.1, 0.16, 0)], 0.01, zone='steel_dark', bend=0.02)
+    for x in (-0.15, 0.15):
+        b.box((0.03, 0.04, 0.012), at=(x, 0.12, 0.1), zone='steel')
+    b.box((0.14, 0.05, 0.004), at=(0, 0.07, 0.097), zone='paper')
+b.cyl(0.05, 0.09, at=(0.28, TOP + 0.045, -0.26), zone='enamel_yellow', sides=8)
+b.cyl(0.03, 0.03, at=(0.28, TOP + 0.105, -0.26), zone='enamel_yellow', sides=8, r2=0.012)
+b.tube([(0.28, TOP + 0.11, -0.26), (0.36, TOP + 0.19, -0.22)], 0.006, zone='brass', sides=4)
+D.drum(b, (-0.58, 0.106, -0.8), r=0.19, h=0.56, zone='enamel_blue')
+D.stencil(m, ((-0.58, 0.42, -0.61), (0, 0, 1)), 'H2O', (0.36, 0.2), fg=0xe5dbc3)
+D.can(b, (-0.16, 0.106, -0.8), 'enamel_orange', yaw=0.25)
 m.export()

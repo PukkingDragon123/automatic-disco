@@ -12,8 +12,10 @@ from _factory import (pad, chute, intake, status_lamp, weld, weld_ring, gauge, l
                       work_station, flange, AX, AZ)
 
 MODELS = ['constructor_press']
-m = Model('constructor_press', density=32, notes='constructor press; part0 = ram (press -y), part1 = flywheel (spin x)')
+m = Model('constructor_press', density=32, max_atlas=512, notes='constructor press; part0 = ram (press -y), part1 = flywheel (spin x)')
 b = m.body
+import _detail as D
+D.recolor(m, {'paint_olive': 'enamel_blue', 'paint_yellow': 'enamel_yellow'})
 pad(b, 2, 2)
 Y0 = 0.18
 UX = 0.5          # upright centre x
@@ -142,4 +144,11 @@ work_station(m, b, (PX, 0.3), (1, 0), w=0.38, d=0.34, y=Y0)
 
 status_lamp(m, b, (-0.55, CR1 + 0.16, 0.3), post=0.06)
 m.anchor('smoke', (0, CR1 + 0.1, 0))
+# ---- hero pass (V9 4.1): colour, hardware, function cues, wear
+import _detail as D
+D.pad_dress(m, b, 2, 2, number='C1', ext=[(-0.82, -0.82), (0.82, -0.82), (-0.82, 0.82)])
+D.lamps(m, b, D.hit(m, (-0.3, (CR0 + CR1) / 2, 3), D.FRONT), ('green', 'amber', 'red'))
+D.jbox(m, b, D.hit(m, (-3, 1.15, 0.0), D.LEFT), zone='enamel_orange', drop=True)
+D.plate(m, b, D.hit(m, (0.3, (CR0 + CR1) / 2, 3), D.FRONT), (0.34, 0.2), 'enamel_yellow', text='8T')
+D.stencil(m, D.hit(m, (-3, 0.9, -0.3), D.LEFT), 'PRESS', (0.5, 0.18), fg=0xe5dbc3)
 m.export()

@@ -54,6 +54,13 @@ export const RAMPS = {
   glowTeal: R('#274f47', '#3e7a6c', '#62a88f', '#95ccb0', '#c7e6ce'),
   glowAmber: R('#503a1a', '#825722', '#b27d34', '#d7a856', '#eecc8e'),
   stampRed: R('#401913', '#672319', '#8c2920', '#b13c2b'),
+  // machine paint (hero models, V9 4.1 "more colour"): saturated accent enamels per machine family, hue-shifted
+  // (shadows drift cool toward violet, lights drift warm); industrial yellow and orange, power blue, bio teal and magenta
+  signalYellow: R('#2a1b24', '#4c2e1e', '#7d5016', '#b07c10', '#daa614', '#f0c937', '#fae68e'),
+  signalOrange: R('#2a1424', '#4f1d1f', '#802f15', '#b54812', '#dd6a19', '#f3933c', '#fcc27c'),
+  powerBlue: R('#151236', '#19225c', '#1c3a88', '#2257b2', '#3678d2', '#62a2e6', '#a6d2f2'),
+  bioTeal: R('#0e1a30', '#0f3142', '#0f5154', '#127567', '#1e9b7f', '#4bc39b', '#9ee4bf'),
+  bioMagenta: R('#1d1030', '#3a1345', '#621a5f', '#8d237a', '#b83a91', '#da66a9', '#f0a6c9'),
 } as const;
 export type RampName = keyof typeof RAMPS;
 
