@@ -26,8 +26,7 @@
     "space:win": "vite build --config vite.space.config.ts && electron-builder --config electron/space/electron-builder.yml --win zip --x64",
     "extant:dev": "vite --config vite.extant.config.ts",
     "extant:build": "vite build --config vite.extant.config.ts && electron-builder --config electron/extant/electron-builder.yml --dir",
-    "extant:win": "vite build --config vite.extant.config.ts && electron-builder --config electron/extant/electron-builder.yml --win zip --x64",
-    "extant:env:build": "tools/blender/.venv/bin/python tools/blender/extant_env/build.py"
+    "extant:win": "vite build --config vite.extant.config.ts && electron-builder --config electron/extant/electron-builder.yml --win zip --x64"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "0.12.0",
