@@ -278,6 +278,9 @@ export class Bot {
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 + herdN && this.has('leaves') >= 2],
       // (the lab benches' wire and sand once the lab stands: behind the planks, 27 copper ingots sat unwound at 0:48)
       ['copper_wire', () => !!this.lab?.done && this.wireNeed() > this.has('copper_wire') && this.has('copper_ingot') >= 1],
+      // (and the Sequencer's reagent, a vial each: last in the list, the vials waited on it for a quarter of an hour)
+      ['reagent', () => p.has('hand:reagent') && this.count('sequencer') > 0 && !this.path.done('dungbull') && this.has('reagent') < 2 && this.has('charcoal') >= 1 && this.has('leaves') >= 3],
+      ['charcoal', () => p.has('hand:reagent') && this.count('sequencer') > 0 && !this.path.done('dungbull') && this.has('reagent') < 2 && this.has('charcoal') < 1 && this.has('wood') >= 1],
       ['sand', () => p.has('hand:sand') && !!this.lab?.done && this.count('smelter') > 0 && this.glassNeed() > this.has('glass') + this.has('sand') && this.has('sand') < 6 && this.has('gravel') >= 2],
       ['planks', () => this.has('plank') < 24 && this.has('wood') >= (this.poleWant ? 3 : 2) && p.done('plates')],
       ['iron_ingot', () => this.has('iron_ingot') < 3 && this.has('ore') >= 2 && this.has('wood') >= 1 && p.done('plates')],
@@ -813,6 +816,7 @@ export class Bot {
         const why = R.sample(donor.id); this.once(`smp-${donor.id}-${why}-${bank.samples.length}`, why ? `no sample of ${donor.name}: ${why}` : `SAMPLE: ${donor.name} (${sp}) to the sampler`);
       }
     }
+    if (bank.queue.length && this.has('reagent') < 1) this.once('noreagent-' + bank.queue.length + '-' + bank.vials.length, `no reagent for the Sequencer (${bank.queue.length} queued, ${bank.vials.length} vials)`);
     // the pairing: two Mossback adults, the mother the one furthest along (the Gapejaw torso shown, the most rumps)
     if (R.rig || this.bpen?.type !== 'breeding_pen' || !hasV('gapejaw', 'torso') || !hasV('mossback', 'extra')) return;
     const score = (b: Any) => { try { const X = expressed(b.genome); return (X.torso.sp === 'gapejaw' ? 10 : 0) + rumpsOf(X.extra); } catch { return 0; } };
