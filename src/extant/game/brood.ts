@@ -42,27 +42,27 @@ export class Brood {
   }
   stopLie() { this.lieT = 0; }
   private ringMesh(p: THREE.Vector3, r: number) {
-    // a scraped hollow: trodden earth inside, a low rim of pulled-up grass and soil, ragged, fading into the ground
-    const W = this.G.W, N = W.noise, seg = 56, rings = 7, pos: number[] = [], col: number[] = [], idx: number[] = [];
-    for (let j = 0; j <= rings; j++) {
+    // a scraped hollow: a disc that follows the ground, dipping in the middle, painted with trodden earth and a rim of
+    // pulled-up grass, twigs and soil (the texture carries the ragged edge, the mesh only the gentle bowl)
+    const W = this.G.W, seg = 48, rings = 8, R = r * 1.35, rot = Math.random() * Math.PI * 2, pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    pos.push(0, W.height(p.x, p.z) - p.y + 0.03 - 0.05 * r, 0); uv.push(0.5, 0.5);
+    for (let j = 1; j <= rings; j++) {
       const t = j / rings;
       for (let i = 0; i < seg; i++) {
-        const a = (i / seg) * Math.PI * 2, jit = 1 + N.n2(p.x + Math.cos(a) * 2.5, p.z + Math.sin(a) * 2.5) * 0.25;
-        const rr = r * (0.08 + 0.92 * t) * (t > 0.55 ? jit : 1), x = Math.cos(a) * rr, z = Math.sin(a) * rr;
-        const prof = t < 0.6 ? -0.05 * (1 - t / 0.6) : t < 0.85 ? 0.06 * Math.sin(((t - 0.6) / 0.25) * Math.PI / 2) : 0.06 * (1 - (t - 0.85) / 0.15);
-        pos.push(x, W.height(p.x + x, p.z + z) - p.y + 0.025 + prof * r, z);
-        const k = 0.75 + 0.5 * (N.n2((p.x + x) * 1.9, (p.z + z) * 1.9) * 0.5 + 0.5), dry = THREE.MathUtils.smoothstep(t, 0.4, 0.75);
-        col.push((0.19 + dry * 0.2) * k, (0.15 + dry * 0.15) * k, (0.09 + dry * 0.07) * k, t > 0.86 ? (1 - t) / 0.14 : 1);
+        const a = (i / seg) * Math.PI * 2, x = Math.cos(a) * R * t, z = Math.sin(a) * R * t;
+        const prof = t < 0.55 ? -0.05 * (1 - t / 0.55) : t < 0.8 ? 0.035 * Math.sin(((t - 0.55) / 0.25) * Math.PI) : 0;
+        pos.push(x, W.height(p.x + x, p.z + z) - p.y + 0.03 + prof * r, z); uv.push(0.5 + Math.cos(a + rot) * t * 0.5, 0.5 + Math.sin(a + rot) * t * 0.5);
       }
     }
-    for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
-      const a = j * seg + i, b = j * seg + ((i + 1) % seg), c = a + seg, d = b + seg;
-      idx.push(a, c, b, b, c, d);
+    for (let i = 0; i < seg; i++) idx.push(0, 1 + ((i + 1) % seg), 1 + i);
+    for (let j = 0; j < rings - 1; j++) for (let i = 0; i < seg; i++) {
+      const a = 1 + j * seg + i, b = 1 + j * seg + ((i + 1) % seg), c = a + seg, d = b + seg;
+      idx.push(a, b, c, b, d, c);
     }
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, inkless(new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 1, depthWrite: false, side: THREE.DoubleSide })));
+    const m = new THREE.Mesh(g, inkless(new THREE.MeshStandardMaterial({ map: nestTexture(), transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })));
     m.position.set(p.x, p.y, p.z); m.receiveShadow = true; m.renderOrder = 1; this.G.scene.add(m);
     return m;
   }
@@ -135,4 +135,48 @@ export class Brood {
     G.sound('ex-hatch', c.pos, 0.6, 0.9);
     G.toast(g.hybrid ? `A hybrid hatches: ${g.hybrid}.` : `A ${c.sp.name} hatchling.`);
   }
+}
+
+/** the painted scrape: soft-edged trodden earth, a shadowed inner wall, a rim of straw, twigs and clods (one texture, shared) */
+let nestTex: THREE.Texture | null = null;
+function nestTexture(): THREE.Texture {
+  if (nestTex) return nestTex;
+  const S = 512, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  const c = cv.getContext('2d')!, r = new Rand(9071), C = S / 2;
+  const rad = (a: number) => 0.62 + 0.05 * Math.sin(a * 3 + 1.3) + 0.03 * Math.sin(a * 7 + 0.4);
+  // the disturbed earth: blotches, densest in the bowl, thinning raggedly towards the edge
+  for (let k = 0; k < 900; k++) {
+    const a = r.range(0, Math.PI * 2), d = Math.pow(r.next(), 0.7) * rad(a) * S * 0.5, x = C + Math.cos(a) * d, y = C + Math.sin(a) * d, s = r.range(10, 34);
+    const l = r.range(24, 36), gr = c.createRadialGradient(x, y, 0, x, y, s);
+    gr.addColorStop(0, `hsla(${r.range(26, 36)},${r.range(22, 34)}%,${l}%,${r.range(0.16, 0.3)})`); gr.addColorStop(1, `hsla(30,28%,${l}%,0)`);
+    c.fillStyle = gr; c.fillRect(x - s, y - s, s * 2, s * 2);
+  }
+  // the inner wall's shade, lit from no particular side (the sun does the rest)
+  const sh = c.createRadialGradient(C, C, S * 0.16, C, C, S * 0.31);
+  sh.addColorStop(0, 'rgba(30,22,14,0.22)'); sh.addColorStop(0.75, 'rgba(30,22,14,0.32)'); sh.addColorStop(1, 'rgba(30,22,14,0)');
+  c.fillStyle = sh; c.beginPath(); c.arc(C, C, S * 0.31, 0, Math.PI * 2); c.fill();
+  // the rim: clods, then dry grass and twigs laid roughly round the bowl
+  for (let k = 0; k < 260; k++) {
+    const a = r.range(0, Math.PI * 2), d = (rad(a) * 0.52 + r.range(-0.05, 0.06)) * S, x = C + Math.cos(a) * d, y = C + Math.sin(a) * d, s = r.range(3, 9);
+    c.fillStyle = `hsla(${r.range(24, 34)},${r.range(20, 30)}%,${r.range(20, 34)}%,${r.range(0.5, 0.85)})`;
+    c.beginPath(); c.ellipse(x, y, s, s * r.range(0.5, 0.9), r.range(0, 3.14), 0, Math.PI * 2); c.fill();
+  }
+  c.lineCap = 'round';
+  for (let k = 0; k < 1400; k++) {
+    const a = r.range(0, Math.PI * 2), d = (rad(a) * 0.5 + r.range(-0.09, 0.09) * (r.next() < 0.2 ? 2.2 : 1)) * S, x = C + Math.cos(a) * d, y = C + Math.sin(a) * d;
+    const tw = r.next() < 0.12, len = tw ? r.range(22, 52) : r.range(8, 26), dir = a + Math.PI / 2 + r.range(-0.6, 0.6);
+    c.strokeStyle = tw ? `hsla(${r.range(22, 30)},${r.range(18, 30)}%,${r.range(16, 26)}%,0.9)` : `hsla(${r.range(36, 48)},${r.range(24, 40)}%,${r.range(36, 58)}%,${r.range(0.55, 0.9)})`;
+    c.lineWidth = tw ? r.range(1.6, 3.2) : r.range(0.7, 1.6);
+    c.beginPath(); c.moveTo(x - Math.cos(dir) * len / 2, y - Math.sin(dir) * len / 2);
+    c.quadraticCurveTo(x + r.range(-3, 3), y + r.range(-3, 3), x + Math.cos(dir) * len / 2, y + Math.sin(dir) * len / 2); c.stroke();
+  }
+  // a few crushed fronds and down feathers in the bowl
+  for (let k = 0; k < 40; k++) {
+    const a = r.range(0, Math.PI * 2), d = r.range(0, 0.26) * S, x = C + Math.cos(a) * d, y = C + Math.sin(a) * d;
+    c.strokeStyle = `hsla(${r.range(34, 46)},${r.range(10, 24)}%,${r.range(44, 62)}%,${r.range(0.3, 0.6)})`; c.lineWidth = r.range(0.6, 1.2);
+    c.beginPath(); c.moveTo(x, y); c.lineTo(x + r.range(-8, 8), y + r.range(-8, 8)); c.stroke();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.userData.smooth = true;
+  return (nestTex = t);
 }

@@ -65,7 +65,7 @@ html, body { margin: 0; height: 100%; background: #0b0c0a; overflow: hidden; }
 .ex-toasts { position: absolute; left: 50%; top: 18px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .ex-toast { padding: 7px 16px; font-size: 13px; animation: ex-in 0.3s ease-out; }
 @keyframes ex-in { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
-.ex-meter { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); width: 280px; padding: 8px 12px; text-align: center; }
+.ex-meter { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); width: 340px; padding: 8px 12px; text-align: center; }
 .ex-meter .t { height: 8px; background: rgba(233, 227, 211, 0.12); margin-top: 6px; position: relative; }
 .ex-meter .t i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ex-ochre); }
 .ex-meter .t b { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ex-bone); }

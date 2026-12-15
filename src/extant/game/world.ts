@@ -100,6 +100,8 @@ export class HollowRiver {
     return s > this.height(x, z) ? s : -Infinity;
   };
   depth(x: number, z: number) { const w = this.water(x, z); return w === -Infinity ? 0 : Math.max(0, w - this.height(x, z)); }
+  /** distance to the nearest wallow's centre in its radii */
+  wallowQ(x: number, z: number) { let q = Infinity; for (const w of this.wallows) q = Math.min(q, Math.hypot(x - w.x, z - w.z) / w.r); return q; }
   isWallow(x: number, z: number) { for (const w of this.wallows) if (Math.hypot(x - w.x, z - w.z) < w.r * 1.2) return true; return false; }
   normalAt(x: number, z: number, out = new THREE.Vector3()) { const e = 1; return out.set(this.height(x - e, z) - this.height(x + e, z), 2 * e, this.height(x, z - e) - this.height(x, z + e)).normalize(); }
   /** distance from the river's centre line */
@@ -138,12 +140,13 @@ export class HollowRiver {
       c.copy(soil).lerp(litter, this.forestK(x, z));
       // gravel and sand bars on the river's banks, mud round the wallows and at the waterline
       if (above < 0.6 && d < w + 10) c.lerp(sand, smooth(0.6, -0.2, above) * (0.6 + 0.4 * n2));
-      if (this.isWallow(x, z) || (above < 0.35 && d > w + 2)) c.lerp(mud, 0.85);
+      const wq = this.wallowQ(x, z) + n2 * 0.1, mk = Math.max(smooth(1.25, 0.9, wq), d > w + 2 ? smooth(0.35, 0.05, above) : 0);
+      if (mk > 0) c.lerp(mud, 0.85 * mk);
       const rk = smooth(0.32, 0.55, slope + n2 * 0.08) + (this.inOutcrop(x, z) ? 0.6 : 0);
       c.lerp(rock, clamp(rk, 0, 1));
       c.multiplyScalar(0.9 + n1 * 0.1);
       col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
-      grass[k] = clamp((1 - rk) * smooth(0.25, 1.2, above) * (1 - this.forestK(x, z) * 0.75) * (0.75 + 0.35 * n1) * (this.isWallow(x, z) ? 0 : 1), 0, 1);
+      grass[k] = clamp((1 - rk) * smooth(0.25, 1.2, above) * (1 - this.forestK(x, z) * 0.75) * (0.75 + 0.35 * n1) * smooth(1.0, 1.3, wq), 0, 1);
       wet[k] = clamp(smooth(1.4, 0.1, above), 0, 1);
     }
     const idx = new Uint32Array(M * M * 6);
@@ -205,13 +208,19 @@ float tf(vec2 p) { return tn(p) * 0.5 + tn(p * 2.03 + 7.1) * 0.25 + tn(p * 4.1 -
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aDepth', new THREE.Float32BufferAttribute(dep, 1)); g.setAttribute('aDropK', new THREE.Float32BufferAttribute(dk, 1));
     g.setIndex(idx); g.computeVertexNormals();
     const m = new THREE.MeshStandardMaterial({ color: 0x1d2a22, roughness: 0.05, metalness: 0, transparent: true, depthWrite: false });
-    const U = this.U;
+    const U = this.U, hTex = new THREE.DataTexture(this.H, V, V, THREE.RedFormat, THREE.FloatType);
+    hTex.minFilter = hTex.magFilter = THREE.NearestFilter; hTex.generateMipmaps = false; hTex.needsUpdate = true;
     m.onBeforeCompile = (sh) => {
-      Object.assign(sh.uniforms, { uDrop: U.uDrop, uTime: U.uTime, uSky: U.uSky });
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aDepth; attribute float aDropK; uniform float uDrop; varying float vDepth; varying vec3 vWP;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y -= uDrop * aDropK; vDepth = aDepth - uDrop * aDropK; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      Object.assign(sh.uniforms, { uDrop: U.uDrop, uTime: U.uTime, uSky: U.uSky, uHeight: { value: hTex } });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aDepth; attribute float aDropK; uniform float uDrop; varying float vDepth; varying vec3 vWP; varying float vWal;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed.y -= uDrop * aDropK; vDepth = aDepth - uDrop * aDropK; vWal = step(1.3, aDropK); vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-uniform float uTime; uniform vec3 uSky; varying float vDepth; varying vec3 vWP;
+uniform float uTime; uniform vec3 uSky; uniform sampler2D uHeight; varying float vDepth; varying vec3 vWP; varying float vWal;
+float terrH(vec2 p) {
+  vec2 q = clamp(p, vec2(0.0), vec2(${N}.0 - 0.001)); ivec2 i = ivec2(floor(q)); vec2 f = q - vec2(i);
+  float a = texelFetch(uHeight, i, 0).r, b = texelFetch(uHeight, i + ivec2(1, 0), 0).r, c = texelFetch(uHeight, i + ivec2(0, 1), 0).r, d = texelFetch(uHeight, i + ivec2(1, 1), 0).r;
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+}
 float wh(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 15731.7); }
 float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(wh(i), wh(i + vec2(1, 0)), f.x), mix(wh(i + vec2(0, 1)), wh(i + vec2(1, 1)), f.x), f.y); }`)
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
@@ -222,14 +231,19 @@ float wn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   vec3 wn3 = normalize(vec3((h0 - hx) * 0.35, 1.0, (h0 - hz) * 0.35));
   normal = normalize((viewMatrix * vec4(wn3, 0.0)).xyz);
 }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+// depth per pixel from the height field (a smooth shoreline, not the water grid's); silty olive over the river's
+// shallows, dark green where it is deep, opaque brown in the wallows
+float wD = vWP.y - terrH(vWP.xz);
+diffuseColor.rgb = mix(mix(vec3(0.060, 0.056, 0.030), vec3(0.006, 0.020, 0.017), smoothstep(0.05, 2.4, wD)), vec3(0.020, 0.015, 0.008), vWal);`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 {
-  // the sky mirrored at grazing angles (Schlick), murky green-brown looking down
+  // the sky mirrored, more at grazing angles (Schlick)
   float fr = 0.02 + 0.98 * pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 5.0);
-  totalEmissiveRadiance += uSky * fr * 0.55;
+  totalEmissiveRadiance += uSky * (fr * mix(0.55, 0.4, vWal) + mix(0.035, 0.008, vWal) * smoothstep(0.05, 0.6, wD));
 }`)
         .replace('#include <opaque_fragment>', `#include <opaque_fragment>
-gl_FragColor.a = clamp(smoothstep(0.0, 0.7, vDepth) * 0.93, 0.0, 0.95);`);
+gl_FragColor.a = smoothstep(0.0, mix(0.12, 0.07, vWal), wD) * mix(mix(0.5, 0.92, smoothstep(0.1, 1.8, wD)), 0.88, vWal);`);
     };
     const mesh = new THREE.Mesh(g, inkless(m));
     mesh.renderOrder = 2; mesh.name = 'water';

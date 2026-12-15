@@ -10,14 +10,19 @@ const el = (tag: string, cls = '', parent?: HTMLElement, html = '') => { const e
 export interface CenturyHooks { next(res: CenturyResult, genome: Genome): void; fresh(): void; title(): void }
 const SHOWN = ['size', 'speed', 'armour', 'bite', 'fertility', 'heat', 'cold', 'immune', 'social', 'metab'];
 
+/** 'a Sawjaw' reads as 'killed by a Sawjaw'; 'thirst' stays as it is */
+const causeText = (c: string) => (/^(a|an|the) /i.test(c) ? `killed by ${c}` : c);
+
 export class CenturyView {
   readonly root: HTMLElement;
   res: CenturyResult | null = null;
   private raf = 0; private t0 = 0; private done = false;
+  private mapHab: HTMLCanvasElement; private mapOcc: HTMLCanvasElement;
   constructor(parent: HTMLElement, readonly end: RunEnd, readonly hooks: CenturyHooks, readonly onDone: (r: CenturyResult, genome: Genome) => number) {
     const sp = SPECIES[end.sp];
     this.root = el('div', 'ex-cent', parent);
-    const head = el('header', '', this.root, `<h1>CENTURY</h1><span class="sub">${sp.name} · generation ${end.gen} · ${end.cause} after ${end.minutes.toFixed(1)} minutes · simulating ${200} futures…</span><span class="yr ex-num">year ${end.year}</span>`);
+    const cause = causeText(end.cause);
+    const head = el('header', '', this.root, `<h1>CENTURY</h1><span class="sub">${sp.name} · generation ${end.gen} · ${cause} after ${end.minutes.toFixed(1)} minutes · simulating ${200} futures…</span><span class="yr ex-num">year ${end.year}</span>`);
     void head;
     // compute after the first paint so the screen appears at once
     setTimeout(() => this.run(), 30);
@@ -26,7 +31,7 @@ export class CenturyView {
     const end = this.end, sp = SPECIES[end.sp];
     const res = (this.res = century(end.input));
     const r = this.root;
-    r.querySelector('.sub')!.textContent = `${sp.name} · generation ${end.gen} · ${end.cause} after ${end.minutes.toFixed(1)} min · ${Math.round(end.input.pop)} left alive · 200 futures`;
+    r.querySelector('.sub')!.textContent = `${sp.name} · generation ${end.gen} · ${causeText(end.cause)} after ${end.minutes.toFixed(1)} min · ${Math.round(end.input.pop)} left alive · 200 futures`;
     const main = el('div', 'main', r);
     el('div', 'ex-cap', main, 'Population, 100 years · band: 80 % of futures · line: the median fate');
     const chart = el('div', 'chart', main), cv = el('canvas', '', chart) as HTMLCanvasElement;
@@ -110,7 +115,8 @@ export class CenturyView {
     c.strokeStyle = 'rgba(233,227,211,0.08)'; c.fillStyle = 'rgba(233,227,211,0.45)'; c.font = '11px ui-monospace, Consolas, monospace'; c.lineWidth = 1;
     const step = top > 400 ? 200 : top > 120 ? 50 : top > 40 ? 10 : 5;
     for (let n = 0; n <= top; n += step) { c.beginPath(); c.moveTo(L, Y(n) + 0.5); c.lineTo(L + pw, Y(n) + 0.5); c.stroke(); c.fillText(String(n), 4, Y(n) + 4); }
-    for (let yy = 0; yy <= YEARS; yy += 25) c.fillText(`+${yy}`, X(yy) - 10, H - 8);
+    for (let yy = 0; yy <= YEARS; yy += 25) { c.textAlign = yy === 0 ? 'left' : yy === YEARS ? 'right' : 'center'; c.fillText(`+${yy}`, X(yy), H - 8); }
+    c.textAlign = 'left';
     // the band of futures
     const n = Math.floor(y);
     c.beginPath();
@@ -132,17 +138,24 @@ export class CenturyView {
       c.strokeStyle = ev.id === 'bloom' ? 'rgba(140,174,110,0.6)' : 'rgba(184,71,58,0.6)'; c.lineWidth = 1;
       c.beginPath(); c.moveTo(x + 0.5, T); c.lineTo(x + 0.5, T + ph); c.stroke();
     }
-    if (n >= 0) { c.fillStyle = '#e9e3d3'; c.beginPath(); c.arc(X(n), Y(pop[n]), 3.5, 0, 7); c.fill(); c.fillText(String(pop[n]), X(n) + 6, Y(pop[n]) - 6); }
+    if (n >= 0) { c.fillStyle = '#e9e3d3'; c.beginPath(); c.arc(X(n), Y(pop[n]), 3.5, 0, 7); c.fill(); const late = X(n) > L + pw - 40; c.textAlign = late ? 'right' : 'left'; c.fillText(String(pop[n]), X(n) + (late ? -6 : 6), Y(pop[n]) - 6); c.textAlign = 'left'; }
   }
+  /** the range: habitat and the median run's occupancy, drawn one pixel per cell and scaled up smoothly */
   private drawMap(cv: HTMLCanvasElement, res: CenturyResult, y: number) {
-    const c = cv.getContext('2d')!, S = cv.width / MAP, H = res.habitat, maps = res.median.maps;
-    const m = maps[Math.min(maps.length - 1, Math.floor(y / 25))];
-    for (let j = 0; j < MAP; j++) for (let i = 0; i < MAP; i++) {
-      const h = H[j * MAP + i], occ = m ? m[j * MAP + i] : 0;
-      c.fillStyle = `rgb(${(28 + h * 40) | 0},${(32 + h * 52) | 0},${(26 + h * 24) | 0})`;
-      c.fillRect(i * S, j * S, S, S);
-      if (occ) { c.fillStyle = `rgba(233,${(190 - Math.min(occ, 4) * 15) | 0},120,${Math.min(0.95, 0.35 + occ * 0.15)})`; c.fillRect(i * S + 1, j * S + 1, S - 2, S - 2); }
+    const H = res.habitat, maps = res.median.maps, m = maps[Math.min(maps.length - 1, Math.floor(y / 25))];
+    const hab = (this.mapHab ??= document.createElement('canvas')), occ = (this.mapOcc ??= document.createElement('canvas'));
+    hab.width = occ.width = hab.height = occ.height = MAP;
+    const hc = hab.getContext('2d')!, oc = occ.getContext('2d')!, hi = hc.createImageData(MAP, MAP), oi = oc.createImageData(MAP, MAP);
+    for (let k = 0; k < MAP * MAP; k++) {
+      const h = H[k], o = m ? m[k] : 0, q = k * 4;
+      hi.data[q] = 28 + h * 40; hi.data[q + 1] = 32 + h * 52; hi.data[q + 2] = 26 + h * 24; hi.data[q + 3] = 255;
+      oi.data[q] = 233; oi.data[q + 1] = 190 - Math.min(o, 4) * 15; oi.data[q + 2] = 120; oi.data[q + 3] = o ? Math.min(0.95, 0.4 + o * 0.15) * 255 : 0;
     }
+    hc.putImageData(hi, 0, 0); oc.putImageData(oi, 0, 0);
+    const c = cv.getContext('2d')!, W = cv.width, s = W / MAP;
+    c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high';
+    c.drawImage(hab, 0, 0, W, W);
+    c.filter = `blur(${(s * 0.35).toFixed(1)}px)`; c.drawImage(occ, 0, 0, W, W); c.filter = 'none';
   }
   dispose() { cancelAnimationFrame(this.raf); this.root.remove(); }
 }

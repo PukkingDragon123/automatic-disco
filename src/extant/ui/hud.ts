@@ -147,7 +147,7 @@ export class Hud implements HudI {
     if (g && P && (g.a === P || g.b === P)) {
       const mine = g.a === P;
       this.meter.style.display = '';
-      this.meter.innerHTML = `<div class="ex-cap">${mine ? 'Holding — it struggles free at the mark' : 'Held — break free at the mark'}</div><div class="t"><i style="width:${(g.s * 100).toFixed(1)}%;background:${mine ? 'var(--ex-blood)' : 'var(--ex-life)'}"></i><b style="left:100%"></b></div>`;
+      this.meter.innerHTML = `<div class="ex-cap">${mine ? 'Holding — it breaks loose at the mark' : 'Held — break free at the mark'}</div><div class="t"><i style="width:${(g.s * 100).toFixed(1)}%;background:${mine ? 'var(--ex-blood)' : 'var(--ex-life)'}"></i><b style="left:100%"></b></div>`;
     } else if (t && t.grip) {
       this.meter.style.display = '';
       this.meter.innerHTML = `<div class="ex-cap">Tug — pull back to tear</div><div class="t"><i style="width:${Math.min(100, t.tension * 100).toFixed(1)}%"></i><b style="left:calc(100% - 2px)"></b></div>`;

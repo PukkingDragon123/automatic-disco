@@ -10,6 +10,7 @@ import { Sun } from '../../gfx/lights';
 import { PALETTES, type Palette } from '../../world/palette';
 import { daylight } from '../../game/daylight';
 import { sfx, setNight } from '../../audio/audio';
+import './sounds';
 import { loadRapier } from '../../physics/rapier';
 import { PhysicsWorld, G as GRP } from '../../physics/world';
 import { BloodDecals, Cell } from '../../gore/decals';
@@ -205,7 +206,8 @@ export class Game implements Screen {
   private startAt(): [number, number] {
     const W = this.W, z = W.fords[1] + 12, side = W.riverX(z) < 300 ? 1 : -1;
     let x = W.riverX(z) + side * 34;
-    for (let i = 0; i < 20 && W.depth(x, z) > 0.02; i++) x += side * 4;
+    // dry ground, clear of the wallows' mud
+    for (let i = 0; i < 30 && (W.depth(x, z) > 0.02 || W.wallowQ(x, z) < 1.6); i++) x += side * 4;
     return [x, z];
   }
   /** the player and, in pack mode, its founders */
@@ -466,7 +468,8 @@ export class Game implements Screen {
   }
   private offer(P: Creature): string {
     if (this.feed.tug) return this.feed.tug.grip ? 'Pull back (mouse down, or S) to tear a chunk free.' : 'Biting…';
-    if (this.lying) return P.sleeping ? 'Sleeping. Move to wake.' : 'Lying down. Stay a while to make this your den; L to stand.';
+    if (this.lying) return P.sleeping ? 'Sleeping. Move to wake.' : this.brood.den && P.dist(this.brood.den) < 8 ? 'Resting in the den. L to stand.'
+      : this.W.depth(P.pos.x, P.pos.z) >= 0.05 ? 'Lying in the shallows: a den needs dry ground. L to stand.' : 'Lying down. Stay a while to make this your den; L to stand.';
     const ks = this.combat.kinds(P), t = this.combat.inReach(P, ks[0]);
     if (t && !t.dead) return t.group === 1 ? `LMB: a dominance bite on ${t.sp.name}` : `LMB ${ks[0]}${ks[1] ? ', RMB ' + ks[1] : ''}: ${t.sp.name}`;
     const front = _v.set(P.pos.x + Math.sin(P.face) * P.reach, 0, P.pos.z + Math.cos(P.face) * P.reach);
