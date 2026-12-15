@@ -58,11 +58,11 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
   let railKey = '';
   const paintRail = () => {
     if (!bar.isConnected || bar.offsetWidth < 40) return;
-    const W = Math.round(bar.offsetWidth / 2), H = 16;
-    const cables = Array.from(bar.querySelectorAll<HTMLElement>('.d9-bay')).filter((b) => b.offsetParent).map((b) => { const r = relBox(b.querySelector<HTMLElement>('.d8-led') ?? b, bar); return r ? { x: Math.round((r.x + r.w / 2) / 2), sys: (b.dataset.sys ?? 'build') as Sys, up: Math.max(1, Math.round((bar.offsetHeight - r.y - r.h) / 2) - 11) } : null; }).filter((c): c is { x: number; sys: Sys; up: number } => !!c);
+    const W = Math.round(bar.offsetWidth / 2), H = 22, BEAM = 7;
+    const cables = Array.from(bar.querySelectorAll<HTMLElement>('.d9-bay')).filter((b) => b.offsetParent).map((b) => { const r = relBox(b.querySelector<HTMLElement>('.d8-led') ?? b, bar); return r ? { x: Math.round((r.x + r.w / 2) / 2), sys: (b.dataset.sys ?? 'build') as Sys, up: Math.max(1, Math.round((bar.offsetHeight - r.y - r.h) / 2) - BEAM) } : null; }).filter((c): c is { x: number; sys: Sys; up: number } => !!c);
     const key = W + '|' + cables.map((c) => c.x + c.sys + c.up).join(',');
     if (key === railKey) return; railKey = key;
-    const p = railPx(W, H, { cables, seed: 31 });
+    const p = railPx(W, H, { cables, seed: 31, beam: BEAM });
     p.canvas(rail); rail.style.width = W * 2 + 'px'; rail.style.height = H * 2 + 'px';
   };
   const barFr = { repaint: () => paintRail(), dispose: () => { railRO?.disconnect(); } };
@@ -122,8 +122,8 @@ function injectHideCSS() {
 .qt7, .sub7, .toasts7, .h7-crumb { zoom: var(--h8z, 1); }
 .h7-root > * { pointer-events: none; }
 .h7-root > .h7-sel { pointer-events: auto; }
-.b8 { position: fixed; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 36; display: flex; align-items: stretch; gap: 18px; padding: 0 18px 2px; height: 108px; box-sizing: border-box; max-width: calc(100vw / var(--h8z, 1) - 16px); pointer-events: none; transition: translate .35s cubic-bezier(.2,.9,.3,1.2), opacity .25s; }
-.b8.big { height: 116px; gap: 34px; padding: 0 26px 2px; }
+.b8 { position: fixed; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 36; display: flex; align-items: stretch; gap: 18px; padding: 0 18px 15px; height: 122px; box-sizing: border-box; max-width: calc(100vw / var(--h8z, 1) - 16px); pointer-events: none; transition: translate .35s cubic-bezier(.2,.9,.3,1.2), opacity .25s; }
+.b8.big { height: 130px; gap: 34px; padding: 0 26px 15px; }
 .b9-rail { position: absolute; left: 0; bottom: 0; z-index: 0; image-rendering: pixelated; pointer-events: none; }
 .b8 > .b8-sec { z-index: 1; }
 .b8-sec { position: relative; display: flex; align-items: stretch; pointer-events: none; }

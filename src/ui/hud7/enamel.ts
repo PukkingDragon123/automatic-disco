@@ -216,18 +216,20 @@ export interface RailOpts {
   /** cable drops: x (art px) and a system, from the rail's top edge up to y0 (the pad's foot) */
   cables?: { x: number; sys: Sys; up?: number }[];
   seed?: number;
+  /** the beam's height in art px (default 7) */
+  beam?: number;
 }
 /** the bottom rail: a slim dark enamel beam with a brass bead, rivets, and rubber cables (one per accent) running
  *  along its face; each cable rises off it at its drop */
 export function railPx(w: number, h: number, o: RailOpts = {}): Px {
-  const p = new Px(w, h), beamH = Math.min(h, 11), by = h - beamH;
+  const p = new Px(w, h), beamH = Math.min(h, o.beam ?? 7), by = h - beamH;
   const beam = enamelPlate(w, beamH, { ramp: RAMPS.slate, base: 2, ch: 3, seed: o.seed ?? 5, wear: 0.7, grime: 0.6, trim: RAMPS.brass, trimInset: 2, clips: 0 });
   p.blit(beam, 0, by);
   for (let x = 14; x < w - 14; x += 22) rivet(p, x, by + Math.round(beamH / 2), 1, RAMPS.steel);
   // the cables: a run along the beam's face, then a rise to the pad, each in its system's colour, with clips
   const cs = o.cables ?? [];
   cs.forEach((c, i) => {
-    const A = ACC(c.sys), up = c.up ?? 8, yRun = by + 3 + (i % 2) * 3, x0 = Math.round(c.x);
+    const A = ACC(c.sys), up = c.up ?? 8, yRun = by + 2 + (i % 2) * 2, x0 = Math.round(c.x);
     const cable = (x: number, y: number, horiz: boolean) => {
       if (horiz) { p.set(x, y - 1, INK); p.set(x, y, A[A.length - 2]); p.set(x, y + 1, A[2]); p.set(x, y + 2, INK); }
       else { p.set(x - 1, y, INK); p.set(x, y, A[A.length - 2]); p.set(x + 1, y, A[2]); p.set(x + 2, y, INK); }

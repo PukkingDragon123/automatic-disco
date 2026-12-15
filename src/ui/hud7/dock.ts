@@ -294,7 +294,7 @@ body.cine-on .h7-dock .h7-dkey { display: none; }
 .d8-bay .k7-fi.hot .k7-ic { transform: translateY(-9px); }
 .d8-bay .k7-fi.hot .k7-name, .d8-bay .k7-fi.on .k7-name { color: var(--acc-top); translate: 0 -1px; }
 .d8-bay .k7-fi .k7-badge { right: 8px; top: 0; }
-.d8-led { position: absolute; left: 50%; bottom: 22px; margin-left: -32px; z-index: 2; width: 6px; height: 6px; background: var(--acc-ink); box-shadow: 0 0 0 1px #050607, inset 1px 1px 0 rgba(255,255,255,.18); transition: background .15s, box-shadow .15s; pointer-events: none; }
+.d8-led { position: absolute; left: 50%; bottom: 26px; margin-left: -41px; z-index: 2; width: 6px; height: 6px; background: var(--acc-ink); box-shadow: 0 0 0 1px #050607, inset 1px 1px 0 rgba(255,255,255,.18); transition: background .15s, box-shadow .15s; pointer-events: none; }
 .d8-bay:hover .d8-led { background: var(--acc); box-shadow: 0 0 0 1px #050607, 0 0 6px var(--acc); }
 .d8-bay:has(.k7-fi.on) .d8-led { background: var(--acc-top); box-shadow: 0 0 0 1px #050607, 0 0 9px var(--acc); animation: k8-led 1.1s steps(2) infinite; }
 .d8-bay:has(.k7-fi.lock) .d8-led { background: #a0281a; box-shadow: 0 0 0 1px #050607, 0 0 4px #ff4a2a; }

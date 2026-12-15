@@ -343,6 +343,12 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bv.out { visibility: hidden; transform: translateY(-170px); transition: transform .28s cubic-bezier(.55,0,.85,.35), visibility 0s .28s; }
 .bv-keys { display: flex; gap: 8px; justify-content: center; }
 .bv-t.k7-t16 { text-align: center; margin-top: 8px; color: #ddd8c2; }
+/* V9 UI: the VIEW switch floats (no housing, no title plate, no words): three icons over the top of the view */
+.bv.kp > .kp-cv { display: none !important; }
+.bv.kp { height: 112px; width: 360px; margin-left: -180px; pointer-events: none; }
+.bv.kp > .kp-body { position: absolute; inset: 0; padding: 0 !important; pointer-events: none; }
+.bv .bv-keys { gap: 14px; pointer-events: auto; }
+.bv .bv-t { display: none; }
 
 /* the floating cards over the map wear gun metal in the normal view (blueprint stock in the blueprint) */
 body.bp-view-normal .bp-card { background: #3a3f45 var(--bp-gun) repeat; background-size: 64px 64px;

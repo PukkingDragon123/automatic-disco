@@ -182,8 +182,8 @@ function injectStorageCSS() {
 .s8-arw.on { opacity: 1; }
 .h7-store.big .s8-cell, .b8.big .s8-cell { width: 70px; }
 /* V9 UI: the stores float over the rail: the crate and five resource sprites with rolling numbers, no wells */
-.b8 .s8-cells { gap: 2px; align-items: flex-end; }
-.b8 .s8-cell { width: 58px; padding: 0 0 1px; }
+.b8 .s8-cells { gap: 4px; align-items: flex-end; }
+.b8 .s8-cell { width: 52px; padding: 0 0 1px; }
 .b8 .s8-cell::before { background: radial-gradient(ellipse 60% 45% at 50% 38%, color-mix(in srgb, var(--acc) 45%, transparent), transparent 70%); }
 .b8 .s8-cell .h7-res-ic { filter: drop-shadow(2px 2px 0 #08090c) drop-shadow(0 4px 0 rgba(5,6,8,.35)); animation: s9-bob 3.2s ease-in-out var(--ph, 0s) infinite alternate; }
 .b8 .s8-cell:nth-child(2) .h7-res-ic { --ph: -1.1s; } .b8 .s8-cell:nth-child(3) .h7-res-ic { --ph: -2.3s; } .b8 .s8-cell:nth-child(4) .h7-res-ic { --ph: -.6s; } .b8 .s8-cell:nth-child(5) .h7-res-ic { --ph: -1.8s; }
@@ -191,11 +191,13 @@ function injectStorageCSS() {
 .b8 .s8-cell.hot .h7-res-ic { transform: translateY(-6px) scale(1.08); }
 .b8 .s8-cell .h7-res-n { margin-top: 1px; }
 .b8 .s8-cell .h7-res-n .k7-count { color: #fff4d8; }
-.b8 .s8-cell .h7-res-name { color: var(--acc); font-size: 16px; line-height: 18px; text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c, 2px 2px #08090c; }
+.b8 .s8-cell .h7-res-name { color: var(--acc); font-family: 'OW Num', monospace; font-size: 11px; line-height: 12px; letter-spacing: .04em; margin-top: 1px; text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c, 2px 2px #08090c; }
 .b8 .s8-cell.hot .h7-res-name { color: var(--acc-top); }
 .b8 .s8-crate .s8-name { color: var(--acc); text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c, 2px 2px #08090c; }
 .b8 .s8-total .k7-count { color: #e8dcb8; }
-.b8 .s8-total .s8-tu { color: #b8ae92; text-shadow: -1px 0 #08090c, 1px 0 #08090c, 0 1px #08090c; }
+.b8 .s8-crate { width: 84px; }
+.b8 .s8-total { white-space: nowrap; }
+.b8 .s8-total .s8-tu { font-family: 'OW Num', monospace; font-size: 11px; line-height: 18px; color: #b8ae92; text-shadow: -1px 0 #08090c, 1px 0 #08090c, 0 1px #08090c; }
 .b8.big .s8-crate { width: 104px; }
 `;
   document.head.append(s);
