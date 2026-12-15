@@ -278,7 +278,7 @@ export class Bot {
       ['planks', () => this.has('plank') < 24 && this.has('wood') >= (this.poleWant ? 3 : 2) && p.done('plates')],
       ['iron_ingot', () => this.has('iron_ingot') < 3 && this.has('ore') >= 2 && this.has('wood') >= 1 && p.done('plates')],
       // (the forge's charcoal: a log is two)
-      ['charcoal', () => p.has('hand:charcoal') && ((this.count('campfire_forge') > 0 && this.has('iron_ingot') + this.has('iron_plate') * 2 < 50) || this.count('burner_drill') > 0) && this.has('charcoal') < 4 && this.has('wood') >= 2],
+      ['charcoal', () => p.has('hand:charcoal') && ((this.count('campfire_forge') > 0 && this.has('iron_ingot') + this.has('iron_plate') * 2 < 50) || (this.f.buildings as Any[]).some((b) => b.kind === 'burner_drill' && !b.dead && b.on)) && this.has('charcoal') < 4 && this.has('wood') >= 2],
       ['iron_rod', () => this.has('iron_rod') < 3 && this.has('iron_ingot') >= 1 && p.done('plates')],
       // (the pen's straw beds take fibre: before the herd's second helping, or the herd eats the leaves first)
       ['fibre', () => p.has('hand:fibre') && p.done('capture') && this.has('fibre') < (this.bpen || this.bunk ? 16 : 8) && this.has('leaves') >= 2],
@@ -374,7 +374,9 @@ export class Bot {
     // (the lab and the breeding pen then come before the mess hall: the Dungbull, 0:55, waits on their benches, the
     // vials and two births, and staked after the mess hall it came at 1:20)
     const ciRooms = !!this.store && (!this.grave || !!this.memorial || this.memoTried);
-    if (p.has('sampler') && max >= 7 && !this.lab && ciRooms && this.herd().length && this.has('plank') >= 24) this.lab = this.roomNear(7, 5, [at(0, -7), ...sides(7), at(7, -7), at(-7, -7), at(7, 7), at(-7, 7), ...sides(9)], 'gene lab', nearPod);
+    if (p.has('sampler') && max >= 7 && !this.lab && ciRooms && this.herd().length && this.has('plank') >= 24) this.lab = this.roomNear(7, 5, [at(0, -7), ...sides(7), at(7, -7), at(-7, -7), at(7, 7), at(-7, 7), ...sides(9)], 'gene lab', nearPod)
+      // (else a little further out, a pole line to its benches: the camp round the pod was full at 0:38 and no lab came)
+      ?? this.roomNear(7, 5, [...sides(11), at(10, -10), at(-10, -10), at(10, 10), at(-10, 10)], 'gene lab', (o: Outline) => { const b = boundsOf(o); return [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]].every(([x, z]) => Math.hypot(x - pod.x, z - pod.z) <= NEAR_POD + 5); });
     // (the Splice Rig after the Dungbull: the ranch splices at a pairing without it, and its 8 plates, 6 wire and 4 glass
     // held the Sequencer back)
     if (this.lab?.done) this.furnish(this.lab, ['sampler', 'sequencer', ...(p.has('splice_rig') && p.done('dungbull') ? ['splice_rig'] : [])]);
@@ -511,6 +513,13 @@ export class Bot {
         const now = this.path.played();
         if (cur !== fid && (!fid || RECIPE[fid]) && now - (b.__switchT ?? -1e9) > 30) { b.__switchT = now; this.f.setRecipe(b, fid ? RECIPE[fid] : null); this.once('forge-' + fid, `FORGE: ${fid || 'out'}`); }
       }
+    }
+    // (a burner drill stops while its seam's ore is stocked: it burned the logs the rooms wanted, 35 copper ore idle)
+    for (const b of this.f.buildings as Any[]) {
+      if (b.kind !== 'burner_drill' || b.dead) continue;
+      const it = (this.f.seams as Any[])?.[b.seam]?.item; if (!it) continue;
+      const on = this.has(it) < (b.on ? 24 : 10);
+      if (b.on !== on) { b.on = on; this.log(`DRILL ${it}: ${on ? 'on' : 'off'}`); }
     }
     if (p.has('burner_drill') && this.shed?.done) {
       // the copper seam in the control range first: the wreck's 8 wire are two tabs and a pole, and the claws break
