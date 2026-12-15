@@ -151,7 +151,7 @@ export class Hologram {
       const u = p.mat.uniforms; u.uK.value = flick * this.gain; u.uT.value = this.t; u.uHi.value = p.hi; u.uDim.value = p.dim ? 1 : 0;
       const push = this.explode * (0.08 + p.r * 0.42) + p.hi * 0.1;
       p.mesh.position.copy(p.home).addScaledVector(p.dir, push); p.mesh.position.y += Math.sin(this.t * 1.3 + p.delay * 7) * 0.025 * this.explode;
-      p.mesh.scale.setScalar(p.r * (1 + p.hi * 0.55));
+      p.mesh.scale.setScalar(p.r * (1 + p.hi * Math.max(0.12, 0.6 - p.r * 0.9)));
       p.mesh.rotation.y = p.hi * Math.sin(this.t * 0.8) * 0.5;
     }
   }

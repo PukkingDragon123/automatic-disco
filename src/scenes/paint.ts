@@ -188,17 +188,19 @@ export interface PartInfo { slot: Slot; src: Src; sp: string; p: number; alt: { 
 export function paintPart(g: G2, W: number, H: number, t: number, o: PartInfo) {
   const c = SRC_CSS[o.src];
   chrome(g, W, H, speciesName(o.sp).toUpperCase(), o.from ? short(o.from.name.toUpperCase(), 8) : '', c, t);
-  g.fillStyle = '#10262c'; g.fillRect(3, 20, 44, 44); g.fillStyle = c; g.fillRect(3, 62, 44, 2);
-  if (o.from) icon(g, o.from.pic, 4, 21, 42); else icon(g, pxI(o.vial ? 'item:gene_vial' : 'hud:helix', 32), 9, 26, 32);
-  // the trait icons, 32 px (native)
-  traitIcons(o.slot, o.allele).slice(0, 3).forEach((ic, i) => icon(g, pxI(ic, 32), 50 + i * 30, 22, 32));
-  g.fillStyle = SLOT_COL[o.slot]; g.fillRect(50, 56, W - 54, 3);
+  // the donor: its live portrait (or the vial / the helix for a mutation), 64 px
+  g.fillStyle = '#10262c'; g.fillRect(3, 20, 68, 68); g.fillStyle = c; g.fillRect(3, 86, 68, 2);
+  if (o.from) icon(g, o.from.pic, 5, 22, 64); else icon(g, pxI(o.vial ? 'item:gene_vial' : 'hud:helix', 32), 5, 22, 64);
+  // the trait icons, 32 px (native), on the slot's colour
+  const tr = traitIcons(o.slot, o.allele).slice(0, 4);
+  tr.forEach((ic, i) => { g.fillStyle = '#0c1d22'; g.fillRect(76 + i * 33, 20, 32, 32); icon(g, pxI(ic, 32), 76 + i * 33, 20, 32); });
+  g.fillStyle = SLOT_COL[o.slot]; g.fillRect(76, 54, W - 80, 3);
+  // the vials on hand for this slot, the mutation chance
+  icon(g, pxI('item:gene_vial', 32), 76, 58, 32); txt(g, `x${o.vials}`, 110, 80, o.vials ? C.cream : C.dim);
+  icon(g, pxI('hud:helix', 32), 140, 58, 32); txt(g, pc(o.mut), 174, 80, C.violet);
   // the odds as pips: this outcome, then the others
-  pips(g, 4, 70, 10, Math.round(o.p * 10), c, 6); txt(g, pc(o.p), 76, 77, c);
-  o.alt.slice(0, 2).forEach((a, i) => { pips(g, 4, 81 + i * 8, 10, Math.round(a.p * 10), '#6a7a80', 4, 2); });
-  // the vials for this slot, the mutation chance
-  icon(g, pxI('item:gene_vial', 16), W - 40, 66, 16); txt(g, `x${o.vials}`, W - 22, 78, o.vials ? C.cream : C.dim);
-  icon(g, pxI('hud:helix', 16), W - 40, H - 20, 16); txt(g, pc(o.mut), W - 22, H - 8, C.violet);
+  pips(g, 4, 96, 10, Math.round(o.p * 10), c, 10, 3); txt(g, pc(o.p), 136, 105, c);
+  o.alt.slice(0, 3).forEach((a, i) => { pips(g, 4, 113 + i * 11, 10, Math.round(a.p * 10), '#6a7a80', 7, 3); txt(g, pc(a.p), 106, 120 + i * 11, C.dim); });
   scan(g, W, H, t);
 }
 
