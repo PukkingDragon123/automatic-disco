@@ -87,7 +87,13 @@ if (SLIM) {
     const o = path.join(side, f + '.json'), t = JSON.stringify(gl);
     fs.mkdirSync(path.dirname(o), { recursive: true }); fs.writeFileSync(o, t); n++; bytes += t.length;
   }
-  console.log(`slim-files: ${n} models as glTF JSON, ${(bytes / 1e6).toFixed(1)} MB`);
+  // and, as they are, the sounds and music left out and the pictures and fonts the game loads by path (wall posters,
+  // the Poly Haven prints, the kit's stencil faces)
+  const BESIDE = [/^posters\//, /^models\/(?!creatures\/).+\.(png|webp|jpg|json)$/, /^ui\/ind\/fonts\//];
+  for (const f of walk(dir).filter((f) => (/\.mp3$/.test(f) && RUNTIME.some((re) => re.test(f)) && !slimOK(f)) || BESIDE.some((re) => re.test(f)))) {
+    const o = path.join(side, f); fs.mkdirSync(path.dirname(o), { recursive: true }); fs.copyFileSync(path.join(dir, f), o); n++; bytes += fs.statSync(o).size;
+  }
+  console.log(`slim-files: ${n} files to publish beside the page, ${(bytes / 1e6).toFixed(1)} MB`);
 }
 let pubBytes = 0;
 for (const f of pub) { const b = fs.readFileSync(path.join(dir, f)); entries.push({ name: f, type: mimeOf(f), b }); pubBytes += b.length; }
@@ -118,7 +124,7 @@ const raw=window.fetch.bind(window);
 window.fetch=(input,init)=>{const u=typeof input==='string'?input:input instanceof URL?input.href:input&&input.url;const b=key(u);if(!b&&${SLIM}&&typeof u==='string'&&/\\.glb([?#]|$)/.test(u))return raw(u.replace(/\\.glb(?=[?#]|$)/,'.glb.json'));return b?raw(b):raw(input,init);};
 for(const C of [HTMLImageElement,HTMLMediaElement,HTMLSourceElement]){const d=Object.getOwnPropertyDescriptor(C.prototype,'src');if(!d||!d.set)continue;
 Object.defineProperty(C.prototype,'src',{configurable:true,enumerable:d.enumerable,get(){return d.get.call(this)},set(v){const b=key(v);return d.set.call(this,b||v);}});}
-// markup and styles built as strings (innerHTML with <img src=...>, url(...) in a style) name the same public paths:
+// markup and styles built as strings (innerHTML with <img src=...>, url(...) in a style or a <style>'s text) name the same public paths:
 // rewrite them before the parser sees them, so nothing is ever requested from a server that is not there
 const AS=/[^"'()\\s=]*(?:sfx|inv|models|icons|ui)\\/[^"'()\\s]+\\.(?:png|mp3|glb|jpg|webp)/g;
 const fix=(v)=>typeof v==='string'&&(v.indexOf('.png')>=0||v.indexOf('.mp3')>=0||v.indexOf('.glb')>=0||v.indexOf('.jpg')>=0||v.indexOf('.webp')>=0)?v.replace(AS,(m)=>key(m)||m):v;
@@ -129,6 +135,7 @@ const sa=Element.prototype.setAttribute;Element.prototype.setAttribute=function(
 const sp=CSSStyleDeclaration.prototype.setProperty;CSSStyleDeclaration.prototype.setProperty=function(n,v,pr){return sp.call(this,n,fix(v),pr);};
 for(const prop of ['backgroundImage','background','cssText','borderImage','borderImageSource','listStyleImage','content','maskImage']){const d=Object.getOwnPropertyDescriptor(CSSStyleDeclaration.prototype,prop);if(!d||!d.set)continue;
 Object.defineProperty(CSSStyleDeclaration.prototype,prop,{configurable:true,enumerable:d.enumerable,get(){return d.get.call(this)},set(v){return d.set.call(this,fix(v));}});}}
+{const d=Object.getOwnPropertyDescriptor(Node.prototype,'textContent');Object.defineProperty(HTMLStyleElement.prototype,'textContent',{configurable:true,enumerable:d.enumerable,get(){return d.get.call(this)},set(v){d.set.call(this,fix(v));}});}
 window.__owAssets={files:PUB.size,embedded:H.files.length-PUB.size,hits};
 bar.remove();
 const s=document.createElement('script');s.type='module';s.textContent=code;document.body.append(s);
