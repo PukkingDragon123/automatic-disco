@@ -48,7 +48,8 @@ export const VERSION = (pkg as { version?: string }).version ?? '0.0.0';
 export const DIFF_NAME: Record<number, string> = { 70: 'SURVEY', 100: 'STANDARD', 125: 'FRONTIER', 150: 'LAST LIGHT' };
 
 interface Item { id: NavId; label: string; key: string; desc: () => string; on: () => boolean; el: HTMLElement; view: NavIcon | null; why?: () => string }
-import { NavConsole } from './navConsole';
+import type { NavConsole } from './navConsole';
+import { navIcon, navPress } from './nav9';
 
 let styled = false, qaDone = false;
 function style() { if (styled) return; styled = true; installKitStyle(); const s = document.createElement('style'); s.id = 'tt-css'; s.textContent = TITLE_CSS; document.head.append(s); }
@@ -155,6 +156,7 @@ export class TitleScreen implements Screen {
   // ================================================================== building
   private mech: MechLogo | null = null;
   private console: NavConsole | null = null;
+  private ics: HTMLElement[] = [];
   private buildLogo() {
     const wrap = div('tt-wm', this.logo);
     try { this.mech = new MechLogo(620, 132); wrap.append(this.mech.view.cv); } catch (e) { console.error('mech logo', e); }
@@ -177,12 +179,14 @@ export class TitleScreen implements Screen {
       ...(desktop ? [{ id: 'quit' as NavId, label: 'QUIT TO DESKTOP', key: 'Q', on: () => true, desc: () => 'Close ODDWORLD. Your colony keeps its last save.' }] : []),
     ];
     const primary = this.last ? 0 : 1;
-    try { this.console = new NavConsole(defs.map((d) => d.id), primary, 440); this.nav.append(this.console.view.cv); } catch (e) { console.error('nav console', e); }
+    // v9: floating sprite entries in a flow column (the 3D wing console is retired)
+    this.nav.classList.add('n9-nav');
     defs.forEach((d, i) => {
       const el = div('tt-item' + (d.on() ? '' : ' dis') + (i === primary ? ' prim' : ''), this.nav);
       el.setAttribute('role', 'button'); el.setAttribute('aria-label', `${d.label}. ${d.desc()}`);
       el.style.setProperty('--i', String(i));
       el.dataset.id = d.id;
+      this.ics.push(navIcon(el, d.id, d.key));
       const tx = div('tt-tx', el);
       div('k7-t32 tt-nm', tx, d.label);
       // the primary entry says where it leads (one short line)
@@ -195,7 +199,6 @@ export class TitleScreen implements Screen {
       // folded to the socket rail (a panel is open), a socket names itself
       bindTip(el, () => (this.root.classList.contains('tt-open') ? { title: d.label } : null));
     });
-    this.nav.style.height = (this.console?.height ?? 400) + 'px';
     this.focus = this.items.findIndex((x) => x.on());
     if (this.focus < 0) this.focus = 1;
   }
@@ -247,7 +250,7 @@ export class TitleScreen implements Screen {
   private activate() {
     const it = this.items[this.focus]; if (!it || this.phase === 'leave') return;
     if (!it.on()) { uiSfx('error', 0.5); it.el.classList.remove('deny'); void it.el.offsetWidth; it.el.classList.add('deny'); return; }
-    this.console?.press(this.focus);
+    this.console?.press(this.focus); navPress(this.ics[this.focus]);
     uiSfx('confirm', 0.6);
     if (it.id === 'continue') this.resume();
     else if (it.id === 'quit') this.confirmQuit();
