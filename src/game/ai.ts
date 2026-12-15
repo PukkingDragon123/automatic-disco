@@ -804,7 +804,7 @@ function forage(c: Creature, w: World, P: Profile, hunger: number): boolean {
     if (L && L !== c) goal = null;
     else {
       // (V9 2.3: the catchable species graze within reach of the camp: a wild herd of one keeps its pastures within
-      // 46 m of the landing, where a cage trap at the edge of the pod's control range lures from)
+      // HERD_LEASH of the landing, where a cage trap at the edge of the pod's control range lures from)
       const LD = w.region.landing;
       if (LD && c.faction === 'wild' && (c.sp.design as unknown as { beast?: string }).beast) {
         const d = Math.hypot(goal[0] - LD.x, goal[1] - LD.z);
@@ -817,8 +817,10 @@ function forage(c: Creature, w: World, P: Profile, hunger: number): boolean {
   return false;
 }
 
-/** how far from the landing a catchable species' herd pastures (game/world.ts spawns them 22-46 m out) */
-const HERD_LEASH = 46;
+/** how far from the landing a catchable species' herd pastures (game/world.ts spawns them 22-46 m out): a trap at
+ *  the edge of the pod's ~24 m control range lures from 20 m, and at 46 m the Mossbacks grazed out of every trap's
+ *  reach for half an hour in two autoplay runs of three */
+const HERD_LEASH = 36;
 
 /** the daily round: follow the herd, answer lures, patrol, drift home in the evening */
 function roam(c: Creature, w: World, P: Profile, awake: number) {
