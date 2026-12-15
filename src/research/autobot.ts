@@ -241,7 +241,9 @@ export class Bot {
     const S = this.c.salvage, p = this.c.pod;
     let best: (Spot & { log: boolean }) | null = null, bd = 1e9;
     // (out to the edge of the pod's control range: the trees near it are soon all felled)
-    const R = 30, ok = (x: number, z: number) => (this.c.signalAt?.(x, z) ?? 1) >= 0.99;
+    // (a seam to 0.9 of the signal, as the drill on it: "no copper_ore in the control range" while its drill was staked)
+    const lim = item === 'copper_ore' || item === 'coal' ? 0.9 : 0.99;
+    const R = 30, ok = (x: number, z: number) => (this.c.signalAt?.(x, z) ?? 1) >= lim;
     for (let x = -R; x <= R; x += 1.2) for (let z = -R; z <= R; z += 1.2) {
       const d = Math.hypot(x, z); if (d > R || d >= bd || !ok(p.x + x, p.z + z) || this.isBad(p.x + x, p.z + z)) continue;
       const s = S.sourceAt(p.x + x, p.z + z);
