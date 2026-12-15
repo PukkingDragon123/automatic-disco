@@ -350,7 +350,7 @@ export class BuildCatalog {
 
   constructor(readonly f: Factory, readonly host: CatalogHost) {
     registerColonyBuildings();
-    const p = (this.pan = panel({ title: 'BUILD CATALOGUE', tone: 'gun', seed: 23, serial: 'SETTLEMENT WORKS', lamps: ['green', 'amber'], glands: 2, stencil: 'DRAG A CARD ONTO THE MAP', cls: 'bk' }));
+    const p = (this.pan = panel({ title: 'BUILD CATALOGUE', tone: 'blue', seed: 23, serial: 'SETTLEMENT WORKS', lamps: ['green', 'amber'], glands: 2, stencil: 'DRAG A CARD ONTO THE MAP', cls: 'bk' }));
     this.root = p.el;
     const body = p.body;
     body.innerHTML = `<div class="bk-tabs"></div><div class="bk-main"><div class="bk-bar"><label class="bk-q"><img src="${bpIcon('info')}" alt=""><input class="k7-t16" type="text" spellcheck="false" placeholder="${innerWidth < 1440 ? 'Search...' : 'Search buildings, materials...'}" aria-label="search the catalogue"></label><span class="bk-lbl k7-t16">SHOW</span><span class="bk-show"></span><span class="bk-lbl k7-t16">SORT</span><span class="bk-sort"></span></div>`
