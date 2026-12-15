@@ -548,10 +548,11 @@ export class Bot {
   }
   /** the species the next trap is for: any first; after Teo the Dungbull's (two Mossbacks and a Gapejaw), then the
    *  newly opened biomes' (lineages and workers for the Colony Index) */
-  private wantSpecies(): { sp: string | null } | null {
+  private wantSpecies(): { sp: string | null; haul?: boolean } | null {
     const p = this.path, herd = this.herd(), n = (sp: string) => herd.filter((b) => this.spB(b) === sp).length;
-    if (!p.done('capture')) return { sp: null };
-    if (!p.done('hauls')) return null;
+    // (the first catches until one can haul: a Woolpuff first stalled the 0:20 row for good)
+    if (!p.done('capture')) return { sp: null, haul: true };
+    if (!p.done('hauls')) return herd.some((b) => this.canHaul(this.spB(b))) ? null : { sp: null, haul: true };
     if (n('mossback') < 1) return { sp: 'mossback' };
     if (n('gapejaw') < 1) return { sp: 'gapejaw' };
     if (n('mossback') < 2) return { sp: 'mossback' };
@@ -569,7 +570,7 @@ export class Bot {
     if (want && p.has('cage_trap') && this.pen) {
       const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead);
       const pending = (this.f.sites.list as Any[]).some((s) => s.kind === 'cage_trap');
-      const target = (!p.done('capture') ? this.herdFor(null, have, (s) => this.canHaul(s)) : null) ?? this.herdFor(want.sp, have) ?? (herd.length < 3 ? this.herdFor(null, have) : null) ?? (want.sp ? null : this.herdFor(null, new Set()));
+      const target = want.haul ? this.herdFor(null, new Set(), (s) => this.canHaul(s)) ?? (!p.done('capture') ? this.herdFor(null, have) : null) : this.herdFor(want.sp, have) ?? (herd.length < 3 ? this.herdFor(null, have) : null) ?? (want.sp ? null : this.herdFor(null, new Set()));
       if (!this.herdFor(want.sp, have)) this.once('noherd-' + want.sp, `no ${want.sp ?? 'new'} herd in reach${target ? ': a ' + target.sp + ' instead' : ''}`);
       // (at most three empty traps stand at once, a new one only where no empty one lures the herd wanted)
       const empty = traps.filter((t) => t.status !== 'blocked');
@@ -585,7 +586,7 @@ export class Bot {
     if (p.done('capture')) for (const t of (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead && b.status !== 'blocked')) {
       const lured = (this.g.world.creatures as Any[]).find((c) => !c.dead && c.__lure === t.id);
       const near = lured ?? (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && !c.__lure && R.catchable(c) && Math.hypot(c.x - t.x, c.z - t.z) < 20).sort((a, b) => Math.hypot(a.x - t.x, a.z - t.z) - Math.hypot(b.x - t.x, b.z - t.z))[0];
-      const sp = near ? this.spOf(near) : null, ok = !!want && !!sp && (want.sp ? sp === want.sp : !have.has(sp));
+      const sp = near ? this.spOf(near) : null, ok = !!want && !!sp && (want.haul ? this.canHaul(sp) : want.sp ? sp === want.sp : !have.has(sp));
       if (ok || (!near && want)) continue;
       if (lured) { lured.__lure = 0; lured.__job = 0; }
       this.f.remove(t, true); this.log(`TRAP taken down at ${t.x.toFixed(0)},${t.z.toFixed(0)} (${sp ?? 'nothing'} by it, ${want ? want.sp ?? 'a new kind' : 'no catch'} wanted)`);
