@@ -83,7 +83,7 @@ export class Bot {
     if (this.thinkT > 0 || !this.c?.ready) return;
     this.thinkT = 2;
     // (every 10 minutes: what each machine is doing, its power grid and its recipe)
-    { const t = Math.floor(this.path.played() / 600); if (t !== this.macT) { this.macT = t; this.log(`MACHINES ${(this.f?.buildings as Any[] ?? []).filter((b) => b.def?.power > 0 || b.recipe).map((b) => `${b.kind}:${b.status ?? '?'}${b.def?.power > 0 ? (b.grid ? '+' : '-') : ''}${b.recipe ? '/' + b.recipe.id : ''}`).join(' ')}`); } }
+    { const t = Math.floor(this.path.played() / 600); if (t !== this.macT) { this.macT = t; this.log(`MACHINES ${(this.f?.buildings as Any[] ?? []).filter((b) => b.def?.power > 0 || b.recipe).map((b) => `${b.kind}:${b.status ?? '?'}${b.def?.power > 0 ? (b.grid ? '+' : '-') : ''}${b.recipe ? '/' + b.recipe.id : ''}`).join(' ')}${(this.f?.sites?.list as Any[] ?? []).map((st) => ` SITE ${st.kind}:${Object.entries(st.need ?? {}).map(([k, n]) => `${k} ${st.got?.[k] ?? 0}/${n}`).join(',')}`).join('')}`); } }
     for (const d of this.c.drones as Any[]) if (d.kind === 'carrier') {
       const src = d.order?.k === 'mine' ? this.c.salvage?.sourceAt?.(d.order.x, d.order.z) : null, what = src ? `:${typeof src === 'string' ? src.slice(0, 18) : src.name ?? src.item}` : '';
       // (a carrier on a mine order that has brought nothing in 90 s, 4 minutes at a winch, is called home: a spent source held it for good)
@@ -379,7 +379,7 @@ export class Bot {
     if (!p.done('teo_dies')) return;
     // (the storeroom and the Memorial fit the 4 x 4 cap: they are the first Colony Index rooms; the breeding pen's
     // nest, trough and two beds wait for CI 1's 8 x 8)
-    if (p.has('room:breeding_pen') && max >= 7 && !this.bpen && ciRooms && this.has('plank') >= 30) this.bpen = this.room(8, 7, at(-11, -10), 'breeding pen');
+    if (p.has('room:breeding_pen') && max >= 7 && !this.bpen && ciRooms && this.has('plank') >= 20) this.bpen = this.room(8, 7, at(-11, -10), 'breeding pen');
     if (this.bpen?.done) this.furnish(this.bpen, ['nest', 'trough', 'straw_bed', 'straw_bed']);
     if (p.has('crate') && !this.store && this.has('plank') >= 20) this.store = this.room(4, 4, at(10, -8), 'storeroom');
     if (this.store?.done) this.furnish(this.store, ['crate', 'crate']);
