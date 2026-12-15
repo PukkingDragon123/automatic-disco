@@ -37,7 +37,7 @@ const NEAR_POD = 11.5;
 
 export class Bot {
   private G: Any; private thinkT = 0; private said = new Set<string>();
-  shed: Any = null; work: Any = null; lab: Any = null; pen: Any = null; bpen: Any = null; store: Any = null; mess: Any = null; memorial: Any = null; bunk: Any = null; study: Any = null; barn: Any = null; hall: Any = null;
+  shed: Any = null; work: Any = null; lab: Any = null; pen: Any = null; bpen: Any = null; store: Any = null; mess: Any = null; memorial: Any = null; pen2: Any = null; bunk: Any = null; study: Any = null; barn: Any = null; hall: Any = null;
   grave: Spot | null = null;
   private spots = new Map<string, Spot[]>(); private scanT = -1e9;
   /** the pacing log's tallies: what the claw and the carrier brought in, and where the carrier's seconds went */
@@ -106,7 +106,7 @@ export class Bot {
   /** what the colony is short of, most wanted first (claw items) */
   private wants(): string[] {
     const p = this.path, w: string[] = [];
-    const wood = this.has('wood') + this.has('plank') / 4, leaves = this.has('leaves') + this.has('fodder') * 1.5 + this.has('fibre') * 2;
+    const wood = this.has('wood') + this.has('plank') / 4, leaves = this.has('leaves') + this.has('fodder') * 0.7 + this.has('fibre') * 2;
     const ore = this.has('ore') + this.has('iron_ingot') * 1.5;
     if (wood < 10) w.push('wood');
     if (p.has('hand:fodder') && leaves < 16) w.push('leaves');
@@ -174,9 +174,9 @@ export class Bot {
     const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead).length + (this.f.sites.list as Any[]).filter((s) => s.kind === 'cage_trap').length;
     // (and the beds' and nests' fibre: two leaves a fibre)
     const herdN = this.herd().length, fibreLow = this.path.has('hand:fibre') && this.path.done('capture') && this.has('fibre') < 8;
-    const leafLow = this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 1.5 < 12 + herdN * 8 + (fibreLow ? 16 : 0);
+    const leafLow = this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 0.7 < 12 + herdN * 8 + (fibreLow ? 16 : 0);
     // (a felled crown's leaves are a flight of their own: the carrier leaves the crown to rot unless leaves are wanted)
-    const leafWant = leafLow || (this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 1.5 < 40);
+    const leafWant = leafLow || (this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 0.7 < 40);
     for (const d of this.c.drones as Any[]) {
       if (d.kind !== 'carrier' || leafWant) continue;
       const r = d.order?.k === 'mine' ? d.order : d.resume, src = r ? S.sourceAt(r.x, r.z) : null;
@@ -186,7 +186,7 @@ export class Bot {
     }
     // (in order: the herd's next meals, wood when it is nearly out, rock and coal past the arms, the beds' leaves, the
     // wood stock)
-    const foodLow = this.path.has('hand:fodder') && herdN > 0 && this.has('leaves') + this.has('fodder') * 1.5 < herdN * 8;
+    const foodLow = this.path.has('hand:fodder') && herdN > 0 && this.has('leaves') + this.has('fodder') * 0.7 < herdN * 8;
     const farOk = (it: string) => this.wants().includes(it) && this.has(it) < 12 && !(this.spots.get(it) ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)));
     if (carrierBusy) return;
     const order: string[] = [];
@@ -247,13 +247,13 @@ export class Bot {
       ['fibre', () => p.has('hand:fibre') && !!this.pen && this.inRoom(this.pen, 'straw_bed') < 1 && this.has('fibre') < 4 && this.has('leaves') >= 2],
       // (a little of everything that waits first: a trap's bait, a wall's planks, a door's rod; then the stocks. The
       // fodder the herd eats would otherwise keep the fabricator from ever reaching the planks)
-      ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 + herdN && this.has('leaves') >= 4],
+      ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 + herdN && this.has('leaves') >= 2],
       ['planks', () => this.has('plank') < 24 && this.has('wood') >= 2 && p.done('plates')],
       ['iron_ingot', () => this.has('iron_ingot') < 3 && this.has('ore') >= 2 && this.has('wood') >= 1 && p.done('plates')],
       ['iron_rod', () => this.has('iron_rod') < 3 && this.has('iron_ingot') >= 1 && p.done('plates')],
       // (the pen's straw beds take fibre: before the herd's second helping, or the herd eats the leaves first)
       ['fibre', () => p.has('hand:fibre') && p.done('capture') && this.has('fibre') < (this.bpen || this.bunk ? 16 : 8) && this.has('leaves') >= 2],
-      ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 4 + herdN * 2 && this.has('leaves') >= 4],
+      ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 4 + herdN * 2 && this.has('leaves') >= 2],
       // (the ten plates by hand come before the planks: the shed is staked the moment they are in)
       ['planks', () => this.has('plank') < 40 && this.has('wood') >= 2 && (p.done('plates') || this.has('ore') < 2)],
       // (the 0:04 lesson first: plates as soon as three ingots are in, the ingots for them next)
@@ -282,11 +282,11 @@ export class Bot {
 
   // ---------------------------------------------------------------- rooms
   /** a plank room w x d about (dx, dz) from `at` (the pod), the door on the wall facing the pod */
-  private room(w: number, d: number, at: Spot, tag: string, must?: ((o: Outline) => boolean) | null, opt: { floor?: boolean; window?: boolean } = {}): Any {
+  private room(w: number, d: number, at: Spot, tag: string, must?: ((o: Outline) => boolean) | null, opt: { floor?: boolean; window?: boolean; exact?: boolean } = {}): Any {
     const R = roomsOf(this.g); if (!R) return null;
     const p = this.c.pod;
     let lastWhy = '';
-    for (let k = 0; k < 120; k++) {
+    for (let k = 0; k < (opt.exact ? 1 : 120); k++) {
       const a = k * 2.399, r = Math.sqrt(k) * 1.5;
       const x = Math.round(at.x + Math.cos(a) * r - w / 2), z = Math.round(at.z + Math.sin(a) * r - d / 2);
       const o: Outline = outline({ x, z, w, d });
@@ -312,7 +312,7 @@ export class Bot {
   private alive(r: Any) { return r && (roomsOf(this.g)?.set.list as unknown[] | undefined)?.includes(r) ? r : null; }
   private rooms() {
     const p = this.path, pod = this.c.pod, at = (dx: number, dz: number) => ({ x: pod.x + dx, z: pod.z + dz });
-    for (const k of ['shed', 'work', 'lab', 'pen', 'bpen', 'store', 'mess', 'memorial', 'bunk', 'study', 'barn', 'hall'] as const) this[k] = this.alive(this[k]);
+    for (const k of ['shed', 'work', 'lab', 'pen', 'pen2', 'bpen', 'store', 'mess', 'memorial', 'bunk', 'study', 'barn', 'hall'] as const) this[k] = this.alive(this[k]);
     if (!p.has('room')) return;
     // (the ROOM tool's size cap: 4 x 4 until CI 1, 8 x 8 until CI 3, V9 2.7)
     const max = maxSideFor(p.tier), S = (n: number) => Math.min(n, max);
@@ -350,12 +350,32 @@ export class Bot {
     if (this.grave && p.has('room:memorial') && !this.memorial && this.store && this.has('plank') >= 24) {
       const g = this.grave;
       // (up to 6 x 6, the grave inside it clear of the walls: the portrait board goes up 1.6 m from it at CI 1, inside too)
-      this.memorial = this.room(S(6), S(6), g, 'memorial', (o) => { const b = boundsOf(o); return g.x > b.x0 + 0.3 && g.x < b.x1 - 0.3 && g.z > b.z0 + 0.3 && g.z < b.z1 - 0.3; });
+      // (every placement with the grave inside, nearest the centre first: the spiral tried four, all on the shed)
+      const inside = (o: Outline) => { const b = boundsOf(o); return g.x > b.x0 + 0.3 && g.x < b.x1 - 0.3 && g.z > b.z0 + 0.3 && g.z < b.z1 - 0.3; };
+      for (const w of [...new Set([S(6), 4])]) {
+        const xs: number[] = [], zs: number[] = [];
+        for (let x0 = Math.ceil(g.x + 0.3 - w); x0 <= Math.floor(g.x - 0.3); x0++) xs.push(x0);
+        for (let z0 = Math.ceil(g.z + 0.3 - w); z0 <= Math.floor(g.z - 0.3); z0++) zs.push(z0);
+        const c = xs.flatMap((x0) => zs.map((z0) => [x0, z0])).sort((a, b) => Math.hypot(a[0] + w / 2 - g.x, a[1] + w / 2 - g.z) - Math.hypot(b[0] + w / 2 - g.x, b[1] + w / 2 - g.z));
+        for (const [x0, z0] of c) { this.memorial = this.room(w, w, { x: x0 + w / 2, z: z0 + w / 2 }, 'memorial', inside, { exact: true }); if (this.memorial) break; }
+        if (this.memorial) break;
+      }
     }
     // (the Mess Hall, two troughs and a crate, fits the 4 x 4 cap: with the storeroom it is CI 1's ten points; the
     // Memorial's portrait board only goes up at CI 1, so it pays after)
     if (!this.mess && this.store && this.has('plank') >= 24) this.mess = this.room(S(6), S(5), at(0, -14), 'mess hall');
     if (this.mess?.done) this.furnish(this.mess, ['trough', 'trough', 'crate']);
+    // the big pen once the cap allows (CI 1): 7 x 6 with a plank floor, a trough and three beds; the herd moves in (a
+    // 4 x 4 bare pen for three beasts scores 21 comfort against a tab's 25: the haulers were always in the red)
+    if (max > 4 && p.has('room:pen') && !this.pen2 && this.pen && this.has('plank') >= 30) this.pen2 = this.room(S(7), S(6), at(-12, 14), 'big pen', null, { floor: true });
+    if (this.pen2?.done) {
+      this.furnish(this.pen2, ['trough', 'straw_bed', 'straw_bed', 'straw_bed']);
+      const R = this.ranch;
+      if (R && this.inRoom(this.pen2, 'trough') && this.inRoom(this.pen2, 'straw_bed') >= 2) for (const b of this.herd()) {
+        const rt = R.rtOf(b); if (!rt || !b.tamed || b.pregnancy || rt.home === this.pen2.id || (this.bpen && rt.home === this.bpen.id)) continue;
+        rt.home = this.pen2.id; this.once('home-' + b.id, `HOME: ${b.name} to the big pen`);
+      }
+    }
     // the lamps (0:55): a bunkhouse of three beds
     if (p.has('lamp') && !this.bunk && this.mess && this.has('plank') >= 30) this.bunk = this.room(6, 7, at(14, 6), 'bunkhouse');
     if (this.bunk?.done) this.furnish(this.bunk, ['straw_bed', 'straw_bed', 'straw_bed', 'lamp']);
@@ -569,7 +589,8 @@ export class Bot {
     // the Deepwood (CI 3): two Knucklers and a Spiracle for the Fourhand (its arms)
     if (p.tier >= 3 && n('knuckler') < 2) return { sp: 'knuckler' };
     if (p.tier >= 3 && n('spiracle') < 1) return { sp: 'spiracle' };
-    if (herd.length < 3 + p.tier) return { sp: null };
+    // (more mouths only once the Fields and the Feed Mixer can feed them, 0:55: leaves by hand keep three)
+    if (p.done('dungbull') && herd.length < 3 + p.tier) return { sp: null };
     return null;
   }
   private beasts() {

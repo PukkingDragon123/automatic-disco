@@ -42,7 +42,7 @@ export const HAND_RECIPES: HandRecipe[] = [
   H('screw', 'bench', 'Screws', { iron_rod: 1 }, { screw: 4 }, 'screw'),
   H('planks', 'bench', 'Timber Planks', { wood: 1 }, { plank: 4 }, 4),
   // the first catch's bait and bedding before the Feed Mixer (0:55): a felled crown's leaves, pressed or twisted by hand
-  H('fodder', 'bench', 'Leaf Fodder', { leaves: 4 }, { fodder: 3 }, 'fodder_leaves', 8),
+  H('fodder', 'bench', 'Leaf Fodder', { leaves: 2 }, { fodder: 3 }, 'fodder_leaves', 8),
   H('fibre', 'bench', 'Leaf Fibre', { leaves: 2 }, { fibre: 1 }, 2),
   // the lab's glass before the Foundry's quartz glass (0:45): gravel ground to sand for the Smelter
   H('sand', 'bench', 'Sand (ground gravel)', { gravel: 2 }, { sand: 1 }, 4),
