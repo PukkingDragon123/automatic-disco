@@ -41,7 +41,7 @@ export class Hud implements HudI {
   private toastSeen = new Map<string, string>(); private journalKey = ''; private deathT = 0; private lastNow = 0;
   private offs: (() => void)[] = [];
   constructor(readonly G: Game, parent: HTMLElement, readonly hooks: HudHooks) {
-    live.game = G;
+    live.game = G; live.epitaph = null;
     const r = (this.root = el('div', 'x-hud', parent));
     el('div', 'x-shade', r);
     this.hurt = el('div', 'x-hurt', r);
@@ -304,6 +304,7 @@ export class Hud implements HudI {
       const d = (this.death = el('div', 'x-death', this.root));
       el('div', 'veil', d); el('div', 'ink', d);
       const k = P.killer, how = k && k !== P ? `killed by ${/^[aeiou]/i.test(k.sp.name) ? 'an' : 'a'} ${k.sp.name}` : howDied(o.cause);
+      live.epitaph = how;
       const epi = el('div', 'ep', d, `<div class="fig"></div><div class="dag">${ico('dagger')}</div><h1><span class="x-sc">${P.sp.name}</span> <span class="x-num">№ ${P.id.split('-')[1]}</span></h1>
         <p class="how">${esc(how)}</p><p class="when"><span class="x-num">${G.clock.clock()}</span> · ${G.clock.season} season · generation ${roman(Number(P.g.gen ?? 1))} · ${P.stage}</p>
         <p class="next">A hundred years go by…</p>`);

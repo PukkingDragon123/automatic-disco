@@ -26,8 +26,8 @@ export function forgetHints() { prefs.learned = {}; savePrefs(); }
 /** the UI's zoom for this window: a 1280×720 layout, scaled with the window and the player's choice */
 export function uiZoom() { const k = Math.min(innerWidth / 1280, innerHeight / 720); return Math.max(0.72, Math.min(2.2, k)) * prefs.scale; }
 
-/** the run on screen (the HUD registers it) */
-export const live: { game: Game | null } = { game: null };
+/** the run on screen (the HUD registers it), and how its last life ended as the epitaph said it (CENTURY repeats it) */
+export const live: { game: Game | null; epitaph: string | null } = { game: null, epitaph: null };
 
 /** a whole-screen page (the title, CENTURY, the evolution tree): a 1280×720 composition centred in the window and
  *  scaled to fit it, so every plate and diagram keeps its proportions; onFit runs after each rescale */

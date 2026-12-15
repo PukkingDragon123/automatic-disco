@@ -10,7 +10,7 @@ import { SPECIES } from '../sim/species';
 import { Rand } from '../../core/rand';
 import type { RunEnd } from '../game/play';
 import { el, svg, ico, clamp, lerp, ease, countUp, roman, drawGlyph, howDied } from './ink';
-import { Stage } from './prefs';
+import { Stage, live } from './prefs';
 import { drawing } from './specimen';
 
 export interface CenturyHooks { next(res: CenturyResult, genome: Genome): void; fresh(): void; title(): void }
@@ -105,7 +105,7 @@ export class CenturyView {
     // ---- the head: the title, who and how, the year
     const hd = el('div', 'hd', S);
     el('div', 'ttl x-sc', hd, 'Century');
-    el('div', 'sub', hd, `<span class="x-sc">${sp.name}</span> · generation ${roman(end.gen)} · ${howDied(end.cause)} · <span class="x-num">${end.minutes.toFixed(0)}′</span> lived · <span class="x-num">${Math.round(end.input.pop)}</span> left behind`);
+    el('div', 'sub', hd, `<span class="x-sc">${sp.name}</span> · generation ${roman(end.gen)} · ${live.epitaph ?? howDied(end.cause)} · <span class="x-num">${end.minutes.toFixed(0)}′</span> lived · <span class="x-num">${Math.round(end.input.pop)}</span> left behind`);
     const fig = el('div', 'fig', S);
     void drawing(end.sp, end.input.genome).then((d) => { if (d && this.alive) fig.innerHTML = `<img src="${d.url}" alt="">`; });
     const yr = el('div', 'yr', S);
