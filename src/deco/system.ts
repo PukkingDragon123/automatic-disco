@@ -70,12 +70,19 @@ export function install(g: Game) {
     };
   };
 
+  // the meadow lies flat under the outdoor pieces (debris, gear, crates), so they read from the colony camera; pressed
+  // once, then again only where something has stirred it since (a few hundred cells, every 5 s)
+  let pressT = 0;
+  const press = () => {
+    const F = anyG(g).world?.flora?.field as { press(x: number, z: number, r: number): void } | undefined; if (!F) return;
+    L.each((p) => { if (p.tag && (p.tag.startsWith('site:') || p.tag.startsWith('mach:')) && p.y > -50) F.press(p.x, p.z, p.r + 0.2); });
+  };
   let acc = 0.9;
   g.update$.push((dt: number) => {
     const s = g.colony?.salvage;
     if (s && !hooked.has(s)) { hooked.add(s); s.ext.push(provider); }
     acc += dt;
-    if (acc >= 1) { acc = 0; try { rooms(); machines(); } catch (e) { console.warn('deco', e); } }
+    if (acc >= 1) { acc = 0; try { rooms(); machines(); if (deco.sites && pressT++ % 5 === 0) press(); } catch (e) { console.warn('deco', e); } }
     try {
       L.flush();
       const c = g.cam;

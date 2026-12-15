@@ -51,6 +51,18 @@ export class FloraField {
     });
   }
 
+  /** lay the growth flat for good under something resting on it (deco debris, a crate): written once, not simulated,
+   *  so it costs nothing per frame; a cell something else stirs rises as usual and the caller presses it again */
+  press(x: number, z: number, r: number) {
+    this.cells(x, z, r, (i, ddx, ddz, d) => {
+      if (this.on[i] || this.flat[i] >= 1.8) return;
+      const ux = d > 1e-3 ? ddx / d : 1, uz = d > 1e-3 ? ddz / d : 0, D = this.data;
+      this.lx[i] = ux; this.lz[i] = uz; this.flat[i] = 1.9;
+      D[i * 4] = Math.round((0.5 + (ux * 1.4) / 4) * 255); D[i * 4 + 1] = Math.round((0.5 + (uz * 1.4) / 4) * 255); D[i * 4 + 2] = 255;
+      const row = (i / this.G) | 0; if (row < this.row0) this.row0 = row; if (row > this.row1) this.row1 = row;
+    });
+  }
+
   /** trampled amount 0..1 at a point */
   trampled(x: number, z: number) { const i = this.idx(x, z); return i < 0 ? 0 : Math.min(1, this.flat[i]); }
   /** current bend vector at a point */

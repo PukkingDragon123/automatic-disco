@@ -193,10 +193,10 @@ function wreck(c: Ctx, seed: number) {
   const sk = w.skid, al = w.pieces.map((p) => (p.x - sk.x) * sk.dirX + (p.z - sk.z) * sk.dirZ), sd = w.pieces.map((p) => -(p.x - sk.x) * sk.dirZ + (p.z - sk.z) * sk.dirX);
   const a0 = Math.min(...al) - 2, a1 = Math.max(...al) + 7, s0 = Math.min(...sd) - 3, s1 = Math.max(...sd) + 3;
   const strip = () => { const a = D.r(a0, a1), sw = D.r(s0, s1) * (1 - 0.35 * Math.abs(a - (a0 + a1) / 2) / ((a1 - a0) / 2)); return [sk.x + sk.dirX * a - sk.dirZ * sw, sk.z + sk.dirZ * a + sk.dirX * sw]; };
-  // most of it round the pieces, the nearest to the pod (where the claw works and the eye goes) the thickest
-  const pod = c.g.colony?.pod, wt = w.pieces.map((p) => 1 / (1 + (pod ? Math.hypot(p.x - pod.x, p.z - pod.z) : 0) / 6)), wsum = wt.reduce((q, v) => q + v, 0);
-  const around = () => { let t = D.r(0, wsum), i = 0; while (i < wt.length - 1 && (t -= wt[i]) > 0) i++; const p = w.pieces[i], a = D.r(0, Math.PI * 2), d = p.r + D.r(0.25, 3.2); return [p.x + Math.cos(a) * d, p.z + Math.sin(a) * d]; };
-  const near = () => (D.chance(0.7) ? around() : strip());
+  // most of it hard against the hull pieces, the nearest to the pod (where the claw works and the eye goes) the thickest
+  const pod = c.g.colony?.pod, wt = w.pieces.map((p) => (1 + p.r) / (1 + (pod ? Math.hypot(p.x - pod.x, p.z - pod.z) : 0) / 3) ** 2), wsum = wt.reduce((q, v) => q + v, 0);
+  const around = () => { let t = D.r(0, wsum), i = 0; while (i < wt.length - 1 && (t -= wt[i]) > 0) i++; const p = w.pieces[i], a = D.r(0, Math.PI * 2), d = p.r + 0.15 + 2.6 * D.r(0, 1) ** 1.6; return [p.x + Math.cos(a) * d, p.z + Math.sin(a) * d]; };
+  const near = () => (D.chance(0.82) ? around() : strip());
   // scorch on the ground first (decals under the debris): flat, on level ground only
   for (let k = 0, n = 0; k < 60 && n < 12; k++) {
     const [x, z] = near(), sz = D.r(2.2, 3.6), h = 0.46 * sz / 2;
@@ -222,7 +222,7 @@ function wreck(c: Ctx, seed: number) {
     }
   }
   let n = 0;
-  for (let k = 0; k < 9000 && n < 330; k++) {
+  for (let k = 0; k < 9000 && n < 380; k++) {
     const [x, z] = near();
     const kind = D.chance(0.55) ? D.pick(SCRAP_PH) : D.pick(SCRAP_BIG);
     if (ground(cc, D, kind, x, z, D.r(0, 6.28), probe, { pick: pickOf(kind), ...(kind.startsWith('lp:') ? { s: /wire|cable|hose|harness/.test(kind) ? 2.4 : 2 } : {}) })) n++;

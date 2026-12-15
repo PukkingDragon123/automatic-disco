@@ -61,7 +61,7 @@ export function loadPh(id: string): Promise<THREE.BufferGeometry | null> {
 /** name -> [url, px w, px h, metres wide]: the colony posters (tools/posters, 128 x 176 wall prints) and the hub's
  *  prints, charts and photos (CREDITS.md "Real pictures"), copied to public/models/deco/pics */
 const POSTERS = ['build_for_the_colony', 'care_or_chaos', 'every_plate_counts', 'keep_em_fed', 'quiet_hands_full_bellies', 'splice_for_strength', 'teo_barrera_he_taught_us', 'the_eagle_watches'];
-const PRINTS = ['pegboard_100x60', 'clock_40x40', 'scorch_64x64', 'band_60x80', 'bio_60x80', 'calendar_56x80', 'chart_60x80', 'earth_60x80', 'eye_48x80', 'firstaid_56x75', 'kid_42x54', 'mars_80x60', 'menu_60x80', 'nebula_60x80', 'ph_aurora_28x36', 'ph_crew2_28x36', 'ph_crew_36x28', 'ph_earth_36x28', 'ph_himal_36x28', 'ph_mars_36x28', 'ph_ship_36x28', 'ph_wave_36x28', 'pinup_80x60', 'planet_60x80', 'reactor_80x60', 'safety_60x80', 'saturn_60x80', 'tools_60x80', 'unaa_60x80'];
+const PRINTS = ['rug_96x64', 'oilstain_48x48', 'pegboard_100x60', 'clock_40x40', 'scorch_64x64', 'band_60x80', 'bio_60x80', 'calendar_56x80', 'chart_60x80', 'earth_60x80', 'eye_48x80', 'firstaid_56x75', 'kid_42x54', 'mars_80x60', 'menu_60x80', 'nebula_60x80', 'ph_aurora_28x36', 'ph_crew2_28x36', 'ph_crew_36x28', 'ph_earth_36x28', 'ph_himal_36x28', 'ph_mars_36x28', 'ph_ship_36x28', 'ph_wave_36x28', 'pinup_80x60', 'planet_60x80', 'reactor_80x60', 'safety_60x80', 'saturn_60x80', 'tools_60x80', 'unaa_60x80'];
 export const PICS: Record<string, [string, number, number, number]> = {};
 for (const p of POSTERS) PICS['poster_' + p] = [`${BASE}posters/wall/${p}.png`, 128, 176, 0.56];
 for (const p of PRINTS) {

@@ -18,6 +18,7 @@ import { segments, insideInset, boundsOf, type Seg } from '../rooms/grid';
 import { workSpot, glbAnchor } from '../factory/glbMachines';
 import { Dresser, lpKinds, ph, pics, type At } from './dress';
 import { kindBox, type DecoLayer } from './layer';
+import { picSize } from './ph';
 
 export type Style = 'workshop' | 'lab' | 'kitchen' | 'barracks' | 'storage' | 'pen' | 'med' | 'memorial';
 const STYLE_OF: Record<string, Style> = {
@@ -25,11 +26,12 @@ const STYLE_OF: Record<string, Style> = {
   storeroom: 'storage', breeding_pen: 'pen', barn: 'pen', pen: 'pen', clinic: 'med', memorial: 'memorial',
 };
 type W = readonly (readonly [string, number])[];
-interface Kit { bulk?: string[]; wall: W; top: string[]; floor: string[]; hang: string[]; lamp: string[]; peg?: string[]; pile?: string[]; conduit?: boolean }
+interface Kit { edge?: string[]; stains?: number; rug?: boolean; bulk?: string[]; wall: W; top: string[]; floor: string[]; hang: string[]; lamp: string[]; peg?: string[]; pile?: string[]; conduit?: boolean }
 const BENCH_LAMP = ['ph:Lantern_01', 'lp:lantern', 'ph:vintage_oil_lamp', 'lp:signal_lantern'];
 const LAMPS = ph('industrial_wall_sconce', 'industrial_caged_sconce', 'lab_wall_lamp');
 const KITS: Record<Style, Kit> = {
   workshop: {
+    edge: ['lp:feed_sack', 'lp:garbage_bag', 'ph:trashbag', 'ph:lab_toolbox', 'lp:toolbox_item', 'ph:ammo_box', 'ph:modular_electric_cables', 'lp:rubber_hose', 'lp:jumper_cables', 'lp:car_battery', 'ph:plastic_jerrycan', 'ph:can_rusted'], stains: 4, rug: true,
     bulk: [...ph('lab_carton', 'can_rusted', 'cleaner_tin_01', 'lubricant_spray', 'spray_paint_bottles', 'lab_toolbox', 'ammo_box', 'multi_cleaner_5_litre', 'lightbulb_01'), 'lp:toolbox_item', 'lp:tool_roll', 'lp:spray_paint', 'lp:fire_extinguisher', 'lp:empty_jar', 'lp:epoxy_tin', 'lp:car_battery', 'lp:glue', 'lp:duct_tape'],
     peg: lpKinds('tool', 'tool', 'hardware'), pile: lpKinds('scrap', 'scrap', 'hardware'), conduit: true,
     wall: [['ph:wooden_table_02', 3], ['ph:painted_wooden_table', 2], ['ph:lab_tool_cart', 2], ['ph:worn_metal_rack', 2], ['ph:lab_shelves', 2], ['ph:steel_frame_shelves_03', 1], ['ph:lab_tool_chest', 2], ['ph:lab_welder', 1], ['ph:old_drill_press', 1], ['ph:vintage_wooden_drawer_01', 1]],
@@ -38,6 +40,7 @@ const KITS: Record<Style, Kit> = {
     hang: pics('tools', 'safety', 'poster_build_for_the_colony', 'poster_every_plate_counts', 'chart', 'reactor', 'pinup', 'calendar', 'unaa'), lamp: LAMPS,
   },
   lab: {
+    edge: ['ph:lab_carton', 'ph:modular_electric_cables', 'lp:wire', 'ph:lab_toolbox', 'ph:trashbag', 'lp:plastic_bag', 'ph:lab_gallon', 'ph:bleach_bottle'], stains: 1, rug: true,
     bulk: [...ph('lab_carton', 'lab_gallon', 'bleach_bottle', 'jug_01', 'lab_plant_small', 'lightbulb_01'), 'lp:empty_jar', 'lp:beaker', 'lp:incubator', 'lp:pickle_jar', 'lp:sample_tissue', 'lp:sample_fluid', 'lp:sample_spores', 'lp:first_aid_kit', 'lp:laptop', 'lp:novel', 'lp:notebook'],
     peg: [...lpKinds('paper'), 'lp:scissors', 'lp:timer'], conduit: true,
     wall: [['ph:lab_shelves', 4], ['ph:wooden_display_shelves_01', 2], ['ph:lab_storage_cart', 2], ['ph:lab_tool_cart', 1], ['ph:small_wooden_table_01', 2], ['ph:painted_wooden_shelves', 2], ['ph:standing_chalkboard_01', 1], ['ph:steel_frame_shelves_03', 1]],
@@ -46,6 +49,7 @@ const KITS: Record<Style, Kit> = {
     hang: pics('bio', 'nebula', 'chart', 'eye', 'poster_splice_for_strength', 'poster_the_eagle_watches', 'saturn', 'planet', 'earth', 'band'), lamp: LAMPS,
   },
   kitchen: {
+    edge: ['lp:feed_sack', 'lp:feed_sack', 'ph:compost_bags', 'ph:wicker_basket_01', 'ph:wooden_bucket_02', 'lp:plastic_bag', 'ph:jug_01', 'lp:water_jug'], stains: 2, rug: true,
     bulk: [...ph('brass_pot_01', 'wooden_bowl_02', 'jug_01', 'can_rusted', 'wicker_basket_01', 'modified_thermos'), 'lp:pot', 'lp:kettle', 'lp:pickle_jar', 'lp:water_jug', 'lp:potted_meat', 'lp:bowl', 'lp:mug', 'lp:empty_jar', 'lp:salted_eggs', 'lp:moon_cheese'],
     peg: ['lp:frying_pan', 'lp:pot', 'lp:knife_kitchen', 'lp:mug', 'lp:kettle', 'lp:can_opener', 'lp:towel_item', 'lp:rag'], conduit: true,
     wall: [['ph:wooden_table_02', 3], ['ph:painted_wooden_table', 2], ['ph:painted_wooden_shelves', 2], ['ph:wooden_display_shelves_01', 1], ['ph:side_table_01', 1], ['ph:lab_shelves', 2], ['ph:barrel_stove', 1]],
@@ -54,6 +58,7 @@ const KITS: Record<Style, Kit> = {
     hang: pics('menu', 'poster_keep_em_fed', 'poster_quiet_hands_full_bellies', 'calendar', 'ph_earth', 'ph_himal', 'ph_wave'), lamp: LAMPS,
   },
   barracks: {
+    edge: ['lp:duffel_bag', 'lp:backpack_hiking', 'lp:backpack_crafted', 'ph:vintage_suitcase', 'lp:briefcase', 'lp:plastic_bag', 'ph:ammo_box', 'lp:sleeping_bag_item'], rug: true,
     bulk: [...ph('cassette_player', 'Lantern_01', 'binoculars', 'modified_thermos'), 'lp:briefcase', 'lp:novel', 'lp:journal', 'lp:book_carpentry', 'lp:book_firstaid', 'lp:radio_portable', 'lp:alarm_clock', 'lp:wristwatch', 'lp:headphones', 'lp:camera_polaroid', 'lp:towel_item', 'lp:pillow_item'],
     peg: lpKinds('cloth', 'personal'),
     wall: [['ph:side_table_01', 3], ['ph:vintage_wooden_drawer_01', 2], ['ph:painted_wooden_shelves', 2], ['ph:small_wooden_table_01', 2], ['ph:lab_shelves', 1], ['ph:lab_tool_chest', 1]],
@@ -62,6 +67,7 @@ const KITS: Record<Style, Kit> = {
     hang: pics('ph_crew', 'ph_crew2', 'ph_aurora', 'ph_mars', 'ph_ship', 'ph_earth', 'pinup', 'kid', 'band', 'mars', 'poster_teo_barrera_he_taught_us', 'unaa', 'calendar'), lamp: LAMPS,
   },
   storage: {
+    edge: ['lp:feed_sack', 'lp:garbage_bag', 'ph:trashbag', 'ph:compost_bags', 'ph:lab_toolbox', 'lp:toolbox_item', 'ph:ammo_box', 'ph:modular_electric_cables', 'lp:kit_crate', 'ph:lab_carton'], stains: 2,
     bulk: [...ph('lab_carton', 'lab_toolbox', 'ammo_box', 'can_rusted', 'cleaner_tin_01', 'jug_01', 'bleach_bottle', 'multi_cleaner_5_litre', 'lab_gallon', 'wicker_basket_01'), 'lp:kit_crate', 'lp:toolbox_item', 'lp:briefcase', 'lp:fire_extinguisher', 'lp:empty_jar', 'lp:pickle_jar', 'lp:first_aid_kit', 'lp:plastic_bag', 'lp:bleach'],
     peg: lpKinds('tool', 'hardware'), pile: lpKinds('scrap', 'hardware', 'store'), conduit: true,
     wall: [['ph:steel_frame_shelves_03', 3], ['ph:worn_metal_rack', 3], ['ph:lab_shelves', 3], ['ph:lab_storage_cart', 1], ['ph:wooden_display_shelves_01', 1]],
@@ -70,6 +76,7 @@ const KITS: Record<Style, Kit> = {
     hang: pics('calendar', 'safety', 'poster_every_plate_counts', 'chart'), lamp: LAMPS,
   },
   pen: {
+    edge: ['lp:feed_sack', 'lp:feed_sack', 'ph:compost_bags', 'lp:twigs', 'lp:firewood', 'ph:wooden_bucket_01', 'lp:rope', 'lp:compost'], stains: 1,
     bulk: [...ph('wooden_bucket_02', 'watering_can_metal_01', 'seeding_tray_01', 'wicker_basket_01', 'can_rusted'), 'lp:feed_sack', 'lp:bucket', 'lp:fertilizer', 'lp:compost', 'lp:empty_jar', 'lp:rope'],
     peg: ['lp:shovel', 'lp:hoe', 'lp:shears', 'lp:rope', 'lp:bucket', 'lp:watering_can', 'lp:trowel', 'lp:scissors'], pile: ['lp:feed_sack', 'lp:twigs', 'lp:firewood', 'lp:compost', 'lp:plank', 'lp:rope'],
     wall: [['ph:wooden_table_02', 2], ['ph:painted_wooden_shelves', 2], ['ph:lab_shelves', 1], ['ph:worn_metal_rack', 1]],
@@ -78,6 +85,7 @@ const KITS: Record<Style, Kit> = {
     hang: pics('poster_care_or_chaos', 'poster_keep_em_fed', 'bio', 'calendar'), lamp: LAMPS,
   },
   med: {
+    edge: ['ph:lab_carton', 'ph:trashbag', 'lp:plastic_bag', 'ph:lab_toolbox', 'ph:bleach_bottle', 'lp:first_aid_kit'], rug: true,
     bulk: [...ph('lab_carton', 'bleach_bottle', 'lab_gallon', 'jug_01'), 'lp:first_aid_kit', 'lp:disinfectant', 'lp:empty_jar', 'lp:beaker', 'lp:bandage', 'lp:gauze', 'lp:antibiotics', 'lp:vitamins', 'lp:cough_syrup', 'lp:iron_tonic'],
     peg: [...lpKinds('paper'), 'lp:scissors', 'lp:tweezers', 'lp:splint', 'lp:bandage'],
     wall: [['ph:lab_shelves', 3], ['ph:wooden_display_shelves_01', 2], ['ph:lab_storage_cart', 2], ['ph:small_wooden_table_01', 1], ['ph:side_table_01', 1]],
@@ -178,6 +186,7 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
       cur += along + D.r(0.02, 0.25);
     }
   }
+  const pbC = kindBox('lp:pipe');
   // ---------------------------------------------------------------- the floor: crates, drums and sacks in the gaps
   const wallSegs = segs.filter((s) => !doors.has(s.key));
   // the corners: a stack of crates or a huddle of drums and sacks in each
@@ -219,6 +228,35 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
       }
     }
   }
+  // ---------------------------------------------------------------- the edges: sacks, toolboxes, cable coils within 1 m of the walls
+  if (kit.edge) for (const s of wallSegs) for (let k = 0, n = 0; k < 4 && n < 1; k++) {
+    const kind = D.pick(kit.edge), bx = kindBox(kind); if (!bx) continue;
+    const q = kind.startsWith('lp:') ? 1.35 : 1, dep = Math.min(bx[0], bx[2]) * q, out = WALL_IN + dep / 2 + D.r(0.02, Math.max(0.03, 0.95 - WALL_IN - dep));
+    const t = D.r(0.15, 0.85), x = s.x0 + s.dx * t - s.nx * out, z = s.z0 + s.dz * t - s.nz * out;
+    if (D.floor(kind, x, y, z, Math.atan2(-s.nx, -s.nz) + D.r(-0.6, 0.6), ok, q !== 1 ? { s: q } : {})) n++;
+  }
+  // a cable run along the foot of each wall run, between the studs and the furniture
+  if (kit.conduit && pbC) for (const run of runs) {
+    if (run.length < 2 || !D.chance(0.6)) continue;
+    const s0 = run[0], inx = -s0.nx, inz = -s0.nz, off = WALL_IN - 0.015;
+    D.put('lp:pipe', s0.x0 + s0.dx * (run.length / 2) + inx * off, y, s0.z0 + s0.dz * (run.length / 2) + inz * off, Math.atan2(-s0.dz, s0.dx), { sv: [(run.length - 0.25) / pbC[0], 0.4, 0.4], lod: 0 });
+  }
+  // stains on the boards (oil by the machines and walls) and a rug on the open floor: flat, under everything
+  const mach = (f?.buildings ?? []).filter((m) => r.contains(m.x, m.z));
+  const overM = (x0: number, z0: number, x1: number, z1: number) => mach.some((m) => x1 > m.cx - 0.05 && x0 < m.cx + m.fw + 0.05 && z1 > m.cz - 0.05 && z0 < m.cz + m.fd + 0.05);
+  const flatOn = (kind: string, sc: number, dy: number, tries: number, where: () => [number, number]) => {
+    const [pw, ph] = picSize(kind.slice(4)), w = pw * sc, h = ph * sc;
+    for (let k = 0; k < tries; k++) {
+      const [x, z] = where(), ry = D.chance(0.5) ? 0 : Math.PI / 2, hx = (ry ? h : w) / 2, hz = (ry ? w : h) / 2;
+      if (![[x - hx, z - hz], [x + hx, z - hz], [x - hx, z + hz], [x + hx, z + hz]].every(([a, b]) => ok(a, b)) || overM(x - hx, z - hz, x + hx, z + hz)) continue;
+      // the picture stands on its bottom edge: laid flat it reaches back from its origin
+      D.ids.push(L.add({ kind, x: x + Math.sin(ry) * h / 2, y: y + dy, z: z + Math.cos(ry) * h / 2, ry, rx: -Math.PI / 2, s: sc, tag, lod: 1 }));
+      return true;
+    }
+    return false;
+  };
+  if (kit.rug) flatOn('pic:rug', D.r(1.9, 2.4), 0.008, 12, () => [D.r(b0.x0 + 1.2, b0.x1 - 1.2), D.r(b0.z0 + 1.2, b0.z1 - 1.2)]);
+  for (let k = 0; k < (kit.stains ?? 0); k++) flatOn('pic:oilstain', D.r(1.6, 2.6), 0.011 + k * 0.002, 8, () => { const m = mach.length && D.chance(0.6) ? D.pick(mach) : null; return m ? [m.x + D.r(-1.2, 1.2), m.z + D.r(-1.2, 1.2)] : [D.r(b0.x0 + 0.5, b0.x1 - 0.5), D.r(b0.z0 + 0.5, b0.z1 - 0.5)]; });
   // ---------------------------------------------------------------- dropped things: a few small pieces on the open floor
   const small = kit.top.filter((k) => { const b = kindBox(k); return b && Math.max(b[0], b[2]) < 0.35; });
   const nSmall = Math.round(((b0.x1 - b0.x0) * (b0.z1 - b0.z0)) / 5);

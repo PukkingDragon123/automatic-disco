@@ -91,15 +91,24 @@ export class Dresser {
       for (let i = 0; i < n; i++) this.fill(at, { ...top, z0: top.z0 + (dep0 * i) / n, z1: top.z0 + (dep0 * (i + 1)) / n }, clearance, picks, { ...o, rows: false, density: (o.density ?? 1) * (i === 0 ? 1 : 0.8) });
       return;
     }
+    // a board deeper than it is long (a display case seen end on) is lined along its depth: turn the frame a quarter
+    if (dep0 > (top.x1 - top.x0) * 1.3) { this.fill({ ...at, ry: at.ry + Math.PI / 2 }, { y: top.y, x0: -top.z1, x1: -top.z0, z0: top.x0, z1: top.x1 }, clearance, picks, o); return; }
     const c = Math.cos(at.ry), s = Math.sin(at.ry), dep = dep0;
     const toW = (lx: number, lz: number): [number, number] => [at.x + lx * c + lz * s, at.z - lx * s + lz * c];
     const sc = (k: string) => (k.startsWith('lp:') ? o.lpS ?? 1 : 1);
     // only what fits this board (depth and the clearance under the next): no tries wasted on the rest
-    const fit = picks.filter((k) => { const b = kindBox(k), q = sc(k); return b && b[1] * q < clearance - 0.025 && Math.min(b[0], b[2]) * q <= dep * 1.02; });
+    const fits = (k: string, q: number) => { const b = kindBox(k); return !!b && b[1] * q < clearance - 0.025 && Math.min(b[0], b[2]) * q <= dep * 1.02; };
+    let fit = picks.filter((k) => fits(k, sc(k)));
+    // a low board takes the flat things at their own size rather than standing empty
+    if (!fit.length && o.lpS) { fit = picks.filter((k) => k.startsWith('lp:') && fits(k, 1)); o = { ...o, lpS: 1 }; }
     if (!fit.length) return;
+    // a shelf holds four to eight things a board: only what lets four fit along it
+    const len = top.x1 - top.x0;
+    if (o.tidy) { const narrow = fit.filter((k) => { const b = kindBox(k)!; return Math.max(b[0], b[2]) * sc(k) <= len / 4.3; }); if (narrow.length) fit = narrow; }
+    let placed = 0;
     let cur = top.x0 + this.r(0.005, 0.03), miss = 0;
     const [g0, g1] = o.gap ?? [0.006, 0.05];
-    while (cur < top.x1 - 0.03 && miss < 14) {
+    while (cur < top.x1 - 0.03 && miss < 14 && !(o.tidy && placed >= 8)) {
       const kind = this.pick(fit), b = kindBox(kind)!, q = sc(kind);
       let w = b[0] * q, d = b[2] * q, yl = 0;
       if (d > w && w < dep * 0.95) { [w, d] = [d, w]; yl = Math.PI / 2; }
@@ -109,7 +118,7 @@ export class Dresser {
       const [wx, wz] = toW(cur + w / 2, lz);
       const yaw = at.ry + yl + (this.chance(0.5) ? Math.PI : 0) + (o.tidy ? this.r(-0.04, 0.04) : this.r(-0.25, 0.25));
       const po = q !== 1 ? { ...o.o, s: q } : o.o;
-      this.put(kind, wx, top.y, wz, yaw, po);
+      this.put(kind, wx, top.y, wz, yaw, po); placed++;
       // flat things stack
       const h = b[1] * q;
       if (h < 0.06 && this.chance(0.55)) { const n = 1 + Math.floor(this.r(0, 2.4)); for (let k = 1; k <= n && h * (k + 1) < clearance - 0.03; k++) this.put(kind, wx + this.r(-0.01, 0.01), top.y + h * k, wz + this.r(-0.01, 0.01), yaw + this.r(-0.15, 0.15), po); }

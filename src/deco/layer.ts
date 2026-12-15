@@ -120,6 +120,8 @@ export class DecoLayer {
   removeTag(tag: string) { for (const p of [...this.pieces.values()]) if (p.tag === tag) this.remove(p.id); }
   has(id: number) { return this.pieces.has(id); }
   piece(id: number): Readonly<DecoPut> | null { return this.pieces.get(id) ?? null; }
+  /** every piece (its footprint radius r in metres) */
+  each(fn: (p: Readonly<DecoPut> & { readonly r: number }) => void) { for (const p of this.pieces.values()) fn(p); }
   /** pieces within r of (x, z), nearest first */
   near(x: number, z: number, r: number, f?: (p: Readonly<DecoPut>) => boolean): { id: number; d: number; p: Readonly<DecoPut> }[] {
     const out: { id: number; d: number; p: Readonly<DecoPut> }[] = [];
