@@ -1,0 +1,38 @@
+# EXTANT desktop packaging (electron-builder). npm run extant:win -> release/EXTANT/EXTANT-<version>-win-x64.zip
+# (a portable build: unzip, run EXTANT.exe); npm run extant:build -> release/EXTANT/<os>-unpacked. The shell is
+# ODDWORLD's (electron/main.cjs), entered through electron/extant/main.cjs; the game is dist-extant/
+# (vite.extant.config.ts). Saves are not in the app folder: %APPDATA%\EXTANT (Local Storage, key extant.meta1).
+appId: com.oddworld.extant
+productName: EXTANT
+copyright: Copyright (c) 2026 ODDWORLD
+directories:
+  output: release/EXTANT
+  buildResources: electron/build
+extraMetadata:
+  name: extant
+  productName: EXTANT
+  main: electron/extant/main.cjs
+  description: "EXTANT: a creature-survival roguelike. Live one animal's life and leave a species behind."
+files:
+  - package.json
+  - electron/main.cjs
+  - electron/preload.cjs
+  - electron/extant/main.cjs
+  - electron/build/icon.png
+  - electron/build/icon.ico
+  - dist-extant/**/*
+  - "!node_modules/**/*"
+asar: true
+compression: normal
+electronLanguages: [en-US]
+artifactName: ${productName}-${version}-${os}-${arch}.${ext}
+win:
+  icon: electron/build/icon.ico
+  target:
+    - target: zip
+      arch: [x64]
+  signAndEditExecutable: true
+linux:
+  icon: electron/build/icon.png
+  target: [dir]
+  category: Game

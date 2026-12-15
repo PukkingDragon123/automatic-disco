@@ -18,7 +18,7 @@ Separate game in the ODDWORLD repo: `extant.html` → `src/extant/main.ts`; `npm
 - Pick a species (title → SPECIES). Mode: **PACK** (3–5 founders, RTS commands) or **SOLO** (1 founder + mate later).
 - Life length by species in real minutes (`sim/species.ts lifeMin`). Age stages by life fraction: hatchling < 0.08,
   juvenile < 0.25, subadult < 0.4, adult < 0.85, elder after. The founder you play starts as a young adult (0.3).
-- **ESTABLISHED** = all of: ≥ 12 of your species alive, ≥ 2 generations born in the run, a nest/den site claimed,
+- **ESTABLISHED** = all of: ≥ 12 of your species alive, ≥ 2 generations alive (founders and young), a nest/den site claimed,
   food secure (the group's mean energy ≥ 45 % over the last 120 s). Reaching it banks a bonus EP and the CENTURY sim
   starts from a strong position; dying earlier still runs CENTURY on what is left.
 - **Death of the player creature ends the run** (pack members do not continue it). Causes: starvation, thirst,
@@ -37,7 +37,7 @@ den, relations. Yearly step for 100 years, per run:
 EXTANT p ≥ 0.6, ENDANGERED 0.2 ≤ p < 0.6, EXTINCT p < 0.2 (or median N < 2 at year 100).
 - EXTANT/ENDANGERED: **PLAY 100 YEARS LATER** → next run as a descendant: drifted traits, generation +1, world
   shifted (river course and vegetation reseeded, apex pressure from the sim). EXTINCT: pick a new species; meta
-  unlocks (EP, skill nodes per lineage, completed quests) are kept (`sim/meta.ts`, localStorage `extant.meta1`).
+  unlocks (EP, skill nodes per lineage, completed quests) are kept (`sim/progress.ts`, localStorage `extant.meta1`).
 
 ## 4. Body sim (sim/stomach.ts, sim/vitals.ts; all rates per real second at 1× speed)
 - **Stomach** capacity = mass × 0.07 (carnivore) … 0.12 (herbivore) kg. Contents: pieces {kind, mass, digested 0..1}.
@@ -62,7 +62,7 @@ EXTANT p ≥ 0.6, ENDANGERED 0.2 ≤ p < 0.6, EXTINCT p < 0.2 (or median N < 2 a
 - Plants: shrubs lose foliage per bite (visibly thinner), grass patches shrink and regrow (season-dependent), fruit
   hangs on cycads/trees: bite to pick, a charge/headbutt drops it.
 
-## 6. Calls (hold C: radial; ui/radial.ts, game/calls.ts)
+## 6. Calls (hold C: radial; ui/hud.ts draws it, game/calls.ts)
 Contact, Alarm, Threat, Mating, Distress, Roar. Hearing radius by call and body size. Reactions: pack regroups
 (Contact), flees (Alarm); prey of other species alert and flee; rivals posture or answer (Threat/Roar); predators
 investigate prey Distress; Mating starts courtship with a bonded, adult partner.
@@ -87,7 +87,7 @@ when: same body-plan family, genetic distance < 0.35, relationship trust ≥ 70 
 Herds graze, flock and flee; predators stalk and ambush; scavengers follow smell and flies; the apex patrols a
 territory. Day/night (6 real minutes a day). Seasons WET and DRY alternate (10 real minutes each): in DRY water
 shrinks, grass browns and herds MIGRATE along the river to the lake. Relationships: per individual (trust, fear,
-rivalry with memory of events) and per species (tolerance, fear, alliance, symbiosis) in sim/relations.ts.
+rivalry with memory of events) and per species (tolerance, fear, alliance, symbiosis) in sim/world.ts (Relations, beside the Clock).
 
 ## 11. Combat
 Attacks by parts: lunge bite (jaws), claw (sickle/arms), charge/headbutt (horns, plates), tail strike (club, spikes).
@@ -95,7 +95,7 @@ Hit locations: head, neck, body, legs, tail. Damage = mass^⅓ × speed × sharp
 stamina. Grapple when a bite connects on a smaller animal: QTE (mash A/D to struggle, hold to pin, flick to throw).
 Gore through src/gore (blood spray and decals); deaths leave carcasses.
 
-## 12. Skill tree and quests (sim/skills.ts, sim/quests.ts)
+## 12. Skill tree and quests (sim/progress.ts; ui/skills.ts)
 6 branches — Body, Weapons, Senses, Metabolism, Social, Brood — 5 nodes each, per lineage. Nodes cost EP from
 **quests** (16, e.g. bring down prey heavier than you, raise a clutch to juvenile, lead the herd across the river,
 cross-breed, survive a dry season, win a dominance fight). Some nodes require a named quest. Nodes change genome
@@ -119,8 +119,8 @@ later remakes assets in Blender (keep world data in world.ts tables; meshes are 
 | kharvos | apex, 14 m flightless wyvern-like | 9 t | — | territory around the outcrops |
 
 ## 15. Code layout and ownership
-- `src/extant/sim/*` pure data and rules (no three.js, no DOM): species, genome, stomach, vitals, century, quests,
-  skills, meta, relations, clock. Deterministic with a seed; headless-testable.
+- `src/extant/sim/*` pure data and rules (no three.js, no DOM): species, genome, stomach, vitals, century,
+  progress (quests, skills, meta), world (clock, relations). Deterministic with a seed; headless-testable.
 - `src/extant/game/*` the three.js runtime: world, creatures, AI, carcasses, scat, combat, calls, senses, camera.
 - `src/extant/ui/*` DOM UI (HUD, radial, title, species pick, CENTURY, skill tree). A UI team owns polish next round;
   keep UI reading sim state only through `game/play.ts` getters.

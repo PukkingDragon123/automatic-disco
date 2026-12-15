@@ -11,3 +11,4 @@ tools/blender/.venv
 tools/blender/out
 __pycache__/
 dist-space
+dist-extant
