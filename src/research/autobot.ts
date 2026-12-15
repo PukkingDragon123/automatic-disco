@@ -159,7 +159,9 @@ export class Bot {
     // (the bait: a cage trap waits on leaf fodder, so a felled crown comes first while the leaves are short)
     const traps = (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead).length + (this.f.sites.list as Any[]).filter((s) => s.kind === 'cage_trap').length;
     let far: string | undefined;
-    const herdN = this.herd().length, leafLow = this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < 12 + herdN * 8;
+    // (and the beds' and nests' fibre: two leaves a fibre)
+    const herdN = this.herd().length, fibreLow = this.path.has('hand:fibre') && this.path.done('capture') && this.has('fibre') < 8;
+    const leafLow = this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < 12 + herdN * 8 + (fibreLow ? 16 : 0);
     // (a felled crown's leaves are a flight of their own: the carrier leaves the crown to rot unless leaves are wanted)
     const leafWant = leafLow || (this.path.has('hand:fodder') && traps + herdN > 0 && this.has('leaves') + this.has('fodder') * 4 < 40);
     for (const d of this.c.drones as Any[]) {
@@ -217,7 +219,7 @@ export class Bot {
       ['iron_ingot', () => this.has('iron_ingot') < 3 && this.has('ore') >= 2 && this.has('wood') >= 1 && p.done('plates')],
       ['iron_rod', () => this.has('iron_rod') < 3 && this.has('iron_ingot') >= 1 && p.done('plates')],
       // (the pen's straw beds take fibre: before the herd's second helping, or the herd eats the leaves first)
-      ['fibre', () => p.has('hand:fibre') && p.done('capture') && this.has('fibre') < 8 && this.has('leaves') >= 2],
+      ['fibre', () => p.has('hand:fibre') && p.done('capture') && this.has('fibre') < (this.bpen || this.bunk ? 16 : 8) && this.has('leaves') >= 2],
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 6 && this.has('leaves') >= 4],
       // (the ten plates by hand come before the planks: the shed is staked the moment they are in)
       ['planks', () => this.has('plank') < 40 && this.has('wood') >= 2 && (p.done('plates') || this.has('ore') < 2)],
@@ -315,7 +317,9 @@ export class Bot {
       // (up to 6 x 6, the grave inside it clear of the walls: the portrait board goes up 1.6 m from it at CI 1, inside too)
       this.memorial = this.room(S(6), S(6), g, 'memorial', (o) => { const b = boundsOf(o); return g.x > b.x0 + 0.8 && g.x < b.x1 - 0.8 && g.z > b.z0 + 0.8 && g.z < b.z1 - 0.8; });
     }
-    if (p.tier >= 1 && !this.mess && this.memorial && this.has('plank') >= 30) this.mess = this.room(6, 5, at(0, -14), 'mess hall');
+    // (the Mess Hall, two troughs and a crate, fits the 4 x 4 cap: with the storeroom it is CI 1's ten points; the
+    // Memorial's portrait board only goes up at CI 1, so it pays after)
+    if (!this.mess && this.store && this.has('plank') >= 24) this.mess = this.room(S(6), S(5), at(0, -14), 'mess hall');
     if (this.mess?.done) this.furnish(this.mess, ['trough', 'trough', 'crate']);
     // the lamps (0:55): a bunkhouse of three beds
     if (p.has('lamp') && !this.bunk && this.mess && this.has('plank') >= 30) this.bunk = this.room(6, 7, at(14, 6), 'bunkhouse');
