@@ -71,7 +71,10 @@ export function registerProgressionBuildings(G: () => Game | null) {
         const g = G(), P = g ? anyG(g)?.path : null, st = deskState(b);
         if (!g || !P?.has?.('research_desk')) { b.status = 'idle'; b.running = false; return; }
         st.t += dt;
-        const tissue = TISSUE.find((id) => have(g, id) > 0), notes = NOTES.find((id) => have(g, id) > 0);
+        // (spare tissue only: the gene bank's samples wait in the stores for the Sequencer, and the desk read each one
+        // in 4 s, long before the Sequencer's 40 s were up; no gene vial was ever made once a desk stood)
+        const held = Number(anyG(g)?.beasts?.bank?.samples?.length ?? 0);
+        const tissue = TISSUE.find((id) => have(g, id) > held), notes = NOTES.find((id) => have(g, id) > 0);
         b.status = tissue || notes ? 'working' : 'idle'; b.running = b.status === 'working';
         if (st.t < READ_S) return;
         st.t = 0;

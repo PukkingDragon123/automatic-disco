@@ -606,10 +606,14 @@ export class Bot {
     const chip = p.has('cortex_chip') && !this.tameWith('cortex_chip') && this.has('cortex_chip') < 1;
     // (the turrets' ammunition first while they are short: the storyteller's raids come 90 s after the guard job)
     const ammo = this.count('turret') > 0 && this.has('ammo') < 24;
+    // (Survey Reports for the desk's RP while the Sedative Dart is short: the desk reads only spare tissue, not the gene
+    // bank's samples, research/buildings.ts)
+    const rpWant = this.count('research_desk') > 0 && !p.has('capture:large') && (this.path as Any).rp + this.has('report') * 5 < 40;
     this.recipe('assembler', [
       ...(ammo ? ['ammo', 'ammo_carbon'] : []),
       ...(chip ? ['cortex_chip'] : []),
       ...(chip && this.has('circuit') < 1 ? ['circuit'] : []),
+      ...(rpWant ? ['report'] : []),
       ...(this.has('vacuum_tube') < 1 ? ['vacuum_tube'] : []),
       ...(motors > 0 ? ['motor', 'rotor'] : []),
       'vacuum_tube',
@@ -692,7 +696,9 @@ export class Bot {
     const list: string[] = [];
     // (both Mossbacks first while their herd is near: the second was wanted after the Gapejaw, and by then the herd
     // had wandered out of the traps' reach for the hour)
-    if (n('mossback') < 2) list.push('mossback');
+    // (and a third while the Dungbull is still to come: a pairing that missed waits on the mother's 2:24 and 4:00 rest
+    // without one)
+    if (n('mossback') < 2 || (!p.done('dungbull') && n('mossback') < 3 && n('gapejaw') >= 1)) list.push('mossback');
     if (n('gapejaw') < 1) list.push('gapejaw');
     // the Deepwood (CI 3): two Knucklers and a Spiracle for the Fourhand (its arms)
     if (p.tier >= 3 && n('knuckler') < 2) list.push('knuckler');
