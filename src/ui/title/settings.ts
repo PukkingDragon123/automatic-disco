@@ -68,6 +68,8 @@ const CSS = `
 .s9-ttl .k7-t16 { font-family: 'IND Stencil', monospace !important; font-size: 12px !important; letter-spacing: .24em !important; color: var(--ind-yel) !important; opacity: 1 !important; text-shadow: 0 1px 0 rgba(0,0,0,.6) !important; -webkit-font-smoothing: antialiased; }
 .st-l.k7-t16 { font-family: 'IND Stencil', monospace !important; font-size: 14px !important; letter-spacing: .12em; color: var(--ind-yel) !important; text-shadow: 0 1px 0 rgba(0,0,0,.65) !important; -webkit-font-smoothing: antialiased; }
 .st9 .kp-sec-t.k7-t16 { font-family: 'IND Stencil', monospace !important; font-size: 13px !important; letter-spacing: .18em; color: var(--ind-paint) !important; -webkit-font-smoothing: antialiased; }
+.st9 .kp-sec-t.k7-t16, .st9 .kp-sec-r.k7-t16 { text-shadow: 0 1px 0 rgba(0,0,0,.75), 0 -1px 0 rgba(255,255,255,.08) !important; }
+.st9 .kp-sec-r.k7-t16 { font-family: 'IND Stencil', monospace !important; font-size: 13px !important; letter-spacing: .18em; color: #c9c2a6 !important; -webkit-font-smoothing: antialiased; }
 .st9 .kp-sec { box-shadow: 0 1px 0 rgba(0,0,0,.4), 0 2px 0 rgba(255,255,255,.06); }
 .st9 .st-row { box-shadow: 0 1px 0 rgba(0,0,0,.35), 0 2px 0 rgba(255,255,255,.05); }
 .s9-o::before { width: 16px; height: 16px; background: url("${indURL('lamp_green_off')}") center / contain no-repeat; box-shadow: none; }
