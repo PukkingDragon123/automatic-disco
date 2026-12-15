@@ -650,10 +650,11 @@ def coral(seed=89):
 
 def fungus(seed=97):
     a = Atlas(128)
-    a.add('cap', paint_cap(48, 16, Rng(seed), role=R_ACC, spots=9))
-    a.add('cap2', paint_cap(48, 16, Rng(seed + 1), role=R_ACC, spots=0, streaks=True))
-    a.add('gills', paint_gills(40, 8, glow=False))
-    a.add('gillsg', paint_gills(40, 8, glow=True))
+    # close-up density (V9 4.1): the caps' texels, fibrils, warts and gill lines read one by one near the camera
+    a.add('cap', paint_cap(96, 32, Rng(seed), role=R_ACC, spots=9))
+    a.add('cap2', paint_cap(96, 32, Rng(seed + 1), role=R_ACC, spots=0, streaks=True))
+    a.add('gills', paint_gills(80, 16, glow=False))
+    a.add('gillsg', paint_gills(80, 16, glow=True))
     a.add('stalk', paint_bark(16, 24, 'fibre', Rng(seed + 2), role=R_PALE, base=4))
     a.pack()
     fam = Family('fungus', a, 'a cluster of capped mushrooms on fibrous stalks; some gills glow at night')

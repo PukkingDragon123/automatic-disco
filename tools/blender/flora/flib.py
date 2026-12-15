@@ -457,38 +457,80 @@ def paint_frond(w, h, rng, leaflet='lance', role=R_LEAF, role2=R_LEAF2, base=3, 
 
 def paint_cap(w, h, rng, role=R_ACC, spots=0, spot_role=R_PALE, base=3, rings=True, streaks=False):
     """a mushroom cap from above, rolled out as a strip (u round the cap, v from the rim (bottom) to the crown
-    (top)): a dark rim band, a lit shoulder, a darker crown, radial streaks or spots"""
+    (top)) as pixel art at close-up density: a dark curled rim with a lit lip, a lit shoulder dithered into the
+    body, a darker crown; radial fibrils (a step down, broken), streak runs or concentric scale rings; flecks; raised
+    warts with a lit top-left and a dark foot (spotted caps); the texels read one by one in a forest close-up"""
     c = Canvas(w, h)
+    bay = ((0, 8, 2, 10), (12, 4, 14, 6), (3, 11, 1, 9), (15, 7, 13, 5))
     for y in range(h):
         t = 1 - y / max(1, h - 1)  # 0 rim .. 1 crown
-        s = base - 1 if t < 0.14 else base + 1 if t < 0.6 else base
         for x in range(w):
-            c.put(x, y, s, role)
+            d = bay[y % 4][x % 4] / 16.0
+            if t < 0.06:
+                st = base - 2
+            elif t < 0.12:
+                st = base - 1 if d > 0.35 else base
+            elif t < 0.2:
+                st = base + 1  # the lit lip of the rim's curl
+            elif t < 0.55:
+                st = base + 1 if d < 1.0 - (t - 0.2) / 0.35 else base
+            elif t < 0.82:
+                st = base
+            else:
+                st = base - 1 if d < (t - 0.82) / 0.18 else base
+            c.put(x, y, st, role)
+    # radial fibrils: from the rim up toward the crown, a step down, broken every few texels
+    for x in range(1, w, 2):
+        y0 = int(h * rng.r(0.06, 0.2))
+        y1 = int(h * rng.r(0.55, 0.9))
+        for y in range(y0, y1):
+            if (y * 7 + x * 3) % 9 < 6:
+                c.put(x, y, int(c.shade[y, x]) - 1, role)
     if streaks:
         for x in range(0, w, 3):
-            for y in range(int(h * 0.2), h - 1):
+            ln = int(h * rng.r(0.35, 0.75))
+            for y in range(int(h * 0.12), int(h * 0.12) + ln):
                 if (y + x) % 5 < 3:
-                    c.put(x, y, base - 1, role)
+                    c.put(x, y, base - 2, role)
+                    c.put(x + 1, y, base - 1, role)
     elif rings:
-        for y in range(h // 4, h, max(3, h // 4)):
+        for y in range(h // 4, h - 2, max(3, h // 5)):
             for x in range(w):
-                if (x + y) % 7 < 3:
-                    c.put(x, y, base, role)
-    for _ in range(spots):
-        x, y = rng.i(1, w - 3), rng.i(1, h - 4)
-        c.put(x, y, 5, spot_role); c.put(x + 1, y, 5, spot_role); c.put(x, y + 1, 4, spot_role); c.put(x + 1, y + 1, 3, spot_role)
+                if (x + y) % 6 < 3:
+                    c.put(x, y, base - 1, role)
+                    c.put(x, y - 1, base + 1, role)
+    # flecks: lit specks on the shoulder, dark ones on the crown
+    for _ in range(w * h // 40):
+        x, y = rng.i(0, w - 1), rng.i(int(h * 0.15), h - 2)
+        c.put(x, y, base + 2 if y < h * 0.55 else base - 2, role)
+    # warts: 3 x 3 raised flecks of the veil, lit top-left, a dark foot
+    for _ in range(spots * 2):
+        x, y = rng.i(1, w - 4), rng.i(int(h * 0.2), h - 5)
+        for dx, dy, st in ((0, 0, 5), (1, 0, 5), (2, 0, 4), (0, 1, 5), (1, 1, 4), (2, 1, 3), (0, 2, 4), (1, 2, 3), (2, 2, 2)):
+            c.put(x + dx, y + dy, st, spot_role)
+        c.put(x + 1, y - 1, base - 2, role)
+        c.put(x + 3, y + 1, base - 2, role)
     return c
 
 
 def paint_gills(w, h, role=R_PALE, base=3, glow=False):
-    """the underside of a cap rolled out (u round, v from the stem (top) to the rim (bottom)): radial gill lines"""
+    """the underside of a cap rolled out (u round, v from the stem (top) to the rim (bottom)): radial gill lines,
+    a full gill every other texel and short ones between that start part way out, dark in the throat by the stem and
+    a lit edge at the rim"""
     c = Canvas(w, h)
     for y in range(h):
+        t = y / max(1, h - 1)  # 0 stem .. 1 rim
         for x in range(w):
-            s = base - 1 if x % 3 == 0 else base
+            full = x % 2 == 0
+            short = x % 4 == 1 and t > 0.45
             if y < 2:
                 s = 1
-            c.put(x, y, s, R_GLOW if (glow and x % 3 != 0 and y > 1) else role)
+            elif full or short:
+                s = base + (1 if t > 0.85 else 0)
+            else:
+                s = base - 2 if t < 0.3 else base - 1
+            gl = glow and (full or short) and y > 1
+            c.put(x, y, s, R_GLOW if gl else role)
     return c
 
 

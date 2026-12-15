@@ -347,7 +347,8 @@ if (isK(vKind, 14.0)) totalEmissiveRadiance += ecl * diffuseColor.rgb * (0.05 + 
 gl_FragColor.rgb = applyFow(gl_FragColor.rgb, vBase);
 // ink: solids (bark, caps, stems, crystals, lobes, tentacles, veins) outlined with their creases, the foliage and
 // soft parts by their silhouette only (a crease line between every leaf would be noise)
-float outl = (isK(vKind, 0.0) || isK(vKind, 4.0) || isK(vKind, 5.0) || isK(vKind, 6.0) || isK(vKind, 8.0) || isK(vKind, 9.0) || vKind > 14.5) ? 1.0 : 0.5 * (1.0 - inkCut);
+// (a mushroom is solid throughout: its glowing gills are creased against the cap's rim too, a crisp ring under it)
+float outl = (isK(vKind, 0.0) || isK(vKind, 4.0) || isK(vKind, 5.0) || isK(vKind, 6.0) || isK(vKind, 8.0) || isK(vKind, 9.0) || vKind > 14.5 || uFungus > 0.5) ? 1.0 : 0.5 * (1.0 - inkCut);
 float emit = (isK(vKind, 3.0) || isK(vKind, 6.0) || ((isK(vKind, 10.0) || isK(vKind, 12.0) || isK(vKind, 14.0) || (vKind > 14.5 && veinM > 0.5) || vPushG > 0.3) && uDay < 0.5) || dot(graftE, graftE) > 0.04) ? 32.0 : 0.0;
 gNormal = vec4(inverseTransformDirection(normal, viewMatrix) * 0.5 + 0.5, outl + emit);`);
     if (clip) sh.fragmentShader = clipCut(sh.fragmentShader);
