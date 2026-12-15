@@ -464,12 +464,14 @@ export class Bot {
       this.recipe('campfire_forge', ['forge_iron']);
     }
     if (p.has('burner_drill') && this.shed?.done) {
-      const seam = (this.f.seams as Any[])?.filter((s) => s.kind === 'ore' && !s.drill).sort((a, b) => Math.hypot(a.x - pod.x, a.z - pod.z) - Math.hypot(b.x - pod.x, b.z - pod.z))[0];
-      if (seam && Math.hypot(seam.x - pod.x, seam.z - pod.z) < 40) this.site('burner_drill', { x: seam.x, z: seam.z }, { seam: true });
-      // (and the copper seam in the control range once the lab's benches want wire)
+      // the copper seam in the control range first: the wreck's 8 wire are two tabs and a pole, and the claws break
+      // plenty of iron ore near the pod (the iron seam's drill only while the ore runs short)
       const cu = (this.f.seams as Any[])?.find((s) => s.item === 'copper_ore' && !s.drill && (this.c.signalAt?.(s.x, s.z) ?? 0) >= 0.9);
-      const onCu = cu && [...(this.f.buildings as Any[]), ...(this.f.sites.list as Any[])].some((b) => b.kind === 'burner_drill' && Math.hypot((b.x ?? b.cx + 1) - cu.x, (b.z ?? b.cz + 1) - cu.z) < 4);
-      if (cu && !onCu && p.has('sampler')) this.site('burner_drill', { x: cu.x, z: cu.z }, { seam: true, n: this.count('burner_drill') + 1 });
+      const drills = [...(this.f.buildings as Any[]), ...(this.f.sites.list as Any[])].filter((b) => b.kind === 'burner_drill');
+      const onCu = cu && drills.some((b) => Math.hypot((b.x ?? b.cx + 1) - cu.x, (b.z ?? b.cz + 1) - cu.z) < 4);
+      if (cu && !onCu) this.site('burner_drill', { x: cu.x, z: cu.z }, { seam: true, n: drills.length + 1 });
+      const seam = (this.f.seams as Any[])?.filter((s) => s.kind === 'ore' && !s.drill).sort((a, b) => Math.hypot(a.x - pod.x, a.z - pod.z) - Math.hypot(b.x - pod.x, b.z - pod.z))[0];
+      if (seam && (!cu || onCu) && drills.length - (onCu ? 1 : 0) < 1 && this.has('ore') < 30 && Math.hypot(seam.x - pod.x, seam.z - pod.z) < 40) this.site('burner_drill', { x: seam.x, z: seam.z }, { seam: true, n: drills.length + 1 });
     }
     // a powered machine off the grid gets a pole line from the pod (one pole at a time)
     const cold = p.has('pole') ? (this.f.buildings as Any[]).find((b) => !b.dead && b.def?.power > 0 && !b.grid && b.kind !== 'pole' && b.kind !== 'refinery') : null;
