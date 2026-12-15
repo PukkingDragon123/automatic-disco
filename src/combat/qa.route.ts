@@ -11,7 +11,7 @@
 //                          gore, ragdoll and physics shares) ("COMBAT COST 20v20 ..."); renderCost() a few drawn frames
 //   __cq.lookFight()       the camera over the thick of the fight, the squad selected (the RTS pips and rings)
 //   __cq.ragdoll() / ragCheck()   a raider taken aside takes a killing ram from a Bulwark: mid-fall, then lying still
-//   __cq.sever()           a raider is gored, then loses a leg (cut from its own mesh); lookAt the limb and the blood
+//   await __cq.sever()     a raider is gored, then loses a leg (cut from its own mesh); lookAt the limb and the blood
 //   __cq.corpse() / butcher() / stock()   a raider killed in the pod's claw reach; the claw butchers it
 //   __cq.goreOff()         settings.gore 'off': the blood goes, a killing blow leaves none (the ragdoll still falls)
 //   __cq.step(s)           run s sim seconds;  __cq.stats()  the live counts
@@ -232,10 +232,13 @@ function stage(engine: Engine, g: Game, Ph: Physics, Q: Record<string, unknown>,
     say('THE RAGDOLL AT REST: THE POSE IT FELL IN IS KEPT');
     return log(`COMBAT RAGDOLL after ${s} s: ${r.settled ? 'settled, pose kept' : `${Object.keys(r.rd?.parts ?? {}).length} live bodies`}; the body lies at ${v.x.toFixed(1)},${v.z.toFixed(1)}, corpse kept ${C.corpses.has(v)}`);
   };
-  const sever = () => {
+  const sever = async () => {
     const sx = ax + 36, sz = az + 21;
     const v = fresh('Gallowneck', sx, sz); if (!v) return log('COMBAT SEVER SKIP: no spawn');
     aside(v, null, sx, sz);
+    // a fresh body wears a one-triangle stand-in until its .glb lands (life/anatomy/real): nothing to cut from that yet
+    const tris = () => v.mesh.geometry.index?.count ?? 0;
+    for (let i = 0; i < 160 && tris() <= 3; i++) await new Promise((r) => setTimeout(r, 125));
     step(1 / 30);
     const d = new THREE.Vector3(1, 0, 0.3).normalize();
     // gored first (blood on the ground and on its hide), then a leg goes
