@@ -134,12 +134,14 @@ vec3 waterShade(vec2 wp, float surf, float flowK, vec2 fuv, float sp) {
     float s = vn(q + vec2(vn(q * 0.6 + 3.0) * 1.8, 0.0));
     float streak = smoothstep(0.58, 0.63, s) * (1.0 - smoothstep(0.66, 0.72, s));
     float trough = smoothstep(0.4, 0.46, s) * (1.0 - smoothstep(0.5, 0.56, s));
-    c = mix(c, mix(uShallow * 1.15, uFoam, 0.6), streak * 0.6 * flowK);
+    // (at night the pale crests go dim: drawn unlit and lifted by the eye's adaptation they read as white specks)
+    float dk = 1.0 - uNightK * 0.8;
+    c = mix(c, mix(uShallow * 1.15, uFoam, 0.6), streak * 0.6 * flowK * dk);
     c *= 1.0 - trough * 0.12 * flowK;
     // chop: short ripples riding the current
     float ch = vn(vec2(fuv.x * 6.0, (fuv.y - t * sp * 1.25) * 2.6));
     c *= 1.0 + (ch - 0.5) * 0.22 * flowK;
-    if (ch > 0.8) c = mix(c, uShallow * 1.35 + 0.06, 0.3 * flowK);
+    if (ch > 0.8) c = mix(c, uShallow * 1.35 + 0.06, 0.3 * flowK * dk);
     float edge = 1.0 - smoothstep(0.0, 0.07 + sp * 0.03, depth);
     float wake = texture2D(uFoamMap, p / uN).r;
     float rapid = max(smoothstep(1.2, 2.3, sp), uRapid) * smoothstep(0.52, 0.72, vn(vec2(fuv.x * 3.5, (fuv.y - t * sp * 1.4) * 1.1)));
@@ -166,15 +168,15 @@ vec3 waterShade(vec2 wp, float surf, float flowK, vec2 fuv, float sp) {
   float shoreL = depth >= thr && (dR < thr || dD < thr) || depth < thr && (dR >= thr || dD >= thr) ? 1.0 : 0.0;
   float rim = shoreL * step(0.28, h2(floor(p * 4.0)));
   foam = max(foam, rim * 0.8);
-  if (foam > 0.5) c = mix(c, uFoam, foam > 0.75 ? 0.7 : 0.4);
-  // glints: sparse twinkles, rarer bright sun sparkles on open water
+  if (foam > 0.5) c = mix(c, uFoam, (foam > 0.75 ? 0.7 : 0.4) * (1.0 - uNightK * 0.55));
+  // glints: sparse twinkles, rarer bright sun sparkles on open water (none at night: no sun to glint)
   float g1 = h2(px + floor(t * 2.2 + h2(px) * 9.0) * 3.7);
   float g2 = h2(floor(px / 2.0) * 1.7 + floor(t * 1.4 + h2(floor(px / 2.0)) * 5.0));
   float gk = 1.0 - smoothstep(0.6, 2.5, depth) * 0.9;
-  gk *= 1.0 - flowK * 0.55;
+  gk *= (1.0 - flowK * 0.55) * (1.0 - uNightK);
   if (g1 > 1.0 - 0.01 * gk) c = mix(c, uFoam, 0.35);
   else if (g1 > 1.0 - 0.035 * gk) c = mix(c, uShallow, 0.3);
-  if (g2 > 0.995 && depth > 0.25) c = mix(c, uFoam * 1.4, 0.7);
+  if (g2 > 0.995 && depth > 0.25 && uNightK < 0.5) c = mix(c, uFoam * 1.4, 0.7);
   // Veyr moss / rival creep reaching the water: floating mats along the margins
   vec4 cov = texture2D(uMoss, p / uN);
   if (cov.r > 0.55 + h2(px) * 0.25 && depth < 0.6) c = mix(c, uMossC, 0.45);
@@ -468,9 +470,11 @@ void main() {
     float rough = 0.14 + uWindK * 0.14;
     float gC = glintAt(px, N, V, L, t, rough);
     float gN = max(max(glintAt(px + vec2(1.0, 0.0), N, V, L, t, rough), glintAt(px - vec2(1.0, 0.0), N, V, L, t, rough)), max(glintAt(px + vec2(0.0, 1.0), N, V, L, t, rough), glintAt(px - vec2(0.0, 1.0), N, V, L, t, rough)));
+    // (at night only the rare big moon glints, dimmed: a field of small ones read as white speckle)
     if (foam < 0.5) {
-      if (gC > 0.5) col = rampF(4.0) * uSunCol * (gC > 1.5 ? 2.4 : 1.4);
-      else if (gN > 1.5) col = mix(col, rampF(4.0) * uSunCol * 1.2, 0.75);
+      float nk = 1.0 - uNightK * 0.7;
+      if (gC > 1.5 || (gC > 0.5 && uNightK < 0.5)) col = mix(col, rampF(4.0) * uSunCol * (gC > 1.5 ? 2.4 : 1.4), nk);
+      else if (gN > 1.5) col = mix(col, rampF(4.0) * uSunCol * 1.2, 0.75 * nk);
     }
     // floating mats where the Veyr's moss or a rival's creep reaches the water
     vec4 cov = texture2D(uMoss, p / uN);
