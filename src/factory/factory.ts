@@ -670,7 +670,8 @@ export class Factory {
       // nearest pole (or the core) within plug reach of the footprint edge
       let best = -1, bd = 1e9;
       const reach = Factory.PLUG_REACH + Math.max(b.fw, b.fd) / 2;
-      if (core) { const d = Math.hypot(b.x - core.x, b.z - core.z); if (d < reach + 2 && d < bd) { bd = d; best = 0; } }
+      // (the core's own plug reaches the camp's first rooms round the pod: the shed's smelter, the lab's benches)
+      if (core) { const d = Math.hypot(b.x - core.x, b.z - core.z); if (d < reach + 4.5 && d < bd) { bd = d; best = 0; } }
       for (const p of poles) { const d = Math.hypot(b.x - p.x, b.z - p.z); if (d < reach && d < bd) { bd = d; best = p.id; } }
       b.plug = undefined;
       if (best >= 0) { b.grid = gid(find(best)); if (best === 0) this.coreLinks.push(b); b.plug = best === 0 ? null : poles.find((p) => p.id === best) ?? null; }

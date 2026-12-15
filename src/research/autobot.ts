@@ -31,7 +31,7 @@ import { RECIPE } from '../factory/recipes';
 type Any = Record<string, any>;
 export interface Spot { x: number; z: number }
 /** the pod's own power reaches a building this far from it (factory.ts PLUG_REACH + a little) */
-const POWER_R = 8.5;
+const POWER_R = 11;
 /** a room by the pod: every corner this close to it, so the machines inside are on its power */
 const NEAR_POD = 11.5;
 
@@ -82,6 +82,8 @@ export class Bot {
     this.thinkT -= dt;
     if (this.thinkT > 0 || !this.c?.ready) return;
     this.thinkT = 2;
+    // (every 10 minutes: what each machine is doing, its power grid and its recipe)
+    { const t = Math.floor(this.path.played() / 600); if (t !== this.macT) { this.macT = t; this.log(`MACHINES ${(this.f?.buildings as Any[] ?? []).filter((b) => b.def?.power > 0 || b.recipe).map((b) => `${b.kind}:${b.status ?? '?'}${b.def?.power > 0 ? (b.grid ? '+' : '-') : ''}${b.recipe ? '/' + b.recipe.id : ''}`).join(' ')}`); } }
     for (const d of this.c.drones as Any[]) if (d.kind === 'carrier') {
       const src = d.order?.k === 'mine' ? this.c.salvage?.sourceAt?.(d.order.x, d.order.z) : null, what = src ? `:${typeof src === 'string' ? src.slice(0, 18) : src.name ?? src.item}` : '';
       // (a carrier on a mine order that has brought nothing in 90 s, 4 minutes at a winch, is called home: a spent source held it for good)
@@ -206,7 +208,7 @@ export class Bot {
   }
   /** wood past the arms: a felled log or trunk lying near the pod first (the trees the carrier already cut), else the
    *  nearest standing tree */
-  private carOrder: unknown = null; private carOrderT = 0; private carMinedT = 0;
+  private macT = -1; private carOrder: unknown = null; private carOrderT = 0; private carMinedT = 0;
   private farMiss = new Map<string, number>();
   private treeFar(item = 'wood'): (Spot & { log: boolean }) | null {
     // (a miss is remembered for 20 s: the scan is 2,500 probes)
@@ -354,11 +356,13 @@ export class Bot {
       const g = this.grave;
       // (up to 6 x 6, the grave inside it clear of the walls: the portrait board goes up 1.6 m from it at CI 1, inside too)
       // (every placement with the grave inside, nearest the centre first: the spiral tried four, all on the shed)
-      const inside = (o: Outline) => { const b = boundsOf(o); return g.x > b.x0 + 0.3 && g.x < b.x1 - 0.3 && g.z > b.z0 + 0.3 && g.z < b.z1 - 0.3; };
+      // (and the portrait board inside too: it goes up 1.6 m from the grave at CI 1, research/world.ts memorialBoard)
+      const pod = this.c.pod, a = Math.atan2(pod.x - g.x, pod.z - g.z), bx = g.x + Math.sin(a + 1.3) * 1.6, bz = g.z + Math.cos(a + 1.3) * 1.6;
+      const inside = (o: Outline) => { const b = boundsOf(o); return [[g.x, g.z], [bx, bz]].every(([x, z]) => x > b.x0 + 0.3 && x < b.x1 - 0.3 && z > b.z0 + 0.3 && z < b.z1 - 0.3); };
       for (const w of [...new Set([S(6), 4])]) {
         const xs: number[] = [], zs: number[] = [];
-        for (let x0 = Math.ceil(g.x + 0.3 - w); x0 <= Math.floor(g.x - 0.3); x0++) xs.push(x0);
-        for (let z0 = Math.ceil(g.z + 0.3 - w); z0 <= Math.floor(g.z - 0.3); z0++) zs.push(z0);
+        for (let x0 = Math.ceil(Math.max(g.x, bx) + 0.3 - w); x0 <= Math.floor(Math.min(g.x, bx) - 0.3); x0++) xs.push(x0);
+        for (let z0 = Math.ceil(Math.max(g.z, bz) + 0.3 - w); z0 <= Math.floor(Math.min(g.z, bz) - 0.3); z0++) zs.push(z0);
         const c = xs.flatMap((x0) => zs.map((z0) => [x0, z0])).sort((a, b) => Math.hypot(a[0] + w / 2 - g.x, a[1] + w / 2 - g.z) - Math.hypot(b[0] + w / 2 - g.x, b[1] + w / 2 - g.z));
         for (const [x0, z0] of c) { this.memorial = this.room(w, w, { x: x0 + w / 2, z: z0 + w / 2 }, 'memorial', inside, { exact: true }); if (this.memorial) break; }
         if (this.memorial) break;
