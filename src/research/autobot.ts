@@ -335,9 +335,10 @@ export class Bot {
     // (the Implant Table first; the smelter where it fits, the work room or the shed)
     if (this.work?.done) {
       this.furnish(this.work, [...(p.has('implant_table') ? ['implant_table'] : []), ...(p.has('lamp') ? ['lamp'] : [])]);
-      if ((this.glassNeed() > 0 || p.has('implant_table')) && !this.count('smelter')) this.furnishIn([this.work, this.shed], 'smelter');
+      if ((this.glassNeed() > 0 || p.has('implant_table')) && !this.count('smelter')) this.furnishIn([this.work, this.shed, this.lab], 'smelter');
     }
-    if (p.has('room:pen') && !this.pen && this.has('plank') >= 16) this.pen = this.room(S(7), S(6), at(-11, 8), 'pen');
+    // (15 m out: Teo's grave goes 2 m off the pen toward the pod, and its Memorial wants clear ground there)
+    if (p.has('room:pen') && !this.pen && this.has('plank') >= 16) this.pen = this.room(S(7), S(6), at(-15, 10), 'pen');
     if (this.pen?.done) this.furnish(this.pen, ['trough', 'straw_bed', ...(max > 4 ? ['straw_bed'] : [])]);
     // (a plank floor once the beasts wear tabs: a bare plank pen scores 23 comfort against a tab's 25, the herd in the red)
     if (this.pen?.done && !this.pen.floor && p.done('hauls') && this.inRoom(this.pen, 'straw_bed') && this.has('plank') >= 24) { this.pen.setFloor('plank'); this.log('FLOOR: planks in the pen'); }
@@ -598,7 +599,7 @@ export class Bot {
   }
   /** the species the next trap is for: any first; after Teo the Dungbull's (two Mossbacks and a Gapejaw), then the
    *  newly opened biomes' (lineages and workers for the Colony Index) */
-  private wantSpecies(): { sp: string | null; haul?: boolean } | null {
+  private wantSpecies(): { sp: string | null; haul?: boolean; list?: string[] } | null {
     const p = this.path, herd = this.herd(), n = (sp: string) => herd.filter((b) => this.spB(b) === sp).length;
     // (the first catches until one can haul: a Woolpuff first stalled the 0:20 row for good)
     if (!p.done('capture')) return { sp: null, haul: true };
@@ -613,10 +614,10 @@ export class Bot {
     if (p.tier >= 3 && n('knuckler') < 2) list.push('knuckler');
     if (p.tier >= 3 && n('spiracle') < 1) list.push('spiracle');
     const near = list.find((sp) => this.herdFor(sp, new Set()));
-    if (near) return { sp: near };
+    if (near) return { sp: near, list };
     // (the second species, any new kind, when none wanted is in reach)
     if (!p.done('second_species')) return { sp: null };
-    if (list.length) return { sp: list[0] };
+    if (list.length) return { sp: list[0], list };
     // (more mouths only once the Fields and the Feed Mixer can feed them, 0:55: leaves by hand keep three)
     if (p.done('dungbull') && herd.length < 3 + p.tier) return { sp: null };
     return null;
@@ -645,7 +646,7 @@ export class Bot {
     // instead, again and again); one with no wanted beast within 30 m, or none wanted at all, comes down
     if (p.done('capture') || want) for (const t of (this.f.buildings as Any[]).filter((b) => b.kind === 'cage_trap' && !b.dead && b.status !== 'blocked')) {
       const wild = (this.g.world.creatures as Any[]).filter((c) => !c.dead && c.faction === 'wild' && R.catchable(c));
-      const okSp = (sp: string | null) => !!want && !!sp && (want.haul ? this.canHaul(sp) : want.sp ? sp === want.sp : true);
+      const okSp = (sp: string | null) => !!want && !!sp && (want.haul ? this.canHaul(sp) : want.list ? want.list.includes(sp) : want.sp ? sp === want.sp : true);
       if (want) t.lureSp = [...new Set(wild.map((c) => this.spOf(c)).filter((sp) => okSp(sp)))];
       const lured = wild.find((c) => c.__lure === t.id);
       if (lured && !okSp(this.spOf(lured))) { lured.__lure = 0; lured.__job = 0; }
