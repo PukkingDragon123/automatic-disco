@@ -603,7 +603,8 @@ export class Bot {
     const p = this.path, herd = this.herd(), n = (sp: string) => herd.filter((b) => this.spB(b) === sp).length;
     // (the first catches until one can haul: a Woolpuff first stalled the 0:20 row for good)
     if (!p.done('capture')) return { sp: null, haul: true };
-    if (!p.done('hauls')) return herd.some((b) => this.canHaul(this.spB(b))) ? null : { sp: null, haul: true };
+    if (!herd.some((b) => this.canHaul(this.spB(b)))) return { sp: null, haul: true };
+    // (then straight on to the second kind while the herds are still near: they drift 30-90 m out by 0:30)
     // what the Dungbull and the Fourhand want, in order; the first with a herd in reach is trapped for (the herds wander:
     // a Mossback herd 90 m out held the Gapejaw at 30 m back, and the 0:28 row with it)
     const list: string[] = [];
@@ -633,9 +634,9 @@ export class Bot {
       const target = want.haul ? this.herdFor(null, new Set(), (s) => this.canHaul(s)) ?? (!p.done('capture') ? this.herdFor(null, have) : null) : want.sp ? this.herdFor(want.sp, have) : this.herdFor(null, have) ?? this.herdFor(null, new Set());
       // (only by a herd of the kind wanted: a trap by another herd came down again at once, ten traps in 20 minutes)
       if (!this.herdFor(want.sp, have)) this.once('noherd-' + want.sp, `no ${want.sp ?? 'new'} herd in reach${target ? ': a ' + target.sp + ' instead' : ''}`);
-      // (at most three empty traps stand at once, a new one only where no empty one lures the herd wanted)
+      // (at most two empty traps stand at once, a new one only where no empty one lures the herd wanted)
       const empty = traps.filter((t) => t.status !== 'blocked');
-      if (target && !pending && empty.length < 3 && !empty.some((t) => Math.hypot(t.x - target.x, t.z - target.z) < 16)) {
+      if (target && !pending && empty.length < 2 && !empty.some((t) => Math.hypot(t.x - target.x, t.z - target.z) < 16)) {
         const pod = this.c.pod, k = Math.max(1, Math.hypot(target.x - pod.x, target.z - pod.z)), toward = Math.max(Math.min(6, k * 0.3), k - 23);
         const at = { x: target.x + ((pod.x - target.x) / k) * toward, z: target.z + ((pod.z - target.z) / k) * toward };
         const s = this.site('cage_trap', at, { n: traps.length + 1 });
@@ -650,9 +651,10 @@ export class Bot {
       if (want) t.lureSp = [...new Set(wild.map((c) => this.spOf(c)).filter((sp) => okSp(sp)))];
       const lured = wild.find((c) => c.__lure === t.id);
       if (lured && !okSp(this.spOf(lured))) { lured.__lure = 0; lured.__job = 0; }
-      if (want && (want.sp === null && !want.haul || wild.some((c) => okSp(this.spOf(c)) && Math.hypot(c.x - t.x, c.z - t.z) < 30))) continue;
+      const now = this.path.played(); t.__born ??= now;
+      if (want && (want.sp === null && !want.haul || now - t.__born < 240 || wild.some((c) => okSp(this.spOf(c)) && Math.hypot(c.x - t.x, c.z - t.z) < 40))) continue;
       if (!p.done('capture')) continue;
-      this.f.remove(t, true); this.log(`TRAP taken down at ${t.x.toFixed(0)},${t.z.toFixed(0)} (${want ? want.sp ?? 'a hauler' : 'no catch'} wanted, none in 30 m)`);
+      this.f.remove(t, true); this.log(`TRAP taken down at ${t.x.toFixed(0)},${t.z.toFixed(0)} (${want ? want.sp ?? 'a hauler' : 'no catch'} wanted, none in 40 m)`);
     }
     // the first tame beast: the Neural Tab, then the hauler job
     const hauler = herd.find((b) => b.jobs?.includes('hauler'));
