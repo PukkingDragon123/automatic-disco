@@ -83,6 +83,10 @@ export interface Rt {
   shear?: FBuilding | null; shearT?: number;
   /** overjoyed Wool beast: the next fleece is a double coat */
   coat2?: boolean;
+  /** the wild plant (flora index) it is cropping on its pasture, when no trough has fodder (-1 / unset: none) */
+  graze?: number;
+  /** no growth on its pasture: when it looks again (ranch clock, s) */
+  pastureT?: number;
 }
 interface Op { table: FBuilding; part: string; kind: 'install' | 'remove'; phase: 'walk' | 'table' | 'rest'; t: number; dur: number }
 /** a tissue sample: which species, and (from a living beast) the alleles it shows, slot by slot; a bird's or a bug's
@@ -97,6 +101,9 @@ export interface Pairing { mother: number; father: number; vials: Vial[] }
 interface CX { __job?: number; __beast?: Rt; __lure?: number; __lureT?: number; __lureNo?: number; __speedMul?: number; __armour?: number; __dmgMul?: number }
 const X = (c: Creature) => c as unknown as CX;
 export { LARGE };
+/** a tame fodder-eater's pasture: the wild growth within this of its pen (or its home ground) it may crop when no
+ *  trough has fodder; it crops a plant down to CROP_TO, never to the root, so its pasture grows back (V9 pacing round 3) */
+const PASTURE_R = 14, CROP_TO = 0.08;
 const GUARD_R = 14, TRAP_RANGE = 20, SAMPLE_S = 10, SEQ_S = 40, SURGERY_S = 30, RECOVER_S = 60;
 const PEN_TYPES: RoomTypeId[] = ['pen', 'barn', 'breeding_pen'];
 
@@ -115,6 +122,8 @@ export class Ranch {
   /** removed cyber parts, at their wear (reinstalled before new ones are paid for) */
   spares: Implant[] = [];
   rig: Pairing | null = null;
+  /** splice tries that missed since one took (the rig's pity, genome.ts BREED.pity: each lifts the next try's odds) */
+  pity = 0;
   /** the episodes (rogue.ts) */
   readonly rogue: RogueRuns;
   /** birds and bugs for the gene lab: the trap's giants, the drone's net and jar (specimens.ts) */
@@ -298,6 +307,7 @@ export class Ranch {
       let food = 0;
       if (rt.act === 'eat' && rt.trough && Math.hypot(c.x - rt.trough.x, c.z - rt.trough.z) < 2.2 + c.radius) food = this.takeTrough(rt.trough, b);
       if (rt.act === 'caged' && rt.trap) food = this.takeTrough(rt.trap, b);
+      if (rt.act === 'eat' && (rt.graze ?? -1) >= 0) food = this.crop(rt);
       const restBefore = b.needs.rest;
       const out = tickBeast(b, { inBed, working, room: score, food, noStarve: this.now < 30 * 60 }, this.now, 1, this.r);
       // a Pen rests 25% faster (on top of the bed or the idle rest)
@@ -317,6 +327,42 @@ export class Ranch {
     if (have < 1 || b.needs.food > 100 - per) return 0;
     t.inBuf.set(id, have - 1);
     return 1;
+  }
+  /** a bite of the plant it stands at (as big a mouthful as a wild one of its size takes): its forage in fodder
+   *  units, a full tuft's worth about one */
+  private crop(rt: Rt): number {
+    const c = rt.c!, F = this.g.world.flora, i = rt.graze!;
+    if (Math.hypot(c.x - F.x[i], c.z - F.z[i]) > 1 + c.radius) return 0;
+    const got = F.eat(i, Math.min(0.08 * Math.max(0.4, c.size), F.bio[i] - CROP_TO));
+    if (got > 0) this.g.world.eco?.grazed(F.x[i], F.z[i], got);
+    return got * 0.25;
+  }
+  /** the nearest wild growth worth cropping on its pasture: ground cover and shrubs (not trees, not under water, not
+   *  a plant another of the herd is at) within PASTURE_R of its pen; -1 when there is none */
+  private pasture(rt: Rt): number {
+    const c = rt.c!, F = this.g.world.flora, eco = this.g.world.eco, home = this.roomOf(rt), R = this.g.region;
+    const hb = home ? boundsOf(home.outline) : null, hx = hb ? hb.cx : c.homeX, hz = hb ? hb.cz : c.homeZ;
+    const taken = new Set<number>(); for (const q of this.rt.values()) if (q !== rt && (q.graze ?? -1) >= 0) taken.add(q.graze!);
+    let best = -1, bd = Infinity;
+    F.near(hx, hz, PASTURE_R, (i: number) => {
+      const sp = F.species[F.sp[i]];
+      if (F.bio[i] < 0.3 || !sp || sp.tree || !(sp.food > 0) || taken.has(i) || (eco && !eco.plantAlive(i)) || R.isWater(F.x[i], F.z[i])) return;
+      const d = Math.hypot(F.x[i] - c.x, F.z[i] - c.z) - F.bio[i] * 2;
+      if (d < bd) { bd = d; best = i; }
+    });
+    return best;
+  }
+  /** on its pasture: to the plant, a bite a step (crop), done when full or the plant is cropped; still hungry, the next */
+  private grazing(rt: Rt) {
+    const b = rt.b, c = rt.c!, F = this.g.world.flora, i = rt.graze!;
+    const per = 100 / (Math.max(0.1, fodderOf(b)) * NEEDS.foodMin);
+    if (b.needs.food > 100 - per || F.bio[i] <= CROP_TO + 0.01 || rt.t > 60) {
+      const n = b.needs.food < 80 && rt.t <= 60 ? this.pasture(rt) : -1;
+      rt.graze = n; rt.t = 0;
+      if (n < 0) this.setAct(rt, 'idle');
+      return;
+    }
+    if (this.walk(c, F.x[i], F.z[i], 0.6)) this.face(c, F.x[i], F.z[i]);
   }
   /** beasts per room (the classifier's area need and the barn's beds read them) */
   private useRooms() {
@@ -340,6 +386,7 @@ export class Ranch {
     // needs first: hungry to the trough, tired to a bed
     const per = 100 / (Math.max(0.1, fodderOf(b)) * NEEDS.foodMin);
     if (rt.act === 'eat') {
+      if ((rt.graze ?? -1) >= 0) { this.grazing(rt); return; }
       if (b.needs.food > 100 - per || !rt.trough || rt.trough.dead || (rt.trough.inBuf.get(FODDER() as ItemId) ?? 0) < 1 || rt.t > 40) { rt.trough = null; this.setAct(rt, 'idle'); }
       else { const [x, z] = this.beside(rt.trough, c, b.id); if (this.walk(c, x, z, 0.5)) this.face(c, rt.trough.x, rt.trough.z); }
       return;
@@ -353,6 +400,12 @@ export class Ranch {
     if (b.needs.food < 55 && home) {
       const t = this.inRoom(home, 'trough').find((q) => (q.inBuf.get(FODDER() as ItemId) ?? 0) >= 1);
       if (t) { this.release(rt); rt.trough = t; this.setAct(rt, 'eat'); return; }
+    }
+    // no fodder in its pen's troughs: a tame fodder-eater crops the wild growth on its pasture (V9 pacing round 3)
+    if (b.needs.food < 45 && b.tamed && body(b).diet === 'fodder' && this.now >= (rt.pastureT ?? 0)) {
+      const p = this.pasture(rt);
+      if (p < 0) rt.pastureT = this.now + 10;
+      else { this.release(rt); rt.trough = null; rt.graze = p; this.setAct(rt, 'eat'); return; }
     }
     if (b.needs.rest < 25) {
       this.release(rt);
@@ -752,7 +805,7 @@ export class Ranch {
     const s = this.rooms();
     const geneLab = !!s?.list.some((r) => this.typeOf(r) === 'gene_lab');
     const labNodes = ['splice_slot3', 'carrier_test', 'clean_bench'].filter((n) => { const p = this.path() as unknown as { owns?(id: string): boolean } | null; try { return !!p?.owns?.(n); } catch { return false; } }).length;
-    return { vials, geneLab, labNodes };
+    return { vials, geneLab, labNodes, pity: this.pity };
   }
   /** the rig's slot count (PATH splice:n) */
   rigSlots() { return this.has('splice:4') ? 4 : this.has('splice:3') ? 3 : 2; }
@@ -813,6 +866,8 @@ export class Ranch {
       this.note(`${k.name} born (${k.lineageName})${log?.spliced.length ? `, spliced ${log.spliced.map((s) => SLOT_NAME[s]).join(', ')}` : ''}${log?.failed.length ? `, failed ${log.failed.map((s) => SLOT_NAME[s]).join(', ')}` : ''}`);
       this.emit('beast-born', { id: k.id, mother: m.id, father: fa?.id ?? null, lineage: k.lineage, log });
     });
+    // the rig's pity: a litter with no kid that took every vial lifts the next try's odds; one that took resets it
+    if (logs.some((l) => l && (l.spliced.length || l.failed.length))) this.pity = logs.some((l) => l && l.spliced.length && !l.failed.length) ? 0 : this.pity + 1;
     sfx('birth', 1, 0.8);
     if (kids.length) toast(`<b>${m.name}</b> gives birth: ${kids.map((k) => `<b>${k.name}</b> (${k.lineageName})`).join(', ')}. Grown in 6:00.`, 'good', 5000);
   }
@@ -1000,7 +1055,7 @@ export class Ranch {
     const core = saveBeasts(this.beasts, this.book, this.nextId);
     const pos: Record<number, [number, number, number | null, string]> = {};
     for (const rt of this.rt.values()) if (rt.c && !rt.c.dead) pos[rt.b.id] = [Math.round(rt.c.x * 10) / 10, Math.round(rt.c.z * 10) / 10, rt.home, rt.act === 'caged' ? 'caged' : ''];
-    return { core, pos, bank: this.bank, spares: this.spares, rig: this.rig, caught: [...this.caught] };
+    return { core, pos, bank: this.bank, spares: this.spares, rig: this.rig, caught: [...this.caught], pity: this.pity };
   }
   save() { try { localStorage.setItem(this.saveKey, JSON.stringify(this.snapshot())); } catch { /* storage off */ } }
   load(): boolean {
@@ -1009,7 +1064,7 @@ export class Ranch {
     try {
       const s = JSON.parse(raw), L = loadBeasts(s.core); if (!L) return false;
       this.beasts = L.beasts; this.book = L.book; this.nextId = L.nextId;
-      this.bank = s.bank ?? this.bank; this.spares = s.spares ?? []; this.rig = s.rig ?? null; this.caught = new Set(s.caught ?? []);
+      this.bank = s.bank ?? this.bank; this.spares = s.spares ?? []; this.rig = s.rig ?? null; this.caught = new Set(s.caught ?? []); this.pity = Number(s.pity) || 0;
       for (const b of this.beasts) {
         if (b.dead || b.stress.phase === 'escaped') continue;
         const p = s.pos?.[b.id]; const pod = this.g.colony?.pod;

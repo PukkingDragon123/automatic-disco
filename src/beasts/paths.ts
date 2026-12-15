@@ -2,7 +2,7 @@
 // Splice Rig. A path: catch two of the base species (the cage trap; a large one after the Sedative Dart), take a tissue
 // sample of each donor (a capture, a carcass or the drone's field catch), sequence the table's regions into vials, and
 // breed the pair with the vials loaded (the rig's 2 slots), the vials replacing the mother's passed-on alleles. A body
-// with more than one extra rump takes a generation per rump (the vial stacks on the mother's shown rumps). Each
+// with more than two extra rumps takes a generation per two (the vial stacks two on the mother's shown rumps). Each
 // generation is bred here for real (genome.ts breed, the game's own crossover, splice odds and 4% mutation) and the share
 // of the litter that shows the step's goal is counted; the last step's goal is the archetype itself (archetypeOf).
 // Pure: no DOM, no GL. tests.ts checks every archetype; ?test=archetypes shows the table.
@@ -71,12 +71,12 @@ export function splicePath(a: Archetype, o: { n?: number; seed?: number; slots?:
   for (const [s, sp] of Object.entries(a.graft) as [Slot, string][]) { const v = makeVial(sp, s); if (v) base.push(v); }
   if (a.organ) { const v = makeVial(a.organ, 'organ'); if (v) base.push(v); }
   if (a.arms) { const v = makeVial(a.arms, 'extra'); if (v) base.push(v); }
-  const gens = Math.max(1, a.rumps ?? 0);
+  const gens = Math.max(1, Math.ceil((a.rumps ?? 0) / BREED.rumpStep));
   const steps: PathStep[] = [];
   let mother = wildGenome(a.base, hashi(r.int(1, 1e9), 11)), motherName = `wild ${speciesName(a.base)}`;
   let ok = true, vialsMax = 0;
   for (let k = 1; k <= gens; k++) {
-    const rumps = a.rumps ? k : 0;
+    const rumps = a.rumps ? Math.min(a.rumps, k * BREED.rumpStep) : 0;
     const vials = [...base, ...(a.rumps ? [makeVial(a.base, 'extra')!] : [])];
     vialsMax = Math.max(vialsMax, vials.length);
     const father = wildGenome(a.base, hashi(r.int(1, 1e9), 22 + k));

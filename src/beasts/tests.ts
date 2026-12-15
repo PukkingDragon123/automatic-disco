@@ -71,13 +71,13 @@ export function runTests(log: (s: string) => void = console.log): Check[] {
     a.slots.extra = [{ sp: 'mossback', v: 'rump', n: 1, dom: 0.6, sp1: true }, { sp: 'mossback', v: '', dom: 0.15 }];
     const f2 = sampleCheck('2-butt x 1-butt + rump vial', a, b, { vials: [makeVial('mossback', 'extra')!] });
     const ex = f2.slots.find((s) => s.slot === 'extra')!.out.map((e) => `${e.key} ${Math.round(e.p * 100)}`).join(' / ');
-    check('V9 example forecast: 3 butts 70% / 2 butts 15% / 1 butt 15%', ex === 'rump2 70 / rump1 15 / none 15', f2.lines.find((l) => l.startsWith('EXTRA')) ?? '');
+    check('V9 example forecast: 3 butts 74% / 2 butts 13% / 1 butt 13%', ex === 'rump2 74 / rump1 13 / none 13', f2.lines.find((l) => l.startsWith('EXTRA')) ?? '');
     // 3. two heterozygous hybrids, two vials in a Gene Lab (80%), mutations stacking on mutated parents
     const r = new Rand(55), h1 = breed(wildGenome('knuckler', 5), wildGenome('lancehorn', 6), r), h2 = breed(wildGenome('gapejaw', 7), wildGenome('scaleback', 8), r);
     h1.slots.head[0].mut = 99;
     const o3: SpliceOpts = { vials: [makeVial('spiracle', 'extra')!, makeVial('ribbon', 'organ')!], geneLab: true, target: 'b' };
     const f3 = sampleCheck('hybrid x hybrid + arms and silk vials (Gene Lab)', h1, h2, o3);
-    check('splice odds: 70% + 10% Gene Lab', Math.abs(f3.slots.find((s) => s.slot === 'organ')!.spliceP - 0.8) < 1e-9);
+    check('splice odds: 74% + 10% Gene Lab', Math.abs(f3.slots.find((s) => s.slot === 'organ')!.spliceP - 0.84) < 1e-9);
     // mutation: 4% per slot
     let m = 0; const rr = new Rand(9); const N = 20000;
     for (let i = 0; i < N; i++) { const c = breed(st, mo, rr); for (const s of SLOTS) if (c.slots[s].some((x) => x.mut)) m++; }

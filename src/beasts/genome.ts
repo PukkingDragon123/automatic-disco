@@ -2,8 +2,9 @@
 // first, the one from parent A) and the other stays hidden until a Carrier Test. Breeding takes one random allele per
 // slot from each parent; each slot mutates 4% of the time (a heritable drift seed, applied through life/design.ts
 // mutate when the body is built). A splice vial in the Splice Rig replaces the allele one parent passes on with the
-// vial's, as dominant, at the rig's success odds (70% + 10% in a Gene Lab + 10% per PATH lab node); a failure uses
-// the vial and inheritance runs normally. A rump vial stacks on the target parent's shown rumps (two extra at most).
+// vial's, as dominant, at the rig's success odds (74% + 10% in a Gene Lab + 10% per PATH lab node + 10% per vial failed
+// since the last took); a failure uses the vial and inheritance runs normally. A rump vial stacks two rumps on the
+// target parent's shown ones (two extra at most).
 // Pure and deterministic: every random draw comes from the Rand passed in.
 import { Rand, clamp, hashi } from '../core/rand';
 import { SPECIES_GENES } from './species';
@@ -50,10 +51,13 @@ export interface Genome {
 export const BREED = {
   /** chance per slot that the inherited allele mutates */
   mutation: 0.04,
-  /** splice success: base, in a Gene Lab, per PATH lab node */
-  splice: 0.7, geneLab: 0.1, perLabNode: 0.1,
+  /** splice success: base, in a Gene Lab, per PATH lab node, and per vial that failed since the last one took (the
+   *  rig's pity: the pacing round's 55% two-vial pairing, the Dungbull's, 70% after a miss, 85% after two) */
+  splice: 0.74, geneLab: 0.1, perLabNode: 0.1, pity: 0.1,
   /** the most extra rumps a body carries */
   maxRumps: 2,
+  /** extra rumps a rump vial adds to the target's shown ones (two: the Dungbull's three butts in one generation) */
+  rumpStep: 2,
 };
 
 // ------------------------------------------------------------------------------------------------ alleles
@@ -113,10 +117,10 @@ export interface SpliceOpts {
   vials?: Vial[];
   /** which parent's passed-on allele the vials replace (default 'a') */
   target?: 'a' | 'b';
-  /** in a Gene Lab; PATH lab nodes researched */
-  geneLab?: boolean; labNodes?: number;
+  /** in a Gene Lab; PATH lab nodes researched; vials that failed since the last splice took (the rig's pity) */
+  geneLab?: boolean; labNodes?: number; pity?: number;
 }
-export const spliceOdds = (o: SpliceOpts = {}) => clamp(BREED.splice + (o.geneLab ? BREED.geneLab : 0) + (o.labNodes ?? 0) * BREED.perLabNode, 0, 1);
+export const spliceOdds = (o: SpliceOpts = {}) => clamp(BREED.splice + (o.geneLab ? BREED.geneLab : 0) + (o.labNodes ?? 0) * BREED.perLabNode + (o.pity ?? 0) * BREED.pity, 0, 1);
 /** the allele a vial puts in, stacked on the target parent where it stacks (rumps) */
 export function vialAllele(v: Vial, target: Genome): Allele {
   const a: Allele = { sp: v.sp, dom: 1, sp1: true };
@@ -124,7 +128,7 @@ export function vialAllele(v: Vial, target: Genome): Allele {
   if (v.slot === 'organ') a.v = v.v ?? '';
   if (v.slot === 'extra') {
     a.v = v.v ?? 'rump';
-    a.n = a.v === 'rump' ? Math.min(BREED.maxRumps, rumpsOf(shown(target.slots.extra)) + 1) : 1;
+    a.n = a.v === 'rump' ? Math.min(BREED.maxRumps, rumpsOf(shown(target.slots.extra)) + BREED.rumpStep) : 1;
   }
   return a;
 }

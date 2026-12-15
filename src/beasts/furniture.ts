@@ -231,7 +231,7 @@ const SPEC = (): Record<BioKind, Spec> => ({
   sequencer: { name: 'Sequencer', w: 2, d: 1, h: 1.5, cost: { iron_plate: 6, copper_wire: 6, glass: 4 }, skill: 'sampler', power: 3,
     desc: 'Turns a tissue sample and a reagent into a gene vial for one body slot (40 s), in the order the Splice Rig queues.' },
   splice_rig: { name: 'Splice Rig', w: 2, d: 2, h: 2.4, cost: { iron_plate: 8, copper_wire: 6, glass: 4 }, skill: 'splice_rig', power: 2,
-    desc: 'Loads gene vials into a pairing: each replaces one parent\'s allele as dominant at 70% (a Gene Lab +10%). Open it from the LAB.' },
+    desc: 'Loads gene vials into a pairing: each replaces one parent\'s allele as dominant at 74% (a Gene Lab +10%; +10% for each miss since the last one took). Open it from the LAB.' },
   implant_table: { name: 'Implant Table', w: 3, d: 2, h: 2.0, cost: { iron_plate: 6, [ROD()]: 2, copper_wire: 4 }, skill: 'implant_table', power: 1,
     desc: 'The robot installs one implant in one beast: 30 s on the table, then 60 s of rest (a Clinic: -30% and -50%). Removal returns the part.' },
 });
