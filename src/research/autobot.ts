@@ -278,11 +278,12 @@ export class Bot {
     if (!this.shed?.done) return;
     // the shed is a workshop: the Field Bench stands in it
     if (p.has('field_bench')) this.furnish(this.shed, ['field_bench']);
-    // the work room by the pod (its power): the smelter, then the Implant Table; a plank floor (a lamp makes it a Clinic)
+    // the work room by the pod (its power): the smelter, then the Implant Table; a plank floor (a lamp makes it a Clinic).
+    // (after the pen's trough and a bed: a catch with its needs in the red escapes)
     const nearPod = (o: Outline) => { const b = boundsOf(o); return [[b.x0, b.z0], [b.x1, b.z0], [b.x0, b.z1], [b.x1, b.z1]].every(([x, z]) => Math.hypot(x - pod.x, z - pod.z) <= NEAR_POD); };
     // (the pod stands on uneven ground: each side of it is tried in turn)
     const sides = (r: number) => [at(-r, 0), at(r, 0), at(0, r), at(0, -r)];
-    if (p.has('smelter') && !this.work && this.pen && this.has('plank') >= 24) this.work = this.roomNear(7, 4, sides(7), 'work room', nearPod);
+    if (p.has('smelter') && !this.work && this.pen?.done && this.inRoom(this.pen, 'trough') && this.inRoom(this.pen, 'straw_bed') && this.has('plank') >= 24) this.work = this.roomNear(7, 4, sides(7), 'work room', nearPod);
     if (this.work?.done) this.furnish(this.work, [...(p.has('implant_table') ? ['implant_table'] : []), ...(this.glassNeed() > 0 || p.has('implant_table') ? ['smelter'] : []), ...(p.has('lamp') ? ['lamp'] : [])]);
     if (p.has('room:pen') && !this.pen && this.has('plank') >= 24) this.pen = this.room(7, 6, at(-11, 8), 'pen');
     if (this.pen?.done) this.furnish(this.pen, ['trough', 'straw_bed', 'straw_bed']);
@@ -395,7 +396,7 @@ export class Bot {
   }
   private industry() {
     const p = this.path, pod = this.c.pod, at = (dx: number, dz: number) => ({ x: pod.x + dx, z: pod.z + dz });
-    if (!p.has('constructor') || !this.memorial) return;
+    if (!p.has('constructor') || !this.store) return;
     // the works hall south of the pod: its first row on the pod's power (the constructor and assembler), the kiln
     // and the refinery (a pole at CI 3) behind
     const near = (o: Outline) => { const b = boundsOf(o); return Math.hypot(b.cx - pod.x, b.z0 - pod.z) <= 8 && Math.hypot(b.cx - pod.x, b.cz - pod.z) <= 12; };

@@ -101,7 +101,7 @@ export class World {
     this.spawnBioHerds(r);
   }
 
-  /** V9 2.3: the first region's catchable species graze within reach of the camp (20-70 m), a herd of each; the
+  /** V9 2.3: the first region's catchable species graze within reach of the camp (22-46 m: a cage trap at the edge of the pod's control range lures from 20 m), a herd of each; the
    *  Stiltwool herd walks in later (the PATH's 0:12 world change, beasts/system.ts calls this with its id) */
   spawnBioHerds(r: Rand, only?: string[]): { id: string; x: number; z: number; n: number }[] {
     const R = this.region, ids = only ?? FIRST_REGION.filter((id) => id !== 'stiltwool'), out: { id: string; x: number; z: number; n: number }[] = [];
@@ -112,7 +112,7 @@ export class World {
       this.roles.set(sp.id, 'grazer');
       let at: [number, number] | null = null;
       for (let t = 0; t < 200 && !at; t++) {
-        const a = r.range(0, Math.PI * 2), dist = r.range(22, 70), x = R.landing.x + Math.cos(a) * dist, z = R.landing.z + Math.sin(a) * dist;
+        const a = r.range(0, Math.PI * 2), dist = r.range(22, 46), x = R.landing.x + Math.cos(a) * dist, z = R.landing.z + Math.sin(a) * dist;
         if (x < 6 || z < 6 || x > R.N - 6 || z > R.N - 6 || R.isWater(x, z) || R.isSolid(x, z)) continue;
         at = [x, z];
       }
