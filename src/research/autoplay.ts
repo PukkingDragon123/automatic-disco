@@ -82,7 +82,7 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
   // player acts as a player would (the first open option, CONTINUE, unpause) and the log says what it was
   const blocker = () => {
     const evc = document.querySelector('.evc'), body = document.body.className;
-    return evc ? `decision: ${(evc.querySelector('.evc-title')?.textContent ?? '?')}` : G.paused ? `paused (${body})` : /cine-on/.test(body) ? 'a scene' : `clock still (${body})`;
+    return evc ? `decision: ${(evc.querySelector('.evc-title')?.textContent ?? '?')}` : document.querySelector('.p7-panel .p7-keys') ? 'a choice panel' : G.paused ? `paused (${body})` : /cine-on/.test(body) ? 'a scene' : `clock still (${body})`;
   };
   const unblock = () => {
     const evc = document.querySelector('.evc');
@@ -94,6 +94,10 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
       const c = cards[0]; if (c) { c.click(); (evc.querySelector('.evc-go') as HTMLElement | null)?.click(); return 'picked ' + (c.querySelector('.evc-label')?.textContent ?? '?') + ` (${document.querySelectorAll('.evc').length} consoles, ${evc.querySelector('.evc-go') ? 'go' : 'no go'})`; }
       return 'no option';
     }
+    // a choice panel (hud7/pause openChoice: the expedition's parley) holds the story clock (storyBlock) with no
+    // .evc card: the player presses its first open key
+    const pk = [...document.querySelectorAll('.p7-panel .p7-keys button')].find((b) => !(b as HTMLButtonElement).disabled) as HTMLButtonElement | undefined;
+    if (pk) { pk.click(); return 'pressed ' + (pk.textContent ?? '?').trim(); }
     if (G.paused) { G.paused = false; return 'unpaused'; }
     return 'waited';
   };

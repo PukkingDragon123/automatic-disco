@@ -9,6 +9,9 @@ import { Rand } from '../../core/rand';
 import type { PRegion, Planet } from '../../world/planet';
 import { LAND_N } from '../../world/region';
 
+/** the opening calm in seconds: story/director.ts CALM_UNTIL (repeated here so this module stays free of the story) */
+const CALM_S = 105 * 60;
+
 export type FactionId = 'soviet' | 'prc' | 'expedition';
 export interface FactionSite {
   faction: FactionId;
@@ -63,7 +66,9 @@ export function planFactions(seed: number, danger: number, N = LAND_N): FactionS
     const x = (pick[0] + r.range(-5, 5)) * k, z = (pick[1] + r.range(-5, 5)) * k;
     const base = f === 'expedition' ? 0.55 + d * 0.15 : 0.55 + d * 0.22;
     const strength = Math.round((base * r.range(0.9, 1.15)) * 100) / 100;
-    const arrive = f === 'expedition' ? Math.round(r.range(420, 560) - d * 40) : out.length === 0 ? 0 : Math.round(r.range(70, 130));
+    // an expedition lands after the opening calm (V9 pacing: no threat before 1:45, story/director.ts CALM_UNTIL), not
+    // at 7-9 minutes, when its parley (pay ore and carbon, or fight a rifle team) fell on a colony of one shed
+    const arrive = f === 'expedition' ? Math.round(CALM_S + r.range(120, 260) - d * 40) : out.length === 0 ? 0 : Math.round(r.range(70, 130));
     out.push({ faction: f, x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, strength, arrive, name: r.pick(NAMES[f]) });
   }
   return out;
