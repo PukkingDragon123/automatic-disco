@@ -136,7 +136,7 @@ def build(name, head):
     X = 3.8
     p = m.part('tool', pivot=(X, 0, 0))
     head(p, m, X)
-    m.export()
+    m.export(decimate=0.8 if name == 'cy_gripper' else None)  # the gripper's claws ran it past 2000 tris
 
 
 build('cy_drill', drill)

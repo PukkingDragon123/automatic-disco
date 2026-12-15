@@ -31,4 +31,4 @@ mound(b, (0.28, 0.12), 0.14, 0.1, 0.03, 'fodder', seed=4, n=8, rings=2, lump=0.3
 stalks(b, (0.2, 0.1), 0.25, 0.2, 0.02, 14, seed=5, zone='hay', length=(0.1, 0.2))
 stain(b, 0.0, 0.0, 0.38, zone='mud', seed=6)
 m.anchor('grab', (0.0, h * 0.9, 0.0))
-m.export()
+m.export(decimate=0.75)  # V9 4.1: props a little lower poly (the silhouette holds)

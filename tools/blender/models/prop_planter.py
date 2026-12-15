@@ -47,4 +47,4 @@ b.box((0.05, 0.22, 0.012), at=(0.3, 0.56, 0.0), rot=(0, 0.3, 0.12), zone='paint_
 b.cyl(0.026, 0.008, at=(0.3, 0.64, 0.0), rot=(PI / 2, 0.3, 0.12), zone='paint_olive', sides=6)
 stain(b, 0.0, 0.0, 0.6, zone='mud', seed=5, n=11)
 m.anchor('plant', (0.0, 0.48, 0.0))
-m.export()
+m.export(decimate=0.75)  # V9 4.1: props a little lower poly (the silhouette holds)

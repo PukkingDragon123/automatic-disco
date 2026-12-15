@@ -41,4 +41,4 @@ b.tube([(WX, 0.18, WZ + 0.05), (WX, 0.27, WZ + 0.03), (WX, 0.27, WZ - 0.03), (WX
 stain(b, 0.0, 0.0, 0.42, zone='mud', seed=4)
 stain(b, WX, WZ - 0.25, 0.1, zone='mud', seed=8)
 m.anchor('plant', (0.0, P0 + 0.33, 0.0))
-m.export()
+m.export(decimate=0.75)  # V9 4.1: props a little lower poly (the silhouette holds)

@@ -141,4 +141,4 @@ m.anchor('eat', (0, 0.0, 0.85))
 # ---- hero pass (V9 4.1): colour, hardware, function cues, wear
 import _detail as D
 D.stencil(m, D.hit(m, (0.0, 0.45, 3), D.FRONT), 'FEED', (0.5, 0.2), fg=0xe5dbc3)
-m.export()
+m.export(decimate=0.75)  # V9 4.1: props a little lower poly (the silhouette holds)

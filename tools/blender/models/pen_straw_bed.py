@@ -83,4 +83,4 @@ m.anchor('head', (0.0, 0.5, ZF - 0.35))
 # ---- hero pass (V9 4.1): colour, hardware, function cues, wear
 import _detail as D
 D.stencil(m, D.hit(m, (-0.3, 0.35, 3), D.FRONT), 'STALL', (0.6, 0.2), fg=0xe5dbc3)
-m.export()
+m.export(decimate=0.75)  # V9 4.1: props a little lower poly (the silhouette holds)

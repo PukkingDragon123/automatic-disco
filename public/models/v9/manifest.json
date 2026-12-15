@@ -1373,7 +1373,7 @@
  "cy_gripper": {
   "name": "cy_gripper",
   "file": "models/v9/cy_gripper.glb",
-  "bytes": 82444,
+  "bytes": 74464,
   "tris": 2035,
   "atlas": 128,
   "density": 32,
@@ -3360,7 +3360,7 @@
  "pen_straw_bed": {
   "name": "pen_straw_bed",
   "file": "models/v9/pen_straw_bed.glb",
-  "bytes": 182212,
+  "bytes": 160540,
   "tris": 4334,
   "atlas": 512,
   "density": 32,
@@ -3400,7 +3400,7 @@
  "pen_trough": {
   "name": "pen_trough",
   "file": "models/v9/pen_trough.glb",
-  "bytes": 181376,
+  "bytes": 168244,
   "tris": 4332,
   "atlas": 512,
   "density": 32,
@@ -3518,7 +3518,7 @@
  "prop_fodder_sack": {
   "name": "prop_fodder_sack",
   "file": "models/v9/prop_fodder_sack.glb",
-  "bytes": 22756,
+  "bytes": 23436,
   "tris": 637,
   "atlas": 128,
   "density": 32,
@@ -3549,7 +3549,7 @@
  "prop_lamp": {
   "name": "prop_lamp",
   "file": "models/v9/prop_lamp.glb",
-  "bytes": 61548,
+  "bytes": 52156,
   "tris": 1617,
   "atlas": 128,
   "density": 32,
@@ -3570,7 +3570,7 @@
  "prop_planter": {
   "name": "prop_planter",
   "file": "models/v9/prop_planter.glb",
-  "bytes": 93160,
+  "bytes": 75844,
   "tris": 2236,
   "atlas": 256,
   "density": 32,
@@ -3601,7 +3601,7 @@
  "prop_pot": {
   "name": "prop_pot",
   "file": "models/v9/prop_pot.glb",
-  "bytes": 26196,
+  "bytes": 28320,
   "tris": 792,
   "atlas": 128,
   "density": 32,

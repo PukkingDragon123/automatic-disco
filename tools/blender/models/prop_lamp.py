@@ -54,4 +54,4 @@ deco(m, b, 'warn', (OX + 0.022, 0.12, OZ + 0.046), (math.sin(0.4), 0, math.cos(0
 b.box((0.12, 0.012, 0.03), at=(0.0, 0.006, 0.3), rot=(0, 0.9, 0), zone='steel')
 stain(b, OX - 0.02, OZ + 0.02, 0.16, zone='mud', seed=4)
 stain(b, PX, PZ, 0.3, zone='mud', seed=6, y0=0.121)
-m.export()
+m.export(decimate=0.75)  # V9 4.1: props a little lower poly (the silhouette holds)
