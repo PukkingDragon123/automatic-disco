@@ -160,7 +160,7 @@ export class Turntable {
     try {
       const r = (this.r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true, powerPreference: 'low-power' }));
       r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.05;
-      r.setClearColor(0x000000, 0); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+      r.setClearColor(0x000000, 0); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     } catch { this.r = null; }
     // studio light that walks with the viewer: a warm key high on the left, a cool rim behind, a soft sky
     this.scene.add(this.cam, this.rig);

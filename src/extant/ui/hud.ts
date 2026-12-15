@@ -7,7 +7,7 @@ import type { Game, Hud as HudI } from '../game/play';
 import { CALLS } from '../game/calls';
 import { SP_COL } from '../game/senses';
 import { SPECIES, stageOf } from '../sim/species';
-import { el, svg, ico, keyCap, roman, kg, clamp, lerp, howDied } from './ink';
+import { el, svg, ico, keyCap, roman, kg, clamp, lerp, howDied, countUp } from './ink';
 import { prefs, learn, learned, onPrefs, uiZoom, live } from './prefs';
 import { Rose, Wounds } from './vitals';
 import { Gut } from './gut';
@@ -203,7 +203,7 @@ export class Hud implements HudI {
     put('den', E.den, E.den ? '<i class="it">claimed</i>' : '<i class="it dim">none yet</i>');
     put('food', E.food >= 0.45, `<span class="meter"><i style="width:${Math.round(clamp(E.food) * 100)}%"></i><b></b></span><span class="x-num">${Math.round(E.food * 100)}%</span>`);
     this.notes.classList.toggle('done', E.ok);
-    this.epNum.textContent = String(G.meta.ep);
+    if (this.epNum.dataset.v !== String(G.meta.ep)) { const was = this.epNum.dataset.v; countUp(this.epNum, G.meta.ep, was === undefined ? 1 : 1200, undefined, was === undefined ? G.meta.ep : Number(was)); }
   }
   private drawHints() {
     const want = HINTS.filter(([k]) => !learned(k)).slice(0, 7).map(([k]) => k);
