@@ -174,7 +174,7 @@ export class Bot {
     } else if (!carrierBusy && this.path.done('machine_plate') && (far = (['coal', 'gravel'] as const).find((it) => this.wants().includes(it) && this.has(it) < 12 && !(this.spots.get(it) ?? []).some((s) => (this.c.arms as Any[]).some((a) => a.kind === 'manipulator' && a.inReach(s.x, s.z)))))) {
       // (loose rock past the arms: the smelter and the kiln are built of it; a coal seam for the refinery)
       const t = this.treeFar(far); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-' + far + why, why ? `carrier: no ${far} (${why})` : `carrier: winch on ${far} past the arms`); }
-    } else if (!armsWood && !carrierBusy && (woodLow < 16 || (woodLow < 30 && !(this.f?.sites?.list?.length)))) {
+    } else if ((!armsWood || woodLow < 8) && !carrierBusy && (woodLow < 16 || (woodLow < 30 && !(this.f?.sites?.list?.length)))) {
       const t = this.treeFar(); if (t) { const why = S.mineFar(t.x, t.z); this.once('far-wood' + why + t.log, why ? `carrier: no ${t.log ? 'log' : 'tree'} (${why})` : `carrier: winch on a ${t.log ? 'felled log' : 'tree'} past the arms`); }
     }
   }
@@ -183,15 +183,17 @@ export class Bot {
   private treeFar(item = 'wood'): (Spot & { log: boolean }) | null {
     const S = this.c.salvage, p = this.c.pod;
     let best: (Spot & { log: boolean }) | null = null, bd = 1e9;
-    for (let x = -20; x <= 20; x += 1.2) for (let z = -20; z <= 20; z += 1.2) {
-      const d = Math.hypot(x, z); if (d > 20 || d >= bd) continue;
+    // (out to the edge of the pod's control range: the trees near it are soon all felled)
+    const R = 30, ok = (x: number, z: number) => (this.c.signalAt?.(x, z) ?? 1) >= 0.99;
+    for (let x = -R; x <= R; x += 1.2) for (let z = -R; z <= R; z += 1.2) {
+      const d = Math.hypot(x, z); if (d > R || d >= bd || !ok(p.x + x, p.z + z)) continue;
       const s = S.sourceAt(p.x + x, p.z + z);
       if (typeof s !== 'string' && s.k !== 'tree' && s.k !== 'piece' && s.item === item) { bd = d; best = { x: p.x + x, z: p.z + z, log: true }; }
     }
     if (best || item === 'gravel' || item === 'coal') return best;
     const F = this.g.world.flora as unknown as Any;
-    F.near(p.x, p.z, 22, (i: number) => {
-      if (F.bio[i] < 0.35 || !F.species[F.sp[i]]?.tree) return;
+    F.near(p.x, p.z, R, (i: number) => {
+      if (F.bio[i] < 0.35 || !F.species[F.sp[i]]?.tree || !ok(F.x[i], F.z[i])) return;
       const d = Math.hypot(F.x[i] - p.x, F.z[i] - p.z); if (d < bd) { bd = d; best = { x: F.x[i], z: F.z[i], log: false }; }
     });
     return best;
@@ -206,6 +208,8 @@ export class Bot {
     const p = this.path, needTab = this.herd().some((b) => b.tamed && !b.jobs?.length && !b.implants.some((i: Any) => i.id === 'neural_tab')) && this.has('neural_tab') < 1;
     const want: [string, () => boolean][] = [
       ['neural_tab', () => needTab && this.has('copper_wire') >= 2 && this.has('iron_plate') >= 1],
+      // (a catch with no bed is in the red and escapes: the pen's first straw bed before the bait)
+      ['fibre', () => p.has('hand:fibre') && !!this.pen && this.inRoom(this.pen, 'straw_bed') < 1 && this.has('fibre') < 4 && this.has('leaves') >= 2],
       // (a little of everything that waits first: a trap's bait, a wall's planks, a door's rod; then the stocks. The
       // fodder the herd eats would otherwise keep the fabricator from ever reaching the planks)
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 && this.has('leaves') >= 4],

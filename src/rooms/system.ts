@@ -259,7 +259,9 @@ export function install(g: Game) {
     }
     if (no(onChute(o) && 'The parachute is in the way')) return out;
     const camp = sceneObj('guide-camp');
-    if (no(camp && distTo(o, camp.position.x, camp.position.z) < CAMP_R && "Too close to Teo's camp")) return out;
+    // (once Teo is dead his camp is the Memorial's ground: a room may stand round his grave beside it)
+    const teoGone = !!(g as unknown as { path?: { done?(k: string): boolean } }).path?.done?.('teo_dies');
+    if (no(camp && !teoGone && distTo(o, camp.position.x, camp.position.z) < CAMP_R && "Too close to Teo's camp")) return out;
     let tree = false;
     plantsUnder(o, TREE_PAD, (_i, t) => { tree ||= t; });
     if (no(tree && 'Trees in the way: fell them first')) return out;
