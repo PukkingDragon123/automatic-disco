@@ -422,7 +422,7 @@ export class Bot {
     // the big pen once the cap allows (CI 1): 7 x 6 with a plank floor, a trough and three beds; the herd moves in (a
     // 4 x 4 bare pen for three beasts scores 21 comfort against a tab's 25: the haulers were always in the red)
     // (after the breeding pen: its 7 x 6 floor is ninety planks)
-    if (max > 4 && p.has('room:pen') && !this.pen2 && this.pen && this.bpen?.done && this.has('plank') >= 30) this.pen2 = this.room(S(7), S(6), at(-12, 14), 'big pen', null, { floor: true });
+    if (max > 4 && p.has('room:pen') && !this.pen2 && this.pen && this.bpen?.done && p.done('dungbull') && this.has('plank') >= 30) this.pen2 = this.room(S(7), S(6), at(-12, 14), 'big pen', null, { floor: true });
     if (this.pen2?.done) {
       this.furnish(this.pen2, ['trough', 'straw_bed', 'straw_bed', 'straw_bed']);
       const R = this.ranch;
@@ -790,7 +790,9 @@ export class Bot {
    *  the Dungbull the Mossbacks are its own */
   private cross() {
     // (while the herd is small: each cross is a litter, and the crosses ran the herd to 13 by 1:00, every one on fodder)
+    // (and not while the Dungbull's vials are on the way: a cross holds the rig and the pen's trough)
     const R = this.ranch, p = this.path; if (!R || R.rig || this.bpen?.type !== 'breeding_pen' || !p.done('second_species') || this.herd().length >= 6 + p.tier) return;
+    if (!p.done('dungbull') && this.count('sequencer') > 0) return;
     const now = R.now ?? 0, dung = p.done('dungbull');
     const ok = this.herd().filter((b) => b.tamed && !b.pregnancy && (b.cooldownUntil ?? 0) <= now && !R.rtOf(b)?.op && (dung || this.spB(b) !== 'mossback') && (p.done('fourhand') || this.spB(b) !== 'knuckler'));
     for (let i = 0; i < ok.length; i++) for (let j = 0; j < ok.length; j++) {

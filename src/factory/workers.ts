@@ -45,6 +45,16 @@ export interface Worker {
   lj: LJob | null;
   /** seconds spent on the current leg (a stuck walk gives the job up) */
   legT: number;
+  /** a room shell's load (rooms/supply.ts, its hauler API): from the stores to the room's stockpile */
+  room?: RoomRun | null;
+}
+/** the room supply's side of a hauler: the room, the item and count claimed, the stockpile, and whether it is in hand */
+interface RoomRun { r: unknown; id: ItemId; n: number; x: number; z: number; got: boolean }
+/** the rooms system's supply as far as a hauler needs it (src/rooms/supply.ts) */
+interface RoomSupplyLike {
+  needs(): { room: unknown; item: string; n: number; x: number; z: number }[];
+  claim(r: unknown, id: string, n: number): void; unclaim(r: unknown, id: string, n: number): void;
+  drop(r: unknown, id: string, n: number): number;
 }
 interface FloraFruit { fruitNear?(x: number, z: number, r: number): { id: number; x: number; z: number } | number | null; eatFruit?(id: number): unknown }
 /** who grows the fruit: the ecosystem (world.eco) or the flora itself, whichever has it */
@@ -147,6 +157,7 @@ export class Workers {
     const w = this.of(c); if (!w) return;
     for (const b of this.f.buildings) if (b.operator === c) b.operator = null;
     if (w.lj) { this.L.abort(w); w.lj = null; }
+    if (w.room) this.endRoom(w);
     if (w.carry && !keep) { this.f.put(w.carry.id, w.carry.n); w.carry = null; }
     this.unreserve(w);
     // a ranch beast stays under the ranch's control (__job 1: the wild mind never takes it back)
@@ -386,6 +397,7 @@ export class Workers {
   private haul(w: Worker, dt: number) {
     const f = this.f, c = w.c;
     if (w.lj) { this.runJob(w, dt); return; }
+    if (w.room) { this.roomRun(w, dt); return; }
     if (w.state === 'find' || w.state === 'wait' || w.state === 'work') {
       if (w.carry) { w.state = 'toDst'; if (!w.dst) { const st = this.nearest(c.x, c.z, (b) => b.kind === 'depot' || (b.def.store !== undefined && b.kind !== 'barracks')); if (st) w.dst = st; else { f.put(w.carry.id, w.carry.n); w.carry = null; w.state = 'find'; } } return; }
       if (w.think > 0) return;
@@ -400,6 +412,8 @@ export class Workers {
         return;
       }
       if (!this.plan(w)) {
+        // a room going up: a load of its shell from the stores to its stockpile (the carrier drone lays it)
+        if (this.roomJob(w)) return;
         w.state = 'wait'; w.note = 'NOTHING TO CARRY';
         // wait by the nearest pen or uplink
         const home = this.nearest(c.x, c.z, (b) => b.kind === 'barracks' || b.kind === 'depot');
@@ -442,6 +456,49 @@ export class Workers {
       w.mood = Math.min(1, w.mood + 0.01);
     }
   }
+  // ------------------------------------------------------------------ room supply (rooms/supply.ts's hauler API)
+  // V9 2.7: "Material is delivered to the site stockpile". The carrier drone was the only one delivering and laying,
+  // and the rooms waited on it while the haulers stood idle with nothing on the node map.
+  private roomSupply(): RoomSupplyLike | null { return (this.f.g as unknown as { rooms?: { supply?: RoomSupplyLike } }).rooms?.supply ?? null; }
+  private roomJob(w: Worker): boolean {
+    const S = this.roomSupply(), f = this.f; if (!S || !f.hive.core) return false;
+    for (const nd of S.needs()) {
+      const have = f.count(nd.item as ItemId); if (nd.n < 1 || have < 1) continue;
+      const n = Math.min(this.cap(w.c), Math.floor(nd.n), have); if (n < 1) continue;
+      S.claim(nd.room, nd.item, n);
+      w.room = { r: nd.room, id: nd.item as ItemId, n, x: nd.x, z: nd.z, got: false }; w.legT = 0; w.note = 'CARRYING TO A ROOM';
+      return true;
+    }
+    return false;
+  }
+  /** the run ends: what is in hand goes back to the stores, the claim is given back */
+  private endRoom(w: Worker) {
+    const R = w.room; if (!R) return;
+    w.room = null;
+    if (R.got && w.carry) { this.f.put(w.carry.id, w.carry.n); w.carry = null; }
+    this.roomSupply()?.unclaim(R.r, R.id, R.n);
+  }
+  private roomRun(w: Worker, dt: number) {
+    const f = this.f, c = w.c, R = w.room!, S = this.roomSupply(), core = f.hive.core;
+    w.legT += dt;
+    if (!S || !core || w.legT > 90) { w.note = w.legT > 90 ? 'COULD NOT REACH IT' : ''; this.endRoom(w); this.done(w); return; }
+    if (!R.got) {
+      const a = (c.id * 2.3) % (Math.PI * 2);
+      if (!this.go(w, core.x + Math.cos(a) * 2.2, core.z + Math.sin(a) * 2.2, 0.6)) return;
+      if (!f.take(R.id, R.n)) { this.endRoom(w); this.done(w); return; }
+      R.got = true; w.carry = { id: R.id, n: R.n }; w.legT = 0; w.state = 'toDst';
+      sfx('click', 0.6, f.g.audible(c.x, c.z) * 0.3);
+      return;
+    }
+    if (!this.go(w, R.x, R.z, 1.2)) return;
+    this.face(c, R.x, R.z);
+    const took = S.drop(R.r, R.id, R.n);
+    if (took < R.n) f.put(R.id, R.n - took);
+    w.carry = null; w.room = null; w.note = '';
+    this.done(w);
+    w.mood = Math.min(1, w.mood + 0.01);
+  }
+
   // ------------------------------------------------------------------ logistics jobs (node-map routes, sites)
   /** a standing point beside a footprint rectangle */
   private besideRect(cx: number, cz: number, fw: number, fd: number, c: Creature): [number, number] {

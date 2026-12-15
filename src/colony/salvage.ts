@@ -37,7 +37,7 @@ import { clamp } from '../core/rand';
 /** seconds of claw work per ore, stone or log (V9: hand-mines 1 ore per 2 s) */
 export const HAND_MINE_S = 2;
 /** lumps the carrier's winch grab holds before it flies them home */
-export const DRONE_LOAD = 10;
+export const DRONE_LOAD = 16;
 export type ArmJob = { k: 'salvage'; piece: WreckPiece } | { k: 'mine'; x: number; z: number };
 export type ClawSource =
   | { k: 'piece'; p: WreckPiece; name: string }
