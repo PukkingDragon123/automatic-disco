@@ -799,10 +799,26 @@ function forage(c: Creature, w: World, P: Profile, hunger: number): boolean {
   let goal: [number, number] | null = null;
   if (c.mem) { let bs = -1e9; for (const s of c.mem.food) { const sc = s.v - dist(c, s.x, s.z) * 0.02 - (w.time - s.t) * 0.002 - dangerAt(c, w, s.x, s.z); if (sc > bs && dist(c, s.x, s.z) > 6) { bs = sc; goal = [s.x, s.z]; } } }
   if (!goal || Math.random() < 0.5) goal = placeFor(c, w, P, c.x, c.z, P.guild === 'predator' ? P.range : 28, 9);
-  if (P.social === 'herd' && c.herd) { const L = leaderOf(w, c); if (L && L !== c) { goal = null; } else { c.homeX = goal[0]; c.homeZ = goal[1]; } }
+  if (P.social === 'herd' && c.herd) {
+    const L = leaderOf(w, c);
+    if (L && L !== c) goal = null;
+    else {
+      // (V9 2.3: the catchable species graze within reach of the camp: a wild herd of one keeps its pastures within
+      // 46 m of the landing, where a cage trap at the edge of the pod's control range lures from)
+      const LD = w.region.landing;
+      if (LD && c.faction === 'wild' && (c.sp.design as unknown as { beast?: string }).beast) {
+        const d = Math.hypot(goal[0] - LD.x, goal[1] - LD.z);
+        if (d > HERD_LEASH) goal = [LD.x + ((goal[0] - LD.x) / d) * HERD_LEASH, LD.z + ((goal[1] - LD.z) / d) * HERD_LEASH];
+      }
+      c.homeX = goal[0]; c.homeZ = goal[1];
+    }
+  }
   if (goal) { c.mind = 'wander'; c.goalX = goal[0]; c.goalZ = goal[1]; c.path = null; if (hunger > 0.6) emote(c, Emote.HUNGRY, 2); return true; }
   return false;
 }
+
+/** how far from the landing a catchable species' herd pastures (game/world.ts spawns them 22-46 m out) */
+const HERD_LEASH = 46;
 
 /** the daily round: follow the herd, answer lures, patrol, drift home in the evening */
 function roam(c: Creature, w: World, P: Profile, awake: number) {
