@@ -61,7 +61,7 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
 				shadow *= 0.2;`);
 
 // (linear) daylight at about 5600 K, a clear sky's fill at about 8000 K, the ground's bounce a warm-neutral grey
-const WARM_KEY = new THREE.Color().setRGB(1, 0.87, 0.78), COOL_SKY = new THREE.Color().setRGB(0.8, 0.87, 1), WARM_BOUNCE = new THREE.Color().setRGB(1, 0.95, 0.88);
+const WARM_KEY = new THREE.Color().setRGB(1, 0.87, 0.78), COOL_SKY = new THREE.Color().setRGB(0.86, 0.92, 1), WARM_BOUNCE = new THREE.Color().setRGB(1, 0.95, 0.88);
 
 export class Sun {
   readonly light: THREE.DirectionalLight;

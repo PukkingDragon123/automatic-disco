@@ -14,14 +14,15 @@
 import { RAMPS, nearestRamp, type RampName } from '../art/palette';
 
 export type AlbedoCtx = 'plant' | 'ground' | 'rock';
-/** chroma kept (k), luminance scale (ys), the soft ceiling it rolls into (ymax), and its knee */
-interface Cal { k: number; ys: number; ymax: number; knee: number }
-const FOLIAGE: Cal = { k: 0.58, ys: 0.8, ymax: 0.24, knee: 0.12 };
+/** chroma kept (k), luminance scale (ys), the soft ceiling it rolls into (ymax), and its knee; warm: how far a
+ *  green or teal is turned toward a living yellow-green (olive in the shade steps, sunlit yellow-green in the light) */
+interface Cal { k: number; ys: number; ymax: number; knee: number; warm?: number }
+const FOLIAGE: Cal = { k: 0.74, ys: 0.8, ymax: 0.24, knee: 0.12, warm: 0.78 };
 const ALIEN: Cal = { k: 0.5, ys: 0.8, ymax: 0.22, knee: 0.11 };
-const BARK: Cal = { k: 0.55, ys: 0.85, ymax: 0.24, knee: 0.12 };
-const SOIL: Cal = { k: 0.6, ys: 0.88, ymax: 0.3, knee: 0.16 };
-const SAND: Cal = { k: 0.58, ys: 0.86, ymax: 0.36, knee: 0.2 };
-const LITTER: Cal = { k: 0.48, ys: 0.78, ymax: 0.24, knee: 0.12 };
+const BARK: Cal = { k: 0.6, ys: 0.85, ymax: 0.24, knee: 0.12 };
+const SOIL: Cal = { k: 0.66, ys: 0.88, ymax: 0.3, knee: 0.16 };
+const SAND: Cal = { k: 0.64, ys: 0.86, ymax: 0.36, knee: 0.2 };
+const LITTER: Cal = { k: 0.54, ys: 0.78, ymax: 0.24, knee: 0.12 };
 const STONE: Cal = { k: 0.72, ys: 0.95, ymax: 0.45, knee: 0.25 };
 const ACCENT: Cal = { k: 0.85, ys: 0.9, ymax: 0.5, knee: 0.28 };
 const PALE: Cal = { k: 0.7, ys: 0.9, ymax: 0.55, knee: 0.3 };
@@ -56,8 +57,22 @@ for (const k of Object.keys(RAMPS) as RampName[]) for (const c of RAMPS[k]) if (
 const toLin = (v: number) => { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); };
 const toSrgb = (v: number) => Math.round(255 * Math.max(0, Math.min(1, v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)));
 
+/** a green or teal (hue 50..210 deg) turned by w toward yellow-green: ~100 deg for the dark steps, ~70 for the light
+ *  ones (value and saturation kept), so a world's foliage keeps its spread of hues but none of it reads cyan */
+function warmHue(c: number, w: number): number {
+  const R = ((c >> 16) & 255) / 255, G = ((c >> 8) & 255) / 255, B = (c & 255) / 255;
+  const mx = Math.max(R, G, B), mn = Math.min(R, G, B), d = mx - mn;
+  if (d < 1e-3) return c;
+  let h = (mx === R ? ((G - B) / d + 6) % 6 : mx === G ? (B - R) / d + 2 : (R - G) / d + 4) * 60;
+  if (h < 50 || h > 210) return c;
+  h += (108 - 38 * mx - h) * w;
+  const s = d / mx, f = (n: number) => { const k = (n + h / 60) % 6; return mx - mx * s * Math.max(0, Math.min(k, 4 - k, 1)); };
+  return (Math.round(f(5) * 255) << 16) | (Math.round(f(3) * 255) << 8) | Math.round(f(1) * 255);
+}
+
 function apply(c: number, cal: Cal): number {
   if (cal === NONE) return c;
+  if (cal.warm) c = warmHue(c, cal.warm);
   let r = toLin((c >> 16) & 255), g = toLin((c >> 8) & 255), b = toLin(c & 255);
   const Y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   if (Y < 1e-5) return c;

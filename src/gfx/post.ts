@@ -1130,7 +1130,7 @@ export const defaultGrade = (): Grade => ({ lift: new THREE.Color(0.0035, 0.004,
 
 const NEUTRAL_LIFT = new THREE.Color(0, 0, 0), NEUTRAL_ONE = new THREE.Color(1, 1, 1);
 /** the air's colour at unit luminance (linear): a neutral blue-grey by day, a little bluer by moonlight */
-const HAZE_DAY = new THREE.Color().setRGB(0.86, 0.97, 1.16), HAZE_NIGHT = new THREE.Color().setRGB(0.8, 0.92, 1.25);
+const HAZE_DAY = new THREE.Color().setRGB(0.9, 0.98, 1.1), HAZE_NIGHT = new THREE.Color().setRGB(0.8, 0.92, 1.25);
 const _t = new THREE.Color(), _a = new THREE.Vector3(), _n3 = new THREE.Matrix3(), _cc = new THREE.Color(), _cc2 = new THREE.Color(), _hc = new THREE.Vector3();
 /** whether o hangs in some scene (not in a group cut loose) */
 function inAScene(o: THREE.Object3D) { let p = o; while (p.parent) p = p.parent; return (p as THREE.Scene).isScene === true; }
@@ -1460,7 +1460,8 @@ export class Post {
     const dl = Math.min(1, Math.max(0, e.day)), al = Math.max(0.05, 0.075 + 0.325 * dl - sun.overcast * 0.08);
     hz.copy(HAZE_NIGHT).lerp(HAZE_DAY, dl).multiplyScalar(al);
     mc.copy(hz).multiplyScalar(0.72); sky.copy(hz).multiplyScalar(1.25);
-    U.uHaze.value = e.haze; U.uMist.value = e.mist * (lo ? 0.35 : 1); U.uMistY.value = e.mistY; U.uMistH.value = e.mistH; U.uPatch.value = e.patch;
+    // (look3: the air a little clearer than the climate asks: haze and mist at 70%)
+    U.uHaze.value = e.haze * 0.7; U.uMist.value = e.mist * (lo ? 0.35 : 1) * 0.7; U.uMistY.value = e.mistY; U.uMistH.value = e.mistH; U.uPatch.value = e.patch;
     U.uWet.value = e.wet; U.uRain.value = e.rain; U.uDew.value = e.dew; U.uHeat.value = lo ? 0 : e.heat;
     U.uSnow.value = e.snow; U.uFrost.value = e.frost; U.uIce.value = e.ice; U.uDry.value = e.dry; U.uAutumn.value = e.autumn;
     U.uDust.value = e.dust; U.uAsh.value = e.ash; U.uRed.value = e.red; U.uEclipse.value = e.eclipse; U.uFlash.value = e.flash;
@@ -1494,7 +1495,7 @@ export class Post {
     U.tCanopy.value = canopy.tex ?? this.noCanopy; U.uCanN.value = canopy.tex ? canopy.N : 0;
     U.uSplit.value = sh ? 0.62 * Math.min(1, e.day * 1.5) * (1 - sun.overcast * 0.7) * (1 - e.eclipse) : 0;
     // a mild S-curve on luminance (the natural grade: no split tone)
-    U.uContrast.value = 0.14 * Math.min(1, 0.4 + e.day);
+    U.uContrast.value = 0.2 * Math.min(1, 0.4 + e.day);
     (U.uSplitLo.value as THREE.Color).setRGB(1, 1, 1); (U.uSplitHi.value as THREE.Color).setRGB(1, 1, 1);
   }
 }

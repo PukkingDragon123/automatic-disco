@@ -14,7 +14,7 @@ export const KIT_MATS: Record<string, KitMat> = {
   corr: { tex: 'metal_sheet', hd: 2 }, purlin: { tex: 'q_steel_dark', hd: 2 }, brick: { tex: 'wall_brick', hd: 2 }, lintel: { tex: 'concrete_b', hd: 2 },
   conc: { tex: 'wall_concrete', hd: 2 }, rebar: { tex: 'metal_rusty', hd: 1 }, plate: { tex: 'q_steel_grey', hd: 2 }, beam: { tex: 'q_steel_dark', hd: 2 },
   glass: { tex: 'glass_dark', hd: 2, transparent: true, opacity: 0.72, flag: 0, shadow: false }, rubber: { tex: 'metal_dark', hd: 1, color: 0x45403c },
-  f_plank: { tex: 'wood_floor', hd: 2 }, f_brick: { tex: 'zp_bricks', hd: 2, color: 0xd2ceca }, f_sheet: { tex: 'deck_plate', hd: 2 }, f_conc: { tex: 'concrete', hd: 2 }, f_steel: { tex: 'ix_tread', hd: 2 },
+  f_plank: { tex: 'wood_floor', hd: 2 }, f_brick: { tex: 'zp_bricks', hd: 2 }, f_sheet: { tex: 'deck_plate', hd: 2 }, f_conc: { tex: 'concrete', hd: 2 }, f_steel: { tex: 'ix_tread', hd: 2 },
   stake: { tex: 'wood_light', hd: 2, color: 0xe8d8b8 }, rope: { tex: 'zw_rope', hd: 1, shadow: false }, chalk: { tex: 'wood_trim', hd: 1, color: 0xf4f1e8, shadow: false }, tape: { tex: 'zw_hazard_tape', hd: 1, shadow: false },
   paint: { tex: 'metal_painted_green', hd: 2 },
 };

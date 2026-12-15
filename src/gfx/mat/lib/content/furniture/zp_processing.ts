@@ -120,9 +120,9 @@ addTextureModule(() => {
   // brickwork crammed into an old doorway: mismatched bricks, mortar smeared on in a hurry
   A.add('zp_bricks', 32, 64, (pc) => {
     pc.wrap = false;
-    pc.fill(0x8a867a);
-    // (look3: weathered brick, brown-red and grey, not fresh terracotta)
-    const reds = [0x74503f, 0x6a4a3c, 0x7c5a46, 0x5e4438, 0x80604a, 0x584038];
+    pc.fill(0x6e6a62);
+    // (look3: fired terracotta, orange-brown, set in dark mortar)
+    const reds = [0x9a5436, 0x8e4c32, 0xa25a3a, 0x84462e, 0xa8623e, 0x7a422e];
     for (let row = 0; row < 16; row++) {
       const y0 = row * 4, off = row % 2 ? 4 : 0;
       for (let bx = -off; bx < 32; bx += 8) {
@@ -131,7 +131,7 @@ addTextureModule(() => {
         for (let y = y0; y < y0 + 3; y++) for (let x = Math.max(0, bx); x < Math.min(32, bx + 7); x++) pc.set(x, y, R[y === y0 ? 2 : ph(x, y, 952) < 0.2 ? 0 : 1]);
       }
     }
-    for (let i = 0; i < 9; i++) { const x = Math.floor(ph(i, 1, 953) * 28), y = Math.floor(ph(i, 2, 954) * 60); pc.ditherBlob(x + 2, y + 2, 3, 2, 0xa8a496, 0.8); }
+    for (let i = 0; i < 9; i++) { const x = Math.floor(ph(i, 1, 953) * 28), y = Math.floor(ph(i, 2, 954) * 60); pc.ditherBlob(x + 2, y + 2, 3, 2, 0x8a8478, 0.8); }
     for (let x = 0; x < 32; x++) for (let y = 60; y < 64; y++) if (ph(x, y, 955) < 0.4) pc.set(x, y, 0x6a665a);
   });
   A.add('zp_stencil_intake', 32, 8, (pc) => {

@@ -183,7 +183,8 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
         D.fill(at, t, clear, tidy ? shelf : kit.top, { tidy, density: tidy ? 0.35 : 0.3, lpS: tidy ? 1.6 : 1.35, rows: !tidy, gap: tidy ? [0.004, 0.025] : [0.006, 0.04] });
       }
       void segAt;
-      cur += along + D.r(0.02, 0.25);
+      // (look3: breathing room between the pieces along a wall)
+      cur += along + D.r(0.7, 1.5);
     }
   }
   const pbC = kindBox('lp:pipe');
