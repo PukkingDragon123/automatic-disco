@@ -8,6 +8,7 @@
   "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
+    "creatures:build": "tools/blender/.venv/bin/python tools/blender/creatures/build.py",
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
