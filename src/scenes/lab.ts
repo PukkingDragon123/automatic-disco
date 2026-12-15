@@ -80,7 +80,10 @@ const CSS = `
 .sl-say { min-width: 300px; max-width: 520px; color: #cfe8e0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sl-say.err { color: #ff8a6a; } .sl-say.ok { color: #9cf070; }
 .sl-plate { position: absolute; transform: translate(-50%, -100%); padding: 3px 8px 4px; background: linear-gradient(#24302e, #101614); box-shadow: inset 0 0 0 1px #5ac8b0, 0 0 0 2px #05070a, 0 0 10px rgba(90,200,176,.35); cursor: pointer; white-space: nowrap; text-align: center; }
-.sl-plate .k7-t16 { display: block; line-height: 16px; }
+.sl-plate { background: none !important; box-shadow: none !important; display: flex; align-items: center; gap: 6px; padding: 0 !important; transition: transform .12s; }
+.sl-plate canvas { width: 48px; height: 48px; image-rendering: pixelated; filter: drop-shadow(0 0 4px var(--c)) drop-shadow(0 2px 0 rgba(0,0,0,.7)); }
+.sl-plate .n { font: 18px 'OW Text', monospace; color: var(--c); text-shadow: 1px 1px 0 #05090a, 2px 2px 0 rgba(0,0,0,.55); }
+.sl-plate:hover { transform: translate(-50%, -100%) scale(1.08) !important; }
 .sl-plate .r { color: #ffc860; font: 11px 'OW Num', monospace; letter-spacing: 1px; }
 .sl-plate:hover { box-shadow: inset 0 0 0 1px #ffc860, 0 0 0 2px #05070a, 0 0 14px rgba(255,200,96,.5); }
 .sl-pick { position: absolute; left: 12px; top: 62px; bottom: 80px; width: 300px; display: flex; flex-direction: column; }
@@ -393,7 +396,11 @@ export class SpliceLab {
       P.style.display = p && this.station !== 'incubate' && this.station !== 'birth' && this.station !== 'implant' ? 'block' : 'none';
       if (p) { P.style.left = `${p[0]}px`; P.style.top = `${p[1]}px`; }
       const want = `${i}|${b?.id}|${b?.name}`;
-      if (P.dataset.k !== want) { P.dataset.k = want; P.replaceChildren(Object.assign(document.createElement('span'), { className: 'r', textContent: i ? 'FATHER · DONOR' : 'MOTHER · TARGET' }), t16(b ? b.name.toUpperCase() : 'EMPTY · CLICK')); }
+      if (P.dataset.k !== want) {
+        P.dataset.k = want; P.style.setProperty('--c', i ? SRC_CSS.b : SRC_CSS.a);
+        const pic = b ? this.portrait(b) : pxCanvas(pxKey('machine:breeder')!, 32);
+        P.replaceChildren(...(pic ? [pic] : []), Object.assign(document.createElement('span'), { className: 'n', textContent: b ? b.name.toUpperCase() : '?' }));
+      }
     }
     this.sigT += dt;
     if (this.sigT > 0.5) { this.sigT = 0; this.refresh(false); }

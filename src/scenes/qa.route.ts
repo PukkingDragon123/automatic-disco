@@ -53,8 +53,9 @@ export async function run(engine: Engine, input: Input, P: URLSearchParams) {
     state: () => ({ station: L?.station, booked: L?.booked, err: L?.err, run: !!L?.run, mother: L?.mother, father: L?.father, vials: L?.vials.length, kid: L?.kid ? L.kid.bounds().max.toArray().concat(L.kid.bounds().min.toArray()).map((v) => +v.toFixed(2)) : null }),
   };
   W.__sc = sc;
-  // the ranch's furniture finishes building while the game runs (the lab pauses it): wait for the Breeding Pen to
+  // the ranch's rooms classify while the game runs (the lab pauses it): wait for the Breeding Pen to
   // be a classified room before opening, so a splice books for real
   const penUp = () => bq.R.penRooms().some((r) => bq.R.typeOf(r) === 'breeding_pen');
-  if (P.get('open') !== '0') { const t0 = performance.now(); while (!penUp() && performance.now() - t0 < 40000) await new Promise((r) => setTimeout(r, 250)); await new Promise((r) => setTimeout(r, Number(P.get('delay') ?? 300))); await sc.lab(); }
+  // detached: the game loop only starts ticking once run() returns
+  if (P.get('open') !== '0') void (async () => { const t0 = performance.now(); while (!penUp() && performance.now() - t0 < 40000) await new Promise((r) => setTimeout(r, 250)); await new Promise((r) => setTimeout(r, Number(P.get('delay') ?? 300))); await sc.lab(); })();
 }
