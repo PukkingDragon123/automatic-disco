@@ -1,169 +1,322 @@
-// The run's HUD (DESIGN.md 16): who you are and how long you have, the body's needs, the stomach and bowel, the
-// establishment checklist, the group, what the space in front offers, toasts, the tug and grapple meters, the call
-// radial, the drag box, the pause menu and the fade at death. It only reads the Game; the menu's actions are hooks.
+// The run's HUD (DESIGN.md 16), drawn as a naturalist's instruments in the corners of the view: who you are and the
+// line of your life (top left), the field notes of what establishing the species still needs and the group as
+// medallions (top right), the body's rose and wound chart (bottom left), the stomach cutaway (bottom right), the
+// journal of what just happened (top), what the space in front offers and the tug and grapple gauges (bottom), the
+// keys not yet learned, the call radial at the hand, the senses key, the pause and the death. It reads the Game only.
 import type { Game, Hud as HudI } from '../game/play';
-import { FOOD } from '../sim/stomach';
 import { CALLS } from '../game/calls';
+import { SP_COL } from '../game/senses';
+import { SPECIES, stageOf } from '../sim/species';
+import { el, svg, ico, keyCap, roman, kg, clamp, lerp, howDied } from './ink';
+import { prefs, learn, learned, onPrefs, uiZoom, live } from './prefs';
+import { Rose, Wounds } from './vitals';
+import { Gut } from './gut';
+import { Pack } from './pack';
+import { SettingsPanel } from './settings';
+import { drawing } from './specimen';
 
-const el = (tag: string, cls = '', parent?: HTMLElement, html = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; parent?.appendChild(e); return e; };
-const hex = (c: number) => '#' + c.toString(16).padStart(6, '0');
 export interface HudHooks { skills(open: boolean): void; endLife(): void; title(): void }
+const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]!);
+/** a prompt with its keys engraved: 'E / LMB: feed on the carcass' */
+function engrave(s: string): string {
+  let h = esc(s).replace(/\b(LMB|RMB|Shift|Space|Tab|Esc|Ctrl|[A-Z])\b(?![a-z'’])/g, (k) => keyCap(k));
+  h = h.replace(/(<\/b>)(?:\s*\/\s*(<b))/g, '$1<i class="sl">/</i>$2').replace(/^((?:<b[^]*?<\/b>(?:<i class="sl">\/<\/i>)?)+)(\s*\(hold\))?:\s*/, (_m, k, hold) => `${k}${hold ? '<i class="hold">hold</i>' : ''}<span class="sep"></span>`);
+  return h;
+}
+const KEYMAP: Record<string, string> = { w: 'move', a: 'move', s: 'move', d: 'move', Shift: 'run', Control: 'sneak', z: 'sneak', ' ': 'dodge', e: 'eat', f: 'drink', p: 'p', l: 'lie', g: 'groom', c: 'calls', v: 'senses', '1': '1', '2': '2', '3': '3', '4': '4', Tab: 'tab', Escape: 'esc' };
+const HINTS: [string, string, string][] = [['move', 'W A S D', 'move'], ['bite', 'LMB', 'bite'], ['run', 'Shift', 'run'], ['eat', 'E', 'eat'], ['drink', 'F', 'drink'], ['zoom', 'Wheel', 'zoom'],
+  ['calls', 'C', 'calls'], ['senses', 'V', 'senses'], ['lie', 'L', 'rest'], ['sneak', 'Ctrl', 'sneak'], ['dodge', 'Space', 'dodge'], ['groom', 'G', 'groom'], ['tab', 'Tab', 'evolve'], ['esc', 'Esc', 'pause']];
 
 export class Hud implements HudI {
   readonly root: HTMLElement;
-  private who: HTMLElement; private name: HTMLElement; private sub: HTMLElement; private life: HTMLElement; private time: HTMLElement;
-  private bars: Record<string, { row: HTMLElement; fill: HTMLElement; val: HTMLElement }> = {};
-  private chips: HTMLElement; private stom: HTMLElement; private gutRow: HTMLElement; private bowel: HTMLElement;
-  private estab: HTMLElement; private pack: HTMLElement; private prompt: HTMLElement; private toasts: HTMLElement;
-  private meter: HTMLElement; private radial: HTMLElement; private box: HTMLElement; private hurt: HTMLElement; private fade: HTMLElement;
-  private pause: HTMLElement | null = null;
-  private n = 0; private lastToasts = ''; private skillsOn = false;
+  private ident: HTMLElement; private nm: HTMLElement; private sub: HTMLElement; private lifeFill: SVGLineElement; private lifeRest: SVGLineElement; private lifeMk: SVGGElement;
+  private clock: HTMLElement; private sunDot: SVGCircleElement;
+  private journal: HTMLElement; private notes: HTMLElement; private noteRows: Record<string, HTMLElement> = {}; private epNum: HTMLElement;
+  private rose: Rose; private wounds: Wounds; private gut: Gut; private pack: Pack;
+  private prompt: HTMLElement; private tug: HTMLElement; private tugArc: SVGPathElement; private grap: HTMLElement; private grapMk: HTMLElement;
+  private hints: HTMLElement; private radial: HTMLElement; private radSecs: SVGGElement[] = []; private radName: HTMLElement; private radArc: SVGPathElement;
+  private senses: HTMLElement; private box: HTMLElement; private hurt: HTMLElement; private death: HTMLElement | null = null;
+  private pause: HTMLElement | null = null; private settings: SettingsPanel | null = null;
+  private n = 0; private skillsOn = false; private lastPrompt = '#'; private notesKey = ''; private sensKey = ''; private zoom = 1; private t0 = performance.now();
+  private toastSeen = new Map<string, string>(); private journalKey = ''; private deathT = 0; private lastNow = 0;
+  private offs: (() => void)[] = [];
   constructor(readonly G: Game, parent: HTMLElement, readonly hooks: HudHooks) {
-    const r = (this.root = el('div', 'ex-hud', parent));
-    this.hurt = el('div', 'ex-hurt', r);
-    // who: species, individual, life, the clock
-    this.who = el('div', 'ex-panel ex-who', r);
-    this.name = el('h2', '', this.who); this.sub = el('div', 'sub', this.who);
-    this.life = el('div', 'ex-life', this.who, '<i></i><b style="left:8%"></b><b style="left:25%"></b><b style="left:40%"></b><b style="left:85%"></b>');
-    this.time = el('div', 'ex-time', this.who);
-    // the body
-    const v = el('div', 'ex-panel ex-vitals', r);
-    el('div', 'ex-cap', v, 'Body');
-    for (const [k, label, col] of [['energy', 'Food', 'var(--ex-food)'], ['hydration', 'Water', 'var(--ex-water)'], ['stamina', 'Stamina', 'var(--ex-bone)'], ['rest', 'Rest', 'var(--ex-rest)'], ['health', 'Health', 'var(--ex-life)'], ['blood', 'Blood', 'var(--ex-blood)']] as const) {
-      const row = el('div', 'ex-bar', v); el('span', 'ex-cap', row, label);
-      const t = el('div', 't', row), fill = el('i', '', t); fill.style.background = col;
-      this.bars[k] = { row, fill, val: el('span', 'v', row) };
+    live.game = G;
+    const r = (this.root = el('div', 'x-hud', parent));
+    el('div', 'x-shade', r);
+    this.hurt = el('div', 'x-hurt', r);
+    // ---- who, and the line of a life
+    const id = (this.ident = el('div', 'x-ident', r));
+    this.nm = el('div', 'nm', id); this.sub = el('div', 'sub', id);
+    const ls = svg('svg', { viewBox: '0 0 230 22', class: 'life' }, id);
+    this.lifeRest = svg('line', { x1: 4, x2: 226, y1: 9, y2: 9, class: 'rest' }, ls);
+    this.lifeFill = svg('line', { x1: 4, x2: 4, y1: 9, y2: 9, class: 'lived' }, ls);
+    // the stages: a tick where each begins, its name under the middle of its stretch (the hatchling's is too short)
+    for (const f of [0, 0.08, 0.25, 0.4, 0.85, 1]) { const x = 4 + f * 222; svg('line', { x1: x, x2: x, y1: f % 1 ? 6 : 5, y2: f % 1 ? 12 : 13, class: 'tick' }, ls); }
+    for (const [a, b, t, st] of [[0.08, 0.25, 'juv', 'juvenile'], [0.25, 0.4, 'sub', 'subadult'], [0.4, 0.85, 'adult', 'adult'], [0.85, 1, 'elder', 'elder']] as const) {
+      const tx = svg('text', { x: 4 + ((a + b) / 2) * 222, y: 21, class: 'tl', 'text-anchor': 'middle' }, ls); tx.textContent = t; tx.dataset.st = st;
     }
-    this.chips = el('div', 'ex-chips', v);
-    // the gut
-    const g = el('div', 'ex-panel ex-gut', r);
-    el('div', 'ex-cap', g, 'Stomach');
-    this.stom = el('div', 'stom', g);
-    this.gutRow = el('div', 'row', g);
-    el('div', 'ex-cap', g, 'Bowel').style.marginTop = '8px';
-    const bw = el('div', 'ex-bar', g); bw.style.gridTemplateColumns = '1fr 34px';
-    const bt = el('div', 't', bw); this.bowel = el('i', '', bt); this.bowel.style.background = '#7a6a48';
-    this.bars.bowel = { row: bw, fill: this.bowel, val: el('span', 'v', bw) };
-    // establishment, the group
-    this.estab = el('div', 'ex-panel ex-estab', r);
-    this.pack = el('div', 'ex-panel ex-pack', r);
-    this.prompt = el('div', 'ex-panel ex-prompt', r);
-    this.toasts = el('div', 'ex-toasts', r);
-    this.meter = el('div', 'ex-panel ex-meter', r); this.meter.style.display = 'none';
-    this.radial = el('div', 'ex-radial', r); this.radial.style.display = 'none';
-    el('div', 'hub', this.radial);
-    CALLS.forEach((c, i) => { const a = (i / 6) * Math.PI * 2, s = el('div', 'ex-panel s', this.radial, `${c.name}<small>${c.text}</small>`); s.style.left = Math.sin(a) * 96 + 'px'; s.style.top = -Math.cos(a) * 82 + 'px'; });
-    this.box = el('div', 'ex-box', r); this.box.style.display = 'none';
-    el('div', 'ex-keys', r, '<kbd>WASD</kbd> move <kbd>Shift</kbd> run <kbd>Ctrl</kbd>/<kbd>Z</kbd> sneak <kbd>Space</kbd> dodge<br><kbd>LMB</kbd> bite <kbd>E</kbd> eat <kbd>F</kbd> drink <kbd>P</kbd> scat <kbd>L</kbd> lie / den <kbd>G</kbd> groom<br><kbd>C</kbd> calls <kbd>V</kbd> senses <kbd>1-4</kbd> orders <kbd>Wheel</kbd> zoom <kbd>Tab</kbd> evolution <kbd>Esc</kbd> pause');
-    this.fade = el('div', 'ex-fade', r);
+    this.lifeMk = svg('g', { class: 'mk' }, ls); svg('path', { d: 'M0 3.4 3 -1 -3 -1z' }, this.lifeMk);
+    this.clock = el('div', 'clock', id);
+    const dial = svg('svg', { viewBox: '0 0 20 20', class: 'dial' }, this.clock);
+    svg('path', { d: 'M2.5 10a7.5 7.5 0 0 0 15 0z', class: 'night' }, dial); svg('circle', { cx: 10, cy: 10, r: 7.5, class: 'ring' }, dial);
+    svg('line', { x1: 1, x2: 19, y1: 10, y2: 10, class: 'hz' }, dial);
+    this.sunDot = svg('circle', { r: 2.1, class: 'sun' }, dial);
+    el('span', 'txt', this.clock);
+    // ---- the journal (top), the field notes and the group (right)
+    this.journal = el('div', 'x-journal', r);
+    const notes = (this.notes = el('div', 'x-notes', r));
+    el('div', 'h', notes, '<span class="x-sc">Establish</span><i class="rule"></i>');
+    for (const [k, icon, label] of [['alive', 'track', 'alive'], ['gens', 'gens', 'generations'], ['den', 'den', 'den'], ['food', 'food', 'food secure']] as const)
+      this.noteRows[k] = el('div', `li ${k}`, notes, `${ico(icon)}<span class="x-sc lab">${label}</span><span class="viz"></span><svg class="tick" viewBox="0 0 16 16"><path d="M3 8.6 6.6 12 13 4" pathLength="1"/></svg>`);
+    const ep = el('div', 'ep', notes, `${ico('ep')}<span class="x-num n">0</span><span class="x-sc">evolution</span>${keyCap('Tab')}`);
+    this.epNum = ep.querySelector('.n')!;
+    el('div', 'stamp x-sc', notes, 'Established');
+    this.pack = new Pack(r);
+    // ---- the body (bottom left), the gut (bottom right)
+    const body = el('div', 'x-body', r);
+    this.rose = new Rose(body); this.wounds = new Wounds(body);
+    this.gut = new Gut(r);
+    // ---- what is in front, the gauges, the keys
+    this.prompt = el('div', 'x-prompt', r);
+    this.tug = el('div', 'x-tug', r);
+    const ts = svg('svg', { viewBox: '0 0 160 70' }, this.tug);
+    svg('path', { d: 'M14 62a66 66 0 0 1 132 0', class: 'base', pathLength: 1 }, ts);
+    this.tugArc = svg('path', { d: 'M14 62a66 66 0 0 1 132 0', class: 'fill', pathLength: 1 }, ts);
+    svg('line', { x1: 146, x2: 154, y1: 62, y2: 62, class: 'notch' }, ts);
+    el('div', 'pull', this.tug, ico('pull'));
+    this.grap = el('div', 'x-grap', r, '<div class="beam"><i></i><b class="brk"></b></div><div class="mash"></div>');
+    this.grapMk = this.grap.querySelector('.beam i')!;
+    this.hints = el('div', 'x-hints', r);
+    // ---- the call radial
+    this.radial = el('div', 'x-radial', r);
+    const rs = svg('svg', { viewBox: '-120 -120 240 240' }, this.radial);
+    svg('circle', { r: 96, class: 'ring' }, rs); svg('circle', { r: 24, class: 'hub' }, rs);
+    this.radArc = svg('path', { class: 'arc' }, rs);
+    CALLS.forEach((c, i) => {
+      const a = (i / 6) * Math.PI * 2, b = a + Math.PI / 6;
+      svg('line', { x1: Math.sin(b) * 28, y1: -Math.cos(b) * 28, x2: Math.sin(b) * 104, y2: -Math.cos(b) * 104, class: 'spoke', pathLength: 1 }, rs);
+      const g = svg('g', { class: 'sec', transform: `translate(${(Math.sin(a) * 66).toFixed(1)} ${(-Math.cos(a) * 66).toFixed(1)})` }, rs);
+      const t = document.createElement('template'); t.innerHTML = `<svg>${ico(c.id, 'g')}</svg>`;
+      const gl = t.content.firstElementChild!.firstElementChild as SVGSVGElement;
+      gl.setAttribute('x', '-13'); gl.setAttribute('y', '-13'); gl.setAttribute('width', '26'); gl.setAttribute('height', '26');
+      g.appendChild(gl);
+      const tx = svg('text', { y: 24, class: 'nm' }, g); tx.textContent = c.name;
+      this.radSecs.push(g);
+    });
+    this.radName = el('div', 'say', this.radial);
+    // ---- the senses key, the drag box
+    this.senses = el('div', 'x-senses', r);
+    this.box = el('div', 'x-box', r);
+    // learning the controls: every press of a key the hints name counts
+    const kd = (e: KeyboardEvent) => { if (e.repeat) return; const k = KEYMAP[e.key.length === 1 ? e.key.toLowerCase() : e.key]; if (k) learn(k); };
+    const wh = () => learn('zoom'), md = (e: MouseEvent) => { if (e.button === 0) learn('bite'); };
+    addEventListener('keydown', kd, true); addEventListener('wheel', wh, { passive: true }); addEventListener('mousedown', md, true);
+    const rz = () => this.rescale();
+    addEventListener('resize', rz);
+    this.offs.push(() => { removeEventListener('keydown', kd, true); removeEventListener('wheel', wh); removeEventListener('mousedown', md, true); removeEventListener('resize', rz); }, onPrefs(() => { this.rescale(); this.n = 0; }));
+    this.rescale();
+    // the last moments run slow: the run's clock is wound down through its own update while the end plays out
+    const run = Object.getPrototypeOf(G).update as Game['update'];
+    G.update = (dt: number, t: number) => run.call(G, dt * this.slow(), t);
+    this.offs.push(() => { delete (G as unknown as Record<string, unknown>).update; });
+  }
+  private rescale() { this.zoom = uiZoom(); this.root.style.setProperty('zoom', String(this.zoom)); document.getElementById('ui')?.classList.toggle('x-calm', prefs.calm); }
+  /** the time scale while the player dies: a held breath, then quickly on to the fade */
+  private slow() {
+    const o = this.G.over; if (!o) return 1;
+    const t = o.t;
+    return t < 0.25 ? lerp(1, 0.2, t / 0.25) : t < 0.6 ? 0.2 : t < 1.2 ? lerp(0.2, 1, (t - 0.6) / 0.6) : 2.4;
   }
   update(dt: number) {
     void dt;
-    const G = this.G, P = G.player;
+    const G = this.G, P = G.player, now = performance.now();
+    const rdt = Math.min(0.1, this.lastNow ? (now - this.lastNow) / 1000 : 0.016); this.lastNow = now;
     this.n++;
     if (G.skills !== this.skillsOn) { this.skillsOn = G.skills; this.hooks.skills(G.skills); }
+    this.root.classList.toggle('away', G.skills);
     if (!P) return;
-    // every frame: what follows the hand
-    this.drawRadial(); this.drawBox(); this.drawMeter();
-    if (this.n % 4) return;
-    const v = P.vit, sp = P.sp;
-    this.name.textContent = `${sp.name} ${P.id.split('-')[1]}`;
-    this.sub.textContent = `${P.sex === 'f' ? 'Female' : 'Male'} · ${P.stage} · generation ${P.g.gen ?? 1} · ${Math.round(P.mass)} kg`;
-    (this.life.firstChild as HTMLElement).style.width = `${Math.min(100, P.age * 100).toFixed(1)}%`;
-    const left = Math.max(0, (1 - P.age) * sp.lifeMin);
-    this.time.innerHTML = `<span>${G.clock.clock()} · ${G.clock.night ? 'night' : 'day'}</span><span>${G.clock.season} season</span><span>${left.toFixed(0)} min of life</span>`;
-    const set = (k: string, x: number, txt?: string, warn = false) => { const b = this.bars[k]; b.fill.style.width = `${Math.max(0, Math.min(100, x)).toFixed(1)}%`; b.val.textContent = txt ?? String(Math.round(x)); b.row.classList.toggle('warn', warn); };
-    set('energy', v.energy, v.fat > 1 ? `${Math.round(v.energy)}+` : undefined, v.warn.hunger);
-    set('hydration', v.hydration, undefined, v.warn.thirst);
-    set('stamina', v.stamina);
-    set('rest', 100 - v.fatigue, undefined, v.warn.tired);
-    set('health', v.health, undefined, v.health < 35);
-    set('blood', v.blood, undefined, v.warn.bleed);
-    set('bowel', P.st.bowelFill * 100, `${Math.round(P.st.bowelFill * 100)}%`, P.st.bowelFill > 0.85);
-    // status chips
-    const chips: [string, boolean][] = [];
-    if (v.bleeding > 0.02) chips.push([`bleeding ${v.wounds.filter((w) => w.bleed > 0.01).map((w) => w.region).join(', ')}`, true]);
-    for (const b of v.broken) chips.push([`broken ${b}`, true]);
-    if (v.warn.cold) chips.push(['cold', true]); if (v.warn.hot) chips.push(['overheating', true]);
-    if (v.warn.sick || v.illness > 20) chips.push(['sick', true]); if (v.toxin > 30) chips.push(['poisoned', true]);
-    if (v.warn.drown) chips.push(['drowning', true]);
-    if (P.sleeping) chips.push(['asleep', false]); else if (G.lying) chips.push(['lying down', false]);
-    if (P.gait === 'sneak') chips.push(['sneaking', false]); if (P.gait === 'swim') chips.push(['swimming', false]);
-    if (v.fat > 5) chips.push([`fat ${Math.round(v.fat)}`, false]);
-    const ch = chips.map(([t, bad]) => `<span class="ex-chip${bad ? ' bad' : ''}">${t}</span>`).join('');
-    if (this.chips.innerHTML !== ch) this.chips.innerHTML = ch;
-    // the stomach: what is in it, how far digested, against its capacity
-    const st = P.st, cap = st.cap, scale = Math.max(cap * 1.15, st.load);
-    let sh = '';
-    const by: Record<string, number> = {};
-    for (const p of st.pieces) { const m = p.mass * (1 - p.digested); if (m <= 0.001) continue; by[p.kind] = (by[p.kind] ?? 0) + m; sh += `<i style="width:${(m / scale * 100).toFixed(2)}%;background:${hex(FOOD[p.kind].col)}" title="${p.kind}"></i>`; }
-    sh += `<span class="cap" style="left:${(cap / scale * 100).toFixed(1)}%"></span>`;
-    this.stom.innerHTML = sh;
-    const kinds = Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, m]) => `${k} ${m < 1 ? m.toFixed(2) : m.toFixed(1)} kg`).join(' · ');
-    this.gutRow.innerHTML = `<span>${kinds || 'empty'}</span><span class="ex-num">${Math.round(st.fill * 100)}%</span>`;
-    // establishment
-    const E = G.estab, ep = G.meta.ep;
-    this.estab.innerHTML = `<div class="ex-cap">Establish the species</div>
-      <div class="li${E.alive >= 12 ? ' ok' : ''}"><span>Alive</span><span>${E.alive} / 12</span></div>
-      <div class="li${E.gens >= 2 ? ' ok' : ''}"><span>Generations</span><span>${E.gens} / 2</span></div>
-      <div class="li${E.den ? ' ok' : ''}"><span>Den or nest</span><span>${E.den ? 'claimed' : '—'}</span></div>
-      <div class="li${E.food >= 0.45 ? ' ok' : ''}"><span>Food security</span><span>${Math.round(E.food * 100)}%</span></div>
-      ${E.ok ? '<div class="stamp">ESTABLISHED</div>' : ''}
-      <div class="li" style="margin-top:8px"><span>Evolution points</span><span>${ep} EP</span></div>`;
-    // the group
-    const grp = G.creatures.filter((c) => c.group === 1 && !c.dead && !c.isPlayer);
-    const eggs = G.brood.nests.reduce((s, n) => s + n.eggs.length, 0);
-    if (!grp.length && !eggs) this.pack.style.display = 'none';
-    else {
-      this.pack.style.display = '';
-      let h = `<div class="ex-cap">Group · ${grp.length}${eggs ? ` · ${eggs} eggs` : ''}</div>`;
-      for (const c of grp.slice(0, 12)) h += `<div class="m${G.selected.has(c) ? ' sel' : ''}"><span>${c.sp.id !== sp.id ? c.sp.name : ''}${c.id.split('-')[1]} <span style="color:var(--ex-faint)">${c.sex} ${c.stage}${c.order ? ' · ' + c.order.kind : ''}</span></span><span class="t"><i style="width:${Math.max(0, c.vit.health)}%"></i></span><span class="b" title="bond">${Math.round(c.bond)}</span></div>`;
-      if (grp.length > 12) h += `<div class="keys">+${grp.length - 12} more</div>`;
-      h += `<div class="keys">1 follow · 2 hold · 3 hunt · 4 scatter${G.tactical ? ' · drag to select, right-click to order' : ' · zoom out for tactics'}</div>`;
-      this.pack.innerHTML = h;
-    }
-    this.prompt.textContent = G.over ? '' : G.prompt;
-    const tt = G.toasts.map((t) => t.msg).join('|');
-    if (tt !== this.lastToasts) { this.lastToasts = tt; this.toasts.innerHTML = G.toasts.map((t) => `<div class="ex-panel ex-toast">${t.msg}</div>`).join(''); }
-    this.hurt.style.opacity = String(Math.max(v.bleeding > 0.05 ? 0.5 : 0, v.health < 40 ? (40 - v.health) / 40 : 0, v.blood < 70 ? (70 - v.blood) / 50 : 0));
-    // the end
-    if (G.over) { this.fade.style.opacity = '1'; this.fade.innerHTML = `<h1>${sp.name} ${P.id.split('-')[1]} is dead</h1><p>${G.over.cause}. A hundred years go by…</p>`; }
+    // every frame: what follows the hand, the gauges, the stomach's physics
+    this.drawRadial(); this.drawBox(); this.drawMeters(); this.gut.update(P, now);
+    this.rose.update(P, G, rdt);
+    if (G.over) this.drawDeath(now);
     this.drawPause();
+    if (this.n % 3) return;
+    this.wounds.update(P, rdt * 3);
+    this.drawIdent(); this.drawJournal(); this.drawPrompt(); this.drawSenses();
+    if (this.n % 6) return;
+    this.drawNotes(); this.pack.update(G); this.drawHints();
+    const v = P.vit, sev = Math.max(v.bleeding > 0.05 ? 0.45 : 0, v.health < 40 ? (40 - v.health) / 40 : 0, v.blood < 70 ? (70 - v.blood) / 50 : 0);
+    this.hurt.style.opacity = G.over ? '0' : String(Math.min(1, sev).toFixed(2)); this.hurt.classList.toggle('beat', sev > 0.6);
+    this.root.classList.toggle('sensing', G.senses.on > 0.3); this.root.classList.toggle('tactical', G.tactical);
+  }
+  private drawIdent() {
+    const G = this.G, P = G.player!, sp = P.sp, C = G.clock;
+    const nm = `<span class="sp">${sp.name}</span><span class="no x-num">№ ${P.id.split('-')[1]}</span>`;
+    if (this.nm.innerHTML !== nm) this.nm.innerHTML = nm;
+    const sub = `${ico(P.sex === 'f' ? 'female' : 'male')}<i>${P.stage}</i><span class="dot">·</span><i>generation ${roman(Number(P.g.gen ?? 1))}</i><span class="dot">·</span><span class="x-num">${kg(P.mass)}</span>`;
+    if (this.sub.innerHTML !== sub) this.sub.innerHTML = sub;
+    const x = 4 + clamp(P.age) * 222;
+    this.lifeFill.setAttribute('x2', x.toFixed(1)); this.lifeMk.setAttribute('transform', `translate(${x.toFixed(1)} 5)`);
+    this.lifeRest.setAttribute('x1', x.toFixed(1));
+    const a = (C.dayT - 0.5) * Math.PI * 2;
+    this.sunDot.setAttribute('cx', (10 + Math.sin(a) * 7.5).toFixed(2)); this.sunDot.setAttribute('cy', (10 - Math.cos(a) * 7.5).toFixed(2));
+    this.sunDot.classList.toggle('moon', C.night);
+    const left = Math.max(0, (1 - P.age) * sp.lifeMin);
+    const t = `<span class="x-num">${C.clock()}</span>${ico(C.season === 'wet' ? 'water' : 'drought', 'x-ico s')}<i>${C.season} season</i><span class="dot">·</span><span class="x-num">${left >= 1 ? Math.floor(left) + '′' : Math.floor(left * 60) + '″'}</span><i>to live</i>`;
+    const tx = this.clock.lastElementChild as HTMLElement;
+    if (tx.innerHTML !== t) tx.innerHTML = t;
+    const stg = stageOf(P.age);
+    this.ident.classList.toggle('elder', stg === 'elder');
+    for (const tl of this.ident.querySelectorAll<SVGTextElement>('.tl')) tl.classList.toggle('cur', tl.dataset.st === stg);
+  }
+  private drawJournal() {
+    const G = this.G, list = G.toasts.slice(-3);
+    for (const t of list) if (!this.toastSeen.has(t.msg)) this.toastSeen.set(t.msg, G.clock.clock());
+    if (this.toastSeen.size > 40) { const k = [...this.toastSeen.keys()].slice(0, 20); for (const x of k) this.toastSeen.delete(x); }
+    const key = list.map((t) => t.msg).join('|');
+    if (key !== this.journalKey) {
+      this.journalKey = key;
+      const have = new Map<string, HTMLElement>();
+      for (const c of [...this.journal.children] as HTMLElement[]) { if (!list.some((t) => t.msg === c.dataset.m)) c.remove(); else have.set(c.dataset.m!, c); }
+      for (const t of list) if (!have.has(t.msg)) { const e = el('div', 'x-entry', this.journal, `<span class="x-num t">${this.toastSeen.get(t.msg)}</span><span class="m">${esc(t.msg)}</span>`); e.dataset.m = t.msg; }
+    }
+    for (const c of this.journal.children as unknown as HTMLElement[]) { const t = G.toasts.find((x) => x.msg === c.dataset.m); c.classList.toggle('old', !t || t.t > 4.6); }
+  }
+  private drawPrompt() {
+    const p = this.G.over ? '' : this.G.prompt;
+    if (p === this.lastPrompt) return;
+    this.lastPrompt = p;
+    this.prompt.innerHTML = p ? `<span>${engrave(p)}</span>` : '';
+    this.prompt.classList.toggle('on', !!p);
+    for (const b of this.prompt.querySelectorAll('.x-key')) { const k = b.textContent?.toLowerCase() ?? ''; if (k.length === 1 && learned(KEYMAP[k] ?? k)) b.classList.add('learned'); }
+  }
+  private drawNotes() {
+    const G = this.G, E = G.estab;
+    const key = `${E.alive}|${E.gens}|${E.den}|${Math.round(E.food * 100)}|${E.ok}|${G.meta.ep}`;
+    if (key === this.notesKey) return;
+    this.notesKey = key;
+    const R = this.noteRows, put = (k: string, ok: boolean, viz: string) => { R[k].classList.toggle('ok', ok); const v = R[k].querySelector('.viz')!; if (v.innerHTML !== viz) v.innerHTML = viz; };
+    let dots = ''; for (let i = 0; i < 12; i++) dots += `<i class="${i < E.alive ? 'on' : ''}"></i>`;
+    put('alive', E.alive >= 12, `<span class="dots">${dots}</span><span class="x-num">${E.alive}</span>`);
+    put('gens', E.gens >= 2, `<span class="gens"><b class="${E.gens >= 1 ? 'on' : ''}">I</b><b class="${E.gens >= 2 ? 'on' : ''}">II</b></span>`);
+    put('den', E.den, E.den ? '<i class="it">claimed</i>' : '<i class="it dim">none yet</i>');
+    put('food', E.food >= 0.45, `<span class="meter"><i style="width:${Math.round(clamp(E.food) * 100)}%"></i><b></b></span><span class="x-num">${Math.round(E.food * 100)}%</span>`);
+    this.notes.classList.toggle('done', E.ok);
+    this.epNum.textContent = String(G.meta.ep);
+  }
+  private drawHints() {
+    const want = HINTS.filter(([k]) => !learned(k)).slice(0, 7).map(([k]) => k);
+    for (const c of [...this.hints.children] as HTMLElement[]) if (!want.includes(c.dataset.k!)) { if (!c.classList.contains('gone')) { c.classList.add('gone'); setTimeout(() => c.remove(), 1400); } }
+    for (const k of want) {
+      if (this.hints.querySelector(`[data-k="${k}"]:not(.gone)`)) continue;
+      const h = HINTS.find((x) => x[0] === k)!;
+      const e = el('span', 'h', this.hints, `${h[1].split(' ').map((x) => keyCap(x)).join('')}<em>${h[2]}</em>`); e.dataset.k = k;
+    }
+  }
+  private drawSenses() {
+    const G = this.G, P = G.player!, on = G.senses.on;
+    this.senses.style.opacity = on.toFixed(2);
+    if (on < 0.05) return;
+    const smell = P.sp.senses.smell * (1 + (Number(P.g.senses ?? 0.5) - 0.5)) * 1.5;
+    const near = new Map<string, number>();
+    for (const c of G.creatures) if (c !== P && !c.dead && P.dist(c) < smell + 40) near.set(c.sp.id, (near.get(c.sp.id) ?? 0) + 1);
+    const see = P.sp.senses.see * (G.clock.night && !P.g.nightsight ? 0.5 : 1);
+    const key = [...near.entries()].map(([a, b]) => a + b).join() + '|' + Math.round(see);
+    if (key === this.sensKey) return;
+    this.sensKey = key;
+    const col = (id: string) => '#' + (SP_COL[id] ?? 0xffffff).toString(16).padStart(6, '0');
+    this.senses.innerHTML = `<div class="h x-sc">Senses</div>
+      <div class="li">${ico('scent')}<span><span class="x-sc">scent</span><i>trails, scat, carcass plumes · ${Math.round(smell)} m</i></span></div>
+      <div class="sp">${[...near.entries()].slice(0, 7).map(([id, n]) => `<span><b style="background:${col(id)}"></b>${SPECIES[id]?.name ?? id}<em class="x-num">${n}</em></span>`).join('') || '<i>no scent near</i>'}</div>
+      <div class="li">${ico('sound')}<span><span class="x-sc">sound</span><i>calls and fights, as rings</i></span></div>
+      <div class="li">${ico('cone')}<span><span class="x-sc">sight</span><i class="x-num">${Math.round(see)} m · ${P.sp.senses.fov}°</i></span></div>`;
   }
   private drawRadial() {
     const R = this.G.radial;
-    if (!R) { this.radial.style.display = 'none'; return; }
-    this.radial.style.display = ''; this.radial.style.left = R.x + 'px'; this.radial.style.top = R.y + 'px';
-    const s = this.radial.querySelectorAll('.s');
-    s.forEach((e, i) => e.classList.toggle('on', i === R.sel || (R.sel < 0 && i === 0)));
+    this.radial.classList.toggle('on', !!R);
+    if (!R) return;
+    const z = this.zoom;
+    this.radial.style.left = `${R.x / z}px`; this.radial.style.top = `${R.y / z}px`;
+    const sel = R.sel < 0 ? 0 : R.sel;
+    this.radSecs.forEach((g, i) => g.classList.toggle('sel', i === sel));
+    this.radial.classList.toggle('tap', R.sel < 0);
+    const a0 = (sel / 6) * Math.PI * 2 - Math.PI / 6 + 0.04, a1 = a0 + Math.PI / 3 - 0.08;
+    this.radArc.setAttribute('d', `M${(Math.sin(a0) * 96).toFixed(1)} ${(-Math.cos(a0) * 96).toFixed(1)}A96 96 0 0 1 ${(Math.sin(a1) * 96).toFixed(1)} ${(-Math.cos(a1) * 96).toFixed(1)}`);
+    const c = CALLS[sel], t = `<span class="x-sc">${c.name}</span><i>${c.text}</i>`;
+    if (this.radName.innerHTML !== t) this.radName.innerHTML = t;
   }
   private drawBox() {
-    const b = this.G.box;
+    const b = this.G.box, z = this.zoom;
     if (!b || (Math.abs(b.x1 - b.x0) < 4 && Math.abs(b.y1 - b.y0) < 4)) { this.box.style.display = 'none'; return; }
-    Object.assign(this.box.style, { display: '', left: Math.min(b.x0, b.x1) + 'px', top: Math.min(b.y0, b.y1) + 'px', width: Math.abs(b.x1 - b.x0) + 'px', height: Math.abs(b.y1 - b.y0) + 'px' });
+    Object.assign(this.box.style, { display: '', left: Math.min(b.x0, b.x1) / z + 'px', top: Math.min(b.y0, b.y1) / z + 'px', width: Math.abs(b.x1 - b.x0) / z + 'px', height: Math.abs(b.y1 - b.y0) / z + 'px' });
   }
-  private drawMeter() {
+  private drawMeters() {
     const G = this.G, P = G.player, t = G.feed.tug, g = G.combat.grapple;
-    if (g && P && (g.a === P || g.b === P)) {
-      const mine = g.a === P;
-      this.meter.style.display = '';
-      this.meter.innerHTML = `<div class="ex-cap">${mine ? 'Holding — it breaks loose at the mark' : 'Held — break free at the mark'}</div><div class="t"><i style="width:${(g.s * 100).toFixed(1)}%;background:${mine ? 'var(--ex-blood)' : 'var(--ex-life)'}"></i><b style="left:100%"></b></div>`;
-    } else if (t && t.grip) {
-      this.meter.style.display = '';
-      this.meter.innerHTML = `<div class="ex-cap">Tug — pull back to tear</div><div class="t"><i style="width:${Math.min(100, t.tension * 100).toFixed(1)}%"></i><b style="left:calc(100% - 2px)"></b></div>`;
-    } else this.meter.style.display = 'none';
+    const tugOn = !!(t && t.grip) && !G.over;
+    this.tug.classList.toggle('on', tugOn);
+    if (tugOn) { const k = clamp(t!.tension); this.tugArc.style.strokeDasharray = `${k.toFixed(3)} 1`; this.tug.classList.toggle('near', k > 0.8); }
+    const gOn = !!(g && P && (g.a === P || g.b === P)) && !G.over;
+    this.grap.classList.toggle('on', gOn);
+    if (gOn) {
+      const mine = g!.a === P;
+      this.grapMk.style.left = `${clamp(g!.s) * 100}%`;
+      this.grap.classList.toggle('mine', mine);
+      const m = this.grap.querySelector('.mash')!, want = mine ? `${keyCap('LMB')}<em>pin</em>${keyCap('Space')}<em>throw</em>${keyCap('A')}${keyCap('D')}<em>hold on</em>` : `${keyCap('A')}${keyCap('D')}<em>in turn, break free</em>`;
+      if (m.innerHTML !== want) m.innerHTML = want;
+      const alt = Math.floor(performance.now() / 180) % 2;
+      m.querySelectorAll('.x-key').forEach((k) => { const tx = k.textContent; k.classList.toggle('hot', (tx === 'A' && alt === 0) || (tx === 'D' && alt === 1)); });
+    }
   }
   private drawPause() {
     const G = this.G;
-    if (G.paused && !this.pause) {
-      this.pause = el('div', 'ex-pause', this.root);
-      const b = el('div', 'ex-panel box', this.pause, '<h2>Paused</h2>');
-      const btn = (t: string, f: () => void, cls = '') => { const x = el('button', cls, b, t) as HTMLButtonElement; x.onclick = f; };
-      btn('Resume', () => { G.paused = false; }, 'primary');
-      btn('Evolution (skills, quests)', () => { G.paused = false; G.skills = true; });
-      btn('End this life (go to CENTURY)', () => { G.paused = false; this.hooks.endLife(); });
-      btn('Leave to the title', () => this.hooks.title());
-    } else if (!G.paused && this.pause) { this.pause.remove(); this.pause = null; }
+    if (G.paused && !this.pause && !G.over) {
+      const p = (this.pause = el('div', 'x-pause', this.root));
+      const col = el('div', 'col', p);
+      el('div', 'h', col, '<span class="x-sc">Paused</span><i class="rule"></i>');
+      const menu = el('div', 'menu', col);
+      const btn = (t: string, k: string, f: () => void, cls = '') => { const b = el('button', 'x-btn ' + cls, menu, `<span>${t}</span>${k ? keyCap(k) : ''}`); b.onclick = f; return b; };
+      btn('Resume', 'Esc', () => { G.paused = false; }, 'primary');
+      btn('Evolution', 'Tab', () => { G.paused = false; G.skills = true; });
+      btn('Settings', '', () => this.openSettings(col));
+      btn('End this life', '', () => { G.paused = false; this.hooks.endLife(); });
+      btn('Leave to the title', '', () => this.hooks.title(), 'quiet');
+      // the life so far, as a page of notes
+      const f = G.facts, P = G.player!, m = Math.floor(G.elapsed / 60), s = Math.floor(G.elapsed % 60);
+      const row = (icon: string, k: string, v: string) => `<div class="r">${ico(icon)}<span class="x-sc">${k}</span><b></b>${v}</div>`;
+      const log = el('div', 'log', p, `<div class="fig"></div><div class="h"><span class="x-sc">Field log</span><i class="rule"></i></div>
+        ${row('track', 'lived', `<span class="x-num">${m}′${String(s).padStart(2, '0')}″</span>`)}${row('eat', 'mouthfuls', `<span class="x-num">${f.chunks}</span>`)}
+        ${row('hunt', 'kills', `<span class="x-num">${f.kills.length}</span>`)}${row('founders', 'largest group', `<span class="x-num">${f.group}</span>`)}
+        ${row('seal', 'quests met', `<span class="x-num">${G.questsDone.size}</span>`)}${row('gens', 'stage', `<i>${P.stage}</i>`)}`);
+      void drawing(P.sp.id, P.g).then((d) => { if (d && this.pause === p) log.querySelector('.fig')!.innerHTML = `<img src="${d.url}" alt="">`; });
+    } else if ((!G.paused || G.over) && this.pause) { this.settings?.dispose(); this.settings = null; this.pause.remove(); this.pause = null; }
   }
-  dispose() { this.root.remove(); }
+  private openSettings(col: HTMLElement) {
+    if (this.settings) return;
+    col.style.display = 'none';
+    this.settings = new SettingsPanel(this.pause!, () => { this.settings?.dispose(); this.settings = null; col.style.display = ''; });
+  }
+  private drawDeath(now: number) {
+    const G = this.G, P = G.player!, o = G.over!;
+    if (!this.death) {
+      this.deathT = now;
+      this.root.classList.add('dying');
+      const d = (this.death = el('div', 'x-death', this.root));
+      el('div', 'veil', d); el('div', 'ink', d);
+      const how = howDied(o.cause);
+      el('div', 'ep', d, `<div class="dag">${ico('dagger')}</div><h1><span class="x-sc">${P.sp.name}</span> <span class="x-num">№ ${P.id.split('-')[1]}</span></h1>
+        <p class="how">${esc(how)}</p><p class="when"><span class="x-num">${G.clock.clock()}</span> · ${G.clock.season} season · generation ${roman(Number(P.g.gen ?? 1))} · ${P.stage}</p>
+        <p class="next">A hundred years go by…</p>`);
+    }
+    const t = (now - this.deathT) / 1000;
+    this.death.classList.toggle('s1', t > 0.05); this.death.classList.toggle('s2', t > 1.1); this.death.classList.toggle('s3', t > 2.4); this.death.classList.toggle('s4', t > 3.1);
+  }
+  dispose() {
+    for (const f of this.offs) f();
+    if (live.game === this.G) live.game = null;
+    this.settings?.dispose();
+    this.rose.dispose(); this.wounds.dispose(); this.gut.dispose(); this.pack.dispose();
+    this.root.remove();
+    void this.t0;
+  }
 }

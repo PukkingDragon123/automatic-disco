@@ -791,3 +791,9 @@ export class Game implements Screen {
   get time() { return this.clock.clock(); }
   wrap(a: number) { return wrapA(a); }
 }
+
+/** a body from the run's own factory (the creatures team's createBody, else the placeholder), for the UI's specimen
+ *  plates, portraits and turntables (ui/specimen.ts); the caller disposes it */
+export function specimenBody(spId: string, g: Genome): ReturnType<BodyFactory> {
+  return bodyFactory().then((f) => f(spId, g)).catch(() => placeholderBody(spId, g));
+}
