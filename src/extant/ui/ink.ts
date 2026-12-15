@@ -166,6 +166,7 @@ export const ICONS: Record<string, string> = {
   solo: `${C(12, 7.6, 2.6)}|M7.4 20.4c.4-4.4 2.2-7 4.6-7s4.2 2.6 4.6 7|M17.8 11.4h3.4|M19.5 9.7v3.4`,
   founders: `${C(12, 6.4, 2.2)}|${C(5.8, 9.6, 1.9)}|${C(18.2, 9.6, 1.9)}|M8.4 18.6c.3-3.8 1.6-6 3.6-6s3.3 2.2 3.6 6|M2.6 20.4c.2-3.2 1.3-5.2 3.2-5.2s2.6 1.3 3 3|M21.4 20.4c-.2-3.2-1.3-5.2-3.2-5.2s-2.6 1.3-3 3`,
   close: 'M5.6 5.6l12.8 12.8|M18.4 5.6 5.6 18.4',
+  turn: 'M19.6 10.2A7.8 7.8 0 1 0 19 15.6|M20.2 4.8v5.4h-5.4',
 };
 /** the glyph as markup (for innerHTML templates) */
 export function ico(name: string, cls = 'x-ico', title = ''): string {

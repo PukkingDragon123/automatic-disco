@@ -303,10 +303,11 @@ export class Hud implements HudI {
       this.root.classList.add('dying');
       const d = (this.death = el('div', 'x-death', this.root));
       el('div', 'veil', d); el('div', 'ink', d);
-      const how = howDied(o.cause);
-      el('div', 'ep', d, `<div class="dag">${ico('dagger')}</div><h1><span class="x-sc">${P.sp.name}</span> <span class="x-num">№ ${P.id.split('-')[1]}</span></h1>
+      const k = P.killer, how = k && k !== P ? `killed by ${/^[aeiou]/i.test(k.sp.name) ? 'an' : 'a'} ${k.sp.name}` : howDied(o.cause);
+      const epi = el('div', 'ep', d, `<div class="fig"></div><div class="dag">${ico('dagger')}</div><h1><span class="x-sc">${P.sp.name}</span> <span class="x-num">№ ${P.id.split('-')[1]}</span></h1>
         <p class="how">${esc(how)}</p><p class="when"><span class="x-num">${G.clock.clock()}</span> · ${G.clock.season} season · generation ${roman(Number(P.g.gen ?? 1))} · ${P.stage}</p>
         <p class="next">A hundred years go by…</p>`);
+      void drawing(P.sp.id, P.g).then((dr) => { if (dr && this.death === d) epi.querySelector('.fig')!.innerHTML = `<img src="${dr.url}" alt="">`; });
     }
     const t = (now - this.deathT) / 1000;
     this.death.classList.toggle('s1', t > 0.05); this.death.classList.toggle('s2', t > 1.1); this.death.classList.toggle('s3', t > 2.4); this.death.classList.toggle('s4', t > 3.1);

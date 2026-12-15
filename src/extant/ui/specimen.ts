@@ -141,12 +141,18 @@ export class Turntable {
   body: CreatureBody | null = null;
   /** the camera's walk round the specimen (rad) and its speed */
   angle = 0.9; speed = 0.22; drag = 0;
+  /** the page's zoom (a Stage's z), so the canvas is drawn at the pixels it shows */
+  zoom = 1;
   private r: THREE.WebGLRenderer | null = null;
   private scene = new THREE.Scene(); private cam = new THREE.PerspectiveCamera(24, 1, 0.05, 400);
   private rig = new THREE.Group(); private shadow: THREE.Mesh; private key: THREE.DirectionalLight;
   private ctr = new THREE.Vector3(); private size = 1; private gen = 0; private raf = 0; private last = 0; private fade = 0;
   private down: { x: number; a: number } | null = null;
-  private pitch = 0.2; private dist = 1;
+  private dist = 1;
+  /** the camera's height over the specimen (rad) */
+  pitch = 0.2;
+  /** how much room round the specimen (1 fills the frame) */
+  room = 1;
   /** called once a frame after drawing (the plate's call-outs follow the parts) */
   onFrame: (() => void) | null = null;
   constructor(parent: HTMLElement, cls = 'x-turn') {
@@ -211,7 +217,7 @@ export class Turntable {
     const r = this.r; if (!r || !this.canvas.isConnected) return;
     const cv = this.canvas, w = cv.clientWidth, h = cv.clientHeight;
     if (!w || !h) return;
-    const pr = Math.min(1.5, devicePixelRatio || 1);
+    const pr = Math.min(2, Math.min(1.5, devicePixelRatio || 1) * this.zoom);
     if (cv.width !== Math.round(w * pr) || cv.height !== Math.round(h * pr)) { r.setPixelRatio(pr); r.setSize(w, h, false); }
     this.drag = Math.max(0, this.drag - dt);
     if (!this.down && this.drag <= 0) this.angle += this.speed * dt;
@@ -220,7 +226,7 @@ export class Turntable {
     if (b) b.drive(dt, idle(0));
     // the camera walks round the centre at a fixed pitch; the specimen fills the frame
     this.cam.aspect = w / h;
-    const fit = this.size * 0.5 / Math.tan((this.cam.fov * Math.PI) / 360) * 1.02 / Math.min(1, this.cam.aspect * 0.62);
+    const fit = this.size * 0.5 / Math.tan((this.cam.fov * Math.PI) / 360) * 1.02 * this.room / Math.min(1, this.cam.aspect * 0.62);
     this.dist = fit;
     const cp = Math.cos(this.pitch);
     this.cam.position.set(this.ctr.x + Math.sin(this.angle) * cp * fit, this.ctr.y + Math.sin(this.pitch) * fit + this.size * 0.05, this.ctr.z + Math.cos(this.angle) * cp * fit);
