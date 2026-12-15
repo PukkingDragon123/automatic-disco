@@ -13,6 +13,7 @@ import { loadGlb, cloneGlb } from '../models/glb';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { gbuf } from '../gfx/gbuf';
+import { pixelArtSampling } from '../gfx/texSample';
 import { GLB_MACHINES } from '../factory/glbMachines';
 
 // ------------------------------------------------------------------ the lowpix models (src/research/art/*.json ->
@@ -25,7 +26,7 @@ function lowpix(name: string, dir = 'progression'): Promise<THREE.Group | null> 
       g.scene.traverse((n) => {
         const m = n as THREE.Mesh; if (!m.isMesh) return;
         const old = m.material as THREE.MeshStandardMaterial, map = old.map;
-        if (map) { map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestMipmapNearestFilter; map.colorSpace = THREE.SRGBColorSpace; map.needsUpdate = true; }
+        if (map) { map.colorSpace = THREE.SRGBColorSpace; pixelArtSampling(map); }
         const mat = new THREE.MeshLambertMaterial({ map, side: old.side, alphaTest: 0.5 }); gbuf(mat, 1);
         m.material = mat; m.castShadow = true; m.receiveShadow = true;
       });

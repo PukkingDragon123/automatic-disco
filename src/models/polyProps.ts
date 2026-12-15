@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { gbuf } from '../gfx/gbuf';
+import { pixelArtSampling } from '../gfx/texSample';
 
 // the pixel-hd restyles (lowpix --style pixel-hd: palette-quantised, outlined, 96 texels per metre) win over the
 // older painted ones
@@ -29,7 +30,7 @@ function load(id: string): Promise<Loaded | null> {
       const m = o as THREE.Mesh; if (!m.isMesh) return;
       const src = m.material as THREE.MeshBasicMaterial;
       const map = src.map ?? null;
-      if (map) { map.colorSpace = THREE.SRGBColorSpace; map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestMipmapLinearFilter; map.needsUpdate = true; }
+      if (map) { map.colorSpace = THREE.SRGBColorSpace; pixelArtSampling(map); }
       const mat = new THREE.MeshLambertMaterial({ map, color: 0xffffff, side: src.side ?? THREE.FrontSide, alphaTest: src.alphaTest || 0, transparent: false });
       gbuf(mat, 1);
       m.material = mat; m.castShadow = true; m.receiveShadow = true;

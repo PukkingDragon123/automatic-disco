@@ -7,6 +7,7 @@ import { Kit, std, glow, TAU } from './kit';
 import { machSheet, hazardTex, armSheet, COL } from './tex';
 import type { Colony } from './colony';
 import { clamp, damp } from '../core/rand';
+import { halos } from '../gfx/halo';
 import { CATALOG, type CatId } from './catalog';
 import { lowpixModel, nodes } from './models';
 import type { Order } from '../logistics/sites';
@@ -98,7 +99,7 @@ export class Structure {
       k.beam([0, 3.95, 0], [0.7, 4.1, 0], 0.08, 0.08, white);
       k.box(0.5, 0.18, 0.36, paint, { p: [0.85, 4.05, 0], r: [0, 0, -0.35] });
       this.lens = glow(0xfff1d0, 2.6); k.box(0.42, 0.02, 0.28, this.lens, { p: [0.87, 3.95, 0], r: [0, 0, -0.35] });
-      this.light = new THREE.PointLight(0xffe2b0, 0, 14, 1.6); this.light.position.set(0.9, 3.6, 0); M.add(this.light);
+      this.light = new THREE.PointLight(0xffe2b0, 0, 14, 1.6); this.light.position.set(0.9, 3.6, 0); M.add(this.light); halos.add(this.light);
     } else if (this.kind === 'sensor') {
       k.cyl(0.12, 0.16, 4.2, white, { p: [0, 2.3, 0] }, 10);
       for (const y of [1.5, 3.0]) k.cyl(0.2, 0.2, 0.12, dark, { p: [0, y, 0] }, 10);

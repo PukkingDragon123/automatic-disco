@@ -13,6 +13,7 @@ import { placeModel } from '../models/polyProps';
 import { mergeStatic } from '../gfx/mergeStatic';
 import { matMaterial } from '../gfx/mat';
 import { gbuf, F_EMIT } from '../gfx/gbuf';
+import { halos } from '../gfx/halo';
 import { unitOf } from '../world/resources3d/piles';
 import { meshesOf } from '../world/resources3d/mats';
 
@@ -192,7 +193,9 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
   }
   const embers = flames[0];
   placeModel(root, 'pot_enamel_01', { x: fire.x, y: L(fire.x, fire.z) + 0.62, z: fire.z, s: 0.9 });
-  const light = new THREE.PointLight(0xff9a48, 6, 9, 1.6); light.position.set(fire.x, L(fire.x, fire.z) + 0.6, fire.z); root.add(light);
+  // the fire's light: a warm pool on the ground, the seat and the camp's things round it, flickering with the flames
+  const light = new THREE.PointLight(0xff9440, 8, 12, 1.5); light.position.set(fire.x, L(fire.x, fire.z) + 0.6, fire.z); root.add(light);
+  halos.add(light);
   // ---- the seat: a log by the fire facing the pod side; a firewood stack against the wreck
   const seatLog = unit('wood', 1, 2); seatLog.scale.set(1.25, 1.35, 1.35); seatLog.rotation.y = 0.4; add(seatLog, fire.x - 0.15, fire.z - 0.95, 0);
   const seat = new V(fire.x - 0.15, 0, fire.z - 0.85);
@@ -254,7 +257,8 @@ export function buildCamp(ground: (x: number, z: number) => number, x: number, z
     root, fire, seat, bed: new V(0.6, 0, -2.1), light,
     update(dt, t) {
       flames.forEach((f, k) => { const s = 0.75 + Math.sin(t * (9 + k * 2.3) + k) * 0.2 + Math.sin(t * 23 + k * 5) * 0.08; f.scale.set(s * 0.9, s * (1.1 + Math.sin(t * 6 + k) * 0.25), s * 0.9); f.rotation.y = t * (1 + k * 0.3); });
-      light.intensity = 5 + Math.sin(t * 11) * 0.8 + Math.sin(t * 27) * 0.5;
+      light.intensity = 7.5 + Math.sin(t * 11) * 0.9 + Math.sin(t * 27) * 0.6 + Math.sin(t * 2.3 + Math.sin(t * 0.7) * 2) * 0.7;
+      light.position.x = fire.x + Math.sin(t * 13) * 0.04; light.position.z = fire.z + Math.cos(t * 9.7) * 0.04;
       rag.rotation.y = Math.sin(t * 2.1) * 0.35; rag.rotation.x = Math.sin(t * 3.3) * 0.12;
       void dt;
     },

@@ -13,11 +13,13 @@
 //
 // Materials, by the name the exporter gave them: 'body' lit Lambert, 'emit' unlit and blooming (F_EMIT), 'glass'
 // alpha blended, 'screen' a dark face where a live screen texture goes. All go through gbuf (the G-buffer contract,
-// src/gfx/gbuf.ts) and the atlas is sampled with NearestFilter, no mipmaps: crisp texels at every distance.
+// src/gfx/gbuf.ts). The atlas is sampled nearest up close (crisp texels) and mipmapped with anisotropy far off, so a
+// machine across the map does not sparkle (gfx/texSample.ts).
 // Models stand on y = 0, face +z, metres. Animated parts are nodes named in the model script (e.g. 'part0', 'lamp').
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { gbuf, F_EMIT, type GFlag } from '../gfx/gbuf';
+import { pixelArtSampling } from '../gfx/texSample';
 import { V9 } from './v9.gen';
 
 export interface GlbNode { at: [number, number, number]; parent: string | null; kind: 'part' | 'anchor' | 'screen' }
@@ -48,8 +50,7 @@ let loader: GLTFLoader | null = null;
 function crisp(t: THREE.Texture | null) {
   if (!t) return;
   t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.anisotropy = 1;
-  t.needsUpdate = true;
+  pixelArtSampling(t);
 }
 /** turn the exporter's materials into the game's (shared by every clone of this model) */
 function convert(name: string, src: THREE.Material): THREE.Material {

@@ -1,5 +1,6 @@
 // Flora species and their sprite atlas. Each species is grown (plantStyle) into a few variant structures; each is
-// drawn as hand-made pixel art at 32 px/m from the master palette (the far LOD) and kept for the 3D mesher.
+// drawn as hand-made pixel art at 32 px/m from the master palette (the far LOD) and kept for the 3D mesher. The
+// ground cover, seen at the camera's feet, lands on the atlas four times finer (Scale2x twice: 128 texels a metre).
 import * as THREE from 'three';
 import { PixelCanvas, makeRamp, mixHex, scaleHex, toRGB } from '../limbo/gfx/pixel';
 import { Rand, clamp } from '../core/rand';
@@ -9,6 +10,7 @@ import { PAINT as STYLE, ANIM, GROW, FLAT, type Plant } from './plantStyle';
 import { paintGround, type GroundSprite } from './groundArt';
 import { HERO_FLAT } from './heroArt';
 import { RAMPS, type RampName } from '../art/palette';
+import { scale2x } from './floraTex';
 
 export type Arch = 'tuft' | 'reed' | 'fern' | 'shrub' | 'broadleaf' | 'umbrella' | 'palm' | 'weeper' | 'spike' | 'rosette' | 'coral' | 'fungus' | 'bulb' | 'barrel' | 'crystalbloom' | 'lily' | 'eyeflower' | 'fiddle' | 'snaptrap' | 'pitcher' | 'sundew' | 'sail' | 'lure' | 'bloom' | 'crust';
 export const PX = 32;
@@ -179,12 +181,20 @@ export function buildFloraAtlas(species: PlantSpecies[], pal: Palette, seed: num
   const S = 2048;
   const data = new Uint8ClampedArray(S * S * 4);
   let sx = 1, sy = 1, rowH = 0;
-  const place = (pc: PixelCanvas, hm: number): Sprite => {
-    if (sx + pc.w + 1 > S) { sx = 1; sy += rowH + 2; rowH = 0; }
-    if (sy + pc.h + 1 > S) throw new Error('flora atlas full');
-    for (let y = 0; y < pc.h; y++) data.set(pc.data.subarray(y * pc.w * 4, (y + 1) * pc.w * 4), ((sy + y) * S + sx) * 4);
-    const sp: Sprite = { u0: sx / S, v0: sy / S, du: pc.w / S, dv: pc.h / S, w: pc.w / PX, h: pc.h / PX, pw: pc.w, ph: pc.h, ax: 0.5 };
-    sx += pc.w + 2; rowH = Math.max(rowH, pc.h);
+  /** where a w x h image would go (the next place on the row, else the start of the next row), or null when full */
+  const spot = (w: number, h: number) => sx + w + 1 <= S ? (sy + h + 1 <= S ? { x: sx, y: sy, wrap: false } : null) : (sy + rowH + 2 + h + 1 <= S ? { x: 1, y: sy + rowH + 2, wrap: true } : null);
+  /** pc on the atlas, after up Scale2x passes while there is room (its size in metres stays the drawing's) */
+  const place = (pc: PixelCanvas, hm: number, up = 0): Sprite => {
+    let px = new Uint32Array(new Uint8Array(pc.data).buffer), w = pc.w, h = pc.h;
+    for (let k = 0; k < up && spot(w * 2, h * 2); k++) { px = scale2x(px, w, h); w *= 2; h *= 2; }
+    const at = spot(w, h);
+    if (!at) throw new Error('flora atlas full');
+    if (at.wrap) { sy = at.y; rowH = 0; }
+    sx = at.x;
+    const b8 = new Uint8Array(px.buffer);
+    for (let y = 0; y < h; y++) data.set(b8.subarray(y * w * 4, (y + 1) * w * 4), ((sy + y) * S + sx) * 4);
+    const sp: Sprite = { u0: sx / S, v0: sy / S, du: w / S, dv: h / S, w: pc.w / PX, h: pc.h / PX, pw: w, ph: h, ax: 0.5 };
+    sx += w + 2; rowH = Math.max(rowH, h);
     void hm;
     return sp;
   };
@@ -202,7 +212,7 @@ export function buildFloraAtlas(species: PlantSpecies[], pal: Palette, seed: num
   }
   // ground cover: tussocks, clover, flowers, young ferns, mushrooms, sedges, pebbles, litter and twig decals
   const detail: Sprite[] = [], detailInfo: GroundSprite[] = [];
-  for (const g of paintGround(pal, seed, biome)) { detail.push(place(g.pc, 0.2)); detailInfo.push(g); }
+  for (const g of paintGround(pal, seed, biome)) { detail.push(place(g.pc, 0.2, 2)); detailInfo.push(g); }
   const tex = new THREE.DataTexture(new Uint8Array(data.buffer), S, S, THREE.RGBAFormat, THREE.UnsignedByteType);
   tex.mipmaps = mipChain(new Uint8Array(data.buffer), S);
   tex.generateMipmaps = false;

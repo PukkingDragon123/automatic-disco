@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { GN_DECL } from '../gfx/gbuf';
 import { SHADER_NOISE, FOW_FN, WIND_FN } from './glsl';
+import { FLORA_ATLAS, FLORA_ATLAS_H } from './floraTex';
 
 /**
  * Per-plant state texture (3 texels per plant, 512 wide):
@@ -220,7 +221,7 @@ vec2 uvA = glbT ? vMapUv - vec2(2.0, 0.0) : vMapUv;
 vec4 tB = texture2D(uBark, vMapUv), tA = texture2D(map, uvA, massK ? -1.0 : 0.0);
 vec4 texel = (barkK && !glbT) ? tB : tA;
 // mip-safe coverage: thin leaflets stay a solid silhouette far away
-vec2 dd = fwidth(uvA) * vec2(1024.0, 2048.0);
+vec2 dd = fwidth(uvA) * vec2(${FLORA_ATLAS.toFixed(1)}, ${FLORA_ATLAS_H.toFixed(1)});
 float alM = texel.a * (1.0 + max(0.0, log2(max(max(dd.x, dd.y), 1.0))) * 0.42);
 if (!barkK && !massK && !isK(vKind, 4.0) && !isK(vKind, 6.0) && !isK(vKind, 11.0) && !isK(vKind, 12.0) && alM < 0.5) discard;
 // ember drops the deciduous leaves, frost leaves the crowns bare

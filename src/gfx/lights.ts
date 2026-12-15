@@ -48,12 +48,13 @@ export interface Env {
   golden: number;
 }
 
-// contact-hardening PCF for the directional (sun) shadow, in place of three's 5-tap disk
+// contact-hardening PCF for the directional (sun) shadow, in place of three's 5-tap disk (a canopy's penumbra is kept
+// narrow enough that the gaps between its leaf clumps still come through as dappled sun on the ground)
 THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
   /shadow = \(\s*texture\( shadowMap, vec3\( shadowCoord\.xy \+ vogelDiskSample\( 0, 5, phi \)[\s\S]*?\) \* 0\.2;/,
   `float far = 0.0;
 				for ( int i = 0; i < 2; i ++ ) far += 1.0 - texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 2, phi + 1.7 ) * radius * 2.6, shadowCoord.z - 0.006 ) );
-				float rr = radius * mix( 0.4, 1.7, far * 0.5 );
+				float rr = radius * mix( 0.45, 1.05, far * 0.5 );
 				shadow = 0.0;
 				for ( int i = 0; i < 5; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 5, phi ) * rr, shadowCoord.z ) );
 				shadow *= 0.2;`);
@@ -141,10 +142,13 @@ export class Sun {
     this.light.updateMatrixWorld();
   }
   private fillSet = -1; private keySet = -1;
+  private readonly bounceSet = new THREE.Color(-1, -1, -1); private readonly goldSet = new THREE.Color(-1, -1, -1);
   /** the modelling light over what the climate set: the key never climbs past ~52 degrees (a noon sun straight down
-   *  flattens every form; this one still throws a shadow a form can sit in), and by day the sky fill is held under
-   *  the key (about 1 : 3.5), so the shade reads as shade, cool and deep, not a second blue key; by night the moon
-   *  is a touch stronger, enough to model the land in cool light round the lamps' warm pools */
+   *  flattens every form; this one still throws a shadow a form can sit in), and by day the sky fill is held a little
+   *  under the key, so the shade reads as shade, cool and blue, not a second key; the day's key is golden; the land's
+   *  bounce keeps its warmth but not its full green (a grass world would otherwise paint every shade green); by night
+   *  the moon is a touch stronger, enough to model the land in cool light round the lamps' warm pools.
+   *  (Each is applied once to what the climate set: a value it has not set again this frame is left alone.) */
   private look() {
     const d = this.dir;
     if (d.y > 0.79) {
@@ -154,10 +158,13 @@ export class Sun {
       const k = Math.sqrt(1 - 0.79 * 0.79) / Math.hypot(hx, hz);
       d.set(hx * k, 0.79, hz * k).normalize();
     }
-    const h = this.hemi;
-    if (h.intensity !== this.fillSet) { h.intensity *= 1 - 0.3 * Math.min(1, Math.max(0, this.env.day)); this.fillSet = h.intensity; }
+    const h = this.hemi, day = Math.min(1, Math.max(0, this.env.day));
+    if (h.intensity !== this.fillSet) { h.intensity *= 1 - 0.15 * day; this.fillSet = h.intensity; }
+    const gc = h.groundColor;
+    if (!gc.equals(this.bounceSet)) { const l = lum(gc); gc.lerp(_w.setRGB(l * 1.12, l * 0.98, l * 0.84), 0.55); this.bounceSet.copy(gc); }
     const L = this.light, night = 1 - Math.min(1, this.env.day / 0.15);
     if (L.intensity !== this.keySet) { L.intensity *= 1 + 0.5 * night; this.keySet = L.intensity; }
+    if (!L.color.equals(this.goldSet)) { const l = lum(L.color); L.color.lerp(_w.copy(GOLD).multiplyScalar(l / lum(GOLD)), 0.3 * day); this.goldSet.copy(L.color); }
   }
   /** the sky probe from the fill's colours and the sun: S(w) - H(w), with H the hemisphere light's own radiance
    *  (a + b y), projected on 64 directions; its mean is dropped so only the direction of the light changes */
@@ -197,6 +204,10 @@ const SKY_DIRS: THREE.Vector3[] = (() => {
   return out;
 })();
 const _s = new THREE.Color(), _gc = new THREE.Color(), _sc = new THREE.Color(), _r = new THREE.Vector3(), _basis: number[] = new Array(9).fill(0);
+/** the day's key: golden sunlight */
+const GOLD = new THREE.Color(1, 0.8, 0.55);
+const lum = (c: THREE.Color) => c.r * 0.2126 + c.g * 0.7152 + c.b * 0.0722;
+const _w = new THREE.Color();
 const _g = new THREE.Color(), _q = new THREE.Quaternion(), _qi = new THREE.Quaternion(), _z = new THREE.Vector3(), _p = new THREE.Vector3();
 
 // ================================================================ interiors

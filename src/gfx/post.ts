@@ -33,6 +33,8 @@ import { RAMPS } from '../art/palette';
 import { AREA_U, AREA_MAX, gbufSweep } from './gbuf';
 // (the sun's contact-hardening shadow chunk is patched there: load it before any material compiles)
 import './lights';
+import { halos } from './halo';
+import { canopy } from './canopy';
 
 const VERT = /* glsl */`
 varying vec2 vUv;
@@ -89,6 +91,28 @@ vec3 finish(vec3 col, vec2 uv) {
 }
 `;
 
+/** sun flecks (the AO pass) and the beams over them (the shafts): the gaps between the leaves as the sun sees them.
+ *  q is a point's place on the plane square to the sun, the same all along a sunbeam, so a fleck on the ground and
+ *  its beam in the air above are one pattern. Needs uSunDir, uTime, tCanopy and uCanN. */
+const FLECK = /* glsl */`
+float fkH(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float fkN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(fkH(i), fkH(i + vec2(1.0, 0.0)), f.x), mix(fkH(i + vec2(0.0, 1.0)), fkH(i + vec2(1.0, 1.0)), f.x), f.y); }
+vec2 fkQ(vec3 P) { vec3 e1 = normalize(cross(uSunDir, vec3(0.0, 1.0, 0.0)) + vec3(1e-4, 0.0, 0.0)), e2 = cross(e1, uSunDir); return vec2(dot(P, e1), dot(P, e2)); }
+/** the gaps (the flecks are where this is high), swaying a little as the leaves do */
+float fkM(vec2 q) { vec2 sw = vec2(sin(uTime * 0.9 + q.y * 0.3), cos(uTime * 0.7 + q.x * 0.3)) * 0.05; return fkN(q * 2.3 + sw + 9.1) * 0.6 + fkN(q * 5.2 + sw * 2.0 + 1.3) * 0.4; }
+/** the spots of sun through a crown of this cover: a fifth of the ground under a dense one, twice that under a thin one */
+float fkSpot(vec2 q, float cover) { float th = mix(0.52, 0.62, cover); return smoothstep(th, th + 0.05, fkM(q)) * 0.8; }
+/** the canopy over P along the sun's ray (the canopy map, flora.ts): (cover 0..1, height of the crowns' underside).
+ *  Two first guesses up the ray (a shrub's height, a tree's), then the map again where the ray meets that underside. */
+vec2 fkCanopy(vec3 P) {
+  vec2 dxz = uSunDir.xz / max(uSunDir.y, 0.2);
+  vec2 a = texture2D(tCanopy, (P.xz + dxz * 1.2) / uCanN).rg, b = texture2D(tCanopy, (P.xz + dxz * 3.5) / uCanN).rg;
+  vec2 cv = a.g > b.g ? a : b;
+  float Y = cv.g > 0.01 ? cv.r / cv.g : P.y + 3.0;
+  cv = texture2D(tCanopy, (P.xz + dxz * max(0.3, Y - P.y)) / uCanN).rg;
+  return vec2(cv.g, cv.g > 0.01 ? cv.r / cv.g : -1e4);
+}`;
 const COMPOSITE = /* glsl */`
 precision highp float;
 varying vec2 vUv;
@@ -112,6 +136,9 @@ uniform int uRaySteps;
 uniform mat4 uInvProj, uCamWorld, uShadowM;
 uniform vec3 uCamPos, uSunDir, uSunCol, uSkyCol, uHazeCol, uMistCol;
 uniform vec2 uWind;
+uniform sampler2D tCanopy;
+uniform float uCanN;
+${FLECK}
 // climate and the sky
 uniform float uSnow, uFrost, uIce, uDry, uAutumn, uDust, uAsh, uRed, uEclipse, uFlash, uCloudK, uAurora, uNight, uDay;
 uniform vec3 uSkyZen, uSkyHor, uSunSky, uMoonSky, uSunDisk;
@@ -129,7 +156,7 @@ float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00
 vec3 worldAt(vec2 uv, float d) { vec4 v = uInvProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v /= v.w; return (uCamWorld * v).xyz; }
 
 /** haze, mist and light shafts between the eye and P (dist along rd) */
-vec3 atmosphere(vec3 col, vec3 P, vec3 rd, float dist, bool bg) {
+vec3 atmosphere(vec3 col, vec3 P, vec3 rd, float dist, bool bg, float litP) {
   float D = bg ? 700.0 : dist;
   // light shafts: the air above the hit point marched through the shadow map (lit air glows, shaded air does not)
   float lit = 1.0;
@@ -138,12 +165,17 @@ vec3 atmosphere(vec3 col, vec3 P, vec3 rd, float dist, bool bg) {
     vec3 S = P - rd * span;
     float stp = span / float(uRaySteps), j = ign(gl_FragCoord.xy);
     float acc = 0.0, ws = 0.0;
+    // under a crown the shaded air carries beams through the gaps between the leaves: the flecks' own spots,
+    // followed back up the sun's ray (one canopy look-up, half way along the marched air)
+    vec2 cn = uCanN > 1.5 ? fkCanopy(P - rd * span * 0.5) : vec2(0.0, -1e4);
+    float bk = smoothstep(0.05, 0.4, cn.x);
     for (int i = 0; i < 16; i++) {
       if (i >= uRaySteps) break;
       vec3 Q = S + rd * (float(i) + j) * stp;
       vec4 sc = uShadowM * vec4(Q, 1.0);
       float l = 1.0;
       if (sc.x > 0.001 && sc.x < 0.999 && sc.y > 0.001 && sc.y < 0.999 && sc.z < 1.0) l = texture(tShadow, vec3(sc.xy, sc.z - 0.002));
+      if (bk > 0.0 && l < 0.99 && Q.y < cn.y - 0.3) l = max(l, fkSpot(fkQ(Q), cn.x) * bk);
       float w = exp(-max(0.0, Q.y - P.y) * 0.25);
       acc += l * w; ws += w;
     }
@@ -153,7 +185,9 @@ vec3 atmosphere(vec3 col, vec3 P, vec3 rd, float dist, bool bg) {
     float phase = 0.6 + 1.6 * pow(max(0.0, cosT * 0.5 + 0.5), 6.0);
     // lit air glows, shaded air stays clear: the beams read against the shade without veiling the sunlit ground
     float a = (1.0 - exp(-uRays * span * 0.025)) * phase;
-    col = col * (1.0 - a * 0.05) + uSunCol * (a * lit * lit * 0.055);
+    // (the beams show against shade: over a sunlit surface the lit air is mostly lost in its glare; the square keeps
+    // half-lit air from lifting every shadow into a murk)
+    col = col * (1.0 - a * 0.06) + uSunCol * (a * lit * lit * 0.14 * (1.0 - 0.7 * litP));
   }
   // low mist: exponential height fog integrated along the ray, thickened in drifting patches near the ground
   if (uMist > 0.0) {
@@ -214,6 +248,25 @@ vec3 beams(vec3 rd, float dist, bool bg) {
     acc += uGlowC[i].rgb * (I * fall * lobe);
   }
   return acc * uBeam;
+}
+
+/** outdoors: the glow of a fire or a lamp hanging in the night air round it (the same 1 / d^2 in-scatter along the
+ *  whole view ray, no ceiling) */
+vec3 halos(vec3 rd, float dist, bool bg) {
+  float tb = bg ? 400.0 : dist;
+  vec3 acc = vec3(0.0);
+  for (int i = 0; i < GLOW_MAX; i++) {
+    if (i >= uGlowN) break;
+    vec4 lp = uGlowP[i];
+    vec3 w = lp.xyz - uCamPos;
+    float s0 = dot(w, rd);
+    float h = sqrt(max(dot(w, w) - s0 * s0, 0.0) + 0.04);
+    if (h > lp.w) continue;
+    float I = (atan((tb - s0) / h) + atan(s0 / h)) / h;
+    float fall = 1.0 - h / lp.w; fall *= fall;
+    acc += uGlowC[i].rgb * (I * fall);
+  }
+  return acc;
 }
 
 /** the sky where nothing was drawn: Rayleigh blue overhead, a warm Mie aureole round the sun, the sun (or the
@@ -337,9 +390,20 @@ void main() {
   // outdoors: warm where the sun lands, the cool sky fill in the shade (the sun's own shadow map), by daylight
   if (env && !bgC && uSplit > 0.0 && uShadowOn > 0.5 && emitF < 0.5) {
     // (the sun's shadow as soft as the materials' own: gathered at half resolution with the contact shadows)
-    float lit = aoC.g;
+    float lit = aoC.a;
+    // sun flecks (AO pass): the light the soft canopy shade spread evenly is gathered into its patches of sun (the
+    // direct light with the flecks over that without, against a fill of about 0.4 of the key)
+    float ndl = clamp(dot(N0, uSunDir), 0.0, 1.0);
+    col *= (0.4 + ndl * aoC.a) / (0.4 + ndl * aoC.g);
     lit *= smoothstep(0.0, 0.3, dot(N0, uSunDir));
-    col *= mix(vec3(1.0), mix(vec3(0.86, 0.93, 1.1), vec3(1.07, 1.0, 0.88), lit), uSplit * (1.0 - smoothstep(60.0, 140.0, dist)));
+    col *= mix(vec3(1.0), mix(vec3(0.84, 0.93, 1.14), vec3(1.1, 1.0, 0.84), lit), uSplit * (1.0 - smoothstep(60.0, 140.0, dist)));
+  }
+  // a rim of light round solid forms (creatures, props, trunks: the ink-outlined kinds), the sky's along every edge
+  // turned away from the eye and the sun's warmer on the edges that face it, so they part from the foliage behind
+  if (env && !bgC && oC > 0.75 && emitF < 0.5 && water < 0.5) {
+    float fr = pow(1.0 - clamp(dot(N0, -rd), 0.0, 1.0), 3.0) * (1.0 - smoothstep(40.0, 90.0, dist));
+    float sunE = clamp(dot(N0, uSunDir), 0.0, 1.0) * mix(0.35, 1.0, aoC.g);
+    col *= 1.0 + fr * (0.22 * max(0.0, N0.y * 0.5 + 0.5) + 0.55 * sunE * uDay);
   }
   if (env && !bgC) {
     // in the eclipse glowing life is the light
@@ -463,8 +527,9 @@ void main() {
   if (sC > 0.5) lineCol = mix(uOutline, uSelCol * 0.55, 0.7);
   col = mix(col, mix(col * 0.28, lineCol, 0.35), cr * fade * (1.0 - sil));
   col = mix(col, lineCol, sil * fade);
-  if (env) col = atmosphere(col, P, rd, dist, bgC);
+  if (env) col = atmosphere(col, P, rd, dist, bgC, aoC.a);
   if (uIntr > 0.5 && uGlowN > 0) col += beams(rd, dist, bgC);
+  else if (env && uGlowN > 0) col += halos(rd, dist, bgC);
   // transparent fx layer (particles, fields) composited over the outlined opaque image
   if (uFxOn > 0.5) { vec4 fx = texture2D(tFx, vUv); col = col * (1.0 - fx.a) + fx.rgb; }
   col = mix(col, rim, rimA);
@@ -482,7 +547,7 @@ void main() {
 const EXPO = /* glsl */`
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D tColor, tPrev, tDepth; uniform float uRate, uKey, uMode;
+uniform sampler2D tColor, tPrev, tDepth; uniform float uRate, uKey, uMode, uMaxE;
 void main() {
   float target;
   if (uMode < 0.5) {
@@ -492,7 +557,8 @@ void main() {
       vec2 uv = 0.15 + (vec2(float(x), float(y)) + 0.5) / vec2(12.0, 8.0) * 0.7;
       s += log(max(dot(texture2D(tColor, uv).rgb, vec3(0.2126, 0.7152, 0.0722)), 1e-4));
     }
-    target = clamp(uKey / max(exp(s / 96.0), 1e-4), 0.5, 1.15);
+    // (by day the eye opens further into a dim jungle than at night, when the dark is meant to be dark)
+    target = clamp(uKey / max(exp(s / 96.0), 1e-4), 0.5, uMaxE);
   } else {
     // interiors: centre weighted, the void outside the hull is nothing the eye adapts to; a narrow band, so a dim
     // room opens up and a blazing one settles, never murky, never blown
@@ -523,8 +589,9 @@ void main() {
     float a = texture2D(tNormal, vUv + o).a;
     if (uFxOn > 0.5) { vec4 f = texture2D(tFx, vUv + o); c += f.rgb * smoothstep(0.6, 1.6, max(f.r, max(f.g, f.b))) * 0.5; }
     float emit = step(31.5, a);
-    // (only what glows: emissive surfaces and the effects layer; sunlit paint never blooms)
-    c += s * emit * 0.35;
+    // (only what glows: emissive surfaces and the effects layer; sunlit paint never blooms. A bright emitter (a fire's
+    // flames, a lamp's lens) blooms in full, a dim one (glowing moss, a screen) softly)
+    c += s * emit * max(0.35, smoothstep(uThresh * 0.4, uThresh, max(s.r, max(s.g, s.b))));
   }
   gl_FragColor = vec4(c * 0.25, 1.0);
 }
@@ -532,7 +599,8 @@ void main() {
 /** contact shadows at half resolution: a normal-oriented hemisphere of world-space probes round the pixel's point,
  *  each tested against the depth it lands on (a probe behind the drawn surface is occluded, unless that surface is far
  *  in front: no dark halo round a near silhouette). The pattern turns per pixel by interleaved gradient noise; the
- *  blur below smooths it away. Out: r occlusion, b linear depth (for the depth-aware blur and upsample). */
+ *  blur below smooths it away. Out: r occlusion, g the sun's soft shadow, b linear depth (for the depth-aware blur and
+ *  upsample), a that sun with its flecks under the trees. */
 const AO = /* glsl */`
 precision highp float;
 varying vec2 vUv;
@@ -541,6 +609,10 @@ uniform highp sampler2DShadow tShadow;
 uniform float uNear, uFar, uAORad, uIntr, uAO, uSplit, uShadowOn;
 uniform int uAOTaps;
 uniform mat4 uInvProj, uCamWorld, uViewProj, uShadowM;
+uniform vec3 uSunDir;
+uniform sampler2D tCanopy;
+uniform float uCanN, uTime;
+${FLECK}
 float linZ(float d) { float z = d * 2.0 - 1.0; return (2.0 * uNear * uFar) / (uFar + uNear - z * (uFar - uNear)); }
 vec3 worldAt(vec2 uv, float d) { vec4 v = uInvProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); v /= v.w; return (uCamWorld * v).xyz; }
 float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
@@ -557,7 +629,7 @@ void main() {
   // outdoors the reach grows with distance, so the overview still reads its hollows, eaves and the ground under trees
   float R = uAORad * (uIntr > 0.5 ? 1.0 : mix(0.9, 1.8, smoothstep(8.0, 50.0, z)));
   // the sun's own shadow here (soft: four rotated taps), for the warm-sun / cool-shade split
-  float sun = 1.0;
+  float sun = 1.0, fl = 1.0;
   if (uSplit > 0.0 && uShadowOn > 0.5) {
     vec4 sc = uShadowM * vec4(P + N * 0.08, 1.0);
     if (sc.x > 0.001 && sc.x < 0.999 && sc.y > 0.001 && sc.y < 0.999 && sc.z < 1.0) {
@@ -565,6 +637,21 @@ void main() {
       sun = 0.0;
       for (int i = 0; i < 4; i++) { float a = ang + float(i) * 1.5707963, r = sqrt((float(i) + 0.5) / 4.0); sun += texture(tShadow, vec3(sc.xy + vec2(cos(a), sin(a)) * r * st, sc.z - 0.002)); }
       sun *= 0.25;
+      fl = sun;
+      // sun flecks: under a crown (the canopy map, flora.ts, met by following the sun's ray up to the crowns'
+      // underside) the light comes through in patches, the sun's pinhole images between the leaves: the soft edge of
+      // the shade breaks up and spots of sun lie in its core, a fifth of it under a dense crown and twice that where
+      // it is thin. They sit on the world (noise over the plane square to the sun, so they stretch along the sun's
+      // way over the ground) and sway a little as the leaves do. A roof's shade, a rock's or the pod's stays whole.
+      if (uCanN > 1.5 && sun < 0.995) {
+        vec2 cn = fkCanopy(P);
+        float can = smoothstep(0.05, 0.4, cn.x) * smoothstep(P.y - 0.1, P.y + 0.4, cn.y);
+        if (can > 0.0) {
+          vec2 q = fkQ(P);
+          float n = clamp((fkN(q * 2.4) * 0.6 + fkN(q * 5.3 + 3.7) * 0.4 - 0.5) * 2.0 + 0.5, 0.0, 1.0), t = 0.15 + 0.85 * n;
+          fl = mix(sun, max(smoothstep(t - 0.1, t + 0.1, sun), fkSpot(q, cn.x)), can);
+        }
+      }
     }
   }
   float occ = 0.0;
@@ -584,7 +671,7 @@ void main() {
   occ /= float(max(uAOTaps, 1));
   // (a little goes a long way in the open; corners and contact deepen faster than they spread)
   occ = uIntr > 0.5 ? occ * 1.5 : 1.0 - pow(1.0 - min(occ * 1.8, 1.0), 1.6);
-  gl_FragColor = vec4(occ, sun, z, 1.0);
+  gl_FragColor = vec4(occ, sun, z, fl);
 }`;
 /** the depth-aware blur of the half-resolution contact shadows and sun visibility: 5 taps along one axis, weighted by
  *  distance and by how close each tap's depth is to the centre's (run twice: across, then down) */
@@ -595,14 +682,15 @@ void main() {
   vec4 c = texture2D(tSrc, vUv);
   float z = c.b;
   if (z > 5e4) { gl_FragColor = c; return; }
-  vec2 acc = c.rg; float ws = 1.0, tol = 0.035 * z + 0.04;
+  vec3 acc = c.rga; float ws = 1.0, tol = 0.035 * z + 0.04;
   for (int i = -2; i <= 2; i++) {
     if (i == 0) continue;
     vec4 t = texture2D(tSrc, vUv + uDir * float(i) * 1.5);
     float w = exp(-float(i * i) * 0.3) * max(0.0, 1.0 - abs(t.b - z) / tol);
-    acc += t.rg * w; ws += w;
+    acc += t.rga * w; ws += w;
   }
-  gl_FragColor = vec4(acc / ws, z, 1.0);
+  acc /= ws;
+  gl_FragColor = vec4(acc.xy, z, acc.z);
 }`;
 const DOWN = /* glsl */`
 precision highp float;
@@ -1020,7 +1108,11 @@ export interface Grade { lift: THREE.Color; gamma: THREE.Color; gain: THREE.Colo
 export function resetGrade(g: Grade) { const d = defaultGrade(); g.lift.copy(d.lift); g.gamma.copy(d.gamma); g.gain.copy(d.gain); g.sat = d.sat; g.vig = d.vig; g.bloom = d.bloom; }
 export const defaultGrade = (): Grade => ({ lift: new THREE.Color(0.0035, 0.004, 0.007), gamma: new THREE.Color(1.06, 1.06, 1.07), gain: new THREE.Color(1.12, 1.09, 1.03), sat: 1.14, vig: 0.34, bloom: 0.34 });
 
-const _t = new THREE.Color(), _a = new THREE.Vector3(), _n3 = new THREE.Matrix3();
+const _t = new THREE.Color(), _a = new THREE.Vector3(), _n3 = new THREE.Matrix3(), _cc = new THREE.Color(), _cc2 = new THREE.Color(), _hc = new THREE.Vector3();
+/** whether o hangs in some scene (not in a group cut loose) */
+function inAScene(o: THREE.Object3D) { let p = o; while (p.parent) p = p.parent; return (p as THREE.Scene).isScene === true; }
+/** whether o hangs in scene, every parent on the way visible */
+function shownIn(o: THREE.Object3D, scene: THREE.Scene) { for (let p: THREE.Object3D | null = o; p; p = p.parent) { if (!p.visible) return false; if (p === scene) return true; } return false; }
 function rt(w: number, h: number, linear = true) {
   return new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, minFilter: linear ? THREE.LinearFilter : THREE.NearestFilter, magFilter: linear ? THREE.LinearFilter : THREE.NearestFilter, depthBuffer: false });
 }
@@ -1049,6 +1141,8 @@ export class Post {
   blurred = false;
   /** a cleared 1x1 depth texture with a compare function: what the shadow sampler reads when there are no shafts */
   private noShadow: THREE.WebGLRenderTarget;
+  /** no canopy: an empty texel, so the flecks' sampler always has a texture */
+  private noCanopy = (() => { const t = new THREE.DataTexture(new Uint16Array(2), 1, 1, THREE.RGFormat, THREE.HalfFloatType); t.needsUpdate = true; return t; })();
   readonly grade: Grade = defaultGrade();
   /** dim and grey the image outside a soft screen ellipse: at = (centre u, v, radius u, radius v) in 0..1, k 0..1 (0 off) */
   readonly focus = { at: new THREE.Vector4(0.5, 0.5, 0.3, 0.3), k: 0 };
@@ -1082,7 +1176,7 @@ export class Post {
       uLift: { value: gr.lift }, uGamma: { value: gr.gamma }, uGain: { value: gr.gain },
       uOutline: { value: new THREE.Color(0x040306) }, uSelCol: { value: new THREE.Color(0x9dff6a) },
       uHoverCol: { value: new THREE.Color(0xf4f0d8) }, uEnemyCol: { value: new THREE.Color(0xff5a48) },
-      tShadow: { value: this.noShadow.depthTexture }, uShadowOn: { value: 0 }, uSplit: { value: 0 }, uShadowM: { value: new THREE.Matrix4() }, uRaySteps: { value: 12 },
+      tShadow: { value: this.noShadow.depthTexture }, tCanopy: { value: this.noCanopy }, uCanN: { value: 0 }, uShadowOn: { value: 0 }, uSplit: { value: 0 }, uShadowM: { value: new THREE.Matrix4() }, uRaySteps: { value: 12 },
       uEnv: { value: 0 }, uHaze: { value: 0 }, uMist: { value: 0 }, uMistY: { value: 0 }, uMistH: { value: 1.4 }, uPatch: { value: 0.6 },
       uRays: { value: 0 }, uWet: { value: 0 }, uRain: { value: 0 }, uDew: { value: 0 }, uHeat: { value: 0 }, uWind: { value: new THREE.Vector2() },
       uInvProj: { value: new THREE.Matrix4() }, uCamWorld: { value: new THREE.Matrix4() }, uCamPos: { value: new THREE.Vector3() },
@@ -1107,10 +1201,10 @@ export class Post {
     // the eye's adaptation: two 1x1 targets, ping-ponged
     this.expA = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
     this.expB = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
-    this.mExpo = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: EXPO, uniforms: { tColor: this.U.tColor, tDepth: this.U.tDepth, tPrev: { value: this.expA.texture }, uRate: { value: 0.05 }, uKey: { value: 0.13 }, uMode: { value: 0 } }, depthTest: false, depthWrite: false });
+    this.mExpo = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: EXPO, uniforms: { tColor: this.U.tColor, tDepth: this.U.tDepth, tPrev: { value: this.expA.texture }, uRate: { value: 0.05 }, uKey: { value: 0.13 }, uMode: { value: 0 }, uMaxE: { value: 1.15 } }, depthTest: false, depthWrite: false });
     this.U.tExpo.value = this.expA.texture;
     const U = this.U;
-    this.mAO = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: AO, uniforms: { tDepth: U.tDepth, tNormal: U.tNormal, tShadow: U.tShadow, uShadowM: U.uShadowM, uShadowOn: U.uShadowOn, uSplit: U.uSplit, uAO: U.uAO, uNear: U.uNear, uFar: U.uFar, uAORad: U.uAORad, uIntr: U.uIntr, uAOTaps: U.uAOTaps, uInvProj: U.uInvProj, uCamWorld: U.uCamWorld, uViewProj: U.uViewProj }, depthTest: false, depthWrite: false });
+    this.mAO = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: AO, uniforms: { tDepth: U.tDepth, tNormal: U.tNormal, tShadow: U.tShadow, uShadowM: U.uShadowM, uShadowOn: U.uShadowOn, uSplit: U.uSplit, uSunDir: U.uSunDir, tCanopy: U.tCanopy, uCanN: U.uCanN, uTime: U.uTime, uAO: U.uAO, uNear: U.uNear, uFar: U.uFar, uAORad: U.uAORad, uIntr: U.uIntr, uAOTaps: U.uAOTaps, uInvProj: U.uInvProj, uCamWorld: U.uCamWorld, uViewProj: U.uViewProj }, depthTest: false, depthWrite: false });
     this.mAOBlur = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: AO_BLUR, uniforms: { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
     this.mDown = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: DOWN, uniforms: { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
     this.mUp = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: UP, uniforms: { tSrc: { value: null }, tPrev: { value: null }, uTexel: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false });
@@ -1212,7 +1306,14 @@ export class Post {
       const bu = this.mAOBlur.uniforms, dir = bu.uDir.value as THREE.Vector2;
       bu.tSrc.value = this.aoA.texture; dir.set(1 / this.aoA.width, 0); this.pass(this.mAOBlur, this.aoB);
       bu.tSrc.value = this.aoB.texture; dir.set(0, 1 / this.aoA.height); this.pass(this.mAOBlur, this.aoA);
+      this.aoFresh = true;
+    } else if (this.aoFresh) {
+      // (no gather this frame: the composite reads no occlusion and full sun, no flecks)
+      const r = this.renderer, cc = r.getClearColor(_cc), ca = r.getClearAlpha();
+      r.setRenderTarget(this.aoA); r.setClearColor(_cc2.setRGB(0, 1, 0), 1); r.clear(true, false, false);
+      r.setClearColor(cc, ca); this.aoFresh = false;
     }
+    if (!ia && (this.U.uEnv.value as number) > 0.5) this.outdoorHalos(scene, camera);
     const tone = this.U.uTone.value as number;
     if (tone > 0.5) {
       // the eye's adaptation (snaps on a new scene, then eases)
@@ -1221,7 +1322,8 @@ export class Post {
       this.mExpo.uniforms.tPrev.value = this.expA.texture;
       this.mExpo.uniforms.uRate.value = 1 - Math.exp(-dt * 1.4);
       this.mExpo.uniforms.uMode.value = tone > 1.5 ? 1 : 0;
-      this.mExpo.uniforms.uKey.value = tone > 1.5 ? ia!.key : 0.13;
+      this.mExpo.uniforms.uKey.value = tone > 1.5 ? ia!.key : 0.155;
+      this.mExpo.uniforms.uMaxE.value = 1.15 + 0.17 * Math.min(1, Math.max(0, this.U.uDay.value as number));
       this.pass(this.mExpo, this.expB);
       const t = this.expA; this.expA = this.expB; this.expB = t;
       this.U.tExpo.value = this.expA.texture;
@@ -1259,6 +1361,30 @@ export class Post {
     A.uAreaN.value = n;
   }
 
+  /** whether the half-resolution gather holds this frame's occlusion (else it is cleared to none) */
+  private aoFresh = true;
+  /** outdoors: the night air glowing round the fires and lamps nearest the view (halo.ts), dim by day */
+  private outdoorHalos(scene: THREE.Scene, camera: THREE.Camera) {
+    const U = this.U, P = U.uGlowP.value as THREE.Vector4[], C = U.uGlowC.value as THREE.Vector4[];
+    const sun = scene.userData.sun as Sun | undefined, k = 0.006 * (1 - 0.85 * Math.min(1, Math.max(0, sun ? sun.env.day : 1)));
+    const cp = _hc.setFromMatrixPosition(camera.matrixWorld);
+    const near: { l: THREE.PointLight; p: THREE.Vector3; d: number }[] = [];
+    for (const l of halos) {
+      // (a light cut loose from every scene, its camp or lamp gone, leaves the list)
+      if (!inAScene(l)) { halos.delete(l); continue; }
+      if (l.intensity <= 0 || !shownIn(l, scene)) continue;
+      const p = l.getWorldPosition(new THREE.Vector3()), d = p.distanceToSquared(cp);
+      if (d < 120 * 120) near.push({ l, p, d });
+    }
+    near.sort((a, b) => a.d - b.d);
+    let n = 0;
+    for (const { l, p } of near) {
+      if (n >= 8) break;
+      const q = l.intensity * k;
+      P[n].set(p.x, p.y, p.z, l.distance > 0 ? Math.min(6, l.distance * 0.45) : 4); C[n].set(l.color.r * q, l.color.g * q, l.color.b * q, 0); n++;
+    }
+    U.uGlowN.value = n;
+  }
   /** interiors: the film look, and the haze glowing under the panels nearest the view and round the practicals */
   private interior(ia: InteriorLight | undefined, camera: THREE.Camera, beams: boolean) {
     const U = this.U;
@@ -1328,7 +1454,9 @@ export class Post {
     U.uRays.value = rays; U.uShadowOn.value = sh ? 1 : 0; U.uRaySteps.value = q === 'high' ? 12 : 7;
     U.tShadow.value = sh ? dt : this.noShadow.depthTexture;
     if (sh) (U.uShadowM.value as THREE.Matrix4).copy(sun.light.shadow.matrix);
-    U.uSplit.value = sh ? 0.5 * Math.min(1, e.day * 1.5) * (1 - sun.overcast * 0.7) * (1 - e.eclipse) : 0;
+    // the canopy map for the sun flecks (flora.ts paints it)
+    U.tCanopy.value = canopy.tex ?? this.noCanopy; U.uCanN.value = canopy.tex ? canopy.N : 0;
+    U.uSplit.value = sh ? 0.62 * Math.min(1, e.day * 1.5) * (1 - sun.overcast * 0.7) * (1 - e.eclipse) : 0;
     // a gentle film S-curve, cool in the shadows and warm in the light, by day
     U.uContrast.value = 0.12 * Math.min(1, 0.4 + e.day);
     (U.uSplitLo.value as THREE.Color).setRGB(0.97, 0.99, 1.03); (U.uSplitHi.value as THREE.Color).setRGB(1.02, 1.0, 0.97);

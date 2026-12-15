@@ -1,6 +1,7 @@
 // Renderer, post pipeline, resize, and the frame loop. Screens register an update/render pair.
 import * as THREE from 'three';
 import { Post } from '../gfx/post';
+import { texSampleInit } from '../gfx/texSample';
 
 export interface Screen {
   update(dt: number, t: number): void;
@@ -34,6 +35,7 @@ export class Engine {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.autoClear = true;
+    texSampleInit(this.renderer);
     this.post = new Post(this.renderer);
     addEventListener('resize', () => this.resize());
     this.resize();

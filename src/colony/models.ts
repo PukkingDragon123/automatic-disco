@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { gbuf, type GFlag } from '../gfx/gbuf';
+import { pixelArtSampling } from '../gfx/texSample';
 
 const loader = new GLTFLoader();
 const cache = new Map<string, Promise<THREE.Group | null>>();
@@ -38,7 +39,7 @@ export async function lowpixModel(name: string, o: ModelOpts = {}): Promise<THRE
     const m = n as THREE.Mesh; if (!m.isMesh) return;
     const old = m.material as THREE.MeshStandardMaterial;
     const done = conv.get(old); if (done) { m.material = done; m.castShadow = true; m.receiveShadow = true; return; }
-    const map = old.map; if (map) { map.magFilter = THREE.NearestFilter; map.minFilter = THREE.NearestMipmapNearestFilter; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; map.needsUpdate = true; }
+    const map = old.map; if (map) { map.colorSpace = THREE.SRGBColorSpace; pixelArtSampling(map); }
     const mat = o.lit === false ? new THREE.MeshBasicMaterial({ map, side: old.side, transparent: old.transparent, alphaTest: old.alphaTest || 0.5 })
       : new THREE.MeshLambertMaterial({ map, side: old.side, transparent: old.transparent, alphaTest: old.alphaTest || 0.5 });
     gbuf(mat, o.flag ?? 1);

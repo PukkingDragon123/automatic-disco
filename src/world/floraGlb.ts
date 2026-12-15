@@ -4,7 +4,10 @@
 //
 // A family's texture is a palette INDEX atlas (R = light step, G = colour role, A = cut-out). Each species recolours
 // it from its own master-palette ramps (bark, leaf, leaf kin, accent, glow, stem, pale, second accent) into the flora
-// atlas (FloraTex), so one model serves every biome's palette and stays exactly on the palette. The meshes become
+// atlas (FloraTex), so one model serves every biome's palette and stays exactly on the palette. The index art is drawn
+// onto the atlas four times finer (Scale2x twice: a leaf's outline, its lit and shaded halves and the vein between
+// them come out as smooth curves instead of stairs of texels), only the parts the meshes use (their uv islands), each
+// island packed on its own. The meshes become
 // ordinary PlantGeo (the flora shader's attributes: aW wind weights, aP pivot + kind), so instancing, LOD bands, wind,
 // trampling, seasons, grafts, felling and the cutaway all work unchanged. Their uvs are offset by +2 in u: the shader
 // reads such texels from the flora atlas even on bark (floraGL).
@@ -14,7 +17,7 @@
 //   glbPlantGeo(fam, sp, v, lod, tex, h) -> PlantGeo (the species' colours, scaled to height h)
 import * as THREE from 'three';
 import type { PlantGeo } from './floraMesh';
-import type { FloraTex, Rect } from './floraTex';
+import { scale2x, type FloraTex, type Rect } from './floraTex';
 import type { PlantSpecies } from './plantArt';
 import type { V3 } from './plantStyle';
 import { foliageRamps, rampFor, rampNamed } from './pixelKit';
@@ -131,20 +134,74 @@ export function speciesRamps(sp: PlantSpecies): number[][] {
   const kin = foliageRamps(sp.accent);
   return [rampFor(sp.trunk), fol[0], fol[1], acc, glow, fol[2] ?? fol[1], rampNamed('bone'), sp.accent2 !== undefined ? rampFor(sp.accent2) : (kin[1] ?? rampNamed('ochre'))];
 }
-/** the family's atlas painted in one species' colours, placed in the flora atlas (cached per colour set) */
-function speciesRect(fam: FloraFamily, ramps: number[][], tex: FloraTex): Rect {
-  const key = `glb|${fam.name}|${ramps.map((r) => r.join('.')).join('|')}`;
-  return tex.blit(key, fam.w, fam.h, (put) => {
-    const d = fam.img;
-    for (let y = 0; y < fam.h; y++) for (let x = 0; x < fam.w; x++) {
-      const i = (y * fam.w + x) * 4;
-      if (d[i + 3] < 128) { put(x, y, 0, 0, 0, 0); continue; }
-      const s = Math.min(6, d[i] >> 5), ro = Math.min(7, d[i + 1] >> 5);
-      const c = ramps[ro]?.[s] ?? 0xff00ff;
-      // (a vein drawing keeps its mark: 255 on the texels that glow at night, 200 on the rest; floraGL reads it)
-      put(x, y, (c >> 16) & 255, (c >> 8) & 255, c & 255, d[i + 3] > 228 ? 255 : 200);
+/** how much finer than the Blender drawing a family lands on the flora atlas (Scale2x passes: 2 = four times) */
+const HD_PASSES = 2;
+/** a uv island of a family's atlas (source texels, a texel of margin round what its triangles touch) */
+interface Island { x0: number; y0: number; w: number; h: number }
+interface FamHD { islands: Island[]; /** per mesh: each vertex's island */ of: Map<FamMesh, Uint8Array>; /** per Scale2x pass count: the index art's codes (0 empty, else 1 + role * 16 + step * 2 + glow) */ codes: Map<number, Uint8Array> }
+const famHD = new WeakMap<FloraFamily, FamHD>();
+/** the family's uv islands: the texels its triangles cover (all variants and LODs), grouped into connected parts */
+function hdOf(fam: FloraFamily): FamHD {
+  let hd = famHD.get(fam);
+  if (hd) return hd;
+  const W = fam.w, H = fam.h, mask = new Uint8Array(W * H);
+  const tx = (u: number) => Math.min(W - 1, Math.max(0, u * W)), ty = (v: number) => Math.min(H - 1, Math.max(0, v * H));
+  for (const m of fam.meshes.values()) for (let t = 0; t < m.index.length; t += 3) {
+    let x0 = W, x1 = 0, y0 = H, y1 = 0;
+    for (let k = 0; k < 3; k++) { const j = m.index[t + k]; const x = tx(m.uv[j * 2]), y = ty(m.uv[j * 2 + 1]); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    for (let y = Math.max(0, Math.floor(y0) - 1); y <= Math.min(H - 1, Math.ceil(y1)); y++) for (let x = Math.max(0, Math.floor(x0) - 1); x <= Math.min(W - 1, Math.ceil(x1)); x++) mask[y * W + x] = 1;
+  }
+  // connected parts of the covered texels (a vertex shared by two triangles lies in both their boxes: one part)
+  const lab = new Int16Array(W * H).fill(-1), islands: Island[] = [], st: number[] = [];
+  for (let i0 = 0; i0 < W * H; i0++) {
+    if (!mask[i0] || lab[i0] >= 0) continue;
+    const id = islands.length; let x0 = W, x1 = 0, y0 = H, y1 = 0;
+    lab[i0] = id; st.push(i0);
+    while (st.length) {
+      const i = st.pop()!, x = i % W, y = (i / W) | 0;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+      if (x > 0 && mask[i - 1] && lab[i - 1] < 0) { lab[i - 1] = id; st.push(i - 1); }
+      if (x < W - 1 && mask[i + 1] && lab[i + 1] < 0) { lab[i + 1] = id; st.push(i + 1); }
+      if (y > 0 && mask[i - W] && lab[i - W] < 0) { lab[i - W] = id; st.push(i - W); }
+      if (y < H - 1 && mask[i + W] && lab[i + W] < 0) { lab[i + W] = id; st.push(i + W); }
     }
-  });
+    islands.push({ x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1 });
+  }
+  const of = new Map<FamMesh, Uint8Array>();
+  for (const m of fam.meshes.values()) {
+    const n = m.uv.length / 2, a = new Uint8Array(n);
+    for (let j = 0; j < n; j++) a[j] = Math.max(0, lab[Math.floor(ty(m.uv[j * 2 + 1])) * W + Math.floor(tx(m.uv[j * 2]))]);
+    of.set(m, a);
+  }
+  const c0 = new Uint8Array(W * H), d = fam.img;
+  for (let i = 0; i < W * H; i++) c0[i] = d[i * 4 + 3] < 128 ? 0 : 1 + Math.min(7, d[i * 4 + 1] >> 5) * 16 + Math.min(6, d[i * 4] >> 5) * 2 + (d[i * 4 + 3] > 228 ? 1 : 0);
+  hd = { islands, of, codes: new Map([[0, c0]]) };
+  famHD.set(fam, hd);
+  return hd;
+}
+/** the index art after p Scale2x passes */
+function codesAt(fam: FloraFamily, hd: FamHD, p: number): Uint8Array {
+  let c = hd.codes.get(p);
+  if (!c) { const prev = codesAt(fam, hd, p - 1), k = 1 << (p - 1); c = scale2x(prev, fam.w * k, fam.h * k); hd.codes.set(p, c); }
+  return c;
+}
+/** the family's islands painted in one species' colours, each placed in the flora atlas (cached per colour set) */
+function speciesRects(fam: FloraFamily, ramps: number[][], tex: FloraTex): Rect[] {
+  const hd = hdOf(fam), key = `glb|${fam.name}|${ramps.map((r) => r.join('.')).join('|')}`;
+  // as fine as the atlas has room for (a crowded biome's last families come out twice, then once as fine)
+  let p = HD_PASSES;
+  const area = hd.islands.reduce((a, b) => a + b.w * b.h, 0);
+  while (p > 0 && !tex.fits(area << (2 * p), Math.max(...hd.islands.map((b) => b.h)) << p)) p--;
+  const k = 1 << p, codes = codesAt(fam, hd, p), CW = fam.w * k;
+  return hd.islands.map((b, ii) => tex.blit(`${key}|${ii}`, b.w * k, b.h * k, (put) => {
+    for (let y = 0; y < b.h * k; y++) for (let x = 0; x < b.w * k; x++) {
+      const cd = codes[(b.y0 * k + y) * CW + b.x0 * k + x];
+      if (!cd) { put(x, y, 0, 0, 0, 0); continue; }
+      const v = cd - 1, c = ramps[v >> 4]?.[(v >> 1) & 7] ?? 0xff00ff;
+      // (a vein drawing keeps its mark: 255 on the texels that glow at night, 200 on the rest; floraGL reads it)
+      put(x, y, (c >> 16) & 255, (c >> 8) & 255, c & 255, v & 1 ? 255 : 200);
+    }
+  }));
 }
 
 // ------------------------------------------------------------------------------------------------ meshes
@@ -154,9 +211,9 @@ export function glbPlantGeo(fam: FloraFamily, sp: PlantSpecies, v: number, lod: 
   const vv = ((v % fam.variants) + fam.variants) % fam.variants;
   const m = fam.meshes.get(`v${vv}_l${lod}`) ?? fam.meshes.get(`v${vv}_l0`);
   if (!m) return null;
-  const rect = speciesRect(fam, speciesRamps(sp), tex);
+  const rects = speciesRects(fam, speciesRamps(sp), tex), hd = hdOf(fam), isl = hd.of.get(m)!;
   const k = h > 0 ? h / Math.max(0.05, m.H) : 1;
-  const key = `${rect.u0},${rect.v0}|${k.toFixed(3)}`;
+  const key = `${rects[0].u0},${rects[0].v0}|${k.toFixed(3)}`;
   let per = geoCache.get(m);
   if (!per) geoCache.set(m, (per = new Map()));
   const hit = per.get(key);
@@ -165,7 +222,8 @@ export function glbPlantGeo(fam: FloraFamily, sp: PlantSpecies, v: number, lod: 
   for (let i = 0; i < m.pos.length; i++) pos[i] = m.pos[i] * k;
   for (let i = 0; i < n; i++) {
     ap[i * 4] *= k; ap[i * 4 + 1] *= k; ap[i * 4 + 2] *= k;
-    uv[i * 2] = 2 + rect.u0 + m.uv[i * 2] * rect.du; uv[i * 2 + 1] = rect.v0 + m.uv[i * 2 + 1] * rect.dv;
+    const b = hd.islands[isl[i]], rc = rects[isl[i]];
+    uv[i * 2] = 2 + rc.u0 + ((m.uv[i * 2] * fam.w - b.x0) / b.w) * rc.du; uv[i * 2 + 1] = rc.v0 + ((m.uv[i * 2 + 1] * fam.h - b.y0) / b.h) * rc.dv;
   }
   const g = new THREE.BufferGeometry();
   g.setIndex(new THREE.BufferAttribute(m.index, 1));

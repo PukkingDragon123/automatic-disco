@@ -154,9 +154,16 @@ export function buildWater(W: World) {
 /** painted on the ground at a point: an 18 m dashed circle (on target), the 6 m red ring (bullseye), a cross */
 /**
  * The painted landing guide round the pin: a dashed outer ring, the red ring, the centre spot and the cross bars. The
- * returned group carries userData.fade ({ value: 0..1 }): a pixel dissolve (4x4 Bayer, screen space) that takes the
- * paint away after touchdown, opaque throughout so the G-buffer stays clean.
+ * returned group carries userData.fade ({ value: 0..1 }): after touchdown the paint wears off the ground in flakes
+ * (world-space noise, coarse patches first, the last small specks after), opaque throughout so the G-buffer stays
+ * clean.
  */
+/** the paint's wear: two octaves of value noise over the ground (patches ~0.7 m, flakes ~0.2 m), spread over 0..1 */
+const LZ_FLAKE = `float lzH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float lzV(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(lzH(i), lzH(i + vec2(1.0, 0.0)), f.x), mix(lzH(i + vec2(0.0, 1.0)), lzH(i + vec2(1.0, 1.0)), f.x), f.y); }
+float lzFlake(vec2 w) { float n = lzV(w * 1.4) * 0.65 + lzV(w * 4.7 + 5.3) * 0.35; return clamp((n - 0.5) * 1.9 + 0.5, 0.0, 1.0); }
+`;
 export function dropMarks(W: World, L: V, o: { outer?: number; red?: number; paint?: number } = {}): THREE.Group {
   const bin = W.bin, g = new THREE.Group(), fade = { value: 0 };
   g.userData.fade = fade;
@@ -165,7 +172,8 @@ export function dropMarks(W: World, L: V, o: { outer?: number; red?: number; pai
     const m = new THREE.MeshBasicMaterial({ color: col, side: THREE.DoubleSide });
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uFade = fade;
-      sh.fragmentShader = 'uniform float uFade;\nfloat lzB2(vec2 a) { a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }\n' + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (uFade > 0.0 && lzB2(0.5 * gl_FragCoord.xy) * 0.25 + lzB2(gl_FragCoord.xy) < uFade) discard;');
+      sh.vertexShader = 'varying vec2 vLzW;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vLzW = (modelMatrix * vec4(transformed, 1.0)).xz;');
+      sh.fragmentShader = 'uniform float uFade;\nvarying vec2 vLzW;\n' + LZ_FLAKE + sh.fragmentShader.replace('void main() {', 'void main() {\n  if (uFade > 0.0 && lzFlake(vLzW) < uFade * 1.02) discard;');
     };
     m.customProgramCacheKey = () => 'lz-mark';
     return bin.m(gbuf(m, 32));

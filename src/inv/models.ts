@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { gbuf, type GFlag } from '../gfx/gbuf';
+import { pixelArtSampling } from '../gfx/texSample';
 import { RAMPS } from '../art/palette';
 import { ITEMS, itemDef, type ItemId } from '../factory/items';
 import { buildLoad, type Spot } from '../world/resources3d/load';
@@ -164,7 +165,7 @@ export class ContainerModel {
         const key = 'glb:' + r.parts[i].url + ':' + (old.map?.uuid ?? old.uuid);
         let mat = this.mats.get(key);
         if (!mat) {
-          if (old.map) { old.map.magFilter = THREE.NearestFilter; old.map.colorSpace = THREE.SRGBColorSpace; }
+          if (old.map) { old.map.colorSpace = THREE.SRGBColorSpace; pixelArtSampling(old.map); }
           mat = gbuf(new THREE.MeshLambertMaterial({ map: old.map ?? null, color: old.map ? 0xffffff : old.color, side: THREE.DoubleSide }), this.flag);
           this.mats.set(key, mat);
         }

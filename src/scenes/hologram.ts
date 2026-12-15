@@ -101,13 +101,15 @@ const HV = `varying vec3 vN; varying vec3 vV; varying float vY;
 void main(){ vec4 wp = modelMatrix * vec4(position, 1.0); vY = wp.y; vec4 mv = viewMatrix * wp; vV = -mv.xyz; vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * mv; }`;
 const HF = GN_DECL + `uniform vec3 uCol; uniform float uK, uT, uHi, uDim;
 varying vec3 vN; varying vec3 vV; varying float vY;
-float bayer(vec2 p){ return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 void main(){
   vec3 n = normalize(vN), v = normalize(vV); float f = 1.0 - abs(dot(n, v)); f = f * f;
-  float scan = 0.6 + 0.4 * step(0.5, fract(vY * 34.0 - uT * 1.6));
+  // scan lines drifting up the body (edges filtered to the pixel, so they never alias into a moire)
+  float sp = vY * 34.0 - uT * 1.6, sw = max(fwidth(sp), 1e-3);
+  float scan = 0.6 + 0.4 * smoothstep(0.5 - sw, 0.5 + sw, fract(sp)) * (1.0 - smoothstep(1.0 - sw, 1.0, fract(sp)));
   float a = (0.3 + 0.95 * f) * scan * uK * mix(1.0, 0.28, uDim) * (1.0 + uHi * 0.9);
   a *= 0.9 + 0.1 * sin(uT * 41.0 + vY * 11.0);
-  if (a < bayer(floor(gl_FragCoord.xy / 2.0)) * 0.3) discard;
+  // (additive light: the faint body simply fades, no stipple)
+  a *= smoothstep(0.0, 0.1, a);
   gl_FragColor = vec4(uCol * a * (1.0 + uHi * 0.6), a); gNormal = vec4(0.0);
 }`;
 export function holoMat(col: number) {

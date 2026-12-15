@@ -47,6 +47,7 @@ import { rampFor, rampNamed } from './pixelKit';
 import { registerLiveFlora } from './floraObject';
 import { floraFamily, glbPlantGeo, onFloraFamily } from './floraGlb';
 import { FloraNight, GLOW_K, glowHue, nightLink, type NightPlant } from './floraNight';
+import { canopy } from '../gfx/canopy';
 
 /** spare instance slots for plants sown during play */
 const SPARE = 320;
@@ -181,6 +182,7 @@ export class Flora {
     this.sp = grow(this.sp, new Uint8Array(cap)); this.bio = grow(this.bio, new Float32Array(cap));
     this.pvar = new Uint8Array(cap); this.pseed = new Float32Array(cap);
     this.buildPlants(inst);
+    this.paintCanopy();
     for (let i = 0; i < this.n; i++) this.trapCheck(i);
     this.stats.tPlants = performance.now() - tq; tq = performance.now();
     this.buildGround(det);
@@ -197,6 +199,35 @@ export class Flora {
     registerLiveFlora(this);
     // species whose Blender family lands later swap onto it
     this.offFam = onFloraFamily((name) => this.glbSwap(name));
+  }
+  /** the canopy map for the sun flecks (gfx/canopy.ts): where the crowns of the trees and the big shrubs hang, and
+   *  the height of their underside (the ground under the stem plus the lower part of the crown; where crowns overlap,
+   *  the highest, so the understory under a tree is in its leaf shade too) */
+  private canopyTex: THREE.DataTexture | null = null;
+  /** plants came, went or grew since the map was painted (it is painted again a few seconds on, update) */
+  private canopyDirty = false; private canopyT = 0;
+  private paintCanopy() {
+    const N = this.region.N, R = this.region;
+    const y = new Float32Array(N * N).fill(-1e4), c = new Float32Array(N * N);
+    for (let i = 0; i < this.n; i++) {
+      const s = this.species[this.sp[i]];
+      if (!s || !(s.tree || s.hmax >= 1.5) || this.bio[i] <= 0.05) continue;
+      const cr = this.crown(i);
+      if (cr.r < 0.6 || cr.h < 1.3) continue;
+      const x0 = this.x[i], z0 = this.z[i], r = cr.r * 0.9, yb = R.heightAt(x0, z0) + cr.h * (s.tree ? 0.45 : 0.3);
+      for (let z = Math.max(0, Math.floor(z0 - r)); z <= Math.min(N - 1, Math.ceil(z0 + r)); z++) for (let x = Math.max(0, Math.floor(x0 - r)); x <= Math.min(N - 1, Math.ceil(x0 + r)); x++) {
+        const d = Math.hypot(x + 0.5 - x0, z + 0.5 - z0) / r;
+        if (d >= 1) continue;
+        const k = z * N + x, cv = Math.min(1, (1 - d) * 3);
+        c[k] = Math.max(c[k], cv); y[k] = Math.max(y[k], yb);
+      }
+    }
+    const h = new Uint16Array(N * N * 2);
+    for (let k = 0; k < N * N; k++) { h[k * 2] = THREE.DataUtils.toHalfFloat(c[k] > 0 ? y[k] * c[k] : 0); h[k * 2 + 1] = THREE.DataUtils.toHalfFloat(c[k]); }
+    this.canopyTex?.dispose();
+    const t = (this.canopyTex = new THREE.DataTexture(h, N, N, THREE.RGFormat, THREE.HalfFloatType));
+    t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.flipY = false; t.needsUpdate = true;
+    canopy.tex = t; canopy.N = N;
   }
   /** the night's light beside the plants: glow pools on the ground, spore motes, footfall glow (floraNight) */
   readonly night: FloraNight;
@@ -535,7 +566,7 @@ export class Flora {
       for (const b of this.p3d[si].flat()) { this.group.add(b.mesh); }
       any = true;
     });
-    if (any) { this.tex.refresh(); this.stats.batches = this.all.length; this.setQuality(settings.quality); }
+    if (any) { this.tex.refresh(); this.stats.batches = this.all.length; this.setQuality(settings.quality); this.paintCanopy(); }
   }
 
   // ---------------------------------------------------------------- ground cover
@@ -607,13 +638,18 @@ export class Flora {
     for (const b of this.all) b.dirty = true;
   }
   /** stop following the settings (call when the world is thrown away) */
-  dispose() { this.offSettings?.(); this.offSettings = null; this.offFam?.(); this.offFam = null; registerLiveFlora(null); this.night.dispose(); }
+  dispose() {
+    this.offSettings?.(); this.offSettings = null; this.offFam?.(); this.offFam = null; registerLiveFlora(null); this.night.dispose();
+    if (canopy.tex === this.canopyTex) canopy.tex = null;
+    this.canopyTex?.dispose(); this.canopyTex = null;
+  }
 
   // ---------------------------------------------------------------- per frame
   /** camera basis for the cards, LOD chunk lists, physics field (call each frame before rendering) */
   update(t: number, cam: THREE.Camera) {
     const dt = this.lastT < 0 ? 1 / 60 : Math.max(0, Math.min(0.1, t - this.lastT));
     this.lastT = t;
+    if (this.canopyDirty && Math.abs(t - this.canopyT) > 3) { this.canopyDirty = false; this.canopyT = t; this.paintCanopy(); }
     this.U.uTime.value = t;
     this.U.uDay.value = daylight.k;
     this.night.update(t, daylight.k);
@@ -845,7 +881,7 @@ export class Flora {
   /** dissolve 0..1 (absorbed) */
   setDissolve(i: number, k: number) { this.sset(i, 0, 2, k * 255); }
   /** growth scale 0..1 (sown plants grow in) */
-  setGrow(i: number, k: number) { this.sset(i, 0, 3, k * 255); }
+  setGrow(i: number, k: number) { this.sset(i, 0, 3, k * 255); this.canopyDirty = true; }
   /** generic colour hook: blend the plant toward rgb (0xRRGGBB) by k 0..1 */
   setTint(i: number, rgb: number, k: number) {
     this.packB(i);
@@ -854,7 +890,7 @@ export class Flora {
   }
   /** take a plant out of the world for good */
   remove(i: number) {
-    this.bio[i] = 0; this.setHealth(i); this.recovering.delete(i);
+    this.bio[i] = 0; this.setHealth(i); this.recovering.delete(i); this.canopyDirty = true;
     const c = this.cells.get((Math.floor(this.z[i] / 4) << 8) | Math.floor(this.x[i] / 4));
     if (c) { const k = c.indexOf(i); if (k >= 0) c.splice(k, 1); }
   }
@@ -873,6 +909,7 @@ export class Flora {
     const key = (Math.floor(z / 4) << 8) | Math.floor(x / 4);
     let cl = this.cells.get(key); if (!cl) this.cells.set(key, (cl = [])); cl.push(i);
     this.sset(i, 2, 0, 0); this.trapCheck(i);
+    this.canopyDirty = true;
     return i;
   }
   // ---------------------------------------------------------------- fruit (eco.ts sets it; animals, workers, the golem pick it)

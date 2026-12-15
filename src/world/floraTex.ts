@@ -1,4 +1,5 @@
-// Hand-drawn pixel art for the 3D flora: chunky pixels (1.5x the original texel density), a lot of drawn detail.
+// Hand-drawn pixel art for the 3D flora: drawn at 1.5x the original texel density, then doubled by Scale2x (EPX, edges
+// follow the drawing's diagonals) onto the atlas at 96 texels a metre, so a leaf is a leaf, not a stair of squares.
 // Every leaf, leaflet spray, petal, frond, grass blade, cap, cactus skin and pod is drawn per planet the way a pixel
 // artist would: master-palette ramps in clean planes (shadow, base, a lit plane, a bright margin), a midrib and a few
 // deliberate vein pixels, each leaf outlined in the darkest step of its own ramp (so overlapping leaflets keep a line
@@ -15,19 +16,36 @@ import { fillPoly } from './pixelKit';
 const M = (k: keyof typeof RAMPS) => [...RAMPS[k]] as number[];
 
 export interface Rect { u0: number; v0: number; du: number; dv: number }
-/** atlas size (texels): 1024 wide, twice as tall */
-export const FLORA_ATLAS = 1024;
+/** atlas size (texels) */
+export const FLORA_ATLAS = 2048;
 export const FLORA_ATLAS_H = 2048;
-/** texel density relative to the original drawings */
+/** texel density relative to the original drawings (as drawn; the atlas holds them doubled again by Scale2x) */
 const Q = 1.5;
 const q = (n: number) => Math.max(1, Math.round(n * Q));
+/**
+ * Scale2x (EPX): a w x h image of codes (packed colours, palette indices: equal means the same colour) at twice the
+ * size. A texel's corner takes its neighbours' code where they meet across it, so diagonals and curves come out as
+ * smooth steps and one-texel lines stay connected; nothing is blended, every texel keeps a colour of the drawing.
+ */
+export function scale2x<T extends Uint8Array | Uint32Array>(src: T, w: number, h: number): T {
+  const o = new (src.constructor as { new (n: number): T })(w * h * 4), W2 = w * 2;
+  for (let y = 0; y < h; y++) {
+    const yu = (y > 0 ? y - 1 : y) * w, yd = (y < h - 1 ? y + 1 : y) * w, yc = y * w;
+    for (let x = 0; x < w; x++) {
+      const E = src[yc + x], B = src[yu + x], H = src[yd + x], D = src[yc + (x > 0 ? x - 1 : x)], F = src[yc + (x < w - 1 ? x + 1 : x)];
+      let e0 = E, e1 = E, e2 = E, e3 = E;
+      if (B !== H && D !== F) { if (D === B) e0 = D; if (B === F) e1 = F; if (D === H) e2 = D; if (H === F) e3 = F; }
+      const i = y * 2 * W2 + x * 2;
+      o[i] = e0; o[i + 1] = e1; o[i + W2] = e2; o[i + W2 + 1] = e3;
+    }
+  }
+  return o;
+}
 
 const keyOf = (ramp: number[]) => ramp.join('.');
 const rgb = (c: number) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
 /** the glint ramp: specular sparkle on wet leaves, glossy caps, crystals and beads */
 const GLINT = M('snow');
-/** atlas shelf heights */
-const SHELF = [12, 18, 24, 30, 36, 46, 56, 64, 80, 96, 128, 170, 256];
 /** toward the light in texture space (upper left) */
 const LX = -Math.SQRT1_2, LY = -Math.SQRT1_2;
 const TAU2 = Math.PI * 2;
@@ -206,7 +224,8 @@ export class FloraTex {
   readonly tex: THREE.DataTexture;
   /** bark and stems: 8 neutral slots of 48 x 96, tiling vertically */
   readonly bark: THREE.DataTexture;
-  private shelves = new Map<number, { x: number; y: number }>(); private top = 1;
+  /** the packing skyline: per column, the first row still free */
+  private sky = new Int32Array(FLORA_ATLAS).fill(1); private top = 1;
   private cache = new Map<string, Rect>();
   private fallback: Rect | null = null;
   used = 0;
@@ -248,19 +267,27 @@ export class FloraTex {
     this.done = true;
   }
 
-  /** a free w x h place on the atlas (shelves by height class, so tall fronds and small leaves never share and waste
-   *  a row), or null when it is full */
+  /** a free w x h place on the atlas, or null when it is full: bottom-left skyline packing (each image goes where the
+   *  packed area rises least), two texels apart so mips do not bleed */
   private alloc(w: number, h: number): { x: number; y: number } | null {
-    const S = this.S;
-    const bh = SHELF.find((b) => h <= b) ?? h;
-    let sh = this.shelves.get(bh);
-    if (!sh || sh.x + w + 2 > S) {
-      if (this.top + bh + 1 > this.SH) return null;
-      sh = { x: 1, y: this.top }; this.top += bh + 2; this.shelves.set(bh, sh);
+    const S = this.S, W = w + 2, sky = this.sky;
+    let bx = -1, by = 1e9;
+    for (let x = 1; x + W <= S; x += 2) {
+      let y = 0;
+      for (let k = x; k < x + W; k++) { const v = sky[k]; if (v > y) { y = v; if (y >= by) break; } }
+      if (y < by) { by = y; bx = x; }
     }
-    const at = { x: sh.x, y: sh.y };
-    sh.x += w + 2; this.used += w * h;
-    return at;
+    if (bx < 0 || by + h + 1 > this.SH) return null;
+    for (let k = bx; k < bx + W; k++) sky[k] = by + h + 2;
+    this.top = Math.max(this.top, by + h + 2); this.used += w * h;
+    return { x: bx, y: by };
+  }
+  /** whether images of this total area (the tallest h high) should still fit, with room to spare for the packing (a
+   *  family is drawn finer only while the atlas has space for it) */
+  fits(area: number, h: number) {
+    let free = 0;
+    for (let x = 0; x < this.S; x++) free += Math.max(0, this.SH - this.sky[x]);
+    return free * 0.55 > area && h + 4 < this.SH;
   }
   /** whether finish() has uploaded the atlas (later blits upload again on refresh()) */
   private done = false; private stale = false;
@@ -282,17 +309,23 @@ export class FloraTex {
 
   private get(key: string, w: number, h: number, paint: (P: (ramps: number[][]) => Px) => Px): Rect {
     const hit = this.cache.get(key); if (hit) return hit;
-    const S = this.S;
-    const at = this.alloc(w, h);
+    const S = this.S, w2 = w * 2, h2 = h * 2;
+    const at = this.alloc(w2, h2);
     if (!at) return this.fallback ?? { u0: 0, v0: 0, du: 1 / S, dv: 1 / this.SH };
     const x0 = at.x, y0 = at.y;
     if (this.done) this.stale = true;
     const t0 = performance.now();
     const px = paint((ramps) => new Px(w, h, ramps));
-    const d = this.data;
-    px.ink((x, y, r, g, b, al) => { const i = ((y0 + y) * S + x0 + x) * 4; d[i] = r; d[i + 1] = g; d[i + 2] = b; d[i + 3] = al; });
-    const kk = key.slice(0, key.indexOf('|') < 0 ? key.length : key.indexOf('|')), e = (this.painted[kk] ??= [0, 0, 0]); e[0]++; e[1] += w * h; e[2] += performance.now() - t0;
-    const rc = { u0: x0 / S, v0: y0 / this.SH, du: w / S, dv: h / this.SH };
+    // drawn at its own size, onto the atlas doubled (Scale2x on the packed colours)
+    const src = new Uint32Array(w * h);
+    px.ink((x, y, r, g, b, al) => { src[y * w + x] = (r | (g << 8) | (b << 16) | (al << 24)) >>> 0; });
+    const up = scale2x(src, w, h), d = this.data;
+    for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) {
+      const c = up[y * w2 + x], i = ((y0 + y) * S + x0 + x) * 4;
+      d[i] = c & 255; d[i + 1] = (c >>> 8) & 255; d[i + 2] = (c >>> 16) & 255; d[i + 3] = c >>> 24;
+    }
+    const kk = key.slice(0, key.indexOf('|') < 0 ? key.length : key.indexOf('|')), e = (this.painted[kk] ??= [0, 0, 0]); e[0]++; e[1] += w2 * h2; e[2] += performance.now() - t0;
+    const rc = { u0: x0 / S, v0: y0 / this.SH, du: w2 / S, dv: h2 / this.SH };
     this.cache.set(key, rc);
     if (!this.fallback) this.fallback = rc;
     return rc;

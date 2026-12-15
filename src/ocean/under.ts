@@ -3,7 +3,7 @@
 // view ray and down from the surface (deeper is darker and bluer), an in-scattering fog that thickens with distance,
 // light shafts from the waves above (the ray marched through a moving pattern of light cast down along the sun), and
 // the surface seen from below (water.ts draws Snell's window itself). Marine snow drifts round the camera; the sound
-// is muffled. Everything is stepped into a few bands so it stays in the pixel-art look.
+// is muffled. All of it smooth at the screen's own resolution: no stepped bands, no blocks of pixels.
 import * as THREE from 'three';
 import { GN_DECL, gbuf } from '../gfx/gbuf';
 import { SHADER_NOISE } from '../world/glsl';
@@ -36,8 +36,8 @@ float shaftNet(vec2 q, float t) {
 }
 void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
-  // a slow wobble of the whole view, in whole pixels
-  vec2 wob = floor(vec2(sin(gl_FragCoord.y * 0.045 + uTime * 1.3), cos(gl_FragCoord.x * 0.04 + uTime * 1.1)) * 1.5 + 0.5) / uRes;
+  // a slow wobble of the whole view
+  vec2 wob = vec2(sin(gl_FragCoord.y * 0.045 + uTime * 1.3), cos(gl_FragCoord.x * 0.04 + uTime * 1.1)) * 1.5 / uRes;
   vec3 scene = texture(uGrab, uv + wob).rgb;
   float d = texture(uGrabD, uv).r;
   bool bg = d >= 0.99999;
@@ -54,27 +54,36 @@ void main() {
   // in-scattered light: the fog of the water, brighter toward the surface and the sun, darker in the deep
   float up = clamp(rd.y * 0.5 + 0.5, 0.0, 1.0);
   // the water's colour from its ramps: brighter steps up toward the surface, the deep's blue below and far down
-  float fi = clamp(up * 1.1 + 0.2 - camD * 0.03, 0.0, 1.0) * 5.0 - (1.0 - uSunK) * 2.5;
-  vec3 fogC = camD > 7.0 ? uRampB[int(clamp(floor(fi + 0.5), 0.0, 6.0))] : uRampW[int(clamp(floor(fi + 0.5), 0.0, 6.0))];
+  float fi = clamp(clamp(up * 1.1 + 0.2 - camD * 0.03, 0.0, 1.0) * 5.0 - (1.0 - uSunK) * 2.5, 0.0, 6.0);
+  int f0 = int(floor(fi)), f1 = min(f0 + 1, 6);
+  vec3 fogW = mix(uRampW[f0], uRampW[f1], fract(fi)), fogB = mix(uRampB[f0], uRampB[f1], fract(fi));
+  vec3 fogC = mix(fogW, fogB, smoothstep(5.0, 9.0, camD));
   fogC = mix(fogC, uRedC * (0.3 + 0.7 * uSunK), uRed * 0.6);
   fogC += uSunCol * pow(max(dot(rd, uSunDir), 0.0), 8.0) * 0.18 * uSunK;
   float k = 1.0 - exp(-uw * uFogK);
-  k = floor(k * 9.0 + 0.5) / 9.0;
   vec3 col = mix(lit, fogC, k);
-  // light shafts: march the ray through a moving pattern of light cast down from the waves along the sun
-  float acc = 0.0, span = min(uw, 36.0), j = 0.5;
+  // light shafts: march the ray through a moving pattern of light cast down from the waves along the sun (the start
+  // jittered per pixel, so ten steps read as a smooth beam)
+  float acc = 0.0, span = min(uw, 36.0), j = ign(gl_FragCoord.xy);
   vec3 L = normalize(uSunDir);
   for (int i = 0; i < 10; i++) {
-    vec3 Q = ro + normalize(worldAt((floor(gl_FragCoord.xy / 2.0) * 2.0 + 1.0) / uRes, 0.5) - ro) * (float(i) + j) / 10.0 * span;
+    vec3 Q = ro + rd * (float(i) + j) / 10.0 * span;
     float dz = uSurf - Q.y;
     if (dz < 0.0) continue;
     vec2 S = Q.xz + L.xz / max(L.y, 0.2) * dz;
     acc += shaftNet(S * 0.22 + vec2(uTime * 0.02, uTime * 0.013), uTime) * exp(-dz * 0.07);
   }
   acc /= 10.0;
-  col += uShaft * floor(acc * 5.0) / 5.0 * uSunK * 0.9 * (1.0 - k * 0.4);
-  // bioluminescent motes in the dark water
-  if (uBio > 0.01) { vec2 q = floor(gl_FragCoord.xy / 3.0); float s = h2(q + floor(uTime * 2.0 + h2(q) * 9.0)); if (s > 0.9965) col += uGlowC * uBio * 1.2; }
+  col += uShaft * acc * uSunK * 0.9 * (1.0 - k * 0.4);
+  // bioluminescent motes in the dark water: small round points that kindle and fade
+  if (uBio > 0.01) {
+    vec2 g = gl_FragCoord.xy / 4.0, q = floor(g);
+    float ph = uTime * 0.7 + h2(q) * 9.0, s = h2(q + floor(ph) * 1.37);
+    if (s > 0.996) {
+      vec2 o = vec2(h2(q + 5.1), h2(q + 9.7)) * 0.5 + 0.25;
+      col += uGlowC * uBio * 1.2 * smoothstep(0.42, 0.1, length(fract(g) - o)) * sin(fract(ph) * 3.1416);
+    }
+  }
   if (uDbg > 0.5) col = vec3(k, bg ? 1.0 : 0.0, uw / 160.0);
   gl_FragColor = vec4(col, 1.0);
   gNormal = vec4(0.0);
