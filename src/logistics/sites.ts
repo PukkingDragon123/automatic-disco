@@ -183,7 +183,7 @@ export class Sites {
         const n = Math.min(cap, left, L.stock(src, item));
         if (n < 1) continue;
         s.resv[id] = (s.resv[id] ?? 0) + n;
-        return { chain: null, src, dst, item, n, act: 'carry', site: s, resv: n, need: id };
+        return { chain: null, src, dst, item, n, act: 'carry', site: s, resv: n, need: id, siteResv: n };
       }
     }
     return null;
@@ -212,10 +212,10 @@ export class Sites {
     const s = j.site; if (!s) return;
     const k = j.need ?? j.item;
     if (j.act === 'build') s.builders = Math.max(0, s.builders - 1);
-    else if (k) s.resv[k] = Math.max(0, (s.resv[k] ?? 0) - j.n);
+    else if (k) { s.resv[k] = Math.max(0, (s.resv[k] ?? 0) - (j.siteResv ?? j.n)); j.siteResv = 0; }
   }
   /** the worker's load is on the site (or part of it): the earmark ends */
-  landed(j: Job, n: number) { const s = j.site, k = j.need ?? j.item; if (!s || !k) return; s.resv[k] = Math.max(0, (s.resv[k] ?? 0) - j.resv); void n; }
+  landed(j: Job, n: number) { const s = j.site, k = j.need ?? j.item; if (!s || !k) return; s.resv[k] = Math.max(0, (s.resv[k] ?? 0) - (j.siteResv ?? j.resv)); j.siteResv = 0; void n; }
   /** a worker builds for dt seconds (true: finished) */
   work(s: Site, dt: number, k = 1): boolean {
     if (s.stage !== 'build' || !this.list.includes(s)) return true;

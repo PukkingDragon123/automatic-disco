@@ -87,6 +87,9 @@ export interface Job {
   need?: ItemId;
   /** reserved at the target (released on delivery or abort) */
   resv: number;
+  /** what a site supply run holds on the site's bill line (logistics/sites.ts): kept apart from `n`, which a short
+   *  pick lowers, so an abort after an empty source still gives the whole earmark back */
+  siteResv?: number;
   /** the load is in the worker's arms (the source reservation is over) */
   held?: boolean;
 }
