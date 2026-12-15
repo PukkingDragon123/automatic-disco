@@ -45,7 +45,9 @@ export async function makeBody(spId: string, g: Record<string, number | string>)
   const rig = new Rig(P.pos, P.tip, P.rad, fam);
   const built = assemble(A, P, fam !== 'theropod', rig.sideL);
   const cover = typeof g.slot_cover === 'string' && ROSTER[g.slot_cover as string] ? (g.slot_cover as string) : spId;
-  return new GlbBody(spId, g, rig, built, ROSTER[cover].paint);
+  const body = new GlbBody(spId, g, rig, built, ROSTER[cover].paint);
+  body.motion.wing = !!ROSTER[donors.fore].gait.wing;
+  return body;
 }
 
 export class GlbBody implements CreatureBody {

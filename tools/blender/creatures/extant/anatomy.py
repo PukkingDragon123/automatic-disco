@@ -352,13 +352,15 @@ def theropod(C):
     C.bone('foot_L', ankle, ball, P['metaR'])
     C.bone('toe_L', ball, toe_tip, P['metaR'] * 0.7)
     # arms: tucked, palms facing in
+    # (P['wing']: a folded wing-arm instead: the elbow up behind the shoulder, the long wing finger swept back)
     Rs = frame(d)
-    sh = chest + Rs @ V3(P['chestW'] * 0.78, -P['chestD'] * 0.62, -body * 0.04)
-    hdir_ = nrm(V3(0.12, -0.78, -0.45))
-    el = sh + hdir_ * P['humerus']
-    wr = el + nrm(V3(-0.05, -0.32, 0.9)) * P['radius']
-    hn = wr + nrm(V3(-0.15, -0.65, 0.5)) * P['hand']
-    fg = hn + nrm(V3(-0.1, -0.8, 0.35)) * P['finger']
+    so_ = P.get('shoulder', (0.78, -0.62, -0.04))
+    sh = chest + Rs @ V3(P['chestW'] * so_[0], P['chestD'] * so_[1], body * so_[2])
+    ad = P.get('armDirs') or ((0.12, -0.78, -0.45), (-0.05, -0.32, 0.9), (-0.15, -0.65, 0.5), (-0.1, -0.8, 0.35))
+    el = sh + nrm(V3(*ad[0])) * P['humerus']
+    wr = el + nrm(V3(*ad[1])) * P['radius']
+    hn = wr + nrm(V3(*ad[2])) * P['hand']
+    fg = hn + nrm(V3(*ad[3])) * P['finger']
     C.bone('upperarm_L', sh, el, P['armR'])
     C.bone('forearm_L', el, wr, P['armR'] * 0.8)
     C.bone('hand_L', wr, hn, P['armR'] * 0.6)
@@ -385,6 +387,14 @@ def theropod(C):
     fwd = nrm(V3(0.06, 0, 1))
     C.digits('toe_L', ball + V3(0, P['pad'] * 0.2, -P['metaR'] * 0.2), fwd, V3(0, 1, 0), spec, 'hind', 'toe_L')
     fr = P['armR'] * 0.42
+    if P.get('wing'):
+        # three short clawed fingers at the wing's wrist bend, pointing down and forward; the fourth is the wing
+        hd = nrm(hn - wr)
+        h = P['hand']
+        fspec = [(-0.5, h * 0.5, fr * 1.15, 2, h * 0.55, 0.6, 0.0, 1.25), (0.05, h * 0.62, fr * 1.25, 2, h * 0.62, 0.6, 0.0, 1.3),
+                 (0.55, h * 0.48, fr * 1.05, 2, h * 0.5, 0.6, 0.0, 1.2)]
+        C.digits('hand_L', hn, hd, nrm(np.cross(hd, V3(1, 0, 0)) * -1), fspec, 'fore', 'hand_L')
+        return
     hn_dir = nrm(fg - hn)
     fspec = P.get('fingerSpec') or [
         (-0.5, P['finger'] * 0.7, fr, 2, P['finger'] * 0.45, 0.5, 0.0, 1.1),
@@ -503,7 +513,7 @@ def flesh_hind_digitigrade(C):
     C.add(ell(kn, (tr * 0.42, tr * 0.42, tr * 0.42), k=k * 0.6), mirror=True)
     sd = nrm(an - kn)
     Rs = frame(sd, V3(0, 0, 1))
-    C.add(cone(kn, an, P['shinR'], P['shinR'] * 0.42, wx=0.8, up=Rs[:, 1], k=k * 0.7), mirror=True)
+    C.add(cone(kn, an, P['shinR'], P['shinR'] * P.get('shinTaper', 0.42), wx=0.8, up=Rs[:, 1], k=k * 0.7), mirror=True)
     C.add(ell(lerp(kn, an, 0.3) - Rs[:, 1] * P['shinR'] * 0.45, (P['shinR'] * 0.62, P['shinR'] * 0.7, P['tibia'] * 0.32), Rs, k=k), mirror=True)
     C.add(ell(an, (P['metaR'] * 0.95,) * 3, k=k * 0.5), mirror=True)
     md = nrm(bl - an)
@@ -521,6 +531,12 @@ def flesh_arm(C):
     C.add(ell(lerp(sh, el, 0.35), (r * 0.9, r * 0.8, P['humerus'] * 0.4), frame(el - sh), k=k), mirror=True)
     C.add(cone(el, wr, r * 0.75, r * 0.5, wx=0.85, k=k), mirror=True)
     C.add(cone(wr, hn, r * 0.52, r * 0.42, wx=0.6, up=V3(1, 0, 0), k=k * 0.6), mirror=True)
+    if P.get('wing'):
+        # the wing finger: a long, tapering strut for the membrane, a knuckle at its root
+        fg = C.tip['finger_L']
+        C.add(ell(hn, (r * 0.5,) * 3, k=k * 0.5), mirror=True)
+        C.add(cone(hn, lerp(hn, fg, 0.55), r * 0.42, r * 0.26, wx=0.8, k=k * 0.4), mirror=True)
+        C.add(cone(lerp(hn, fg, 0.55), fg, r * 0.26, r * 0.1, wx=0.8, k=k * 0.2), mirror=True)
 
 
 # ------------------------------------------------------------------------------------------------ parts and skirts
@@ -583,6 +599,13 @@ def classify(C, P):
             sk = (s <= 0) & (s > -m) & sgn & (dl < env)
             skirt[sk] = kind
             sdist[sk] = -s[sk]
+            if kind == 'fore' and C.P.get('wing'):
+                # a folded wing crosses back over its own cut plane: its distal chain claims its flesh
+                dd = chain_dist(C, P, names[1:])
+                ov = sgn & (dd < C.brad[names[1]] * 2.6) & (dd < dax * 0.7)
+                part[ov] = kind
+                skirt[ov] = ''
+                sdist[ov] = 0.0
     return part, skirt, sdist
 
 

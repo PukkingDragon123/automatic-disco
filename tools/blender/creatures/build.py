@@ -272,7 +272,7 @@ def build(sid, res=2048, fast=False, proof=False):
             A['disp'] = f.display
         if f.gene:
             A['gene'] = np.full(len(f.mesh.V), GENES.index(f.gene) + 1.0)
-            A['anc'] = A['root'] if f.bind == 'chain' and 'root' in A else np.tile(np.asarray(f.anchor, np.float64), (len(f.mesh.V), 1))
+            A['anc'] = A['root'] if 'root' in A else np.tile(np.asarray(f.anchor, np.float64), (len(f.mesh.V), 1))
         if f.mat == 'hide':
             Nf = geo.vnormals(f.mesh.V, f.mesh.F)
             pa = paint_attrs(C, f.mesh.V, Nf, np.array([f.part] * len(f.mesh.V), dtype=object), 0)
@@ -478,7 +478,9 @@ def export_parts(C, me):
                 j, w = anatomy.weights(C, P[sel], pname, int(s))
             else:
                 f = C.feats[s - 2]
-                if f.bind == 'chain':
+                if callable(f.bind):
+                    j, w = f.bind(C, P[sel])
+                elif f.bind == 'chain':
                     j, w = anatomy.weights(C, root[v0[sel]].astype(np.float64), f.part, 0)
                 else:
                     j, w = anatomy.weights(C, P[sel], f.part, 0, fixed=f.bind)
@@ -548,12 +550,12 @@ def proof_render(C, low, imgs):
     sc.collection.objects.link(lo)
     lo.rotation_euler = (0.75, 0.15, -0.7)
     sc.cycles.samples = 16
-    sc.render.resolution_x = 720
+    sc.render.resolution_x = 640
     sc.render.resolution_y = 400
     from PIL import Image
     shots = []
     H = C.marks['H']
-    for yaw, dist, tgt in ((0.75, 1.0, None), (1.1, 0.24, 'head')):
+    for yaw, dist, tgt in ((0.75, 0.72, None), (-2.3, 0.72, None), (1.1, 0.24, 'head')):
         cam = bpy.data.cameras.new('c')
         cam.lens = 50
         co = bpy.data.objects.new('c', cam)

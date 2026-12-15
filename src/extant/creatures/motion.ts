@@ -34,6 +34,8 @@ export class Motion {
   // ---- age and size (body.ts sets them)
   headK = 1; eyeK = 1; legK = 1; tailK = 1; elder = 0; young = 0;
   dead = false;
+  /** folded wing-arms (the forelimb donor's record says so): they lift and fan open in acts instead of reaching */
+  wing = false;
   readonly toModel = new THREE.Matrix4();
   // ---- state
   private yaw = NaN; private yawV = 0; private phase = 0; private vfP = 0; private af = 0; private clock = Math.random() * 100; private tB = Math.random() * 10;
@@ -266,6 +268,15 @@ export class Motion {
     // arms (bipeds): swing a little against the legs, reach in acts
     if (!quad) for (let sd = 0; sd < 2; sd++) {
       const sw = mv * 0.14 * Math.sin(Math.PI * 2 * (this.phase + 0.5 * sd)) * (1 - runK * 0.6);
+      if (this.wing) {
+        // raise the folded wing and fan the wing finger out and back, stretching the membrane
+        const sg = sd === 0 ? rig.sideL : -rig.sideL, f = c.arm + 0.12 * runK;
+        eq(this.lq[BI.uarm[sd]], 0.3 * sw + 0.45 * f - 0.1 * down, 0, 0);
+        eq(this.lq[BI.farm[sd]], -0.25 * f, 0, 0);
+        eq(this.lq[BI.hand[sd]], 0, 0, 0);
+        eq(this.lq[BI.finger[sd]], 0, -sg * 0.8 * f, 0);
+        continue;
+      }
       eq(this.lq[BI.uarm[sd]], sw - 0.7 * c.arm + 0.25 * runK + 0.3 * down, 0, 0);
       eq(this.lq[BI.farm[sd]], -0.25 * runK - 0.6 * c.arm - 0.4 * down, 0, 0);
       eq(this.lq[BI.hand[sd]], 0.2 * c.arm, 0, 0);

@@ -36,10 +36,11 @@ sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.
 scene.add(sun, sun.target);
 // the valley floor
 {
-  const g = new THREE.PlaneGeometry(400, 160, 400, 160); g.rotateX(-Math.PI / 2);
+  const D = Math.max(160, 8 * Math.max(8, sp.length * 2.6) + 60);
+  const g = new THREE.PlaneGeometry(400, D, 400, Math.min(240, Math.round(D))); g.rotateX(-Math.PI / 2);
   const p = g.attributes.position as THREE.BufferAttribute, col = new Float32Array(p.count * 3), c = new THREE.Color();
   for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i) + 140, z = p.getZ(i) + 40;
+    const x = p.getX(i) + 140, z = p.getZ(i) + D / 2 - 40;
     p.setXYZ(i, x, ground(x, z), z);
     const n = 0.5 + 0.5 * Math.sin(x * 2.1 + Math.sin(z * 1.7) * 2) * Math.cos(z * 1.3 - x * 0.4);
     c.setRGB(0.36 + 0.08 * n, 0.33 + 0.07 * n, 0.22 + 0.04 * n, THREE.SRGBColorSpace); col.set([c.r, c.g, c.b], i * 3);
@@ -58,7 +59,7 @@ const len = sp.length, hip = rec ? rec.hip * len / rec.length : len * 0.3;
 const lane = (i: number) => i * Math.max(8, len * 2.6);
 
 async function make(i: number, name: string): Promise<Cell> {
-  const c: Cell = { name, label: name, body: null, extra: [], pos: new THREE.Vector3(10, 0, lane(i)), vel: new THREE.Vector3(), face: 0.7, gait: 'walk', cam: new THREE.PerspectiveCamera(30, 1, 0.1, 500), yaw: 0.9, pitch: 0.18, dist: len * 2.1 + 1.5, look: null, ev: [] };
+  const c: Cell = { name, label: name, body: null, extra: [], pos: new THREE.Vector3(10, 0, lane(i)), vel: new THREE.Vector3(), face: 0.7, gait: 'walk', cam: new THREE.PerspectiveCamera(30, 1, 0.1, 500), yaw: 0.9, pitch: 0.18, dist: len * 2.45 + 1.5, look: null, ev: [] };
   const g = baseGenome(SP, SEED + i);
   const add = async (gen: Record<string, number | string>, age: number, dx = 0) => {
     const b = await createBody(SP, gen); b.setAge(age); b.root.position.set(c.pos.x + dx, ground(c.pos.x + dx, c.pos.z), c.pos.z); b.root.rotation.y = c.face; scene.add(b.root); return b;

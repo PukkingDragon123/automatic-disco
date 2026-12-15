@@ -42,7 +42,9 @@ export function loadAsset(id: string): Promise<Asset> {
     gl.scene.traverse((o) => {
       const me = o as THREE.Mesh;
       if (!me.isMesh) return;
-      const lod = me.name.endsWith('_lod1') ? 1 : 0, name = me.name.replace(/_lod1$/, '') as PartName;
+      // the loader makes node names unique (the mesh 'head' would become 'head_1' beside the bone 'head'): use the original
+      const raw = typeof me.userData.name === 'string' ? (me.userData.name as string) : me.name;
+      const lod = raw.endsWith('_lod1') ? 1 : 0, name = raw.replace(/_lod1$/, '') as PartName;
       const g = me.geometry;
       for (const [a, b] of [['_anchor', 'aAnchor'], ['_gene', 'aGene']]) { const at = g.getAttribute(a); if (at) { g.setAttribute(b, at); g.deleteAttribute(a); } }
       if (!g.getAttribute('aAnchor')) g.setAttribute('aAnchor', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3), 3));
