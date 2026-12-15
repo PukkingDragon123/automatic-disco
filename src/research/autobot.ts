@@ -210,7 +210,8 @@ export class Bot {
     const order: string[] = [];
     if (foodLow) order.push('leaves');
     if (woodLow < 8) order.push('wood');
-    if (this.path.done('machine_plate')) order.push(...['copper_ore', 'coal', 'gravel'].filter(farOk));
+    // (the gravel first while the lab waits on glass: its sand, and the smelter's own twelve)
+    if (this.path.done('machine_plate')) order.push(...(this.glassNeed() > this.has('glass') ? ['gravel', 'copper_ore', 'coal'] : ['copper_ore', 'coal', 'gravel']).filter(farOk));
     if (leafLow) order.push('leaves');
     if (!armsWood && (woodLow < 16 || (woodLow < 30 && !(this.f?.sites?.list?.length)))) order.push('wood');
     // (the first errand with a source in the control range)
@@ -276,13 +277,13 @@ export class Bot {
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 2 + herdN && this.has('leaves') >= 2],
       ['planks', () => this.has('plank') < 24 && this.has('wood') >= (this.poleWant ? 3 : 2) && p.done('plates')],
       ['iron_ingot', () => this.has('iron_ingot') < 3 && this.has('ore') >= 2 && this.has('wood') >= 1 && p.done('plates')],
-      // (the lab's glass: its sand ahead of the stocks, or the smelter waited on it past the hour)
-      ['sand', () => p.has('hand:sand') && !!this.lab && this.glassNeed() > this.has('glass') + this.has('sand') * 0.6 && this.has('sand') < 9 && this.has('gravel') >= (this.count('smelter') ? 2 : 14)],
       // (the forge's charcoal: a log is two)
       ['charcoal', () => p.has('hand:charcoal') && ((this.count('campfire_forge') > 0 && this.has('iron_ingot') + this.has('iron_plate') * 2 < 50) || this.count('burner_drill') > 0) && this.has('charcoal') < 4 && this.has('wood') >= 2],
       ['iron_rod', () => this.has('iron_rod') < 3 && this.has('iron_ingot') >= 1 && p.done('plates')],
       // (the pen's straw beds take fibre: before the herd's second helping, or the herd eats the leaves first)
       ['fibre', () => p.has('hand:fibre') && p.done('capture') && this.has('fibre') < (this.bpen || this.bunk ? 16 : 8) && this.has('leaves') >= 2],
+      // (the lab's glass: its sand ahead of the stocks, or the smelter waited on it past the hour)
+      ['sand', () => p.has('hand:sand') && !!this.lab && this.glassNeed() > this.has('glass') + this.has('sand') && this.has('sand') < 9 && this.has('gravel') >= (this.count('smelter') ? 2 : 14)],
       ['fodder', () => p.has('hand:fodder') && this.has('fodder') < 4 + herdN * 2 && this.has('leaves') >= 2],
       // (the ten plates by hand come before the planks: the shed is staked the moment they are in)
       ['planks', () => this.has('plank') < 40 && this.has('wood') >= (this.poleWant ? 3 : 2) && (p.done('plates') || this.has('ore') < 2)],
@@ -533,7 +534,7 @@ export class Bot {
       const sand = this.has('sand') + (b.inBuf.get('sand') ?? 0), short = this.glassNeed() > this.has('glass');
       // (then the lab's copper: its wire is 12, and 74 copper ore sat in the stores at 0:42 while the hand ingots waited on logs)
       const cu = this.has('copper_ore') + (b.inBuf.get('copper_ore') ?? 0), wireShort = this.has('copper_wire') + this.has('copper_ingot') * 2 < this.wireNeed() + 4;
-      const want = short && (sand >= 3 || (b.recipe?.id === 'glass' && sand > 0)) ? 'glass' : wireShort && (cu >= 3 || (b.recipe?.id === 'copper_ingot' && cu > 0)) ? 'copper_ingot' : 'iron_ingot';
+      const want = short && (sand >= (RECIPE.glass?.in.sand ?? 2) || (b.recipe?.id === 'glass' && sand > 0)) ? 'glass' : wireShort && (cu >= 3 || (b.recipe?.id === 'copper_ingot' && cu > 0)) ? 'copper_ingot' : 'iron_ingot';
       // (and at most a switch a minute: a recipe change hands its hopper back to the stores, and it flipped every 2 s)
       const now = this.path.played();
       if (b.recipe?.id !== want && RECIPE[want] && now - (b.__switchT ?? -1e9) > 60) { b.__switchT = now; this.f.setRecipe(b, RECIPE[want]); this.log(`SMELTER: ${want}`); }

@@ -3,7 +3,7 @@
 //   sand → Smelter → glass ─────────────────────────────────────────┤   Refinery's coal + water)
 //   coal + water → Refinery → Bakelite ─────────────────────────────┘→ Assembler (vacuum tube)
 //   circuit + vacuum tube + 2 copper wire → Assembler → Cortex Chip (N2) → crate
-// The heads hold EXACTLY the raw stuff one chip needs: crates of 3 copper ore and 2 coal, an Ammo Bin of 3 sand (a
+// The heads hold EXACTLY the raw stuff one chip needs: crates of 3 copper ore and 2 coal, an Ammo Bin of 2 sand (a
 // crate takes no bulk), and 1 can of water handed to the refinery (no crate takes a fluid). The wire
 // is dealt out by two splitters so no machine gets enough for a second cycle (6 wire: 3 to the circuit assembler,
 // 2 to the chip, 1 to the tube).
@@ -48,7 +48,7 @@ const LINE: Piece[] = [
 ];
 const RECIPES_AT: Record<string, string> = { S1: 'copper_ingot', K1: 'copper_wire', S2: 'glass', R: 'plastic', A1: 'circuit', A2: 'vacuum_tube', A3: 'cortex_chip' };
 /** what the heads hold: the raw stuff for exactly one chip */
-const HEADS: Record<string, [ItemId, number][]> = { cu: [['copper_ore', 3]], sand: [['sand', 3]], coal: [['coal', 2], ['water', 1]] };
+const HEADS: Record<string, [ItemId, number][]> = { cu: [['copper_ore', 3]], sand: [['sand', 2]], coal: [['coal', 2], ['water', 1]] };
 /** the machine each head feeds */
 const FEEDS: Record<string, string> = { cu: 'S1', sand: 'S2', coal: 'R' };
 const W = 16, D = 20;

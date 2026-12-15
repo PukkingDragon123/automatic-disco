@@ -25,7 +25,7 @@ export const RECIPES: Recipe[] = [
   // smelter
   R('iron_ingot', 'smelter', 'Iron Ingot', { ore: 1 }, { iron_ingot: 1 }, 2),
   R('copper_ingot', 'smelter', 'Copper Ingot', { copper_ore: 1 }, { copper_ingot: 1 }, 2),
-  R('glass', 'smelter', 'Glass', { sand: 3 }, { glass: 2 }, 3),
+  R('glass', 'smelter', 'Glass', { sand: 2 }, { glass: 2 }, 3),
   R('pellet_ingot', 'smelter', 'Iron Ingot (pellets)', { iron_pellet: 2 }, { iron_ingot: 2 }, 1.5),
   R('bead_glass', 'smelter', 'Glass (beads)', { glass_bead: 2 }, { glass: 2 }, 2),
   // foundry
