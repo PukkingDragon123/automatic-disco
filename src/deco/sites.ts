@@ -223,7 +223,8 @@ function wreck(c: Ctx, seed: number) {
   }
   let n = 0;
   for (let k = 0; k < 9000 && n < 380; k++) {
-    const [x, z] = near();
+    // packed against the hull first; once the ring there is full, the rest spills down the skid
+    const [x, z] = k < 5000 ? near() : strip();
     const kind = D.chance(0.55) ? D.pick(SCRAP_PH) : D.pick(SCRAP_BIG);
     if (ground(cc, D, kind, x, z, D.r(0, 6.28), probe, { pick: pickOf(kind), ...(kind.startsWith('lp:') ? { s: /wire|cable|hose|harness/.test(kind) ? 2.4 : 2 } : {}) })) n++;
   }

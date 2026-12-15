@@ -229,7 +229,7 @@ export function furnishRoom(g: Game, L: DecoLayer, r: Room, seed = 1): number {
     }
   }
   // ---------------------------------------------------------------- the edges: sacks, toolboxes, cable coils within 1 m of the walls
-  if (kit.edge) for (const s of wallSegs) for (let k = 0, n = 0; k < 4 && n < 1; k++) {
+  if (kit.edge) for (const s of wallSegs) for (let k = 0, n = 0; k < 6 && n < 2; k++) {
     const kind = D.pick(kit.edge), bx = kindBox(kind); if (!bx) continue;
     const q = kind.startsWith('lp:') ? 1.35 : 1, dep = Math.min(bx[0], bx[2]) * q, out = WALL_IN + dep / 2 + D.r(0.02, Math.max(0.03, 0.95 - WALL_IN - dep));
     const t = D.r(0.15, 0.85), x = s.x0 + s.dx * t - s.nx * out, z = s.z0 + s.dz * t - s.nz * out;

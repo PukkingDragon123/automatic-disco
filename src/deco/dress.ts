@@ -101,17 +101,27 @@ export class Dresser {
     let fit = picks.filter((k) => fits(k, sc(k)));
     // a low board takes the flat things at their own size rather than standing empty
     if (!fit.length && o.lpS) { fit = picks.filter((k) => k.startsWith('lp:') && fits(k, 1)); o = { ...o, lpS: 1 }; }
-    if (!fit.length) return;
-    // a shelf holds four to eight things a board: only what lets four fit along it
+    if (!fit.length && !o.tidy) return;
+    // a shelf holds four to eight things a board: each thing turned narrow side along the board and sized (a little smaller
+    // if need be) so that the board's count fits, under the next board and within its depth
     const len = top.x1 - top.x0;
-    if (o.tidy) { const narrow = fit.filter((k) => { const b = kindBox(k)!; return Math.max(b[0], b[2]) * sc(k) <= len / 4.3; }); if (narrow.length) fit = narrow; }
+    let qOf = sc;
+    if (o.tidy) {
+      const n = Math.max(4, Math.min(8, Math.floor(len / 0.11))), wmax = (len - 0.03) / n - (o.gap ?? [0, 0.05])[1], qs = new Map<string, number>();
+      for (const k of picks) {
+        const b = kindBox(k); if (!b) continue;
+        const q = Math.min(sc(k), wmax / Math.min(b[0], b[2]), (clearance - 0.025) / b[1], (dep * 1.02) / Math.max(b[0], b[2]));
+        if (q >= (k.startsWith('lp:') ? 0.85 : 0.7)) qs.set(k, q);
+      }
+      if (qs.size) { fit = [...qs.keys()]; qOf = (k) => qs.get(k)!; }
+    }
     let placed = 0;
     let cur = top.x0 + this.r(0.005, 0.03), miss = 0;
     const [g0, g1] = o.gap ?? [0.006, 0.05];
     while (cur < top.x1 - 0.03 && miss < 14 && !(o.tidy && placed >= 8)) {
-      const kind = this.pick(fit), b = kindBox(kind)!, q = sc(kind);
+      const kind = this.pick(fit), b = kindBox(kind)!, q = qOf(kind);
       let w = b[0] * q, d = b[2] * q, yl = 0;
-      if (d > w && w < dep * 0.95) { [w, d] = [d, w]; yl = Math.PI / 2; }
+      if (o.tidy ? w > d && w <= dep * 1.02 : d > w && w < dep * 0.95) { [w, d] = [d, w]; yl = Math.PI / 2; }
       if (d > dep * 1.02 || cur + w > top.x1) { miss++; continue; }
       if (o.density !== undefined && !this.chance(o.density)) { cur += w + this.r(g0, g1); continue; }
       const lz = top.z0 + dep / 2 + (dep - d) / 2 * this.r(-0.7, 0.7) * (o.tidy ? 0.4 : 1);
