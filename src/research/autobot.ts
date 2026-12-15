@@ -88,9 +88,14 @@ export class Bot {
       const src = d.order?.k === 'mine' ? this.c.salvage?.sourceAt?.(d.order.x, d.order.z) : null, what = src ? `:${typeof src === 'string' ? src.slice(0, 18) : src.name ?? src.item}` : '';
       // (a carrier on a mine order that has brought nothing in 90 s, 4 minutes at a winch, is called home: a spent source held it for good)
       const now = this.path.played();
-      if (d.order !== this.carOrder) { this.carOrder = d.order; this.carOrderT = now; }
+      // (by the spot it works, not the order: a flight home to charge and back makes a new order each time)
+      const o = d.order?.k === 'mine' ? d.order : d.resume, key = o ? `${Math.round(o.x)},${Math.round(o.z)}` : '';
+      if (key !== this.carOrder) { this.carOrder = key; this.carOrderT = now; }
       const lim = d.working ? 240 : 90;
-      if (d.order?.k === 'mine' && !d.load && now - this.carOrderT > lim && now - this.carMinedT > lim) { this.log(`carrier: called home from ${what.slice(1) || 'its mine order'} (nothing in ${lim} s)`); d.order = { k: 'return' }; d.resume = null; }
+      if (key && !d.load && now - this.carOrderT > lim && now - this.carMinedT > lim) {
+        this.log(`carrier: called off ${what.slice(1) || 'its source'} at ${key} (nothing in ${lim} s)`);
+        this.badSpot.set(key, now); this.carOrder = ''; d.resume = null; if (d.order?.k === 'mine') d.order = { k: 'return' };
+      }
       const k = d.docked ? (d.battery < d.def.battery - 1 ? 'charge' : 'idle') : `${d.order?.k ?? 'none'}${what}${d.working ? '+w' : ''}`;
       this.stats.carrier[k] = (this.stats.carrier[k] ?? 0) + 2;
     }
@@ -208,7 +213,7 @@ export class Bot {
   }
   /** wood past the arms: a felled log or trunk lying near the pod first (the trees the carrier already cut), else the
    *  nearest standing tree */
-  private memoTried = false; private poleWant = false; private macT = -1; private carOrder: unknown = null; private carOrderT = 0; private carMinedT = 0;
+  private memoTried = false; private poleWant = false; private macT = -1; private badSpot = new Map<string, number>(); private carOrder = ""; private carOrderT = 0; private carMinedT = 0;
   private farMiss = new Map<string, number>();
   private treeFar(item = 'wood'): (Spot & { log: boolean }) | null {
     // (a miss is remembered for 20 s: the scan is 2,500 probes)
@@ -216,20 +221,26 @@ export class Bot {
     const r = this.treeFar0(item); if (!r) this.farMiss.set(item, now);
     return r;
   }
+  /** a spot the carrier was called off from in the last 5 minutes (within 2.5 m) */
+  private isBad(x: number, z: number) {
+    const now = this.path.played();
+    for (const [k, t] of this.badSpot) { if (now - t > 300) { this.badSpot.delete(k); continue; } const [bx, bz] = k.split(',').map(Number); if (Math.hypot(bx - x, bz - z) < 2.5) return true; }
+    return false;
+  }
   private treeFar0(item: string): (Spot & { log: boolean }) | null {
     const S = this.c.salvage, p = this.c.pod;
     let best: (Spot & { log: boolean }) | null = null, bd = 1e9;
     // (out to the edge of the pod's control range: the trees near it are soon all felled)
     const R = 30, ok = (x: number, z: number) => (this.c.signalAt?.(x, z) ?? 1) >= 0.99;
     for (let x = -R; x <= R; x += 1.2) for (let z = -R; z <= R; z += 1.2) {
-      const d = Math.hypot(x, z); if (d > R || d >= bd || !ok(p.x + x, p.z + z)) continue;
+      const d = Math.hypot(x, z); if (d > R || d >= bd || !ok(p.x + x, p.z + z) || this.isBad(p.x + x, p.z + z)) continue;
       const s = S.sourceAt(p.x + x, p.z + z);
       if (typeof s !== 'string' && s.k !== 'tree' && s.k !== 'piece' && s.item === item) { bd = d; best = { x: p.x + x, z: p.z + z, log: true }; }
     }
     if (best || item !== 'wood' && item !== 'leaves') return best;
     const F = this.g.world.flora as unknown as Any;
     F.near(p.x, p.z, R, (i: number) => {
-      if (F.bio[i] < 0.35 || !F.species[F.sp[i]]?.tree || !ok(F.x[i], F.z[i])) return;
+      if (F.bio[i] < 0.35 || !F.species[F.sp[i]]?.tree || !ok(F.x[i], F.z[i]) || this.isBad(F.x[i], F.z[i])) return;
       const d = Math.hypot(F.x[i] - p.x, F.z[i] - p.z); if (d < bd) { bd = d; best = { x: F.x[i], z: F.z[i], log: false }; }
     });
     return best;
