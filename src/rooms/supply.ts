@@ -141,12 +141,28 @@ export class RoomSupply {
     }
     return null;
   }
+  /** a trough under a meal's worth with beasts in the colony: a load of fodder (before any wall: a beast starves in
+   *  ten minutes, and while rooms go up step 1 always has a flight) */
+  private feed(d: DroneLike): Flight | null {
+    const f = this.f, fod = (ITEMS as Record<string, unknown>).fodder ? 'fodder' : 'feed', sig = (this.g.colony as unknown as { signalAt?: (x: number, z: number) => number } | null)?.signalAt;
+    const herd = (this.g as unknown as { beasts?: { all?: () => unknown[] } }).beasts?.all?.().length ?? 0;
+    if (!herd || f.count(fod) < 1) return null;
+    for (const b of (f.buildings ?? []) as unknown as MachLike[]) {
+      if (b.kind !== 'trough' || b.dead || (b.inBuf.get(fod) ?? 0) >= 2 || (sig && sig.call(this.g.colony, b.x, b.z) < 0.9) || this.flights.some((fl) => fl.stops.some((q) => q.mach === b))) continue;
+      const n = Math.min(FEED.trough[1] - (b.inBuf.get(fod) ?? 0), f.count(fod), CAP[fod] ?? CAP_DEFAULT);
+      if (n < 1 || !f.take(fod, n)) return null;
+      return { drone: d, item: fod, n, stops: [{ k: 'mach', mach: b, x: b.x, z: b.z, give: n }], i: 0, phase: 'out', cargo: null, crop: {}, t: 0, laid: 0, want: null };
+    }
+    return null;
+  }
   /** the next job for an idle carrier: a room's material, a run's tiles, laying stock already on site, a field's crop */
   private plan(d: DroneLike): Flight | null {
     const f = this.f;
     const mk = (item: string | null, n: number, stops: Stop[]): Flight => ({ drone: d, item, n, stops, i: 0, phase: 'out', cargo: null, crop: {}, t: 0, laid: 0, want: null });
     // 0. a cage trap's bait first (two fodder: the colony's first beast waits on it, not on a wall)
     const bait = this.bait(d); if (bait) return bait;
+    // 0b. an empty trough: its fodder
+    const feed = this.feed(d); if (feed) return feed;
     // 1. rooms, oldest first: the first missing item the stores hold
     for (const r of this.set.list) {
       if (r.done) continue;

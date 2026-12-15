@@ -19,7 +19,7 @@ export type DroneKind = 'scout' | 'carrier' | 'repair';
 export interface DroneDef { name: string; short: string; speed: number; battery: number; drain: number; hp: number; alt: number; paint: string; size: number }
 export const DRONE_DEF: Record<DroneKind, DroneDef> = {
   scout: { name: 'Scout Drone', short: 'SCOUT', speed: 9, battery: 100, drain: 0.55, hp: 60, alt: 3.2, paint: COL.orange, size: 0.8 },
-  carrier: { name: 'Carrier Drone', short: 'CARRIER', speed: 5, battery: 100, drain: 0.6, hp: 120, alt: 3.6, paint: '#c79a2a', size: 1.25 },
+  carrier: { name: 'Carrier Drone', short: 'CARRIER', speed: 7, battery: 100, drain: 0.6, hp: 120, alt: 3.6, paint: '#c79a2a', size: 1.25 },
   repair: { name: 'Repair Drone', short: 'REPAIR', speed: 6.5, battery: 100, drain: 0.65, hp: 90, alt: 2.8, paint: '#5d7a8a', size: 1.0 },
 };
 export type DroneOrder = { k: 'move'; x: number; z: number } | { k: 'patrol'; pts: [number, number][]; i: number } | { k: 'return' } | { k: 'work'; x: number; z: number } | { k: 'salvage'; piece: WreckPiece } | { k: 'mine'; x: number; z: number };

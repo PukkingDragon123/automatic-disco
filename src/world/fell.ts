@@ -54,7 +54,7 @@ import { ITEMS } from '../factory/items';
 import type { RampName } from '../art/palette';
 
 /** bucked log length (m) and the most Log Wood one log can be */
-const LOG_LEN = 1.3, LOG_MAX = 6;
+const LOG_LEN = 1.3, LOG_MAX = 8;
 /** the volume (m3) of one Log Wood (the item's own log model is drawn bigger: the thin trunks round here would give one
  *  Log Wood a log at true volume, too little for the first plank rooms) */
 const UNIT_VOL = 0.01;
