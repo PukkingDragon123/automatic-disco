@@ -9,6 +9,8 @@ import { StorageWidget } from './storage';
 import { ToolWidget } from './toolWidget';
 import { MiniMap, MapScreen } from './map';
 import { SelPanel } from './select';
+import { ToolRack, Throttle, ToolWheel, OrderRatchet, fitBezels } from './console10';
+import { Hud11, HUD11_ON } from './hud11';
 import { onFrame } from '../kit/juice';
 import { installKitStyle } from '../kit/style';
 import { hudZoom, bigHud, vhz } from './frame8';
@@ -46,6 +48,16 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
   const bl = document.createElement('div'), bm = document.createElement('div'), br = document.createElement('div');
   bl.className = 'b8-sec b8-left'; bm.className = 'b8-sec b8-mid'; br.className = 'b8-sec b8-right';
   if (storage) bl.append(storage.el); if (dock) bm.append(dock.el); if (tool) br.append(tool.el);
+  // polish 3 (HUD v10): the tool turret gives way to the TOOL RACK (the eight slots in clamped sockets, a brass collar
+  // on a pinion carriage) and the clock's THROTTLE with its gear train; the turret's logic (arsenal, bench, use) stays
+  // polish 3 (HUD v11, the default; ?hud10 keeps v10): ONE machine round the view (hud11.ts) re-houses all of it
+  const v11 = HUD11_ON && !o.only, train = document.createElement('div');
+  const rack = tool ? new ToolRack(g, tool) : null, throttle = tool && !o.only ? new Throttle(g, v11 ? train : undefined) : null;
+  const wheel = rack ? new ToolWheel(g, rack) : null;
+  if (rack && tool) { tool.el.classList.add('h10-off'); if (!v11) { br.append(rack.el); if (throttle) (corner?.el ?? br).append(throttle.el); } tool.anchor = () => rack.el.getBoundingClientRect(); }
+  if (dock && !v11) new OrderRatchet(dock.el);
+  const h11 = v11 ? new Hud11(g, { corner, storage, dock, rack, throttle, train }) : null;
+  let bez = false;
   // V9 4.2: the stores, the dock and the tool stand on ONE heavy steel beam along the screen's foot: a charcoal plate
   // with hazard trim along its top edge and a cable conduit run along its face
   const rail = document.createElement('div'); rail.className = 'b9-rail ind-p dark';
@@ -81,7 +93,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     // the body class that hides the old HUD's pieces (the logistics hotbar, the crate plate) must hold while this HUD
     // is live: the game it replaced removed it on dispose after this one was built (a continue, a travel)
     if (!document.body.classList.contains('h7')) document.body.classList.add('h7');
-    corner?.update(dt); storage?.update(dt); tool?.update(dt); try { sel?.update(dt); } catch (e) { console.error('selection panel', e); }
+    corner?.update(dt); storage?.update(dt); tool?.update(dt); rack?.update(dt); throttle?.update(dt); h11?.update(dt); if (!bez && !h11) bez = fitBezels(); try { sel?.update(dt); } catch (e) { console.error('selection panel', e); }
     // the console's height for the layers that float above it (subtitles, the troops card)
     if (qtN < 3 || qtN % 10 === 5) { const h = bar.isConnected ? Math.round(bar.offsetHeight + 8) : 0; if (h && h !== barH) { barH = h; document.documentElement.style.setProperty('--b8-h', h + 'px'); barFr.repaint(); } }
     document.body.classList.toggle('h7-short', vhz() < 900);
@@ -93,11 +105,13 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     root, dock, corner, storage, tool, mini, map,
     key(k: string) {
       if (k === 'm' && map) { const r = mini?.el.getBoundingClientRect(); map.open(!map.isOpen, r ? { x: r.left + r.width / 2, y: r.top + 140 } : undefined); return true; }
+      if (rack && k.length === 1 && k >= '1' && k <= '8') { rack.select(Number(k) - 1); return true; }
+      if (wheel && k === 'r') { wheel.show(); return true; }
       return tool?.key(k) ?? false;
     },
     ping() { lastPing = performance.now(); },
     setVisible(on: boolean) { root.style.visibility = on ? '' : 'hidden'; },
-    dispose() { alive = false; removeEventListener('resize', sizeBar); offSet?.(); if (liveHuds <= 1) document.documentElement.style.removeProperty('--h8z'); barFr.dispose(); document.body.classList.remove('h7-off'); dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); corner?.dispose(); map?.dispose(); if (--liveHuds <= 0) { liveHuds = 0; document.body.classList.remove('h7'); } if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
+    dispose() { alive = false; wheel?.el.remove(); h11?.dispose(); removeEventListener('resize', sizeBar); offSet?.(); if (liveHuds <= 1) document.documentElement.style.removeProperty('--h8z'); barFr.dispose(); document.body.classList.remove('h7-off'); dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); corner?.dispose(); map?.dispose(); if (--liveHuds <= 0) { liveHuds = 0; document.body.classList.remove('h7'); } if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
   };
   g.hud7 = hud;
   return hud;
@@ -121,6 +135,10 @@ function injectHideCSS() {
 .b8 > .b8-sec { z-index: 1; }
 .b8-sec { position: relative; display: flex; align-items: stretch; pointer-events: none; }
 .b8-mid { align-items: flex-end; }
+.b8 .h10-off { display: none !important; }
+.b8-right { gap: 10px; align-items: flex-end; }
+body.h7 .c9-sel { display: none; }
+.c8 > .t10 { position: absolute; left: calc(100% + 10px); top: 0; }
 .b8-vent { width: 10px; align-self: center; height: 56%; flex: none; }
 .h8-in .b8 { animation: h8-up .7s cubic-bezier(.2,.9,.3,1.15) backwards; }
 .h8-in .c8 { animation: h8-left .6s .12s cubic-bezier(.2,.9,.3,1.15) backwards; }

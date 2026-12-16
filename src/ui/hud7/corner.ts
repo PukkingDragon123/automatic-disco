@@ -100,7 +100,7 @@ export class Corner {
     // V9 4.2: the TIME SELECTOR, a rotary switch: the knob turns to the running speed; its four positions (pause, 1x,
     // 2x, 3x) are printed round it and each is pressable; the knob steps up a speed when pressed and turns with the wheel
     const keys = document.createElement('div'); keys.className = 'c8-keys c9-sel';
-    const KEYDESC: Record<string, [string, string, string]> = { pause: ['PAUSE', 'Stop the clock. Orders can still be given while paused.', 'SPACE'], x1: ['NORMAL SPEED', 'Run the settlement at 1x.', '1'], x2: ['FAST', 'Run the settlement at 2x.', '2'], x3: ['FASTEST', 'Run the settlement at 3x.', '3'] };
+    const KEYDESC: Record<string, [string, string, string]> = { pause: ['PAUSE', 'Stop the clock. Orders can still be given while paused.', 'SPACE'], x1: ['NORMAL SPEED', 'Run the settlement at 1x.', '+ / -'], x2: ['FAST', 'Run the settlement at 2x.', '+ / -'], x3: ['FASTEST', 'Run the settlement at 3x.', '+ / -'] };
     const ANG = { pause: -75, x1: -25, x2: 25, x3: 75 } as const, R = 31, KX = 43, KY = 41;
     const kb = document.createElement('button'); kb.type = 'button'; kb.className = 'c9-kb'; kb.setAttribute('aria-label', 'TIME SELECTOR');
     const kn = knob('c9-knob'); kb.append(kn); kn.style.rotate = ANG.x1 + 'deg';
@@ -109,7 +109,7 @@ export class Corner {
     kb.addEventListener('click', () => { uiSfx('switch', 0.5); const i = cur(); this.speed(i === 0 ? ('x' + (this.g.speed ?? 1)) as 'x1' : order[i >= 3 ? 1 : i + 1]); });
     kb.addEventListener('wheel', (e) => { e.preventDefault(); e.stopPropagation(); const i = cur(), j = Math.max(0, Math.min(3, i + (e.deltaY < 0 ? 1 : -1))); if (j === i) return; uiSfx('switch', 0.4); this.speed(j === 0 ? 'pause' : order[j]); }, { passive: false });
     kb.addEventListener('pointerdown', (e) => e.stopPropagation());
-    bindTip(kb, () => ({ title: 'TIME SELECTOR', desc: 'Turn it to set the clock: pause, 1x, 2x or 3x. Press it to step up a speed; the wheel turns it either way.', hint: [['SPACE', 'pause / resume'], ['1 2 3', 'speed']] }));
+    bindTip(kb, () => ({ title: 'TIME SELECTOR', desc: 'Turn it to set the clock: pause, 1x, 2x or 3x. Press it to step up a speed; the wheel turns it either way.', hint: [['SPACE', 'pause / resume'], ['+ / -', 'speed']] }));
     for (const k of order) {
       const a = (ANG[k] * Math.PI) / 180;
       const b = document.createElement('button') as HTMLButtonElement & { setOn(on: boolean): void }; b.type = 'button'; b.className = 'c9-spd c9-pos';
@@ -197,6 +197,9 @@ export class Corner {
   }
   dispose() { this.globe?.dispose(); this.globe = null; this.ci.dispose(); }
   // ------------------------------------------------------------------ tooltips with the real numbers
+  /** HUD v11 reads the vitals here (the gauge drum) */
+  readonly vals: Partial<Record<VitalK, { v: number; fill?: number; lvl?: string; delta?: string }>> = {};
+  vitalTip(k: string): TipContent { return this.tip(k as VitalK); }
   private tip(k: VitalK): TipContent {
     const v = this.g.colony?.vitals; if (!v) return { title: TILE[k][0], desc: 'No settlement vitals yet.' };
     const net = v.gen - v.draw, lv = (x: string): [string, StatusKind] => [x === 'crit' ? 'Failing' : x === 'warn' ? 'Low' : 'Holding', x === 'crit' ? 'bad' : x === 'warn' ? 'warn' : 'ok'];
@@ -214,6 +217,7 @@ export class Corner {
   private rate(k: string, mul: number) { const r = this.trends[k]?.perMin() ?? 0; return `${r >= 0 ? '+' : ''}${(r * mul).toFixed(Math.abs(r * mul) < 10 ? 1 : 0)}`; }
   // ------------------------------------------------------------------ live
   private setTile(k: VitalK, value: number, o: { lvl?: string; dir?: number; good?: boolean; delta?: string; icon?: string; fmt?: (n: number) => string; fill?: number }) {
+    this.vals[k] = { v: value, fill: o.fill, lvl: o.lvl, delta: o.delta };
     const t = this.tiles.get(k)!;
     if (o.fill !== undefined) { t.k1 = clamp01(o.fill); t.el.style.setProperty('--k', String(t.k1)); }
     else t.k1 = clamp01(value / Math.max(1, value, 8));

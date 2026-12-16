@@ -45,3 +45,15 @@
 - All 318 icons are the game's own models rendered in Cycles. That covers items, deco, machines, pod tools, cyber parts and HUD objects. The models are exported from the browser as .glb (tools/icons/export.mjs, r3dexp.ts; texture-array and deco-atlas materials are baked to per-part textures). The 27 subjects with no model were built in Blender (tools/icons/models.py), and the Poly Haven deco uses its source files.
 - Every icon gets the same 3/4 warm key, cool sky fill, contact AO grime, fine grain, bevelled edges and a black ink outline. They are packed at 128/64/32 px into public/icons/r3d/atlas*.webp (1.6 MB in total). `make.py` now builds these; the old pixel sprites are `make.py --px`. `icons8/px.ts` keeps its API, so the dock, stores, vitals, build catalogue, inventory, codex and tooltips all switched over, drawn smoothed rather than pixelated.
 - Shots: /tmp/claude-0/s/812398838353/scratchpad/v9/polish3/sheet_r3d.png (all icons), hud_icons.png (in the HUD).
+
+## 2. The HUD from scratch: one machine round the view (v11)
+- Research, inventory and design come first: `src/ui/UI-RESEARCH.md` (12 sources, 10 takeaways), `src/ui/UI-INVENTORY.md` (every screen and element) and `src/ui/UI-DESIGN.md` (every module cites a takeaway). The Blender mockup is `public/ui/ind/v11/mock.png`.
+- `src/ui/hud7/hud11.ts` (default; `?hud10` keeps the old console) builds the HUD from low-poly Blender parts with pixel-art textures (`tools/blender/ui/v11.py`, kit `PIX` style: texel-snapped textures, flat shading, one palette per sprite, a 1 px black line), shown pixelated:
+  - the gearbox: a gauge drum (six live needles) and the stores' counters
+  - the dash lip: five pull levers for the dock, plus the tool rack (keys 1-8, charge bars, a collar carried on a belt from the tower's motor pulley)
+  - the tower: the throttle driving the gear train in its window, and the sol counters
+  - the porthole: the globe, a name plate and the orders clipboard on a chain
+  - the scope: the survey map
+  - cable runs between them
+  - hold R for the revolver wheel, with a recorded ratchet click per chamber (freesound CC0, credited)
+- Clock speed moved from 1/2/3 to `+`/`-`. Pixel fonts only: the condensed sans body face is gone (Pixeloid for body, Silkscreen for stencil labels, Departure Mono for numbers). Shots: `polish3/hud11_c.png`, `polish3/hud11_review.png`.

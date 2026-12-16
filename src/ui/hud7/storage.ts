@@ -91,7 +91,7 @@ export class StorageWidget {
     // the icon art arrives late (item sprites load lazily): refresh once a second for a while
     let tries = 0; const t = setInterval(() => { for (const s of this.slots) s.icon.src = itemIcon(s.cat.icon, 64); if (++tries > 6) clearInterval(t); }, 1200);
   }
-  private totals(): Record<string, number> {
+  totals(): Record<string, number> {
     const out: Record<string, number> = {}; for (const c of CATS) out[c.k] = 0;
     const st = this.g.storage; if (!st) return out;
     const by: Record<string, Map<string, number>> = {}; for (const c of CATS) by[c.k] = new Map();

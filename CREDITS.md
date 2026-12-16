@@ -197,6 +197,9 @@ CREDITS-AUDIO.md). CC0 needs no attribution; credited with thanks.
 | `fs_dirt` | Different steps on wood, stone, leaves, gravel and mud | TinyWorlds | https://opengameart.org/content/different-steps-on-wood-stone-leaves-gravel-and-mud | CC0 |
 | `camera` | 202 More Sound Effects | OwlishMedia | https://opengameart.org/content/202-more-sound-effects | CC0 |
 | `winch` | Chain winch sounds | bart | https://opengameart.org/content/chain-winch-sounds | CC0 |
+| `ratchet_1` | Ratchet click (cut) | InMotionAudio | https://freesound.org/people/InMotionAudio/sounds/689528/ | CC0 |
+| `ratchet_2`, `ratchet_3` | Ratchet wrench (two single clicks cut from it) | kyles | https://freesound.org/people/kyles/sounds/637737/ | CC0 |
+| `ratchet_4` | Ratchet (one click cut from it) | gnuchoi | https://freesound.org/people/gnuchoi/sounds/417637/ | CC0 |
 
 ## Title screen ambience (src/ui/title/audio.ts, public/sfx/menu/)
 Recorded CC0 1.0 loops, ported from the author's Limbophobia project (see its CREDITS-AUDIO.md). Credited with thanks.
@@ -406,7 +409,6 @@ grid) and renamed 'OW ...', as Pixeloid's Reserved Font Name asks of modified co
 | Jersey 15 | OW Sub, EXT Head (EXTANT) | Sarah Cadigan-Fried (The Soft Type Project Authors) | SIL Open Font License 1.1 | https://github.com/google/fonts/tree/main/ofl/jersey15 |
 | Pixeloid Sans, Pixeloid Sans Bold | OW Pixel (bitmap canvas text), EXT Serif (EXTANT) | GGBotNet | SIL Open Font License 1.1 (Reserved Font Name "Pixeloid") | https://ggbot.itch.io/pixeloid-font |
 | Departure Mono | OW Num, EXT Mono (EXTANT) | Helena Zhang | SIL Open Font License 1.1 | https://departuremono.com/ |
-| Barlow Condensed Medium, Bold (latin subset, via Fontsource) | OW Text, OW Text Bold (body text) | The Barlow Project Authors (Jeremy Tribby) | SIL Open Font License 1.1 | https://github.com/jpt/barlow |
 
 ### Posters
 The eight colony posters (`public/posters/<id>.png`, `public/posters/wall/<id>.png`) are built by

@@ -20,8 +20,8 @@ export function installIndFonts() {
   if (fontsIn || typeof document === 'undefined') return; fontsIn = true;
   const s = document.createElement('style'); s.id = 'ind-fonts';
   s.textContent = `
-@font-face { font-family: 'IND Stencil'; src: url("${B}fonts/big-shoulders-stencil-800.woff2") format('woff2'); font-weight: 100 900; font-display: block; }
-@font-face { font-family: 'IND Plate'; src: url("${B}fonts/black-ops-one.woff2") format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'IND Stencil'; src: url("${(import.meta.env.BASE_URL ?? '/')}fonts/silkscreen-700.woff2") format('woff2'); font-weight: 100 900; font-display: block; }
+@font-face { font-family: 'IND Plate'; src: url("${(import.meta.env.BASE_URL ?? '/')}fonts/departure-mono/ow-num.woff2") format('woff2'); font-weight: 100 900; font-display: block; }
 @font-face { font-family: 'IND Logo'; src: url("${B}fonts/saira-stencil-one.woff2") format('woff2'); font-weight: 100 900; font-display: block; }`;
   document.head.append(s);
 }

@@ -89,7 +89,9 @@ export class ToolWidget {
     this.bench = new Bench(g, this);
   }
   /** the quick slot shown (the colony's live slot when one is running) */
-  get current() { const a = this.g.colony?.slots?.active ?? -1; return a >= 0 && a < 4 ? a : this.focus; }
+  get current() { const a = this.g.colony?.slots?.active ?? -1; return a >= 0 && a < 8 ? a : this.focus; }
+  /** where the tool's burst and refusals rise from (the HUD v10 rack's socket; the turret otherwise) */
+  anchor: (() => DOMRect) | null = null;
   private slotTool(i: number): { tool: ToolId | null; level: number; custom: ReturnType<typeof quickCustom> } {
     const s = this.g.colony?.slots?.slots?.[i];
     return { tool: s?.tool ?? null, level: s?.level ?? 0, custom: quickCustom(this.g, i) };
@@ -135,11 +137,15 @@ export class ToolWidget {
     if (c && c.slots.active >= 0 && c.slots.active !== i) c.release?.();
     uiSfx('switch', 0.6); this.refresh();
   }
-  cycle(d: number) { this.dir = d >= 0 ? 1 : -1; this.select((this.focus + d + 4) % 4); }
+  cycle(d: number) {
+    this.dir = d >= 0 ? 1 : -1; const ss = this.g.colony?.slots?.slots ?? [], n = this.anchor ? 8 : 4;
+    let i = this.focus; for (let k = 0; k < n; k++) { i = (i + (d >= 0 ? 1 : -1) + n) % n; if ((ss[i]?.level ?? 0) > 0) break; }
+    this.select(i);
+  }
   /** use the current tool: its unit takes it */
   use() {
     const c = this.g.colony, i = this.current, s = this.slotTool(i);
-    const r = this.stage.getBoundingClientRect();
+    const r = this.anchor?.() ?? this.stage.getBoundingClientRect();
     if (!c) { this.refuse('NO SETTLEMENT'); return; }
     const why = c.useSlot(i);
     if (why) { this.refuse(why); return; }
@@ -150,7 +156,7 @@ export class ToolWidget {
   }
   private refuse(why: string) {
     shake(this.stage, 6); this.view?.poke(-8); uiSfx('error', 0.55);
-    const r = this.stage.getBoundingClientRect();
+    const r = this.anchor?.() ?? this.stage.getBoundingClientRect();
     floatUp(r.left + r.width / 2, r.top - 10, why.toUpperCase().slice(0, 34), { size: 16, color: '#f09a7a' });
     // the folded card opens for a moment with the status line that says why
     this.el.classList.add('h7-open'); clearTimeout(this.openT); this.openT = setTimeout(() => this.el.classList.remove('h7-open'), 2600);
@@ -171,6 +177,8 @@ export class ToolWidget {
     const i = this.current, s = this.slotTool(i);
     const all = [0, 1, 2, 3].map((q) => this.slotTool(q));
     const key = `${i}|${s.tool}|${s.custom?.id ?? ''}|${s.level}`;
+    // HUD v10: the rack shows the tools and the turret is put away: no live 3D view behind it
+    if (this.anchor) { if (this.view) { this.view.dispose(); this.view = null; } if (key !== this.viewKey) { this.viewKey = key; this.fillCard(i, s); } return; }
     if (key !== this.viewKey || force) {
       const changed = this.viewKey !== '';
       this.viewKey = key;

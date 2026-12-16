@@ -100,7 +100,7 @@ def bolts(pts, z, m, seed=0):
 DIALS = ('POWER', 'O2', 'FOOD', 'HULL', 'MOOD', 'CREW')
 
 
-def gearbox():
+def gearbox(needles=True):
     """10 x 4.9 units: a cast housing, the gauge drum across its top (six dials on its face), five counters under it"""
     m = mats(71)
     W, H = 10.0, 4.9
@@ -121,17 +121,19 @@ def gearbox():
         prism('red%d' % i, [(x + 0.46 * math.cos(a0 + (a1 - a0) * k / 4), 0.95 + 0.46 * math.sin(a0 + (a1 - a0) * k / 4)) for k in range(5)] +
               [(x + 0.34 * math.cos(a1 - (a1 - a0) * k / 4), 0.95 + 0.34 * math.sin(a1 - (a1 - a0) * k / 4)) for k in range(5)], 1.95, 1.97, m['red'])
         ang = math.radians(150 - 37 * i)
-        prism('ndl%d' % i, rot2([(-0.06, -0.03), (0.44, 0.0), (-0.06, 0.03)], ang, 0, 0), 1.98, 2.01, m['ink']).location = (x, 0.95, 0)
+        if needles:
+            prism('ndl%d' % i, rot2([(-0.06, -0.03), (0.44, 0.0), (-0.06, 0.03)], ang, 0, 0), 1.98, 2.01, m['ink']).location = (x, 0.95, 0)
         sphere('cap%d' % i, 0.06, (x, 0.95, 2.03), m['st'], seg=8)
         prism('lp%d' % i, rect(1.05, 0.3, 0.04, cx=x, cy=-0.12), 0.5, 0.56, m['dark'])
-        text('lt%d' % i, nm, 'stencil', 0.26, 0.56, 0.03, m['cream'], loc=(x, -0.15))
+        if needles:
+            text('lt%d' % i, nm, 'stencil', 0.26, 0.56, 0.03, m['cream'], loc=(x, -0.15))
     # the stores' counters: five windows of rolling digits on a dark strip
     prism('cs', rect(W - 1.0, 1.05, 0.08, cy=-1.35), 0.5, 0.62, m['dark'])
     for i in range(5):
         x = -W / 2 + 1.5 + i * (W - 3.0) / 4
         prism('cw%d' % i, rect(1.3, 0.56, 0.02, cx=x, cy=-1.3), 0.62, 0.64, m['well'])
         for d in range(3):
-            prism('cd%d%d' % (i, d), rect(0.36, 0.48, 0.0, cx=x - 0.4 + d * 0.4, cy=-1.3), 0.6, 0.66, m['cream'] if d else m['ink'])
+            prism('cd%d%d' % (i, d), rect(0.36, 0.48, 0.0, cx=x - 0.4 + d * 0.4, cy=-1.3), 0.6, 0.66, m['cream'])
     bolts([(-W / 2 + 0.3, -H / 2 + 0.3), (W / 2 - 0.3, -H / 2 + 0.3), (-W / 2 + 0.35, H / 2 - 0.9), (W / 2 - 0.35, H / 2 - 1.4)], 0.5, m, 1)
     # the cable gland (the porthole's bundle comes in here)
     prism('gl', circle(0.32, 12, -W / 2 + 0.9, H / 2 - 0.1), 0.5, 0.9, m['br'])
@@ -140,7 +142,16 @@ def gearbox():
 LEVERS = (('B', 'BUILD', '#c9961c'), ('H', 'BEASTS', '#4f7a3a'), ('L', 'LAB', '#3c5f86'), ('K', 'PATH', '#c2581c'), ('T', 'TROOPS', '#8e2c20'))
 
 
-def lip():
+def olever(i):
+    """one order lever (arm and knob in its safety colour), pivot at the sprite's bottom centre; the DOM pulls it"""
+    def build():
+        m = mats(141 + i)
+        prism('la', rect(0.16, 1.2, 0.0, cy=0.6), 0.6, 0.74, m['st'])
+        sphere('lk', 0.32, (0, 1.25, 0.9), worn('kn%d' % i, LEVERS[i][2], P=4.0, seed=90 + i, wear=0.5, edge=0.16), seg=10)
+    return build
+
+
+def lip(levers=False):
     """24.5 x 3.9 units: the curved dash lip; five order levers at its left, the rack's bed in the middle"""
     m = mats(81)
     W, H = 24.5, 4.1
@@ -169,8 +180,8 @@ def lip():
         x = -W / 2 + 1.0 + i * 1.12
         ring('lc%d' % i, rect(0.5, 2.15, 0.1, cx=x, cy=0.0), rect(0.3, 1.95, 0.06, cx=x, cy=0.0), 0.55, 0.68, m['gm'])
         prism('ls%d' % i, rect(0.3, 1.95, 0.06, cx=x, cy=0.0), 0.5, 0.56, m['well'])
-        prism('la%d' % i, rect(0.16, 1.2, 0.0, cx=x, cy=0.3), 0.6, 0.74, m['st'])
-        sphere('lk%d' % i, 0.32, (x, 0.95, 0.9), worn('kn%d' % i, col, P=4.0, seed=90 + i, wear=0.6, edge=0.16), seg=10)
+        if levers:
+            placed(olever(i), x, -0.3)
         prism('lt%d' % i, rect(0.46, 0.4, 0.04, cx=x, cy=-1.36), 0.55, 0.62, m['yel'])
         text('lk%s' % key, key, 'stencil', 0.3, 0.62, 0.03, m['ink'], loc=(x, -1.37))
     bolts([(-W / 2 + 0.3, -H / 2 + 0.45), (W / 2 - 0.3, -H / 2 + 0.45), (-W / 2 + 0.4, 1.0), (W / 2 - 0.4, 1.0)], 0.55, m, 3)
@@ -231,7 +242,7 @@ LAYOUT = {
 def compose():
     m = mats(121)
     hud10_builds = {k: captured(getattr(hud10, k)) for k in ('oct_globe', 'oct_map', 'rack', 'rack_sel', 'card', 'throttle', 'lever')}
-    for k, fn, z in (('gearbox', gearbox, 0.2), ('lip', lip, 0.0), ('tower', tower, 0.0), ('nameplate', nameplate, 0.0), ('ticker', ticker, 0.7)):
+    for k, fn, z in (('gearbox', gearbox, 0.2), ('lip', lambda: lip(True), 0.0), ('tower', tower, 0.0), ('nameplate', nameplate, 0.0), ('ticker', ticker, 0.7)):
         placed(fn, *U(*LAYOUT[k]), oz=z)
     placed(hud10_builds['oct_globe'][2], *U(*LAYOUT['porthole']))
     placed(hud10_builds['oct_map'][2], *U(*LAYOUT['scope']))
@@ -302,9 +313,11 @@ def sprite(name, w, h, build):
 
 
 SPRITES = {
-    'gearbox': (10.2, 5.4, gearbox), 'lip': (24.7, 4.3, lip), 'tower': (5.2, 6.4, tower),
+    'gearbox': (10.2, 5.4, lambda: gearbox(False)), 'lip': (24.7, 4.3, lip), 'tower': (5.2, 6.4, tower),
     'nameplate': (3.5, 0.8, nameplate), 'ticker': (6.1, 0.6, ticker),
 }
+for _i in range(5):
+    SPRITES['olever%d' % _i] = (0.8, 3.2, olever(_i))
 
 if __name__ == '__main__':
     os.makedirs(VOUT, exist_ok=True)

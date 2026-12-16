@@ -10,7 +10,7 @@ import { settings } from '../../settings';
 export type UiSfx =
   | 'hover' | 'tick' | 'click' | 'select' | 'confirm' | 'back' | 'open' | 'close' | 'error' | 'toggle' | 'tab' | 'switch'
   | 'swishIn' | 'swishOut' | 'shutter' | 'scroll' | 'pluck' | 'glitch' | 'bong' | 'scratch'
-  | 'thudLight' | 'thudHeavy' | 'dirt' | 'gravel' | 'metal' | 'metalClose' | 'slam' | 'glass' | 'winch' | 'creak' | 'chain' | 'clunk';
+  | 'thudLight' | 'thudHeavy' | 'dirt' | 'gravel' | 'metal' | 'metalClose' | 'slam' | 'glass' | 'winch' | 'creak' | 'chain' | 'clunk' | 'ratchet';
 const F: Record<UiSfx, [string[], number, number?]> = {
   hover: [['ui_tick_1', 'ui_tick_2'], 0.35, 1.1],
   tick: [['ui_tick_1', 'ui_tick_2', 'ui_tick_3'], 0.45],
@@ -44,6 +44,7 @@ const F: Record<UiSfx, [string[], number, number?]> = {
   creak: [['creak_1', 'creak_2', 'creak_3'], 0.4],
   chain: [['chain_1', 'chain_2'], 0.45],
   clunk: [['metalclose_1', 'hit_1'], 0.55],
+  ratchet: [['ratchet_1', 'ratchet_2', 'ratchet_3', 'ratchet_4'], 0.5],
 };
 const BASE = (import.meta.env.BASE_URL ?? '/') + 'sfx/ui/';
 let ctx: AudioContext | null = null, out: GainNode | null = null;
