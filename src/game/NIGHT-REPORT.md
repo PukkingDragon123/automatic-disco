@@ -92,3 +92,6 @@
 
 - Step 3: every screen checked at 100% and 150% UI scale in one sheet (title menu, settings, codex, HUD, build, beasts, lab, path, troops, stores, arsenal, pause, choice dialog, Alagard 1:1). Owner order folded in: the cream chips (key hints, tier tags, stamps, help labels) are V1 steel chips now; an alien accent palette from the flora (src/ui/kit/alien.ts: violet, bio-teal, acid lime, ember, amber, 4-shade hue-shifted ramps) is used with meaning (ok lime, warn amber, critical ember, info teal, new violet) on lamps (new Blender lamp sprites), gauges, build-tab categories, a teal hover rim, a lime confirm flash with a recorded click, a violet pulse on new unlocks, three indicator lamps by the clock that blink in patterns from real power and alert state, stepped mechanical panel slides and a lamp warm-up when a panel opens.
   Capture: /tmp/claude-0/s/812398838353/scratchpad/v9/polish5/all.png
+
+- Step 4: the slim page was rebuilt (dist-artifact/oddworld.html, 11.2 MB) and republished to the same artifact (https://claude.ai/artifact/RZ3YFDY8aEhdiXRTYWyCjU, version 11). The Windows zip was rebuilt with npm run desktop:win (release/ODDWORLD/ODDWORLD-0.1.0-win-x64.zip, 202 MB).
+  Known gap: in the 150% pass of the contact sheet the beasts bay stayed open, so lab, path and troops at 150% show beasts. The 100% pass and every other screen are correct.
