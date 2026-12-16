@@ -13,10 +13,10 @@ import type { HousingSpec, LampCol, Tone, Rect } from '../kit/machine';
 import { settings } from '../../settings';
 
 /** the HUD's scale: whole steps so the pixel art stays crisp (2x from 2560 x 1440 up: the 1280 x 720 layout drawn
- *  twice as large); the player's UI SCALE setting overrides (2 = 1x, 3 = 1.5x, 4 = 2x) */
+ *  twice as large); the player's UI SCALE setting overrides (1.5 = 75%, 2 = 100%, 2.5 = 125%, 3 = 150%, 4 = 200%) */
 export function hudZoom(): number {
   const s = settings.uiScale;
-  if (s) return Math.max(1, s / 2);
+  if (s) return Math.max(0.75, s / 2);
   return innerWidth >= 2400 && innerHeight >= 1300 ? 2 : 1;
 }
 /** the viewport in the HUD's own (zoomed) CSS px */
@@ -112,7 +112,7 @@ export function installFrame8CSS() {
   if (css) return; css = true;
   const s = document.createElement('style'); s.id = 'k8-frame-css';
   s.textContent = `
-:root { --k8-label: #e0b052; --k8-val: #f4eed8; --k8-cap: #a8ae9c; --k8-good: #9cf08a; --k8-warn: #ffc860; --k8-bad: #ff8a6a; --k8-gap: 8px; }
+:root { --k8-label: #e0b052; --k8-val: #f4eed8; --k8-cap: #a8ae9c; --k8-good: #a2d88a; --k8-warn: #ffc860; --k8-bad: #ff8a6a; --k8-gap: 8px; }
 .f8 { box-sizing: border-box; }
 .f8 > *:not(.kp-cv) { position: relative; z-index: 1; }
 .k8-label, .k8-val, .k8-cap, .k8-unit { font-family: 'OW Text', monospace; font-size: 18px; line-height: 20px; white-space: nowrap; -webkit-font-smoothing: none; }

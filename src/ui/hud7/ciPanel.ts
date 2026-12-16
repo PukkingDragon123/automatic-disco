@@ -9,13 +9,12 @@ import { CI_TIERS, CI_POINTS, ROWS, NODE, type Path } from '../../research/path'
 import { frame8, type Frame8 } from './frame8';
 import { hudIcon, ICON3D_ALIAS } from './icons3d';
 import { bindTip, type TipContent } from '../kit/panel';
-import { indKitURL } from '../kit/ind2d';
+import { Px } from '../kit/px';
 import { uiSfx } from '../kit/sound';
 import { Counter } from '../kit/juice';
 
 const GAUGE_W = 118, GAUGE_H = 10, SCALE = 2;
-/** the gauge's LED colours: lit amber segments, the points just earned cream, dark glass between */
-const C = { seg: '#ffae1a', segGlow: 'rgba(255,170,40,.8)', fresh: '#fff2cc', freshDk: '#ffd27a', freshGlow: 'rgba(255,240,200,.9)', off: '#271e13' };
+const C = { ink: 0x08090c, well: 0x15120e, wellLit: 0x2a241b, seg: 0xd89a34, segLit: 0xffd27a, segDk: 0x8a5a1c, fresh: 0xfff2cc, freshDk: 0xe0c48a };
 let css = false;
 function ciCSS() {
   if (css) return; css = true;
@@ -25,15 +24,12 @@ function ciCSS() {
 .ci9.on { display: flex; animation: ci9-in .45s cubic-bezier(.2,.9,.3,1.2); }
 @keyframes ci9-in { from { opacity: 0; transform: translateY(-10px); } }
 .ci9-r1 { display: flex; align-items: center; gap: 10px; height: 26px; }
-.ci9-tier.k7-t16 { flex: none; padding: 0 5px; border: 5px solid transparent; border-image: url("${indKitURL('plate_yellow')}") 40 fill / 5px round; filter: drop-shadow(0 1px 1px rgba(0,0,0,.6)); font-family: 'IND Stencil', monospace; font-weight: 800; font-size: 15px; line-height: 16px; letter-spacing: .14em; color: #17150f; text-shadow: 0 1px 0 rgba(255,240,180,.4) !important; -webkit-font-smoothing: antialiased; }
-.ci9-g { flex: none; width: ${GAUGE_W * SCALE}px; height: ${GAUGE_H * SCALE}px; }
+.ci9-tier { flex: none; padding: 3px 6px 1px; color: #1a1408; background: #e0b052; box-shadow: inset -1px -2px 0 #9a6a1c, inset 1px 1px 0 #ffe39a, 0 0 0 2px #08090c; line-height: 18px; }
+.ci9-g { flex: none; width: ${GAUGE_W * SCALE}px; height: ${GAUGE_H * SCALE}px; image-rendering: pixelated; }
 .ci9-n { flex: 1; display: flex; justify-content: flex-end; color: var(--k8-val); }
 .ci9-n i { font-style: normal; color: var(--k8-cap); white-space: pre; }
 .ci9-r2 { display: flex; align-items: center; gap: 8px; height: 26px; }
 .ci9-r2 .k8-cap { flex: none; }
-/* the count in stamped figures, the captions stencilled (V9 4.2) */
-.ci9 .ci9-n, .ci9 .ci9-n .k7-count { font-family: 'IND Plate', monospace; font-size: 18px; letter-spacing: .04em; text-shadow: 0 1px 0 #000; -webkit-font-smoothing: antialiased; }
-.ci9 .ci9-r2 :is(.k8-cap, .ci9-gain) { font-family: 'IND Stencil', monospace; font-weight: 800; font-size: 15px; letter-spacing: .12em; text-transform: uppercase; text-shadow: 0 1px 0 #000; -webkit-font-smoothing: antialiased; }
 .ci9-ics { display: flex; gap: 6px; }
 .ci9-ics canvas { display: block; width: 22px; height: 22px; }
 .ci9-gain { display: none; color: var(--k8-good); }
@@ -121,24 +117,19 @@ export class CiPanel {
       } else this.atEl.textContent = 'EVERY TIER REACHED';
     }
   }
-  /** the gauge: an LED bar sunk in the steel, one segment a point (lit amber; the points just earned cream), drawn at
-   *  the screen's resolution */
+  /** the gauge: a sunk well, one segment a point (filled amber; the points just earned cream) */
   private paint(s: { n: number; have: number }, old: number, flash: boolean) {
-    const W = GAUGE_W * SCALE, H = GAUGE_H * SCALE, R = Math.max(1, Math.min(3, devicePixelRatio || 1)), cv = this.gauge;
-    if (cv.width !== Math.round(W * R)) { cv.width = Math.round(W * R); cv.height = Math.round(H * R); }
-    const c = cv.getContext('2d')!; c.setTransform(R, 0, 0, R, 0, 0); c.clearRect(0, 0, W, H);
-    // the channel: black glass under a shadowed top lip and a lit bottom one
-    c.fillStyle = '#050607'; c.fillRect(0, 0, W, H);
-    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,.95)'); g.addColorStop(0.4, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-    c.fillStyle = 'rgba(255,255,240,.18)'; c.fillRect(1, H - 1, W - 2, 1); c.fillStyle = 'rgba(0,0,0,.9)'; c.fillRect(0, 0, W, 1);
-    const seg = (W - 8) / s.n, gap = Math.min(2, seg * 0.25);
+    const P = new Px(GAUGE_W, GAUGE_H), W = GAUGE_W, H = GAUGE_H;
+    P.rect(0, 0, W, H, C.ink); P.rect(1, 1, W - 2, H - 2, C.well); P.hl(1, W - 2, H - 2, C.wellLit);
+    const inner = W - 4, seg = Math.max(2, Math.floor(inner / s.n)), used = seg * s.n, x0 = 2 + Math.floor((inner - used) / 2);
     for (let i = 0; i < s.n; i++) {
-      const x = 4 + i * seg + gap / 2, w = seg - gap, on = i < s.have, nu = on && i >= old;
-      c.shadowColor = on ? (nu ? C.freshGlow : C.segGlow) : 'transparent'; c.shadowBlur = on ? 6 : 0;
-      c.fillStyle = on ? (nu ? (flash ? C.fresh : C.freshDk) : C.seg) : C.off; c.fillRect(x, 4, w, H - 8);
-      if (on) { c.shadowColor = 'transparent'; c.fillStyle = 'rgba(255,255,230,.45)'; c.fillRect(x, 4, w, 1.5); }
+      const x = x0 + i * seg, w = seg - 1;
+      if (i < s.have) {
+        const nu = i >= old, lit = nu ? (flash ? C.fresh : C.freshDk) : C.segLit, base = nu ? (flash ? C.fresh : C.freshDk) : C.seg;
+        P.rect(x, 2, w, H - 4, base); P.hl(x, x + w - 1, 2, lit); P.hl(x, x + w - 1, H - 3, nu ? C.freshDk : C.segDk);
+      } else { P.rect(x, 3, w, H - 6, C.wellLit); }
     }
-    c.shadowColor = 'transparent';
+    P.canvas(this.gauge);
   }
   private tip(): TipContent {
     const p = this.path, ci = Math.floor(p?.ci ?? 0), tier = p?.tier ?? 0;

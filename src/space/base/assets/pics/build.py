@@ -7,7 +7,7 @@ import sys, os, json, math, random
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageEnhance
 RAW, REN, OUT = sys.argv[1], sys.argv[2], sys.argv[3]
 os.makedirs(OUT, exist_ok=True)
-FONTS = "/home/user/automatic-disco/public/fonts/ui/"
+FONTS = "/home/user/automatic-disco/tools/posters/donor/ui/"
 TITLE = ImageFont.truetype(FONTS + "spleen-12x24.otf", 24)
 BODY = ImageFont.truetype(FONTS + "DepartureMono-Regular.otf", 11)
 PAPER = [(0x72, 0x69, 0x55), (0x8f, 0x85, 0x6e), (0xaa, 0x9e, 0x84), (0xc1, 0xb5, 0x9b), (0xd6, 0xca, 0xb0), (0xe5, 0xdb, 0xc3)]

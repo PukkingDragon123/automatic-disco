@@ -17,6 +17,11 @@ OUT = os.path.join(REPO, 'public', 'ui', 'ind')
 FONT = {k: os.path.join(OUT, 'fonts', f) for k, f in
         {'stencil': 'big-shoulders-stencil-800.woff2', 'saira': 'saira-stencil-one.woff2', 'ops': 'black-ops-one.woff2'}.items()}
 TAU = math.tau
+# POLISH 3 pixel style (the binding art direction: low poly, crisp pixel-art textures, black outlines, integer-scale
+# display). PIX['texel'] texels a unit snaps every procedural texture to a grid (readable clusters, no smooth photo
+# gradients); PIX['low'] cuts circle and bevel segments and shades flat; render() then finishes the sprite as pixel art
+# (hard alpha, a per-sprite hue-kept palette, a 1 px black outline). Off (texel 0) keeps the old smooth renders.
+PIX = {'texel': 0, 'low': False, 'colors': 48}
 
 PAL = {'olive': '#59613a', 'grey': '#6a7175', 'yellow': '#e0a814', 'dark': '#33373a', 'orange': '#d4601d',
        'red': '#a5291f', 'green': '#3d7e3e', 'blue': '#285c99', 'cream': '#e2d9bd', 'alu': '#b4b8b8', 'black': '#1b1d1e'}
@@ -114,11 +119,31 @@ def render(path):
     sc = bpy.context.scene
     os.makedirs(os.path.dirname(path), exist_ok=True)
     sc.render.filepath = path
+    if PIX['texel']:
+        sc.cycles.filter_width = 0.75
     bpy.ops.render.render(write_still=True)
+    if PIX['texel']:
+        pixfin(path)
     print('wrote', os.path.relpath(path, REPO), sc.render.resolution_x, 'x', sc.render.resolution_y, flush=True)
 
 
 # ------------------------------------------------------------------ shapes (2D outlines, counter-clockwise)
+
+def pixfin(path, colors=None, outline=True):
+    """finish a render as pixel art: hard alpha, one palette for the sprite (median cut, no dither: flat clusters),
+    a 1 px black outline round the silhouette"""
+    from PIL import Image, ImageFilter
+    im = Image.open(path).convert('RGBA')
+    a = im.split()[3].point(lambda v: 255 if v >= 110 else 0)
+    rgb = Image.new('RGB', im.size, (0, 0, 0)); rgb.paste(im.convert('RGB'), mask=a)
+    q = rgb.quantize(colors=colors or PIX['colors'], method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
+    out = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    if outline:
+        ring = a.filter(ImageFilter.MaxFilter(3))
+        out.paste((6, 7, 8, 255), mask=ring)
+    out.paste(q, mask=a)
+    out.save(path)
+
 
 def rect(w, h, ch=0.0, cx=0.0, cy=0.0):
     a, b = w / 2, h / 2
@@ -130,6 +155,8 @@ def rect(w, h, ch=0.0, cx=0.0, cy=0.0):
 
 
 def circle(r, n=64, cx=0.0, cy=0.0, rot=0.0):
+    if PIX['low']:
+        n = max(8, min(n, int(8 + r * 40)) // 4 * 4)
     return [(cx + r * math.cos(rot + TAU * i / n), cy + r * math.sin(rot + TAU * i / n)) for i in range(n)]
 
 
@@ -174,7 +201,19 @@ def prisms(name, shapes, z0, z1, mat):
 
 
 def ring(name, outer, inner, z0, z1, mat):
-    """a plate with a hole: outer and inner outlines with the same number of points"""
+    """a plate with a hole: outer and inner outlines with the same number of points (the inner one is resampled along
+    its length when the low-poly style cut its points)"""
+    if len(inner) != len(outer):
+        L = [math.dist(inner[i], inner[(i + 1) % len(inner)]) for i in range(len(inner))]
+        tot, n, out, i, acc = sum(L), len(outer), [], 0, 0.0
+        for k in range(n):
+            t = tot * k / n
+            while acc + L[i] < t:
+                acc += L[i]; i += 1
+            f = (t - acc) / (L[i] or 1)
+            a, b = inner[i], inner[(i + 1) % len(inner)]
+            out.append((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
+        inner = out
     bm = bmesh.new()
     ob = [bm.verts.new((x, y, z0)) for x, y in outer]
     ot = [bm.verts.new((x, y, z1)) for x, y in outer]
@@ -204,13 +243,15 @@ def arc(name, r0, r1, a0, a1, z0, z1, mat, n=24):
 def bevel(o, w, seg=2, angle=40):
     m = o.modifiers.new('bev', 'BEVEL')
     m.width = w
-    m.segments = seg
+    m.segments = 1 if PIX['low'] else seg
     m.limit_method = 'ANGLE'
     m.angle_limit = math.radians(angle)
     return o
 
 
 def smooth(o):
+    if PIX['low']:
+        return o
     for p in o.data.polygons:
         p.use_smooth = True
     return o
@@ -317,7 +358,16 @@ class NB:
     def co(self):
         if not self._co:
             tc, sp = self.new('ShaderNodeTexCoord'), self.new('ShaderNodeSeparateXYZ')
-            self.L.new(tc.outputs['Object'], sp.inputs[0])
+            src = tc.outputs['Object']
+            if PIX['texel']:
+                # the texel grid: every pattern is constant across one texel (x -> (floor(x * T) + 0.5) / T)
+                T = float(PIX['texel'])
+                m = self.new('ShaderNodeVectorMath', operation='MULTIPLY'); self.L.new(src, m.inputs[0]); m.inputs[1].default_value = (T, T, T)
+                f = self.new('ShaderNodeVectorMath', operation='FLOOR'); self.L.new(m.outputs[0], f.inputs[0])
+                a = self.new('ShaderNodeVectorMath', operation='ADD'); self.L.new(f.outputs[0], a.inputs[0]); a.inputs[1].default_value = (0.5, 0.5, 0.5)
+                d = self.new('ShaderNodeVectorMath', operation='DIVIDE'); self.L.new(a.outputs[0], d.inputs[0]); d.inputs[1].default_value = (T, T, T)
+                src = d.outputs[0]
+            self.L.new(src, sp.inputs[0])
             self._co = sp
         return self._co.outputs[0], self._co.outputs[1], self._co.outputs[2]
 
@@ -479,3 +529,100 @@ def glass(name):
     bs.inputs['IOR'].default_value = 1.5
     bs.inputs['Base Color'].default_value = (1, 1, 1, 1)
     return s.m
+
+
+def worn(name, col, P=10.0, seed=0.0, wear=1.0, hand=None, chip=0.62, rough=0.55, edge=0.14, grime=1.0, polish=0.0, shade=1.0):
+    """painted steel worn the way a machine is used (polish 2): the paint chips to bare steel on the geometry's own
+    convex edges (real bevels, bead crests, bolt flanks) and where `hand(s)` (a 0..1 socket: the zone fingers, wrists
+    and wrenches touch) says so, almost never in the open field; there the paint keeps an orange-peel grain and a slow
+    mottle. Grime sits in the crevices (ambient occlusion) and is wiped off in the hand zone, where bare steel is
+    rubbed bright (`polish`). The noise repeats every P units (9-slice safe)."""
+    s = NB(name)
+    n = s.noise(P, 2.6, 12, 0.72, seed=seed)
+    edgem = s.math('SUBTRACT', 1.0, s.ao(edge, inside=True))
+    hz = hand(s) if hand else 0.0
+    v = s.math('ADD', s.math('MULTIPLY', n, 0.62), s.math('MULTIPLY', edgem, 1.05 * wear))
+    v = s.math('ADD', v, s.math('MULTIPLY', hz, 0.42 * wear) if hand else 0.0)
+    primer = s.step(v, chip - 0.035, chip - 0.02)
+    bare = s.step(v, chip, chip + 0.012)
+    # a few dings in the open field (sparse, a sharper noise past a high threshold)
+    ding = s.step(s.noise(P, 7.0, 4, 0.5, seed=seed + 21), 0.77, 0.79)
+    bare = s.math('MAXIMUM', bare, s.math('MULTIPLY', ding, 0.9))
+    sc1 = s.noise(P, 1.5, 2, 0.5, rx=0.15, ry=8, seed=seed + 3)
+    l1 = s.math('LESS_THAN', s.math('ABSOLUTE', s.math('SUBTRACT', sc1, 0.5)), 0.0036)
+    m1 = s.step(s.noise(P, 1.3, 2, 0.5, seed=seed + 5), 0.58, 0.68)
+    if hand:
+        m1 = s.math('MAXIMUM', m1, s.math('MULTIPLY', hz, 0.9))
+    scr = s.math('MULTIPLY', s.math('MULTIPLY', l1, m1), wear)
+    crev = s.math('SUBTRACT', 1.0, s.ao(0.32))
+    smudge = s.step(s.noise(P, 0.9, 4, 0.55, seed=seed + 11), 0.45, 0.85)
+    dirt = s.math('ADD', s.math('MULTIPLY', crev, 1.45 * grime), s.math('MULTIPLY', smudge, 0.32 * grime))
+    if hand:
+        dirt = s.math('MULTIPLY', dirt, s.math('SUBTRACT', 1.0, s.math('MULTIPLY', hz, 0.6)))
+    dirt = s.math('MINIMUM', dirt, 0.9)
+    tone = s.noise(P, 0.7, 3, 0.5, seed=seed + 13)
+    base = s.mixc(tone, srgb(col, 0.8 * shade), srgb(col, 1.08 * shade))
+    base = s.mixc(primer, base, srgb('#43291d'))
+    steel = s.mixc(s.noise(P, 3.0, 4, 0.5, seed=seed + 17), srgb('#62666a'), srgb('#9a9d9e'))
+    if hand and polish:
+        steel = s.mixc(s.math('MULTIPLY', hz, polish), steel, srgb('#c4c7c8'))
+    base = s.mixc(bare, base, steel)
+    base = s.mixc(s.math('MULTIPLY', s.math('MULTIPLY', scr, s.math('SUBTRACT', 1.0, bare)), 0.55), base, srgb('#a9adae'))
+    base = s.mixc(s.math('MULTIPLY', dirt, 0.74), base, srgb('#1b1813'))
+    metal = s.math('MAXIMUM', bare, s.math('MULTIPLY', scr, 0.9))
+    r = s.math('ADD', s.math('ADD', rough, s.math('MULTIPLY', metal, -0.28)), s.math('MULTIPLY', dirt, 0.28))
+    if hand and polish:
+        r = s.math('SUBTRACT', r, s.math('MULTIPLY', s.math('MULTIPLY', hz, bare), 0.2 * polish))
+    peel = s.noise(P, 38.0, 2, 0.5, seed=seed + 29)
+    h = s.math('ADD', s.math('SUBTRACT', s.math('SUBTRACT', 1.0, bare), s.math('MULTIPLY', scr, 0.7)), s.math('MULTIPLY', peel, 0.08))
+    h = s.math('ADD', h, s.math('MULTIPLY', primer, 0.3))
+    return s.out(base, metal, r, s.bump(h, 0.36, 0.02))
+
+
+def rubber(name, col='#141414', seed=0.0):
+    """a rubber gasket: matte, a faint grain, dust caught in it"""
+    s = NB(name)
+    n = s.noise(10.0, 16.0, 3, 0.6, seed=seed)
+    dust = s.step(s.noise(10.0, 1.2, 3, 0.6, seed=seed + 4), 0.5, 0.8)
+    base = s.mixc(s.math('MULTIPLY', dust, 0.35), srgb(col), srgb('#4a463e'))
+    return s.out(base, 0.0, s.math('ADD', 0.78, s.math('MULTIPLY', n, 0.12)), s.bump(n, 0.15, 0.01))
+
+
+def bead(name, pts, r, mat, sz=0.5, seed=0.0):
+    """a weld bead: overlapping squashed blobs, each stretched along the run (pts: x, y, z, angle of the run), so they
+    melt into one rippled bead; each a few percent bigger or smaller (keyed to the blob's place, so a bead along a
+    9-slice span repeats with it)"""
+    from mathutils import Matrix
+    bm = bmesh.new()
+    for i, (x, y, z, a) in enumerate(pts):
+        k = 1.0 + 0.08 * math.sin(i * 2.399 + seed) * math.cos(i * 0.73 + seed * 2.1)
+        m = Matrix.Translation((x, y, z)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Diagonal((r * 1.55 * k, r * k, r * k * sz, 1.0))
+        bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=1.0, matrix=m)
+    o = _mesh(name, bm, mat)
+    return smooth(o)
+
+
+def fastener(kind, loc, r, mat, dark, rot=0.0, bare=None):
+    """a fixing of the kind a fitter had to hand: 'hex' bolt on a washer, 'slot' pan-head screw, 'cross' screw,
+    'socket' cap screw, or 'stub' (a sheared bolt ground flush, the hole's thread showing)"""
+    x, y, z = loc
+    if kind == 'hex':
+        return hexbolt(loc, r, mat, washer=bare, rot=rot)
+    if kind == 'slot':
+        s = sphere('pan', r * 1.05, (x, y, z), mat, sz=0.42, seg=24)
+        prism('slot', rot2(rect(r * 1.85, r * 0.24), rot, x, y), z + r * 0.16, z + r * 0.46, dark)
+        return s
+    if kind == 'cross':
+        s = sphere('pan', r, (x, y, z), mat, sz=0.4, seg=24)
+        prisms('cross', [rot2(rect(r * 1.05, r * 0.2), rot, x, y), rot2(rect(r * 0.2, r * 1.05), rot, x, y)], z + r * 0.18, z + r * 0.42, dark)
+        return s
+    if kind == 'socket':
+        h = prism('cap', circle(r * 0.95, 40, x, y), z, z + r * 0.55, mat)
+        bevel(h, r * 0.14, 2, 30)
+        smooth(h)
+        prism('hexsock', circle(r * 0.42, 6, x, y, rot), z + r * 0.3, z + r * 0.58, dark)
+        return h
+    # stub
+    h = prism('stub', circle(r * 0.7, 32, x, y), z - 0.02, z + r * 0.12, bare or mat)
+    bevel(h, r * 0.05, 1, 30)
+    return h

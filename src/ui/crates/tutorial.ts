@@ -1,12 +1,12 @@
-// The stores tutorial: four coached steps that run once, the first time a second container exists. Each is a line of
-// floating outlined text (a number, a few words, the keys) with a pixel arrow pointing at the control and a dashed ring round it;
+// The stores tutorial: four coached steps that run once, the first time a second container exists. Each is a small
+// enamel card (a number, a few words, the keys) with a pixel arrow pointing at the control and a dashed ring round it;
 // it moves on when the player has done it: open a store, sort or filter, drag a stack, set a priority or filter.
 import type { Game } from '../../game/game';
 import type { Storage } from '../../inv/storage';
 import type { InvUI, InvEvent } from './grid';
 import type { CrateHud } from './hud';
 import { injectCrateCSS } from './style';
-import { arrowURL, ctlURL, GLYPH } from './mat';
+import { cardURL, arrowURL, ctlURL, GLYPH } from './mat';
 import { sfx } from '../../audio/audio';
 
 type Side = 'above' | 'below' | 'left' | 'right';
@@ -23,13 +23,9 @@ export class StoresTutorial {
     const q = (sel: string) => this.ui.wins[this.ui.wins.length - 1]?.root.querySelector(sel)?.getBoundingClientRect() ?? null;
     const union = (...rs: (DOMRect | null)[]) => { const v = rs.filter((r): r is DOMRect => !!r && r.width > 0); if (!v.length) return null; const x0 = Math.min(...v.map((r) => r.left)), y0 = Math.min(...v.map((r) => r.top)), x1 = Math.max(...v.map((r) => r.right)), y1 = Math.max(...v.map((r) => r.bottom)); return new DOMRect(x0, y0, x1 - x0, y1 - y0); };
     const win = () => { const w = this.ui.wins[this.ui.wins.length - 1]; return w ? union(w.root.getBoundingClientRect(), w.settings ? w.setEl.getBoundingClientRect() : null) : null; };
-    // the HUD v9 stores widget hides the old crate strip (display: none, a zero rect at the corner): ring its crate instead
-    const live = (r: DOMRect | null | undefined) => (r && r.width > 0 && r.height > 0 ? r : null);
-    const h9 = (sel: string) => live(document.querySelector('body.h7 ' + sel)?.getBoundingClientRect());
-    const hudR = () => h9('.h7-store') ?? live(this.hud.root.getBoundingClientRect());
-    const storeR = () => h9('.h7-crate') ?? live(this.hud.slotRect(Math.min(1, this.hud.list().length - 1)));
+    const hudR = () => this.hud.root.getBoundingClientRect();
     this.steps = [
-      { say: 'open a store', keys: ['click'], wait: ['opened'], side: 'right', target: storeR, outer: hudR },
+      { say: 'open a store', keys: ['click'], wait: ['opened'], side: 'right', target: () => this.hud.slotRect(Math.min(1, this.hud.list().length - 1)), outer: hudR },
       { say: 'sort · filter', keys: ['tabs', 'find'], wait: ['sorted', 'filtered'], side: 'above', target: () => union(q('.srt'), q('.chips'), q('.inv-search')), outer: win },
       { say: 'drag to move', keys: ['drag', 'R turn', 'right-click ½'], wait: ['moved', 'merged', 'split'], side: 'left', target: () => q('.inv-grid'), outer: win },
       { say: 'set priority', keys: ['gear'], wait: ['priority', 'filterset'], side: 'above', target: () => (this.ui.wins.some((w) => w.settings) ? q('.inv-set') : q('.gear')), outer: win },
@@ -68,10 +64,9 @@ export class StoresTutorial {
       (this.i < this.steps.length ? `<img class="skip" title="Skip" src="${ctlURL('hold', 12, 12, 0, GLYPH.close, 5)}">` : '') + '</div>' +
       (keys.length ? `<div class="keys">${keys.map((q) => `<span class="k">${q}</span>`).join('')}</div>` : '');
     c.querySelector<HTMLElement>('.skip')?.addEventListener('click', () => this.end());
-    // floating outlined text over the world, no card behind it (V9 4.1: never a boxed panel); sizes snap to the pixel grid
-    c.style.width = ''; c.style.height = '';
+    c.style.width = ''; c.style.height = ''; c.style.backgroundImage = '';
     const r = c.getBoundingClientRect(), w = Math.ceil(r.width / k), h = Math.ceil(r.height / k);
-    Object.assign(c.style, { width: w * k + 'px', height: h * k + 'px' });
+    Object.assign(c.style, { width: w * k + 'px', height: h * k + 'px', backgroundImage: `url(${cardURL(w, h, 21, true)})`, backgroundSize: `${w * k}px ${h * k}px` });
   }
   private on(ev: InvEvent) {
     if (!this.running || this.i < 0 || this.i >= this.steps.length) return;

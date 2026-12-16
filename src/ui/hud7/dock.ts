@@ -8,28 +8,18 @@
 import type { Game } from '../../game/game';
 import { floatIcon, type FloatIcon } from '../kit/floatIcon';
 import { transition, cover, reveal, type TransitionKind } from '../kit/transitions';
-import type { Mat } from '../kit/mat';
+import { plate, skin, type Mat } from '../kit/mat';
 import { uiSfx } from '../kit/sound';
 import { installKitStyle } from '../kit/style';
 import { bindTip, panel, keyHint } from '../kit/panel';
-import { shake, wobble } from '../kit/juice';
+import { shake } from '../kit/juice';
 import { NODE, ROWS, STEP_TEXT } from '../../research/path';
 import { hudIcon } from './icons3d';
-import { bigHud, hudZoom } from './frame8';
-import { IconLive } from '../icons8/studio';
-import { DOCK8, DOCK8_ANIM } from '../icons8/dock';
-import { pxCanvas as pxIcon } from '../icons8/px';
-import { accVars, type Sys } from './enamel';
-/** V10 · THE MACHINE DOCK: pixel-art sprites (public/ui/mach, made by tools/blender/ui2/dock_px.py and pixelize.py)
- *  drawn 2 CSS px a pixel. The colour each mode's pushbutton lens lights in (its column in btn.png) */
-const LENS: Record<DockId, number> = { build: 1, beasts: 2, lab: 3, path: 4, troops: 5 };
-const MACH = (import.meta.env.BASE_URL ?? '/') + 'ui/mach/';
-/** the carriage's left edge from its bay's (public/ui/mach/dock.json carriage.x, in CSS px) and its run time */
-const CAR_X = 26, CAR_MS = 450;
+import { bigHud } from './frame8';
+import { blCanvas } from '../icons8/bl';
 
-/** V9 UI: each slot is its 32 x 32 pixel sprite at 2x, floating over a machined plinth in the system's own colour */
-const SPRITE: Record<DockId, string> = { build: 'hud:wrench', beasts: 'item:egg', lab: 'hud:flask', path: 'hud:compass', troops: 'hud:badge' };
-export const DOCK_SYS: Record<DockId, Sys> = { build: 'build', beasts: 'beasts', lab: 'lab', path: 'path', troops: 'troops' };
+// polish 5: every bay stands as its Blender-made pixel icon (tools/blender/ui/icons12.py); BEASTS is a penned stiltwool
+const BL_DOCK: Record<DockId, string> = { build: 'dock_build', beasts: 'dock_beasts', lab: 'dock_lab', path: 'dock_path', troops: 'dock_troops' };
 /** what each mode is for (tooltip) and its key */
 const INFO: Record<DockId, [string, string]> = {
   build: ['Place machines and draw rooms on a top-down blueprint of the region: costs, locked and open builds.', 'B'],
@@ -78,57 +68,37 @@ export class Dock {
   constructor(readonly g: Game | null) {
     installKitStyle(); injectDockCSS();
     const el = this.el = document.createElement('div');
-    el.className = 'h7-dock mach';
-    // V10: the dock is a machine. A gear cap (left: the train that drives the lead screw, seen through a window), one
-    // bay per mode (a backlit pushbutton in a steel bezel, its key tag, name slot and lamp), an encoder cap (right),
-    // and across the top the guide: two rods and the lead screw, the yellow carriage riding them to the mode you point
-    // at. While it runs, the gears, the screw and the encoder disc turn (sprite frames), and stop when it stops.
-    const capL = document.createElement('div'); capL.className = 'm-cap l';
-    const gears = document.createElement('i'); gears.className = 'm-gears'; capL.append(gears);
-    el.append(capL);
-    // V9 UI: no bays and no keycaps. Each slot is a FLOATING sprite (its 32 x 32 pixel icon at 2x) hovering over a
-    // machined plinth whose ring is lit in the system's colour (build orange, beasts green, lab magenta, path cyan),
-    // its name floating under it in that colour, its hotkey a small letter beside the name, a lamp on the plinth's rim
-    // (dim ready, lit on hover, blinking while its mode is open, red and a padlock while locked); hover wobbles it
-    const dev = Math.max(1, Math.round((devicePixelRatio || 1) * hudZoom()));
+    el.className = 'h7-dock';
+    // HUD v8: each slot is a BAY sunk in the bottom console (the bar's housing paints the well under it): the 3D icon
+    // stands in it and lifts out on hover, its name under it, its hotkey on a cream keycap on the lip, a status LED
+    // (dim green ready, bright on hover, amber while its mode is open, red and a padlock while locked)
+    const big = bigHud(), IW = big ? 100 : 80, IH = big ? 88 : 70;
     for (const id of DOCK_IDS) {
-      const sys = DOCK_SYS[id];
-      const cv = pxIcon(SPRITE[id], 64 * dev) ?? hudIcon('gear', 64); cv.style.width = cv.style.height = '64px'; cv.style.imageRendering = 'pixelated';
-      const fi = floatIcon({ canvas: cv, name: NAMES[id], size: [34, 34], scale: 2, sound: '', nameSize: 16, onClick: () => this.open(id) });
+      // ICONS v8: each slot's hero prop is a studio still (detailed PBR model, rig, AO, thin ink) that turns while hovered
+      // polish 4: BUILD, LAB and PATH stand as their Blender-made pixel icons (a whole multiple, crisp); BEASTS keeps the
+      // first penned species' own model
+      const fi = floatIcon({
+        canvas: blCanvas(BL_DOCK[id], IH, 'd8-bl'), name: NAMES[id], size: [IW / 2, IH / 2], scale: 2, sound: '', nameSize: 16,
+        onClick: () => this.open(id),
+      });
       fi.el.dataset.dock = id;
-      fi.el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !fi.el.classList.contains('lock')) wobble(cv); });
-      const bay = document.createElement('div'); bay.className = 'd8-bay d9-bay'; bay.dataset.bay = id; accVars(bay, sys);
-      bay.style.setProperty('--lit', String(LENS[id]));
-      bay.dataset.v = String(DOCK_IDS.indexOf(id) % 3);   // three bay tiles, each with its own wear: neighbours differ
-      // the pushbutton (its lens dark, lit in the mode's colour on hover, lit and pressed while the mode is open), the
-      // sprite on its lens, the lamp by the name slot (dark ready, amber on hover, green blinking while open, red while
-      // locked), the hotkey on the cream tag, a padlock on the lens while locked
-      const btn = document.createElement('i'); btn.className = 'm-btn';
-      const led = document.createElement('i'); led.className = 'm-lamp';
-      const lk = document.createElement('i'); lk.className = 'm-lock';
-      const kc = document.createElement('b'); kc.className = 'h7-dkey'; kc.textContent = INFO[id][1];
-      bay.append(btn, fi.el, led, kc, lk);
-      bay.addEventListener('pointerenter', () => this.aim(id));
-      bay.addEventListener('pointerleave', () => this.aim(null));
+      const bay = document.createElement('div'); bay.className = 'd8-bay'; bay.dataset.w8 = 'win'; bay.dataset.bay = id;
+      const led = document.createElement('i'); led.className = 'd8-led';
+      const lk = hudIcon('lock', 22, '', 'd8-lock');
+      // its hotkey on a small cream keycap on the bay's lip, always there (brighter while hot)
+      const kc = document.createElement('b'); kc.className = 'h7-dkey k7-t16'; kc.textContent = INFO[id][1];
+      bay.append(fi.el, led, kc, lk);
       bindTip(fi.el, () => {
         const s = this.slots.get(id), locked = fi.el.classList.contains('lock'), on = fi.el.classList.contains('on');
         return { title: NAMES[id], desc: INFO[id][0], status: locked ? [this.lockWhy(id), 'warn'] : on ? ['Open now: click again (or Esc) to close it', 'ok'] : s?.open ? ['Click to open', 'ok'] : ['Opens a preview: this mode is still being built', 'info'], hint: locked ? undefined : [[INFO[id][1], on ? 'close' : 'open'], ['ESC', 'back to the settlement']] };
       });
-      const lampSync = () => { const c = fi.el.classList; led.dataset.c = c.contains('lock') ? 'red' : c.contains('on') ? 'green' : c.contains('hot') ? 'amber' : ''; led.classList.toggle('blink', c.contains('on')); };
-      new MutationObserver(lampSync).observe(fi.el, { attributes: true, attributeFilter: ['class'] }); lampSync();
       el.append(bay);
       this.slots.set(id, { id, fi, open: null, kind: KIND[id] });
     }
-    const capR = document.createElement('div'); capR.className = 'm-cap r';
-    const enc = document.createElement('i'); enc.className = 'm-enc'; capR.append(enc);
-    const screw = document.createElement('i'); screw.className = 'm-screw';
-    const car = this.car = document.createElement('i'); car.className = 'm-car';
-    el.append(capR, screw, car);
-    requestAnimationFrame(() => this.aim(null));
     // narrower screens (under 1680 px) get a compact dock: slots as wide as their model, names at 16 px, so it fits
     // between the storage shelf and the tool turret down to about 1440 px
     // a window resized across the big layout keeps its icon renders and shows them at the bay's size
-    const fit = () => { el.classList.toggle('big', bigHud()); };
+    const fit = () => { const b = bigHud(); el.classList.toggle('big', b); for (const s of this.slots.values()) { const cv = s.fi.view?.cv; if (cv) { cv.style.width = (b ? 100 : 80) + 'px'; cv.style.height = (b ? 88 : 70) + 'px'; } } };
     fit(); addEventListener('resize', fit); this.offResize = () => removeEventListener('resize', fit);
     // events that raise a badge until the slot is opened
     const bump = (id: DockId) => { this.counts[id] = (this.counts[id] ?? 0) + 1; this.badge(id, this.counts[id]!); };
@@ -138,23 +108,6 @@ export class Dock {
     g?.on?.('sample', () => bump('lab'));
   }
   private offResize: (() => void) | null = null;
-  // ---------------------------------------------------------------- the carriage
-  private car: HTMLElement | null = null; private carX = -1; private aimed: DockId | null = null; private moveT = 0;
-  /** run the carriage to a mode's bay: the one pointed at, else the open mode's, else where it last stood; the drive
-   *  (gears, lead screw, encoder) turns while it runs, backwards when it runs left */
-  private aim(id: DockId | null) {
-    const car = this.car; if (!car) return;
-    const shown = (d: DockId | null) => { const b = d && this.el.querySelector<HTMLElement>(`.d8-bay[data-bay="${d}"]`); return b && b.style.display !== 'none' && b.offsetWidth ? b : null; };
-    const to = [id, this.current(), this.aimed, ...DOCK_IDS].find((d) => shown(d ?? null)) ?? null;
-    const bay = shown(to); if (!bay) return;
-    this.aimed = to;
-    const x = bay.offsetLeft + CAR_X; if (x === this.carX) return;
-    const first = this.carX < 0, back = x < this.carX; this.carX = x;
-    if (first) { car.style.transition = 'none'; car.style.transform = `translateX(${x}px)`; void car.offsetWidth; car.style.transition = ''; return; }
-    car.style.transform = `translateX(${x}px)`;
-    this.el.classList.add('moving'); this.el.classList.toggle('rev', back);
-    clearTimeout(this.moveT); this.moveT = window.setTimeout(() => this.el.classList.remove('moving'), CAR_MS);
-  }
   /** keep the dock clear of the storage shelf (left) and the tool turret (right): centred on the screen when it fits
    *  there, else centred in the free span between them (the HUD calls this every few frames) */
   place(left: number, right: number) {
@@ -167,16 +120,16 @@ export class Dock {
     const want = Math.round(x + w / 2) + 'px';
     if (this.el.style.left !== want) this.el.style.left = want;
   }
-  dispose() { clearTimeout(this.moveT); this.offResize?.(); this.offResize = null; this.crumbEl?.remove(); this.crumbP?.dispose?.(); this.crumbEl = null; }
+  dispose() { this.offResize?.(); this.offResize = null; this.crumbEl?.remove(); this.crumbP?.dispose?.(); this.crumbEl = null; }
   /** plug a mode in: open(ctx) runs while the slot's transition covers the screen */
   register(id: DockId, open: DockOpen, o: { transition?: TransitionKind | 'none' } = {}) {
     const s = this.slots.get(id); if (!s) return;
     s.open = open; if (o.transition) s.kind = o.transition;
   }
   /** a badge on a slot (a count, '!' or null) */
-  badge(id: DockId, n: number | string | null) { this.slots.get(id)?.fi.setBadge(n); if (!n) this.counts[id] = 0; }
+  badge(id: DockId, n: number | string | null) { const s = this.slots.get(id); s?.fi.setBadge(n); s?.fi.el.parentElement?.classList.toggle('al-new', !!n); if (!n) this.counts[id] = 0; }
   lock(id: DockId, on: boolean) { this.slots.get(id)?.fi.lock(on); }
-  setOn(id: DockId, on: boolean) { this.slots.get(id)?.fi.setOn(on); this.crumb(on ? id : this.current()); this.aim(null); }
+  setOn(id: DockId, on: boolean) { this.slots.get(id)?.fi.setOn(on); this.crumb(on ? id : this.current()); }
   // ---------------------------------------------------------------- the breadcrumb (POLISH v8)
   private crumbEl: HTMLDivElement | null = null; private crumbP: ReturnType<typeof panel> | null = null; private crumbFor: DockId | null = null;
   /** the trail over every dock screen: SETTLEMENT NAME > MODE, the mode's key and ESC; the settlement part goes back */
@@ -279,24 +232,22 @@ export class Dock {
   /** a stub stage: the slot's model big on a plate of its material, a BACK icon */
   private async stub(id: DockId, ctx: DockCtx) {
     const kind = ctx.kind === 'none' ? 'iris' : ctx.kind;
-    let st: HTMLDivElement | null = null, view: IconLive | null = null;
+    let st: HTMLDivElement | null = null;
     await transition(kind, () => {
       st = document.createElement('div'); st.className = 'h7-stub';
-      // the slot's stage: a painted steel plate of the console kit (olive for the beasts' and troops' screens)
-      const card = document.createElement('div'); card.className = 'h7-stub-card ind-p' + (STAGE[id] === 'olive' ? ' olive' : '');
+      const card = document.createElement('div'); card.className = 'h7-stub-card';
       st.append(card);
-      view = new IconLive(DOCK8[id], { w: 300, h: 260, hotSpin: 1.2, anim: DOCK8_ANIM[id] }); // ICONS v8: the studio prop
-      view.cv.classList.add('h7-stub-model');
+      skin(card, (w, h) => plate(w, h, { mat: STAGE[id], seed: 70 + id.length, screws: true, rivets: id !== 'build', wear: 0.7, chamfer: 6, hazard: id === 'troops' ? 6 : 0 }));
+      const prop = blCanvas(BL_DOCK[id], 256, 'h7-stub-model'); // polish 5: the bay's Blender icon, big and crisp
       const nm = document.createElement('div'); nm.className = 'k7-name k7-t48'; nm.textContent = NAMES[id];
       const back = floatIcon({ canvas: hudIcon('close', 44, '', 'k7-model'), name: 'BACK', nameSize: 16, sound: 'back', hint: 'ESC', cls: 'k7-keyed', onClick: () => close() });
       back.el.classList.add('h7-stub-back');
-      card.append(view.cv, nm, back.el);
-      card.addEventListener('pointermove', (e) => { view?.hot(true); view?.point(e.clientX, e.clientY); });
+      card.append(prop, nm, back.el);
       document.body.append(st);
       this.setOn(id, true);
       uiSfx('open', 0.5);
     }, { x: ctx.x, y: ctx.y });
-    const close = () => { void transition(kind, () => { view?.dispose(); (st as HTMLDivElement | null)?.remove(); this.setOn(id, false); }, { x: ctx.x, y: ctx.y }); };
+    const close = () => { void transition(kind, () => { (st as HTMLDivElement | null)?.remove(); this.setOn(id, false); }, { x: ctx.x, y: ctx.y }); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && (st as HTMLDivElement | null)?.isConnected) { e.stopImmediatePropagation(); removeEventListener('keydown', esc, true); close(); } };
     addEventListener('keydown', esc, true);
   }
@@ -318,102 +269,42 @@ body.cine-on .h7-dock .h7-dkey { display: none; }
 .h7-dock.compact { gap: 0; }
 .h7-dock.compact .k7-fi { width: 100px; }
 .h7-dock.compact .k7-fi .k7-ic { margin: 0 -14px; }
-/* V9 UI: the dock floats over the bottom rail: sprites on lit plinths, names in each system's colour */
-.b8 .h7-dock { position: relative; left: auto !important; bottom: auto; transform: none; display: flex; align-items: flex-end; gap: 6px; z-index: 1; pointer-events: auto; }
-.d8-bay { position: relative; width: 92px; height: 104px; flex: none; }
-.h7-dock.big .d8-bay { width: 112px; height: 112px; }
-.d9-pad, .d9-halo { position: absolute; left: 50%; transform: translateX(-50%); pointer-events: none; }
-.d9-pad { bottom: 20px; z-index: 0; transition: opacity .2s; }
-.d9-pad-on { opacity: 0; }
-.d8-bay:hover .d9-pad-on, .d8-bay:has(.k7-fi.on) .d9-pad-on { opacity: 1; }
-.d8-bay:has(.k7-fi.lock) .d9-pad-on { opacity: 0 !important; }
-.d9-halo { bottom: 24px; z-index: 0; opacity: 0; transition: opacity .25s, transform .3s cubic-bezier(.2,.9,.3,1.5); transform: translateX(-50%) scale(.6); }
-.d8-bay:hover .d9-halo, .d8-bay:has(.k7-fi.on) .d9-halo { opacity: .9; transform: translateX(-50%) scale(1); }
-.d8-bay:has(.k7-fi.lock) .d9-halo { opacity: 0 !important; }
-.d8-bay .k7-fi { position: absolute; left: -6px; right: -6px; bottom: 0; top: -10px; width: auto !important; justify-content: flex-end; z-index: 1; --glow: var(--acc); }
-.d8-bay .k7-fi .k7-ic { margin-bottom: 14px; }
-.d8-bay .k7-fi .k7-sh { bottom: 3px; opacity: .8; }
-.d8-bay .k7-fi .k7-glow { display: none; }
-.d8-bay .k7-fi .k7-name { transform: none !important; margin-top: 0; color: var(--acc); letter-spacing: .03em; transition: color .15s, translate .2s cubic-bezier(.2,.9,.3,1.6); }
-.d8-bay .k7-fi.hot .k7-ic { transform: translateY(-9px); }
-.d8-bay .k7-fi.hot .k7-name, .d8-bay .k7-fi.on .k7-name { color: var(--acc-top); translate: 0 -1px; }
-.d8-bay .k7-fi .k7-badge { right: 8px; top: 0; }
-.d8-led { position: absolute; left: 50%; bottom: 26px; margin-left: -41px; z-index: 2; width: 6px; height: 6px; background: var(--acc-ink); box-shadow: 0 0 0 1px #050607, inset 1px 1px 0 rgba(255,255,255,.18); transition: background .15s, box-shadow .15s; pointer-events: none; }
-.d8-bay:hover .d8-led { background: var(--acc); box-shadow: 0 0 0 1px #050607, 0 0 6px var(--acc); }
-.d8-bay:has(.k7-fi.on) .d8-led { background: var(--acc-top); box-shadow: 0 0 0 1px #050607, 0 0 9px var(--acc); animation: k8-led 1.1s steps(2) infinite; }
-.d8-bay:has(.k7-fi.lock) .d8-led { background: #a0281a; box-shadow: 0 0 0 1px #050607, 0 0 4px #ff4a2a; }
-.d8-lock { position: absolute; right: 12px; bottom: 30px; z-index: 3; display: none; pointer-events: none; filter: drop-shadow(1px 1px 0 #08090c); }
+/* HUD v8: the dock in the bottom console */
+.b8 .h7-dock { position: relative; left: auto !important; bottom: auto; transform: none; display: flex; align-items: flex-end; gap: 8px; z-index: 1; pointer-events: auto; }
+.d8-bay { position: relative; width: 88px; height: 90px; flex: none; transition: box-shadow .2s; }
+.h7-dock.big .d8-bay { width: 108px; height: 108px; }
+.d8-bay::before { content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .2s; background: radial-gradient(ellipse 70% 55% at 50% 78%, rgba(255,196,110,.30), rgba(255,196,110,0) 70%); }
+.d8-bay:hover::before, .d8-bay:has(.k7-fi.on)::before { opacity: 1; }
+.d8-bay:has(.k7-fi.lock)::before { opacity: 0; }
+.d8-bay .k7-fi { position: absolute; left: 0; right: 0; bottom: 0; top: -14px; width: auto !important; justify-content: flex-end; padding-bottom: 3px; z-index: 1; }
+.d8-bay .k7-fi .k7-bob, .d8-bay .k7-fi .k7-sh { animation: none; }
+.d8-bay .k7-fi .k7-sh { bottom: 2px; }
+.d8-bay .k7-fi .k7-name { transform: none !important; margin-top: -4px; color: #e8dcb8; letter-spacing: .03em; }
+.d8-bay .k7-fi.hot .k7-ic { transform: translateY(-10px); }
+.d8-bay .k7-fi.hot .k7-name, .d8-bay .k7-fi.on .k7-name { color: #ffe39a; }
+.d8-bay .k7-fi .k7-glow { bottom: 6px; }
+.d8-bay .k7-fi .k7-badge { right: -2px; top: 2px; }
+.d8-led { position: absolute; left: 6px; top: 6px; z-index: 3; width: 7px; height: 7px; background: #1f4a26; box-shadow: 0 0 0 1px #050607, inset 1px 1px 0 rgba(255,255,255,.25); transition: background .15s, box-shadow .15s; pointer-events: none; }
+.d8-bay:hover .d8-led { background: #7ccc6a; box-shadow: 0 0 0 1px #050607, 0 0 0 3px rgba(124,204,106,.22), inset 1px 1px 0 rgba(255,255,255,.4); }
+.d8-bay:has(.k7-fi.on) .d8-led { background: #ffb02a; box-shadow: 0 0 0 1px #050607, 0 0 0 3px rgba(255,176,42,.22), inset 1px 1px 0 rgba(255,255,255,.4); animation: k8-led 1.2s ease-in-out infinite; }
+.d8-bay:has(.k7-fi.lock) .d8-led { background: #a0281a; box-shadow: 0 0 0 1px #050607, inset 1px 1px 0 rgba(255,160,140,.35); }
+.d8-lock { position: absolute; right: 6px; bottom: 22px; z-index: 3; display: none; pointer-events: none; filter: drop-shadow(1px 1px 0 #08090c); }
 .d8-bay:has(.k7-fi.lock) .d8-lock { display: block; }
 .d8-bay:has(.k7-fi.lock) .k7-name { color: #8f8670 !important; }
-.d8-bay:has(.k7-fi.lock) .k7-model { filter: grayscale(.7) brightness(.62); }
-.b8 .h7-dock .h7-dkey { position: absolute; right: 8px; top: 22px; z-index: 3; pointer-events: none; background: none; box-shadow: none; padding: 0; opacity: .9; text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c, 2px 3px #08090c; color: var(--acc); font-size: 18px; line-height: 18px; transform: none; }
-.b8 .h7-dock .d8-bay:hover .h7-dkey { color: var(--acc-top); opacity: 1; transform: translateY(-2px); }
-.b8 .h7-dock .d8-bay:has(.k7-fi.lock) .h7-dkey { opacity: .35; color: #b8ae92; }
+.b8 .h7-dock .h7-dkey { position: absolute; right: 5px; top: 3px; z-index: 3; }
 .h7-crumb { position: fixed; left: 50%; bottom: 2px; transform: translate(-50%, 12px); z-index: 9450; opacity: 0; pointer-events: none; transition: opacity .2s, transform .25s cubic-bezier(.2,.9,.3,1.3); }
 .h7-crumb.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
 .h7-crumb .kp-body { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
-.h7-crumb :is(.h7-crumb-home, .h7-crumb-sep, .h7-crumb-here).k7-t16 { font-family: 'IND Stencil', monospace; font-weight: 800; font-size: 17px; letter-spacing: .1em; text-transform: uppercase; text-shadow: 0 1px 0 #000; -webkit-font-smoothing: antialiased; }
 .h7-crumb-home { border: 0; background: none; padding: 0; cursor: pointer; color: #d8ceb0; }
 .h7-crumb-home:hover { color: #fff4cf; }
 .h7-crumb-sep { color: #8a8068; }
 .h7-crumb-here { color: #ffd98a; margin-right: 6px; }
 body.cine-on .h7-crumb, body.bp-on .h7-crumb { display: none; }
-/* THE PATH keeps its key legend along the bottom right: the crumb stands clear of it, left of centre */
-body.rt8-on .h7-crumb { left: calc(50% - 100px); }
 .h7-stub { position: fixed; inset: 0; z-index: 9400; display: flex; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 45%, rgba(8,9,12,.55), rgba(8,9,12,.88)); }
-.h7-stub-card { position: relative; width: 560px; height: 420px; --ind-b: 30px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
+.h7-stub-card { position: relative; width: 560px; height: 420px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; }
 .h7-stub-card > * { position: relative; z-index: 1; }
 .h7-stub-model { display: block; }
 .h7-stub-back { position: absolute !important; right: 18px; top: 14px; }
-/* ---- V10 · THE MACHINE DOCK: every part a pixel sprite at 2 CSS px a pixel (public/ui/mach/dock.json has the layout) */
-.b8 .h7-dock.mach { gap: 0; padding: 0; height: 132px; align-items: flex-start; align-self: flex-end; filter: drop-shadow(0 3px 0 rgba(6,7,6,.45)); }
-.mach :is(.m-cap, .d8-bay, .m-gears, .m-enc, .m-screw, .m-car, .m-btn, .m-lamp, .m-lock) { image-rendering: pixelated; background-repeat: no-repeat; }
-.mach .m-cap { position: relative; flex: none; height: 132px; background: url(${MACH}cap_l.png) 0 0 / 100% 100%; }
-.mach .m-cap.l { width: 46px; }
-.mach .m-cap.r { width: 42px; background-image: url(${MACH}cap_r.png); }
-.mach .m-gears { position: absolute; left: 10px; top: 44px; width: 28px; height: 62px; background: url(${MACH}gears.png) 0 0 / 112px 62px; }
-.mach .m-enc { position: absolute; left: 6px; top: 58px; width: 28px; height: 28px; background: url(${MACH}enc.png) 0 0 / 112px 28px; }
-.mach .m-screw { position: absolute; left: 38px; right: 34px; top: 14px; height: 8px; z-index: 2; pointer-events: none; background: url(${MACH}screw.png) 0 0 / 88px 8px repeat-x; }
-.mach .m-car { position: absolute; left: 0; top: 0; width: 38px; height: 40px; z-index: 3; pointer-events: none; background: url(${MACH}carriage.png) 0 0 / 38px 40px; transition: transform .45s cubic-bezier(.45,0,.25,1); }
-.mach.moving :is(.m-gears, .m-enc) { animation: m-turn .32s steps(4) infinite; }
-.mach.moving .m-screw { animation: m-screw .16s steps(4) infinite; }
-.mach.moving.rev :is(.m-gears, .m-enc, .m-screw) { animation-direction: reverse; }
-@keyframes m-turn { to { background-position-x: -112px; } }
-@keyframes m-screw { to { background-position-x: 8px; } }
-.b8 .h7-dock.mach .d8-bay { width: 88px; height: 132px; background: url(${MACH}bay_0.png) 0 0 / 88px 132px; }
-.b8 .h7-dock.mach .d8-bay[data-v="1"] { background-image: url(${MACH}bay_1.png); }
-.b8 .h7-dock.mach .d8-bay[data-v="2"] { background-image: url(${MACH}bay_2.png); }
-.mach .m-btn { position: absolute; left: 8px; top: 36px; width: 72px; height: 72px; z-index: 0; pointer-events: none; background: url(${MACH}btn.png) 0 0 / 432px 144px; }
-.mach .d8-bay:has(.k7-fi.hot) .m-btn { background-position: calc(var(--lit) * -72px) 0; }
-.mach .d8-bay:has(.k7-fi.on) .m-btn { background-position: calc(var(--lit) * -72px) -72px; }
-.mach .d8-bay:has(.k7-fi.down) .m-btn { background-position-y: -72px; }
-.mach .d8-bay:has(.k7-fi.lock) .m-btn { background-position: 0 0; }
-.mach .m-lamp { position: absolute; left: 74px; top: 116px; width: 10px; height: 10px; z-index: 2; pointer-events: none; display: none; background: url(${MACH}lamp.png) 0 0 / 30px 10px; }
-.mach .m-lamp[data-c=amber] { display: block; }
-.mach .m-lamp[data-c=green] { display: block; background-position-x: -10px; }
-.mach .m-lamp[data-c=red] { display: block; background-position-x: -20px; }
-.mach .m-lamp.blink { animation: m-blink 1.1s steps(1) infinite; }
-@keyframes m-blink { 50% { opacity: 0; } }
-.mach .m-lock { position: absolute; left: 58px; top: 82px; width: 16px; height: 20px; z-index: 2; pointer-events: none; display: none; background: url(${MACH}lock.png) 0 0 / 16px 20px; }
-.mach .d8-bay:has(.k7-fi.lock) .m-lock { display: block; }
-.b8 .h7-dock.mach .d8-bay .k7-fi { left: 0; right: 0; top: 0; bottom: 0; justify-content: flex-start; }
-.b8 .h7-dock.mach .d8-bay .k7-fi .k7-ic { position: absolute; left: 12px; top: 40px; margin: 0 !important; width: 64px; height: 64px; display: grid; place-items: center; transform: none !important; transition: none; filter: none !important; }
-.mach .d8-bay .k7-fi:is(.on, .down) .k7-ic { translate: 0 2px; }
-.mach .d8-bay .k7-fi .k7-bob { animation: none !important; transform: none !important; display: grid; place-items: center; }
-.b8 .h7-dock.mach .d8-bay .k7-fi .k7-model { width: 64px !important; height: 64px !important; image-rendering: pixelated; filter: none; }
-.mach .d8-bay:not(:has(.k7-fi.hot, .k7-fi.on)) .k7-model { filter: brightness(.86); }
-.b8 .h7-dock.mach .d8-bay:has(.k7-fi.lock) .k7-model { filter: saturate(.45) sepia(.35) brightness(.48) !important; }
-.mach .d8-bay .k7-fi :is(.k7-sh, .k7-glow) { display: none !important; }
-.b8 .h7-dock.mach .d8-bay .k7-fi .k7-name { position: absolute; left: 22px; top: 114px; bottom: auto; width: 50px; height: 14px; padding: 0; margin: 0; translate: none !important; transform: none !important; background: none; border: 0;
-  font-family: 'OW Sub', monospace; font-size: 15px !important; line-height: 14px !important; letter-spacing: .04em; text-align: center; white-space: nowrap; overflow: hidden;
-  color: #9d927a !important; text-shadow: none !important; -webkit-font-smoothing: none; }
-.b8 .h7-dock.mach .d8-bay .k7-fi:is(.hot, .on) .k7-name { color: #efe3c0 !important; }
-.b8 .h7-dock.mach .d8-bay:has(.k7-fi.lock) .k7-name { color: #5c574a !important; }
-.mach .d8-bay .k7-fi .k7-badge { right: 4px; top: 30px; }
-.b8 .h7-dock.mach .h7-dkey { left: 4px; right: auto; top: 114px; width: 16px; height: 14px; padding: 0; z-index: 2; font-family: 'OW Sub', monospace; font-size: 15px; line-height: 14px; text-align: center;
-  color: #26231b; background: none; box-shadow: none; text-shadow: none; opacity: 1; transform: none; -webkit-font-smoothing: none; }
-.b8 .h7-dock.mach .d8-bay:hover .h7-dkey { color: #000; transform: none; }
-.b8 .h7-dock.mach .d8-bay:has(.k7-fi.lock) .h7-dkey { opacity: .55; color: #26231b; }
 `;
   document.head.append(s);
 }

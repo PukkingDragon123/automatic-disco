@@ -185,7 +185,9 @@ void main() {
       base = e < 0.035 ? base * 0.58 + vec3(0.10, 0.04, 0.0) : rc; metal *= e < 0.035 ? 0.5 : 0.08; } }
   float lam = clamp(dot(n, uKey), 0.0, 1.0); lam = floor(lam * 5.0 + 0.5) / 5.0;
   float fill = clamp(dot(n, normalize(vec3(0.62, -0.25, 0.74))), 0.0, 1.0);
-  vec3 col = base * (0.32 + lam * 0.84 + fill * 0.14) * uLight * uTint;
+  // hue-shifted light (polish 4): a warm key, cool shade and sky fill, so painted steel reads as colour, not grey
+  base = mix(vec3(dot(base, vec3(0.3, 0.59, 0.11))), base, 1.14);
+  vec3 col = base * (0.32 * vec3(0.84, 0.92, 1.1) + lam * 0.84 * vec3(1.07, 1.0, 0.88) + fill * 0.14 * vec3(0.82, 0.96, 1.16)) * uLight * uTint;
   vec3 hv = normalize(uKey + vec3(0.0, 0.0, 1.0)); float sp = pow(max(dot(n, hv), 0.0), 10.0 + metal * 34.0);
   col += (step(0.42, sp) * 0.36 + step(0.84, sp) * 0.46) * metal * uLight * vec3(1.0, 0.97, 0.88);
   float rim = 1.0 - clamp(n.z, 0.0, 1.0); col += rim * rim * rim * 0.08 * vec3(0.8, 0.95, 1.0) * uLight;
@@ -385,7 +387,7 @@ export function toneRamp(t: Tone): number[] {
   for (let y = 0; y < 32; y += 2) for (let x = 0; x < 32; x += 2) { const c = libColor(kit, x, y, k); sr += (c >> 16) & 255; sg += (c >> 8) & 255; sb += c & 255; n++; }
   const base = (Math.round(sr / n) << 16) | (Math.round(sg / n) << 8) | Math.round(sb / n);
   const sc = (c: number, f: number) => (Math.min(255, Math.round(((c >> 16) & 255) * f)) << 16) | (Math.min(255, Math.round(((c >> 8) & 255) * f)) << 8) | Math.min(255, Math.round((c & 255) * f));
-  r = [mixC(sc(base, 0.42), 0x10141c, 0.3), mixC(sc(base, 0.68), 0x18202c, 0.15), base, mixC(sc(base, 1.24), 0xfff0d0, 0.08), mixC(sc(base, 1.55), 0xfff4dc, 0.2)];
+  r = [mixC(sc(base, 0.42), 0x0c1424, 0.36), mixC(sc(base, 0.68), 0x142034, 0.2), base, mixC(sc(base, 1.24), 0xffe6b8, 0.12), mixC(sc(base, 1.55), 0xfff0d0, 0.24)];
   ramps.set(t, r); return r;
 }
 export interface Rect { x: number; y: number; w: number; h: number }
@@ -394,6 +396,7 @@ export interface PaintSpec {
   w: number; h: number; tone: Tone; seed: number; cut?: number;
   seamsY?: number[]; seamsX?: number[]; hazards?: Rect[]; rustFrom?: [number, number][]; grimeUnder?: Rect[]; wells?: Rect[]; stencils?: Stencil[];
   /** paint wear 0..1 */ wear?: number; /** a lighter band (the hood) above this y */ hoodY?: number;
+  /** rivet heads: each gets a worn ring in the paint */ rivets?: [number, number][];
 }
 /** paint a housing face (library material, one texel per px) and wear it; returns the canvas */
 export function paintFace(p: PaintSpec): HTMLCanvasElement {
@@ -411,6 +414,8 @@ export function paintFace(p: PaintSpec): HTMLCanvasElement {
       v -= vy * 0.13; if (p.hoodY !== undefined && y < p.hoodY) v += 0.05;
       v -= Math.max(0, vnoise(x * 0.5, y * 0.012, s + 9) - 0.64) * 0.45 * (0.4 + vy);
       let col = libColor(kit, x, y, kk * (1 + v), ox, oy);
+      // temperature mottling (polish 4): broad cool-blue and warm-ochre washes, so the paint reads as colour, not grey
+      const tm = vnoise(x * 0.018, y * 0.018, s + 71) - 0.5; col = mixC(col, tm > 0 ? 0x8a6a3a : 0x24405e, Math.min(0.13, Math.abs(tm) * 0.36));
       const ed = edgeD(x, y);
       if (ed < 7 && wear > 0) { // chipped edges: primer (paint) or a darker oxide (metal), then bright bare steel, a dark lip
         const n = vnoise(x * 0.22, y * 0.22, s + 11) * 0.7 + hh(x >> 1, y >> 1, s + 12) * 0.3, th = 0.86 - wear * 0.2 + ed * 0.035;
@@ -423,10 +428,24 @@ export function paintFace(p: PaintSpec): HTMLCanvasElement {
     }
   }
   const put = (x: number, y: number, col: number, a = 1) => { x = Math.round(x); y = Math.round(y); if (x < 0 || y < 0 || x >= W || y >= H) return; const i = (y * W + x) * 4; d[i] += (((col >> 16) & 255) - d[i]) * a; d[i + 1] += (((col >> 8) & 255) - d[i + 1]) * a; d[i + 2] += ((col & 255) - d[i + 2]) * a; };
+  const inWell = (x: number, y: number) => (p.wells ?? []).some((w) => x >= w.x - 2 && y >= w.y - 2 && x < w.x + w.w + 2 && y < w.y + w.h + 2);
+  // touch-up paint: a patch or two brushed over in a slightly different batch of the same colour, ragged at the edge
+  if (wear > 0.25 && W > 90 && H > 50) for (let k = 0; k < 1 + Math.floor(hh(s, 81, 1) * 2); k++) {
+    const pw = 14 + Math.floor(hh(k, 82, s) * Math.min(60, W * 0.25)), ph = 8 + Math.floor(hh(k, 83, s) * Math.min(26, H * 0.3));
+    const px0 = cut + 6 + Math.floor(hh(k, 84, s) * Math.max(1, W - pw - cut * 2 - 12)), py0 = cut + 6 + Math.floor(hh(k, 85, s) * Math.max(1, H - ph - cut * 2 - 12));
+    const tint = hh(k, 86, s) > 0.5 ? R[3] : R[1];
+    for (let y = py0; y < py0 + ph; y++) for (let x = px0; x < px0 + pw; x++) {
+      const e = Math.min(x - px0, y - py0, px0 + pw - 1 - x, py0 + ph - 1 - y); if (e < 2 && hh(x, y, s + 87) < 0.5 - e * 0.2) continue;
+      put(x, y, tint, 0.16);
+    }
+  }
   const nScr = Math.round(W * H / 7000 * (0.3 + wear));
   for (let k = 0; k < nScr; k++) { let x = hh(k, 1, s) * W, y = hh(k, 2, s) * H; const len = 4 + hh(k, 3, s) * 16, dx = hh(k, 4, s) < 0.5 ? 1 : -1, sl = 0.2 + hh(k, 5, s) * 0.8; for (let q = 0; q < len; q++) { put(x, y, 0xd0d4c8, 0.22); put(x, y + 1, 0x000000, 0.14); x += dx; y += sl; } }
   for (const sy0 of p.seamsY ?? []) for (let x = 2; x < W - 2; x++) { if (edgeD(x, sy0) < 1) continue; put(x, sy0, 0x08090a, 0.85); put(x, sy0 + 1, R[4], 0.6); if (hh(x, sy0, s) > 0.9) put(x, sy0 - 1, 0x1a1a14, 0.5); }
   for (const sx0 of p.seamsX ?? []) for (let y = 2; y < H - 2; y++) { if (edgeD(sx0, y) < 1) continue; put(sx0, y, 0x08090a, 0.85); put(sx0 + 1, y, R[4], 0.5); }
+  // weld beads along the seams: a lit bead and its shadow every 3 px
+  for (const sy0 of p.seamsY ?? []) for (let x = 6; x < W - 6; x += 3) { if (edgeD(x, sy0) < 3) continue; put(x, sy0 + 2, R[4], 0.38); put(x + 1, sy0 + 2, R[3], 0.3); put(x + 1, sy0 + 3, R[0], 0.35); }
+  for (const sx0 of p.seamsX ?? []) for (let y = 6; y < H - 6; y += 3) { if (edgeD(sx0, y) < 3) continue; put(sx0 + 2, y, R[4], 0.32); put(sx0 + 3, y + 1, R[0], 0.3); }
   for (const w of p.wells ?? []) for (let y = w.y; y < w.y + w.h; y++) for (let x = w.x; x < w.x + w.w; x++) { const e = Math.min(x - w.x, y - w.y); put(x, y, e < 2 ? 0x050506 : mixC(0x0b0d10, 0x181c22, hh(x, y, s + 31) * 0.5), 1); }
   for (const hz of p.hazards ?? []) for (let y = hz.y; y < hz.y + hz.h; y++) for (let x = hz.x; x < hz.x + hz.w; x++) {
     const band = Math.floor((x + (y - hz.y)) / 9) % 2 === 0;
@@ -441,6 +460,21 @@ export function paintFace(p: PaintSpec): HTMLCanvasElement {
     const len = 6 + hh(k, 62, s) * 26, wdt = 1 + Math.floor(hh(k, 63, s) * 2.2);
     for (let q = 0; q < len; q++) { const t = q / len, xx = rx + Math.sin(q * 0.35 + k) * 0.8 * t; for (let ww = 0; ww < wdt; ww++) put(xx + ww - (wdt >> 1), ry + 3 + q, t < 0.25 ? 0x7a3814 : 0x4e2410, (0.6 - t * 0.5) * (ww === 0 ? 1 : 0.6)); }
     for (let q = -2; q <= 2; q++) put(rx + q, ry + 3, 0x5a2810, 0.45);
+  }
+  // dents: a lit upper-left lip and a shaded lower-right hollow (knocks where tools and boots meet the casing)
+  const nDent = Math.round(W * H / 14000 * (0.4 + wear));
+  for (let k = 0; k < nDent; k++) {
+    const x = Math.round(cut + 4 + hh(k, 91, s) * (W - cut * 2 - 8)), y = Math.round(cut + 4 + hh(k, 92, s) * (H - cut * 2 - 8)), big = hh(k, 93, s) > 0.7;
+    if (inWell(x, y) || edgeD(x, y) < 4) continue;
+    put(x - 1, y - 1, R[4], 0.45); put(x, y - 1, R[3], 0.3); put(x + 1, y + 1, R[0], 0.4); put(x + 1, y, R[0], 0.3); put(x, y + 1, R[1], 0.3);
+    if (big) { put(x - 2, y - 1, R[3], 0.3); put(x + 2, y + 1, R[0], 0.3); put(x + 1, y + 2, R[1], 0.3); }
+  }
+  // the top and left edges worn bright where hands rest: a broken polished line 2 px in from the cut
+  for (let x = cut + 2; x < W - cut - 2; x++) if (vnoise(x * 0.14, 3, s + 73) > 0.42) put(x, 2, R[4], 0.34);
+  for (let y = cut + 2; y < H - cut - 2; y++) if (vnoise(3, y * 0.14, s + 74) > 0.55) put(2, y, R[4], 0.2);
+  // rivet rings: the paint worn round each head (a shaded ring, a lit arc on the upper left)
+  for (const [rx, ry] of p.rivets ?? []) {
+    for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3], [0, 3], [-2, -2], [2, -2], [-2, 2], [2, 2]]) put(rx + dx, ry + dy, dy > 0 || dx > 0 ? R[0] : R[4], dy > 0 || dx > 0 ? 0.32 : 0.28);
   }
   c.putImageData(img, 0, 0);
   for (const st of p.stencils ?? []) stencil(c, st, s);
@@ -495,8 +529,8 @@ export function labelCanvas(w: number, h: number, text: string, o: { ground?: Gr
 }
 
 // ================================================================== hardware
-export type LampCol = 'green' | 'amber' | 'red' | 'white' | 'teal';
-export const LAMP_RGB: Record<LampCol, number> = { green: 0x3cff6a, amber: 0xffb02a, red: 0xff4422, white: 0xfff4d0, teal: 0x40f0e0 };
+export type LampCol = 'green' | 'amber' | 'red' | 'white' | 'teal' | 'violet' | 'lime' | 'ember';
+export const LAMP_RGB: Record<LampCol, number> = { green: 0x3cff6a, amber: 0xffb02a, red: 0xff4422, white: 0xfff4d0, teal: 0x40f0e0, violet: 0xa77fc0, lime: 0xc6d65e, ember: 0xe69a56 };
 export interface Lamp { lens: THREE.ShaderMaterial; halo: THREE.ShaderMaterial }
 export function setLamp(l: Lamp, on: number) { l.lens.uniforms.uOn.value = on; l.halo.uniforms.uOn.value = on; }
 export function bolt(m: Mold, x: number, y: number, z: number, r = 2.4, col = 0x9aa2a0, seed = 1) {
@@ -591,7 +625,7 @@ export function housing(s: HousingSpec): Housing {
   for (const v of s.vents ?? []) wells.push(v);
   const grimeUnder: Rect[] = [...(s.vents ?? [])];
   for (const g of s.glands ?? []) grimeUnder.push({ x: g.x - 2, y: g.y, w: 4, h: 3 });
-  const face = paintFace({ w: W, h: H, tone, seed, cut, seamsY: s.seamsY, seamsX: s.seamsX, hazards: s.hazPaint, rustFrom: rust, grimeUnder, wells, stencils: s.stencils, wear: s.wear, hoodY: s.hoodY });
+  const face = paintFace({ w: W, h: H, tone, seed, cut, seamsY: s.seamsY, seamsX: s.seamsX, hazards: s.hazPaint, rustFrom: rust, grimeUnder, wells, stencils: s.stencils, wear: s.wear, hoodY: s.hoodY, rivets });
   const faceTex = canvasTex(face);
   const slab = new Mold().add(plateGeo(clipRect(W, H, cut), d, Math.min(2.4, d * 0.3), holes), M(W / 2, -H / 2, -d), (_x, _y, _z, _nx, ny, nz) => (nz > 0.5 ? T[2] : ny > 0.3 ? T[3] : T[1]), PAINT);
   meshOf(slab, mxMat({ map: faceTex, wear: 0.5, seed }), root);

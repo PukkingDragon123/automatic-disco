@@ -16,6 +16,7 @@ import { moreModel } from './icons3dMore';
 import { iconBitmap, setLegacyIconBuilder } from '../icons8';
 import { setUiZoom } from '../icons8/studio';
 import { hudZoom } from './frame8';
+import { blKey, blDraw } from '../icons8/bl';
 
 type M = THREE.Material;
 const PI = Math.PI;
@@ -314,11 +315,17 @@ export function legacyHudIconBitmap(name: string, px: number, state = '', o: Ico
   return cv;
 }
 /** the cached bitmap of an icon at px pixels (the ICONS v8 studio) */
+const blBm = new Map<string, HTMLCanvasElement>();
 export function hudIconBitmap(name: string, px: number, state = '', o: IconOpts = {}): HTMLCanvasElement | null {
+  // polish 5: a Blender-made pixel icon where there is one (map markers, crates, faces), a whole multiple of its sprite
+  const bk = blKey(name);
+  if (bk) { const k = bk + '|' + Math.round(px); let c = blBm.get(k); if (!c) { c = blDraw(document.createElement('canvas'), bk, Math.round(px), 1); blBm.set(k, c); } return c; }
   return iconBitmap(name, px, state, { ...(o.yaw !== undefined ? { yaw: o.yaw } : {}), ...(o.pitch !== undefined ? { pitch: o.pitch } : {}) });
 }
 /** repaint a canvas with an icon (css px square; rendered at the screen's resolution) */
 export function paintHudIcon(cv: HTMLCanvasElement, name: string, css: number, state = '', o: IconOpts = {}) {
+  // polish 4: the Blender-made pixel icon where there is one (crisp, a whole multiple of its 32 or 64 px sprite)
+  const bk = blKey(name); if (bk) return blDraw(cv, bk, css, dpr());
   const px = Math.round(css * dpr()), bm = hudIconBitmap(name, px, state, o);
   if (cv.width !== px || cv.height !== px) { cv.width = px; cv.height = px; }
   cv.style.width = css + 'px'; cv.style.height = css + 'px'; cv.style.imageRendering = 'auto';

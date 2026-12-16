@@ -454,7 +454,7 @@ export const RESEARCH8: Record<string, () => THREE.Group> = {
     const lv = grp(g, [0, 0.45, 0.18], [-0.6, 0, 0]);
     put(lv, mesh(bcyl(0.025, 0.025, 0.4, 0.008, 12), M.chrome()), [0, 0.2, 0]);
     put(lv, mesh(bcyl(0.06, 0.05, 0.14, 0.02, 20), RED()), [0, 0.42, 0]);
-    decal(g, textDecal('sw1', 'ON', { w: 64, h: 32, fg: '#50ff60', size: 0.8 }), 0.1, 0.05, [0.0, 0.72, 0.112]);
+    decal(g, textDecal('sw1', 'ON', { w: 64, h: 32, fg: '#78c862', size: 0.8 }), 0.1, 0.05, [0.0, 0.72, 0.112]);
     decal(g, textDecal('sw0', 'OFF', { w: 64, h: 32, fg: '#d8d0c0', size: 0.8 }), 0.1, 0.05, [0.0, 0.2, 0.112]);
     led(g, [0.22, 0.7, 0.11], 0x50ff60, 0.025);
     decal(g, hazardTex(), 0.56, 0.06, [0, 0.06, 0.112]);

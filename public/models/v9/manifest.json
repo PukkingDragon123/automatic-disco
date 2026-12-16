@@ -4847,7 +4847,7 @@
  "shell_floor": {
   "name": "shell_floor",
   "file": "models/v9/shell_floor.glb",
-  "bytes": 20336,
+  "bytes": 20272,
   "tris": 130,
   "atlas": 256,
   "density": 32,

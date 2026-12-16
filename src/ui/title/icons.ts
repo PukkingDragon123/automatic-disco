@@ -141,7 +141,7 @@ function drive(): [THREE.Group, Anim] {
   add(g, M(new THREE.BoxGeometry(0.05, 0.1, 0.34), PBR.dark()), 0.52, 0.12, 0);
   for (let i = 0; i < 8; i++) add(g, M(new THREE.BoxGeometry(0.03, 0.012, 0.022), pbr({ color: 0xffd060, metal: 1, rough: 0.2 })), 0.55, 0.12, -0.13 + i * 0.037);
   // a lit readout, vent slots, a data cable plugged into the connector
-  const scr = decal(0.2, 0.07, (c, W, H) => { c.fillStyle = '#04100a'; c.fillRect(0, 0, W, H); c.fillStyle = '#5cff8a'; c.font = `${Math.round(H * 0.7)}px monospace`; c.textBaseline = 'middle'; c.fillText('LOG 07 OK', 8, H / 2); }, { emissive: true });
+  const scr = decal(0.2, 0.07, (c, W, H) => { c.fillStyle = '#04100a'; c.fillRect(0, 0, W, H); c.fillStyle = '#7ccc84'; c.font = `${Math.round(H * 0.7)}px monospace`; c.textBaseline = 'middle'; c.fillText('LOG 07 OK', 8, H / 2); }, { emissive: true });
   scr.rotation.x = -Math.PI / 2; scr.position.set(0.24, 0.271, -0.17); g.add(scr);
   for (let i = 0; i < 5; i++) add(g, M(new THREE.BoxGeometry(0.012, 0.006, 0.16), PBR.dark()), 0.13 + i * 0.035, 0.27, 0.12);
   const cable = new THREE.CatmullRomCurve3([new THREE.Vector3(0.58, 0.12, 0.05), new THREE.Vector3(0.75, 0.1, 0.1), new THREE.Vector3(0.85, 0.0, 0.3), new THREE.Vector3(0.8, -0.02, 0.55)]);

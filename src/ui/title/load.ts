@@ -26,7 +26,7 @@ const CSS = `
 .ld-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ld-pic.globe { background: radial-gradient(circle at 50% 60%, #14222e, #05070a 72%); }
 .ld-pic::after { content: ''; position: absolute; inset: 0; box-shadow: inset 0 0 0 2px #07080b; background: linear-gradient(160deg, rgba(200,230,255,.10), rgba(255,255,255,0) 40%); pointer-events: none; }
-.ld-live.k7-t16 { position: absolute; left: 6px; top: 4px; z-index: 1; color: #4cff78; }
+.ld-live.k7-t16 { position: absolute; left: 6px; top: 4px; z-index: 1; color: #74c862; }
 .ld-t { min-width: 0; }
 .ld-t .p.k7-t16 { color: #fff0c8; white-space: normal; }
 .ld-t .w.k7-t16 { white-space: normal; }

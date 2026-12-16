@@ -11,9 +11,8 @@ import { MiniMap, MapScreen } from './map';
 import { SelPanel } from './select';
 import { onFrame } from '../kit/juice';
 import { installKitStyle } from '../kit/style';
-import { hudZoom, bigHud, vhz } from './frame8';
-import { installIndCSS } from './ind';
-import { onSettings } from '../../settings';
+import { frame8, hudZoom, bigHud, vhz } from './frame8';
+import { onSettings, settings } from '../../settings';
 import { uiSfx } from '../kit/sound';
 
 type G = Game & Record<string, any>;
@@ -27,7 +26,7 @@ let liveHuds = 0;
 export const HUD7_ON = typeof location === 'undefined' || !location.search.includes('hud6');
 
 export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
-  installKitStyle(); installIndCSS(); injectHideCSS();
+  installKitStyle(); injectHideCSS();
   const g = game as G, want = (k: string) => !o.only || o.only === k || (o.only === 'arsenal' || o.only === 'bench' ? k === 'tool' : false) || (o.only === 'storage' && k === 'storage');
   const root = document.createElement('div'); root.className = 'h7-root';
   document.body.append(root);
@@ -46,18 +45,23 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
   const bl = document.createElement('div'), bm = document.createElement('div'), br = document.createElement('div');
   bl.className = 'b8-sec b8-left'; bm.className = 'b8-sec b8-mid'; br.className = 'b8-sec b8-right';
   if (storage) bl.append(storage.el); if (dock) bm.append(dock.el); if (tool) br.append(tool.el);
-  // V9 4.2: the stores, the dock and the tool stand on ONE heavy steel beam along the screen's foot: a charcoal plate
-  // with hazard trim along its top edge and a cable conduit run along its face
-  const rail = document.createElement('div'); rail.className = 'b9-rail ind-p dark';
-  const hz = document.createElement('i'); hz.className = 'b9-hz ind-hz'; const cd = document.createElement('i'); cd.className = 'b9-cd ind-cd';
-  rail.append(hz, cd);
-  bar.append(rail, bl, bm, br);
+  const vent = () => { const v = document.createElement('div'); v.className = 'b8-vent'; v.dataset.v8 = '1'; return v; };
+  bar.append(bl, vent(), bm, vent(), br);
   if (storage || dock || tool) root.append(bar);
   // the HUD's scale (--h8z: 2x from 2560 x 1440 up, or the player's UI SCALE) and the big layout on 1080p screens
   const sizeBar = () => { document.documentElement.style.setProperty('--h8z', String(hudZoom())); bar.classList.toggle('big', bigHud()); };
   sizeBar(); addEventListener('resize', sizeBar);
-  const offSet = onSettings((_s, ch) => { if (ch.includes('uiScale')) sizeBar(); });
-  const barFr = { repaint: () => {}, dispose: () => {} };
+  // polish 4: the COMPACT HUD setting, and ` (the key left of 1) hides the whole HUD and brings it back
+  const look = () => { document.body.classList.toggle('h7-compact', !!settings.compactHud); };
+  look();
+  const offSet = onSettings((_s, ch) => { if (ch.includes('uiScale')) sizeBar(); if (ch.includes('compactHud')) look(); });
+  const hideKey = (e: KeyboardEvent) => {
+    if (e.code !== 'Backquote' || e.repeat || e.ctrlKey || e.metaKey || (e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return;
+    const off = document.body.classList.toggle('h7-nohud'); uiSfx(off ? 'swishOut' : 'swishIn', 0.4); uiSfx('switch', 0.4);
+  };
+  addEventListener('keydown', hideKey);
+  let barFr: ReturnType<typeof frame8> | null = null;
+  requestAnimationFrame(() => requestAnimationFrame(() => { if (bar.isConnected) barFr = frame8(bar, { tone: 'gun', seed: 31, stencil: 'UNAA · CP-07 COMMAND', guards: true }); }));
   for (const x of [corner, mini, sel]) if (x) root.append(x.el);
   if (dock) { g.dock = dock; (window as unknown as { __dock: Dock }).__dock = dock; }
   if (map) g.map7 = map;
@@ -82,9 +86,8 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     // is live: the game it replaced removed it on dispose after this one was built (a continue, a travel)
     if (!document.body.classList.contains('h7')) document.body.classList.add('h7');
     corner?.update(dt); storage?.update(dt); tool?.update(dt); try { sel?.update(dt); } catch (e) { console.error('selection panel', e); }
-    // the console's height for the layers that float above it (subtitles, the troops card), with whatever stands above
-    // the console's top edge (the machine dock's guide deck)
-    if (qtN < 3 || qtN % 10 === 5) { const over = dock?.el.isConnected ? Math.max(0, bar.getBoundingClientRect().top - dock.el.getBoundingClientRect().top) / hudZoom() : 0; const h = bar.isConnected ? Math.round(bar.offsetHeight + over + 8) : 0; if (h && h !== barH) { barH = h; document.documentElement.style.setProperty('--b8-h', h + 'px'); barFr.repaint(); } }
+    // the console's height for the layers that float above it (subtitles, the troops card)
+    if (qtN < 3 || qtN % 10 === 5) { const h = bar.isConnected ? Math.round(bar.offsetHeight + 8) : 0; if (h && h !== barH) { barH = h; document.documentElement.style.setProperty('--b8-h', h + 'px'); barFr?.repaint(); } }
     document.body.classList.toggle('h7-short', vhz() < 900);
     // the quest tracker floats just under the corner's status panel, whatever height its text gives it
     if (corner && (qtN++ % 10 === 0 || qtN < 40)) { let b = 0; for (const e of [corner.el, ...Array.from(corner.el.children)]) { const q = e.getBoundingClientRect(); if (q.height > 0) b = Math.max(b, q.bottom); } const y = Math.round(b / hudZoom() + 12); if (b > 0 && Math.abs(y - qtY) > 2) { qtY = y; document.documentElement.style.setProperty('--qt7-y', y + 'px'); } }
@@ -98,7 +101,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     },
     ping() { lastPing = performance.now(); },
     setVisible(on: boolean) { root.style.visibility = on ? '' : 'hidden'; },
-    dispose() { alive = false; removeEventListener('resize', sizeBar); offSet?.(); if (liveHuds <= 1) document.documentElement.style.removeProperty('--h8z'); barFr.dispose(); document.body.classList.remove('h7-off'); dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); corner?.dispose(); map?.dispose(); if (--liveHuds <= 0) { liveHuds = 0; document.body.classList.remove('h7'); } if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
+    dispose() { alive = false; removeEventListener('resize', sizeBar); removeEventListener('keydown', hideKey); document.body.classList.remove('h7-nohud', 'h7-compact'); offSet?.(); if (liveHuds <= 1) document.documentElement.style.removeProperty('--h8z'); barFr?.dispose(); document.body.classList.remove('h7-off'); dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); corner?.dispose(); map?.dispose(); if (--liveHuds <= 0) { liveHuds = 0; document.body.classList.remove('h7'); } if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
   };
   g.hud7 = hud;
   return hud;
@@ -110,16 +113,14 @@ function injectHideCSS() {
   const s = document.createElement('style');
   s.textContent = `
 .h7-root { position: fixed; inset: 0; z-index: 30; pointer-events: none; zoom: var(--h8z, 1); }
+.h7-root, .h7-ars { transition: opacity .18s ease-out, translate .18s ease-out; }
+body.h7-nohud .h7-root, body.h7-nohud .h7-ars { opacity: 0 !important; translate: 0 6px; visibility: hidden; transition: opacity .18s ease-in, translate .18s ease-in, visibility 0s .18s; }
+body.h7-compact .c8-grid, body.h7-compact .h7-store, body.h7-compact .m8-rail { display: none !important; }
 .qt7, .sub7, .toasts7, .h7-crumb { zoom: var(--h8z, 1); }
 .h7-root > * { pointer-events: none; }
 .h7-root > .h7-sel { pointer-events: auto; }
-.b8 { position: fixed; left: 50%; bottom: 4px; transform: translateX(-50%); z-index: 36; display: flex; align-items: stretch; gap: 18px; padding: 0 18px 24px; height: 130px; box-sizing: border-box; max-width: calc(100vw / var(--h8z, 1) - 16px); pointer-events: none; transition: translate .35s cubic-bezier(.2,.9,.3,1.2), opacity .25s; }
-.b8.big { height: 138px; gap: 34px; padding: 0 26px 24px; }
-.b9-rail { position: absolute; left: -6px; right: -6px; bottom: -4px; height: 30px; z-index: 0; pointer-events: none; --ind-b: 14px; }
-.b9-hz { position: absolute; left: 14px; right: 14px; top: 3px; height: 9px; }
-.b9-cd { position: absolute; left: 16px; right: 16px; bottom: 2px; height: 14px; }
-.b8, .b8.big { padding-bottom: 30px; }
-.b8 > .b8-sec { z-index: 1; }
+.b8 { position: fixed; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 36; display: flex; align-items: stretch; gap: 14px; padding: 12px 16px 12px 18px; height: 116px; box-sizing: border-box; max-width: calc(100vw / var(--h8z, 1) - 16px); pointer-events: none; transition: translate .35s cubic-bezier(.2,.9,.3,1.2), opacity .25s; }
+.b8.big { height: 136px; gap: 22px; padding: 14px 22px; }
 .b8-sec { position: relative; display: flex; align-items: stretch; pointer-events: none; }
 .b8-mid { align-items: flex-end; }
 .b8-vent { width: 10px; align-self: center; height: 56%; flex: none; }

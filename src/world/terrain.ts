@@ -65,8 +65,6 @@ export class Terrain {
     const { tex, avg, ms } = buildBlockTexture(region.pal, region.seed, region.biome.key);
     this.texMs = ms;
     this.avg = avg;
-    // the survey map prints the ground in these same colours (src/ui/hud7/mapPaint.ts)
-    (region as unknown as { groundAvg?: number[] }).groundAvg = avg;
     const mk = (data: Uint8Array | Float32Array, type: THREE.TextureDataType, fmt: THREE.PixelFormat = THREE.RGBAFormat, nearest = false) => {
       const t = new THREE.DataTexture(data, N, N, fmt, type);
       t.magFilter = t.minFilter = nearest ? THREE.NearestFilter : THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;

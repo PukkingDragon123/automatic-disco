@@ -1,7 +1,7 @@
-// UI KIT · BITMAP TEXT. OW Text (Pixeloid Sans by GGBotNet, OFL; V9.md section 4), a 9 px pixel face rasterised once at
-// 18 px (each font pixel a 2 x 2 block) and thresholded to hard 1-bit glyphs, then drawn whole-pixel with an 8-way ink
-// outline one font pixel wide (and an optional drop shadow or stepped extrusion), scaled by whole numbers only
-// (18 / 36 / 54 px). Ported from Limbophobia's src/gfx/bitfont.ts.
+// UI KIT · BITMAP TEXT. Alagard (Hewett Tsoi; the only UI face since polish 5, src/art/fonts.css), a 16 px pixel face
+// rasterised once at its native 16 px (one font pixel = one pixel) and thresholded to hard 1-bit glyphs, then drawn
+// whole-pixel with an 8-way ink outline one font pixel wide (and an optional drop shadow or stepped extrusion), scaled by
+// whole numbers only (16 / 32 / 48 px). Ported from Limbophobia's src/gfx/bitfont.ts.
 //   await bitReady()                                    the face is loaded
 //   bitText(ctx, 'HELLO', x, y, { color, outline, shadow, scale, align, maxW, extrude })
 //   bitPx(px, 'HELLO', x, y, color, o)                  the same into a kit Px buffer (art pixels)
@@ -17,16 +17,16 @@ export interface BitOpts {
   shadow?: string | null;
   /** a stepped extrusion down-right this many font pixels deep, in this colour */
   extrude?: [number, string];
-  /** whole-number scale: 1 = 18 px, 2 = 36 px, 3 = 54 px */
+  /** whole-number scale: 1 = 16 px, 2 = 32 px, 3 = 48 px */
   scale?: number;
   align?: 'left' | 'center' | 'right';
   /** wrap at this width (font pixels) */
   maxW?: number;
   lh?: number;
 }
-const FACE = { family: "'OW Pixel'", size: 18, asc: 16, desc: 4 }; // Pixeloid (src/art/fonts.css), the same face as 'OW Text'
-/** one font pixel in raster pixels (the 9 px face drawn at 18): outlines, shadows and extrusions step by it */
-const FP = 2;
+const FACE = { family: "'OW Alagard'", size: 16, asc: 13, desc: 4 };
+/** one font pixel in raster pixels (Alagard at its native 16 px): outlines, shadows and extrusions step by it */
+const FP = 1;
 interface Glyph { adv: number; w: number; h: number; a: Uint8Array }
 const glyphs = new Map<string, Glyph>();
 let ready = false, readyP: Promise<void> | null = null;

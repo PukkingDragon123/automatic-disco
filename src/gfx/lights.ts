@@ -60,8 +60,8 @@ THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fra
 				for ( int i = 0; i < 5; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 5, phi ) * rr, shadowCoord.z ) );
 				shadow *= 0.2;`);
 
-// (linear) daylight at about 5600 K, a clear sky's fill at about 8000 K, the ground's bounce a warm-neutral grey
-const WARM_KEY = new THREE.Color().setRGB(1, 0.87, 0.78), COOL_SKY = new THREE.Color().setRGB(0.86, 0.92, 1), WARM_BOUNCE = new THREE.Color().setRGB(1, 0.95, 0.88);
+// (linear) daylight at about 4800 K (a warm sun on the lit side), a clear sky's fill at about 8000 K, the ground's bounce a warm-neutral grey
+const WARM_KEY = new THREE.Color().setRGB(1, 0.84, 0.7), COOL_SKY = new THREE.Color().setRGB(0.86, 0.92, 1), WARM_BOUNCE = new THREE.Color().setRGB(1, 0.95, 0.88);
 
 export class Sun {
   readonly light: THREE.DirectionalLight;
@@ -147,7 +147,7 @@ export class Sun {
   private readonly bounceSet = new THREE.Color(-1, -1, -1); private readonly goldSet = new THREE.Color(-1, -1, -1); private readonly skySet = new THREE.Color(-1, -1, -1);
   /** the modelling light over what the climate set: the key never climbs past ~52 degrees (a noon sun straight down
    *  flattens every form; this one still throws a shadow a form can sit in). Then the light is made photographic
-   *  (look3): by day the key is daylight at about 5600 K, warming only as the sun nears the horizon; the sky fill keeps
+   *  (look3, polish 2): by day the key is a warm daylight at about 4800 K, warming further as the sun nears the horizon; the sky fill keeps
    *  its level but only a little of its blue (about 8000 K, a clear sky's light, never a saturated blue that turns
    *  green leaves cyan); the ground's bounce is a warm-neutral grey at the land's own brightness (a grass world would
    *  otherwise paint every shade green); by night the moon is a blue-grey, a touch stronger, enough to model the land
@@ -165,7 +165,7 @@ export class Sun {
     const h = this.hemi, day = Math.min(1, Math.max(0, this.env.day));
     // (a high sun: the key and sky are neutral; near the horizon the climate's warmth comes through, tamed)
     const high = Math.min(1, Math.max(0, (this.env.sunSky.y - 0.08) / 0.3));
-    if (h.intensity !== this.fillSet) { h.intensity *= 1 - 0.05 * day; this.fillSet = h.intensity; }
+    if (h.intensity !== this.fillSet) { h.intensity *= 1 - 0.16 * day; this.fillSet = h.intensity; }
     if (!h.color.equals(this.skySet)) { const l = lum(h.color); h.color.lerp(_w.copy(day > 0.15 ? COOL_SKY : MOON_SKY).multiplyScalar(l / lum(day > 0.15 ? COOL_SKY : MOON_SKY)), 0.85); this.skySet.copy(h.color); }
     const gc = h.groundColor;
     if (!gc.equals(this.bounceSet)) { const l = lum(gc); gc.lerp(_w.copy(WARM_BOUNCE).multiplyScalar(l / lum(WARM_BOUNCE)), 0.9); this.bounceSet.copy(gc); }

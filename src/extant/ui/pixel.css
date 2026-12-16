@@ -1,11 +1,11 @@
 /* EXTANT's pixel-art skin (DESIGN.md 1; loaded after style.css): bone frames with knuckle ends, a DNA helix for every
    rule, claw gouges on the plates, and the repo's OFL pixel faces (licences in public/fonts/<face>/OFL.txt). The art is
    drawn by tools/extant_ui/px.py at 1 art px per image px and shown at 2x, never smoothed. */
-@font-face { font-family: 'EXT Serif'; src: url('/fonts/pixeloid/ow-text.woff2') format('woff2'); font-weight: 400 500; font-style: normal; size-adjust: 86%; font-display: block; }
-@font-face { font-family: 'EXT Serif'; src: url('/fonts/pixeloid/ow-text-bold.woff2') format('woff2'); font-weight: 600 800; font-style: normal; size-adjust: 86%; font-display: block; }
-@font-face { font-family: 'EXT Serif'; src: url('/fonts/pixeloid/ow-text.woff2') format('woff2'); font-style: italic; size-adjust: 86%; font-display: block; }
-@font-face { font-family: 'EXT Mono'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-weight: 400 700; font-display: block; }
-@font-face { font-family: 'EXT Head'; src: url('/fonts/jersey15/ow-sub.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'EXT Serif'; src: url('/fonts/alagard/ow-alagard.woff2') format('woff2'); font-weight: 400 500; font-style: normal; size-adjust: 88.8889%; font-display: block; }
+@font-face { font-family: 'EXT Serif'; src: url('/fonts/alagard/ow-alagard.woff2') format('woff2'); font-weight: 600 800; font-style: normal; size-adjust: 88.8889%; font-display: block; }
+@font-face { font-family: 'EXT Serif'; src: url('/fonts/alagard/ow-alagard.woff2') format('woff2'); font-style: italic; size-adjust: 88.8889%; font-display: block; }
+@font-face { font-family: 'EXT Mono'; src: url('/fonts/alagard/ow-alagard.woff2') format('woff2'); size-adjust: 145.4545%; font-weight: 400 700; font-display: block; }
+@font-face { font-family: 'EXT Head'; src: url('/fonts/alagard/ow-alagard.woff2') format('woff2'); size-adjust: 118.5185%; font-display: block; }
 :root { --x-serif: 'EXT Serif', monospace; --x-mono: 'EXT Mono', monospace; --x-head: 'EXT Head', 'EXT Serif', monospace; }
 #ui { font-variant-numeric: normal; }
 #ui .x-sc { font-variant-caps: normal; text-transform: uppercase; letter-spacing: 0.06em; }

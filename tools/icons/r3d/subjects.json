@@ -1,0 +1,1748 @@
+{
+ "item:ore": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:carbon": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:water": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:soil": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:copper_ore": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:coal": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:crystal": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:fruit": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:iron_ingot": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:copper_ingot": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:steel_ingot": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:glass": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.62
+  }
+ },
+ "item:concrete": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:rubber": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:plastic": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:iron_plate": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.62
+  }
+ },
+ "item:iron_rod": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:screw": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:copper_wire": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:cable": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:steel_beam": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:gear": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:reinforced_plate": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:rotor": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:frame": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:circuit": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:vacuum_tube": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:motor": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:ammo": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:servo": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:control_unit": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:heavy_frame": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:reactor_core": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:report": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:tape": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:iron_pellet": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:silk": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:resin": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:bio_oil": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:glass_bead": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:protein": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:algae_fuel": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:dung": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:herbicide": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:wood": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:bark": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:leaves": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.9
+  }
+ },
+ "item:fibre": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.62
+  }
+ },
+ "item:berries": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:tuber": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:kelp": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.95
+  }
+ },
+ "item:mushroom": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:meat": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:hide": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:bone": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:seed_grass": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:seed_reed": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:spore_fern": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.8
+  }
+ },
+ "item:seed_shrub": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:seed_tree": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:seed_cone": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:seed_palm": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:spore_fungus": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.42
+  }
+ },
+ "item:seed_bulb": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:seed_cactus": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:seed_crystal": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:seed_flower": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:seed_trap": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:tissue": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.42
+  }
+ },
+ "item:blood_sample": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.42
+  }
+ },
+ "item:egg": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:embryo": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.42
+  }
+ },
+ "item:plant_cutting": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:venom_gland": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:topsoil": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:clay": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:sand": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:gravel": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:peat": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:compost": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:ash": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:rock_granite": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:rock_basalt": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:rock_limestone": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:rock_sandstone": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:rock_slate": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:rock_obsidian": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:malachite": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:amethyst": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:ruby": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:salt": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:saltpetre": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:brine": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:sap": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:plank": {
+  "pose": {
+   "yaw": 1,
+   "pitch": 0.6
+  }
+ },
+ "item:charcoal": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:brick": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:feed": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:crushed_ore": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:cy_visor": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:cy_sensor": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:cy_collar": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:cy_cargo": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:cy_hopper": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:cy_power": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:cy_hydfore": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:cy_digclaw": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:cy_hydhind": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:cy_drill": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:cy_saw": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:cy_welder": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:cy_gripper": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:cy_plating": {
+  "pose": {
+   "yaw": 0.9,
+   "pitch": 0.45
+  }
+ },
+ "item:gold_ore": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:sulphur": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:lumen_crystal": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:gravium": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:gold_ingot": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:acid": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:powder": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:gold_leaf": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:lumen_lens": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:grav_plate": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:precision_circuit": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:lumen_cell": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "item:grav_coil": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "tool:scanner": {
+  "pose": {
+   "yaw": 0.5,
+   "pitch": 0.35
+  }
+ },
+ "tool:sampler": {
+  "pose": {
+   "yaw": 0.5,
+   "pitch": 0.35
+  }
+ },
+ "tool:seeder": {
+  "pose": {
+   "yaw": 0.5,
+   "pitch": 0.35
+  }
+ },
+ "tool:grab": {
+  "pose": {
+   "yaw": 0.5,
+   "pitch": 0.35
+  }
+ },
+ "tool:drill": {
+  "pose": {
+   "yaw": 0.5,
+   "pitch": 0.35
+  }
+ },
+ "tool:weld": {
+  "pose": {
+   "yaw": 0.5,
+   "pitch": 0.35
+  }
+ },
+ "tool:lift": {
+  "pose": {
+   "yaw": 0.5,
+   "pitch": 0.35
+  }
+ },
+ "tool:cannon": {
+  "pose": {
+   "yaw": 0.5,
+   "pitch": 0.35
+  }
+ },
+ "tool:carry": {
+  "pose": {
+   "yaw": 0.5,
+   "pitch": 0.35
+  }
+ },
+ "hud:pick": {
+  "pose": {
+   "yaw": 0.25,
+   "pitch": 0.3
+  }
+ },
+ "hud:wrench": {
+  "pose": {
+   "yaw": 0.2,
+   "pitch": 0.3
+  }
+ },
+ "hud:flask": {
+  "pose": {
+   "yaw": 0.4,
+   "pitch": 0.26
+  }
+ },
+ "hud:meal": {
+  "pose": {
+   "yaw": 0.5,
+   "pitch": 0.62
+  }
+ },
+ "hud:crate": {
+  "pose": {
+   "yaw": 0.55,
+   "pitch": 0.36
+  }
+ },
+ "hud:medkit": {
+  "pose": {
+   "yaw": 0.5,
+   "pitch": 0.32
+  }
+ },
+ "hud:gear": {
+  "pose": {
+   "yaw": 0.4,
+   "pitch": 0.75
+  }
+ },
+ "hud:bolt": {
+  "pose": {
+   "yaw": 0.32,
+   "pitch": 0.2
+  }
+ },
+ "hud:coins": {
+  "pose": {
+   "yaw": 0.4,
+   "pitch": 0.42
+  }
+ },
+ "hud:gift": {
+  "pose": {
+   "yaw": 0.6,
+   "pitch": 0.38
+  }
+ },
+ "hud:helix": {
+  "pose": {
+   "yaw": 0.3,
+   "pitch": 0.18
+  }
+ },
+ "hud:scroll": {
+  "pose": {
+   "yaw": 0.35,
+   "pitch": 0.3
+  }
+ },
+ "hud:core": {
+  "pose": {
+   "yaw": 0.45,
+   "pitch": 0.3
+  }
+ },
+ "hud:drone": {
+  "pose": {
+   "yaw": 0.55,
+   "pitch": 0.42
+  }
+ },
+ "hud:lock": {
+  "pose": {
+   "yaw": 0.34,
+   "pitch": 0.24
+  }
+ },
+ "hud:compass": {
+  "pose": {
+   "yaw": 0.35,
+   "pitch": 0.82
+  }
+ },
+ "hud:dish": {
+  "pose": {
+   "yaw": 0.5,
+   "pitch": 0.36
+  }
+ },
+ "hud:film": {
+  "pose": {
+   "yaw": 0.5,
+   "pitch": 0.2
+  }
+ },
+ "hud:badge": {
+  "pose": {
+   "yaw": 0.32,
+   "pitch": 0.12
+  }
+ },
+ "hud:stores": {
+  "pose": {
+   "yaw": 0.6,
+   "pitch": 0.5
+  }
+ },
+ "machine:depot": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:miner1": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:miner2": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:miner3": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:pump": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:excavator": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:belt1": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:belt2": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:belt3": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:splitter": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:merger": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:lift": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:smelter": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:foundry": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:constructor": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:assembler": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:manufacturer": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:refinery": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:shed": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:crate": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:silo": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:boiler": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:steamgen": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:reactor": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:pole": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:lab": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:robotfab": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:barracks": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:turret": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:wall": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:found": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:pipe": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:dam": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:sluice": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:sprinkler": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:spreader": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:sprayer": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:planter": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:trough": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:pen": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:campfire_forge": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:field_bench": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:burner_drill": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:sawbench": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:kiln": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:composter": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:feed_mixer": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:loom": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:sampler": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:sequencer": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:implant_fab": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "machine:breeder": {
+  "pose": {
+   "yaw": -0.67,
+   "pitch": 0.5
+  }
+ },
+ "deco:scrap_metal": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:sheet_metal": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:pipe": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:glass_shard": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:steel_plate": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:chair_leg": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:sharp_iron": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:plank": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:fluoro_tube": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:car_battery": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:soda_can_empty": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:garbage_bag": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:nails": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:screws": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:duct_tape": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:glue": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:zip_ties": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:wire": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:fuse": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:spring": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:gear": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:hinge": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:spark_plug": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:copper_pipe": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:solder_spool": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:brass_fittings": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:epoxy_tin": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:battery": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:lightbulb": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:relay_board": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:electronics_scrap": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:wiring_harness": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:vacuum_tube": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:jumper_cables": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:rubber_hose": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:padlock": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:key_generic": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:keyring": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:old_tyre": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:rusted_wheel_rim_01": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:can_rusted": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:ammo_box": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:modular_electric_cables": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:lab_power_box": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:old_military_compressor": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:metal_trash_can": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:barrel_02": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:old_gas_mask": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:lab_drum": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:modular_airduct_rectangular_01": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:lab_gas_tank": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:firewood": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:twigs": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:charcoal": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:tent_kit": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:campfire_kit": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:rain_collector_kit": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:watering_can": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:gas_can": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:fertilizer": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:compost": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:trap_box_item": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:trap_snare_item": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:bait": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:stone": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:bone": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:backpack_hiking": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:backpack_crafted": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:duffel_bag": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:flashlight": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:lantern": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:candle": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:glowstick": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:torch": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:signal_lantern": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:canteen": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:rope": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:binoculars": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:compass": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:tarp": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:lantern_01": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:plastic_jerrycan": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:small_plastic_torch": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ },
+ "deco:hatchet": {
+  "pose": {
+   "yaw": 0.62,
+   "pitch": 0.5
+  }
+ }
+}

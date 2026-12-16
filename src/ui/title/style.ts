@@ -9,7 +9,9 @@ export const TITLE_CSS = /* css */`
 .tt .k7-t16 { font-size: var(--f16, 18px); line-height: var(--l16, 20px); text-shadow: var(--ts16); }
 .tt .k7-t32 { font-size: var(--f32, 27px); line-height: var(--l32, 33px); text-shadow: var(--ts32); }
 .tt .k7-t16.kp-p, .tt .kp-st .kp-st-t { line-height: var(--l16, 18px); }
-/* key hints: floating amber glyphs (the kit style; no keycap) */
+/* key hints: little machined keycaps (dark anodised, a lit top edge) like the panels' keys */
+.tt .kp-kh b.k7-t16 { color: #efe6cc; text-shadow: var(--ts16); padding: 0 calc(6px * var(--fk, 1)); background: linear-gradient(180deg, #6a737c 0%, #434b53 18%, #343b42 70%, #2a3036 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.38), inset 0 -2px 0 rgba(0,0,0,.45), inset 1px 0 0 rgba(255,255,255,.12), 0 0 0 1px #0a0b0c, 0 2px 0 1px #07080a, 0 3px 4px rgba(0,0,0,.4); border-radius: 2px; }
 .tt .kp-kh span.k7-t16 { color: #b8bcae; }
 .tt-scrim { position: absolute; inset: 0;
   background: linear-gradient(90deg, rgba(1,2,5,.86) 0%, rgba(1,2,5,.62) 22%, rgba(1,2,5,.18) 44%, rgba(1,2,5,0) 58%),
@@ -64,9 +66,8 @@ export const TITLE_CSS = /* css */`
 .tt.tt-open .tt-foot { opacity: 0 !important; }
 .tt.s-foot .tt-foot { opacity: 1; }
 .tt-ver.k7-t16 { color: #7f8a88; display: flex; align-items: center; gap: 8px; letter-spacing: 1px; }
-.tt-lnk { width: 7px; height: 7px; background: #4cff78; box-shadow: 0 0 0 1px #050607, 0 0 8px #4cff78; animation: kp-blink 1.6s steps(2) infinite; }
-.tt-keys { display: flex; gap: 2px; margin-top: 6px; justify-content: flex-end; }
-.tt-foot .tt-ver { justify-content: flex-end; }
+.tt-lnk { width: 7px; height: 7px; background: #74c862; box-shadow: 0 0 0 1px #050607, 0 0 8px #74c862; animation: kp-blink 1.6s steps(2) infinite; }
+.tt-keys { display: flex; gap: 2px; margin-top: 6px; }
 .tt.tt-leave .tt-foot, .tt.tt-leave .tt-nav, .tt.tt-leave .tt-logo, .tt.tt-leave .tt-card { opacity: 0 !important; transform: translateX(-40px); transition: opacity .5s, transform .6s cubic-bezier(.5,0,.8,.2); }
 .tt.tt-leave .tt-scrim { opacity: 0; }
 
@@ -99,12 +100,4 @@ export const TITLE_CSS = /* css */`
 .tt-input { font-family: 'OW Sub', monospace; font-size: var(--f32, 27px); line-height: var(--l32, 33px); height: calc(var(--l32, 33px) + 6px); padding: 0 12px; color: #ffe8a8; background: #05070a; border: 0; outline: 0; letter-spacing: 3px; text-transform: uppercase; box-shadow: inset 0 0 0 2px #07080b, inset 0 3px 0 3px #14181c, 0 1px 0 rgba(255,255,255,.1); text-shadow: 0 0 8px rgba(255,200,90,.45); caret-color: #ffc860; -webkit-font-smoothing: none; }
 .tt-input::placeholder { color: #5a5444; }
 .tt-input:focus { box-shadow: inset 0 0 0 2px #07080b, inset 0 3px 0 3px #14181c, 0 0 0 2px #c89a40, 0 0 14px rgba(255,180,70,.35); }
-/* V9 4.2: the Blender logo (1800 x 660 render) drops in with a clunk; the nav console sits under it */
-.tt-wm.tt-ind { margin: 0 0 0 -16px; }
-.tt-logo-im { display: block; width: 640px; height: auto; filter: drop-shadow(0 6px 0 rgba(0,0,0,.35)) drop-shadow(0 14px 22px rgba(0,0,0,.55)); }
-.tt.s-logo .tt-logo-im { animation: tt-clunk .55s cubic-bezier(.3,1.4,.5,1) both; }
-@keyframes tt-clunk { 0% { transform: translateY(-40px); opacity: 0; } 60% { transform: translateY(3px); opacity: 1; } 100% { transform: none; } }
-.tt-logo { left: 30px; top: 18px; }
-.tt-nav { top: 262px; }
-.tt-card { top: 268px; }
 `;

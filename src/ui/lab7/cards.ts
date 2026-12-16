@@ -174,7 +174,7 @@ export function house(el: HTMLElement, o: { tone?: 'olive' | 'gun' | 'steel' | '
 
 // ------------------------------------------------------------------------------------------------ the rogue meter
 const ZONE = { calm: '#3c7a34', uneasy: '#a87a20', brk: '#a8361e' };
-const LIT = { calm: '#9fe08a', uneasy: '#ffc560', brk: '#ff6a4a', rogue: '#ff3a2a' };
+const LIT = { calm: '#9fe08a', uneasy: '#ffc560', brk: '#ff6a4a', rogue: '#e0503a' };
 /** the rogue meter: an LED well in three zones (calm, uneasy, about to break), lit to the stress, its three ticks at the
  *  beast's thresholds with their numbers, the phase and a lamp; the tooltip says what each tick does */
 export function rogueMeter(b: Beast, now: number, W = 300): HTMLDivElement {
@@ -247,7 +247,7 @@ export function beastCard(R: Ranch, b: Beast, o: { pic?: number; acts?: boolean;
   el.append(well);
   const hd = document.createElement('div'); hd.className = 'bz-hd';
   const nm = document.createElement('div'); nm.className = 'bz-name';
-  const phaseCol = b.stress.phase === 'rogue' ? '#ff3a2a' : b.stress.phase === 'breaking' ? '#ff6a4a' : b.stress.phase === 'uneasy' || b.stress.phase === 'sulk' ? '#ffc560' : '#9fe08a';
+  const phaseCol = b.stress.phase === 'rogue' ? '#e0503a' : b.stress.phase === 'breaking' ? '#ff6a4a' : b.stress.phase === 'uneasy' || b.stress.phase === 'sulk' ? '#ffc560' : '#9fe08a';
   const lamp = document.createElement('i'); lamp.className = 'bz-lamp'; lamp.style.setProperty('--c', phaseCol);
   nm.append(t16(b.name.toUpperCase()), lamp);
   hd.append(nm, t16(`${b.lineageName} · GEN ${b.gen}`, 'bz-sub'));

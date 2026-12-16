@@ -233,7 +233,7 @@ vec3 atmosphere(vec3 col, vec3 P, vec3 rd, float dist, bool bg, float litP) {
   // aerial perspective only far out: it fades in past ~60 m and never fully swallows the scene
   float hz = (1.0 - exp(-max(0.0, D - 60.0) * uHaze * 0.8)) * (bg ? 0.25 : 0.7);
   // and a breath of it through the middle distance, so the land steps back in layers
-  if (!bg) hz = max(hz, (1.0 - exp(-max(0.0, D - 22.0) * uHaze * 0.8)) * 0.35);
+  if (!bg) hz = max(hz, (1.0 - exp(-max(0.0, D - 22.0) * uHaze * 0.8)) * 0.2);
   vec3 hc = mix(uHazeCol, uHazeCol * 0.55 + uSunCol * 0.3, pow(max(0.0, dot(rd, uSunDir)), 5.0));
   return mix(col, hc, hz);
 }
@@ -1460,8 +1460,8 @@ export class Post {
     const dl = Math.min(1, Math.max(0, e.day)), al = Math.max(0.05, 0.075 + 0.325 * dl - sun.overcast * 0.08);
     hz.copy(HAZE_NIGHT).lerp(HAZE_DAY, dl).multiplyScalar(al);
     mc.copy(hz).multiplyScalar(0.72); sky.copy(hz).multiplyScalar(1.25);
-    // (look3: the air a little clearer than the climate asks: haze and mist at 70%)
-    U.uHaze.value = e.haze * 0.7; U.uMist.value = e.mist * (lo ? 0.35 : 1) * 0.7; U.uMistY.value = e.mistY; U.uMistH.value = e.mistH; U.uPatch.value = e.patch;
+    // (polish 2: the air clearer than the climate asks, haze at 45% and mist at 50%, so the land keeps its colour)
+    U.uHaze.value = e.haze * 0.45; U.uMist.value = e.mist * (lo ? 0.35 : 1) * 0.5; U.uMistY.value = e.mistY; U.uMistH.value = e.mistH; U.uPatch.value = e.patch;
     U.uWet.value = e.wet; U.uRain.value = e.rain; U.uDew.value = e.dew; U.uHeat.value = lo ? 0 : e.heat;
     U.uSnow.value = e.snow; U.uFrost.value = e.frost; U.uIce.value = e.ice; U.uDry.value = e.dry; U.uAutumn.value = e.autumn;
     U.uDust.value = e.dust; U.uAsh.value = e.ash; U.uRed.value = e.red; U.uEclipse.value = e.eclipse; U.uFlash.value = e.flash;
@@ -1495,7 +1495,7 @@ export class Post {
     U.tCanopy.value = canopy.tex ?? this.noCanopy; U.uCanN.value = canopy.tex ? canopy.N : 0;
     U.uSplit.value = sh ? 0.62 * Math.min(1, e.day * 1.5) * (1 - sun.overcast * 0.7) * (1 - e.eclipse) : 0;
     // a mild S-curve on luminance (the natural grade: no split tone)
-    U.uContrast.value = 0.2 * Math.min(1, 0.4 + e.day);
+    U.uContrast.value = 0.27 * Math.min(1, 0.4 + e.day);
     (U.uSplitLo.value as THREE.Color).setRGB(1, 1, 1); (U.uSplitHi.value as THREE.Color).setRGB(1, 1, 1);
   }
 }

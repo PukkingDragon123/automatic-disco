@@ -1,24 +1,19 @@
-"""The game's web fonts, derived from the licensed OFL originals in public/fonts/<face>/ (V9.md section 4).
+"""The game's one UI face: Alagard by Hewett Tsoi (supplied by the project owner; the download had no licence file,
+see CREDITS.md), derived into public/fonts/alagard/ow-alagard.woff2 (polish 5: Alagard is the ONLY UI font).
 
-    python tools/posters/fonts.py        (build.py runs it; needs fonttools + brotli)
+    python tools/posters/fonts.py [--check]      (needs fonttools + brotli)
 
-Every face is a pixel font drawn on a grid; it is crisp only at whole multiples of its native size:
-    OW Head      Jersey 25      native 41 px   (41 / 82)     headings
-    OW Sub       Jersey 15      native 27 px   (27 / 54)     subheads
-    OW Text      Pixeloid Sans  native  9 px   (18 / 27 / 36) body
-    OW Text Bold Pixeloid Bold  native  9 px
-    OW Num       Departure Mono native 11 px   (11 / 22 / 33) numbers
-
-What the derivation does (no glyph is drawn by hand):
-  - subsets each face to the characters the game can show (Latin, Latin-1, Latin Ext-A, Cyrillic, the punctuation,
-    arrows, blocks and symbols the UI strings use) and writes woff2 next to the original;
-  - maps a few symbols the UI uses onto an existing glyph of the same face (BALLOT X onto the face's own
-    MULTIPLICATION X, LATIN CROSS onto the dagger, FISHEYE onto the circled dot, the small right triangle onto the
-    pointer, the heart onto the heavy heart);
-  - copies the symbols a Jersey face lacks (check mark, arrows, superscripts, infinity, ...) from Pixeloid, scaled by a
-    whole number so they land on the Jersey pixel grid (3x in Jersey 25, 2x in Jersey 15).
-The derived faces are renamed ('OW ...'): Pixeloid's licence reserves its name for unmodified copies.
-It then lists every UI character a face still lacks (the check: the body faces must lack none).
+Alagard is a pixel font on a 16 px em (64 units a font pixel at 1024 units/em): crisp only at 16 / 32 / 48 px. The
+old role names ('OW Text', 'OW Num', 'OW Sub', 'OW Head' and the legacy ones) all point at this one face in
+src/art/fonts.css, each with a size-adjust that turns the sizes its screens use into whole multiples of 16.
+What the derivation does:
+  - maps the Cyrillic letters that look like Latin ones onto Alagard's own capitals;
+  - accented letters: Alagard's own base letter with the accent from Pixeloid Sans (OFL, kept only as a build donor in
+    tools/posters/donor/) lifted onto Alagard's x-height, one donor pixel = one Alagard pixel;
+  - the symbols Alagard lacks (middle dot, times, ellipsis, dashes, arrows, degree, check, blocks, ...) from Pixeloid,
+    one donor pixel = one Alagard pixel, so every glyph stays on Alagard's grid;
+  - subsets to what the UI can show, renames it 'OW Alagard' and writes woff2.
+It then lists every UI character the face still lacks (it must lack none).
 """
 import os
 import re
@@ -33,18 +28,13 @@ from fontTools.ttLib import TTFont
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..'))
 FONTS = os.path.join(REPO, 'public', 'fonts')
-PIX = os.path.join(FONTS, 'pixeloid', 'PixeloidSans.ttf')
+PIX = os.path.join(REPO, 'tools', 'posters', 'donor', 'PixeloidSans.ttf')
+SRC = os.path.join(FONTS, 'alagard', 'alagard.ttf')
 
-# (out name, family, source, donor scale for missing symbols (0 = none), native px)
-FACES = [
-    ('jersey25/ow-head.woff2', 'OW Head', 'jersey25/Jersey25-Regular.ttf', 3, 41),
-    ('jersey15/ow-sub.woff2', 'OW Sub', 'jersey15/Jersey15-Regular.ttf', 2, 27),
-    ('pixeloid/ow-text.woff2', 'OW Text', 'pixeloid/PixeloidSans.ttf', 0, 9),
-    ('pixeloid/ow-text-bold.woff2', 'OW Text Bold', 'pixeloid/PixeloidSans-Bold.ttf', 0, 9),
-    ('departure-mono/ow-num.woff2', 'OW Num', 'departure-mono/DepartureMono-Regular.otf', 1, 11),
-]
 # a code point the face lacks -> an existing glyph of the same face that reads the same
-ALIAS = {0x2717: 0x2715, 0x2718: 0x2715, 0x271D: 0x2020, 0x25C9: 0x2609, 0x25B8: 0x25BA, 0x2665: 0x2764, 0x2714: 0x2713}
+LOOK = {0x410: 'A', 0x412: 'B', 0x415: 'E', 0x41A: 'K', 0x41C: 'M', 0x41D: 'H', 0x41E: 'O', 0x420: 'P', 0x421: 'C', 0x422: 'T', 0x425: 'X',
+        0x430: 'a', 0x435: 'e', 0x43E: 'o', 0x440: 'p', 0x441: 'c', 0x445: 'x', 0x423: 'Y', 0x417: '3'}
+ALIAS = {0x21C4: 0x2192, 0x2717: 0x2715, 0x2718: 0x2715, 0x271D: 0x2020, 0x25C9: 0x2609, 0x25B8: 0x25BA, 0x2665: 0x2764, 0x2714: 0x2713}
 BASE = set(range(0x20, 0x7F)) | set(range(0xA0, 0x180)) | set(range(0x400, 0x460)) | set(range(0x2010, 0x2028)) \
     | {0x2030, 0x2032, 0x2033, 0x2039, 0x203A, 0x20AC, 0x2122, 0x2190, 0x2191, 0x2192, 0x2193, 0x2212, 0x221E, 0x2248,
        0x2260, 0x2264, 0x2265, 0x2588, 0x2591, 0x2592, 0x2593, 0x25A0, 0x25A1, 0x25B2, 0x25B6, 0x25BA, 0x25BC, 0x25C0,
@@ -155,40 +145,85 @@ def rename(font, family):
             rec.string = ps + ';OW'
 
 
+def accent(font, donor, u):
+    """an accented letter: Alagard's base letter plus the donor's accent (the contours above the donor's x-height),
+    lifted so it sits on Alagard's x-height (base letters from the decomposition of u)"""
+    import unicodedata
+    dec = unicodedata.decomposition(chr(u)).split()
+    if len(dec) < 2 or dec[0].startswith('<'):
+        return False
+    base, cm, dcm = chr(int(dec[0], 16)), font.getBestCmap(), donor.getBestCmap()
+    if ord(base) not in cm or u not in dcm:
+        return False
+    fg, dg = font.getGlyphSet(), donor.getGlyphSet()
+    G, DG = grid(font), grid(donor)
+    pen = DecomposingRecordingPen(dg); dg[dcm[ord('x')]].draw(pen)
+    dxh = max(pt[1] for _, a in pen.value for pt in a)
+    pen = DecomposingRecordingPen(fg); fg[cm[ord('x')]].draw(pen)
+    fxh = max(pt[1] for _, a in pen.value for pt in a)
+    pen = DecomposingRecordingPen(fg); fg[cm[ord(base)]].draw(pen)
+    btop = max(pt[1] for _, a in pen.value for pt in a)
+    lift = max(fxh, btop) + G - (dxh / DG + 1) * G
+    out = TTGlyphPen(None)
+    fg[cm[ord(base)]].draw(out)
+    # the donor glyph's contours, keeping those that lie wholly above its x-height (the accent)
+    rp = DecomposingRecordingPen(dg); dg[dcm[u]].draw(rp)
+    cont, all_ = [], []
+    for op, a in rp.value:
+        cont.append((op, a))
+        if op in ('closePath', 'endPath'):
+            all_.append(cont); cont = []
+    s = G / DG
+    bw = fg[cm[ord(base)]].width
+    dw = dg[dcm[u]].width * s
+    shift = round((bw - dw) / 2 / G) * G
+    tp = TransformPen(out, (s, 0, 0, s, shift, lift))
+    for c in all_:
+        ys = [pt[1] for _, a in c for pt in a]
+        if ys and min(ys) >= dxh:
+            for op, a in c:
+                getattr(tp, op)(*a)
+    g = out.glyph()
+    name = 'ow.uni%04X' % u
+    font.setGlyphOrder(font.getGlyphOrder() + [name])
+    font['glyf'][name] = g
+    g.recalcBounds(font['glyf'])
+    font['hmtx'][name] = (bw, getattr(g, 'xMin', 0))
+    for t in font['cmap'].tables:
+        if t.isUnicode():
+            t.cmap[u] = name
+    return True
+
+
 def build(check_only=False):
     need = ui_chars()
     donor = TTFont(PIX)
-    report = []
-    for out, family, src, k, native in FACES:
-        f = TTFont(os.path.join(FONTS, src))
+    f = TTFont(SRC)
+    cmap = f.getBestCmap()
+    want = (BASE | set(need)) - {u for u in need if SKIP(u)}
+    for u, ch in LOOK.items():
+        if u not in cmap and ord(ch) in cmap:
+            for t in f['cmap'].tables:
+                if t.isUnicode():
+                    t.cmap[u] = cmap[ord(ch)]
+    for u, v in ALIAS.items():
+        if u not in cmap and v in cmap:
+            for t in f['cmap'].tables:
+                if t.isUnicode():
+                    t.cmap[u] = cmap[v]
+    for u in sorted(want):
         cmap = f.getBestCmap()
-        want = (BASE | set(need)) - {u for u in need if SKIP(u)}
-        # aliases onto the face's own glyphs
-        for u, v in ALIAS.items():
-            if u not in cmap and v in cmap:
-                for t in f['cmap'].tables:
-                    if t.isUnicode():
-                        t.cmap[u] = cmap[v]
-        cmap = f.getBestCmap()
-        # symbols a Jersey face lacks, from Pixeloid on the face's grid
-        if k and 'CFF ' in f:
-            to_glyf(f)
-        if k and 'glyf' in f:
-            for u in sorted(need):
-                if u not in cmap and (0x2000 <= u or u in (0xB2, 0xB3, 0xB5, 0xBD, 0xB9)):
-                    transplant(f, donor, u, k)
-            for tag in ('hdmx', 'LTSH', 'VDMX'):
-                if tag in f:
-                    del f[tag]
-        cmap = f.getBestCmap()
-        lacks = sorted(u for u in need if u not in cmap)
-        report.append((family, native, lacks))
-        if check_only:
+        if u in cmap or SKIP(u):
             continue
-        rename(f, family)
-        for tag in ('SVG ', 'DSIG'):
-            if tag in f:
-                del f[tag]
+        if not accent(f, donor, u):
+            transplant(f, donor, u, 1)
+    for tag in ('hdmx', 'LTSH', 'VDMX', 'SVG ', 'DSIG'):
+        if tag in f:
+            del f[tag]
+    cmap = f.getBestCmap()
+    lacks = sorted(u for u in need if u not in cmap)
+    if not check_only:
+        rename(f, 'OW Alagard')
         opts = subset.Options()
         opts.flavor = 'woff2'
         opts.layout_features = ['*']
@@ -199,21 +234,13 @@ def build(check_only=False):
         sub = subset.Subsetter(opts)
         sub.populate(unicodes=sorted(u for u in want if u in cmap))
         sub.subset(f)
-        dst = os.path.join(FONTS, out)
+        dst = os.path.join(FONTS, 'alagard', 'ow-alagard.woff2')
         f.flavor = 'woff2'
-        # the source's own dates, so a rebuild with the same UI strings writes the same bytes
         f.recalcTimestamp = False
         f.save(dst)
         print('wrote', os.path.relpath(dst, REPO), os.path.getsize(dst), 'bytes')
-    print('UI characters (non-ASCII):', len(need))
-    bad = False
-    for family, native, lacks in report:
-        miss = ' '.join('%s(U+%04X %s)' % (chr(u), u, need[u]) for u in lacks)
-        print('  %-13s native %2d px  lacks %d %s' % (family, native, len(lacks), miss))
-        if family.startswith('OW Text') and lacks:
-            bad = True
-    if bad:
-        print('the body face must cover every UI character')
+    print('UI characters (non-ASCII):', len(need), 'lacking:', ' '.join('%s(U+%04X %s)' % (chr(u), u, need[u]) for u in lacks) or 'none')
+    if lacks:
         sys.exit(1)
 
 

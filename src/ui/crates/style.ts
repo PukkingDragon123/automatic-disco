@@ -1,7 +1,7 @@
-// Styles for the stores. Laid out in art pixels (one art pixel = --ik screen pixels). The window is a kit housing in the
-// industrial look (V9 4.2): its tray, keys and lamps are painted by the kit's industrial painter (kit/ind2d.ts) at the
-// screen's resolution, its plates are the Blender plate kit (hud7/ind.ts .ind-p / .ind-np), its labels are stencilled.
-// Item sprites keep their pixel art. Body text is Departure Mono ('Body') at 22 px (11 px on small screens).
+// Styles for the stores. Everything is 2D pixel art painted at art resolution (one art pixel = --ik screen pixels,
+// ui/crates/mat.ts) and shown with image-rendering: pixelated, so nothing is resampled: a container's panel is cut from
+// its own material, its controls are tags, tabs and labels of that material, the HUD is a gunmetal plate of badges.
+// Text is Departure Mono ('Body') at 22 px (11 px on small screens) and Spleen ('Title') at 24 px; numbers over words.
 let done = false;
 export function injectCrateCSS() {
   if (done) return;
@@ -16,9 +16,6 @@ export function injectCrateCSS() {
 }
 const INK = '#1e232c', LIGHT = '#e5dbc3', RED = '#b13c2b', AMBER = '#eecc8e', MOSS = '#8fb06a';
 const a = (n: number) => `calc(${n}px * var(--ik))`;
-/** the stencil face (labels), and a readout window sunk in the steel */
-const ST = `font-family: 'IND Stencil', 'Body', monospace; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; -webkit-font-smoothing: antialiased;`;
-const WELL = 'inset 1px 2px 3px rgba(0,0,0,.95), inset 0 -1px 0 rgba(255,255,240,.07), 0 1px 0 rgba(255,255,240,.16), 0 -1px 0 rgba(0,0,0,.5)';
 /** a 1-art-pixel dark outline round light text (four hard shadows, no blur) */
 const OUT = `text-shadow: ${a(1)} 0 0 ${INK}, ${a(-1)} 0 0 ${INK}, 0 ${a(1)} 0 ${INK}, 0 ${a(-1)} 0 ${INK}, ${a(1)} ${a(1)} 0 ${INK};`;
 const CSS = `
@@ -32,15 +29,15 @@ const CSS = `
 .inv-card .ok { color: ${MOSS}; }
 
 /* ---------------- the panel ---------------- */
-.inv-win { position: fixed; z-index: 650; user-select: none; }
-.inv-win.pop { animation: inv-pop 220ms cubic-bezier(.2,.9,.3,1) both; }
+.inv-win { position: fixed; z-index: 650; user-select: none; filter: drop-shadow(0 ${a(4)} 0 rgba(8,9,10,.45)); }
+.inv-win.pop { animation: inv-pop 240ms steps(5) both; }
 @keyframes inv-pop { 0% { opacity: 0; transform: translateY(${a(8)}); } 100% { opacity: 1; transform: none; } }
 .inv-win > div { position: absolute; }
 .inv-head { display: flex; align-items: center; gap: ${a(4)}; padding: 0 ${a(2)}; box-sizing: border-box; cursor: grab; }
 .inv-head canvas.plate { width: ${a(16)}; height: ${a(16)}; flex: none; }
-.inv-head .lab { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; ${ST} font-size: calc(15px * var(--ik)); line-height: 1.1; color: #f2b518; text-shadow: 0 1px 0 rgba(0,0,0,.8), 0 0 2px rgba(0,0,0,.55); }
+.inv-head .lab { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; ${OUT} }
 .inv-pri { display: flex; gap: ${a(1)}; }
-.inv-pri img, .inv-set .opt.pip { width: ${a(9)}; height: ${a(9)}; image-rendering: auto; }
+.inv-pri img { width: ${a(7)}; height: ${a(7)}; }
 .inv-ctl { cursor: pointer; flex: none; }
 .inv-head .inv-ctl { width: ${a(16)}; height: ${a(16)}; }
 .inv-ctl:active { transform: translateY(${a(1)}); }
@@ -48,42 +45,40 @@ const CSS = `
 .inv-bar { display: flex; gap: ${a(1)}; flex: none; }
 .inv-bar.srt img { width: ${a(16)}; height: ${a(16)}; }
 .inv-bar.chips { flex: 1; min-width: 0; overflow: hidden; }
-.inv-chip { width: ${a(18)}; height: ${a(16)}; padding: 0; border: 0; cursor: pointer; flex: none; background-size: ${a(18)} ${a(16)}; display: flex; align-items: center; justify-content: center; background-color: transparent; image-rendering: auto; }
+.inv-chip { width: ${a(18)}; height: ${a(16)}; padding: 0; border: 0; cursor: pointer; flex: none; background-size: ${a(18)} ${a(16)}; display: flex; align-items: center; justify-content: center; }
 .inv-chip img { width: ${a(16)}; height: ${a(16)}; }
 .inv-chip:active { transform: translateY(${a(1)}); }
-.inv-search { width: ${a(64)}; height: ${a(16)}; flex: none; position: relative; background: #07090a; image-rendering: auto; box-shadow: ${WELL}; }
-.inv-search.on { box-shadow: ${WELL}, 0 0 0 1px rgba(242,181,24,.7); }
-.inv-search input { position: absolute; left: ${a(5)}; top: ${a(2)}; width: ${a(55)}; height: ${a(12)}; padding: 0; border: 0; outline: 0; background: transparent; ${ST} font-size: calc(12px * var(--ik)); line-height: ${a(12)}; color: #ffbe3a; text-shadow: 0 0 4px rgba(255,170,40,.45); }
-.inv-search input::placeholder { color: rgba(242,181,24,.4); text-shadow: none; }
+.inv-search { width: ${a(64)}; height: ${a(16)}; flex: none; background-size: ${a(64)} ${a(16)}; position: relative; }
+.inv-search input { position: absolute; left: ${a(4)}; top: ${a(2)}; width: ${a(56)}; height: ${a(12)}; padding: 0; border: 0; outline: 0; background: transparent; ${OUT} }
+.inv-search input::placeholder { color: rgba(229,219,195,.55); }
 
 /* the grid: sprites at whole-number scale, counts in Body with a hard outline, a freshness tick */
 .inv-grid { position: absolute; }
-.inv-grid > .inv-cells { position: absolute; pointer-events: none; image-rendering: auto; }
+.inv-grid > .inv-cells { position: absolute; left: 0; top: 0; pointer-events: none; image-rendering: pixelated; }
 .inv-stack { position: absolute; cursor: grab; }
 .inv-stack img, .inv-ghost img { position: absolute; }
 .inv-stack:hover img { filter: brightness(1.18); }
 .inv-stack.dim { opacity: .28; filter: grayscale(1); }
 .inv-stack.lift { opacity: .3; }
-.inv-stack .cnt, .inv-ghost .cnt { position: absolute; right: ${a(4)}; bottom: ${a(3)}; font-family: 'IND Plate', 'Body', monospace; font-size: calc(11px * var(--ik)); line-height: 1; color: #f1ead2; text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000, 0 0 3px rgba(0,0,0,.8); -webkit-font-smoothing: antialiased; pointer-events: none; }
+.inv-stack .cnt, .inv-ghost .cnt { position: absolute; right: ${a(3)}; bottom: ${a(2)}; color: ${LIGHT}; ${OUT} pointer-events: none; }
 .inv-stack .fr { position: absolute; left: ${a(4)}; top: ${a(3)}; height: ${a(2)}; background: ${MOSS}; box-shadow: 0 ${a(1)} 0 ${INK}; }
 .inv-stack .fr.warn { background: ${AMBER}; } .inv-stack .fr.bad { background: ${RED}; } .inv-stack .fr.keep { background: #a7c8d8; }
-.inv-drop { position: absolute; pointer-events: none; box-sizing: border-box; border: ${a(2)} solid #f2b518; background: rgba(242,181,24,.14); box-shadow: 0 0 6px rgba(242,181,24,.5); }
-.inv-drop.bad { border-color: #ff4b32; background: rgba(255,75,50,.16); box-shadow: 0 0 6px rgba(255,75,50,.5); }
-.inv-drop.merge { border-color: #66d65e; background: rgba(102,214,94,.16); box-shadow: 0 0 6px rgba(102,214,94,.5); }
+.inv-drop { position: absolute; pointer-events: none; box-sizing: border-box; border: ${a(2)} solid ${AMBER}; background: rgba(238,204,142,.14); }
+.inv-drop.bad { border-color: ${RED}; background: rgba(177,60,43,.18); }
+.inv-drop.merge { border-color: ${MOSS}; background: rgba(143,176,106,.18); }
 
 /* the foot: the gauge in its painted well, the numbers to its right */
 .inv-foot { height: ${a(12)}; }
-.inv-foot .gauge { position: absolute; height: ${a(5)}; margin-top: ${a(-1)}; background: #050607; box-shadow: ${WELL}; }
-.inv-foot .gauge b { display: block; height: 100%; background: repeating-linear-gradient(90deg, #74e46c 0 ${a(3)}, rgba(0,0,0,0) ${a(3)} ${a(4)}); box-shadow: 0 0 5px rgba(102,214,94,.5); }
-.inv-foot .gauge b.full { background: repeating-linear-gradient(90deg, #ff5a3c 0 ${a(3)}, rgba(0,0,0,0) ${a(3)} ${a(4)}); box-shadow: 0 0 5px rgba(255,75,50,.6); }
-.inv-foot .nums { position: absolute; right: ${a(2)}; top: ${a(-1)}; display: flex; gap: ${a(8)}; white-space: nowrap; ${ST} font-size: calc(12px * var(--ik)); line-height: ${a(12)}; color: #e3dcc4; text-shadow: 0 1px 0 rgba(0,0,0,.85); }
-.inv-foot .mass { opacity: .75; }
-.inv-note { position: absolute; z-index: 2; --ind-b: ${a(6)}; padding: ${a(4)} ${a(8)}; color: #ff6a4a; pointer-events: none; white-space: nowrap; ${ST} font-size: calc(13px * var(--ik)); line-height: 1.1; text-shadow: 0 0 4px rgba(255,75,50,.45), 0 1px 0 #000; }
+.inv-foot .gauge { position: absolute; height: ${a(3)}; }
+.inv-foot .gauge b { display: block; height: 100%; background: repeating-linear-gradient(90deg, ${MOSS} 0 ${a(2)}, #6f8f4e ${a(2)} ${a(3)}); }
+.inv-foot .gauge b.full { background: repeating-linear-gradient(90deg, ${RED} 0 ${a(2)}, #8c2920 ${a(2)} ${a(3)}); }
+.inv-foot .nums { position: absolute; right: 0; top: ${a(-2)}; display: flex; gap: ${a(6)}; white-space: nowrap; ${OUT} }
+.inv-foot .mass { opacity: .8; }
+.inv-note { position: absolute; z-index: 2; padding: ${a(2)} ${a(4)}; background: rgba(19,22,28,.86); box-shadow: 0 0 0 ${a(1)} ${RED}; color: ${LIGHT}; pointer-events: none; white-space: nowrap; }
 .inv-note:empty { display: none; }
 
 /* the settings plate under the panel */
-.inv-set { position: absolute; left: 0; box-sizing: border-box; padding: ${a(10)} ${a(12)}; display: flex; flex-direction: column; gap: ${a(4)}; --ind-b: ${a(16)}; }
-.inv-set .opt:not(.sw) { image-rendering: auto; }
+.inv-set { position: absolute; left: 0; box-sizing: border-box; padding: ${a(8)} ${a(9)}; display: flex; flex-direction: column; gap: ${a(3)}; }
 .inv-set .row { display: flex; align-items: center; gap: ${a(2)}; flex-wrap: wrap; min-height: ${a(16)}; }
 .inv-set .gl { margin-right: ${a(3)}; flex: none; }
 .inv-set .sp { flex: 1; }
@@ -92,20 +87,18 @@ const CSS = `
 .inv-set .opt.pip { width: ${a(7)}; height: ${a(7)}; padding: ${a(2)} ${a(1)}; }
 .inv-set .opt.link { width: ${a(14)}; height: ${a(14)}; }
 .inv-set .opt.more { width: ${a(14)}; height: ${a(14)}; margin: ${a(2)}; }
-.inv-set input.lbl { width: ${a(120)}; height: ${a(16)}; padding: 0 ${a(5)}; border: 0; outline: 0; background: #07090a; box-shadow: ${WELL}; ${ST} font-size: calc(13px * var(--ik)); color: #ffbe3a; text-shadow: 0 0 4px rgba(255,170,40,.45); }
+.inv-set input.lbl { width: ${a(120)}; height: ${a(14)}; padding: 0 ${a(3)}; border: 0; outline: 0; background: rgba(10,11,13,.45); box-shadow: inset 0 ${a(1)} 0 rgba(0,0,0,.5), 0 ${a(1)} 0 rgba(255,246,220,.18); color: ${LIGHT}; text-transform: uppercase; ${OUT} }
 .inv-picks { display: flex; flex-wrap: wrap; gap: ${a(1)}; flex: 1; }
-.inv-picks button { width: ${a(18)}; height: ${a(18)}; padding: ${a(1)}; border: 0; cursor: pointer; background: #0b0d0d; box-shadow: ${WELL}; }
+.inv-picks button { width: ${a(18)}; height: ${a(18)}; padding: ${a(1)}; border: 0; cursor: pointer; background: rgba(10,11,13,.3); }
 .inv-picks button img { width: ${a(16)}; height: ${a(16)}; }
-.inv-picks button.allow { box-shadow: inset 0 0 0 ${a(1)} #66d65e, inset 0 0 6px rgba(102,214,94,.45); background: #10180f; }
-.inv-picks button.deny { box-shadow: inset 0 0 0 ${a(1)} #ff4b32, inset 0 0 6px rgba(255,75,50,.45); background: #1a0d0b; }
+.inv-picks button.allow { box-shadow: inset 0 0 0 ${a(1)} ${MOSS}; background: rgba(143,176,106,.3); }
+.inv-picks button.deny { box-shadow: inset 0 0 0 ${a(1)} ${RED}; background: rgba(177,60,43,.3); }
 .inv-picks button.deny img { opacity: .45; filter: grayscale(1); }
-.inv-set .w { padding: ${a(1)} ${a(5)}; background: #0b0d0d; box-shadow: ${WELL}; ${ST} font-size: calc(12px * var(--ik)); color: #e3dcc4; }
-.inv-set .w b { color: #ff4b32; cursor: pointer; margin-left: ${a(4)}; }
+.inv-set .w { padding: 0 ${a(3)}; background: rgba(10,11,13,.4); ${OUT} }
+.inv-set .w b { color: ${RED}; cursor: pointer; margin-left: ${a(3)}; font-weight: normal; }
 
 /* the item card and the one-line tip */
-.inv-card, .inv-tip { position: fixed; z-index: 670; pointer-events: none; display: none; color: ${INK}; --ind-b: ${a(7)}; }
-.inv-tip { ${ST} font-size: calc(13px * var(--ik)); line-height: 1.15; text-shadow: 0 1px 0 rgba(255,255,255,.25); }
-.inv-card .nm.inv-t { ${ST} font-size: calc(15px * var(--ik)); line-height: 1.1; text-shadow: 0 1px 0 rgba(255,255,255,.25); }
+.inv-card, .inv-tip { position: fixed; z-index: 670; pointer-events: none; display: none; color: ${INK}; }
 .inv-tip { padding: ${a(4)} ${a(6)}; white-space: nowrap; box-sizing: border-box; }
 .inv-card { box-sizing: border-box; padding: ${a(5)}; }
 .inv-card .big { position: absolute; left: ${a(5)}; top: ${a(5)}; width: ${a(48)}; height: ${a(48)}; }
@@ -151,13 +144,12 @@ const CSS = `
 .inv-hudcard .mu { opacity: .6; }
 
 /* ---------------- the coach ---------------- */
-.inv-coach { position: fixed; z-index: 682; box-sizing: border-box; padding: ${a(2)} ${a(3)}; color: ${LIGHT}; ${OUT} display: flex; flex-direction: column; align-items: flex-start; gap: ${a(3)}; pointer-events: none; }
-.inv-coach .skip { pointer-events: auto; }
+.inv-coach { position: fixed; z-index: 682; box-sizing: border-box; padding: ${a(6)} ${a(7)} ${a(6)}; color: ${INK}; display: flex; flex-direction: column; align-items: flex-start; gap: ${a(4)}; }
 .inv-coach .t { display: flex; align-items: center; gap: ${a(5)}; }
-.inv-coach .n { flex: none; color: ${AMBER}; }
+.inv-coach .n { flex: none; width: ${a(14)}; height: ${a(14)}; display: flex; align-items: center; justify-content: center; background: ${INK}; color: ${AMBER}; }
 .inv-coach .say { white-space: nowrap; }
 .inv-coach .keys { display: flex; gap: ${a(2)}; }
-.inv-coach .keys { gap: ${a(6)}; } .inv-coach .k { color: ${AMBER}; white-space: nowrap; }
+.inv-coach .k { padding: 0 ${a(3)}; background: ${INK}; color: ${LIGHT}; white-space: nowrap; }
 .inv-coach .skip { flex: none; width: ${a(12)}; height: ${a(12)}; cursor: pointer; margin-left: ${a(2)}; }
 .inv-coach-arrow { position: fixed; z-index: 683; pointer-events: none; image-rendering: pixelated; animation: coach-bob 900ms steps(4) infinite; }
 .inv-coach-arrow.l { --bx: ${a(-4)}; --by: 0px; } .inv-coach-arrow.r { --bx: ${a(4)}; --by: 0px; } .inv-coach-arrow.u { --bx: 0px; --by: ${a(-4)}; } .inv-coach-arrow.d { --bx: 0px; --by: ${a(4)}; }

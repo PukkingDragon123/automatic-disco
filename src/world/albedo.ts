@@ -17,12 +17,12 @@ export type AlbedoCtx = 'plant' | 'ground' | 'rock';
 /** chroma kept (k), luminance scale (ys), the soft ceiling it rolls into (ymax), and its knee; warm: how far a
  *  green or teal is turned toward a living yellow-green (olive in the shade steps, sunlit yellow-green in the light) */
 interface Cal { k: number; ys: number; ymax: number; knee: number; warm?: number }
-const FOLIAGE: Cal = { k: 0.85, ys: 0.8, ymax: 0.24, knee: 0.12, warm: 0.78 };
+const FOLIAGE: Cal = { k: 1.02, ys: 0.86, ymax: 0.27, knee: 0.13, warm: 0.8 };
 const ALIEN: Cal = { k: 0.5, ys: 0.8, ymax: 0.22, knee: 0.11 };
-const BARK: Cal = { k: 0.6, ys: 0.85, ymax: 0.24, knee: 0.12 };
-const SOIL: Cal = { k: 0.66, ys: 0.88, ymax: 0.3, knee: 0.16 };
-const SAND: Cal = { k: 0.64, ys: 0.86, ymax: 0.36, knee: 0.2 };
-const LITTER: Cal = { k: 0.54, ys: 0.78, ymax: 0.24, knee: 0.12 };
+const BARK: Cal = { k: 0.7, ys: 0.88, ymax: 0.25, knee: 0.12 };
+const SOIL: Cal = { k: 0.82, ys: 0.94, ymax: 0.32, knee: 0.17 };
+const SAND: Cal = { k: 0.76, ys: 0.9, ymax: 0.38, knee: 0.21 };
+const LITTER: Cal = { k: 0.66, ys: 0.82, ymax: 0.25, knee: 0.12 };
 const STONE: Cal = { k: 0.72, ys: 0.95, ymax: 0.45, knee: 0.25 };
 const ACCENT: Cal = { k: 0.85, ys: 0.9, ymax: 0.5, knee: 0.28 };
 const PALE: Cal = { k: 0.7, ys: 0.9, ymax: 0.55, knee: 0.3 };

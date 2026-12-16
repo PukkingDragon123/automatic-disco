@@ -29,8 +29,6 @@ import { BuildDetail } from './detail';
 import { RoomUI } from './roomui';
 import { roomsOf } from '../../rooms/system';
 import { boundsOf } from '../../rooms/grid';
-import { fkey } from '../hud7/fkey';
-import { hudIcon } from '../hud7/icons3d';
 import { panel, pkey, bindTip, para, section, kv, status, keyHint, meter, type Panel, type PKey, type Meter, type StatusKind } from '../kit/panel';
 import { costSlot } from './catalog';
 import { floatBtn, bpIcon, type FloatBtn } from './bpicons';
@@ -102,11 +100,9 @@ export class BuildMode {
     this.vp = panel({ title: 'VIEW', tone: 'gun', seed: 37, serial: 'KEY V', lamps: ['green', 'teal'], glands: 0, vents: false, foot: 12, cls: 'bv' });
     this.vp.body.innerHTML = '<div class="bv-keys"></div><div class="bv-t k7-t16"></div>';
     const keys = this.vp.body.querySelector('.bv-keys')!;
-    // V9 UI: the switch is three FLOATING ICONS over lit plinths (no housing, no push keys): NORMAL (the lit world, its
-    // sun-core in amber), BLUEPRINT (the plan in cyan) and EXIT (red); the one shown sits on a lit ring
-    this.vNormal = fkey({ icon: 'hud:core', name: 'NORMAL', sys: 'power', key: 'V', onClick: () => this.setView('normal', this.vNormal), sound: 'switch' }) as unknown as PKey;
-    this.vBlue = fkey({ icon: 'hud:scroll', name: 'BLUEPRINT', sys: 'path', onClick: () => this.setView('blueprint', this.vBlue), sound: 'switch' }) as unknown as PKey;
-    const ex = fkey({ icon: hudIcon('close', 64), name: 'EXIT', sys: 'troops', key: 'B', onClick: () => this.b.close(), sound: 'back' });
+    this.vNormal = pkey('NORMAL', () => this.setView('normal', this.vNormal), { w: 150, h: 40, tone: 'cream', lamp: 'green', sound: 'switch' });
+    this.vBlue = pkey('BLUEPRINT', () => this.setView('blueprint', this.vBlue), { w: 170, h: 40, tone: 'cream', lamp: 'teal', sound: 'switch' });
+    const ex = pkey('EXIT', () => this.b.close(), { w: 100, h: 40, tone: 'red', lamp: 'red', hazard: true, sound: 'back' });
     keys.append(this.vNormal, this.vBlue, ex);
     this.vText = this.vp.body.querySelector('.bv-t')!;
     bindTip(this.vNormal, () => ({ title: 'NORMAL VIEW', desc: VIEW_WORDS.normal, rows: [['Shows', 'the world as it is: light, models, plants'], ['Overlay', 'grid, ghost, red where it cannot go']], hint: [['V', 'switch view']] }));
