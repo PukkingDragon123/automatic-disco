@@ -240,7 +240,7 @@ const QA_ROUTES = import.meta.glob('./*/qa.route.ts') as Record<string, () => Pr
 const qaRoute = (dir: string | null) => (dir && /^[\w-]+$/.test(dir) ? QA_ROUTES[`./${dir}/qa.route.ts`] : undefined);
 const route = qaRoute(P.get('test'));
 
-if (route) void route().then(async (m) => { (await import('./ui/kit')).setupUI(); await (await import('./ui/icons8/px')).pxReady; await m.run(engine, input, P); engine.start(); }).catch((e) => console.error('qa route', P.get('test'), e));
+if (route) void route().then(async (m) => { (await import('./ui/kit')).setupUI(); await m.run(engine, input, P); engine.start(); }).catch((e) => console.error('qa route', P.get('test'), e));
 else if (P.get('test') === 'lab') testLab();
 else if (P.get('test') === 'skills') testSkills();
 else if (P.get('test') === 'mastery') import('./ui/kit').then((k) => { k.setupUI(); return import('./research/test'); }).then((m) => { m.testProgression(engine, P); engine.start(); });
@@ -281,7 +281,6 @@ async function testSkills() {
 }
 
 async function startFlow() {
-  await (await import('./ui/icons8/px')).pxReady;
   const { Flow } = await import('./flow');
   (await import('./ui/kit')).setupUI();
   const f = new Flow(engine, input);

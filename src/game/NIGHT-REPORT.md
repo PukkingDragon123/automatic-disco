@@ -65,3 +65,8 @@
 ## 4. Slim page and what is still open
 - The UI sprite PNGs are palette-packed (3.6 MB to 0.5 MB) and the icon atlases re-encoded. The slim build leaves out the mockup and the 128 px atlas (64 px stands in), giving 12.4 MB. It is republished to the same artifact URL. Composite of the new pieces: `polish3/ui_all.png`.
 - Still open: the build, inventory and arsenal screens and the other menus still use the old kit, the other ~309 icons are not in pixel style yet, and textures, physics and juice were not started.
+
+## 5. Back to the V1 HUD (user's pick)
+- The user chose the oldest UI, the HUD from just before the v9 layout series (parent of 7deef0b). All 65 UI files changed since then (src/ui, fonts.css, style.css, the pixel icons and colony icon pictures) are restored to that state, and the speed keys are back on 1/2/3. Non-UI game changes are kept.
+- Removed because nothing uses them now: HUD v11, the v10 console, the F-key strip, the nav9 menu skin, the 3D icon atlases. Shot beside the reference: `polish3/v1_compare.png` (top is the V1 reference, bottom is now). It matches.
+- Still open: Teo's subtitle bar (sub9, used by the social subtitles) still draws with the industrial plate kit, so `ui/ind` stays until it gets a V1 panel. The V1 polish pass (colour, detail, hover and press feedback) and the V1-style tools remake were not started.

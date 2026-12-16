@@ -20,7 +20,6 @@ import { uiSfx } from '../kit/sound';
 import { onFrame } from '../kit/juice';
 import { beastCard, cardCSS, portraitOf, ico, chip, t16, JOB_ICON } from './cards';
 import { installRogueCards } from './rogueCard';
-import { indKitURL } from '../kit/ind2d';
 
 const CSS = `
 .bz-scr { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: minmax(380px, 420px) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 12px; padding: 12px 16px 14px; background: radial-gradient(ellipse at 50% 30%, rgba(30,34,28,.93), rgba(8,9,8,.97)); }
@@ -36,7 +35,7 @@ const CSS = `
 .bz-grid th { padding: 0 2px 4px; vertical-align: bottom; cursor: help; }
 .bz-jh { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 40px; }
 .bz-jh .v { writing-mode: vertical-rl; transform: rotate(180deg); font-size: 16px; line-height: 16px; height: 96px; text-align: left; }
-.bz-jh .n { font: 800 11px/12px 'IND Stencil', monospace; letter-spacing: .08em; color: #1b1a16; padding: 0 2px; border: 3px solid transparent; border-image: url("${indKitURL('nameplate')}") 24 fill / 3px round; filter: drop-shadow(0 1px 0 rgba(0,0,0,.6)); -webkit-font-smoothing: antialiased; }
+.bz-jh .n { font: 11px 'OW Num', monospace; color: #1a1408; background: #a8c4db; padding: 0 3px; box-shadow: 0 0 0 1px #08090c; }
 .bz-grid td { text-align: center; vertical-align: middle; }
 .bz-grid tr.sel td.nm { background: rgba(255,197,96,.12); box-shadow: inset 3px 0 0 #ffc560; }
 .bz-grid td.nm { text-align: left; padding: 2px 10px 2px 4px; cursor: pointer; background: rgba(0,0,0,.22); }
@@ -44,23 +43,21 @@ const CSS = `
 .bz-rn canvas.bz-pic { width: 40px; height: 40px; box-shadow: 0 0 0 2px #08090c, inset 0 0 0 1px #5a5a48; }
 .bz-rn .t { display: flex; flex-direction: column; gap: 2px; }
 .bz-cell { display: flex; flex-direction: column; align-items: center; gap: 2px; }
-/* the work grid's cells are console keys: a steel key (off), a green-rimmed lit button (may do), a yellow-rimmed one
-   holding its order number (priority), hazard stripes (not its body or tier) */
-.bz-cb { position: relative; width: 34px; height: 30px; padding: 0; border: 0; cursor: pointer; font: 18px 'IND Plate', monospace; color: #ffcf5a; text-shadow: 0 0 5px rgba(255,170,40,.55), 0 1px 0 #000;
-  background: url("${indKitURL('key_up')}") center / 100% 100% no-repeat; filter: drop-shadow(0 2px 1px rgba(0,0,0,.5)); }
-.bz-cb:hover { filter: brightness(1.18) drop-shadow(0 2px 1px rgba(0,0,0,.5)); } .bz-cb:active { transform: translateY(1px); }
-.bz-cb.on { background-image: url("${indKitURL('btn_green_down')}"); filter: drop-shadow(0 0 5px rgba(102,214,94,.45)) drop-shadow(0 2px 1px rgba(0,0,0,.5)); }
-.bz-cb.on::after { content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%237ee676' stroke-width='3' stroke-linecap='square' d='M2.5 8.5l3.5 3.5 7.5-8'/%3E%3C/svg%3E") no-repeat center / 14px 14px; filter: drop-shadow(0 0 3px rgba(102,214,94,.9)); }
-.bz-cb.p { background-image: url("${indKitURL('btn_yellow_lit')}"); filter: drop-shadow(0 2px 1px rgba(0,0,0,.5)); }
-.bz-cb.p.n1 { color: #fff0c8; }
-.bz-cb.no { cursor: not-allowed; background: url("${indKitURL('hazard')}") 0 0 / auto 100% repeat-x; filter: brightness(.42) saturate(.7); box-shadow: inset 0 0 0 1px rgba(0,0,0,.8); }
+.bz-cb { position: relative; width: 34px; height: 30px; padding: 0; font: 18px 'OW Text', monospace; color: #1a1408; cursor: pointer; border: 2px solid #08090c;
+  background: linear-gradient(#34372e, #1c1e19); box-shadow: inset 0 1px 0 rgba(255,240,200,.18), inset 0 -3px 0 rgba(0,0,0,.4), 1px 2px 0 #08090c; }
+.bz-cb:hover { filter: brightness(1.25); } .bz-cb:active { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255,240,200,.1), 1px 1px 0 #08090c; }
+.bz-cb.on { background: linear-gradient(#a8ec90, #5a9a40); box-shadow: inset 0 1px 0 #e8ffd0, inset 0 -3px 0 #2e5a20, 1px 2px 0 #08090c, 0 0 8px rgba(159,224,138,.35); }
+.bz-cb.on::after { content: ''; position: absolute; left: 8px; top: 5px; width: 16px; height: 16px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%2314200c' d='M6 1h2v2H7v1H6v1H5v1H4v1H2V6H1V5H0V3h2v1h1v1h1V4h1V3h1z'/%3E%3C/svg%3E") no-repeat center / 16px 16px; image-rendering: pixelated; }
+.bz-cb.p { background: linear-gradient(#ffd88a, #c89030); box-shadow: inset 0 1px 0 #fff0c0, inset 0 -3px 0 #7a5410, 1px 2px 0 #08090c, 0 0 8px rgba(255,197,96,.35); }
+.bz-cb.p.n1 { background: linear-gradient(#ffe7a8, #e0a838); }
+.bz-cb.no { cursor: not-allowed; background: repeating-linear-gradient(45deg, #2a2420 0 3px, #161210 3px 6px); box-shadow: inset 0 0 0 1px #3a322a, 1px 2px 0 #08090c; }
 .bz-cb.no .bz-ico { opacity: .55; }
 .bz-pips { display: flex; gap: 2px; height: 4px; }
-.bz-pips i { width: 6px; height: 4px; background: #15170f; box-shadow: 0 0 0 1px #08090c; }
-.bz-pips i.on { background: #74e46c; box-shadow: 0 0 0 1px #08090c, 0 0 4px rgba(102,214,94,.7); } .bz-pips i.hi { background: #ffae1a; box-shadow: 0 0 0 1px #08090c, 0 0 4px rgba(255,174,26,.7); }
+.bz-pips i { width: 6px; height: 4px; background: #23261f; box-shadow: 0 0 0 1px #08090c; }
+.bz-pips i.on { background: #9fe08a; } .bz-pips i.hi { background: #ffc560; }
 .bz-slots { display: flex; gap: 3px; justify-content: center; }
-.bz-slots i { width: 9px; height: 14px; background: #101210; box-shadow: 0 0 0 1px #08090c, inset 0 1px 2px rgba(0,0,0,.9); }
-.bz-slots i.on { background: #5aa2ff; box-shadow: 0 0 0 1px #08090c, 0 0 5px rgba(90,162,255,.7), inset 0 1px 0 rgba(255,255,255,.35); }
+.bz-slots i { width: 9px; height: 14px; background: #23261f; box-shadow: 0 0 0 1px #08090c, inset 0 1px 0 rgba(255,255,255,.08); }
+.bz-slots i.on { background: linear-gradient(#a8c4db, #4a7a9a); }
 .bz-log { display: flex; flex-direction: column; gap: 3px; max-height: 190px; overflow-y: auto; }
 .bz-ll { display: flex; align-items: center; gap: 8px; padding: 1px 4px; background: rgba(0,0,0,.2); }
 .bz-ll .tm { font: 11px 'OW Num', monospace; color: #1a1408; background: #d8ceb0; padding: 0 4px; box-shadow: 0 0 0 1px #08090c; }

@@ -7,7 +7,6 @@ import { uiScale, onSettings } from '../settings';
 import { installKitStyle } from './kit/style';
 import { frame8 } from './hud7/frame8';
 import { uiSfx } from './kit/sound';
-import { indKitURL } from './kit/ind2d';
 
 export let S = 2;
 export function setupUI() {
@@ -103,9 +102,8 @@ export const Tip = {
 export function iconImg(name: string, cls = 'ico', parent?: HTMLElement) { const i = el('img', cls, parent); i.src = icon(name, { shadow: true }); return i; }
 
 let toastBox: HTMLDivElement | null = null;
-/** a short notice at the top centre: a kit housing (the industrial painter's steel plate) with a glass lamp lit in its
- *  kind's safety colour (info blue, good green, story amber, warn red) and the line stencilled; it drops in, holds, and
- *  slides away */
+/** a short notice at the top centre: a screwed gunmetal plate (the v7 kit's materials) with a lamp by its kind and the
+ *  line in Alagard; it drops in, holds, and slides away (replaces the old green CRT readout) */
 export function toast(html: string, kind: 'info' | 'warn' | 'good' | 'story' = 'info', ms = 3600) {
   installKitStyle(); toastCSS();
   if (!toastBox) toastBox = el('div', 'toasts7', document.body);
@@ -113,7 +111,7 @@ export function toast(html: string, kind: 'info' | 'warn' | 'good' | 'story' = '
   { const sel = document.querySelector('.h7-sel.on'), z = (toastBox as unknown as { currentCSSZoom?: number }).currentCSSZoom || 1; toastBox.style.top = sel ? Math.round(sel.getBoundingClientRect().bottom / z + 8) + 'px' : ''; }
   const t = el('div', `toast7 ${kind}`, toastBox);
   el('i', 'toast7-l', t);
-  el('span', 'toast7-t', t, html);
+  el('span', 'k7-t16 toast7-t', t, html);
   // HUD v8: the toast wears the HUD's housing (frame8: the same bevel, bolts and wear as every HUD element)
   requestAnimationFrame(() => { if (t.isConnected) frame8(t, { tone: kind === 'story' ? 'brass' : kind === 'warn' ? 'red' : 'gun', seed: 31, guards: false, rivets: false, pad: 8 }); });
   if (kind === 'warn') uiSfx('error', 0.45); else uiSfx(kind === 'good' ? 'confirm' : 'tick', 0.3);
@@ -129,15 +127,15 @@ function toastCSS() {
 .toast7 { position: relative; display: flex; align-items: flex-start; gap: 10px; max-width: min(620px, calc(100vw / var(--h8z, 1) - 880px)); min-width: 220px; padding: 10px 18px 11px 14px; animation: toast7-in .28s cubic-bezier(.2,.9,.3,1.4); transition: opacity .3s, transform .3s; }
 .toast7.out { opacity: 0; transform: translateY(-14px); }
 .toast7 > *:not(.kp-cv) { position: relative; z-index: 1; }
-.toast7-l { flex: none; width: 18px; height: 18px; margin: 0 -2px 0 -3px; background: url("${indKitURL('lamp_blue_on')}") center / 100% 100% no-repeat; filter: drop-shadow(0 0 4px rgba(90,162,255,.8)); }
-.toast7.warn .toast7-l { background-image: url("${indKitURL('lamp_red_on')}"); filter: drop-shadow(0 0 5px rgba(255,75,50,.9)); }
-.toast7.good .toast7-l { background-image: url("${indKitURL('lamp_green_on')}"); filter: drop-shadow(0 0 4px rgba(102,214,94,.85)); }
-.toast7.story .toast7-l { background-image: url("${indKitURL('lamp_amber_on')}"); filter: drop-shadow(0 0 4px rgba(255,174,26,.85)); }
-.toast7-t { white-space: normal; font-family: 'IND Stencil', 'OW Text', monospace; font-weight: 800; font-size: 17px; line-height: 19px; letter-spacing: .06em; color: #ece4c8; text-shadow: 0 1px 0 rgba(0,0,0,.8); -webkit-font-smoothing: antialiased; }
-.toast7.warn .toast7-t { color: #ffd2c4; }
+.toast7-l { flex: none; width: 8px; height: 8px; margin-top: 5px; background: #40f0e0; color: #40f0e0; box-shadow: 0 0 0 1px #050607, 0 0 6px currentColor; }
+.toast7.warn .toast7-l { background: #ffb02a; color: #ffb02a; }
+.toast7.good .toast7-l { background: #4cff78; color: #4cff78; }
+.toast7.story .toast7-l { background: #ffe08a; color: #ffe08a; }
+.toast7-t { white-space: normal; line-height: 18px; color: #ece4c8; }
+.toast7.warn .toast7-t { color: #ffd08a; }
 .toast7.story .toast7-t { color: #fff0c8; }
-.toast7-t b { color: #f2b518; font-weight: 800; }
-.toast7.story .toast7-t b { color: #ffcf5a; }
+.toast7-t b { color: #ffe39a; font-weight: normal; }
+.toast7.story .toast7-t b { color: #ffe08a; }
 @keyframes toast7-in { from { opacity: 0; transform: translateY(-18px); } to { opacity: 1; transform: none; } }
 `;
   document.head.append(st);

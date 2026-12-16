@@ -62,7 +62,7 @@ export class BuildDetail {
   isOpen = false;
 
   constructor(readonly f: Factory, readonly host: { inHand(): FKind | null; moving(): boolean; view(): 'normal' | 'blueprint' }) {
-    const p = (this.pan = panel({ title: 'BUILDING DATA', tone: 'teal', seed: 29, serial: 'SPEC SHEET', lamps: ['green', 'amber', 'red'], glands: 1, knobs: 2, stencil: 'SETTLEMENT WORKS', cls: 'bd' }));
+    const p = (this.pan = panel({ title: 'BUILDING DATA', tone: 'gun', seed: 29, serial: 'SPEC SHEET', lamps: ['green', 'amber', 'red'], glands: 1, knobs: 2, stencil: 'SETTLEMENT WORKS', cls: 'bd' }));
     this.root = p.el;
     p.body.innerHTML = `<div class="bd-top"></div><div class="bd-pic"><canvas width="${PW * PIC_RES}" height="${PH * PIC_RES}"></canvas></div><div class="bd-body"></div>`;
     this.top = p.body.querySelector('.bd-top')!; this.bodyEl = p.body.querySelector('.bd-body')!;

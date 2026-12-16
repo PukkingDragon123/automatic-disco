@@ -204,22 +204,7 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bk.on { visibility: visible; transform: none; transition: transform .55s cubic-bezier(.2,.9,.3,1.12); }
 .bk.out { visibility: hidden; transform: translateY(calc(100% + 40px)); transition: transform .3s cubic-bezier(.55,0,.85,.35), visibility 0s .3s; } /* HUD v8: hidden once it has slid out (it stayed visible off screen) */
 .bk > .kp-body { display: grid; grid-template-columns: 204px 1fr; gap: 10px; height: 100%; }
-.bk-tabs { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 58px; gap: 0 2px; align-content: start; }
-/* V9 UI: floating category icons (sprite, short name in the category's colour, count tag), the shown one on a lit plinth */
-.bk9-tab { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; border: 0; padding: 0 0 2px; margin: 0; background: none; cursor: pointer; min-width: 0; }
-.bk9-tab .bk9-ic { position: relative; z-index: 1; width: 32px; height: 32px; image-rendering: pixelated; filter: drop-shadow(2px 2px 0 #08090c); transition: transform .22s cubic-bezier(.2,.9,.3,1.6), filter .15s; animation: bk9-bob 3s ease-in-out infinite alternate; }
-.bk9-tab:nth-child(2n) .bk9-ic { animation-delay: -1.3s; } .bk9-tab:nth-child(3n) .bk9-ic { animation-delay: -.7s; }
-@keyframes bk9-bob { from { translate: 0 1px; } to { translate: 0 -2px; } }
-.bk9-tab .bk9-pad { position: absolute; left: 50%; top: 22px; width: 60px; height: 30px; transform: translateX(-50%); image-rendering: pixelated; opacity: 0; transition: opacity .2s; pointer-events: none; }
-.bk9-tab .bk9-nm { position: relative; z-index: 1; font: 18px/18px 'OW Text', monospace; -webkit-font-smoothing: none; color: var(--acc); white-space: nowrap; text-shadow: -2px 0 #08090c, 2px 0 #08090c, 0 -2px #08090c, 0 2px #08090c, 2px 2px #08090c; max-width: 100%; overflow: hidden; text-overflow: clip; }
-.bk9-tab .bk-tab-n { position: absolute; right: 8px; top: 2px; z-index: 2; min-width: 14px; padding: 0 2px; font: 11px/13px 'OW Num', monospace; color: #08090c !important; background: var(--acc); box-shadow: 0 0 0 1px #08090c, 1px 1px 0 1px #08090c; text-align: center; }
-.bk9-tab:hover .bk9-ic { transform: translateY(-3px) scale(1.1); filter: drop-shadow(2px 2px 0 #08090c) drop-shadow(0 0 5px var(--acc)); }
-.bk9-tab:hover .bk9-nm, .bk9-tab.on .bk9-nm { color: var(--acc-top); }
-.bk9-tab.on .bk9-pad { opacity: 1; }
-.bk9-tab.on .bk9-ic { transform: translateY(-6px) scale(1.12); filter: drop-shadow(2px 2px 0 #08090c) drop-shadow(0 0 6px var(--acc)); animation: none; }
-.bk9-tab.dead .bk9-ic { filter: grayscale(.8) brightness(.55) drop-shadow(2px 2px 0 #08090c); }
-.bk9-tab.dead .bk9-nm { color: #7a7260; }
-.bk9-tab.dead .bk-tab-n { background: #5a5446; }
+.bk-tabs { display: flex; flex-direction: column; gap: 2px; }
 .bk-tab .kkey-t { justify-content: space-between !important; padding: 0 6px 0 8px; box-sizing: border-box; }
 .bk-tab .bk-tab-n { font-weight: normal; color: #6a4a18; }
 .bk-tab.dead .kkey-t.k7-t16 { color: #6e6450; }
@@ -343,12 +328,6 @@ body.bp-on .hud.cx > .cx-top { translate: 0 -120%; opacity: 0; pointer-events: n
 .bv.out { visibility: hidden; transform: translateY(-170px); transition: transform .28s cubic-bezier(.55,0,.85,.35), visibility 0s .28s; }
 .bv-keys { display: flex; gap: 8px; justify-content: center; }
 .bv-t.k7-t16 { text-align: center; margin-top: 8px; color: #ddd8c2; }
-/* V9 UI: the VIEW switch floats (no housing, no title plate, no words): three icons over the top of the view */
-.bv.kp > .kp-cv { display: none !important; }
-.bv.kp { height: 112px; width: 360px; margin-left: -180px; pointer-events: none; }
-.bv.kp > .kp-body { position: absolute; inset: 0; padding: 0 !important; pointer-events: none; }
-.bv .bv-keys { gap: 14px; pointer-events: auto; }
-.bv .bv-t { display: none; }
 
 /* the floating cards over the map wear gun metal in the normal view (blueprint stock in the blueprint) */
 body.bp-view-normal .bp-card { background: #3a3f45 var(--bp-gun) repeat; background-size: 64px 64px;

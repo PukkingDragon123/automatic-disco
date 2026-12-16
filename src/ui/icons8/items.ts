@@ -13,7 +13,8 @@ import { colorOf, cFlags, F_EMIT, F_GLOSS, F_METAL, F_GLASS } from '../../world/
 import { setItemPicture } from '../../factory/items';
 import { bake, dpr } from './studio';
 import { freeModel } from './kit';
-import { pxURL, hasPx } from './px';
+import { pxURL } from './px';
+import { PX } from './px.gen';
 
 const mats = new Map<string, THREE.Material>();
 function itemMat(k: string): THREE.Material {
@@ -72,7 +73,7 @@ setItemPicture(itemPictureURL);
 // the two common sizes are baked in idle time after boot (a stores window full of items opens without a stall)
 setTimeout(() => {
   const ric = (globalThis as unknown as { requestIdleCallback?: (f: (d: { timeRemaining(): number }) => void, o?: { timeout: number }) => number }).requestIdleCallback;
-  const todo: [string, number][] = []; for (const id of Object.keys(FORMS)) if (!hasPx('item:' + id)) for (const n of [32, 64]) todo.push([id, pow2(n * dprI())]);
+  const todo: [string, number][] = []; for (const id of Object.keys(FORMS)) if (!PX['item:' + id]) for (const n of [32, 64]) todo.push([id, pow2(n * dprI())]);
   if (!todo.length) return;
   const step = (d?: { timeRemaining(): number }) => { do { const [id, m] = todo.shift()!; master(id, m); } while (todo.length && d && d.timeRemaining() > 10); if (todo.length) { if (ric) ric(step, { timeout: 3000 }); else setTimeout(step, 80); } };
   if (ric) ric(step, { timeout: 3000 }); else setTimeout(step, 80);

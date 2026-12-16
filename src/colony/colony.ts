@@ -542,8 +542,7 @@ export class Colony {
     if (this.fail$.on) return true;
     if (!this.ready) { return false; }
     if (k === ' ') { this.g.paused = !this.g.paused; sfx('click', this.g.paused ? 0.7 : 1.2, 0.6); this.g.emit('time', { paused: this.g.paused, speed: this.g.speed }); return true; }
-    // polish 3: the number keys 1-8 belong to the tool rack (HUD v10); the clock steps with + and - (or its throttle)
-    if ((k === '+' || k === '=' || k === '-') && !e.ctrlKey && !e.altKey) { if (k === '-' && this.g.speed <= 1) { if (!this.g.paused) this.togglePause(); } else this.setSpeed(this.g.paused && k !== '-' ? this.g.speed : this.g.speed + (k === '-' ? -1 : 1)); return true; }
+    if ((k === '1' || k === '2' || k === '3') && !e.ctrlKey && !e.altKey) { this.setSpeed(Number(k)); return true; }
     if (k === 'Escape' && this.fabPanel.open) { this.fabPanel.close(); return true; }
     if (k === 'c' && this.ctl.k === 'rts' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) { this.fabPanel.toggle(); return true; }
     if (k === 'Escape') { if (this.ctl.k !== 'rts') { this.release(); return true; } if (this.sel) { this.select(null); return true; } return false; }

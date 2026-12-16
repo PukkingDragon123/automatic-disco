@@ -6,6 +6,7 @@
 // the pointer in whole-pixel steps, drag pans with a fling, double-click zooms in, click looks there and closes.
 import type { Game } from '../../game/game';
 import { Px, P, INK, hex } from '../kit/px';
+import { plate, skin, pxCanvas } from '../kit/mat';
 import { floatIcon } from '../kit/floatIcon';
 import { uiSfx } from '../kit/sound';
 import { transition } from '../kit/transitions';
@@ -16,9 +17,7 @@ import { type MarkKind } from './glyphs';
 import { hudIcon, hudIconBitmap } from './icons3d';
 import * as THREE from 'three';
 import { panel, kv, keyHint, showTip, hideTip, bindTip, pkey, type Panel, type Kv, type PKey, type TipContent } from '../kit/panel';
-import { bitText, bitMeasure, bitIsReady, bitReady } from '../kit/bitfont';
-import { accVars } from './enamel';
-import { key as indKey } from './ind';
+import { bitText, bitMeasure } from '../kit/bitfont';
 import { frame8, installFrame8CSS, vwz, vhz, hudZoom, type Frame8 } from './frame8';
 /** what each mark is (legend + tooltips) */
 const KIND_INFO: Partial<Record<MarkKind, [string, string]>> = {
@@ -69,19 +68,15 @@ export class MiniMap {
     const el = this.el = document.createElement('div'); el.className = 'h7-mini';
     const box = this.box = document.createElement('div'); box.className = 'm8-box'; el.append(box);
     const row = document.createElement('div'); row.className = 'm8-row';
-    const well = document.createElement('div'); well.className = 'm8-well';
+    const well = document.createElement('div'); well.className = 'm8-well'; well.dataset.w8 = 'glass';
     this.cv = document.createElement('canvas'); this.cv.className = 'h7-mini-cv';
     this.c = this.cv.getContext('2d')!;
     well.append(this.cv);
     const rail = document.createElement('div'); rail.className = 'm8-rail';
     const from = () => { const r = this.cv.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
     const key = (id: string, icon: string | null, label: string, fn: () => void, tip: () => TipContent) => {
-      // V9 UI: floating icons beside the bezel (no keycaps): the glyph lifts and tilts on hover, pops on a press
-      const b = document.createElement('button') as unknown as PKey; b.type = 'button'; b.className = 'm9-key';
-      b.append(indKey());
-      if (icon) b.append(hudIcon(icon, 26, '', 'm8-kic')); else { const t = document.createElement('span'); t.className = 'ind-st m9-kt'; t.textContent = label; b.append(t); }
-      b.addEventListener('click', () => { uiSfx('click', 0.5); fn(); });
-      b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') uiSfx('hover', 0.3); });
+      const ic = icon ? hudIcon(icon, 24, '', 'm8-kic') : undefined;
+      const b = pkey(icon ? '' : label, fn, { w: 40, h: 34, tone: 'cream', lamp: false, sound: 'click', icon: ic });
       b.dataset.k = id; b.setAttribute('aria-label', label);
       b.addEventListener('pointerdown', (e) => e.stopPropagation());
       bindTip(b, tip);
@@ -97,17 +92,10 @@ export class MiniMap {
     this.cap = document.createElement('div'); this.cap.className = 'k8-cap m8-cap';
     box.append(row, this.cap);
     this.mapIcon = { el: this.btns.map };
-    const size = () => { const css = vwz() < 1500 || vhz() < 800 ? 168 : 200; if (css !== this.css) { this.css = css; this.acc = 0; } well.style.width = well.style.height = css + 36 + 'px'; const d = Math.max(1, Math.min(4, (devicePixelRatio || 1) * hudZoom())); this.cv.width = this.cv.height = Math.round(css * d); this.cv.style.width = this.cv.style.height = css + 'px'; };
+    const size = () => { const css = vwz() < 1500 || vhz() < 800 ? 168 : 200; if (css !== this.css) { this.css = css; this.acc = 0; } well.style.width = well.style.height = css + 'px'; const d = Math.max(1, Math.min(4, (devicePixelRatio || 1) * hudZoom())); this.cv.width = this.cv.height = Math.round(css * d); this.cv.style.width = this.cv.style.height = css + 'px'; };
     size(); addEventListener('resize', size);
     const name = String((g as unknown as { regionName?: string }).regionName ?? 'REGION').toUpperCase();
-    // V9 UI: a CHUNKY BEZEL round the map (thick teal enamel, brass bead, four big screws, a sunk window) and the
-    // region's name on a brass plate across its top edge; no housing round the rest
-    // V9 4.2: the map is a screen behind glass in a bolted steel window frame, on a grey steel plate with the rail's
-    // push keys; the region's name stencilled on an aluminium data plate across the frame's top
-    box.classList.add('ind-p', 'grey'); well.classList.add('ind-fr');
-    const glassEl = document.createElement('i'); glassEl.className = 'ind-glass m9-glass'; well.append(glassEl);
-    const plateEl = document.createElement('div'); plateEl.className = 'm9-plate ind-np'; const plateTx = document.createElement('span'); plateTx.className = 'ind-st'; plateTx.textContent = name; plateEl.append(plateTx); well.append(plateEl);
-    accVars(el, 'map');
+    requestAnimationFrame(() => { this.fr = frame8(box, { tone: 'gun', plate: ['SURVEY · ' + name, name], lamps: ['green'], seed: 29 }); });
     box.addEventListener('pointerdown', (e) => e.stopPropagation());
     const at = (e: MouseEvent) => { const r = this.cv.getBoundingClientRect(), v = this.view(); return { x: v.x0 + ((e.clientX - r.left) / r.width) * v.span, z: v.z0 + ((e.clientY - r.top) / r.height) * v.span }; };
     this.cv.addEventListener('pointerdown', (e) => { e.stopPropagation(); const p = at(e); if (e.button === 2) { order(g, p.x, p.z); return; } g.cam?.lookAt?.(p.x, p.z); uiSfx('tick', 0.4); });
@@ -116,23 +104,13 @@ export class MiniMap {
     this.cv.addEventListener('wheel', (e) => { e.preventDefault(); this.setZoom(this.zoom + (e.deltaY < 0 ? 1 : -1)); }, { passive: false });
     bindTip(well, () => ({ title: name, sub: 'SURVEY WINDOW', desc: 'Click to look there; right-click sends the selected units; the wheel zooms; double-click opens the survey map.', hint: [['M', 'survey map'], ['O', 'empire']] }));
     this.caption();
-    // the names are written in the pixel face: repaint once it has loaded
-    void bitReady().then(() => { this.acc = 0; });
     onFrame((dt) => { if (!this.el.isConnected) return false; this.update(dt); return true; });
   }
   /** a badge on one of the rail's keys (the empire's news) */
   badge(id: string, n: number | string | null) { const b = this.badges[id]; if (!b) return; b.textContent = n === null ? '' : String(n); b.classList.toggle('on', n !== null && n !== 0 && n !== ''); }
   private setZoom(z: number) { const n = Math.max(1, Math.min(3, z)); if (n === this.zoom) { uiSfx('error', 0.25); return; } this.zoom = n; this.acc = 0; uiSfx('tick', 0.45, 0.8 + n * 0.1); this.caption(); this.btns.in?.setDisabled(n >= 3); this.btns.out?.setDisabled(n <= 1); }
   private seenK = 0;
-  /** under the glass, spaced out: the layer, the survey as a small bar and a number (the tooltip names it), the zoom */
-  private capK = '';
-  private caption() {
-    const k = `${this.layer}|${this.seenK}|${this.zoom}`; if (k === this.capK) return; this.capK = k;
-    const sp = (cls: string, t = '') => { const e = document.createElement('span'); e.className = cls; e.textContent = t; return e; };
-    const bar = sp('m9-bar'), fill = document.createElement('i'); fill.style.width = Math.max(0, Math.min(100, this.seenK)) + '%'; bar.append(fill);
-    const sv = sp('m9-sv'); sv.append(bar, sp('', `${this.seenK}%`)); sv.title = `${this.seenK}% of the region surveyed`;
-    this.cap.replaceChildren(sp('m9-l', LAYER8[this.layer][0]), sv, sp('m9-z', `${this.zoom}x`));
-  }
+  private caption() { const t = `${LAYER8[this.layer][0]} · ${this.seenK}% SURVEYED · ${this.zoom}x`; if (this.cap.textContent !== t) this.cap.textContent = t; }
   /** the region square shown (world metres): the whole region at 1x, round the camera's view closer in */
   private view() {
     const N = this.g.region?.N ?? 160, span = N / this.zoom;
@@ -174,29 +152,20 @@ export class MiniMap {
     // the camera's view
     const q = viewQuad(g); if (q) { c.strokeStyle = hex(P.snow[5]); c.lineWidth = Math.max(1, Math.round(1.5 * d)); c.beginPath(); q.forEach(([x, z], i) => { const [X, Y] = P2(x, z); if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); c.closePath(); c.stroke(); }
     // the names of the nearest seen landmarks, written on the glass (Alagard, inked), never over each other
-    // (never in a fallback face: the names wait for the pixel face to load)
-    if (this.layer !== 'people' && bitIsReady()) {
-      // (the north letter in the top-right corner is kept clear)
-      const pod = col?.pod, boxes: [number, number, number, number][] = [[W - Math.round(26 * d), 0, Math.round(26 * d), Math.round(32 * d)]];
+    if (this.layer !== 'people') {
+      const pod = col?.pod, boxes: [number, number, number, number][] = [];
       const near = this.marks.filter((m) => seen(m.x, m.z) && (m.kind !== 'peak' || m.big)).map((m) => ({ m, dd: pod ? Math.hypot(m.x - pod.x, m.z - pod.z) : 0 })).sort((a, b) => a.dd - b.dd).slice(0, 4);
       for (const { m } of near) {
         const [x, y] = P2(m.x, m.z); if (x < 0 || y < 0 || x > W || y > W) continue;
-        // beside the mark (right, else left), else centred above or below it; always whole inside the glass, clear of
-        // the bezel's sunk rim (a name flipped left of a mark near the edge was cut by the rim)
-        const tw = bitMeasure(m.name) * d, th = 18 * d, E = 7 * d;
-        if (tw > W - 2 * E) continue;
-        const fit = (tx: number, ty: number) => tx >= E && tx + tw <= W - E && ty >= 3 * d && ty + th <= W - 3 * d && !boxes.some(([a, b, w2, h2]) => tx < a + w2 && tx + tw > a && ty < b + h2 && ty + th > b);
-        const cx = Math.round(x - tw / 2), cands: [number, number][] = [[Math.round(x + 10 * d), Math.round(y - 9 * d)], [Math.round(x - 10 * d - tw), Math.round(y - 9 * d)], [cx, Math.round(y - th - 6 * d)], [cx, Math.round(y + 6 * d)]];
-        const clampX = (v: number) => Math.max(E, Math.min(W - E - tw, v));
-        const pick = cands.find(([a, b]) => fit(a, b)) ?? cands.slice(2).map(([a, b]) => [clampX(a), b] as [number, number]).find(([a, b]) => fit(a, b));
-        if (!pick) continue;
-        const [tx, ty] = pick;
+        const tw = bitMeasure(m.name) * d, th = 18 * d; let tx = Math.round(x + 10 * d), ty = Math.round(y - 9 * d);
+        if (tx + tw > W - 4 * d) tx = Math.round(x - 10 * d - tw); tx = Math.max(Math.round(3 * d), tx); ty = Math.max(Math.round(2 * d), Math.min(W - th, ty));
+        if (boxes.some(([a, b, w2, h2]) => tx < a + w2 && tx + tw > a && ty < b + h2 && ty + th > b)) continue;
         boxes.push([tx, ty, tw, th]);
         bitText(c, m.name, tx, ty, { scale: d, color: m.kind === 'danger' ? '#ff9a7a' : m.kind === 'ore' || m.kind === 'crystal' ? '#ffd98a' : '#efe4c4' });
       }
     }
     // north
-    if (bitIsReady()) bitText(c, 'N', W - Math.round(16 * d), Math.round(4 * d), { scale: d, color: '#ffd98a' });
+    bitText(c, 'N', W - Math.round(16 * d), Math.round(4 * d), { scale: d, color: '#ffd98a' });
   }
 }
 
@@ -351,23 +320,7 @@ export class MapScreen {
     if (this.layers.marks) for (const m of this.base!.marks) { if (m.kind === 'peak' || !seen(m.x, m.z)) continue; const [x, y] = P2(m.x, m.z); glyph(m.kind, x, y, m.key, m.name); }
     if (this.layers.marks) for (const m of this.base!.marks) if (m.kind === 'peak' && seen(m.x, m.z)) { const [x, y] = P2(m.x, m.z); marks.push({ x, y: y - 8, r: 14, name: m.name, key: m.key }); }
     // landmark names written on the map (Alagard, inked), when there is room for them
-    if (this.layers.marks && zs >= 3 && bitIsReady()) {
-      // names beside their marks (right, else left, above, below), never over another name: seams lie in clusters, so
-      // a name that finds no clear place is left to the tooltip; the same name close by (one seam's two ends) once
-      c.imageSmoothingEnabled = false;
-      const boxes: [number, number, number, number][] = [], said: [string, number, number][] = [];
-      for (const m of this.base!.marks) {
-        if (!seen(m.x, m.z) || (m.kind === 'peak' && !m.big)) continue;
-        const [x, y] = P2(m.x, m.z); if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
-        if (said.some(([n, a2, b2]) => n === m.name && Math.hypot(a2 - x, b2 - y) < 90)) continue;
-        const tw = bitMeasure(m.name), th = 18;
-        const free = (tx: number, ty: number) => !boxes.some(([a2, b2, w2, h2]) => tx < a2 + w2 + 4 && tx + tw + 4 > a2 && ty < b2 + h2 && ty + th > b2);
-        const pick = ([[x + 14, y - 9], [x - 14 - tw, y - 9], [x - tw / 2, y - 30], [x - tw / 2, y + 12]] as [number, number][]).find(([tx, ty]) => free(tx, ty));
-        if (!pick) continue;
-        boxes.push([pick[0], pick[1], tw, th]); said.push([m.name, x, y]);
-        bitText(c, m.name, Math.round(pick[0]), Math.round(pick[1]), { color: m.kind === 'danger' ? '#ff9a7a' : m.kind === 'ore' || m.kind === 'crystal' ? '#ffd98a' : '#efe4c4' });
-      }
-    }
+    if (this.layers.marks && zs >= 3) { c.imageSmoothingEnabled = false; for (const m of this.base!.marks) { if (!seen(m.x, m.z) || (m.kind === 'peak' && !m.big)) continue; const [x, y] = P2(m.x, m.z); if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue; bitText(c, m.name, x + 14, y - 9, { color: m.kind === 'danger' ? '#ff9a7a' : m.kind === 'ore' || m.kind === 'crystal' ? '#ffd98a' : '#efe4c4' }); } }
     { let seenN = 0, all = 0; const sv = g.vision?.seen; if (sv) { for (let i = 0; i < sv.length; i += 7) { all++; if (sv[i] > 0) seenN++; } } this.legRows.size?.set(`${R.N} x ${R.N} m`); this.legRows.seen?.set(sv ? `${Math.round((seenN / Math.max(1, all)) * 100)} %` : 'all'); this.legRows.marks?.set(this.base!.marks.filter((m) => seen(m.x, m.z)).length); this.legRows.zoom?.set(`${zs.toFixed(zs % 1 ? 1 : 0)}x · 16 m grid`); }
     // the control ring and the camera's view
     const col = g.colony;
@@ -432,27 +385,17 @@ function injectMapCSS() {
   if (css) return; css = true;
   const s = document.createElement('style');
   s.textContent = `
-.h7-mini { position: fixed; right: 8px; top: 8px; z-index: 35; pointer-events: none; }
-.m8-box { position: relative; padding: 0; pointer-events: none; }
-.m8-row { display: flex; gap: 2px; align-items: flex-start; flex-direction: row-reverse; }
-.m8-well { position: relative; flex: none; box-sizing: border-box; padding: 18px; pointer-events: auto; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.5)); }
-.m8-well .k7-skin { z-index: 0; }
-.h7-mini-cv { position: relative; z-index: 1; display: block; cursor: crosshair; image-rendering: pixelated; }
-.m9-plate { position: absolute; left: 50%; top: -4px; transform: translateX(-50%); z-index: 3; padding: 0 12px; max-width: 70%; overflow: hidden; text-overflow: ellipsis; color: #2a1c08 !important; text-shadow: 0 1px 0 rgba(255,236,170,.6) !important; font-size: 18px; line-height: 20px; isolation: isolate; pointer-events: none; }
-.m9-plate .k7-skin { z-index: -1 !important; }
-.m8-rail { display: flex; flex-direction: column; gap: 0; padding-top: 16px; pointer-events: auto; }
-.m9-key { position: relative; width: 36px; height: 34px; border: 0; padding: 0; margin: 0; background: none; cursor: pointer; display: grid; place-items: center; }
-.m9-key canvas { display: block; width: 26px; height: 26px; filter: drop-shadow(2px 2px 0 #08090c); transition: transform .2s cubic-bezier(.2,.9,.3,1.6), filter .15s; }
-.m9-key:hover canvas { transform: translateY(-2px) rotate(-8deg) scale(1.1); filter: drop-shadow(2px 2px 0 #08090c) drop-shadow(0 0 5px var(--acc)); }
-.m9-kt { font-size: 18px; color: var(--acc); transition: transform .2s cubic-bezier(.2,.9,.3,1.6); }
-.m9-key:hover .m9-kt { color: var(--acc-top); transform: scale(1.25); }
-.m8-badge { position: absolute; right: -6px; top: -6px; z-index: 3; display: none; min-width: 16px; height: 16px; padding: 0 3px; font: 11px/16px 'OW Num', monospace; font-style: normal; color: #fff4d8; text-align: center; background: #c8301e; box-shadow: 0 0 0 1px #08090c; }
+.h7-mini { position: fixed; right: 12px; top: 12px; z-index: 35; pointer-events: none; }
+.m8-box { position: relative; padding: 36px 14px 12px 16px; pointer-events: auto; }
+.m8-row { display: flex; gap: 12px; align-items: flex-start; }
+.m8-well { position: relative; flex: none; }
+.h7-mini-cv { display: block; cursor: crosshair; image-rendering: pixelated; }
+.m8-rail { display: flex; flex-direction: column; gap: 6px; }
+.m8-rail .kkey-ic { width: 24px; height: 24px; }
+.m8-rail .kkey .kkey-t.k7-t16 { font-size: 16px; }
+.m8-badge { position: absolute; right: -6px; top: -6px; z-index: 3; display: none; min-width: 16px; height: 16px; padding: 0 3px; font: 11px/16px 'OW Num', monospace; font-style: normal; color: #fff4d8; text-align: center; background: #c8301e; box-shadow: 0 0 0 1px #08090c, 1px 2px 0 #08090c; }
 .m8-badge.on { display: block; animation: k7-pulse 1.1s ease-in-out infinite; }
-.m8-cap { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 4px 22px 0 58px; font-family: 'OW Num', monospace; font-size: 11px; line-height: 12px; letter-spacing: .08em; color: var(--acc); text-shadow: -1px 0 #08090c, 1px 0 #08090c, 0 -1px #08090c, 0 1px #08090c, 1px 2px #08090c; pointer-events: none; white-space: nowrap; }
-.m8-cap .m9-sv { display: inline-flex; align-items: center; gap: 5px; color: #e8f0e0; }
-.m8-cap .m9-bar { position: relative; width: 40px; height: 4px; background: #10161a; box-shadow: 0 0 0 1px #08090c; }
-.m8-cap .m9-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--acc-top); box-shadow: 0 0 4px var(--acc); }
-.m8-cap .m9-z { color: var(--acc-top); }
+.m8-cap { margin-top: 8px; text-align: left; }
 .h7-map { position: fixed; inset: 0; z-index: 9300; display: none; align-items: center; justify-content: center; background: radial-gradient(ellipse at 50% 50%, rgba(6,7,9,.6), rgba(6,7,9,.92)); }
 .h7-map.on { display: flex; gap: 22px; }
 .h7-map-leg { width: 336px; flex: none; align-self: center; }
@@ -470,26 +413,6 @@ function injectMapCSS() {
 .h7-map-rail { position: absolute !important; right: 64px; top: 7px; z-index: 3; display: flex; gap: 6px; align-items: center; }
 .h7-map-rail .m8-kic { width: 20px; height: 20px; }
 .h7-map-scale { position: absolute; bottom: 16px; z-index: 2; pointer-events: none; }
-/* ---- V9 4.2 · the survey window: a screen in a bolted frame on a grey steel plate, push keys beside it */
-.m8-box { padding: 8px 8px 8px 6px; --ind-b: 18px; }
-.m8-well { padding: 18px; filter: none; --ind-fo: -9px; --ind-fb: 13px; }
-.m8-well::before { content: ''; position: absolute; inset: 14px; background: #040505; box-shadow: inset 0 0 0 1px #000; }
-.m9-glass { inset: 18px; }
-.m9-plate { top: 0; padding: 2px 12px 1px; --ind-b: 9px; z-index: 6; color: var(--ind-ink) !important; text-shadow: none !important; font-size: 13px; line-height: 15px; white-space: nowrap; }
-.m9-plate .ind-st { font-size: 13px; letter-spacing: .14em; }
-.m8-rail { gap: 4px; padding-top: 18px; }
-.m9-key { width: 32px; height: 32px; }
-.m9-key .ind-key { position: absolute; inset: 1px; width: 30px; height: 30px; }
-.m9-key canvas { position: relative; z-index: 1; width: 20px; height: 20px; filter: none; }
-.m9-key:hover canvas { transform: none; filter: brightness(1.2); }
-.m9-key:active canvas, .m9-key:active .m9-kt { translate: 0 1px; }
-.m9-kt { position: relative; z-index: 1; font-size: 16px; line-height: 16px; color: var(--ind-paint); }
-.m9-key:hover .m9-kt { color: #fff; transform: none; }
-.m8-cap { margin: 2px 14px 0 46px; font-family: 'IND Stencil', monospace; font-size: 10px; letter-spacing: .12em; color: var(--ind-paint); text-shadow: 0 1px 0 rgba(0,0,0,.75); }
-.m8-cap .m9-sv { color: var(--ind-paint); }
-.m8-cap .m9-bar { background: #0b0d0d; box-shadow: inset 0 1px 1px #000, 0 1px 0 rgba(255,255,255,.12); }
-.m8-cap .m9-bar i { background: var(--ind-grn); box-shadow: 0 0 4px var(--ind-grn); }
-.m8-cap .m9-z { color: var(--ind-yel); }
 `;
   document.head.append(s);
 }

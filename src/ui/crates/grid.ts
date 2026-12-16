@@ -15,12 +15,13 @@ import { KIND_INFO, PAINTS, PAINT_IDS, LOGO_IDS } from '../../inv/kinds';
 import { drawLogoBadge } from '../../inv/tex';
 import { LOGOS, LOGO_NAME } from '../../inv/logos';
 import { injectCrateCSS } from './style';
-import { loadMats, onMats, gaugeRect, GLYPH, Pen, type PanelLayout } from './mat';
+import { panelURL, plainURL, ctlURL, cardURL, lampURL, loadMats, onMats, gaugeRect, GLYPH, MAT, Pen, type PanelLayout } from './mat';
 import { RAMPS } from '../../art/palette';
 import { frame, panelSpec, type Frame } from '../kit/panel';
 import type { Tone } from '../kit/machine';
-import { ctlKeyURL, paintTray, indReady, indLoaded, indKitURL } from '../kit/ind2d';
-import { installIndCSS } from '../hud7/ind';
+import { Px, bevel, glassWell, P as KP } from '../kit/px';
+import { libFill } from '../kit/libmat';
+import { pxCanvas } from '../kit/mat';
 import { hudIconBitmap } from '../hud7/icons3d';
 import { sfx } from '../../audio/audio';
 
@@ -34,11 +35,6 @@ export type InvEvent = 'opened' | 'sorted' | 'filtered' | 'split' | 'moved' | 'm
 const F = 8, HEAD = 20, CTRL = 16, GAP = 3, CELL = 36, FOOT = 12, MINW = 236;
 /** the kit housing's tone for each kind of container */
 const KIT_TONE: Partial<Record<string, Tone>> = { hold: 'gun', crate: 'brass', st_bin: 'olive', st_pit: 'dark', st_bunker: 'steel', st_freezer: 'blue', st_tank: 'teal', silo: 'cream', st_cabinet: 'red', st_vault: 'brass' };
-/** the painted plate (hud7/ind.ts .ind-p) a kit tone is drawn in, for the settings plate under the window */
-const PLATE: Record<Tone, string> = { gun: 'grey', steel: 'grey', cream: 'grey', olive: 'olive', brass: 'olive', blue: 'olive', dark: 'dark', red: 'dark', teal: 'dark', yellow: 'yellow' };
-/** device px per art px for the painted parts (keys, tray): the window's scale times the screen's density */
-const res = () => ik() * Math.max(1, Math.min(3, devicePixelRatio || 1));
-const lampOf = (on: boolean) => indKitURL(on ? 'lamp_amber_on' : 'lamp_amber_off');
 const i3 = new Map<string, string>();
 const icon3dURL = (n: string) => { let u = i3.get(n); if (!u) { u = hudIconBitmap(n, 48)?.toDataURL('image/png') ?? ''; i3.set(n, u); } return u; };
 export function layoutOf(c: Container, fill = 0): PanelLayout {
@@ -72,7 +68,7 @@ class InvWindow {
       <div class="inv-foot"><div class="gauge"><b></b></div><div class="nums"><span class="cells"></span><span class="mass"></span></div></div><div class="inv-note"></div>`;
     this.plate = r.querySelector('canvas.plate')!;
     this.gridEl = r.querySelector('.inv-grid')!; this.chips = r.querySelector('.chips')!; this.srt = r.querySelector('.srt')!;
-    this.foot = r.querySelector('.inv-foot')!; this.note = r.querySelector('.inv-note')!; this.note.classList.add('ind-p', 'dark');
+    this.foot = r.querySelector('.inv-foot')!; this.note = r.querySelector('.inv-note')!;
     this.searchEl = r.querySelector('.inv-search')!; this.search = r.querySelector('input')!;
     this.setEl = document.createElement('div'); this.setEl.className = 'inv-set'; this.setEl.style.display = 'none'; r.appendChild(this.setEl);
     this.drop = document.createElement('div'); this.drop.className = 'inv-drop'; this.drop.style.display = 'none';
@@ -127,8 +123,10 @@ class InvWindow {
     Object.assign(head.style, { left: px(F), top: px(F), width: px(L.w - 2 * F), height: px(HEAD) });
     drawLogoBadge(this.plate.getContext('2d')!, this.c.logo, this.c.color, 16, 16);
     r.querySelector('.lab')!.textContent = this.c.label;
+    const m = MAT[this.c.kind];
+    r.querySelector<HTMLElement>('.lab')!.style.color = '#' + m.light.toString(16).padStart(6, '0');
     const pri = r.querySelector<HTMLDivElement>('.inv-pri')!;
-    pri.innerHTML = this.c.kind === 'hold' ? '' : [1, 2, 3, 4, 5].map((q) => `<img src="${lampOf(q <= this.c.priority)}">`).join('');
+    pri.innerHTML = this.c.kind === 'hold' ? '' : [1, 2, 3, 4, 5].map((q) => `<img src="${lampURL(q <= this.c.priority)}">`).join('');
     const gear = r.querySelector<HTMLImageElement>('.gear')!; gear.style.display = this.c.kind === 'hold' ? 'none' : '';
     const ctrls = r.querySelector<HTMLDivElement>('.inv-ctrls')!;
     Object.assign(ctrls.style, { left: px(F + 1), top: px(L.ctrlY), width: px(L.w - 2 * F - 2), height: px(CTRL) });
@@ -140,34 +138,35 @@ class InvWindow {
     this.paintCtls();
   }
   private fr: Frame | null = null; private cellsCv: HTMLCanvasElement | null = null; private cellsKey = '';
-  /** the grid's cells: a charcoal steel tray on the housing, a pocket sunk into it per cell (painted by the kit's
-   *  industrial painter at the screen's own resolution) */
+  /** the grid's cells as sunk kit wells: a steel cup, a dark rubber bed, a lit lip (art px at the window's scale) */
   private paintCells(L: PanelLayout, k: number) {
-    const R = res(), M = 3, key = `${L.cols}x${L.rows}|${k}|${R}|${indLoaded()}`; if (key === this.cellsKey) return; this.cellsKey = key;
-    const W = L.cols * CELL + M * 2, H = L.rows * CELL + M * 2, cv = document.createElement('canvas');
-    cv.className = 'inv-cells'; cv.width = Math.round((W * R) / k) * k; cv.height = Math.round((H * R) / k) * k;
-    Object.assign(cv.style, { left: -M * k + 'px', top: -M * k + 'px', width: W * k + 'px', height: H * k + 'px' });
-    paintTray(cv.getContext('2d')!, L.cols, L.rows, CELL, M, R);
+    const key = `${L.cols}x${L.rows}|${k}`; if (key === this.cellsKey) return; this.cellsKey = key;
+    const W = L.cols * CELL, H = L.rows * CELL, p = new Px(W, H);
+    libFill(p, 'gun', { k: 0.7 });
+    for (let y = 0; y < L.rows; y++) for (let x = 0; x < L.cols; x++) {
+      const X = x * CELL, Y = y * CELL;
+      bevel(p, X + 1, Y + 1, CELL - 2, CELL - 2, KP.steel, { sunk: true, chamfer: 2 });
+      glassWell(p, X + 3, Y + 3, CELL - 6, CELL - 6, 0x161a1c, { glare: false });
+    }
+    const cv = pxCanvas(p, k, 'inv-cells');
     if (this.cellsCv) this.cellsCv.replaceWith(cv); else this.gridEl.prepend(cv);
     this.cellsCv = cv;
-    if (!indLoaded()) void indReady().then(() => { this.look = ''; this.ver = -1; });
   }
-  /** the sort keys (the active one latched in safety yellow), gear and close */
+  /** the material tabs: sort (active one stamped), gear and close */
   private paintCtls() {
-    const r = this.root, R = res();
-    this.srt.querySelectorAll<HTMLImageElement>('img').forEach((b, i) => { const s = SORTS[i]; b.src = ctlKeyURL(16, 16, this.sortKey === s.k ? 2 : b.matches(':hover') ? 1 : 0, GLYPH[s.g], R); });
+    const kind = this.c.kind, r = this.root;
+    this.srt.querySelectorAll<HTMLImageElement>('img').forEach((b, i) => { const s = SORTS[i]; b.src = ctlURL(kind, 16, 16, this.sortKey === s.k ? 2 : b.matches(':hover') ? 1 : 0, GLYPH[s.g], i + 1); });
     const g = r.querySelector<HTMLImageElement>('.gear')!, x = r.querySelector<HTMLImageElement>('.x')!;
     // settings and close: icons rendered from 3D models (the gear and the kit's close disc), like every other panel
     g.src = icon3dURL('gear'); x.src = icon3dURL('close'); g.style.filter = this.settings ? 'drop-shadow(0 0 3px #ffd27a)' : ''; for (const e of [g, x]) e.style.imageRendering = 'auto';
-    this.searchEl.classList.toggle('on', !!this.query);
+    this.searchEl.style.backgroundImage = `url(${ctlURL(kind, 64, 16, this.query ? 2 : 0, undefined, 9)})`;
   }
-  /** a key per kind of thing held (its item stands for it), latched yellow while it filters */
+  /** a stamped tab per kind of thing held (its item stands for it) */
   private renderChips() {
-    const R = res();
     const by = new Map<ItemGroup, number>();
     for (const s of this.c.stacks) { const g = itemDef(s.item).group; by.set(g, (by.get(g) ?? 0) + s.n); }
     const groups = ITEM_GROUPS.filter((g) => by.get(g.k) || this.group === g.k);
-    this.chips.innerHTML = groups.map((g) => `<button class="inv-chip" data-g="${g.k}" title="${g.name}: ${by.get(g.k) ?? 0}" style="background-image:url(${ctlKeyURL(18, 16, this.group === g.k ? 2 : 0, undefined, R)})"><img src="${itemIcon(GROUP_ICON[g.k], 32)}"></button>`).join('');
+    this.chips.innerHTML = groups.map((g, i) => `<button class="inv-chip" data-g="${g.k}" title="${g.name}: ${by.get(g.k) ?? 0}" style="background-image:url(${ctlURL(this.c.kind, 18, 16, this.group === g.k ? 2 : 0, undefined, i + 11)})"><img src="${itemIcon(GROUP_ICON[g.k], 32)}"></button>`).join('');
     this.chips.querySelectorAll<HTMLButtonElement>('button').forEach((b) => (b.onclick = () => { const g = b.dataset.g as ItemGroup; this.group = this.group === g ? null : g; sfx('click', 1.2, 0.4); this.renderChips(); this.applyFilter(); this.ui.fire('filtered', this.c); }));
   }
   private matches(s: Stack) {
@@ -237,7 +236,7 @@ class InvWindow {
   }
   // ---------------------------------------------------------------- the settings plate (icons, no prose)
   renderSettings() {
-    const c = this.c, el = this.setEl, k = ik(), L = this.L, R = res();
+    const c = this.c, el = this.setEl, k = ik(), L = this.L;
     el.style.display = this.settings ? '' : 'none';
     this.paintCtls();
     if (!this.settings) return;
@@ -247,12 +246,12 @@ class InvWindow {
     const g = gimg;
     el.innerHTML = `
       <div class="row">${g('type')}<input class="lbl inv-t" maxlength="10" value="${esc(c.label)}"></div>
-      <div class="row">${LOGO_IDS.map((l) => `<img class="opt" data-l="${l}" title="${LOGO_NAME[l]}" src="${ctlKeyURL(16, 16, c.logo === l ? 2 : 0, LOGOS[l], R)}">`).join('')}</div>
-      <div class="row">${g('drop')}${PAINT_IDS.map((p) => `<img class="opt sw" data-p="${p}" title="${PAINTS[p].name}" src="${swatchURL(PAINTS[p].ramp, c.color === p)}">`).join('')}<span class="sp"></span>${g('pin')}${[1, 2, 3, 4, 5].map((q) => `<img class="opt pip" data-pr="${q}" src="${lampOf(q <= c.priority)}">`).join('')}</div>
-      <div class="row picks">${g('funnel')}<div class="inv-picks">${takes.map((id) => `<button data-it="${id}" class="${c.allow.includes(id) ? 'allow' : c.deny.includes(id) ? 'deny' : ''}" title="${esc(ITEMS[id].name)}"><img src="${itemIcon(id, 32)}"></button>`).join('')}<img class="opt more" title="${this.allPicks ? 'Fewer' : 'Every item it takes'}" src="${ctlKeyURL(14, 14, this.allPicks ? 2 : 0, this.allPicks ? GLYPH.left : GLYPH.plus, R)}"></div></div>
-      <div class="row">${g('worker')}${crew.map((w, i) => `<span class="w">${esc(w.c.sp.name)}<b data-un="${i}">×</b></span>`).join('')}<img class="opt link" title="Link the nearest idle worker" src="${ctlKeyURL(14, 14, 0, GLYPH.plus, R)}"></div>`;
+      <div class="row">${LOGO_IDS.map((l) => `<img class="opt" data-l="${l}" title="${LOGO_NAME[l]}" src="${ctlURL(c.kind, 16, 16, c.logo === l ? 2 : 0, LOGOS[l], 31)}">`).join('')}</div>
+      <div class="row">${g('drop')}${PAINT_IDS.map((p) => `<img class="opt sw" data-p="${p}" title="${PAINTS[p].name}" src="${swatchURL(PAINTS[p].ramp, c.color === p)}">`).join('')}<span class="sp"></span>${g('pin')}${[1, 2, 3, 4, 5].map((q) => `<img class="opt pip" data-pr="${q}" src="${lampURL(q <= c.priority)}">`).join('')}</div>
+      <div class="row picks">${g('funnel')}<div class="inv-picks">${takes.map((id) => `<button data-it="${id}" class="${c.allow.includes(id) ? 'allow' : c.deny.includes(id) ? 'deny' : ''}" title="${esc(ITEMS[id].name)}"><img src="${itemIcon(id, 32)}"></button>`).join('')}<img class="opt more" title="${this.allPicks ? 'Fewer' : 'Every item it takes'}" src="${ctlURL(c.kind, 14, 14, this.allPicks ? 2 : 0, this.allPicks ? GLYPH.left : GLYPH.plus, 43)}"></div></div>
+      <div class="row">${g('worker')}${crew.map((w, i) => `<span class="w">${esc(w.c.sp.name)}<b data-un="${i}">×</b></span>`).join('')}<img class="opt link" title="Link the nearest idle worker" src="${ctlURL(c.kind, 14, 14, 0, GLYPH.plus, 41)}"></div>`;
     Object.assign(el.style, { width: L.w * k + 'px', top: L.h * k + 'px' });
-    el.className = `inv-set ind-p ${PLATE[KIT_TONE[c.kind] ?? 'steel']}`;
+    requestAnimationFrame(() => { const hh = Math.round(el.getBoundingClientRect().height / k); el.style.height = hh * k + 'px'; el.style.backgroundImage = `url(${plainURL(c.kind, L.w, hh, c.id + 3)})`; el.style.backgroundSize = `${L.w * k}px ${hh * k}px`; });
     const lbl = el.querySelector<HTMLInputElement>('input.lbl')!;
     lbl.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') lbl.blur(); });
     lbl.addEventListener('change', () => { c.label = lbl.value.trim().toUpperCase() || c.label; c.touch(); this.ui.store.changed(c); });
@@ -330,9 +329,8 @@ export class InvUI {
   constructor(readonly g: Game, readonly store: Storage) {
     injectCrateCSS();
     void loadMats();
-    installIndCSS();
-    this.tipEl = document.createElement('div'); this.tipEl.className = 'inv-tip ind-np'; document.body.appendChild(this.tipEl);
-    this.cardEl = document.createElement('div'); this.cardEl.className = 'inv-card ind-np'; document.body.appendChild(this.cardEl);
+    this.tipEl = document.createElement('div'); this.tipEl.className = 'inv-tip'; document.body.appendChild(this.tipEl);
+    this.cardEl = document.createElement('div'); this.cardEl.className = 'inv-card'; document.body.appendChild(this.cardEl);
     addEventListener('keydown', (e) => {
       if (!this.wins.length) return;
       if (this.drag && (e.key === 'r' || e.key === 'R')) { this.rotateDrag(); e.stopPropagation(); e.preventDefault(); }
@@ -388,7 +386,7 @@ export class InvUI {
     if (!text) { this.tipEl.style.display = 'none'; return; }
     this.tipEl.textContent = text; this.tipEl.style.display = 'block';
     const k = ik(), r = this.tipEl.getBoundingClientRect(), w = Math.ceil(r.width / k), h = Math.ceil(r.height / k);
-    Object.assign(this.tipEl.style, { width: w * k + 'px', height: h * k + 'px' });
+    Object.assign(this.tipEl.style, { width: w * k + 'px', height: h * k + 'px', backgroundImage: `url(${cardURL(w, h, 3)})`, backgroundSize: `${w * k}px ${h * k}px` });
     this.tipMove(x, y);
   }
   tipMove(x: number, y: number) { const r = this.tipEl.getBoundingClientRect(); this.tipEl.style.left = Math.round(Math.min(innerWidth - r.width - 6, x + 16)) + 'px'; this.tipEl.style.top = Math.round(Math.min(innerHeight - r.height - 6, y + 14)) + 'px'; }
@@ -403,7 +401,7 @@ export class InvUI {
       `<div class="nums"><span>${g('size')}${d.size[0]}×${d.size[1]}</span><span>${g('stack')}${s.n}/${d.stack}</span>${spoil}<span>${g('mass')}${fmtKg(d.mass * s.n)}</span></div></div>`;
     this.cardEl.style.display = 'block';
     const W = 176, H = 58;
-    Object.assign(this.cardEl.style, { width: W * k + 'px', height: H * k + 'px' });
+    Object.assign(this.cardEl.style, { width: W * k + 'px', height: H * k + 'px', backgroundImage: `url(${cardURL(W, H, 5)})`, backgroundSize: `${W * k}px ${H * k}px` });
     this.cardMove(x, y);
   }
   cardMove(x: number, y: number) { const r = this.cardEl.getBoundingClientRect(), k = ik(); this.cardEl.style.left = Math.round(Math.min(innerWidth - r.width - 8, x + 20) / k) * k + 'px'; this.cardEl.style.top = Math.round(Math.max(8, Math.min(innerHeight - r.height - 8, y + 16)) / k) * k + 'px'; }
