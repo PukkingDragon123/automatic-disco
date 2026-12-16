@@ -57,3 +57,7 @@
   - cable runs between them
   - hold R for the revolver wheel, with a recorded ratchet click per chamber (freesound CC0, credited)
 - Clock speed moved from 1/2/3 to `+`/`-`. Pixel fonts only: the condensed sans body face is gone (Pixeloid for body, Silkscreen for stencil labels, Departure Mono for numbers). Shots: `polish3/hud11_c.png`, `polish3/hud11_review.png`.
+
+## 3. The tools remade
+- `tools/blender/ui/tools11.py` rebuilds all ten hand tools in Blender as low-poly DIY builds in the kit's pixel style (claw, scanner, sampler, seeder, gravity grab, drill, welder, cannon, lift, carry). Each part has a job: taped rubber grips, hose clamps, zip ties, a salvaged battery or motor, a hand-wound coil, a strapped gas bottle, bone fingers and stock.
+- They render as 64 px pixel icons into the icon atlas (`tool:claw` is new). The rack and the wheel show them at 64 px, pixelated. Shot: `polish3/tools11.png`.

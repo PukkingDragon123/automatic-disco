@@ -54,6 +54,7 @@ export const R3D_KEYS: readonly string[] = [
   'machine:planter', 'machine:pole', 'machine:pump', 'machine:reactor', 'machine:refinery', 'machine:robotfab',
   'machine:sampler', 'machine:sawbench', 'machine:sequencer', 'machine:shed', 'machine:silo', 'machine:sluice',
   'machine:smelter', 'machine:splitter', 'machine:sprayer', 'machine:spreader', 'machine:sprinkler', 'machine:steamgen',
-  'machine:trough', 'machine:turret', 'machine:wall', 'tool:cannon', 'tool:carry', 'tool:drill',
-  'tool:grab', 'tool:lift', 'tool:sampler', 'tool:scanner', 'tool:seeder', 'tool:weld',
+  'machine:trough', 'machine:turret', 'machine:wall', 'tool:cannon', 'tool:carry', 'tool:claw',
+  'tool:drill', 'tool:grab', 'tool:lift', 'tool:sampler', 'tool:scanner', 'tool:seeder',
+  'tool:weld',
 ];

@@ -28,7 +28,7 @@ const GPX: Record<string, number> = { gear10: 51, gear16: 74, gear24: 105, ratch
 const SOCK = 8, CELL = 64, GAP = 8, RW = 612, RH = 104;
 const sockX = (i: number) => RW / 2 - (SOCK * CELL + (SOCK - 1) * GAP) / 2 + CELL / 2 + i * (CELL + GAP);
 const SOCK_Y = 42;
-const ICON: Partial<Record<ToolId, string>> = { claw: 'tool:grab' };
+const ICON: Partial<Record<ToolId, string>> = {};
 const iconOf = (t: ToolId) => ICON[t] ?? 'tool:' + t;
 
 let css = false;
@@ -41,7 +41,7 @@ function installCss() {
 .r10-belt { position: absolute; left: 16px; right: -40px; top: -10px; height: 8px; background: ${MECH('belt')} 0 0 / 24px 8px repeat-x; pointer-events: none; z-index: 1; }
 .r10-s { position: absolute; width: 50px; height: 50px; top: ${SOCK_Y - 25}px; margin-left: -25px; cursor: pointer; border: 0; padding: 0; background: none; transition: translate .08s; }
 .r10-s:hover { translate: 0 -1px; } .r10-s:active { translate: 0 1px; }
-.r10-s canvas { position: absolute; left: 3px; top: 3px; width: 44px; height: 44px; filter: drop-shadow(1px 2px 0 rgba(0,0,0,.6)); transition: transform .12s cubic-bezier(.2,.9,.3,1.6); }
+.r10-s canvas { position: absolute; left: -7px; top: -7px; width: 64px; height: 64px; image-rendering: pixelated; filter: drop-shadow(1px 2px 0 rgba(0,0,0,.6)); transition: transform .12s cubic-bezier(.2,.9,.3,1.6); }
 .r10-s:hover canvas { transform: scale(1.07) rotate(-3deg); }
 .r10-s.lock canvas { filter: grayscale(1) brightness(.35); }
 .r10-s.lock::after { content: ''; position: absolute; left: -3px; top: 7px; width: 56px; height: 36px; background: ${H10('rack_lock')} 0 0 / 56px 36px no-repeat; }
@@ -64,7 +64,7 @@ function installCss() {
 .w10.on { opacity: 1; transform: none; }
 .w10-drum { position: absolute; inset: 0; background: ${H10('revolver')} 0 0 / 352px 352px no-repeat; transition: transform .14s cubic-bezier(.3,1.5,.5,1); filter: drop-shadow(0 8px 10px rgba(0,0,0,.55)); }
 .w10-ch { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; transition: transform .14s cubic-bezier(.3,1.5,.5,1); }
-.w10-ch canvas { width: 64px; height: 64px; display: block; }
+.w10-ch canvas { width: 64px; height: 64px; display: block; image-rendering: pixelated; }
 .w10-ch.lock canvas { filter: grayscale(1) brightness(.3); }
 .w10-fr { position: absolute; left: 56px; top: -40px; width: 240px; height: 64px; background: ${H10('revolver_frame')} 0 0 / 240px 64px no-repeat; }
 .w10-name { position: absolute; left: 30px; right: 30px; top: 13px; height: 24px; display: grid; place-items: center; font: 700 18px/24px 'IND Stencil', 'OW Text', monospace; color: #ffd27a; letter-spacing: .12em; text-shadow: 0 1px 0 #000, 0 0 6px rgba(255,170,60,.45); }
@@ -146,7 +146,7 @@ export class ToolRack {
       const key = s ? `${s.tool}|${s.level}` : 'none';
       if (key !== this.keys[i]) {
         this.keys[i] = key; b.replaceChildren();
-        if (s?.tool) { const cv = pxCanvas(iconOf(s.tool), Math.round(44 * Math.min(3, devicePixelRatio || 1))); if (cv) b.append(cv); }
+        if (s?.tool) { const cv = pxCanvas(iconOf(s.tool), Math.round(64 * Math.max(1, Math.round(devicePixelRatio || 1)))); if (cv) b.append(cv); }
         b.classList.toggle('lock', !s || s.level <= 0);
       }
       b.classList.toggle('act', act === i);
