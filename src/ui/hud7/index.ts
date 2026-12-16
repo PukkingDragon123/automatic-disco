@@ -82,8 +82,9 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     // is live: the game it replaced removed it on dispose after this one was built (a continue, a travel)
     if (!document.body.classList.contains('h7')) document.body.classList.add('h7');
     corner?.update(dt); storage?.update(dt); tool?.update(dt); try { sel?.update(dt); } catch (e) { console.error('selection panel', e); }
-    // the console's height for the layers that float above it (subtitles, the troops card)
-    if (qtN < 3 || qtN % 10 === 5) { const h = bar.isConnected ? Math.round(bar.offsetHeight + 8) : 0; if (h && h !== barH) { barH = h; document.documentElement.style.setProperty('--b8-h', h + 'px'); barFr.repaint(); } }
+    // the console's height for the layers that float above it (subtitles, the troops card), with whatever stands above
+    // the console's top edge (the machine dock's guide deck)
+    if (qtN < 3 || qtN % 10 === 5) { const over = dock?.el.isConnected ? Math.max(0, bar.getBoundingClientRect().top - dock.el.getBoundingClientRect().top) / hudZoom() : 0; const h = bar.isConnected ? Math.round(bar.offsetHeight + over + 8) : 0; if (h && h !== barH) { barH = h; document.documentElement.style.setProperty('--b8-h', h + 'px'); barFr.repaint(); } }
     document.body.classList.toggle('h7-short', vhz() < 900);
     // the quest tracker floats just under the corner's status panel, whatever height its text gives it
     if (corner && (qtN++ % 10 === 0 || qtN < 40)) { let b = 0; for (const e of [corner.el, ...Array.from(corner.el.children)]) { const q = e.getBoundingClientRect(); if (q.height > 0) b = Math.max(b, q.bottom); } const y = Math.round(b / hudZoom() + 12); if (b > 0 && Math.abs(y - qtY) > 2) { qtY = y; document.documentElement.style.setProperty('--qt7-y', y + 'px'); } }
