@@ -23,6 +23,7 @@ import * as THREE from 'three';
 import { designOf } from '../../beasts/pheno';
 import { wildGenome } from '../../beasts/genome';
 import { buildSpeciesModel, makeInstance } from '../../life/creatureMesh';
+import { blCanvas } from '../icons8/bl';
 
 /** the BEASTS slot's hero prop: the first archetype sculpted from its genome (the gene tank if the sculpt fails) */
 function mBeast(): THREE.Group | Promise<THREE.Group> {
@@ -43,6 +44,7 @@ function mBeast(): THREE.Group | Promise<THREE.Group> {
     return new Promise((res) => { const t0 = performance.now(), f = () => { if (arrived()) res(fit()); else if (performance.now() - t0 > 240000) res(DOCK8.lab()); else setTimeout(f, 250); }; f(); });
   } catch (e) { console.warn('dock beast icon', e); return DOCK8.lab(); }
 }
+const BL_DOCK: Partial<Record<DockId, string>> = { build: 'dock_build', lab: 'dock_lab', path: 'dock_path' };
 const MODEL: Record<DockId, () => THREE.Group | Promise<THREE.Group>> = { build: DOCK8.build, beasts: mBeast, lab: DOCK8.lab, path: mCompass, troops: DOCK8.troops };
 const ANIM: Partial<Record<DockId, (r: THREE.Object3D, t: number, hot: number) => void>> = { lab: DOCK8_ANIM.lab };
 /** what each mode is for (tooltip) and its key */
@@ -100,8 +102,11 @@ export class Dock {
     const big = bigHud(), IW = big ? 100 : 80, IH = big ? 88 : 70;
     for (const id of DOCK_IDS) {
       // ICONS v8: each slot's hero prop is a studio still (detailed PBR model, rig, AO, thin ink) that turns while hovered
+      // polish 4: BUILD, LAB and PATH stand as their Blender-made pixel icons (a whole multiple, crisp); BEASTS keeps the
+      // first penned species' own model
+      const bl = BL_DOCK[id] ? blCanvas(BL_DOCK[id]!, IH, 'd8-bl') : null;
       const fi = floatIcon({
-        live: new IconLive(MODEL[id], { w: IW, h: IH, hotSpin: id === 'build' ? 1.2 : 1.8, anim: ANIM[id] }), name: NAMES[id], size: [IW / 2, IH / 2], scale: 2, sound: '', nameSize: 16,
+        ...(bl ? { canvas: bl } : { live: new IconLive(MODEL[id], { w: IW, h: IH, hotSpin: id === 'build' ? 1.2 : 1.8, anim: ANIM[id] }) }), name: NAMES[id], size: [IW / 2, IH / 2], scale: 2, sound: '', nameSize: 16,
         onClick: () => this.open(id),
       });
       fi.el.dataset.dock = id;

@@ -16,6 +16,7 @@ import { moreModel } from './icons3dMore';
 import { iconBitmap, setLegacyIconBuilder } from '../icons8';
 import { setUiZoom } from '../icons8/studio';
 import { hudZoom } from './frame8';
+import { blKey, blDraw } from '../icons8/bl';
 
 type M = THREE.Material;
 const PI = Math.PI;
@@ -319,6 +320,8 @@ export function hudIconBitmap(name: string, px: number, state = '', o: IconOpts 
 }
 /** repaint a canvas with an icon (css px square; rendered at the screen's resolution) */
 export function paintHudIcon(cv: HTMLCanvasElement, name: string, css: number, state = '', o: IconOpts = {}) {
+  // polish 4: the Blender-made pixel icon where there is one (crisp, a whole multiple of its 32 or 64 px sprite)
+  const bk = blKey(name); if (bk) return blDraw(cv, bk, css, dpr());
   const px = Math.round(css * dpr()), bm = hudIconBitmap(name, px, state, o);
   if (cv.width !== px || cv.height !== px) { cv.width = px; cv.height = px; }
   cv.style.width = css + 'px'; cv.style.height = css + 'px'; cv.style.imageRendering = 'auto';

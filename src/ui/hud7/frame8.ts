@@ -13,10 +13,10 @@ import type { HousingSpec, LampCol, Tone, Rect } from '../kit/machine';
 import { settings } from '../../settings';
 
 /** the HUD's scale: whole steps so the pixel art stays crisp (2x from 2560 x 1440 up: the 1280 x 720 layout drawn
- *  twice as large); the player's UI SCALE setting overrides (2 = 1x, 3 = 1.5x, 4 = 2x) */
+ *  twice as large); the player's UI SCALE setting overrides (1.5 = 75%, 2 = 100%, 2.5 = 125%, 3 = 150%, 4 = 200%) */
 export function hudZoom(): number {
   const s = settings.uiScale;
-  if (s) return Math.max(1, s / 2);
+  if (s) return Math.max(0.75, s / 2);
   return innerWidth >= 2400 && innerHeight >= 1300 ? 2 : 1;
 }
 /** the viewport in the HUD's own (zoomed) CSS px */

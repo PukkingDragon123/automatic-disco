@@ -2,7 +2,8 @@
 // 'oddworld.settings', MERIDIAN (space.html) 'meridian.settings', so the two games never share a key. Any system can
 // read `settings` and subscribe with onSettings(fn); the menu's settings plate writes them with setSettings(patch).
 //   quality: 'low' | 'medium' | 'high'  -> qualityProfile() says what each tier turns on (SSAO, bloom, shadows, pixel ratio)
-//   uiScale: 0 = automatic (by window height), or a fixed integer UI scale 2..4
+//   uiScale: 0 = automatic (by window height), or a fixed UI scale in half steps 1.5..4 (the HUD shows it as 75%..200%:
+//     hudZoom() = uiScale / 2; the older kit's whole-pixel --s rounds it)
 //   motionBlur: 0..1 strength of the camera and object motion blur (MOTION_BLUR_LEVELS names the steps; 'high' is the
 //     desktop default). Low quality and the OS reduced-motion preference turn it off: read motionBlurK(), not this.
 //   shake / shakeK: screen shake on or off, and its strength 0..1 (the slider, default 60%): read shakeK(), not these
@@ -24,7 +25,7 @@ export interface CommonSettings {
   keys: Record<string, string>;
 }
 /** ODDWORLD's settings: the common ones and the gore level */
-export interface Settings extends CommonSettings { gore: Gore }
+export interface Settings extends CommonSettings { gore: Gore; /** polish 4: the HUD's compact mode (vitals, stores strip and map rail folded away) */ compactHud: boolean }
 /** the motion blur steps a settings row offers (label, strength) */
 export const MOTION_BLUR_LEVELS: [string, number][] = [['OFF', 0], ['LOW', 0.3], ['MEDIUM', 0.55], ['HIGH', 0.8], ['MAX', 1]];
 /** the OS asks for less motion (no motion blur then, whatever the slider says) */
@@ -58,7 +59,7 @@ function loadCommon(d: Partial<CommonSettings>, D: CommonSettings): CommonSettin
   return {
     master: num(d.master, D.master, 0, 1), music: num(d.music, D.music, 0, 1), sfx: num(d.sfx, D.sfx, 0, 1),
     quality: d.quality === 'low' || d.quality === 'medium' || d.quality === 'high' ? d.quality : D.quality,
-    uiScale: num(d.uiScale, 0, 0, 4) | 0, shake: typeof d.shake === 'boolean' ? d.shake : D.shake,
+    uiScale: Math.round(num(d.uiScale, 0, 0, 4) * 2) / 2, shake: typeof d.shake === 'boolean' ? d.shake : D.shake,
     // shakeK arrived with V9: an older save's ON keeps the default strength
     shakeK: num(d.shakeK, D.shakeK, 0, 1),
     motionBlur: num(d.motionBlur, D.motionBlur, 0, 1),
@@ -107,7 +108,7 @@ export function createSettings<X extends object>(ns: string, extra: X, loadExtra
 
 const GORE: Gore[] = ['on', 'reduced', 'off'];
 /** the running game's settings ('oddworld.settings'; 'meridian.settings' on MERIDIAN's page) */
-const store = createSettings(appNamespace(), { gore: 'on' as Gore }, (d, D) => ({ gore: GORE.includes(d.gore as Gore) ? d.gore as Gore : D.gore }));
+const store = createSettings(appNamespace(), { gore: 'on' as Gore, compactHud: false }, (d, D) => ({ gore: GORE.includes(d.gore as Gore) ? d.gore as Gore : D.gore, compactHud: typeof d.compactHud === 'boolean' ? d.compactHud : D.compactHud }));
 /** the live settings (read freely; write through setSettings) */
 export const settings: Settings = store.settings;
 /** subscribe to changes; returns an unsubscribe */
@@ -131,4 +132,4 @@ export function qualityProfile(q: Quality = settings.quality) {
 /** the motion blur strength to use right now: the slider, off on low quality and under the OS reduced-motion setting */
 export function motionBlurK() { return settings.quality === 'low' || reducedMotion() ? 0 : Math.max(0, Math.min(1, settings.motionBlur)); }
 /** the UI scale to use right now (the setting, or automatic by window height) */
-export function uiScale() { return settings.uiScale || (innerHeight >= 1040 ? 3 : 2); }
+export function uiScale() { return settings.uiScale ? Math.max(2, Math.round(settings.uiScale)) : (innerHeight >= 1040 ? 3 : 2); }

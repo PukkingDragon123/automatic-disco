@@ -12,7 +12,7 @@ import { SelPanel } from './select';
 import { onFrame } from '../kit/juice';
 import { installKitStyle } from '../kit/style';
 import { frame8, hudZoom, bigHud, vhz } from './frame8';
-import { onSettings } from '../../settings';
+import { onSettings, settings } from '../../settings';
 import { uiSfx } from '../kit/sound';
 
 type G = Game & Record<string, any>;
@@ -51,7 +51,15 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
   // the HUD's scale (--h8z: 2x from 2560 x 1440 up, or the player's UI SCALE) and the big layout on 1080p screens
   const sizeBar = () => { document.documentElement.style.setProperty('--h8z', String(hudZoom())); bar.classList.toggle('big', bigHud()); };
   sizeBar(); addEventListener('resize', sizeBar);
-  const offSet = onSettings((_s, ch) => { if (ch.includes('uiScale')) sizeBar(); });
+  // polish 4: the COMPACT HUD setting, and ` (the key left of 1) hides the whole HUD and brings it back
+  const look = () => { document.body.classList.toggle('h7-compact', !!settings.compactHud); };
+  look();
+  const offSet = onSettings((_s, ch) => { if (ch.includes('uiScale')) sizeBar(); if (ch.includes('compactHud')) look(); });
+  const hideKey = (e: KeyboardEvent) => {
+    if (e.code !== 'Backquote' || e.repeat || e.ctrlKey || e.metaKey || (e.target as HTMLElement | null)?.closest?.('input, textarea, select')) return;
+    const off = document.body.classList.toggle('h7-nohud'); uiSfx(off ? 'swishOut' : 'swishIn', 0.4); uiSfx('switch', 0.4);
+  };
+  addEventListener('keydown', hideKey);
   let barFr: ReturnType<typeof frame8> | null = null;
   requestAnimationFrame(() => requestAnimationFrame(() => { if (bar.isConnected) barFr = frame8(bar, { tone: 'gun', seed: 31, stencil: 'UNAA · CP-07 COMMAND', guards: true }); }));
   for (const x of [corner, mini, sel]) if (x) root.append(x.el);
@@ -93,7 +101,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     },
     ping() { lastPing = performance.now(); },
     setVisible(on: boolean) { root.style.visibility = on ? '' : 'hidden'; },
-    dispose() { alive = false; removeEventListener('resize', sizeBar); offSet?.(); if (liveHuds <= 1) document.documentElement.style.removeProperty('--h8z'); barFr?.dispose(); document.body.classList.remove('h7-off'); dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); corner?.dispose(); map?.dispose(); if (--liveHuds <= 0) { liveHuds = 0; document.body.classList.remove('h7'); } if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
+    dispose() { alive = false; removeEventListener('resize', sizeBar); removeEventListener('keydown', hideKey); document.body.classList.remove('h7-nohud', 'h7-compact'); offSet?.(); if (liveHuds <= 1) document.documentElement.style.removeProperty('--h8z'); barFr?.dispose(); document.body.classList.remove('h7-off'); dock?.dispose(); sel?.dispose(); root.remove(); map?.el.remove(); corner?.dispose(); map?.dispose(); if (--liveHuds <= 0) { liveHuds = 0; document.body.classList.remove('h7'); } if ((window as unknown as { __dock?: Dock }).__dock === dock) delete (window as unknown as { __dock?: Dock }).__dock; },
   };
   g.hud7 = hud;
   return hud;
@@ -105,6 +113,9 @@ function injectHideCSS() {
   const s = document.createElement('style');
   s.textContent = `
 .h7-root { position: fixed; inset: 0; z-index: 30; pointer-events: none; zoom: var(--h8z, 1); }
+.h7-root, .h7-ars { transition: opacity .18s ease-out, translate .18s ease-out; }
+body.h7-nohud .h7-root, body.h7-nohud .h7-ars { opacity: 0 !important; translate: 0 6px; visibility: hidden; transition: opacity .18s ease-in, translate .18s ease-in, visibility 0s .18s; }
+body.h7-compact .c8-grid, body.h7-compact .h7-store, body.h7-compact .m8-rail { display: none !important; }
 .qt7, .sub7, .toasts7, .h7-crumb { zoom: var(--h8z, 1); }
 .h7-root > * { pointer-events: none; }
 .h7-root > .h7-sel { pointer-events: auto; }

@@ -21,9 +21,16 @@ import { panel, kv, keyHint, type Panel, type Kv, type Status } from '../kit/pan
 import { Arsenal } from './arsenal';
 import { Bench } from './bench';
 import { driveToolModels } from '../../tools/models';
+import { blKey, blCanvas } from '../icons8/bl';
 
 type G = Game & Record<string, any>;
 const HOLD_MS = 420;
+/** polish 4: the Blender-made pixel icon a tool shows in the turret, the arsenal and the holsters (a custom tool shows
+ *  its bench head), or null */
+export function toolIconKey(tool: ToolId | null, custom?: { parts: Record<string, string> } | null): string | null {
+  if (custom) return blKey('head_' + (custom.parts.head ?? ''));
+  return tool ? blKey(tool) : null;
+}
 /** a tool's model (the TOOL MODELS agent's when registered, else the kit's); custom tools are built from their parts */
 export function toolBuild(tool: ToolId | null, custom?: { parts: Record<string, string> } | null, lod: ToolLod = 'hud') {
   if (custom) return () => fitVisible(customModel(custom.parts, 'hud'));
@@ -54,7 +61,7 @@ function holdRing(k: number, R = 70): Px {
 
 export class ToolWidget {
   readonly el: HTMLDivElement;
-  private stage: HTMLButtonElement; private view: StudioView | null = null; private viewKey = '';
+  private stage: HTMLButtonElement; private view: StudioView | null = null; private viewKey = ''; private icon: HTMLCanvasElement | null = null; private gear: HTMLCanvasElement | null = null; private gearA = 0;
   private nameEl: HTMLDivElement; private lampCv: HTMLCanvasElement; private ring: HTMLCanvasElement;
   focus = 0;
   private press: { t0: number; x: number; y: number; moved: boolean; opened: boolean } | null = null;
@@ -176,13 +183,20 @@ export class ToolWidget {
       this.viewKey = key;
       const prev = this.view?.state<TurretState>();
       if (prev) this.lastAng = prev.ang;
-      const build = s.tool && s.level > 0 ? toolBuild(s.tool, s.custom, 'hero') : null;
+      const ik = s.tool && s.level > 0 ? toolIconKey(s.tool, s.custom) : null;
+      const build = s.tool && s.level > 0 && !ik ? toolBuild(s.tool, s.custom, 'hero') : null;
       const anim = toolAnim(s.tool);
       // ICONS v8: the turret in the studio look (detailed PBR model, the icon rig, thin ink), re-shot live
       const v = new StudioView(() => mTurret8(build), { w: 300, h: 256, res: (devicePixelRatio || 1) * hudZoom(), yaw: -0.32, rock: 0.12, pitch: 0.3, fill: 0.9, fps: 12, idleFps: 6, anim: (r, t, hot) => { animTurret8(r, t); anim?.(r, t, hot > 0.5); }, busy: (r) => { const st = r.userData.state as TurretState | undefined; return !!st && (Math.abs(st.goal - st.ang) > 0.01 || st.rise < 1 || st.live || st.flash > performance.now() / 1000); } });
       v.cv.classList.add('h7-tmodel');
       this.view?.dispose(); this.view = v;
       this.stage.insertBefore(v.cv, this.ring);
+      // the tool itself: its Blender pixel icon held over the turret's head, swung in from the side it turns from
+      // a small Blender-made gear on the stage turns a notch with the turret (and spins while the tool runs)
+      if (!this.gear) { this.gear = blCanvas('gear', 32, 'h7-gear'); this.stage.append(this.gear); }
+      if (changed) { this.gearA += this.dir * 45; this.gear.style.rotate = this.gearA + 'deg'; uiSfx('ratchet', 0.5); }
+      this.icon?.remove(); this.icon = ik ? blCanvas(ik, 128, 'h7-ticon') : null;
+      if (this.icon) { this.stage.insertBefore(this.icon, this.ring); if (changed) this.icon.animate([{ translate: `${this.dir * 40}px 6px`, opacity: 0, rotate: `${this.dir * 25}deg` }, { translate: '0 0', opacity: 1, rotate: '0deg' }], { duration: 260, easing: 'cubic-bezier(.2,.9,.3,1.3)' }); }
       const a0 = this.lastAng, goal = changed ? a0 + this.dir * (Math.PI / 2) : a0;
       const init = () => { const st = v.state<TurretState>(); if (!st) { requestAnimationFrame(init); return; } st.ang = a0; st.goal = goal; st.rise = changed ? 0 : 1; st.slot = i; };
       init();
@@ -251,6 +265,12 @@ body.h7-short .h7-tool:hover .h7-tcard { display: block; position: absolute; rig
 .h7-stage.hot .h7-tmodel { transform: translateY(-4px); filter: brightness(1.12) drop-shadow(0 3px 0 rgba(6,7,9,.55)); }
 .h7-stage.live .h7-tmodel { filter: brightness(1.15) drop-shadow(0 0 1px #e0a040) drop-shadow(0 3px 0 rgba(6,7,9,.55)); }
 .h7-stage .h7-tmodel.dim { filter: grayscale(.85) brightness(.55); }
+.h7-stage .h7-gear { position: absolute; left: 6px; bottom: 6px; z-index: 2; pointer-events: none; transition: rotate .26s steps(4); filter: drop-shadow(1px 2px 0 rgba(5,6,8,.5)); }
+.h7-stage.live .h7-gear { animation: h7-gear 1.2s steps(8) infinite; }
+@keyframes h7-gear { to { transform: rotate(360deg); } }
+.h7-stage .h7-ticon { position: absolute; left: 50%; top: 2px; z-index: 2; margin-left: -64px; pointer-events: none; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.45)); transition: translate .16s steps(2); }
+.h7-stage.hot .h7-ticon { translate: 0 -4px; }
+.h7-stage:active .h7-ticon { translate: 0 2px; }
 .h7-stage-sh { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 0; }
 .h7-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.9); z-index: 2; opacity: 0; transition: opacity .1s, transform .2s; pointer-events: none; }
 .h7-ring.on { opacity: 1; transform: translate(-50%, -50%) scale(1); }

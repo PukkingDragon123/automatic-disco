@@ -17,7 +17,8 @@ import { customModel, fitVisible } from './parts3d';
 import { installKitStyle } from '../kit/style';
 import { arsenal, setQuickCustom, quickCustom, TOOLS, STAT_INFO, statText, type ArmEntry, type Stats } from './tools';
 import { panel, kv, keyHint, section, type Panel, type Status } from '../kit/panel';
-import { toolBuild, toolAnim, type ToolWidget } from './toolWidget';
+import { toolBuild, toolAnim, toolIconKey, type ToolWidget } from './toolWidget';
+import { blCanvas } from '../icons8/bl';
 import { lockGlyph } from './glyphs';
 import { hudIcon } from './icons3d';
 import { driveToolModels } from '../../tools/models';
@@ -135,8 +136,10 @@ export class Arsenal {
     for (const e of list) {
       const el = document.createElement('div'); el.className = 'h7-card' + (e.owned ? '' : ' lock');
       let view: ModelView | null = null;
-      view = new ModelView(() => mCradle(e.owned ? toolBuild(e.tool, e.custom) : toolBuild(e.tool, e.custom, 'icon'), e.owned), { w: 96, h: 92, scale: 2, spin: 0, yaw0: 0.3 + hash(this.cards.length, 3) * 0.3, rock: 0.15, hotSpin: 0, pitch: 0.42, anim: (r, t, hot) => { animCradle(r, t, hot); toolAnim(e.tool)?.(r, t, hot); driveToolModels(r, t, { mode: hot ? 'active' : 'idle', level: Math.max(1, ...(this.g.colony?.slots?.slots ?? []).filter((q: { tool: string | null }) => q.tool === e.tool).map((q: { level: number }) => q.level)) }); }, frames: 32, zoom: 1.05 });
+      const ik = toolIconKey(e.tool, e.custom);
+      view = new ModelView(() => mCradle(ik ? null : e.owned ? toolBuild(e.tool, e.custom) : toolBuild(e.tool, e.custom, 'icon'), e.owned), { w: 96, h: 92, scale: 2, spin: 0, yaw0: 0.3 + hash(this.cards.length, 3) * 0.3, rock: 0.15, hotSpin: 0, pitch: 0.42, anim: (r, t, hot) => { animCradle(r, t, hot); toolAnim(e.tool)?.(r, t, hot); driveToolModels(r, t, { mode: hot ? 'active' : 'idle', level: Math.max(1, ...(this.g.colony?.slots?.slots ?? []).filter((q: { tool: string | null }) => q.tool === e.tool).map((q: { level: number }) => q.level)) }); }, frames: 32, zoom: 1.05 });
       el.append(view.cv);
+      if (ik) el.append(blCanvas(ik, 128, 'h7-card-ic' + (e.owned ? '' : ' dim')));
       if (!e.owned) el.append(hudIcon('lock', 30, '', 'h7-card-lock'));
       const nm = document.createElement('div'); nm.className = 'k7-t16 h7-card-n'; nm.textContent = e.name; el.append(nm);
       el.addEventListener('pointerenter', () => { if (this.cards[this.idx]?.el !== el) uiSfx('hover', 0.3); });
@@ -235,7 +238,9 @@ export class Arsenal {
       if (key === H.key) continue;
       { const lb = H.el.querySelector('.h7-hol-l'); if (lb) lb.textContent = `SLOT ${i + 1}: ${(s?.level ?? 1) <= 0 ? 'LOCKED' : qc ? qc.name : s?.tool ? TOOLS[s.tool as keyof typeof TOOLS].name.toUpperCase() : 'EMPTY'}`; }
       H.key = key; H.view?.dispose(); H.view = null;
-      H.view = new ModelView(() => mBay(s?.tool && s.level > 0 ? toolBuild(s.tool, qc, 'icon') : null), { w: 80, h: 70, scale: 2, spin: 0, yaw0: 0.4, rock: 0.12, pitch: 0.5, anim: (r, t, hot) => animBay(r, t, hot), frames: 24 }); H.view.cv.classList.add('h7-hol-model'); H.el.prepend(H.view.cv);
+      const hk = s?.tool && s.level > 0 ? toolIconKey(s.tool as never, qc) : null;
+      H.el.querySelector('.h7-hol-ic')?.remove(); if (hk) H.el.prepend(blCanvas(hk, 96, 'h7-hol-ic'));
+      H.view = new ModelView(() => mBay(s?.tool && s.level > 0 && !hk ? toolBuild(s.tool, qc, 'icon') : null), { w: 80, h: 70, scale: 2, spin: 0, yaw0: 0.4, rock: 0.12, pitch: 0.5, anim: (r, t, hot) => animBay(r, t, hot), frames: 24 }); H.view.cv.classList.add('h7-hol-model'); H.el.prepend(H.view.cv);
     }
   }
   /** put the centred tool into quick slot i */
@@ -303,6 +308,10 @@ function injectArsenalCSS() {
 .h7-arw { position: absolute !important; top: 140px; border: 0; background: none; padding: 6px; cursor: pointer; line-height: 0; transition: transform .2s cubic-bezier(.2,.9,.3,1.6), filter .15s; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.5)); }
 .h7-arw.l { left: 6px; } .h7-arw.r { right: 6px; }
 .h7-arw:hover { transform: scale(1.15); filter: brightness(1.25) drop-shadow(0 0 6px rgba(255,200,110,.6)); }
+.h7-card .h7-card-ic { position: absolute; left: 50%; top: 14px; margin-left: -64px; z-index: 2; pointer-events: none; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.45)); transition: translate .14s steps(2); }
+.h7-card .h7-card-ic.dim { filter: grayscale(.8) brightness(.55); }
+.h7-card:hover .h7-card-ic { translate: 0 -4px; }
+.h7-hol .h7-hol-ic { position: absolute; left: 50%; top: 0; margin-left: -64px; z-index: 2; pointer-events: none; filter: drop-shadow(2px 3px 0 rgba(5,6,8,.45)); }
 .h7-ars-card { position: absolute; right: 24px; top: 24px; width: 320px; pointer-events: auto; }
 .h7-ars-guide { position: absolute; left: 24px; top: 24px; width: 300px; pointer-events: auto; }
 body.h7-ars-open .h7-root, body.h7-ars-open .sub7, body.h7-ars-open .qt7 { visibility: hidden; }
