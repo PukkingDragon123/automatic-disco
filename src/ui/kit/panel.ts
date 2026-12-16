@@ -12,11 +12,12 @@
 //   meter(label, frac, o)                       a readout: a glass well with lit LED segments and a rolling number
 //   pkey(label, fn, o)                          a push key in a bezel with a lamp (hardware keys on a panel: tabs, toggles)
 // The standard look for everyone: panel() for boxes, slot() for anything an item sits in, meter() for numbers.
-import { housing, shoot, disposeTree, sheet, socketPart, keyPart, keyLayout, KEY_Z, setLamp, mxOk, mxRes, tinyText, tinyW, type HousingSpec, type Tone, type LampCol, type SlotState, type KeyState, type Rect } from './machine';
+import { keyLayout, KEY_Z, mxRes, tinyText, tinyW, type HousingSpec, type Tone, type LampCol, type SlotState, type KeyState, type Rect } from './machine';
 import { bitText, bitMeasure, bitReady } from './bitfont';
 import { uiSfx, type UiSfx } from './sound';
 import { Counter } from './juice';
 import { watchSlide } from './feel';
+import { v1Ok, v1Ready, v1Housing, v1Socket, v1Key } from './v1parts';
 import { settings } from '../../settings';
 
 // ------------------------------------------------------------------ the frame hook
@@ -48,9 +49,10 @@ export function frame(el: HTMLElement, spec: (w: number, h: number) => HousingSp
     const key = `${w}x${h}|${pad}|${k}|` + JSON.stringify({ ...s, lamps });
     const hit = HCACHE.get(key);
     if (hit) { c.drawImage(hit, 0, 0); return; }
-    const H = housing({ ...s, lamps });
-    shoot(H.root, w, h, pad, c, 0, 0, { shadow: [3, 4], shadowA: 0.5, res: k });
-    disposeTree(H.root);
+    // polish 5: the housing is laid out from the Blender-rendered V1 parts (kit/v1parts.ts); until the atlas has
+    // landed (a moment after boot) nothing is drawn, and the frame repaints when it does
+    if (!v1Ok()) return;
+    v1Housing(c, { ...s, lamps }, pad, k);
     const cp = document.createElement('canvas'); cp.width = W2; cp.height = H2; cp.getContext('2d')!.drawImage(cv, 0, 0);
     HCACHE.set(key, cp); if (HCACHE.size > 60) HCACHE.delete(HCACHE.keys().next().value as string);
   };
@@ -69,6 +71,7 @@ export function frame(el: HTMLElement, spec: (w: number, h: number) => HousingSp
   try { ro = new ResizeObserver(later); ro.observe(el); } catch { /* old browser */ }
   requestAnimationFrame(() => repaint());
   void bitReady().then(() => repaint(true));
+  void v1Ready().then(() => repaint(true));
   return { cv, size, repaint: () => repaint(true), dispose: () => { ro?.disconnect(); cv.remove(); el.classList.remove('kp-f'); }, lamp: (i, on) => { if (lampOn[i] === on) return; lampOn[i] = on; draw(); } };
 }
 
@@ -121,7 +124,7 @@ export function panel(o: PanelOpts = {}): Panel {
   el.style.padding = `${head + 6}px ${side + 6}px ${foot + 6}px`;
   const body = document.createElement('div'); body.className = 'kp-body'; el.append(body);
   let title = o.title;
-  const fr = mxOk() ? frame(el, (w, h) => panelSpec(w, h, { ...o, title })) : null;
+  const fr = frame(el, (w, h) => panelSpec(w, h, { ...o, title }));
   if (!fr) el.classList.add('kp-flat');
   return {
     el, body, frame: fr,
@@ -250,7 +253,6 @@ export function bindTip(el: Element, content: () => TipContent | null, o: { foll
 // ------------------------------------------------------------------ item slots
 export interface Slot { el: HTMLButtonElement; icon: HTMLDivElement; set(o: { icon?: HTMLCanvasElement | HTMLImageElement | null; count?: string | number | null; state?: SlotState; n?: string }): void; readonly state: SlotState }
 const SPAD = 6;
-const slotSheet = (S: number, tone: Tone) => sheet(`slot|${S}|${tone}`, S, S, SPAD, 5, (f) => socketPart(S, f as SlotState, { tone, n: ' ' }), { shadow: [2, 3], shadowA: 0.45 });
 export function slot(S = 52, o: { n?: string; tone?: Tone; onClick?: (e: MouseEvent) => void; hover?: UiSfx | ''; title?: string } = {}): Slot {
   installPanelCSS();
   const el = document.createElement('button'); el.type = 'button'; el.className = 'kslot'; el.style.width = el.style.height = S + 'px';
@@ -263,12 +265,12 @@ export function slot(S = 52, o: { n?: string; tone?: Tone; onClick?: (e: MouseEv
   el.append(cv, icon, cnt);
   let st: SlotState = 0, n = o.n ?? '';
   const draw = () => {
-    const sh = slotSheet(S, o.tone ?? 'gun'), c = cv.getContext('2d')!; c.clearRect(0, 0, cv.width, cv.height);
-    if (sh) c.drawImage(sh, 0, st * FS, FS, FS, 0, 0, FS, FS);
+    const c = cv.getContext('2d')!; c.clearRect(0, 0, cv.width, cv.height);
+    if (v1Ok()) v1Socket(c, S, st, SPAD, k);
     if (n) { c.save(); c.scale(k, k); tinyText(c, n, SPAD + 2 + Math.round((tinyW(n) + 6 - tinyW(n)) / 2), SPAD + 2 + 3, st === 3 ? '#1a1408' : '#e8c440', null); c.restore(); }
     el.classList.toggle('picked', st === 3); el.classList.toggle('locked', st === 4); el.classList.toggle('hot', st === 2);
   };
-  draw();
+  draw(); void v1Ready().then(draw);
   el.addEventListener('pointerenter', () => { if (o.hover !== '') uiSfx(o.hover ?? 'hover', 0.3); });
   if (o.onClick) el.addEventListener('click', (e) => o.onClick!(e));
   const api: Slot = {
@@ -345,9 +347,8 @@ export function pkey(label: string, fn: () => void, o: { w?: number; h?: number;
   let down = false, on = false, dis = false, hot = false;
   const st = (): KeyState => (dis ? 4 : down ? 2 : on ? 3 : hot ? 1 : 0);
   const draw = () => {
-    const s = st(), sh = sheet(`key|${w}|${h}|${spec.tone}|${spec.lamp}|${!!o.hazard}`, w, h, KPAD, 5, (f) => keyPart(spec, f as KeyState), { shadow: [2, 2], shadowA: 0.4 });
-    const c = cv.getContext('2d')!; c.clearRect(0, 0, cv.width, cv.height);
-    if (sh) c.drawImage(sh, 0, s * KH, KW, KH, 0, 0, KW, KH);
+    const s = st(), c = cv.getContext('2d')!; c.clearRect(0, 0, cv.width, cv.height);
+    if (v1Ok()) v1Key(c, spec, s, KPAD, kr);
     // the legend rides on the cap (the oblique camera slides a raised face up-left)
     const z = KEY_Z[s]; leg.style.transform = `translate(${Math.round(-0.22 * z)}px, ${Math.round(-0.36 * z)}px)`;
     b.classList.toggle('dis', dis);
@@ -360,6 +361,7 @@ export function pkey(label: string, fn: () => void, o: { w?: number; h?: number;
   b.addEventListener('click', () => { if (!dis) fn(); });
   b.setOn = (v) => { on = v; draw(); };
   b.setDisabled = (d) => { dis = d; b.disabled = d; draw(); };
+  void v1Ready().then(draw);
   return b;
 }
 

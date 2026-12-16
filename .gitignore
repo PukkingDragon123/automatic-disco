@@ -16,3 +16,4 @@ dist-extant
 # rendered icons: the exported .glb sources and the 256 px raw frames are rebuilt by tools/icons/make.py
 tools/icons/r3d/src/
 tools/icons/r3d/raw/
+tools/blender/ui_v1/_tmp/

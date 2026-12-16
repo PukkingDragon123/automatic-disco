@@ -1,16 +1,13 @@
-// The title's controls in the make of its nav console (MENU v8): every key, tab, toggle and slider inside the panels
-// is a machined part rendered in 3D with the library metals (stage3d.flatShot), drawn once per size at the
-// drawing resolution, with the words laid over it in Alagard (crisp: the title snaps its text sizes, pview.uiFont).
-//   mkey(label, fn, o)   a push key: a brushed-steel bevel round an anodised face (steel / amber / red), a brass-ringed
-//                        LED on the left, a light strip along its foot (dim teal; brighter when hot; amber when on),
-//                        rivets, a hazard plate on the right for the big ones; a glass sheen sweeps it when hot.
-//                        Same API as the kit's pkey (setOn, setDisabled), so a panel swaps one for the other.
-//   mslider(get, o)      a slider: a recessed channel with LED segments behind a lip, a machined knob riding it, the
-//                        value in Alagard after it
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { flatShot, pbr, PBR } from './stage3d';
+// The title's controls in the make of its nav console (MENU v8; polish 5: drawn from the Blender V1 parts,
+// kit/v1parts.ts, tools/blender/ui_v1/parts.py), with the words laid over them in Alagard.
+//   mkey(label, fn, o)   a push key: a brushed-steel bevel round an anodised face (steel / amber / red) per state (idle,
+//                        hot, down, on, off), an LED in a brass ring on the left, a light strip along its foot (dim;
+//                        cool when hot; amber when held or on), rivets, a hazard plate on the right for the big ones;
+//                        a glass sheen sweeps it when hot. Same API as the kit's pkey (setOn, setDisabled).
+//   mslider(get, o)      a slider: a recessed channel with LED segments behind a lip, a machined thumb riding it
+//                        (normal, hover, pressed), a small drive gear at the channel's end that turns only while the
+//                        value moves, the value in Alagard after it
+import { v1Ok, v1Ready, v1Nine, v1At, v1Sprite, v1Gear } from '../kit/v1parts';
 import { DPR, onUiZoom, uiFont } from './pview';
 import { uiSfx, type UiSfx } from '../kit/sound';
 import type { PKey } from '../kit/panel';
@@ -18,68 +15,31 @@ import type { PKey } from '../kit/panel';
 type KitTone = string;
 type Face = 'steel' | 'amber' | 'red';
 type Lamp = 'green' | 'amber' | 'red';
-const FACE: Record<Face, number> = { steel: 0x39414a, amber: 0xc0862c, red: 0x9a2e24 };
-const LAMP: Record<Lamp, number> = { green: 0x4cff78, amber: 0xffb030, red: 0xff4a30 };
 const faceOf = (t?: KitTone): Face => (t === 'yellow' || t === 'amber' || t === 'brass' ? 'amber' : t === 'red' ? 'red' : 'steel');
 const lampOf = (l: unknown): Lamp | null => (l === false ? null : l === 'red' ? 'red' : l === 'amber' || l === 'yellow' ? 'amber' : 'green');
-const rb = (W: number, H: number, d: number, rr: number) => new RoundedBoxGeometry(Math.max(1, W), Math.max(1, H), d, 3, Math.max(0.4, Math.min(rr, W / 2 - 0.1, H / 2 - 0.1)));
 
-// ------------------------------------------------------------------ the key's model, frame by frame
+// ------------------------------------------------------------------ the key, drawn from the Blender V1 parts (polish 5)
 const KPAD = 6;
-// frames: 0 idle, 1 hot, 2 down, 3 on, 4 off (disabled)
-function keySheet(w: number, h: number, face: Face, lamp: Lamp | null, hazard: boolean): HTMLCanvasElement | null {
-  const key = `mkey|${face}|${lamp}|${hazard}`;
-  // the parts that change between frames (made only when the sheet is not cached)
-  let faceM: THREE.MeshStandardMaterial | null = null, footM: THREE.MeshStandardMaterial | null = null, ledM: THREE.MeshStandardMaterial | null = null;
-  let faceMesh: THREE.Mesh | null = null;
-  const build = () => {
-    faceM = pbr({ tex: 'metal_anodised_grey', color: FACE[face], metal: 0.72, rough: 0.42, scale: 1, env: 0.7 }).clone();
-    footM = PBR.lamp(0x2a4a60, 0.35).clone(); ledM = PBR.lamp(lamp ? LAMP[lamp] : 0x000000, 0).clone();
-    const g = new THREE.Group();
-    const at = (m: THREE.Mesh, x: number, y: number, z: number) => { m.position.set(x, -y, z); g.add(m); return m; };
-    const r = Math.min(6, h * 0.2);
-    // the bevel: bright brushed steel, its front at z 0
-    at(new THREE.Mesh(rb(w, h, 5, r), PBR.steel(Math.max(1, Math.round(w / 120)))), w / 2, h / 2, -2.5);
-    // the face, standing proud of the bevel
-    faceMesh = at(new THREE.Mesh(rb(w - 6, h - 6, 4, r - 1.5), faceM), w / 2, h / 2, 1);
-    const fx0 = 3, fx1 = w - 3;
-    // the light strip along the face's foot
-    const lx0 = fx0 + (lamp ? 24 : 8), lx1 = fx1 - (hazard ? 22 : 8);
-    if (lx1 - lx0 > 8) at(new THREE.Mesh(rb(lx1 - lx0, 1.8, 1.2, 0.7), footM), (lx0 + lx1) / 2, h - 3 - 3.4, 3.3);
-    // the LED in its brass ring
-    if (lamp) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(4.6, 1.2, 10, 28), PBR.brass(1)); at(ring, fx0 + 12, h / 2, 3.4);
-      at(new THREE.Mesh(new THREE.SphereGeometry(3.4, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2), ledM), fx0 + 12, h / 2, 3.2).rotation.x = Math.PI / 2;
-    }
-    // the hazard plate on the right end: yellow enamel with black chevrons
-    if (hazard) {
-      const hw = 14, hx = fx1 - 4 - hw / 2;
-      at(new THREE.Mesh(rb(hw, h - 14, 1.6, 1.2), pbr({ color: 0xe8b432, metal: 0.25, rough: 0.5 })), hx, h / 2, 3.6);
-      const st: THREE.BufferGeometry[] = [];
-      // chevrons kept inside the plate
-      for (let y = 7 + 4.5; y <= h - 7 - 4.5; y += 6.5) { const b = new THREE.BoxGeometry(2.4, 8, 0.6); b.rotateZ(0.7); b.translate(hx, -y, 4.5); st.push(b); }
-      if (st.length) g.add(new THREE.Mesh(mergeGeometries(st), pbr({ color: 0x141518, metal: 0.2, rough: 0.6 })));
-    }
-    // rivets in the bevel's corners (bigger keys)
-    if (w >= 90 && h >= 30) {
-      const rv: THREE.BufferGeometry[] = [];
-      for (const [x, y] of [[4.2, 3.6], [w - 4.2, 3.6], [4.2, h - 3.6], [w - 4.2, h - 3.6]]) { const s = new THREE.SphereGeometry(1.25, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2); s.rotateX(Math.PI / 2); s.translate(x, -y, 0.1); rv.push(s); }
-      g.add(new THREE.Mesh(mergeGeometries(rv), PBR.machined(1)));
-    }
-    return g;
-  };
-  const base = new THREE.Color(FACE[face]);
-  const setFrame = (f: number) => {
-    if (!faceM || !footM || !ledM) return;
-    // face: hot lifts it a little, down presses it in, on warms it, off darkens it
-    faceM.color.copy(base).multiplyScalar(f === 1 ? 1.28 : f === 2 ? 0.8 : f === 3 ? 1.12 : f === 4 ? 0.55 : 1);
-    if (f === 3 && face === 'steel') faceM.color.lerp(new THREE.Color(0x5a4a30), 0.25);
-    if (faceMesh) faceMesh.position.z = f === 2 ? -0.6 : 1;
-    const fe: [number, number] = f === 3 || f === 2 ? [0xffa030, 2.4] : f === 1 ? [0x58a8d0, 1.1] : f === 4 ? [0x101214, 0] : [0x2a4a60, 0.4];
-    footM.color.setHex(fe[0]); footM.emissive.setHex(fe[0]).multiplyScalar(fe[1]);
-    if (lamp) { const lit = f === 3 ? 2.6 : f === 2 ? 1.6 : f === 1 ? 0.35 : 0; ledM.color.setHex(lit ? LAMP[lamp] : 0x1a1612); ledM.emissive.setHex(LAMP[lamp]).multiplyScalar(lit); }
-  };
-  return flatShot(key, w, h, KPAD, build, { frames: 5, setFrame });
+// states: 0 idle, 1 hot, 2 down, 3 on, 4 off (disabled)
+function drawKey(c: CanvasRenderingContext2D, w: number, h: number, face: Face, lamp: Lamp | null, hazard: boolean, f: number, k: number) {
+  c.save(); c.imageSmoothingEnabled = false; c.setTransform(k, 0, 0, k, 0, 0); c.translate(KPAD, KPAD);
+  // the brushed bevel, then the anodised face (hot lifts it, down sinks and darkens it, on warms it, off greys it)
+  v1Nine(c, 'mbev', -6, -6, w + 12, h + 12);
+  v1Nine(c, `mface.${face}.${f}`, -6, -6, w + 12, h + 12);
+  // the light strip along the face's foot: dim, a cool breath when hot, amber when held or on
+  const fx0 = 3, fx1 = w - 3, lx0 = fx0 + (lamp ? 24 : 8), lx1 = fx1 - (hazard ? 22 : 8), ly = Math.round(h - 3 - 4.4);
+  if (lx1 - lx0 > 8) {
+    c.fillStyle = '#08090b'; c.fillRect(lx0 - 1, ly - 1, lx1 - lx0 + 2, 4);
+    c.fillStyle = f === 3 || f === 2 ? '#e0a03a' : f === 1 ? '#86aebb' : f === 4 ? '#16181a' : '#33505c'; c.fillRect(lx0, ly, lx1 - lx0, 2);
+    if (f === 3 || f === 2) { c.fillStyle = '#f6d890'; c.fillRect(lx0 + 1, ly, lx1 - lx0 - 2, 1); }
+  }
+  // the LED in its brass ring, lit when held or on
+  if (lamp) v1At(c, `led.${lamp}.${f === 3 || f === 2 ? 1 : 0}`, fx0 + 12, h / 2);
+  // the hazard plate on the right end of the big keys
+  if (hazard) v1Nine(c, 'hazard', fx1 - 4 - 14 - 2, 7 - 2, 14 + 4, h - 14 + 4);
+  // rivets in the bevel's corners (bigger keys)
+  if (w >= 90 && h >= 30) for (const [x, y] of [[4.2, 3.6], [w - 4.2, 3.6], [4.2, h - 3.6], [w - 4.2, h - 3.6]]) v1At(c, 'rivet.steel', x, y);
+  c.restore();
 }
 
 // ------------------------------------------------------------------ measuring the text face (OW Text)
@@ -101,8 +61,6 @@ export function mkey(label: string, fn: () => void, o: MKeyOpts = {}): PKey {
   if (o.icon) { o.icon.classList.add('mk-ic'); leg.prepend(o.icon); }
   const sheen = document.createElement('i'); sheen.className = 'mk-sh';
   b.append(cv, sheen, leg);
-  // the LED's light on the face around it (a rendered LED has no bloom): lit when the key is on, a breath when hot
-  if (lamp) { const gl = document.createElement('i'); gl.className = 'mk-gl'; gl.style.setProperty('--lc', '#' + LAMP[lamp].toString(16).padStart(6, '0')); b.append(gl); }
   let w = 0, h = 0, down = false, on = false, dis = false, hot = false;
   // the size: what was asked, grown with the text when the title draws it bigger to stay crisp
   const layout = () => {
@@ -120,12 +78,11 @@ export function mkey(label: string, fn: () => void, o: MKeyOpts = {}): PKey {
   };
   const st = () => (dis ? 4 : down ? 2 : on ? 3 : hot ? 1 : 0);
   const draw = () => {
-    const s = st(), sh = keySheet(w, h, face, lamp, hazard);
-    const c = cv.getContext('2d')!; c.clearRect(0, 0, cv.width, cv.height);
-    if (sh) { const FH = sh.height / 5; c.drawImage(sh, 0, s * FH, sh.width, FH, 0, 0, cv.width, cv.height); }
+    const s = st(), c = cv.getContext('2d')!; c.clearRect(0, 0, cv.width, cv.height);
+    if (v1Ok()) drawKey(c, w, h, face, lamp, hazard, s, DPR());
     b.classList.toggle('dis', dis); b.classList.toggle('on', on && !dis); b.classList.toggle('down', down);
   };
-  layout(); draw();
+  layout(); draw(); void v1Ready().then(draw);
   // another UI step: re-measure and redraw at the new resolution
   // (a key no longer on the page lets go)
   const unzoom: () => void = onUiZoom(() => { if (!b.isConnected) { unzoom(); return; } layout(); draw(); });
@@ -143,33 +100,6 @@ export function mkeyText(k: HTMLElement, t: string) { const e = k.querySelector(
 
 // ------------------------------------------------------------------ mslider
 const SPAD = 6;
-function trackShot(w: number, h: number) {
-  return flatShot('mslider', w, h, SPAD, () => {
-    const g = new THREE.Group();
-    const at = (m: THREE.Mesh, x: number, y: number, z: number) => { m.position.set(x, -y, z); g.add(m); return m; };
-    at(new THREE.Mesh(rb(w, h, 5, 5), PBR.steel(Math.max(1, Math.round(w / 120)))), w / 2, h / 2, -2.5);
-    at(new THREE.Mesh(rb(w - 6, h - 6, 3, 3.5), pbr({ tex: 'metal_anodised_grey', color: 0x2e343a, metal: 0.72, rough: 0.46, scale: 1, env: 0.55 })), w / 2, h / 2, 0.6);
-    // the lip and the channel
-    at(new THREE.Mesh(rb(w - 14, h - 12, 2, 2.5), pbr({ tex: 'metal_machined', color: 0xd0d6dc, metal: 0.95, rough: 0.25, scale: 1 })), w / 2, h / 2, 2.4);
-    at(new THREE.Mesh(rb(w - 18, h - 16, 2, 2), pbr({ color: 0x040507, metal: 0, rough: 1, env: 0.05 })), w / 2, h / 2, 2.9);
-    return g;
-  });
-}
-function knobShot(kw: number, kh: number) {
-  return flatShot('mknob', kw, kh, SPAD, () => {
-    const g = new THREE.Group();
-    const at = (m: THREE.Mesh, x: number, y: number, z: number) => { m.position.set(x, -y, z); g.add(m); return m; };
-    at(new THREE.Mesh(rb(kw, kh, 9, 3), PBR.machined(1)), kw / 2, kh / 2, 4);
-    // grip ribs and the amber index
-    const ribs: THREE.BufferGeometry[] = [];
-    for (const dx of [-4, 4]) { const b = new THREE.BoxGeometry(1.4, kh - 10, 1.2); b.translate(kw / 2 + dx, -kh / 2, 8.8); ribs.push(b); }
-    g.add(new THREE.Mesh(mergeGeometries(ribs), PBR.dark(1)));
-    at(new THREE.Mesh(rb(2.2, kh - 8, 1.4, 0.8), PBR.lamp(0xffa030, 2.6)), kw / 2, kh / 2, 9.2);
-    // brass collar under the cap
-    at(new THREE.Mesh(rb(kw + 3, kh - 10, 3, 1.5), PBR.brass(1)), kw / 2, kh / 2, 0.8);
-    return g;
-  });
-}
 export interface MSlider { el: HTMLDivElement; hit: HTMLElement; set(frac: number, value?: string): void }
 const LED: Record<string, [string, string]> = { amber: ['#ffb02a', '#3a2606'], teal: ['#5cbfb4', '#08302e'], green: ['#7ccc6a', '#0c3014'] };
 export function mslider(frac: number, o: { w?: number; segs?: number; col?: 'amber' | 'teal' | 'green'; value?: string } = {}): MSlider {
@@ -180,7 +110,18 @@ export function mslider(frac: number, o: { w?: number; segs?: number; col?: 'amb
   const base = document.createElement('canvas'), leds = document.createElement('canvas'), knob = document.createElement('canvas');
   base.className = 'ms-cv'; leds.className = 'ms-led'; knob.className = 'ms-kn';
   const num = document.createElement('span'); num.className = 'ms-v k7-t16'; if (o.value !== undefined) num.textContent = o.value;
-  tr.append(base, leds, knob); el.append(tr, num);
+  // the drive gear at the channel's end: it turns only while the value is being moved (a step per change, its way)
+  const gear = document.createElement('canvas'); gear.className = 'ms-gr';
+  tr.append(base, leds, gear, knob); el.append(tr, num);
+  let kst = 0, gstep = 0;
+  const paintKnob = () => { const k = DPR(), kc = knob.getContext('2d')!; kc.clearRect(0, 0, knob.width, knob.height); if (v1Ok()) { kc.save(); kc.imageSmoothingEnabled = false; kc.setTransform(k, 0, 0, k, 0, 0); v1Sprite(kc, `mthumb.${kst}`, 0, 0); kc.restore(); } };
+  const paintGear = () => { const k = DPR(), gc = gear.getContext('2d')!; gc.clearRect(0, 0, gear.width, gear.height); if (v1Ok()) { gc.save(); gc.imageSmoothingEnabled = false; gc.setTransform(k, 0, 0, k, 0, 0); v1Gear(gc, 8, 8, gstep); gc.restore(); } };
+  const knobState = (v: number) => { if (v !== kst) { kst = v; paintKnob(); } };
+  let over = false;
+  tr.addEventListener('pointerenter', () => { over = true; if (kst !== 2) knobState(1); });
+  tr.addEventListener('pointerleave', () => { over = false; if (kst !== 2) knobState(0); });
+  tr.addEventListener('pointerdown', () => knobState(2));
+  for (const ev of ['pointerup', 'pointercancel'] as const) addEventListener(ev, () => { if (kst === 2) knobState(over ? 1 : 0); });
   // the channel's inside, css px
   const cx0 = 9, cy0 = 8, cw = W - 18, ch = H - 16;
   let cur = frac;
@@ -188,10 +129,13 @@ export function mslider(frac: number, o: { w?: number; segs?: number; col?: 'amb
     const k = DPR();
     base.width = Math.round((W + SPAD * 2) * k); base.height = Math.round((H + SPAD * 2) * k);
     base.style.left = base.style.top = -SPAD + 'px'; base.style.width = W + SPAD * 2 + 'px'; base.style.height = H + SPAD * 2 + 'px';
-    const s = trackShot(W, H); const c = base.getContext('2d')!; c.clearRect(0, 0, base.width, base.height); if (s) c.drawImage(s, 0, 0, base.width, base.height);
+    const c = base.getContext('2d')!; c.clearRect(0, 0, base.width, base.height);
+    if (v1Ok()) { c.save(); c.imageSmoothingEnabled = false; c.setTransform(k, 0, 0, k, 0, 0); v1Nine(c, 'mtrack', 0, 0, W + 12, H + 12); c.restore(); }
     knob.width = Math.round((KW + SPAD * 2) * k); knob.height = Math.round((KH + SPAD * 2) * k);
     knob.style.width = KW + SPAD * 2 + 'px'; knob.style.height = KH + SPAD * 2 + 'px';
-    const n = knobShot(KW, KH); const kc = knob.getContext('2d')!; kc.clearRect(0, 0, knob.width, knob.height); if (n) kc.drawImage(n, 0, 0, knob.width, knob.height);
+    paintKnob();
+    gear.width = gear.height = Math.round(16 * k); gear.style.width = gear.style.height = '16px';
+    gear.style.left = W - 6 + 'px'; gear.style.top = Math.round(H / 2 - 8) + 'px'; paintGear();
     leds.width = Math.round(cw * k); leds.height = Math.round(ch * k);
     leds.style.left = cx0 + 'px'; leds.style.top = cy0 + 'px'; leds.style.width = cw + 'px'; leds.style.height = ch + 'px';
   };
@@ -209,11 +153,11 @@ export function mslider(frac: number, o: { w?: number; segs?: number; col?: 'amb
     c.fillStyle = 'rgba(190,220,255,.08)'; c.beginPath(); c.moveTo(0, 0); c.lineTo(cw * 0.4, 0); c.lineTo(cw * 0.28, ch); c.lineTo(0, ch); c.fill();
     knob.style.left = Math.round(cx0 + f * cw - KW / 2 - SPAD) + 'px'; knob.style.top = Math.round((H - KH) / 2 - SPAD) + 'px';
   };
-  paintBase(); paint(frac);
+  paintBase(); paint(frac); void v1Ready().then(() => { paintBase(); paint(cur); });
   const unzoom: () => void = onUiZoom(() => { if (!el.isConnected) { unzoom(); return; } paintBase(); paint(cur); });
   return {
     el, hit: tr,
-    set(f, v) { if (f !== cur) { cur = f; paint(f); } if (v !== undefined) num.textContent = v; },
+    set(f, v) { if (f !== cur) { gstep += f > cur ? 1 : -1; cur = f; paint(f); paintGear(); } if (v !== undefined) num.textContent = v; },
   };
 }
 
@@ -245,7 +189,8 @@ function installCss() {
 .mk.tt-pf .mk-cv { filter: drop-shadow(0 0 3px #ffc860) drop-shadow(0 0 9px rgba(255,190,80,.55)); }
 .ms { display: inline-flex; align-items: center; gap: 12px; }
 .ms-tr { position: relative; cursor: ew-resize; flex: none; }
-.ms-cv, .ms-led, .ms-kn { position: absolute; pointer-events: none; }
+.ms-cv, .ms-led, .ms-kn, .ms-gr { position: absolute; pointer-events: none; }
+.ms-gr { image-rendering: pixelated; }
 .ms-cv { filter: drop-shadow(0 3px 4px rgba(0,0,0,.5)); }
 .ms-kn { filter: drop-shadow(1px 3px 3px rgba(0,0,0,.6)); }
 .ms-v.k7-t16 { min-width: calc(56px * var(--fk, 1)); color: #9fd0d8; }

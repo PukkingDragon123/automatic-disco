@@ -9,6 +9,7 @@
 // matters most. The ALERT STACK hangs under it (newest first, three at most, click to look there).
 // References: Frostpunk 2's top-left status column, Anno 1800's resource deltas with arrows, Against the Storm's
 // clock-with-speed unit, Surviving Mars' resource overview tiles; Limbophobia's machine panels for the housing.
+import { v1Ready, v1Gear } from '../kit/v1parts';
 import type { Game } from '../../game/game';
 import { uiSfx } from '../kit/sound';
 import { shake, pop, Counter } from '../kit/juice';
@@ -56,6 +57,8 @@ export class Corner {
   private st: Status; private alerts: HTMLDivElement; private alertKey = '';
   private trends: Record<string, Trend> = { power: new Trend(), oxygen: new Trend(), food: new Trend(), hull: new Trend(), morale: new Trend(), rogue: new Trend() };
   private acc = 0; private t = 0; private lampsK = ''; private redrawN = 0;
+  /** the clock's drive gear beside the time keys: it turns at the game's speed and stands still while paused */
+  private gear: HTMLCanvasElement; private gearT = 0; private gearS = -1;
   /** the Colony Index panel under the housing (shown once the index opens) */
   private ci: CiPanel;
   constructor(readonly g: G) {
@@ -81,6 +84,8 @@ export class Corner {
       bindTip(b, () => ({ title: KEYDESC[k][0], desc: KEYDESC[k][1], status: this.keys.find((x) => x.k === k)?.on ? ['Running now', 'ok'] : undefined, hint: [[KEYDESC[k][2], k === 'pause' ? 'pause / resume' : 'this speed']] }));
       keys.append(b); this.keys.push({ k, b, on: false });
     }
+    this.gear = document.createElement('canvas'); this.gear.className = 'c8-gear'; this.gear.width = this.gear.height = 16; keys.append(this.gear);
+    void v1Ready().then(() => this.drawGear(0));
     clk.append(tl, this.sub, keys);
     top.append(this.gWell, clk);
     // ---- the vitals
@@ -187,8 +192,13 @@ export class Corner {
     t.delta.classList.toggle('k8-good', (o.dir ?? 0) !== 0 && !!o.good && lvl === 'ok'); t.delta.classList.toggle('k8-bad', lvl === 'crit' || ((o.dir ?? 0) < 0 && o.good === false));
     if (o.icon && o.icon !== t.icKey) { t.icKey = o.icon; const [n, s] = o.icon.split('#'); paintHudIcon(t.ic, n, 26, s ?? ''); }
   }
+  private drawGear(step: number) {
+    const c = this.gear.getContext('2d'); if (!c) return;
+    c.clearRect(0, 0, 16, 16); v1Gear(c, 8, 8, step);
+  }
   update(dt: number) {
     this.ci.update(dt);
+    if (!this.g.paused) { this.gearT += dt * (this.g.speed ?? 1) * 6; const s = Math.floor(this.gearT); if (s !== this.gearS) { this.gearS = s; this.drawGear(s); } }
     this.t += dt; this.acc -= dt;
     if (this.acc > 0) return; this.acc = 0.2;
     const g = this.g, c = g.colony;
@@ -386,6 +396,7 @@ body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 .c8-sub { margin-top: -2px; }
 .c8-keys { display: flex; gap: 6px; margin-top: 4px; }
 .c8-keys .kkey-ic { width: 22px; height: 22px; }
+.c8-gear { width: 16px; height: 16px; align-self: center; image-rendering: pixelated; flex: none; }
 .c8-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 .c8-tile { position: relative; min-width: 0; display: grid; grid-template-columns: 28px auto minmax(0, 1fr); grid-template-rows: 18px 18px; column-gap: 4px; align-items: center; padding: 5px 6px 5px 5px; cursor: pointer; transition: transform .16s cubic-bezier(.2,.9,.3,1.4); }
 .c8-tile:hover { transform: translateY(-1px); }

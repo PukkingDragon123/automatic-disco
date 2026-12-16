@@ -57,7 +57,7 @@ code = code.replace(/data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]{1400,})/
   return `__OWA_${i}__`;
 });
 // the runtime files from public/ (vite copies it into dist-artifact)
-const RUNTIME = [/^sfx\/.+\.mp3$/, /^music\/.+\.mp3$/, /^inv\/[^/]+\.glb$/, /^inv\/ui\/.+\.png$/, /^models\/.+\.glb$/, /^icons\/colony\/.+\.png$/, /^icons\/r3d\/.+\.webp$/, /^ui\/build\/art\/.+\.png$/, /^fonts\/(silkscreen-700\.woff2|departure-mono\/.+\.(otf|woff2))$/];
+const RUNTIME = [/^sfx\/.+\.mp3$/, /^music\/.+\.mp3$/, /^inv\/[^/]+\.glb$/, /^inv\/ui\/.+\.png$/, /^models\/.+\.glb$/, /^icons\/colony\/.+\.png$/, /^icons\/r3d\/.+\.webp$/, /^ui\/build\/art\/.+\.png$/, /^fonts\/alagard\/.+\.woff2$/, /^ui\/v1\/.+\.(png|json)$/];
 const walk = (d, pre = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name), pre + e.name + '/') : [pre + e.name]));
 // SLIM=1: the page under the 16 MB Artifact limit (the desktop build keeps everything). Kept: the machines, flora and
 // props the colony is built from, the UI kit and the short sound effects. Dropped: music, sound files over 30 KB, EXTANT and

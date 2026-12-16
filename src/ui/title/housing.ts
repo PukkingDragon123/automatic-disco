@@ -1,71 +1,52 @@
-// The title's panels in the same make as its wordmark and console (MENU v8): a machined housing rendered in 3D with
-// physically based library metals (stage3d.ts) behind the DOM content: an anodised slab in a brushed-steel bevel,
+// The title's panels in the same make as its wordmark and console (MENU v8): a machined housing drawn from the Blender
+// V1 parts (polish 5, kit/v1parts.ts) behind the DOM content: an anodised slab in a brushed-steel bevel,
 // a recessed well behind a bright lip where the content sits, a brass nameplate on the hood (the title in Alagard
 // over it), hex bolts in the corners, rivet rows, an amber edge light under the hood, two status lamps, a hazard plate
 // on the foot. Drawn once per size at device resolution (it repaints when the element resizes).
 //   tpanel({ title, serial, head, foot, side, tone }) -> a kit-compatible Panel ({ el, body, section, text, kv, status })
-import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { pbr, PBR, flatShot } from './stage3d';
-import { onUiZoom, uiFont } from './pview';
+import { onUiZoom, uiFont, DPR } from './pview';
+import { v1Ok, v1Ready, v1Nine, v1At, v1Lamp } from '../kit/v1parts';
 import { section, para, kv, status, type Panel, type TextOpts, type KvOpts, type StatusKind } from '../kit/panel';
 
 export interface TOpts { title?: string; serial?: string; head?: number; foot?: number; side?: number; tone?: 'gun' | 'dark' | 'steel'; cls?: string; lamps?: boolean; hazard?: boolean }
-const TONE = { gun: 0x4a535c, dark: 0x2e343a, steel: 0x7a828a };
 
 /** the brass nameplate's width for a title (Alagard caps run about 12 css px a letter at 16 px; more when the title's
  *  text draws bigger to stay crisp, uiFont) */
 const plateW = (w: number, t: string) => Math.round(Math.min(w * 0.6, t.length * 12 * uiFont().k + 36));
-function build(w: number, h: number, o: TOpts): THREE.Group {
-  const g = new THREE.Group();
-  const head = o.head ?? (o.title ? 40 : 14), foot = o.foot ?? 16, side = o.side ?? 12, D = 16;
+/** draw a title housing of w x h css px (pad round it) into a canvas at the device ratio, from the Blender V1 parts
+ *  (polish 5): the rounded anodised slab in its bright bevel, the well behind its machined lip with a chrome screw at
+ *  each corner, the hood's amber edge light, two lamps, vent slots and the brass nameplate, hex bolts in the corners,
+ *  rivet rows along the hood and the foot, a hazard plate on the foot */
+function shootHousing(w: number, h: number, o: TOpts, pad: number): HTMLCanvasElement | null {
+  if (!v1Ok()) return null;
+  const k = DPR(), cv = document.createElement('canvas');
+  cv.width = Math.round((w + pad * 2) * k); cv.height = Math.round((h + pad * 2) * k);
+  const g = cv.getContext('2d')!; g.imageSmoothingEnabled = false; g.setTransform(k, 0, 0, k, 0, 0); g.translate(pad, pad);
+  const head = o.head ?? (o.title ? 40 : 14), foot = o.foot ?? 16, side = o.side ?? 12;
   const r = Math.min(14, Math.min(w, h) * 0.08);
-  const rb = (W: number, H: number, d: number, rr: number) => new RoundedBoxGeometry(Math.max(1, W), Math.max(1, H), d, 3, Math.max(0.5, Math.min(rr, W / 2 - 0.1, H / 2 - 0.1)));
-  const at = (m: THREE.Mesh, x: number, y: number, z: number) => { m.position.set(x, -y, z); g.add(m); return m; };
-  // the bevel (bright steel), then the slab
-  // library textures repeat about every 200 css px across the faces
-  const rep = Math.max(1, Math.round(Math.max(w, h) / 200));
-  at(new THREE.Mesh(rb(w + 6, h + 6, D - 4, r + 3), PBR.steel(rep)), w / 2, h / 2, -D / 2 - 2);
-  at(new THREE.Mesh(rb(w, h, D, r), pbr({ tex: 'metal_anodised_grey', color: TONE[o.tone ?? 'gun'], metal: 0.72, rough: 0.46, scale: rep, env: 0.55 })), w / 2, h / 2, -D / 2);
-  // the well: a dark recess behind a raised lip
+  v1Nine(g, 'tframe.' + (o.tone ?? 'gun'), -12, -12, w + 24, h + 24);
   const ww = w - side * 2, wh = h - head - foot;
   if (ww > 10 && wh > 10) {
-    at(new THREE.Mesh(rb(ww + 10, wh + 10, 6, 9), pbr({ tex: 'metal_machined', color: 0xd0d6dc, metal: 0.95, rough: 0.25, scale: 2 })), w / 2, head + wh / 2, 2.5);
-    at(new THREE.Mesh(rb(ww, wh, 6, 6), pbr({ color: 0x040507, metal: 0, rough: 1, env: 0.05 })), w / 2, head + wh / 2, 3.2);
-    // screws at the lip's corners
-    const sc: THREE.BufferGeometry[] = [];
-    for (const [x, y] of [[w / 2 - ww / 2 - 1, head - 1], [w / 2 + ww / 2 + 1, head - 1], [w / 2 - ww / 2 - 1, head + wh + 1], [w / 2 + ww / 2 + 1, head + wh + 1]]) { const c = new THREE.CylinderGeometry(3, 3, 2, 12); c.rotateX(Math.PI / 2); c.translate(x, -y, 6); sc.push(c); }
-    g.add(new THREE.Mesh(mergeGeometries(sc), PBR.chrome()));
+    v1Nine(g, 'twell', side - 8, head - 8, ww + 16, wh + 16);
+    for (const [x, y] of [[side - 1, head - 1], [side + ww + 1, head - 1], [side - 1, head + wh + 1], [side + ww + 1, head + wh + 1]]) v1At(g, 'screw.l', x, y);
   }
-  // the hood: the edge light and the lamps
   if (head >= 24) {
-    at(new THREE.Mesh(rb(w - r * 2 - 20, 2.2, 2, 1), PBR.lamp(0xffa030, 1.6)), w / 2, head - 6, 1);
-    if (o.lamps !== false && w > 200) for (const [k, c] of [[0, 0x4cff78], [1, 0xffb030]] as [number, number][]) at(new THREE.Mesh(new THREE.SphereGeometry(4.2, 14, 10), PBR.lamp(c, k === 0 ? 1.8 : 0.5)), w - r - 18 - k * 14, head / 2 - 2, 2);
-    // vent slots on the hood, right of the middle
-    if (w > 360) { const vs: THREE.BufferGeometry[] = []; const n = Math.min(10, Math.floor(w / 90)); for (let i = 0; i < n; i++) { const b = new THREE.BoxGeometry(3.2, Math.max(8, head - 22), 2); b.translate(w * 0.58 + i * 8, -(head / 2 - 3), 0.6); vs.push(b); } g.add(new THREE.Mesh(mergeGeometries(vs), pbr({ color: 0x050607, metal: 0.2, rough: 0.9, env: 0.1 }))); }
-    // the nameplate
-    if (o.title) { const pw = plateW(w, o.title); at(new THREE.Mesh(rb(pw, 24, 4, 3), PBR.brass(1)), r + 14 + pw / 2, head / 2 - 2, 1.5); }
+    // the edge light under the hood: a lit amber tube behind a slot
+    const x0 = Math.round(r + 10), x1 = Math.round(w - r - 10), ey = Math.round(head - 7);
+    g.fillStyle = '#08090b'; g.fillRect(x0 - 1, ey - 1, x1 - x0 + 2, 4);
+    g.fillStyle = '#c8862e'; g.fillRect(x0, ey, x1 - x0, 2); g.fillStyle = '#f0c070'; g.fillRect(x0 + 1, ey, x1 - x0 - 2, 1);
+    if (o.lamps !== false && w > 200) { v1Lamp(g, w - r - 18, head / 2 - 2, 4.2, 'green', true); v1Lamp(g, w - r - 32, head / 2 - 2, 4.2, 'amber', false); }
+    if (w > 360) {
+      const n = Math.min(10, Math.floor(w / 90)), vh = Math.max(8, head - 22), vy = Math.round(head / 2 - 3 - vh / 2);
+      for (let i = 0; i < n; i++) { const x = Math.round(w * 0.58 + i * 8 - 1.6); g.fillStyle = '#050607'; g.fillRect(x, vy, 3, vh); g.fillStyle = 'rgba(255,240,210,.18)'; g.fillRect(x, vy + vh, 3, 1); g.fillRect(x + 3, vy, 1, vh); }
+    }
+    if (o.title) { const pw = plateW(w, o.title); v1Nine(g, 'nameplate.brass', r + 14 - 2, head / 2 - 2 - 12 - 2, pw + 4, 28); }
   }
-  // bolts in the corners and rivet rows along the hood and the foot
-  const bolts: THREE.BufferGeometry[] = [], rivets: THREE.BufferGeometry[] = [];
-  for (const [x, y] of [[r * 0.6 + 6, r * 0.6 + 6], [w - r * 0.6 - 6, r * 0.6 + 6], [r * 0.6 + 6, h - r * 0.6 - 6], [w - r * 0.6 - 6, h - r * 0.6 - 6]]) { const b = new THREE.CylinderGeometry(5, 5, 3, 6); b.rotateX(Math.PI / 2); b.translate(x, -y, 1.6); bolts.push(b); }
-  for (let x = r + 30; x < w - r - 30; x += 34) for (const y of [4.5, h - 4.5]) { const s = new THREE.SphereGeometry(2.2, 8, 6, 0, Math.PI * 2, 0, Math.PI / 2); s.rotateX(Math.PI / 2); s.translate(x, -y, 0.2); rivets.push(s); }
-  if (bolts.length) g.add(new THREE.Mesh(mergeGeometries(bolts), PBR.chrome()));
-  if (rivets.length) g.add(new THREE.Mesh(mergeGeometries(rivets), PBR.machined()));
-  // the hazard plate on the foot
-  if (o.hazard !== false && foot >= 12 && w > 220) {
-    const hw = Math.min(140, w * 0.25);
-    at(new THREE.Mesh(rb(hw, foot - 7, 2, 1.5), pbr({ color: 0xe0b030, metal: 0.2, rough: 0.5 })), r + 16 + hw / 2, h - foot / 2, 0.8);
-    const st: THREE.BufferGeometry[] = [];
-    for (let x = 4; x < hw - 4; x += 12) { const b = new THREE.BoxGeometry(4.5, foot - 7, 0.5); b.translate(r + 16 + x, -(h - foot / 2), 2.1); st.push(b); }
-    if (st.length) g.add(new THREE.Mesh(mergeGeometries(st), pbr({ color: 0x15161a, metal: 0.2, rough: 0.6 })));
-  }
-  return g;
+  for (const [x, y] of [[r * 0.6 + 6, r * 0.6 + 6], [w - r * 0.6 - 6, r * 0.6 + 6], [r * 0.6 + 6, h - r * 0.6 - 6], [w - r * 0.6 - 6, h - r * 0.6 - 6]]) v1At(g, 'bolt.l', x, y);
+  for (let x = r + 30; x < w - r - 30; x += 34) for (const y of [4.5, h - 4.5]) v1At(g, 'rivet.steel', x, y);
+  if (o.hazard !== false && foot >= 12 && w > 220) { const hw = Math.round(Math.min(140, w * 0.25)); v1Nine(g, 'hazard', r + 16 - 2, h - foot / 2 - (foot - 7) / 2 - 2, hw + 4, foot - 7 + 4); }
+  return cv;
 }
-
-/** render a housing of w x h css px (pad around it for the bevel and shadow) into a canvas at the device ratio */
-const shootHousing = (w: number, h: number, o: TOpts, pad: number) => flatShot('housing|' + JSON.stringify(o), w, h, pad, () => build(w, h, o));
 
 let css = false;
 function installCss() {
@@ -109,6 +90,7 @@ export function tpanel(o: TOpts = {}): Panel {
   // another UI step: the same css size at a new resolution (and the nameplate fits the new text size)
   const unzoom = onUiZoom(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => paint(true)); });
   requestAnimationFrame(() => paint());
+  void v1Ready().then(() => paint(true));
   const api: Panel = {
     el: el as HTMLDivElement, body, frame: null,
     lamp: () => {}, setTitle: (t) => { if (t !== title) { title = t; paint(true); } }, repaint: () => paint(true),

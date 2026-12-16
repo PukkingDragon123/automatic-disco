@@ -188,8 +188,8 @@ def downsize(art, W, H):
 
 # ------------------------------------------------------------------ type
 def font(face, px):
-    path = {'head': 'jersey25/Jersey25-Regular.ttf', 'sub': 'jersey15/Jersey15-Regular.ttf',
-            'text': 'pixeloid/PixeloidSans.ttf', 'bold': 'pixeloid/PixeloidSans-Bold.ttf'}[face]
+    path = {'head': 'alagard/alagard.ttf', 'sub': 'alagard/alagard.ttf',
+            'text': 'alagard/alagard.ttf', 'bold': 'alagard/alagard.ttf'}[face]
     return ImageFont.truetype(os.path.join(FONT, path), px)
 
 
