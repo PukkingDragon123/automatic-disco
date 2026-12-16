@@ -97,6 +97,9 @@ export class Corner {
       // a thin lit gauge along the well's floor: how full (battery, tank, larder, hull, morale)
       const bar = document.createElement('i'); bar.className = 'c8-bar'; if (k === 'crew') bar.style.display = 'none';
       t.append(ic, lab, arrow, vw, delta, bar);
+      // polish 4: a quick action on every tile (the feel layer gives it the lift, the thock and the relay click):
+      // BEASTS opens the pens, STORES the hold, the rest swing the camera to the pod they read
+      t.addEventListener('click', (ev) => { ev.stopPropagation(); this.quick(k); });
       grid.append(t);
       const tile: Tile = { k, el: t, ic, val, unit, arrow, delta, lvl: 'ok', icKey: '' };
       this.tiles.set(k, tile);
@@ -162,6 +165,13 @@ export class Corner {
   }
   private rate(k: string, mul: number) { const r = this.trends[k]?.perMin() ?? 0; return `${r >= 0 ? '+' : ''}${(r * mul).toFixed(Math.abs(r * mul) < 10 ? 1 : 0)}`; }
   // ------------------------------------------------------------------ live
+  /** a vitals tile's quick action */
+  private quick(k: VitalK) {
+    const g = this.g as unknown as { dock?: { open?(id: string): void }; colony?: { pod?: { x: number; z: number } }; cam?: { lookAt?(x: number, z: number): void } };
+    if (k === 'crew' && g.dock?.open) { g.dock.open('beasts'); return; }
+    if (k === 'food') { const c = document.querySelector<HTMLElement>('.h7-crate'); if (c) { c.click(); return; } }
+    const p = g.colony?.pod; if (p) { g.cam?.lookAt?.(p.x, p.z); uiSfx('select', 0.45); }
+  }
   private setTile(k: VitalK, value: number, o: { lvl?: string; dir?: number; good?: boolean; delta?: string; icon?: string; fmt?: (n: number) => string; fill?: number }) {
     const t = this.tiles.get(k)!;
     if (o.fill !== undefined) t.el.style.setProperty('--k', String(clamp01(o.fill)));
@@ -377,7 +387,7 @@ body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 .c8-keys { display: flex; gap: 6px; margin-top: 4px; }
 .c8-keys .kkey-ic { width: 22px; height: 22px; }
 .c8-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
-.c8-tile { position: relative; min-width: 0; display: grid; grid-template-columns: 28px auto minmax(0, 1fr); grid-template-rows: 18px 18px; column-gap: 4px; align-items: center; padding: 5px 6px 5px 5px; cursor: default; transition: transform .16s cubic-bezier(.2,.9,.3,1.4); }
+.c8-tile { position: relative; min-width: 0; display: grid; grid-template-columns: 28px auto minmax(0, 1fr); grid-template-rows: 18px 18px; column-gap: 4px; align-items: center; padding: 5px 6px 5px 5px; cursor: pointer; transition: transform .16s cubic-bezier(.2,.9,.3,1.4); }
 .c8-tile:hover { transform: translateY(-1px); }
 .c8-tile .c8-tic { grid-row: 1 / 3; width: 26px; height: 26px; align-self: center; justify-self: center; }
 .c8-tile .c8-lab { grid-column: 2 / 4; grid-row: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; padding-right: 18px; }
