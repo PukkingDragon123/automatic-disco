@@ -40,7 +40,7 @@ export function v1Sprite(c: CanvasRenderingContext2D, n: string, x: number, y: n
   if (w > 0 && h > 0) c.drawImage(IMG, p[0], p[1], w, h, Math.round(x), Math.round(y), w, h);
 }
 /** a sprite centred on x, y (whole pixels) */
-const at = (c: CanvasRenderingContext2D, n: string, x: number, y: number) => { const p = META[n]; if (p) v1Sprite(c, n, Math.round(x - p[2] / 2), Math.round(y - p[3] / 2)); };
+const at = (c: CanvasRenderingContext2D, n: string, x: number, y: number) => { if (n.startsWith('lamp.')) n = n.replace('.green.', '.lime.'); const p = META[n]; if (p) v1Sprite(c, n, Math.round(x - p[2] / 2), Math.round(y - p[3] / 2)); };
 /** the pieces of one axis: [source start, length, dest start] — the ends from the sprite's ends, the middle tiled */
 function segs(s0: number, S: number, A: number, B: number, d0: number, D: number): [number, number, number][] {
   let a = A, b = B;

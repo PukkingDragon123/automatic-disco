@@ -58,7 +58,7 @@ TONES = {'gun': ('#4f5a63', '#6f7b84'), 'steel': ('#aaafb3', '#d8dbd9'), 'dark':
          'olive': ('#6d6f4a', '#959567'), 'cream': ('#d6caac', '#efe6cc'), 'red': ('#ab3c2f', '#d95d49'),
          'yellow': ('#d8b44a', '#f0d070'), 'blue': ('#3a5883', '#5e7ca5'), 'teal': ('#4d6f57', '#729575'),
          'brass': ('#b99d54', '#e8c772')}
-LAMPS = {'green': '#74c862', 'amber': '#e8a33a', 'red': '#d8492e', 'white': '#eee4c6', 'teal': '#5cbfb4'}
+LAMPS = {'green': '#74c862', 'amber': '#e8a33a', 'red': '#d8492e', 'white': '#eee4c6', 'teal': '#5cbfb4', 'violet': '#9a6cd0', 'lime': '#b4d24a', 'ember': '#e07a32'}
 CABLES = {'k': '#1a1a18', 'y': '#c8a020', 'b': '#2a3440', 'r': '#7a1810'}
 JOBS = []
 META = {}

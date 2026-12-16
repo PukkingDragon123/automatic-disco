@@ -529,8 +529,8 @@ export function labelCanvas(w: number, h: number, text: string, o: { ground?: Gr
 }
 
 // ================================================================== hardware
-export type LampCol = 'green' | 'amber' | 'red' | 'white' | 'teal';
-export const LAMP_RGB: Record<LampCol, number> = { green: 0x3cff6a, amber: 0xffb02a, red: 0xff4422, white: 0xfff4d0, teal: 0x40f0e0 };
+export type LampCol = 'green' | 'amber' | 'red' | 'white' | 'teal' | 'violet' | 'lime' | 'ember';
+export const LAMP_RGB: Record<LampCol, number> = { green: 0x3cff6a, amber: 0xffb02a, red: 0xff4422, white: 0xfff4d0, teal: 0x40f0e0, violet: 0xa77fc0, lime: 0xc6d65e, ember: 0xe69a56 };
 export interface Lamp { lens: THREE.ShaderMaterial; halo: THREE.ShaderMaterial }
 export function setLamp(l: Lamp, on: number) { l.lens.uniforms.uOn.value = on; l.halo.uniforms.uOn.value = on; }
 export function bolt(m: Mold, x: number, y: number, z: number, r = 2.4, col = 0x9aa2a0, seed = 1) {

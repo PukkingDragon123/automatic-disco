@@ -12,6 +12,7 @@
 //   data-nofx                     on an element: it and its children are left alone
 //   data-fx="heavy"               a heavy key: the clank instead of the thock
 import { uiSfx } from './sound';
+import { installAlien } from './alien';
 
 const reduce = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 let done = false;
@@ -48,18 +49,24 @@ function release() {
   const d = down; down = null; d.classList.remove('fx-dn');
   if (d.isConnected) uiSfx('release', 0.6);
 }
+let lastDn: HTMLElement | null = null, lastDnAt = 0;
 export function installFeel() {
   if (done || typeof document === 'undefined') return; done = true;
-  const st = document.createElement('style'); st.id = 'k7-feel'; st.textContent = CSS; document.head.append(st);
+  const st = document.createElement('style'); st.id = 'k7-feel'; st.textContent = CSS; document.head.append(st); installAlien();
   addEventListener('pointerover', (ev) => { if (ev.pointerType === 'touch') return; setHot(target(ev.target)); }, { capture: true, passive: true });
   addEventListener('pointerout', (ev) => { if (hot && !(ev.relatedTarget instanceof Node && hot.contains(ev.relatedTarget))) setHot(null); }, { capture: true, passive: true });
   addEventListener('pointerdown', (ev) => {
     if (ev.button > 0) return;
     const e = target(ev.target); if (!e) return;
-    release(); down = e; e.classList.add('fx-dn');
+    release(); down = e; e.classList.add('fx-dn'); lastDn = e; lastDnAt = performance.now();
     uiSfx(e.dataset.fx === 'heavy' || e.offsetHeight >= 64 ? 'clank' : 'press', e.dataset.fx === 'heavy' ? 0.8 : 0.6);
   }, { capture: true, passive: true });
   for (const k of ['pointerup', 'pointercancel', 'blur'] as const) addEventListener(k, release, { capture: true, passive: true });
+  // polish 5: a confirm (uiSfx 'confirm') flashes the control that was just pressed lime, in three hard steps
+  addEventListener('ui-confirm', () => {
+    const e = lastDn; if (!e || !e.isConnected || performance.now() - lastDnAt > 1500) return;
+    e.classList.remove('fx-ok'); void e.offsetWidth; e.classList.add('fx-ok'); setTimeout(() => e.classList.remove('fx-ok'), 440);
+  });
 }
 
 // ------------------------------------------------------------------ panels slide in when they come into view
@@ -76,7 +83,7 @@ function slide(e: HTMLElement, r: DOMRect) {
   const d = Math.round(Math.max(4, Math.min(18, Math.sqrt(r.width * r.height) / 20)));
   const [dx, dy] = cx < 0.3 ? [-d, 0] : cx > 0.7 ? [d, 0] : cy < 0.3 ? [0, -d] : [0, d];
   e.animate([{ translate: `${dx}px ${dy}px`, opacity: 0 }, { translate: `${Math.round(-dx * 0.12)}px ${Math.round(-dy * 0.12)}px`, opacity: 1, offset: 0.7 }, { translate: '0 0', opacity: 1 }],
-    { duration: r.width * r.height < 30000 ? 120 : 210, easing: 'cubic-bezier(.2,.8,.3,1)' });
+    { duration: r.width * r.height < 30000 ? 140 : 230, easing: 'steps(6, jump-end)' });
 }
 export function watchSlide(el: HTMLElement) {
   if (typeof IntersectionObserver === 'undefined') return;

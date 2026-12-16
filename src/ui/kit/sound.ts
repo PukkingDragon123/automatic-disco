@@ -79,6 +79,7 @@ for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchend']) addEventLi
 
 /** play a UI sound (vol 0..1.5, rate = pitch) */
 export function uiSfx(kind: UiSfx, vol = 1, rate = 1) {
+  if (kind === 'confirm') { try { dispatchEvent(new Event('ui-confirm')); } catch { /* no window */ } uiSfx('click', vol * 0.8); }
   const c = context(); if (!c || !out) return;
   const now = performance.now();
   if ((last[kind] ?? 0) > now - 35) return;

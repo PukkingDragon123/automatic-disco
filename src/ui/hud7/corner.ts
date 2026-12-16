@@ -47,6 +47,8 @@ class Trend {
   perMin(): number { if (this.s.length < 3) return 0; const a = this.s[Math.max(0, this.s.length - 16)], b = this.s[this.s.length - 1]; const dt = b[0] - a[0]; return dt > 1 ? ((b[1] - a[1]) / dt) * 60 : 0; }
 }
 
+/** polish 5: each corner's indicator lamps */
+const IND = new WeakMap<object, HTMLElement>();
 export class Corner {
   readonly el: HTMLDivElement;
   private box: HTMLDivElement; private fr: Frame8 | null = null;
@@ -85,6 +87,7 @@ export class Corner {
       keys.append(b); this.keys.push({ k, b, on: false });
     }
     this.gear = document.createElement('canvas'); this.gear.className = 'c8-gear'; this.gear.width = this.gear.height = 16; keys.append(this.gear);
+    { const ind = document.createElement('span'); ind.className = 'c8-ind'; for (let i = 0; i < 3; i++) ind.append(document.createElement('i')); keys.append(ind); IND.set(this, ind); }
     void v1Ready().then(() => this.drawGear(0));
     clk.append(tl, this.sub, keys);
     top.append(this.gWell, clk);
@@ -192,6 +195,20 @@ export class Corner {
     t.delta.classList.toggle('k8-good', (o.dir ?? 0) !== 0 && !!o.good && lvl === 'ok'); t.delta.classList.toggle('k8-bad', lvl === 'crit' || ((o.dir ?? 0) < 0 && o.good === false));
     if (o.icon && o.icon !== t.icKey) { t.icKey = o.icon; const [n, s] = o.icon.split('#'); paintHudIcon(t.ic, n, 26, s ?? ''); }
   }
+  /** polish 5: three alien indicator lamps by the clock, blinking in patterns read from real state: POWER (lime steady
+   *  while the grid holds, amber slow blink on a warning, ember fast blink when critical), ALERTS (ember, one blink per
+   *  alert up to three, then a pause; dark when none) and NEW (a violet pulse while a dock bay has an unseen unlock) */
+  private blink() {
+    const el = IND.get(this); if (!el) return;
+    const pw = this.tiles.get('power' as VitalK)?.lvl ?? 'ok', n = Math.min(3, this.alerts.children.length);
+    const nw = !!document.querySelector('.h7-dock .d8-bay.al-new');
+    const key = `${pw}|${n}|${nw}`; if (el.dataset.s === key) return; el.dataset.s = key;
+    const [p, a, v] = Array.from(el.children) as HTMLElement[];
+    p.className = 'al-l ' + (pw === 'crit' ? 'ember b-fast' : pw === 'warn' ? 'amber b-slow' : 'lime');
+    a.className = 'al-l ' + (n ? `ember b-n${n}` : 'off');
+    v.className = 'al-l ' + (nw ? 'violet b-pulse' : 'off');
+    p.title = 'POWER'; a.title = 'ALERTS'; v.title = 'NEW';
+  }
   private drawGear(step: number) {
     const c = this.gear.getContext('2d'); if (!c) return;
     c.clearRect(0, 0, 16, 16); v1Gear(c, 8, 8, step);
@@ -199,6 +216,7 @@ export class Corner {
   update(dt: number) {
     this.ci.update(dt);
     if (!this.g.paused) { this.gearT += dt * (this.g.speed ?? 1) * 6; const s = Math.floor(this.gearT); if (s !== this.gearS) { this.gearS = s; this.drawGear(s); } }
+    this.blink();
     this.t += dt; this.acc -= dt;
     if (this.acc > 0) return; this.acc = 0.2;
     const g = this.g, c = g.colony;

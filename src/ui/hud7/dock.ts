@@ -127,7 +127,7 @@ export class Dock {
     s.open = open; if (o.transition) s.kind = o.transition;
   }
   /** a badge on a slot (a count, '!' or null) */
-  badge(id: DockId, n: number | string | null) { this.slots.get(id)?.fi.setBadge(n); if (!n) this.counts[id] = 0; }
+  badge(id: DockId, n: number | string | null) { const s = this.slots.get(id); s?.fi.setBadge(n); s?.fi.el.parentElement?.classList.toggle('al-new', !!n); if (!n) this.counts[id] = 0; }
   lock(id: DockId, on: boolean) { this.slots.get(id)?.fi.lock(on); }
   setOn(id: DockId, on: boolean) { this.slots.get(id)?.fi.setOn(on); this.crumb(on ? id : this.current()); }
   // ---------------------------------------------------------------- the breadcrumb (POLISH v8)

@@ -36,11 +36,11 @@ export function frame(el: HTMLElement, spec: (w: number, h: number) => HousingSp
   const cv = document.createElement('canvas'); cv.className = 'kp-cv';
   const pad = o.pad ?? 12; el.classList.add('kp-f'); el.prepend(cv);
   watchSlide(el);
-  let lastW = 0, lastH = 0, lampOn: boolean[] = [], built: { w: number; h: number; s: HousingSpec } | null = null;
+  let warm = 0, lastW = 0, lastH = 0, lampOn: boolean[] = [], built: { w: number; h: number; s: HousingSpec } | null = null;
   const size = { w: 0, h: 0 };
   const draw = () => {
     if (!built) return;
-    const { w, h, s } = built, lamps = (s.lamps ?? []).map((l, i) => ({ ...l, on: lampOn[i] ?? l.on }));
+    const { w, h, s } = built, lamps = (s.lamps ?? []).map((l, i) => ({ ...l, on: warm !== 0 && warm !== 2 && (lampOn[i] ?? l.on) }));
     // drawn at the scale it is shown when a screen asks for it (mxRes > 1: the element's own zoom x device ratio)
     const k = resOf(el), W2 = Math.round((w + pad * 2) * k), H2 = Math.round((h + pad * 2) * k);
     if (cv.width !== W2 || cv.height !== H2) { cv.width = W2; cv.height = H2; }
@@ -70,6 +70,7 @@ export function frame(el: HTMLElement, spec: (w: number, h: number) => HousingSp
   let ro: ResizeObserver | null = null;
   try { ro = new ResizeObserver(later); ro.observe(el); } catch { /* old browser */ }
   requestAnimationFrame(() => repaint());
+  for (const [t, w] of [[110, 1], [160, 2], [230, 3]] as const) setTimeout(() => { warm = w; draw(); }, t);
   void bitReady().then(() => repaint(true));
   void v1Ready().then(() => repaint(true));
   return { cv, size, repaint: () => repaint(true), dispose: () => { ro?.disconnect(); cv.remove(); el.classList.remove('kp-f'); }, lamp: (i, on) => { if (lampOn[i] === on) return; lampOn[i] = on; draw(); } };
