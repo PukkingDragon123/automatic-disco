@@ -61,3 +61,7 @@
 ## 3. The tools remade
 - `tools/blender/ui/tools11.py` rebuilds all ten hand tools in Blender as low-poly DIY builds in the kit's pixel style (claw, scanner, sampler, seeder, gravity grab, drill, welder, cannon, lift, carry). Each part has a job: taped rubber grips, hose clamps, zip ties, a salvaged battery or motor, a hand-wound coil, a strapped gas bottle, bone fingers and stock.
 - They render as 64 px pixel icons into the icon atlas (`tool:claw` is new). The rack and the wheel show them at 64 px, pixelated. Shot: `polish3/tools11.png`.
+
+## 4. Slim page and what is still open
+- The UI sprite PNGs are palette-packed (3.6 MB to 0.5 MB) and the icon atlases re-encoded. The slim build leaves out the mockup and the 128 px atlas (64 px stands in), giving 12.4 MB. It is republished to the same artifact URL. Composite of the new pieces: `polish3/ui_all.png`.
+- Still open: the build, inventory and arsenal screens and the other menus still use the old kit, the other ~309 icons are not in pixel style yet, and textures, physics and juice were not started.

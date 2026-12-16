@@ -69,7 +69,7 @@ const walk = (d, pre = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap
 // '<name>.glb.json', and the slim resolver asks for that name when '<name>.glb' is not in the pack: publish slim-files/
 // as the page's supporting files and the machines, creatures and flora arrive in full.
 const SLIM = process.env.SLIM === '1';
-const SLIM_SKIP = [/^music\//, /^models\/creatures\//, /^models\/v9\/space\//, /^models\/v9\/creatures\//, /^models\/v9\/flora\//, /^models\/deco\/ph\//, /^inv\/[^/]+\.glb$/];
+const SLIM_SKIP = [/^ui\/ind\/v11\/mock\.png$/, /^icons\/r3d\/atlas128\.webp$/, /^music\//, /^models\/creatures\//, /^models\/v9\/space\//, /^models\/v9\/creatures\//, /^models\/v9\/flora\//, /^models\/deco\/ph\//, /^inv\/[^/]+\.glb$/];
 const slimOK = (f) => {
   if (!SLIM) return true;
   if (SLIM_SKIP.some((re) => re.test(f))) return false;
