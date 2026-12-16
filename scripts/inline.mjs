@@ -57,7 +57,7 @@ code = code.replace(/data:([a-z]+\/[a-z0-9.+-]+);base64,([A-Za-z0-9+/=]{1400,})/
   return `__OWA_${i}__`;
 });
 // the runtime files from public/ (vite copies it into dist-artifact)
-const RUNTIME = [/^sfx\/.+\.mp3$/, /^music\/.+\.mp3$/, /^inv\/[^/]+\.glb$/, /^inv\/ui\/.+\.png$/, /^models\/.+\.glb$/, /^icons\/colony\/.+\.png$/, /^icons\/r3d\/.+\.webp$/, /^ui\/build\/art\/.+\.png$/, /^ui\/ind\/.+\.png$/, /^fonts\/(silkscreen-700\.woff2|departure-mono\/.+\.(otf|woff2))$/];
+const RUNTIME = [/^sfx\/.+\.mp3$/, /^music\/.+\.mp3$/, /^inv\/[^/]+\.glb$/, /^inv\/ui\/.+\.png$/, /^models\/.+\.glb$/, /^icons\/colony\/.+\.png$/, /^icons\/r3d\/.+\.webp$/, /^ui\/build\/art\/.+\.png$/, /^fonts\/(silkscreen-700\.woff2|departure-mono\/.+\.(otf|woff2))$/];
 const walk = (d, pre = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name), pre + e.name + '/') : [pre + e.name]));
 // SLIM=1: the page under the 16 MB Artifact limit (the desktop build keeps everything). Kept: the machines, flora and
 // props the colony is built from, the UI kit and the short sound effects. Dropped: music, sound files over 30 KB, EXTANT and
@@ -69,7 +69,7 @@ const walk = (d, pre = '') => fs.readdirSync(d, { withFileTypes: true }).flatMap
 // '<name>.glb.json', and the slim resolver asks for that name when '<name>.glb' is not in the pack: publish slim-files/
 // as the page's supporting files and the machines, creatures and flora arrive in full.
 const SLIM = process.env.SLIM === '1';
-const SLIM_SKIP = [/^ui\/ind\/v11\/mock\.png$/, /^icons\/r3d\/atlas128\.webp$/, /^music\//, /^models\/creatures\//, /^models\/v9\/space\//, /^models\/v9\/creatures\//, /^models\/v9\/flora\//, /^models\/deco\/ph\//, /^inv\/[^/]+\.glb$/];
+const SLIM_SKIP = [/^icons\/r3d\/atlas128\.webp$/, /^music\//, /^models\/creatures\//, /^models\/v9\/space\//, /^models\/v9\/creatures\//, /^models\/v9\/flora\//, /^models\/deco\/ph\//, /^inv\/[^/]+\.glb$/];
 const slimOK = (f) => {
   if (!SLIM) return true;
   if (SLIM_SKIP.some((re) => re.test(f))) return false;
@@ -89,7 +89,7 @@ if (SLIM) {
   }
   // and, as they are, the sounds and music left out and the pictures and fonts the game loads by path (wall posters,
   // the Poly Haven prints, the kit's stencil faces)
-  const BESIDE = [/^posters\//, /^models\/(?!creatures\/).+\.(png|webp|jpg|json)$/, /^ui\/ind\/fonts\//];
+  const BESIDE = [/^posters\//, /^models\/(?!creatures\/).+\.(png|webp|jpg|json)$/];
   for (const f of walk(dir).filter((f) => (/\.mp3$/.test(f) && RUNTIME.some((re) => re.test(f)) && !slimOK(f)) || BESIDE.some((re) => re.test(f)))) {
     const o = path.join(side, f); fs.mkdirSync(path.dirname(o), { recursive: true }); fs.copyFileSync(path.join(dir, f), o); n++; bytes += fs.statSync(o).size;
   }

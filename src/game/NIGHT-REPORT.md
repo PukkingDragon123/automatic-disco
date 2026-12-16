@@ -70,3 +70,8 @@
 - The user chose the oldest UI, the HUD from just before the v9 layout series (parent of 7deef0b). All 65 UI files changed since then (src/ui, fonts.css, style.css, the pixel icons and colony icon pictures) are restored to that state, and the speed keys are back on 1/2/3. Non-UI game changes are kept.
 - Removed because nothing uses them now: HUD v11, the v10 console, the F-key strip, the nav9 menu skin, the 3D icon atlases. Shot beside the reference: `polish3/v1_compare.png` (top is the V1 reference, bottom is now). It matches.
 - Still open: Teo's subtitle bar (sub9, used by the social subtitles) still draws with the industrial plate kit, so `ui/ind` stays until it gets a V1 panel. The V1 polish pass (colour, detail, hover and press feedback) and the V1-style tools remake were not started.
+
+# Polish 4 (2026-12-16)
+
+- Step 1: Teo's subtitle bar is back on its V1 panel (frame8 dark riveted plate, as in the reference), and the industrial kit is gone: public/ui/ind (3.2 MB), ind.ts, ind2d.ts, sub9.ts and the Blender kit/hud10/mech/v11/logo scripts.
+  Capture: /tmp/claude-0/s/812398838353/scratchpad/v9/polish4/s1_subs.png
