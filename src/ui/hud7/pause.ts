@@ -80,7 +80,7 @@ export function openPause(game: Game, h: PauseHooks) {
   const dev = Math.max(1, Math.round((devicePixelRatio || 1) * hudZoom()));
   const BC: Partial<Record<Sys, BtnC>> = { beasts: 'green', power: 'yellow', troops: 'red' };
   const add = (label: string, key: string, sprite: string, sys: Sys, fn: () => void, tip: string) => {
-    const cv = pxIcon(sprite, 64 * dev) ?? document.createElement('canvas'); cv.style.width = cv.style.height = '64px'; cv.style.imageRendering = 'pixelated';
+    const cv = pxIcon(sprite, 64 * dev) ?? document.createElement('canvas'); cv.style.width = cv.style.height = '64px';
     const fi = floatIcon({ canvas: cv, name: label, size: [34, 34], scale: 2, sound: 'click', nameSize: 16, onClick: () => fn() });
     const slot = document.createElement('div'); slot.className = 'p9-key'; accVars(slot, sys);
     const btn = button(BC[sys] ?? 'yellow', 'p9-btn');
@@ -165,7 +165,7 @@ function css() {
 .p9-dial { width: 76px; }
 .p9-dw { width: 64px; height: 64px; filter: none; }
 .p9-dw > .ind-g { position: relative; width: 64px; height: 64px; }
-.p9-g .p9-spr { position: absolute; inset: auto; left: 16px; top: 27px; width: 32px; height: 32px; image-rendering: pixelated; mix-blend-mode: multiply; }
+.p9-g .p9-spr { position: absolute; inset: auto; left: 16px; top: 27px; width: 32px; height: 32px; mix-blend-mode: multiply; }
 .p9-dial.warn .p9-dw { filter: drop-shadow(0 0 6px rgba(255,174,26,.75)); }
 .p9-dial.crit .p9-dw { filter: drop-shadow(0 0 8px rgba(255,75,50,.9)); }
 .p9-dn { font-family: 'IND Stencil', monospace; font-size: 10px; letter-spacing: .12em; color: var(--ind-paint); text-shadow: 0 1px 0 rgba(0,0,0,.75); margin-top: 3px; }
@@ -179,7 +179,7 @@ function css() {
 .p9-key .k7-fi .k7-ic { position: absolute; left: 50%; top: 22px; margin: 0 0 0 -18px !important; width: 36px; height: 36px; display: grid; place-items: center; transform: none !important; }
 .p9-key .k7-fi.down .k7-ic { translate: 0 1px; }
 .p9-key .k7-fi .k7-bob { animation: none !important; transform: none !important; display: grid; place-items: center; }
-.p9-key .k7-fi .k7-model { width: 32px !important; height: 32px !important; image-rendering: pixelated; }
+.p9-key .k7-fi .k7-model { width: 32px !important; height: 32px !important; }
 .p9-key .k7-fi .k7-sh { display: none !important; }
 .p9-key .k7-fi .k7-name { position: absolute; left: 50%; bottom: 4px; translate: -50% 0; padding: 3px 10px 2px; --ind-b: 9px; font-size: 13px !important; line-height: 15px !important; letter-spacing: .14em; color: var(--ind-ink) !important; text-shadow: none !important; white-space: nowrap; }
 .p9-kc { right: 0; top: 0; font-size: 11px; line-height: 15px; padding: 0 4px; color: var(--ind-paint); background: #1c1e1f; box-shadow: inset 0 0 0 1px #45494b, 0 1px 0 #000; opacity: 1; }

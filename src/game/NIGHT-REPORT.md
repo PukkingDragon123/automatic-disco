@@ -38,3 +38,10 @@
 ## 1. Colour (user: "too grey")
 - Foliage keeps its full chroma (k 1.02, a touch brighter, still turned off teal toward olive/yellow-green); soil, sand, litter and bark keep more of theirs; haze 70% -> 45%, mist 70% -> 50%, the mid-distance veil 0.35 -> 0.2; the key light is a warmer ~4800 K and the sky fill 16% weaker by day (more sun/shade contrast); luminance S-curve 0.2 -> 0.27. Overview saturation 0.21 -> 0.30, close 0.32 -> 0.38.
 - The workshop floor is the GLB herringbone (shell_floor `sh_pavers`), not f_brick: it was painted from the pink `coral` ramp; now `rust` (terracotta), floor hue 20 -> 24, sat 0.34 -> 0.41. Composite: /tmp/claude-0/s/812398838353/scratchpad/v9/polish2/colour.png (left before, right after: overview, close, workshop).
+
+# Polish 3 (2026-12-16)
+
+## 1. Icons are rendered 3D models
+- All 318 icons are the game's own models rendered in Cycles. That covers items, deco, machines, pod tools, cyber parts and HUD objects. The models are exported from the browser as .glb (tools/icons/export.mjs, r3dexp.ts; texture-array and deco-atlas materials are baked to per-part textures). The 27 subjects with no model were built in Blender (tools/icons/models.py), and the Poly Haven deco uses its source files.
+- Every icon gets the same 3/4 warm key, cool sky fill, contact AO grime, fine grain, bevelled edges and a black ink outline. They are packed at 128/64/32 px into public/icons/r3d/atlas*.webp (1.6 MB in total). `make.py` now builds these; the old pixel sprites are `make.py --px`. `icons8/px.ts` keeps its API, so the dock, stores, vitals, build catalogue, inventory, codex and tooltips all switched over, drawn smoothed rather than pixelated.
+- Shots: /tmp/claude-0/s/812398838353/scratchpad/v9/polish3/sheet_r3d.png (all icons), hud_icons.png (in the HUD).

@@ -51,7 +51,7 @@ const CSS = `
 .bz-cb:hover { filter: brightness(1.18) drop-shadow(0 2px 1px rgba(0,0,0,.5)); } .bz-cb:active { transform: translateY(1px); }
 .bz-cb.on { background-image: url("${indKitURL('btn_green_down')}"); filter: drop-shadow(0 0 5px rgba(102,214,94,.45)) drop-shadow(0 2px 1px rgba(0,0,0,.5)); }
 .bz-cb.on::after { content: ''; position: absolute; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='none' stroke='%237ee676' stroke-width='3' stroke-linecap='square' d='M2.5 8.5l3.5 3.5 7.5-8'/%3E%3C/svg%3E") no-repeat center / 14px 14px; filter: drop-shadow(0 0 3px rgba(102,214,94,.9)); }
-.bz-cb.p { background-image: url("${indKitURL('btn_yellow_down')}"); filter: drop-shadow(0 0 5px rgba(255,174,26,.4)) drop-shadow(0 2px 1px rgba(0,0,0,.5)); }
+.bz-cb.p { background-image: url("${indKitURL('btn_yellow_lit')}"); filter: drop-shadow(0 2px 1px rgba(0,0,0,.5)); }
 .bz-cb.p.n1 { color: #fff0c8; }
 .bz-cb.no { cursor: not-allowed; background: url("${indKitURL('hazard')}") 0 0 / auto 100% repeat-x; filter: brightness(.42) saturate(.7); box-shadow: inset 0 0 0 1px rgba(0,0,0,.8); }
 .bz-cb.no .bz-ico { opacity: .55; }

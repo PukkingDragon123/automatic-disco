@@ -53,12 +53,13 @@ export function toggle(cls = ''): HTMLElement {
   return el;
 }
 
-/** a heavy push-button with a glass window (an icon goes in `.ind-btn-win`); pressed while it or an ancestor is `.on` */
+/** a heavy push-button with a glass window (an icon goes in `.ind-btn-win`): pressed while it or an ancestor is `.down`,
+ *  pressed with its light guide lit while `.on` */
 export function button(c: BtnC, cls = ''): HTMLElement {
   installIndCSS();
   const el = document.createElement('span'); el.className = 'ind-btn' + (cls ? ' ' + cls : '');
   const win = document.createElement('span'); win.className = 'ind-btn-win';
-  el.append(img(`btn_${c}_up`, 'ind-b0'), img(`btn_${c}_down`, 'ind-b1'), win);
+  el.append(img(`btn_${c}_up`, 'ind-b0'), img(`btn_${c}_down`, 'ind-b1'), img(`btn_${c}_lit`, 'ind-b2'), win);
   return el;
 }
 
@@ -128,6 +129,8 @@ export function installIndCSS() {
 .ind-btn > img { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 3px 2px rgba(0,0,0,.5)); }
 .ind-btn .ind-b1, .on .ind-btn .ind-b0, .down .ind-btn .ind-b0 { opacity: 0; }
 .on .ind-btn .ind-b1, .down .ind-btn .ind-b1 { opacity: 1; }
+.ind-btn .ind-b2, .on .ind-btn .ind-b1 { opacity: 0; }
+.on .ind-btn .ind-b2 { opacity: 1; }
 .ind-btn-win { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -19px 0 0 -18px; display: grid; place-items: center; overflow: hidden; transition: translate .08s; }
 .on .ind-btn-win, .down .ind-btn-win { translate: 0 1px; }
 .ind-btn-win::after { content: ''; position: absolute; inset: 0; background: linear-gradient(135deg, rgba(230,240,245,.2), rgba(230,240,245,0) 45%); pointer-events: none; }

@@ -22,7 +22,10 @@ import { empireHost } from '../../empire/host';
 import { CiPanel } from './ciPanel';
 import { accVars, type Sys } from './enamel';
 import { gauge, lamp, knob, indURL, type Gauge, type Lamp } from './ind';
-import { pxURL } from '../icons8/px';
+import { pxURL, hasPx } from '../icons8/px';
+
+/** the pixel sprite a vital tile shows when its icon name has none (crew, the gauge) */
+const VITAL_PX: Record<string, string> = { heart: 'hud:medkit', gauge: 'hud:compass' };
 
 type G = Game & Record<string, any>;
 // a rate in a vitals tile: one decimal below 10, whole numbers above (the tiles are 196 px: value, unit and delta must fit)
@@ -226,7 +229,12 @@ export class Corner {
     t.el.classList.toggle('c9-steady', !(o.dir ?? 0));
     const d = o.delta ?? ''; if (t.delta.textContent !== d) t.delta.textContent = d;
     t.delta.classList.toggle('k8-good', (o.dir ?? 0) !== 0 && !!o.good && lvl === 'ok'); t.delta.classList.toggle('k8-bad', lvl === 'crit' || ((o.dir ?? 0) < 0 && o.good === false));
-    if (o.icon && o.icon !== t.icKey) { t.icKey = o.icon; const [n, s] = o.icon.split('#'); paintHudIcon(t.ic, n, 26, s ?? ''); }
+    if (o.icon && o.icon !== t.icKey) {
+      // the 32 x 32 pixel sprite for every vital (the dial and the value carry the level, so a state-drawn studio
+      // render is never needed); a vital with no sprite of its own borrows the nearest object's
+      t.icKey = o.icon; const [n, s] = o.icon.split('#'); const px = hasPx(n) ? n : VITAL_PX[n];
+      paintHudIcon(t.ic, px ?? n, 26, px ? '' : s ?? '');
+    }
     this.paintDial(t);
   }
   /** a gauge: its needle eased toward the value (a wiggle while hovered); the sprite printed on its face */
@@ -236,7 +244,7 @@ export class Corner {
     const wig = this.wiggle === t.k ? Math.sin(now * 40) * 0.02 : 0; if (this.wiggle === t.k && now % 1 > 0.6) this.wiggle = null;
     t.gauge.set(t.k0 + wig);
     const key = SPRITE[t.k] + (t.k === 'morale' && this.podK.endsWith('|false') ? 'r' : '');
-    if (key !== t.sprK) { t.sprK = key; const u = pxURL(t.k === 'morale' && key.endsWith('r') ? 'hud:helix' : SPRITE[t.k], 32); if (u) t.spr.src = u; }
+    if (key !== t.sprK) { const u = pxURL(t.k === 'morale' && key.endsWith('r') ? 'hud:helix' : SPRITE[t.k], 32); if (u) { t.sprK = key; t.spr.src = u; } }
   }
   update(dt: number) {
     this.ci.update(dt);
@@ -538,7 +546,7 @@ body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 .c9-ins:hover { transform: translateY(-1px); }
 .c9-dial { width: 64px; height: 64px; filter: none; }
 .c9-gauge { width: 64px; height: 64px; }
-.c9-gauge .c9-spr { position: absolute; inset: auto; left: 16px; top: 29px; width: 32px; height: 32px; image-rendering: pixelated; mix-blend-mode: multiply; opacity: .8; }
+.c9-gauge .c9-spr { position: absolute; inset: auto; left: 16px; top: 29px; width: 32px; height: 32px; mix-blend-mode: multiply; opacity: .8; }
 .c9-ins .c8-lab { margin-top: 2px; font-family: 'IND Stencil', monospace; font-size: 10px; line-height: 12px; letter-spacing: .1em; color: var(--ind-paint); text-shadow: 0 1px 0 rgba(0,0,0,.75); }
 .c9-ins .c8-dl { font-family: 'IND Stencil', monospace; font-size: 10px; line-height: 12px; text-shadow: 0 1px 0 rgba(0,0,0,.8); }
 .c9-ins .c8-val { font-family: 'IND Plate', monospace; font-size: 14px; line-height: 16px; color: var(--ind-paint); text-shadow: 0 1px 0 rgba(0,0,0,.75); }

@@ -479,3 +479,100 @@ def glass(name):
     bs.inputs['IOR'].default_value = 1.5
     bs.inputs['Base Color'].default_value = (1, 1, 1, 1)
     return s.m
+
+
+def worn(name, col, P=10.0, seed=0.0, wear=1.0, hand=None, chip=0.62, rough=0.55, edge=0.14, grime=1.0, polish=0.0, shade=1.0):
+    """painted steel worn the way a machine is used (polish 2): the paint chips to bare steel on the geometry's own
+    convex edges (real bevels, bead crests, bolt flanks) and where `hand(s)` (a 0..1 socket: the zone fingers, wrists
+    and wrenches touch) says so, almost never in the open field; there the paint keeps an orange-peel grain and a slow
+    mottle. Grime sits in the crevices (ambient occlusion) and is wiped off in the hand zone, where bare steel is
+    rubbed bright (`polish`). The noise repeats every P units (9-slice safe)."""
+    s = NB(name)
+    n = s.noise(P, 2.6, 12, 0.72, seed=seed)
+    edgem = s.math('SUBTRACT', 1.0, s.ao(edge, inside=True))
+    hz = hand(s) if hand else 0.0
+    v = s.math('ADD', s.math('MULTIPLY', n, 0.62), s.math('MULTIPLY', edgem, 1.05 * wear))
+    v = s.math('ADD', v, s.math('MULTIPLY', hz, 0.42 * wear) if hand else 0.0)
+    primer = s.step(v, chip - 0.035, chip - 0.02)
+    bare = s.step(v, chip, chip + 0.012)
+    # a few dings in the open field (sparse, a sharper noise past a high threshold)
+    ding = s.step(s.noise(P, 7.0, 4, 0.5, seed=seed + 21), 0.77, 0.79)
+    bare = s.math('MAXIMUM', bare, s.math('MULTIPLY', ding, 0.9))
+    sc1 = s.noise(P, 1.5, 2, 0.5, rx=0.15, ry=8, seed=seed + 3)
+    l1 = s.math('LESS_THAN', s.math('ABSOLUTE', s.math('SUBTRACT', sc1, 0.5)), 0.0036)
+    m1 = s.step(s.noise(P, 1.3, 2, 0.5, seed=seed + 5), 0.58, 0.68)
+    if hand:
+        m1 = s.math('MAXIMUM', m1, s.math('MULTIPLY', hz, 0.9))
+    scr = s.math('MULTIPLY', s.math('MULTIPLY', l1, m1), wear)
+    crev = s.math('SUBTRACT', 1.0, s.ao(0.32))
+    smudge = s.step(s.noise(P, 0.9, 4, 0.55, seed=seed + 11), 0.45, 0.85)
+    dirt = s.math('ADD', s.math('MULTIPLY', crev, 1.45 * grime), s.math('MULTIPLY', smudge, 0.32 * grime))
+    if hand:
+        dirt = s.math('MULTIPLY', dirt, s.math('SUBTRACT', 1.0, s.math('MULTIPLY', hz, 0.6)))
+    dirt = s.math('MINIMUM', dirt, 0.9)
+    tone = s.noise(P, 0.7, 3, 0.5, seed=seed + 13)
+    base = s.mixc(tone, srgb(col, 0.8 * shade), srgb(col, 1.08 * shade))
+    base = s.mixc(primer, base, srgb('#43291d'))
+    steel = s.mixc(s.noise(P, 3.0, 4, 0.5, seed=seed + 17), srgb('#62666a'), srgb('#9a9d9e'))
+    if hand and polish:
+        steel = s.mixc(s.math('MULTIPLY', hz, polish), steel, srgb('#c4c7c8'))
+    base = s.mixc(bare, base, steel)
+    base = s.mixc(s.math('MULTIPLY', s.math('MULTIPLY', scr, s.math('SUBTRACT', 1.0, bare)), 0.55), base, srgb('#a9adae'))
+    base = s.mixc(s.math('MULTIPLY', dirt, 0.74), base, srgb('#1b1813'))
+    metal = s.math('MAXIMUM', bare, s.math('MULTIPLY', scr, 0.9))
+    r = s.math('ADD', s.math('ADD', rough, s.math('MULTIPLY', metal, -0.28)), s.math('MULTIPLY', dirt, 0.28))
+    if hand and polish:
+        r = s.math('SUBTRACT', r, s.math('MULTIPLY', s.math('MULTIPLY', hz, bare), 0.2 * polish))
+    peel = s.noise(P, 38.0, 2, 0.5, seed=seed + 29)
+    h = s.math('ADD', s.math('SUBTRACT', s.math('SUBTRACT', 1.0, bare), s.math('MULTIPLY', scr, 0.7)), s.math('MULTIPLY', peel, 0.08))
+    h = s.math('ADD', h, s.math('MULTIPLY', primer, 0.3))
+    return s.out(base, metal, r, s.bump(h, 0.36, 0.02))
+
+
+def rubber(name, col='#141414', seed=0.0):
+    """a rubber gasket: matte, a faint grain, dust caught in it"""
+    s = NB(name)
+    n = s.noise(10.0, 16.0, 3, 0.6, seed=seed)
+    dust = s.step(s.noise(10.0, 1.2, 3, 0.6, seed=seed + 4), 0.5, 0.8)
+    base = s.mixc(s.math('MULTIPLY', dust, 0.35), srgb(col), srgb('#4a463e'))
+    return s.out(base, 0.0, s.math('ADD', 0.78, s.math('MULTIPLY', n, 0.12)), s.bump(n, 0.15, 0.01))
+
+
+def bead(name, pts, r, mat, sz=0.5, seed=0.0):
+    """a weld bead: overlapping squashed blobs, each stretched along the run (pts: x, y, z, angle of the run), so they
+    melt into one rippled bead; each a few percent bigger or smaller (keyed to the blob's place, so a bead along a
+    9-slice span repeats with it)"""
+    from mathutils import Matrix
+    bm = bmesh.new()
+    for i, (x, y, z, a) in enumerate(pts):
+        k = 1.0 + 0.08 * math.sin(i * 2.399 + seed) * math.cos(i * 0.73 + seed * 2.1)
+        m = Matrix.Translation((x, y, z)) @ Matrix.Rotation(a, 4, 'Z') @ Matrix.Diagonal((r * 1.55 * k, r * k, r * k * sz, 1.0))
+        bmesh.ops.create_uvsphere(bm, u_segments=12, v_segments=6, radius=1.0, matrix=m)
+    o = _mesh(name, bm, mat)
+    return smooth(o)
+
+
+def fastener(kind, loc, r, mat, dark, rot=0.0, bare=None):
+    """a fixing of the kind a fitter had to hand: 'hex' bolt on a washer, 'slot' pan-head screw, 'cross' screw,
+    'socket' cap screw, or 'stub' (a sheared bolt ground flush, the hole's thread showing)"""
+    x, y, z = loc
+    if kind == 'hex':
+        return hexbolt(loc, r, mat, washer=bare, rot=rot)
+    if kind == 'slot':
+        s = sphere('pan', r * 1.05, (x, y, z), mat, sz=0.42, seg=24)
+        prism('slot', rot2(rect(r * 1.85, r * 0.24), rot, x, y), z + r * 0.16, z + r * 0.46, dark)
+        return s
+    if kind == 'cross':
+        s = sphere('pan', r, (x, y, z), mat, sz=0.4, seg=24)
+        prisms('cross', [rot2(rect(r * 1.05, r * 0.2), rot, x, y), rot2(rect(r * 0.2, r * 1.05), rot, x, y)], z + r * 0.18, z + r * 0.42, dark)
+        return s
+    if kind == 'socket':
+        h = prism('cap', circle(r * 0.95, 40, x, y), z, z + r * 0.55, mat)
+        bevel(h, r * 0.14, 2, 30)
+        smooth(h)
+        prism('hexsock', circle(r * 0.42, 6, x, y, rot), z + r * 0.3, z + r * 0.58, dark)
+        return h
+    # stub
+    h = prism('stub', circle(r * 0.7, 32, x, y), z - 0.02, z + r * 0.12, bare or mat)
+    bevel(h, r * 0.05, 1, 30)
+    return h

@@ -163,7 +163,7 @@ function injectStorageCSS() {
 .h7-crate { position: relative; border: 0; background: none; padding: 0; margin: 0 0 2px; cursor: pointer; pointer-events: auto; line-height: 0; transform-origin: 50% 100%; transition: transform .22s cubic-bezier(.2,.9,.3,1.5), filter .15s; }
 .h7-crate:hover { transform: translateY(-5px); filter: brightness(1.15) drop-shadow(0 0 8px rgba(255,200,110,.55)); }
 .h7-crate .k7-model { position: relative; z-index: 1; display: block; }
-.s8-crate-px { image-rendering: pixelated; }
+.s8-crate-px { image-rendering: auto; }
 .h7-crate-sh { position: absolute; left: 50%; bottom: 0; width: 88px; height: 16px; transform: translateX(-50%); z-index: 0; background: radial-gradient(closest-side, rgba(0,0,0,.6), rgba(0,0,0,.3) 55%, rgba(0,0,0,0)); }
 .s8-name { line-height: 18px; }
 .s8-total { line-height: 18px; display: flex; align-items: flex-start; }
@@ -173,7 +173,7 @@ function injectStorageCSS() {
 .s8-cell { position: relative; width: 60px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 4px 0 4px; cursor: pointer; transition: transform .18s cubic-bezier(.2,.9,.3,1.6); }
 .s8-cell::before { content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s; background: radial-gradient(ellipse 70% 50% at 50% 40%, rgba(255,196,110,.25), rgba(255,196,110,0) 70%); }
 .s8-cell.hot::before { opacity: 1; }
-.s8-cell .h7-res-ic { display: block; width: 32px; height: 32px; image-rendering: pixelated; filter: drop-shadow(2px 2px 0 rgba(5,6,8,.55)); pointer-events: none; transition: transform .18s cubic-bezier(.2,.9,.3,1.6); }
+.s8-cell .h7-res-ic { display: block; width: 32px; height: 32px; filter: drop-shadow(2px 2px 0 rgba(5,6,8,.55)); pointer-events: none; transition: transform .18s cubic-bezier(.2,.9,.3,1.6); }
 .s8-cell.hot .h7-res-ic { transform: translateY(-4px); }
 .s8-cell .h7-res-n { display: flex; justify-content: center; color: var(--k8-val); }
 .s8-cell .h7-res-name { font-size: 16px; letter-spacing: 0; }

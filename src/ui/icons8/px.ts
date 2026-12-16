@@ -1,56 +1,61 @@
-// PIXEL ICONS (V9 4.1): the 32 x 32 Minecraft-item-style sprites made by tools/icons/make.py (px.gen.ts), decoded
-// synchronously and drawn only at whole multiples (nearest neighbour; below 32 px the one shrink is smoothed).
-//   pxKey(name) -> key | null       an icon name ('item:ore', 'pick', 'cy_saw', 'drill', 'machine:smelter') to its sprite
-//   pxCanvas(key, px) -> canvas     px x px device pixels, the sprite at the largest whole scale that fits, centred
-//   pxURL(key, natural) -> data URL a PNG `natural` px square (natural a multiple of 32 keeps every pixel square)
-import { PX, PX_SIZE } from './px.gen';
+// RENDERED ICONS (polish 3): every icon is its 3D model rendered in Cycles (tools/icons/make.py: the game's own model or
+// a Blender-built one, one 3/4 key light, contact AO, a black ink outline) and packed at 128, 64 and 32 px into
+// public/icons/r3d/atlas<level>.webp (16 per row, the cell order in r3d.gen.ts). The atlases load when this module is
+// first imported (`pxReady`, awaited before the game's screens are built); a canvas asked for before they arrive is
+// drawn the moment they do. A size is drawn from the smallest level at least that big, smoothed (never pixelated).
+//   pxKey(name) -> key | null       an icon name ('item:ore', 'pick', 'cy_saw', 'drill', 'machine:smelter') to its icon
+//   pxCanvas(key, px) -> canvas     px x px device pixels
+//   pxURL(key, natural) -> data URL a PNG `natural` CSS px square, its pixels at the device's resolution (null until ready)
+import { R3D_COLS, R3D_KEYS, R3D_LEVELS } from './r3d.gen';
 
-const S = PX_SIZE;
-const dec = new Map<string, ImageData | null>();
-function decode(key: string): ImageData | null {
-  let d = dec.get(key); if (d !== undefined) return d;
-  const b = PX[key];
-  if (!b) { dec.set(key, null); return null; }
-  const raw = atob(b), u = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) u[i] = raw.charCodeAt(i);
-  const n = u[0], pal = u.subarray(1, 1 + n * 3), px = new Uint8ClampedArray(S * S * 4);
-  let p = 0;
-  for (let i = 1 + n * 3; i + 1 < u.length; i += 2) {
-    const cnt = u[i], ix = u[i + 1];
-    for (let k = 0; k < cnt && p < S * S; k++, p++) if (ix !== 255) { px[p * 4] = pal[ix * 3]; px[p * 4 + 1] = pal[ix * 3 + 1]; px[p * 4 + 2] = pal[ix * 3 + 2]; px[p * 4 + 3] = 255; }
-  }
-  d = new ImageData(px, S, S); dec.set(key, d);
-  return d;
-}
-/** the sprite key an icon name draws with (null: no sprite, use the studio) */
+const IDX = new Map<string, number>(R3D_KEYS.map((k, i) => [k, i]));
+const BASE = (import.meta.env.BASE_URL ?? '/') + 'icons/r3d/';
+const sheets = new Map<number, HTMLImageElement>();
+const waiting: [HTMLCanvasElement, number, number][] = [];
+let ready = false;
+/** the icon atlases, loaded (a level that fails to load is left out; the others stand in) */
+export const pxReady: Promise<void> = typeof Image === 'undefined' ? Promise.resolve() : Promise.all(R3D_LEVELS.map((lv) => new Promise<void>((res) => {
+  const im = new Image(); im.decoding = 'async';
+  im.onload = () => { sheets.set(lv, im); res(); }; im.onerror = () => { console.warn('icon atlas', lv, 'did not load'); res(); };
+  im.src = `${BASE}atlas${lv}.webp`;
+}))).then(() => { ready = true; for (const [cv, i, px] of waiting.splice(0)) draw(cv, i, px); });
+
+/** the icon key an icon name draws with (null: no icon, use the studio) */
 export function pxKey(name: string): string | null {
-  if (PX[name]) return name;
+  if (IDX.has(name)) return name;
   // machines are asked for by their full key ('machine:smelter'): bare names like 'lift' or 'pump' mean other things
-  for (const f of ['hud:', 'item:', 'tool:']) if (PX[f + name]) return f + name;
+  for (const f of ['hud:', 'item:', 'tool:']) if (IDX.has(f + name)) return f + name;
   return null;
 }
 export const hasPx = (name: string) => pxKey(name) !== null;
-let unit: HTMLCanvasElement | null = null;
-function unitOf(key: string): HTMLCanvasElement | null {
-  const d = decode(key); if (!d) return null;
-  unit ??= document.createElement('canvas'); unit.width = unit.height = S;
-  unit.getContext('2d')!.putImageData(d, 0, 0);
-  return unit;
+
+function draw(cv: HTMLCanvasElement, i: number, px: number): boolean {
+  const want = R3D_LEVELS.find((l) => l >= px) ?? R3D_LEVELS[R3D_LEVELS.length - 1];
+  const lv = sheets.has(want) ? want : [...sheets.keys()].sort((a, b) => b - a)[0];
+  const im = lv ? sheets.get(lv) : undefined; if (!im || !lv) return false;
+  const g = cv.getContext('2d')!; g.clearRect(0, 0, cv.width, cv.height);
+  g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+  g.drawImage(im, (i % R3D_COLS) * lv, Math.floor(i / R3D_COLS) * lv, lv, lv, 0, 0, px, px);
+  return true;
 }
-/** the sprite px x px (device pixels) at the largest whole scale that fits, centred */
+/** the icon px x px (device pixels); drawn when the atlases arrive if they have not yet */
 export function pxCanvas(key: string, px: number, out?: HTMLCanvasElement): HTMLCanvasElement | null {
   px = Math.max(8, Math.round(px));
-  const u = unitOf(key); if (!u) return null;
+  const i = IDX.get(key); if (i === undefined) return null;
   const cv = out ?? document.createElement('canvas'); cv.width = cv.height = px;
-  const g = cv.getContext('2d')!;
-  const k = px >= S ? Math.floor(px / S) : px / S, w = Math.round(S * k), o = Math.floor((px - w) / 2);
-  g.imageSmoothingEnabled = k < 1; g.clearRect(0, 0, px, px); g.drawImage(u, o, o, w, w);
+  if (!draw(cv, i, px)) waiting.push([cv, i, px]);
   return cv;
 }
 const urls = new Map<string, string>();
+/** an <img>-ready URL: an SVG `natural` CSS px square holding the icon at the device's resolution (null until ready) */
 export function pxURL(key: string, natural: number): string | null {
-  const n = Math.max(S, Math.round(natural / S) * S), k = key + '|' + n;
+  const dpr = Math.min(3, Math.max(1, Math.round((globalThis.devicePixelRatio || 1) * 2) / 2));
+  const n = Math.max(8, Math.round(natural)), d = Math.round(n * dpr), k = key + '|' + n + '|' + d;
   let u = urls.get(k); if (u) return u;
-  const cv = pxCanvas(key, n); if (!cv) return null;
-  u = cv.toDataURL('image/png'); urls.set(k, u);
+  if (!ready) return null;
+  const cv = pxCanvas(key, d); if (!cv) return null;
+  const png = cv.toDataURL('image/png');
+  u = 'data:image/svg+xml;base64,' + btoa(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${n}" height="${n}" viewBox="0 0 ${d} ${d}"><image width="${d}" height="${d}" xlink:href="${png}" href="${png}"/></svg>`);
+  urls.set(k, u);
   return u;
 }

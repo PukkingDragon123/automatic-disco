@@ -42,7 +42,7 @@ function css() {
 .f9-btn { width: 68px; height: 68px; }
 .f9.f9-s .f9-btn { width: 56px; height: 56px; }
 .f9.f9-s .ind-btn-win { width: 30px; height: 30px; margin: -16px 0 0 -15px; }
-.f9-ic { display: block; image-rendering: pixelated; filter: drop-shadow(0 0 3px rgba(0,0,0,.6)); }
+.f9-ic { display: block; filter: drop-shadow(0 0 3px rgba(0,0,0,.6)); }
 .f9.f9-s .f9-ic { width: 28px !important; height: 28px !important; }
 .f9:hover .f9-btn { filter: brightness(1.12); }
 .f9-nm { padding: 3px 9px 2px; --ind-b: 9px; font-size: 12px; line-height: 14px; letter-spacing: .14em; white-space: nowrap; }

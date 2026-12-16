@@ -351,7 +351,23 @@ export class MapScreen {
     if (this.layers.marks) for (const m of this.base!.marks) { if (m.kind === 'peak' || !seen(m.x, m.z)) continue; const [x, y] = P2(m.x, m.z); glyph(m.kind, x, y, m.key, m.name); }
     if (this.layers.marks) for (const m of this.base!.marks) if (m.kind === 'peak' && seen(m.x, m.z)) { const [x, y] = P2(m.x, m.z); marks.push({ x, y: y - 8, r: 14, name: m.name, key: m.key }); }
     // landmark names written on the map (Alagard, inked), when there is room for them
-    if (this.layers.marks && zs >= 3 && bitIsReady()) { c.imageSmoothingEnabled = false; for (const m of this.base!.marks) { if (!seen(m.x, m.z) || (m.kind === 'peak' && !m.big)) continue; const [x, y] = P2(m.x, m.z); if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue; bitText(c, m.name, x + 14, y - 9, { color: m.kind === 'danger' ? '#ff9a7a' : m.kind === 'ore' || m.kind === 'crystal' ? '#ffd98a' : '#efe4c4' }); } }
+    if (this.layers.marks && zs >= 3 && bitIsReady()) {
+      // names beside their marks (right, else left, above, below), never over another name: seams lie in clusters, so
+      // a name that finds no clear place is left to the tooltip; the same name close by (one seam's two ends) once
+      c.imageSmoothingEnabled = false;
+      const boxes: [number, number, number, number][] = [], said: [string, number, number][] = [];
+      for (const m of this.base!.marks) {
+        if (!seen(m.x, m.z) || (m.kind === 'peak' && !m.big)) continue;
+        const [x, y] = P2(m.x, m.z); if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
+        if (said.some(([n, a2, b2]) => n === m.name && Math.hypot(a2 - x, b2 - y) < 90)) continue;
+        const tw = bitMeasure(m.name), th = 18;
+        const free = (tx: number, ty: number) => !boxes.some(([a2, b2, w2, h2]) => tx < a2 + w2 + 4 && tx + tw + 4 > a2 && ty < b2 + h2 && ty + th > b2);
+        const pick = ([[x + 14, y - 9], [x - 14 - tw, y - 9], [x - tw / 2, y - 30], [x - tw / 2, y + 12]] as [number, number][]).find(([tx, ty]) => free(tx, ty));
+        if (!pick) continue;
+        boxes.push([pick[0], pick[1], tw, th]); said.push([m.name, x, y]);
+        bitText(c, m.name, Math.round(pick[0]), Math.round(pick[1]), { color: m.kind === 'danger' ? '#ff9a7a' : m.kind === 'ore' || m.kind === 'crystal' ? '#ffd98a' : '#efe4c4' });
+      }
+    }
     { let seenN = 0, all = 0; const sv = g.vision?.seen; if (sv) { for (let i = 0; i < sv.length; i += 7) { all++; if (sv[i] > 0) seenN++; } } this.legRows.size?.set(`${R.N} x ${R.N} m`); this.legRows.seen?.set(sv ? `${Math.round((seenN / Math.max(1, all)) * 100)} %` : 'all'); this.legRows.marks?.set(this.base!.marks.filter((m) => seen(m.x, m.z)).length); this.legRows.zoom?.set(`${zs.toFixed(zs % 1 ? 1 : 0)}x · 16 m grid`); }
     // the control ring and the camera's view
     const col = g.colony;

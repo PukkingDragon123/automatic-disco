@@ -83,7 +83,7 @@ export class Dock {
     const dev = Math.max(1, Math.round((devicePixelRatio || 1) * hudZoom()));
     for (const id of DOCK_IDS) {
       const sys = DOCK_SYS[id];
-      const cv = pxIcon(SPRITE[id], 64 * dev) ?? hudIcon('gear', 64); cv.style.width = cv.style.height = '64px'; cv.style.imageRendering = 'pixelated';
+      const cv = pxIcon(SPRITE[id], 64 * dev) ?? hudIcon('gear', 64); cv.style.width = cv.style.height = '64px';
       const fi = floatIcon({ canvas: cv, name: NAMES[id], size: [34, 34], scale: 2, sound: '', nameSize: 16, onClick: () => this.open(id) });
       fi.el.dataset.dock = id;
       fi.el.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse' && !fi.el.classList.contains('lock')) wobble(cv); });
@@ -334,16 +334,18 @@ body.rt8-on .h7-crumb { left: calc(50% - 100px); }
 .d8-bay { width: 88px; height: 100px; }
 .h7-dock.big .d8-bay { width: 96px; height: 100px; }
 .d9-btn { position: absolute; left: 50%; top: 4px; margin-left: -36px; z-index: 0; }
-.d9-btn .ind-b0, .d9-btn .ind-b1 { transition: opacity .06s; }
+.d9-btn .ind-b0, .d9-btn .ind-b1, .d9-btn .ind-b2 { transition: opacity .06s; }
 .d8-bay:has(.k7-fi.on) .d9-btn .ind-b0, .d8-bay:has(.k7-fi.down) .d9-btn .ind-b0 { opacity: 0; }
 .d8-bay:has(.k7-fi.on) .d9-btn .ind-b1, .d8-bay:has(.k7-fi.down) .d9-btn .ind-b1 { opacity: 1; }
+.d9-btn .ind-b2, .d8-bay:has(.k7-fi.on) .d9-btn .ind-b1 { opacity: 0; }
+.d8-bay:has(.k7-fi.on) .d9-btn .ind-b2 { opacity: 1; }
 .d8-bay:has(.k7-fi.hot) .d9-btn { filter: brightness(1.12); }
 .d8-bay:has(.k7-fi.lock) .d9-btn { filter: saturate(.25) brightness(.7); }
 .d8-bay .k7-fi { left: 0; right: 0; top: 0; bottom: 0; justify-content: flex-start; }
 .d8-bay .k7-fi .k7-ic { position: absolute; left: 50%; top: 22px; margin: 0 0 0 -18px !important; width: 36px; height: 36px; display: grid; place-items: center; transform: none !important; transition: translate .06s; }
 .d8-bay .k7-fi.on .k7-ic, .d8-bay .k7-fi.down .k7-ic { translate: 0 1px; }
 .d8-bay .k7-fi .k7-bob { animation: none !important; transform: none !important; display: grid; place-items: center; }
-.d8-bay .k7-fi .k7-model { width: 32px !important; height: 32px !important; image-rendering: pixelated; filter: drop-shadow(0 0 3px rgba(0,0,0,.6)); }
+.d8-bay .k7-fi .k7-model { width: 32px !important; height: 32px !important; filter: drop-shadow(0 0 3px rgba(0,0,0,.6)); }
 .d8-bay .k7-fi .k7-sh, .d8-bay .k7-fi .k7-glow { display: none !important; }
 .d8-bay .k7-fi .k7-name { position: absolute; left: 50%; bottom: 0; top: auto; translate: -50% 0 !important; padding: 3px 9px 2px; --ind-b: 9px; font-size: 13px !important; line-height: 15px !important; letter-spacing: .12em; color: var(--ind-ink) !important; text-shadow: 0 0 1px rgba(23,21,15,.4) !important; white-space: nowrap; }
 .d8-bay .k7-fi.hot .k7-name, .d8-bay .k7-fi.on .k7-name { color: #000 !important; }

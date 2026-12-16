@@ -5,13 +5,13 @@
 Every piece is lit by the same top-left key light. 9-slice pieces (plates, window frame, nameplate) are 12 units
 square with 1-unit corners and a 10-unit span that tiles (the materials repeat every 10 units): CSS takes them with
 `border-image: url(..) <corner px> fill / <corner px / 2> round` at twice the screen density. Pieces:
-  plate_{olive,grey,yellow,dark}   painted steel plates with a hex bolt in each corner (9-slice, 40 px corners)
+  plate_{olive,grey,yellow,dark}   thick welded steel plates on a gasket, mixed corner fixings (9-slice, 40 px corners)
   frame                            a bolted steel window frame with a rubber gasket, hollow (9-slice, 32 px corners)
   nameplate                        an embossed aluminium data plate with corner rivets (9-slice, 24 px corners)
   hazard, conduit                  strips that tile along x
   gauge, needle, gauge_top         a gauge face, its needle (pointing up, pivot at the centre), the hub and the glass
   lamp_{green,amber,red,blue}_{on,off}, toggle_{on,off}, knob
-  btn_{yellow,green,blue,orange,red}_{up,down}   heavy push-buttons with a glass window for a 32 px icon
+  btn_{yellow,green,blue,orange,red}_{up,down,lit}   heavy push-buttons with a glass window for a 32 px icon
   key_{up,down}                    a small square push key (text goes over it)
   grille                           an intercom speaker grille
   screen                           a recessed smoked-glass screen in a chamfered bezel (9-slice, 40 px corners)
@@ -22,8 +22,9 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from _ind import (OUT, PAL, TAU, area, arc, bevel, camera, circle, cylinder_x, flat, glass, hazard_fn, hexbolt, lens,  # noqa: E402
-                  metal, paint, prism, prisms, rect, render, reset, ring, rivet, rot2, screw, smooth, sphere, srgb, sun)
+from _ind import (OUT, PAL, TAU, NB, area, arc, bead, bevel, camera, circle, cylinder_x, fastener, flat, glass, hazard_fn,  # noqa: E402
+                  hexbolt, lens, metal, paint, prism, prisms, rect, render, reset, ring, rivet, rot2, rubber, screw, smooth, sphere,
+                  srgb, sun, worn)
 
 JOBS = {}
 
@@ -38,17 +39,65 @@ def corner_bolts(at, r, mat, z):
         hexbolt((sx * at, sy * at, z), r, mat, rot=0.3 + i * 0.37)
 
 
+def _near_corners(s, at, r0, r1):
+    """0..1: the ring round each corner fixing where a spanner or a socket has scuffed the paint (r0..r1 from it)"""
+    x, y, _ = s.co()
+    dx = s.math('SUBTRACT', s.math('ABSOLUTE', x), at)
+    dy = s.math('SUBTRACT', s.math('ABSOLUTE', y), at)
+    d = s.math('SQRT', s.math('ADD', s.math('MULTIPLY', dx, dx), s.math('MULTIPLY', dy, dy)))
+    mid, half = (r0 + r1) / 2, (r1 - r0) / 2
+    return s.math('SUBTRACT', 1.0, s.math('DIVIDE', s.math('ABSOLUTE', s.math('SUBTRACT', d, mid)), half), clamp=True)
+
+
+def _plate_hand(s):
+    """where a plate is touched: the bottom rail (wrists, sleeves, boots on a step) and the corner bolts"""
+    _, y, _ = s.co()
+    low = s.math('MULTIPLY', s.step(y, -4.9, -5.8), s.step(s.noise(10.0, 1.7, 3, 0.5, seed=5.0), 0.36, 0.62))
+    return s.math('MAXIMUM', s.math('MULTIPLY', low, 0.72), s.math('MULTIPLY', _near_corners(s, 5.5, 0.3, 0.62), 0.8))
+
+
+# each plate was fixed by a different fitter: the corner fixings (bottom-left, bottom-right, top-right, top-left) and
+# which of them is a bare replacement
+PLATE_FIX = {'olive': (('hex', 0), ('hex', 1), ('slot', 0), ('hex', 0)),
+             'grey': (('socket', 0), ('hex', 0), ('socket', 0), ('cross', 0)),
+             'yellow': (('hex', 0), ('slot', 0), ('hex', 1), ('stub', 0)),
+             'dark': (('hex', 0), ('socket', 0), ('hex', 0), ('hex', 1))}
+
+
 @job
 def plates():
+    """thick steel plates (9-slice, 40 px corners), polish 2: a heavy rail round the edge, welded to the thinner
+    sheet inside with a fillet bead, sitting on a rubber gasket; real rolled bevels where the paint chips to bare
+    steel; mixed corner fixings (one plate has a bare replacement bolt, one a sheared stub ground flush); wear on the
+    bottom rail and round the bolts, grime in every crevice, the open field nearly clean"""
     for i, col in enumerate(('olive', 'grey', 'yellow', 'dark')):
-        reset(32)
+        reset(40)
         camera(12, 12, 40)
         sun()
-        m = paint('p_' + col, PAL[col], P=10, wear=1.15 if col == 'yellow' else 1.0, seed=i * 3.1, chip=0.66 if col == 'dark' else 0.64)
-        o = prism('plate', rect(12, 12, 0.34), 0, 0.5, m)
-        bevel(o, 0.13, 2)
-        bm = paint('b_' + col, PAL[col], wear=1.6, seed=i + 7)
-        corner_bolts(5.5, 0.27, bm, 0.5)
+        sd = i * 3.1 + 0.4
+        wr = 1.12 if col == 'yellow' else 1.0
+        m = worn('p_' + col, PAL[col], seed=sd, wear=wr, hand=_plate_hand, polish=0.7, shade=0.9)
+        g = ring('gasket', rect(12, 12, 0.34), rect(11.2, 11.2, 0.3), -0.12, 0.2, rubber('gk', seed=sd))
+        bevel(g, 0.08, 2)
+        smooth(g)
+        rail = ring('rail', rect(11.78, 11.78, 0.3), rect(10.3, 10.3, 0.12), 0.0, 0.86, m)
+        bevel(rail, 0.2, 3, 40)
+        sheet = prism('sheet', rect(10.5, 10.5, 0.12), 0.0, 0.55, worn('s_' + col, PAL[col], seed=sd + 1.3, wear=wr * 0.85, polish=0.0))
+        bevel(sheet, 0.04, 1)
+        # the fillet weld along the rail's inner edge: blobs every 1/8 unit (80 to the 10-unit span)
+        pts = []
+        e, st = 5.08, 0.125
+        for k in range(-41, 42):
+            t = k * st
+            if abs(t) <= e:
+                pts += [(t, -e, 0.56, 0.0), (t, e, 0.56, 0.0), (-e, t, 0.56, math.pi / 2), (e, t, 0.56, math.pi / 2)]
+        bead('weld', pts, 0.11, worn('w_' + col, PAL[col], seed=sd + 2.7, wear=0.75, edge=0.03, grime=1.3, shade=0.82, rough=0.72), sz=0.5, seed=sd)
+        bm = worn('b_' + col, PAL[col], seed=sd + 7, wear=1.4, edge=0.06)
+        bare = metal('bb_' + col, '#8e9193', 0.34, seed=sd)
+        dark = flat('k', '#0b0b0b', 0.8)
+        for j, (sx, sy) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
+            kind, rep = PLATE_FIX[col][j]
+            fastener(kind, (sx * 5.5, sy * 5.5, 0.86), 0.27, bare if rep else bm, dark, rot=0.3 + j * 0.61 + i * 0.4, bare=bare)
         render(f'{OUT}/plate_{col}.png')
 
 
@@ -307,42 +356,80 @@ def knob():
     render(f'{OUT}/knob.png')
 
 
+def _btn_hand(lo, hi):
+    """the lower edge of a key or collar, where the thumb comes in from below (y from lo to hi units fully worn)"""
+    def fn(s):
+        _, y, _ = s.co()
+        return s.step(y, lo, hi)
+    return fn
+
+
+def _glow(name, col, k):
+    """a light guide lit from behind in the key's colour"""
+    s = NB(name)
+    return s.out(srgb(col, 0.3), 0.0, 0.2, emit=srgb(col, 1.0), emit_k=k)
+
+
+BTN_LIT = {'yellow': '#ffc23a', 'green': '#6fe068', 'blue': '#6aa8ff', 'orange': '#ff8a3a', 'red': '#ff5a40'}
+BTN_FIX = (('hex', 0), ('slot', 0), ('hex', 0), ('cross', 1))
+
+
 @job
 def buttons():
-    for col in ('yellow', 'green', 'blue', 'orange', 'red'):
-        for down in (False, True):
+    """heavy push-buttons (polish 2), three states: up, down (pressed: the key sunk, its rubber boot squashed and
+    bulging) and lit (pressed, with the light guide round the window glowing in the key's colour). A thick painted
+    collar with rolled bevels and mixed fixings, a rubber boot, a key cap worn to steel on its lower lip where the
+    thumb lands, a glass window for a 32 px icon"""
+    for ci, col in enumerate(('yellow', 'green', 'blue', 'orange', 'red')):
+        for state in ('up', 'down', 'lit'):
+            down = state != 'up'
             reset(48)
             camera(2.1, 2.1, 68)
             sun(3.2)
-            cm = paint('col', PAL['dark'], wear=1.1, seed=1.7)
-            c = ring('collar', rect(2.0, 2.0, 0.2), rect(1.62, 1.62, 0.12), 0, 0.3, cm)
-            bevel(c, 0.04, 2)
-            prism('well', rect(1.64, 1.64), -0.3, -0.18, flat('well', '#070707', 0.8))
-            bm = paint('cb', PAL['dark'], wear=1.8, seed=3)
-            for sx in (-1, 1):
-                for sy in (-1, 1):
-                    hexbolt((sx * 0.86, sy * 0.86, 0.3), 0.065, bm)
-            h = 0.12 if down else 0.4
-            km = paint('key', PAL[col], wear=1.05, seed=2.3, scale=1.6)
+            sd = ci * 1.9 + 0.7
+            cm = worn('col', PAL['dark'], P=2.0, seed=sd, wear=1.05, hand=_btn_hand(-0.7, -1.0), edge=0.05, polish=0.5)
+            c = ring('collar', rect(2.04, 2.04, 0.22), rect(1.66, 1.66, 0.14), 0, 0.36, cm)
+            bevel(c, 0.06, 3)
+            prism('well', rect(1.68, 1.68), -0.34, -0.2, flat('well', '#060606', 0.85))
+            bm = worn('cb', PAL['dark'], P=2.0, seed=sd + 3, wear=1.5, edge=0.02)
+            bare = metal('rb', '#909395', 0.34, P=2.0, seed=sd)
+            dk = flat('k', '#0b0b0b', 0.8)
+            for j, (sx, sy) in enumerate(((-1, -1), (1, -1), (1, 1), (-1, 1))):
+                kind, rep = BTN_FIX[(j + ci) % 4]
+                fastener(kind, (sx * 0.86, sy * 0.86, 0.36), 0.068, bare if rep else bm, dk, rot=0.4 + j * 0.7 + ci, bare=bare)
+            h = 0.12 if down else 0.42
+            # the rubber boot between collar and key: taut when up, squashed into a fat roll when pressed
+            bt = ring('boot', rect(1.68, 1.68, 0.16), rect(1.47, 1.47, 0.13), -0.2, h - (0.02 if down else 0.1), rubber('bt', seed=sd))
+            bevel(bt, 0.09 if down else 0.05, 3, 30)
+            smooth(bt)
+            km = worn('key', PAL[col], P=2.0, seed=sd + 1.1, wear=1.0, hand=_btn_hand(-0.42, -0.74), edge=0.06, polish=0.8)
             k = ring('key', rect(1.5, 1.5, 0.12), rect(1.06, 1.06, 0.06), -0.18, h, km)
-            bevel(k, 0.07, 3)
+            bevel(k, 0.08, 3)
             win = prism('win', rect(1.08, 1.08, 0.06), -0.18, h - 0.08, flat('glass', '#0c1113', 0.08, coat=1.0))
             bevel(win, 0.01, 1)
-            render(f'{OUT}/btn_{col}_{"down" if down else "up"}.png')
+            if state == 'lit':
+                gd = ring('guide', rect(1.07, 1.07, 0.06), rect(0.97, 0.97, 0.05), h - 0.1, h - 0.07, _glow('gl', BTN_LIT[col], 6.0))
+                _ = gd
+            render(f'{OUT}/btn_{col}_{state}.png')
 
 
 @job
 def keys():
+    """a small square push key: painted collar worn on its lower edge, rubber boot, a cap chipped only on its edges"""
     for down in (False, True):
         reset(40)
         camera(1.24, 1.24, 64)
         sun(3.2)
-        cm = paint('col', PAL['dark'], wear=1.2, seed=0.7)
-        c = ring('collar', rect(1.2, 1.2, 0.1), rect(0.96, 0.96, 0.08), 0, 0.2, cm)
-        bevel(c, 0.03, 2)
-        prism('well', rect(1.0, 1.0), -0.3, -0.2, flat('well', '#070707', 0.8))
+        cm = worn('col', PAL['dark'], P=2.0, seed=0.7, wear=1.1, hand=_btn_hand(-0.42, -0.6), edge=0.04, polish=0.5)
+        c = ring('collar', rect(1.2, 1.2, 0.1), rect(0.96, 0.96, 0.08), 0, 0.22, cm)
+        bevel(c, 0.035, 3)
+        prism('well', rect(1.0, 1.0), -0.3, -0.2, flat('well', '#060606', 0.85))
         h = 0.08 if down else 0.3
-        k = prism('key', rect(0.9, 0.9, 0.08), -0.2, h, paint('k', '#4a4f53', wear=0.9, seed=1.2, scale=1.8))
+        bt = ring('boot', rect(0.98, 0.98, 0.09), rect(0.88, 0.88, 0.08), -0.2, h - (0.01 if down else 0.06), rubber('bt', seed=1.0))
+        bevel(bt, 0.05 if down else 0.03, 3, 30)
+        smooth(bt)
+        kp = worn('k', '#4a4f53', P=2.0, seed=1.2, wear=0.9, edge=0.05, rough=0.48)
+        k = prism('key', rect(0.9, 0.9, 0.08), -0.2, h, kp)
         bevel(k, 0.06, 3)
         render(f'{OUT}/key_{"down" if down else "up"}.png')
 

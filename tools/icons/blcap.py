@@ -216,3 +216,287 @@ def recapture(keys):
     Image.fromarray(sheet, 'RGB').save(up)
     json.dump({'cols': cols, 'cell': CELL, 'rows': rows, 'subs': [{'key': k, 'kind': 'model'} for k in ks]}, open(nj, 'w'), indent=1)
     return [k for k in keys if k in cells]
+
+
+# ====================================================================================================================
+# RENDERED ICONS (polish 3): every icon is its 3D model rendered in Cycles. tools/icons/export.mjs writes each subject's
+# model as tools/icons/r3d/src/<key>.glb (posed: its icon yaw baked in), models.py builds the subjects the game has no
+# model for, and render() shoots them all the same way: the model scaled to a unit box, an orthographic camera pitched
+# down by the subject's pitch, a warm 3/4 key sun from the upper left, a cool sky fill and a weak back light, every
+# material given contact AO grime, a fine painted grain and bevelled highlight edges, AgX colour. The 256 px frame is
+# finished on the CPU (finish()): a black ink outline grown from the silhouette, box-shrunk to the atlas sizes.
+R3D = os.path.join(px.HERE, 'r3d')
+RES = 256
+
+
+def _bpy():
+    import bpy
+    return bpy
+
+
+def scene_setup(bpy, res=RES):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'
+    cy = sc.cycles
+    cy.device = 'CPU'
+    cy.samples = 48
+    cy.use_adaptive_sampling = True
+    cy.adaptive_threshold = 0.02
+    cy.use_denoising = True
+    try:
+        cy.denoiser = 'OPENIMAGEDENOISE'
+    except Exception:
+        pass
+    cy.max_bounces, cy.diffuse_bounces, cy.glossy_bounces, cy.transmission_bounces = 6, 3, 3, 6
+    cy.caustics_reflective = cy.caustics_refractive = False
+    sc.render.film_transparent = True
+    cy.film_transparent_glass = True
+    cy.film_transparent_roughness = 0.2
+    sc.render.resolution_x = sc.render.resolution_y = res
+    sc.render.resolution_percentage = 100
+    sc.render.image_settings.file_format = 'PNG'
+    sc.render.image_settings.color_mode = 'RGBA'
+    sc.render.threads_mode = 'AUTO'
+    try:
+        sc.view_settings.view_transform = 'AgX'
+        sc.view_settings.look = 'AgX - Medium High Contrast'
+    except Exception:
+        sc.view_settings.view_transform = 'Standard'
+    sc.view_settings.exposure = 0.35
+    w = bpy.data.worlds.new('icons')
+    w.use_nodes = True
+    bg = w.node_tree.nodes['Background']
+    bg.inputs['Color'].default_value = (0.55, 0.62, 0.72, 1)     # the cool sky fill
+    bg.inputs['Strength'].default_value = 0.55
+    sc.world = w
+    cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
+    cam.data.type = 'ORTHO'
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    for name, rot, e, ang, col in (('key', (0.85, 0.0, -0.75), 4.2, 0.12, (1.0, 0.93, 0.82)),       # upper left front, warm
+                                   ('back', (0.85, 0.0, 2.5), 1.1, 0.2, (0.85, 0.9, 1.0))):         # behind, upper right
+        L = bpy.data.objects.new(name, bpy.data.lights.new(name, 'SUN'))
+        L.data.energy, L.data.angle, L.data.color = e, ang, col
+        L.rotation_euler = rot
+        sc.collection.objects.link(L)
+    return sc, cam
+
+
+def _principled(nt):
+    for n in nt.nodes:
+        if n.type == 'BSDF_PRINCIPLED':
+            return n
+    return None
+
+
+def finish_material(bpy, mat, smooth_tex=True):
+    """contact AO grime, a fine painted grain (colour and roughness) and bevelled edges on a glTF Principled material"""
+    if not mat or not mat.use_nodes or mat.get('_r3d'):
+        return
+    mat['_r3d'] = 1
+    nt = mat.node_tree
+    P = _principled(nt)
+    if P is None:
+        return
+    N, Lk = nt.nodes, nt.links
+    for n in N:
+        if n.type == 'TEX_IMAGE' and smooth_tex:
+            n.interpolation = 'Cubic'
+    try:
+        clear = P.inputs['Transmission Weight'].default_value > 0.5 or (P.inputs['Alpha'].default_value < 0.95 and not P.inputs['Alpha'].is_linked)
+    except KeyError:
+        clear = False
+    if clear:                                   # glass: no contact grime (it would tint the glass black), no bevel;
+        out = next((n for n in N if n.type == 'OUTPUT_MATERIAL'), None)   # shadow rays pass (no caustics)
+        if out and out.inputs['Surface'].is_linked:
+            sh = out.inputs['Surface'].links[0].from_socket
+            lp, tr, mx = N.new('ShaderNodeLightPath'), N.new('ShaderNodeBsdfTransparent'), N.new('ShaderNodeMixShader')
+            Lk.new(lp.outputs['Is Shadow Ray'], mx.inputs[0])
+            Lk.new(sh, mx.inputs[1])
+            Lk.new(tr.outputs[0], mx.inputs[2])
+            Lk.new(mx.outputs[0], out.inputs['Surface'])
+        return
+    bc = P.inputs['Base Color']
+    src = bc.links[0].from_socket if bc.is_linked else None
+    base = N.new('ShaderNodeRGB')
+    base.outputs[0].default_value = tuple(bc.default_value)
+    ao = N.new('ShaderNodeAmbientOcclusion')
+    ao.samples = 8
+    ao.inputs['Distance'].default_value = 0.14
+    grime = N.new('ShaderNodeMapRange')
+    grime.inputs['From Min'].default_value, grime.inputs['From Max'].default_value = 0.0, 1.0
+    grime.inputs['To Min'].default_value, grime.inputs['To Max'].default_value = 0.5, 1.0
+    Lk.new(ao.outputs['AO'], grime.inputs['Value'])
+    noi = N.new('ShaderNodeTexNoise')
+    noi.inputs['Scale'].default_value = 34.0
+    noi.inputs['Detail'].default_value = 8.0
+    noi.inputs['Roughness'].default_value = 0.62
+    grain = N.new('ShaderNodeMapRange')
+    grain.inputs['From Min'].default_value, grain.inputs['From Max'].default_value = 0.3, 0.7
+    grain.inputs['To Min'].default_value, grain.inputs['To Max'].default_value = 0.86, 1.06
+    Lk.new(noi.outputs['Fac'], grain.inputs['Value'])
+    m1 = N.new('ShaderNodeMix')
+    m1.data_type, m1.blend_type = 'RGBA', 'MULTIPLY'
+    m1.inputs[0].default_value = 1.0
+    Lk.new(src if src else base.outputs[0], m1.inputs[6])
+    Lk.new(grime.outputs['Result'], m1.inputs[7])
+    m2 = N.new('ShaderNodeMix')
+    m2.data_type, m2.blend_type = 'RGBA', 'MULTIPLY'
+    m2.inputs[0].default_value = 1.0
+    Lk.new(m1.outputs[2], m2.inputs[6])
+    Lk.new(grain.outputs['Result'], m2.inputs[7])
+    Lk.new(m2.outputs[2], bc)
+    r = P.inputs['Roughness']
+    if not r.is_linked:
+        rr = N.new('ShaderNodeMapRange')
+        v = r.default_value
+        rr.inputs['From Min'].default_value, rr.inputs['From Max'].default_value = 0.2, 0.8
+        rr.inputs['To Min'].default_value, rr.inputs['To Max'].default_value = max(0.05, v - 0.12), min(1.0, v + 0.1)
+        Lk.new(noi.outputs['Fac'], rr.inputs['Value'])
+        Lk.new(rr.outputs['Result'], r)
+    if not P.inputs['Normal'].is_linked:
+        bv = N.new('ShaderNodeBevel')
+        bv.samples = 6
+        bv.inputs['Radius'].default_value = 0.007
+        Lk.new(bv.outputs['Normal'], P.inputs['Normal'])
+    # glow keeps its job but never blooms an icon white
+    try:
+        es = P.inputs['Emission Strength']
+        if es.default_value > 0:
+            es.default_value = min(es.default_value, 1.6)
+    except KeyError:
+        pass
+
+
+def _mesh_objs(bpy, objs):
+    return [o for o in objs if o.type == 'MESH']
+
+
+def place(bpy, cam, objs, pitch, fill=0.86):
+    """scale the model into a unit box at the origin and fit the orthographic camera, pitched down by `pitch`"""
+    from mathutils import Vector, Matrix
+    import math
+    meshes = _mesh_objs(bpy, objs)
+    bpy.context.view_layer.update()
+    pts = []
+    for o in meshes:
+        M = o.matrix_world
+        vs = o.data.vertices
+        st = max(1, len(vs) // 6000)
+        for i in range(0, len(vs), st):
+            pts.append(M @ vs[i].co)
+    if not pts:
+        return False
+    lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+    hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+    c, s = (lo + hi) / 2, max((hi - lo)[:]) or 1.0
+    root = bpy.data.objects.new('root', None)
+    bpy.context.scene.collection.objects.link(root)
+    for o in objs:
+        if o.parent is None:
+            o.parent = root
+    root.matrix_world = Matrix.Scale(1.0 / s, 4) @ Matrix.Translation(-c)
+    bpy.context.view_layer.update()
+    pts = [(Matrix.Scale(1.0 / s, 4) @ Matrix.Translation(-c)) @ p for p in pts]
+    # camera: in front (-Y), raised by pitch, looking at the origin
+    d = 6.0
+    cam.location = (0, -math.cos(pitch) * d, math.sin(pitch) * d)
+    cam.rotation_euler = (math.pi / 2 - pitch, 0, 0)
+    bpy.context.view_layer.update()
+    inv = cam.matrix_world.inverted()
+    cs = [inv @ p for p in pts]
+    x0, x1 = min(p.x for p in cs), max(p.x for p in cs)
+    y0, y1 = min(p.y for p in cs), max(p.y for p in cs)
+    cam.data.ortho_scale = max(x1 - x0, y1 - y0) / fill
+    cam.data.shift_x = (x0 + x1) / 2 / cam.data.ortho_scale
+    cam.data.shift_y = (y0 + y1) / 2 / cam.data.ortho_scale
+    cam.data.clip_start, cam.data.clip_end = 0.01, 20
+    return True
+
+
+def clear(bpy):
+    for o in list(bpy.context.scene.objects):
+        if o.type not in ('CAMERA', 'LIGHT'):
+            bpy.data.objects.remove(o, do_unlink=True)
+    for coll in (bpy.data.meshes, bpy.data.materials, bpy.data.images):
+        for b in list(coll):
+            if b.users == 0:
+                coll.remove(b)
+
+
+def render_glb(bpy, sc, cam, path, pitch, out_png, smooth_tex=True, build=None):
+    """render one subject (a .glb file, or a `build(bpy)` callback returning its objects) to a 256 px RGBA png"""
+    clear(bpy)
+    before = set(bpy.context.scene.objects)
+    if build:
+        build(bpy)
+    else:
+        bpy.ops.import_scene.gltf(filepath=path)
+    objs = [o for o in bpy.context.scene.objects if o not in before]
+    for o in _mesh_objs(bpy, objs):
+        for sl in o.material_slots:
+            finish_material(bpy, sl.material, smooth_tex)
+    if not place(bpy, cam, objs, pitch):
+        return False
+    sc.render.filepath = out_png
+    bpy.ops.render.render(write_still=True)
+    return True
+
+
+def finish(png, size, ink=None):
+    """the 256 px render as a `size` px icon: a black ink outline about 1.6 final px wide grown from the silhouette,
+    then a box shrink (premultiplied) and a light unsharp mask"""
+    from PIL import ImageFilter
+    im = np.asarray(Image.open(png).convert('RGBA')).astype(np.float64) / 255.0
+    k = im.shape[0] / size
+    r = max(1.0, (ink or 1.6) * k / 2 + 0.5)
+    a = im[..., 3]
+    # grow the silhouette by r px (a disc), soft-edged
+    A = Image.fromarray((a * 255).astype(np.uint8))
+    grown = A.filter(ImageFilter.MaxFilter(int(2 * round(r) + 1)))
+    grown = np.asarray(grown.filter(ImageFilter.GaussianBlur(max(0.6, k * 0.35)))).astype(np.float64) / 255.0
+    grown = np.maximum(grown, a)
+    rgb = im[..., :3] * a[..., None]                       # premultiplied, over black ink
+    out_a = a + grown * (1 - a)
+    pre = np.dstack([rgb, out_a])
+    P = Image.fromarray((np.clip(pre, 0, 1) * 255).astype(np.uint8), 'RGBA')
+    P = P.resize((size, size), Image.BOX)
+    P = P.filter(ImageFilter.UnsharpMask(radius=0.8, percent=45, threshold=1))
+    q = np.asarray(P).astype(np.float64)
+    al = q[..., 3:4] / 255.0
+    rgbs = np.where(al > 0.004, q[..., :3] / np.maximum(al, 1e-3), 0)
+    return np.dstack([np.clip(rgbs, 0, 255), q[..., 3]]).astype(np.uint8)
+
+
+def render_all(keys=None, force=False, smooth_tex=True):
+    """render every exported subject (and every built one, models.py) that has no raw frame yet (or all, force)"""
+    import time
+    import models
+    bpy = _bpy()
+    meta = json.load(open(os.path.join(R3D, 'subjects.json'))) if os.path.exists(os.path.join(R3D, 'subjects.json')) else {}
+    raw = os.path.join(R3D, 'raw')
+    os.makedirs(raw, exist_ok=True)
+    todo = {}
+    for k, m in meta.items():
+        todo[k] = (os.path.join(R3D, 'src', k.replace(':', '_') + '.glb'), (m.get('pose') or {}).get('pitch', 0.5), None)
+    for k, (fn, pitch) in models.BUILT.items():
+        todo[k] = (None, pitch, fn)                   # a Blender-built model wins over an export of the same key
+    if keys:
+        todo = {k: v for k, v in todo.items() if any(k.startswith(o) for o in keys)}
+    sc, cam = scene_setup(bpy)
+    done = []
+    for k, (path, pitch, fn) in sorted(todo.items()):
+        out = os.path.join(raw, k.replace(':', '_') + '.png')
+        if os.path.exists(out) and not force:
+            continue
+        t = time.time()
+        try:
+            ok = render_glb(bpy, sc, cam, path, pitch, out, smooth_tex, build=fn)
+        except Exception as e:                      # one bad model never stops the batch
+            print('  ! %s: %s' % (k, e))
+            ok = False
+        if ok:
+            done.append(k)
+            print('  rendered %s (%.1fs)' % (k, time.time() - t), flush=True)
+    return done
