@@ -614,7 +614,7 @@ def fx_scaffold_board():
 
 _z('sh_quoin', ramp=R('sand'), base=3.7, noise=0.4, wear=0.0, grime=0.5, edge=0.8, crease=0.8, fx=fx_plain(0.6))
 _z('sh_bitumen', ramp=R('basalt'), base=2.0, noise=0.4, wear=0.0, grime=0.0, edge=0.5, crease=0.5, fx=fx_bitumen())
-_z('sh_pavers', ramp=R('coral'), base=3.0, noise=0.2, wear=0.0, grime=0.2, edge=0.4, crease=0.6, fx=fx_pavers(), ramp2=R('sand'))
+_z('sh_pavers', ramp=R('rust'), base=2.8, noise=0.2, wear=0.0, grime=0.2, edge=0.4, crease=0.6, fx=fx_pavers(), ramp2=R('sand'))
 _z('sh_scafboard', ramp=R('ochre'), base=3.6, noise=0.25, wear=0.15, bare=R('sand'), grime=0.3, edge=0.7, crease=0.8, fx=fx_scaffold_board(), ramp2=R('stone', lo=3), ramp3=R('steel'))
 _z('sh_weld', ramp=R('steel'), base=3.4, noise=0.6, wear=0.0, grime=0.2, edge=1.0, crease=0.8, fx=fx_plain(1.2), ramp2=R('brass'))
 

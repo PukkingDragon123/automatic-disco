@@ -32,3 +32,9 @@
   - Minimap seam labels stack and overlap.
   - No PR exists: claude/fervent-fermat-0l62pf is the repository's only and default branch, so there is no base to open one against.
   - The first artifact republish after a container restart created a stray copy, https://claude.ai/artifact/S1N1TCgNhLc5LUgn33HYW1 (page only). It can be deleted.
+
+# Polish 2 (2026-12-16)
+
+## 1. Colour (user: "too grey")
+- Foliage keeps its full chroma (k 1.02, a touch brighter, still turned off teal toward olive/yellow-green); soil, sand, litter and bark keep more of theirs; haze 70% -> 45%, mist 70% -> 50%, the mid-distance veil 0.35 -> 0.2; the key light is a warmer ~4800 K and the sky fill 16% weaker by day (more sun/shade contrast); luminance S-curve 0.2 -> 0.27. Overview saturation 0.21 -> 0.30, close 0.32 -> 0.38.
+- The workshop floor is the GLB herringbone (shell_floor `sh_pavers`), not f_brick: it was painted from the pink `coral` ramp; now `rust` (terracotta), floor hue 20 -> 24, sat 0.34 -> 0.41. Composite: /tmp/claude-0/s/812398838353/scratchpad/v9/polish2/colour.png (left before, right after: overview, close, workshop).
