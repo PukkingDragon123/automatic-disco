@@ -4,29 +4,29 @@
    smoothing off.
      'OW Head'       Jersey 25 (Sarah Cadigan-Fried)   41 / 82 px     headings
      'OW Sub'        Jersey 15 (Sarah Cadigan-Fried)   27 / 54 px     subheads
-     'OW Text'       Barlow Condensed 500 + 700 (The Barlow Project Authors)   body: a crisp condensed industrial sans,
-                     antialiased (night lead, queue step 3; the pixel body face read as cheap)
-     'OW Pixel'      Pixeloid Sans (GGBotNet)          18 / 36        the bitmap text kit/bitfont.ts cuts (native 9)
+     'OW Text'       Pixeloid Sans + Bold (GGBotNet)   18 / 27 / 36   body (native 9)
      'OW Num'        Departure Mono (Helena Zhang)     11 / 22 / 33   numbers
+   Every face in the game is a pixel face: the user's standing rule (the night lead's Barlow Condensed body was reverted).
+   'OW Pixel' is Pixeloid again under the name kit/bitfont.ts cuts its 1-bit canvas text from.
    ODDWORLD gets these through src/style.css; MERIDIAN can import this file alone (import '../art/fonts.css'). */
 @font-face { font-family: 'OW Head'; src: url('/fonts/jersey25/ow-head.woff2') format('woff2'); font-display: block; }
 @font-face { font-family: 'OW Sub'; src: url('/fonts/jersey15/ow-sub.woff2') format('woff2'); font-display: block; }
-@font-face { font-family: 'OW Text'; src: url('/fonts/barlow-condensed/ow-text.woff2') format('woff2'); size-adjust: 112%; font-display: block; }
+@font-face { font-family: 'OW Text'; src: url('/fonts/pixeloid/ow-text.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'OW Text'; font-weight: bold; src: url('/fonts/pixeloid/ow-text-bold.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'OW Text Bold'; src: url('/fonts/pixeloid/ow-text-bold.woff2') format('woff2'); font-display: block; }
 @font-face { font-family: 'OW Pixel'; src: url('/fonts/pixeloid/ow-text.woff2') format('woff2'); font-display: block; }
-@font-face { font-family: 'OW Text'; font-weight: bold; src: url('/fonts/barlow-condensed/ow-text-bold.woff2') format('woff2'); size-adjust: 112%; font-display: block; }
-@font-face { font-family: 'OW Text Bold'; src: url('/fonts/barlow-condensed/ow-text-bold.woff2') format('woff2'); size-adjust: 112%; font-display: block; }
 @font-face { font-family: 'OW Num'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
 
 /* The older screens name their faces by role. Each role takes the face that is crisp at the sizes those screens use:
-   the small body text (11 / 22 / 33 / 44 px) now takes the condensed sans, scaled up 28 % to keep its size, the titles at 24-32 (Jersey 15) and the big
+   the small text runs at 11 / 22 / 33 / 44 px (Departure Mono's grid), the titles at 24-32 (Jersey 15) and the big
    titles at 40+ (Jersey 25). */
-@font-face { font-family: 'Body'; src: url('/fonts/barlow-condensed/ow-text.woff2') format('woff2'); size-adjust: 128%; font-display: block; }
-@font-face { font-family: 'VT'; src: url('/fonts/barlow-condensed/ow-text.woff2') format('woff2'); size-adjust: 128%; font-display: block; }
-@font-face { font-family: 'Pixelify'; src: url('/fonts/barlow-condensed/ow-text.woff2') format('woff2'); size-adjust: 128%; font-display: block; }
-@font-face { font-family: 'Silk'; src: url('/fonts/barlow-condensed/ow-text.woff2') format('woff2'); size-adjust: 128%; font-display: block; }
-@font-face { font-family: 'Tiny5'; src: url('/fonts/barlow-condensed/ow-text.woff2') format('woff2'); size-adjust: 128%; font-display: block; }
-@font-face { font-family: 'Canned'; src: url('/fonts/barlow-condensed/ow-text.woff2') format('woff2'); size-adjust: 128%; font-display: block; }
-@font-face { font-family: 'SilkB'; src: url('/fonts/barlow-condensed/ow-text-bold.woff2') format('woff2'); size-adjust: 112%; font-display: block; }
+@font-face { font-family: 'Body'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'VT'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Pixelify'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Silk'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Tiny5'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'Canned'; src: url('/fonts/departure-mono/ow-num.woff2') format('woff2'); font-display: block; }
+@font-face { font-family: 'SilkB'; src: url('/fonts/pixeloid/ow-text-bold.woff2') format('woff2'); font-display: block; }
 @font-face { font-family: 'Title'; src: url('/fonts/jersey15/ow-sub.woff2') format('woff2'); font-display: block; }
 @font-face { font-family: 'Jersey'; src: url('/fonts/jersey15/ow-sub.woff2') format('woff2'); font-display: block; }
 @font-face { font-family: 'Jacquard'; src: url('/fonts/jersey15/ow-sub.woff2') format('woff2'); font-display: block; }

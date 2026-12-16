@@ -11,18 +11,20 @@
 import type { HousingSpec, Tone, LampCol, Rect, KeySpec, KeyState, SlotState } from './machine';
 
 const B = (import.meta.env.BASE_URL ?? '/') + 'ui/ind/';
+const F = (import.meta.env.BASE_URL ?? '/') + 'fonts/';
 /** a plate-kit file's URL (name without .png) */
 export const indKitURL = (n: string) => `${B}${n}.png`;
 
 let fontsIn = false;
-/** the kit's faces: IND Stencil (labels), IND Plate (stamped numbers), IND Logo (the wordmark) */
+/** the kit's faces, all pixel faces (the user's rule: every face in the game is pixel art): IND Stencil (labels, Jersey 15),
+ *  IND Plate (stamped numbers, Jersey 10), IND Logo (the wordmark, Jersey 25) */
 export function installIndFonts() {
   if (fontsIn || typeof document === 'undefined') return; fontsIn = true;
   const s = document.createElement('style'); s.id = 'ind-fonts';
   s.textContent = `
-@font-face { font-family: 'IND Stencil'; src: url("${B}fonts/big-shoulders-stencil-800.woff2") format('woff2'); font-weight: 100 900; font-display: block; }
-@font-face { font-family: 'IND Plate'; src: url("${B}fonts/black-ops-one.woff2") format('woff2'); font-weight: 100 900; font-display: block; }
-@font-face { font-family: 'IND Logo'; src: url("${B}fonts/saira-stencil-one.woff2") format('woff2'); font-weight: 100 900; font-display: block; }`;
+@font-face { font-family: 'IND Stencil'; src: url("${F}jersey15/ow-sub.woff2") format('woff2'); font-display: block; }
+@font-face { font-family: 'IND Plate'; src: url("${F}jersey10.woff2") format('woff2'); font-display: block; }
+@font-face { font-family: 'IND Logo'; src: url("${F}jersey25/ow-head.woff2") format('woff2'); font-display: block; }`;
   document.head.append(s);
 }
 
