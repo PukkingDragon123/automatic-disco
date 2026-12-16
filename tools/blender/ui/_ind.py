@@ -17,6 +17,11 @@ OUT = os.path.join(REPO, 'public', 'ui', 'ind')
 FONT = {k: os.path.join(OUT, 'fonts', f) for k, f in
         {'stencil': 'big-shoulders-stencil-800.woff2', 'saira': 'saira-stencil-one.woff2', 'ops': 'black-ops-one.woff2'}.items()}
 TAU = math.tau
+# POLISH 3 pixel style (the binding art direction: low poly, crisp pixel-art textures, black outlines, integer-scale
+# display). PIX['texel'] texels a unit snaps every procedural texture to a grid (readable clusters, no smooth photo
+# gradients); PIX['low'] cuts circle and bevel segments and shades flat; render() then finishes the sprite as pixel art
+# (hard alpha, a per-sprite hue-kept palette, a 1 px black outline). Off (texel 0) keeps the old smooth renders.
+PIX = {'texel': 0, 'low': False, 'colors': 48}
 
 PAL = {'olive': '#59613a', 'grey': '#6a7175', 'yellow': '#e0a814', 'dark': '#33373a', 'orange': '#d4601d',
        'red': '#a5291f', 'green': '#3d7e3e', 'blue': '#285c99', 'cream': '#e2d9bd', 'alu': '#b4b8b8', 'black': '#1b1d1e'}
@@ -114,11 +119,31 @@ def render(path):
     sc = bpy.context.scene
     os.makedirs(os.path.dirname(path), exist_ok=True)
     sc.render.filepath = path
+    if PIX['texel']:
+        sc.cycles.filter_width = 0.75
     bpy.ops.render.render(write_still=True)
+    if PIX['texel']:
+        pixfin(path)
     print('wrote', os.path.relpath(path, REPO), sc.render.resolution_x, 'x', sc.render.resolution_y, flush=True)
 
 
 # ------------------------------------------------------------------ shapes (2D outlines, counter-clockwise)
+
+def pixfin(path, colors=None, outline=True):
+    """finish a render as pixel art: hard alpha, one palette for the sprite (median cut, no dither: flat clusters),
+    a 1 px black outline round the silhouette"""
+    from PIL import Image, ImageFilter
+    im = Image.open(path).convert('RGBA')
+    a = im.split()[3].point(lambda v: 255 if v >= 110 else 0)
+    rgb = Image.new('RGB', im.size, (0, 0, 0)); rgb.paste(im.convert('RGB'), mask=a)
+    q = rgb.quantize(colors=colors or PIX['colors'], method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')
+    out = Image.new('RGBA', im.size, (0, 0, 0, 0))
+    if outline:
+        ring = a.filter(ImageFilter.MaxFilter(3))
+        out.paste((6, 7, 8, 255), mask=ring)
+    out.paste(q, mask=a)
+    out.save(path)
+
 
 def rect(w, h, ch=0.0, cx=0.0, cy=0.0):
     a, b = w / 2, h / 2
@@ -130,6 +155,8 @@ def rect(w, h, ch=0.0, cx=0.0, cy=0.0):
 
 
 def circle(r, n=64, cx=0.0, cy=0.0, rot=0.0):
+    if PIX['low']:
+        n = max(8, min(n, int(8 + r * 40)) // 4 * 4)
     return [(cx + r * math.cos(rot + TAU * i / n), cy + r * math.sin(rot + TAU * i / n)) for i in range(n)]
 
 
@@ -174,7 +201,19 @@ def prisms(name, shapes, z0, z1, mat):
 
 
 def ring(name, outer, inner, z0, z1, mat):
-    """a plate with a hole: outer and inner outlines with the same number of points"""
+    """a plate with a hole: outer and inner outlines with the same number of points (the inner one is resampled along
+    its length when the low-poly style cut its points)"""
+    if len(inner) != len(outer):
+        L = [math.dist(inner[i], inner[(i + 1) % len(inner)]) for i in range(len(inner))]
+        tot, n, out, i, acc = sum(L), len(outer), [], 0, 0.0
+        for k in range(n):
+            t = tot * k / n
+            while acc + L[i] < t:
+                acc += L[i]; i += 1
+            f = (t - acc) / (L[i] or 1)
+            a, b = inner[i], inner[(i + 1) % len(inner)]
+            out.append((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
+        inner = out
     bm = bmesh.new()
     ob = [bm.verts.new((x, y, z0)) for x, y in outer]
     ot = [bm.verts.new((x, y, z1)) for x, y in outer]
@@ -204,13 +243,15 @@ def arc(name, r0, r1, a0, a1, z0, z1, mat, n=24):
 def bevel(o, w, seg=2, angle=40):
     m = o.modifiers.new('bev', 'BEVEL')
     m.width = w
-    m.segments = seg
+    m.segments = 1 if PIX['low'] else seg
     m.limit_method = 'ANGLE'
     m.angle_limit = math.radians(angle)
     return o
 
 
 def smooth(o):
+    if PIX['low']:
+        return o
     for p in o.data.polygons:
         p.use_smooth = True
     return o
@@ -317,7 +358,16 @@ class NB:
     def co(self):
         if not self._co:
             tc, sp = self.new('ShaderNodeTexCoord'), self.new('ShaderNodeSeparateXYZ')
-            self.L.new(tc.outputs['Object'], sp.inputs[0])
+            src = tc.outputs['Object']
+            if PIX['texel']:
+                # the texel grid: every pattern is constant across one texel (x -> (floor(x * T) + 0.5) / T)
+                T = float(PIX['texel'])
+                m = self.new('ShaderNodeVectorMath', operation='MULTIPLY'); self.L.new(src, m.inputs[0]); m.inputs[1].default_value = (T, T, T)
+                f = self.new('ShaderNodeVectorMath', operation='FLOOR'); self.L.new(m.outputs[0], f.inputs[0])
+                a = self.new('ShaderNodeVectorMath', operation='ADD'); self.L.new(f.outputs[0], a.inputs[0]); a.inputs[1].default_value = (0.5, 0.5, 0.5)
+                d = self.new('ShaderNodeVectorMath', operation='DIVIDE'); self.L.new(a.outputs[0], d.inputs[0]); d.inputs[1].default_value = (T, T, T)
+                src = d.outputs[0]
+            self.L.new(src, sp.inputs[0])
             self._co = sp
         return self._co.outputs[0], self._co.outputs[1], self._co.outputs[2]
 
