@@ -171,7 +171,7 @@ function knobShot(kw: number, kh: number) {
   });
 }
 export interface MSlider { el: HTMLDivElement; hit: HTMLElement; set(frac: number, value?: string): void }
-const LED: Record<string, [string, string]> = { amber: ['#ffb02a', '#3a2606'], teal: ['#40f0e0', '#08302e'], green: ['#5cff7a', '#0c3014'] };
+const LED: Record<string, [string, string]> = { amber: ['#ffb02a', '#3a2606'], teal: ['#5cbfb4', '#08302e'], green: ['#7ccc6a', '#0c3014'] };
 export function mslider(frac: number, o: { w?: number; segs?: number; col?: 'amber' | 'teal' | 'green'; value?: string } = {}): MSlider {
   installCss();
   const W = o.w ?? 300, H = 28, segs = o.segs ?? 25, KW = 16, KH = 34;

@@ -66,7 +66,7 @@ export const TITLE_CSS = /* css */`
 .tt.tt-open .tt-foot { opacity: 0 !important; }
 .tt.s-foot .tt-foot { opacity: 1; }
 .tt-ver.k7-t16 { color: #7f8a88; display: flex; align-items: center; gap: 8px; letter-spacing: 1px; }
-.tt-lnk { width: 7px; height: 7px; background: #4cff78; box-shadow: 0 0 0 1px #050607, 0 0 8px #4cff78; animation: kp-blink 1.6s steps(2) infinite; }
+.tt-lnk { width: 7px; height: 7px; background: #74c862; box-shadow: 0 0 0 1px #050607, 0 0 8px #74c862; animation: kp-blink 1.6s steps(2) infinite; }
 .tt-keys { display: flex; gap: 2px; margin-top: 6px; }
 .tt.tt-leave .tt-foot, .tt.tt-leave .tt-nav, .tt.tt-leave .tt-logo, .tt.tt-leave .tt-card { opacity: 0 !important; transform: translateX(-40px); transition: opacity .5s, transform .6s cubic-bezier(.5,0,.8,.2); }
 .tt.tt-leave .tt-scrim { opacity: 0; }

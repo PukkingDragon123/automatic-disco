@@ -16,6 +16,7 @@ import { housing, shoot, disposeTree, sheet, socketPart, keyPart, keyLayout, KEY
 import { bitText, bitMeasure, bitReady } from './bitfont';
 import { uiSfx, type UiSfx } from './sound';
 import { Counter } from './juice';
+import { watchSlide } from './feel';
 import { settings } from '../../settings';
 
 // ------------------------------------------------------------------ the frame hook
@@ -33,6 +34,7 @@ export function frame(el: HTMLElement, spec: (w: number, h: number) => HousingSp
   installPanelCSS();
   const cv = document.createElement('canvas'); cv.className = 'kp-cv';
   const pad = o.pad ?? 12; el.classList.add('kp-f'); el.prepend(cv);
+  watchSlide(el);
   let lastW = 0, lastH = 0, lampOn: boolean[] = [], built: { w: number; h: number; s: HousingSpec } | null = null;
   const size = { w: 0, h: 0 };
   const draw = () => {
@@ -406,10 +408,10 @@ export function installPanelCSS() {
 .kp-kv-bar { flex-basis: 100%; height: 3px; background: #0a0c0e; box-shadow: inset 0 0 0 1px #1c2024; position: relative; }
 .kp-kv-bar::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--k, 0) * 100%); background: var(--c, #e8a83a); }
 .kp-st { display: flex; align-items: flex-start; gap: 8px; margin: 6px 0 2px; }
-.kp-st-l { flex: none; width: 8px; height: 8px; margin-top: 5px; background: #40f0e0; box-shadow: 0 0 0 1px #050607, 0 0 6px currentColor; color: #40f0e0; }
-.kp-st[data-k=ok] .kp-st-l { background: #4cff78; color: #4cff78; }
+.kp-st-l { flex: none; width: 8px; height: 8px; margin-top: 5px; background: #5cbfb4; box-shadow: 0 0 0 1px #050607, 0 0 6px currentColor; color: #5cbfb4; }
+.kp-st[data-k=ok] .kp-st-l { background: #74c862; color: #74c862; }
 .kp-st[data-k=warn] .kp-st-l { background: #ffb02a; color: #ffb02a; }
-.kp-st[data-k=bad] .kp-st-l { background: #ff4a2a; color: #ff4a2a; }
+.kp-st[data-k=bad] .kp-st-l { background: #e8553a; color: #e8553a; }
 .kp-st[data-k=busy] .kp-st-l { background: #ffb02a; color: #ffb02a; animation: kp-blink .6s steps(2) infinite; }
 @keyframes kp-blink { 50% { opacity: .25; } }
 .kp-st .kp-st-t { white-space: normal; color: #e8e2c8; line-height: 18px; }

@@ -310,9 +310,9 @@ body.cine-on .h7-dock .h7-dkey { display: none; }
 .d8-bay .k7-fi .k7-glow { bottom: 6px; }
 .d8-bay .k7-fi .k7-badge { right: -2px; top: 2px; }
 .d8-led { position: absolute; left: 6px; top: 6px; z-index: 3; width: 7px; height: 7px; background: #1f4a26; box-shadow: 0 0 0 1px #050607, inset 1px 1px 0 rgba(255,255,255,.25); transition: background .15s, box-shadow .15s; pointer-events: none; }
-.d8-bay:hover .d8-led { background: #5cff7a; box-shadow: 0 0 0 1px #050607, 0 0 6px #5cff7a; }
-.d8-bay:has(.k7-fi.on) .d8-led { background: #ffb02a; box-shadow: 0 0 0 1px #050607, 0 0 8px #ffb02a; animation: k8-led 1.2s ease-in-out infinite; }
-.d8-bay:has(.k7-fi.lock) .d8-led { background: #a0281a; box-shadow: 0 0 0 1px #050607, 0 0 4px #ff4a2a; }
+.d8-bay:hover .d8-led { background: #7ccc6a; box-shadow: 0 0 0 1px #050607, 0 0 0 3px rgba(124,204,106,.22), inset 1px 1px 0 rgba(255,255,255,.4); }
+.d8-bay:has(.k7-fi.on) .d8-led { background: #ffb02a; box-shadow: 0 0 0 1px #050607, 0 0 0 3px rgba(255,176,42,.22), inset 1px 1px 0 rgba(255,255,255,.4); animation: k8-led 1.2s ease-in-out infinite; }
+.d8-bay:has(.k7-fi.lock) .d8-led { background: #a0281a; box-shadow: 0 0 0 1px #050607, inset 1px 1px 0 rgba(255,160,140,.35); }
 .d8-lock { position: absolute; right: 6px; bottom: 22px; z-index: 3; display: none; pointer-events: none; filter: drop-shadow(1px 1px 0 #08090c); }
 .d8-bay:has(.k7-fi.lock) .d8-lock { display: block; }
 .d8-bay:has(.k7-fi.lock) .k7-name { color: #8f8670 !important; }

@@ -127,9 +127,9 @@ function toastCSS() {
 .toast7 { position: relative; display: flex; align-items: flex-start; gap: 10px; max-width: min(620px, calc(100vw / var(--h8z, 1) - 880px)); min-width: 220px; padding: 10px 18px 11px 14px; animation: toast7-in .28s cubic-bezier(.2,.9,.3,1.4); transition: opacity .3s, transform .3s; }
 .toast7.out { opacity: 0; transform: translateY(-14px); }
 .toast7 > *:not(.kp-cv) { position: relative; z-index: 1; }
-.toast7-l { flex: none; width: 8px; height: 8px; margin-top: 5px; background: #40f0e0; color: #40f0e0; box-shadow: 0 0 0 1px #050607, 0 0 6px currentColor; }
+.toast7-l { flex: none; width: 8px; height: 8px; margin-top: 5px; background: #5cbfb4; color: #5cbfb4; box-shadow: 0 0 0 1px #050607, 0 0 6px currentColor; }
 .toast7.warn .toast7-l { background: #ffb02a; color: #ffb02a; }
-.toast7.good .toast7-l { background: #4cff78; color: #4cff78; }
+.toast7.good .toast7-l { background: #74c862; color: #74c862; }
 .toast7.story .toast7-l { background: #ffe08a; color: #ffe08a; }
 .toast7-t { white-space: normal; line-height: 18px; color: #ece4c8; }
 .toast7.warn .toast7-t { color: #ffd08a; }

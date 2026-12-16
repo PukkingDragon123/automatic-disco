@@ -75,3 +75,5 @@
 
 - Step 1: Teo's subtitle bar is back on its V1 panel (frame8 dark riveted plate, as in the reference), and the industrial kit is gone: public/ui/ind (3.2 MB), ind.ts, ind2d.ts, sub9.ts and the Blender kit/hud10/mech/v11/logo scripts.
   Capture: /tmp/claude-0/s/812398838353/scratchpad/v9/polish4/s1_subs.png
+- Step 2: V1 polish on every screen through the shared kit: a feel layer (src/ui/kit/feel.ts) lifts and brightens anything clickable on hover, sinks it on press with a recorded thock/clank and a relay click on release (CC0, via src/audio/samples.ts), slides framed panels in; housings get warm/cool light, colour mottling, dents, weld beads, polished edges and rivet rings; pixel icons get a lit rim; the vitals bars are segmented pixel gauges with a draining ghost; neon greens/cyans and soft glows are replaced with natural accents and hard pixel rims.
+  Capture: /tmp/claude-0/s/812398838353/scratchpad/v9/polish4/polish4_step2.png (HUD; path, arsenal, build, pause; zoomed vitals and the PATH bay hovered vs pressed)

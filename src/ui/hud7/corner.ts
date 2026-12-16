@@ -384,10 +384,14 @@ body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 .c8-tile .c8-arw { grid-column: 3; grid-row: 1; justify-self: end; }
 .c8-tile .c8-val { grid-column: 2; grid-row: 2; display: inline-flex; align-items: baseline; color: var(--k8-val); }
 .c8-tile .c8-dl { grid-column: 3; grid-row: 2; justify-self: stretch; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: right; }
-.c8-tile .c8-bar { position: absolute; left: 36px; right: 8px; bottom: 2px; height: 3px; background: #07090b; box-shadow: 0 1px 0 rgba(150,160,150,.18); pointer-events: none; }
-.c8-tile .c8-bar::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--k, 0) * 100%); background: linear-gradient(180deg, #ffe7a0, var(--c8c, #e8a83a) 60%); box-shadow: 0 0 4px var(--c8c, #e8a83a); transition: width .6s ease-out; }
-.c8-tile[data-v=power] { --c8c: #ffb02a; } .c8-tile[data-v=oxygen] { --c8c: #40d8f0; } .c8-tile[data-v=food] { --c8c: #9ce070; } .c8-tile[data-v=hull] { --c8c: #c8d0d8; } .c8-tile[data-v=morale] { --c8c: #f080c8; }
-.c8-tile.crit { --c8c: #ff4a2a; } .c8-tile.warn { --c8c: #ffb02a; }
+.c8-tile::before { content: ''; position: absolute; inset: 3px; z-index: -1; pointer-events: none; background: linear-gradient(90deg, color-mix(in srgb, var(--c8c, #e8a83a) 16%, transparent) 0 2px, color-mix(in srgb, var(--c8c, #e8a83a) 7%, transparent) 2px 40%, transparent); }
+.c8-tile .c8-bar { position: absolute; left: 36px; right: 8px; bottom: 1px; height: 4px; background: #06080a; box-shadow: 0 0 0 1px #030405, 0 2px 0 rgba(150,160,150,.16); pointer-events: none; }
+.c8-tile .c8-bar::before, .c8-tile .c8-bar::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: calc(var(--k, 0) * 100%); -webkit-mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 6px); mask: repeating-linear-gradient(90deg, #000 0 5px, transparent 5px 6px); }
+/* the loss trails behind as a pale ghost that drains a beat later; the fill eases in steps like a gauge */
+.c8-tile .c8-bar::before { background: #e8dcc0; opacity: .5; transition: width .9s cubic-bezier(.5,0,.6,1) .45s; }
+.c8-tile .c8-bar::after { background: linear-gradient(180deg, color-mix(in srgb, var(--c8c, #e8a83a) 52%, #fff6dc) 0 1px, var(--c8c, #e8a83a) 1px 3px, color-mix(in srgb, var(--c8c, #e8a83a) 62%, #000) 3px); transition: width .45s cubic-bezier(.2,.9,.3,1); }
+.c8-tile[data-v=power] { --c8c: #f0a632; } .c8-tile[data-v=oxygen] { --c8c: #5ab4cc; } .c8-tile[data-v=food] { --c8c: #8cc46c; } .c8-tile[data-v=hull] { --c8c: #c4ccd2; } .c8-tile[data-v=morale] { --c8c: #de7aa8; } .c8-tile[data-v=crew] { --c8c: #d0563e; }
+.c8-tile.crit { --c8c: #e8553a; } .c8-tile.warn { --c8c: #ffb02a; }
 .c8-tile.warn { animation: k8-warnth 1.6s ease-in-out infinite; }
 .c8-tile.warn .c8-val { color: var(--k8-warn); }
 .c8-tile.crit { animation: k8-throb .8s ease-in-out infinite; }
@@ -399,10 +403,10 @@ body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 @keyframes c8-in { from { opacity: 0; transform: translateX(-24px); } to { opacity: 1; transform: none; } }
 .c8-al:hover { transform: translateX(3px); }
 .c8-al.old { opacity: .62; }
-.c8-al-l { width: 8px; height: 8px; margin-top: 5px; background: #40f0e0; color: #40f0e0; box-shadow: 0 0 0 1px #050607, 0 0 6px currentColor; }
-.c8-al.good .c8-al-l { background: #4cff78; color: #4cff78; }
+.c8-al-l { width: 8px; height: 8px; margin-top: 5px; background: #5cbfb4; color: #5cbfb4; box-shadow: 0 0 0 1px #050607, inset 1px 1px 0 rgba(255,255,255,.35), inset -1px -1px 0 rgba(0,0,0,.35); }
+.c8-al.good .c8-al-l { background: #74c862; color: #74c862; }
 .c8-al.warn .c8-al-l { background: #ffb02a; color: #ffb02a; animation: k8-led 1.2s steps(2) infinite; }
-.c8-al.bad .c8-al-l, .c8-al.crit .c8-al-l { background: #ff4a2a; color: #ff4a2a; animation: k8-led .6s steps(2) infinite; }
+.c8-al.bad .c8-al-l, .c8-al.crit .c8-al-l { background: #e8553a; color: #e8553a; animation: k8-led .6s steps(2) infinite; }
 .c8-al-t { white-space: normal; text-shadow: 1px 1px 0 #08090c; }
 .c8-al.warn .c8-al-t { color: #ffe0a8; }
 .c8-al-m { white-space: nowrap; }

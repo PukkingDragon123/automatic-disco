@@ -18,8 +18,21 @@ function decode(key: string): ImageData | null {
     const cnt = u[i], ix = u[i + 1];
     for (let k = 0; k < cnt && p < S * S; k++, p++) if (ix !== 255) { px[p * 4] = pal[ix * 3]; px[p * 4 + 1] = pal[ix * 3 + 1]; px[p * 4 + 2] = pal[ix * 3 + 2]; px[p * 4 + 3] = 255; }
   }
+  finish(px);
   d = new ImageData(px, S, S); dec.set(key, d);
   return d;
+}
+/** the hand-painted finish (polish 4): every sprite's inner edge lit warm where it meets the ink or the air on its
+ *  upper left, shaded cool on its lower right, so each icon reads as a lit object with the HUD's light */
+function finish(px: Uint8ClampedArray) {
+  const src = px.slice(), lum = (i: number) => src[i] * 0.3 + src[i + 1] * 0.59 + src[i + 2] * 0.11;
+  const open = (x: number, y: number) => x < 0 || y < 0 || x >= S || y >= S || src[(y * S + x) * 4 + 3] === 0 || lum((y * S + x) * 4) < 26;
+  const mix = (i: number, c: number[], t: number) => { for (let k = 0; k < 3; k++) px[i + k] = Math.round(src[i + k] + (c[k] - src[i + k]) * t); };
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const i = (y * S + x) * 4; if (src[i + 3] === 0 || lum(i) < 26) continue;
+    if (open(x, y - 1) || open(x - 1, y)) mix(i, [255, 240, 208], 0.16);
+    else if (open(x, y + 1) || open(x + 1, y)) mix(i, [16, 24, 42], 0.16);
+  }
 }
 /** the sprite key an icon name draws with (null: no sprite, use the studio) */
 export function pxKey(name: string): string | null {

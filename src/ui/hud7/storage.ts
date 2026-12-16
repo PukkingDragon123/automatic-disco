@@ -161,7 +161,7 @@ function injectStorageCSS() {
 .b8 .h7-store { position: relative; left: auto; bottom: auto; z-index: 1; pointer-events: auto; align-items: stretch; }
 .s8-crate { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; width: 92px; }
 .h7-crate { position: relative; border: 0; background: none; padding: 0; margin: 0 0 2px; cursor: pointer; pointer-events: auto; line-height: 0; transform-origin: 50% 100%; transition: transform .22s cubic-bezier(.2,.9,.3,1.5), filter .15s; }
-.h7-crate:hover { transform: translateY(-5px); filter: brightness(1.15) drop-shadow(0 0 8px rgba(255,200,110,.55)); }
+.h7-crate:hover { transform: translateY(-5px); filter: brightness(1.15) drop-shadow(0 3px 0 rgba(6,7,9,.55)); }
 .h7-crate .k7-model { position: relative; z-index: 1; display: block; }
 .s8-crate-px { image-rendering: pixelated; }
 .h7-crate-sh { position: absolute; left: 50%; bottom: 0; transform: translateX(-50%); z-index: 0; }

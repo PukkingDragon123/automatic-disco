@@ -112,7 +112,7 @@ export function installFrame8CSS() {
   if (css) return; css = true;
   const s = document.createElement('style'); s.id = 'k8-frame-css';
   s.textContent = `
-:root { --k8-label: #e0b052; --k8-val: #f4eed8; --k8-cap: #a8ae9c; --k8-good: #9cf08a; --k8-warn: #ffc860; --k8-bad: #ff8a6a; --k8-gap: 8px; }
+:root { --k8-label: #e0b052; --k8-val: #f4eed8; --k8-cap: #a8ae9c; --k8-good: #a2d88a; --k8-warn: #ffc860; --k8-bad: #ff8a6a; --k8-gap: 8px; }
 .f8 { box-sizing: border-box; }
 .f8 > *:not(.kp-cv) { position: relative; z-index: 1; }
 .k8-label, .k8-val, .k8-cap, .k8-unit { font-family: 'OW Text', monospace; font-size: 18px; line-height: 20px; white-space: nowrap; -webkit-font-smoothing: none; }

@@ -16,11 +16,13 @@ import { Animator } from './life/anim';
 import { World } from './game/world';
 import { Registry } from './game/species';
 import { Rand } from './core/rand';
+import { installFeel } from './ui/kit/feel';
 
 const canvas = document.getElementById('view') as HTMLCanvasElement;
 const engine = new Engine(canvas);
 const input = new Input(canvas);
 const P = new URLSearchParams(location.search);
+installFeel();
 (window as any).__engine = engine;
 
 function testWorld() {

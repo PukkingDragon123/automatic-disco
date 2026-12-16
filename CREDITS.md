@@ -184,6 +184,11 @@ trimmed and loudness-matched for the user's Limbophobia and reused here (same au
 Recorded CC0 1.0 samples, ported from the author's Limbophobia project (cut, trimmed, loudness-matched mono MP3s; see its
 CREDITS-AUDIO.md). CC0 needs no attribution; credited with thanks.
 
+The press layer on every screen (src/ui/kit/feel.ts, polish 4) plays recorded samples credited in this file, through
+src/audio/samples.ts: the key thock is `cine/button_1` (hanneswannerberger) and `cine/button_2` (jakvera), the release
+click `cine/relay_4` (tt_runscript), the heavy-key clank `game/clank_1` (metrostock99) and `cine/leverlock_1` (BMacZero),
+the dial notch `ratchet_1`, `ratchet_3`, `ratchet_4` (InMotionAudio, kyles, gnuchoi). All CC0.
+
 | files | pack | author | source | licence |
 |---|---|---|---|---|
 | `ui_back`, `ui_bong`, `ui_close`, `ui_confirm`, `ui_error`, `ui_glitch`, `ui_max`, `ui_min`, `ui_open`, `ui_pluck`, `ui_scratch`, `ui_scroll`, `ui_select`, `ui_switch`, `ui_tick`, `ui_toggle` | Interface Sounds | Kenney | https://opengameart.org/content/interface-sounds | CC0 |

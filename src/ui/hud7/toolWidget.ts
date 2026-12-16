@@ -238,7 +238,7 @@ function injectToolCSS() {
 .h7-q .k7-model { display: block; }
 .h7-q .h7-qn { position: absolute; left: 2px; top: 0; color: var(--k7-dim); }
 .h7-q:hover { transform: translateY(-3px); filter: brightness(1.2) drop-shadow(2px 5px 0 rgba(5,6,8,.35)); }
-.h7-q.on { filter: drop-shadow(0 0 6px rgba(255,190,80,.7)) drop-shadow(2px 3px 0 rgba(5,6,8,.4)); }
+.h7-q.on { filter: drop-shadow(0 0 1px #e0b052) drop-shadow(0 0 1px #e0b052) drop-shadow(2px 3px 0 rgba(5,6,8,.4)); }
 .h7-q.on .h7-qn { color: var(--k7-amber); }
 .h7-q.lock { opacity: .45; }
 .h7-tcard { width: 300px; margin-bottom: 2px; pointer-events: auto; }
@@ -248,8 +248,8 @@ body.h7-short .h7-tool:hover .h7-tcard { display: block; position: absolute; rig
 .h7-tright { display: flex; flex-direction: column; align-items: center; pointer-events: auto; }
 .h7-stage { position: relative; width: 300px; height: 256px; border: 0; background: none; padding: 0; cursor: pointer; display: flex; align-items: center; justify-content: center; touch-action: none; }
 .h7-stage .h7-tmodel { position: relative; z-index: 1; display: block; transition: transform .22s cubic-bezier(.2,.9,.3,1.5), filter .18s; }
-.h7-stage.hot .h7-tmodel { transform: translateY(-4px); filter: brightness(1.12) drop-shadow(0 0 8px rgba(120,220,210,.45)); }
-.h7-stage.live .h7-tmodel { filter: brightness(1.15) drop-shadow(0 0 10px rgba(255,170,60,.7)); }
+.h7-stage.hot .h7-tmodel { transform: translateY(-4px); filter: brightness(1.12) drop-shadow(0 3px 0 rgba(6,7,9,.55)); }
+.h7-stage.live .h7-tmodel { filter: brightness(1.15) drop-shadow(0 0 1px #e0a040) drop-shadow(0 3px 0 rgba(6,7,9,.55)); }
 .h7-stage .h7-tmodel.dim { filter: grayscale(.85) brightness(.55); }
 .h7-stage-sh { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 0; }
 .h7-ring { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(.9); z-index: 2; opacity: 0; transition: opacity .1s, transform .2s; pointer-events: none; }

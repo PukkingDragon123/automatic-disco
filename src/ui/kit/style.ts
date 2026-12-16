@@ -1,6 +1,7 @@
 // UI KIT · CSS. Pixel text at its crisp sizes with an 8-way ink outline (one font pixel) and a stepped extrusion: k7-t16 is
 // OW Text (Pixeloid Sans) at 18 px, k7-t32 OW Sub (Jersey 15) at 27, k7-t48 OW Head (Jersey 25) at 41 (V9.md section 4);
 // the floating icon, the rolling counter, the floating numbers, badges. Injected once by installKitStyle().
+import { installFeel } from './feel';
 let done = false;
 const ink = (px: number, c = 'var(--k7-ink)') => {
   const o: string[] = [];
@@ -10,6 +11,7 @@ const ink = (px: number, c = 'var(--k7-ink)') => {
 const extrude = (px: number, n: number, col: string) => { const o: string[] = []; for (let k = 1; k <= n; k++) o.push(`${px * k}px ${px * (k + 1)}px 0 ${col}`); return o.join(', '); };
 export function installKitStyle() {
   if (done) return; done = true;
+  installFeel();
   // a button clicked with the pointer keeps the keyboard focus in the browser, and Space / Enter then "click" it again:
   // after a click on a dock slot, Space (pause) reopened that mode; after a click on the pause key, Space toggled twice.
   // Pointer clicks hand the focus back to the page (keyboard focus by Tab still works)
