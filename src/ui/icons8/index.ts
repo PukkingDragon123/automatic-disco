@@ -7,6 +7,7 @@
 //   iconBitmap(name, px, state?, o?) -> canvas | null   (cached)       iconURL(name, px, state?, o?) -> data URL
 //   setLegacyIconBuilder(f)                          (hud7/icons3d hands over the older models)
 //   ICONS8_NAMES                                     (the rebuilt names)
+import { blKey, blDraw } from './bl';
 import * as THREE from 'three';
 import { bake, pbrify, type BakeOpts } from './studio';
 import { freeModel } from './kit';
@@ -34,6 +35,9 @@ export function iconBitmap(name: string, px: number, state = '', o: BakeOpts = {
   px = Math.max(8, Math.round(px));
   const key = `${name}|${state}|${px}|${JSON.stringify(o)}`;
   const hit = cache.get(key); if (hit) return hit;
+  // polish 5: a Blender-made pixel icon wins wherever one exists (a whole multiple of its 32 or 64 px sprite)
+  const bk = blKey(name);
+  if (bk) { const c = blDraw(document.createElement('canvas'), bk, px, 1); cache.set(key, c); return c; }
   // V9 4.1: a name with a pixel sprite (items, HUD objects, tools, cyber parts) is the sprite at a whole scale
   const pk = state ? null : pxKey(name);
   if (pk) { const cv = pxCanvas(pk, px); if (cv) { cache.set(key, cv); return cv; } }

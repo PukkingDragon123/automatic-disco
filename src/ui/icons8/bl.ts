@@ -32,8 +32,9 @@ export function blKey(name: string): string | null {
 }
 /** paint `key` into `cv` at about `css` px, crisp (a whole multiple of the 32 or 64 px sprite) */
 export function blDraw(cv: HTMLCanvasElement, key: string, css: number, dpr = Math.max(1, Math.min(3, devicePixelRatio || 1))): HTMLCanvasElement {
-  const want = css * dpr, small = want < 48 && BL[key + '@32'];
-  const u = unit(small ? key + '@32' : key); if (!u) return cv;
+  // the largest sprite that fits whole (64, 32 or, for the tiny time-key glyphs, 16 px)
+  const want = css * dpr, tiny = want < 24 && BL[key + '@16'], small = want < 48 && BL[key + '@32'];
+  const u = unit(tiny ? key + '@16' : small ? key + '@32' : key); if (!u) return cv;
   const S = u.width, k = Math.max(1, Math.round(want / S)), px = S * k;
   if (cv.width !== px || cv.height !== px) { cv.width = px; cv.height = px; }
   cv.style.width = cv.style.height = px / dpr + 'px'; cv.style.imageRendering = 'pixelated';

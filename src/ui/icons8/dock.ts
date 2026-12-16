@@ -93,89 +93,6 @@ export function mMicroscope(): THREE.Group {
   return pose(g, 0.7, 0.36);
 }
 
-export function mHelmet(): THREE.Group {
-  const g = new THREE.Group(), od = M.paint(0x5a6a3a, 1.4), odD = M.paint(0x46542c, 1);
-  // the shell (a slightly squashed dome with a flared brim, cut higher at the front)
-  const shell = new THREE.LatheGeometry([[0, 0.7], [0.16, 0.69], [0.3, 0.62], [0.4, 0.5], [0.46, 0.34], [0.48, 0.2], [0.5, 0.12], [0.53, 0.09], [0.53, 0.07], [0.48, 0.08], [0, 0.08]].map(([x, y]) => new THREE.Vector2(x, y)), 64);
-  const sp = shell.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < sp.count; i++) { const x = sp.getX(i), y = sp.getY(i), z = sp.getZ(i); const front = Math.max(0, z / 0.53); sp.setY(i, y < 0.2 ? y + front * front * 0.1 * (0.2 - y) / 0.13 : y); sp.setX(i, x * 0.94); sp.setZ(i, z * 1.08); }
-  shell.computeVertexNormals();
-  put(g, mesh(shell, od));
-  // the cover's seams and a band round the shell
-  put(g, mesh(tor(0.47, 0.022, 8, 64), mat({ tex: 'fabric_green', color: 0x8a9a6a, rough: 0.9, sheen: 0.5 })), [0, 0.27, 0], [PI / 2, 0, 0], [0.97, 1.11, 1]);
-  // NVG shroud on the front, rails on the sides with a lamp
-  const nv = grp(g, [0, 0.42, 0.5], [-0.35, 0, 0]);
-  put(nv, mesh(rbox(0.22, 0.16, 0.06, 0.03), M.dark()), [0, 0, 0]);
-  put(nv, mesh(rbox(0.12, 0.08, 0.05, 0.015), M.gun()), [0, -0.02, 0.05]);
-  for (const x of [-0.06, 0.06]) screw(nv, [x, 0.05, 0.03], 0.015);
-  for (const s of [-1, 1]) {
-    const r = grp(g, [s * 0.45, 0.3, 0.06], [0, s * PI / 2, 0]);
-    put(r, mesh(rbox(0.3, 0.06, 0.04, 0.015), M.dark()), [0, 0, 0], [0, 0, -0.1]);
-    for (let i = 0; i < 5; i++) put(r, mesh(rbox(0.02, 0.07, 0.05, 0.005, 1), M.dark()), [-0.12 + i * 0.06, 0, 0.005], [0, 0, -0.1]);
-    if (s > 0) { put(r, mesh(bcyl(0.04, 0.045, 0.14, 0.01, 20), M.gun()), [0.02, 0.06, 0.05], [0, 0, PI / 2]); put(r, mesh(cyl(0.034, 0.034, 0.01, 20), M.lamp(0xfff0c8, 2.6)), [-0.06, 0.06, 0.05], [0, 0, PI / 2]); }
-  }
-  // goggles riding on their strap over the brim
-  const gg = grp(g, [0, 0.48, 0.3], [-0.95, 0, 0]);
-  for (const s of [-1, 1]) {
-    put(gg, mesh(bcyl(0.1, 0.11, 0.08, 0.02, 32), M.rubberB()), [s * 0.12, 0, 0.04], [PI / 2, 0, 0]);
-    put(gg, mesh(cyl(0.085, 0.085, 0.01, 32), mat({ color: 0xe08a20, metal: 0.6, rough: 0.08, clear: 1, emissive: 0x401800, emissiveK: 0.4 })), [s * 0.12, 0, 0.085], [PI / 2, 0, 0]);
-    put(gg, mesh(tor(0.09, 0.014, 8, 32), M.chrome()), [s * 0.12, 0, 0.085]);
-  }
-  put(gg, mesh(rbox(0.08, 0.04, 0.05, 0.015), M.rubberB()), [0, 0, 0.04]);
-  put(g, mesh(tor(0.49, 0.03, 8, 64), M.fabric(0x2a2a24)), [0, 0.48, -0.06], [PI / 2 - 0.45, 0, 0], [0.96, 1.12, 1]);
-  // chin strap and dog tags
-  for (const s of [-1, 1]) put(g, mesh(tube([[s * 0.44, 0.12, 0.08], [s * 0.36, -0.06, 0.18], [s * 0.12, -0.16, 0.3], [0, -0.17, 0.32]], 0.018, 24, 6), M.fabric(0x3a3a30)));
-  put(g, mesh(rbox(0.07, 0.05, 0.03, 0.01), M.gun()), [0, -0.17, 0.32]);
-  for (const [x, r] of [[0.3, 0.2], [0.38, -0.25]]) { const t = put(g, mesh(rbox(0.1, 0.16, 0.012, 0.03, 3), M.chrome()), [x, -0.06, 0.44], [0.2, -0.3, r]); void t; }
-  put(g, mesh(tube([[0.2, 0.08, 0.4], [0.3, 0.02, 0.45], [0.36, 0.04, 0.44]], 0.006, 12, 4), M.chrome()));
-  for (const [x, z] of [[-0.3, 0.32], [0.3, 0.32]]) bolt(g, [x, 0.17, z], 0.02, [0.3, x > 0 ? 0.7 : -0.7, 0], M.dark());
-  return pose(g, 0.75, 0.2);
-}
-
-export function mGeneTank(): THREE.Group {
-  const g = new THREE.Group();
-  // the base drum: hazard band, brass collar, a gauge, lamps, vents
-  put(g, mesh(bcyl(0.38, 0.42, 0.2, 0.02, 48), M.gun(1.4)), [0, 0.1, 0]);
-  const hz = hazardTex(); hz.wrapS = THREE.RepeatWrapping; hz.repeat.set(4, 1);
-  put(g, mesh(new THREE.CylinderGeometry(0.413, 0.42, 0.05, 48, 1, true), new THREE.MeshStandardMaterial({ map: hz, roughness: 0.5, metalness: 0.2 })), [0, 0.04, 0]);
-  put(g, mesh(bcyl(0.35, 0.37, 0.06, 0.012, 48), M.brass()), [0, 0.22, 0]);
-  const ga = grp(g, [0.15, 0.12, 0.37], [0, 0.4, 0]);
-  put(ga, mesh(bcyl(0.06, 0.06, 0.03, 0.008, 24), M.chrome()), [0, 0, 0], [PI / 2, 0, 0]);
-  put(ga, mesh(new THREE.CircleGeometry(0.05, 24), new THREE.MeshStandardMaterial({ color: 0xf4f0e4, roughness: 0.5 })), [0, 0, 0.016]);
-  put(ga, mesh(rbox(0.008, 0.04, 0.004, 0.002, 1), M.enamel(0xd42a1a)), [0.01, 0.01, 0.02], [0, 0, -0.6]);
-  led(g, [-0.1, 0.13, 0.4], 0x50ff60, 0.022, [0, -0.25, 0]); led(g, [-0.2, 0.13, 0.36], 0xff4030, 0.022, [0, -0.5, 0]);
-  for (let i = 0; i < 4; i++) put(g, mesh(rbox(0.12, 0.012, 0.02, 0.004, 1), M.ink()), [Math.sin(PI + 0.6) * 0.4, 0.07 + i * 0.03, Math.cos(PI + 0.6) * 0.4], [0, 0.6 + PI, 0]);
-  // the creature inside: a curled embryo with a big head, a coiled tail, a cord
-  const cr = grp(g, [0, 0.6, 0]); cr.name = 'embryo';
-  const fl = mat({ color: 0xf0a888, rough: 0.35, emissive: 0x803020, emissiveK: 0.5, clear: 0.6, sheen: 0.5 });
-  put(cr, mesh(sph(0.1, 24, 16), fl), [0, 0, 0], [0, 0, 0.4], [1, 1.25, 0.95]);
-  put(cr, mesh(sph(0.09, 24, 16), fl), [0.06, 0.15, 0.02]);
-  put(cr, mesh(sph(0.018, 8, 6), M.ink()), [0.12, 0.17, 0.07]);
-  put(cr, mesh(tor(0.075, 0.032, 10, 20, PI * 1.4), fl), [-0.03, -0.1, 0], [0, 0, 2.4]);
-  put(cr, mesh(tube([[0.02, -0.06, 0.05], [0.05, -0.2, 0.06], [0.02, -0.32, 0.0]], 0.012, 12, 6), mat({ color: 0xa05a8a, rough: 0.4 })));
-  const bub = grp(g); bub.name = 'bubbles';
-  for (let i = 0; i < 12; i++) put(bub, mesh(sph(0.014 + (i % 3) * 0.006, 10, 8), mat({ color: 0xe0ffe0, emissive: 0x80ffa0, emissiveK: 0.8, rough: 0.1, opacity: 0.8 })), [Math.cos(i * 2.4) * 0.2, 0.3 + ((i * 0.083) % 0.6), Math.sin(i * 2.4) * 0.2]);
-  // the fluid and the glass
-  put(g, mesh(cyl(0.29, 0.29, 0.72, 48), mat({ color: 0x50e080, emissive: 0x18a050, emissiveK: 0.9, rough: 0.1, opacity: 0.5, depthWrite: false })), [0, 0.61, 0]);
-  put(g, mesh(cyl(0.31, 0.31, 0.76, 48, true), M.glass(0xd8fff0, 0.18)), [0, 0.61, 0]);
-  for (let i = 0; i < 3; i++) { const a = (i / 3) * TAU + 0.5; put(g, mesh(rbox(0.04, 0.78, 0.04, 0.012), M.machined()), [Math.cos(a) * 0.325, 0.61, Math.sin(a) * 0.325], [0, -a, 0]); }
-  // the cap: a steel ring, a dome, a red valve wheel
-  put(g, mesh(bcyl(0.35, 0.38, 0.1, 0.02, 48), M.gun(1.4)), [0, 1.03, 0]);
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; put(g, mesh(sph(0.014, 8, 6), M.chrome()), [Math.cos(a) * 0.365, 1.03, Math.sin(a) * 0.365]); }
-  put(g, mesh(new THREE.SphereGeometry(0.27, 40, 12, 0, TAU, 0, PI / 2), M.dark()), [0, 1.07, 0], [0, 0, 0], [1, 0.5, 1]);
-  put(g, mesh(cyl(0.014, 0.014, 0.12, 8), M.steel()), [0, 1.22, 0]);
-  put(g, mesh(tor(0.075, 0.016, 8, 24), M.enamel(0xd42a1a)), [0, 1.28, 0], [PI / 2, 0, 0]);
-  for (let i = 0; i < 3; i++) put(g, mesh(rbox(0.15, 0.012, 0.012, 0.004, 1), M.enamel(0xb02018)), [0, 1.28, 0], [0, (i * PI) / 3, 0]);
-  // copper pipes down the back with brass unions
-  cable(g, [[0.12, 1.05, -0.3], [0.18, 1.0, -0.46], [0.2, 0.6, -0.5], [0.16, 0.2, -0.44]], 0.032, M.copper(), M.brass());
-  cable(g, [[-0.14, 1.05, -0.3], [-0.24, 0.9, -0.44], [-0.36, 0.4, -0.4], [-0.38, 0.1, -0.3]], 0.024, M.rubber(), M.brass());
-  return pose(g, 0.75, 0.3);
-}
-export function animGeneTank(root: THREE.Object3D, t: number) {
-  const b = root.getObjectByName('bubbles'), e = root.getObjectByName('embryo');
-  b?.children.forEach((m, i) => { m.position.y = 0.3 + ((t * (0.12 + (i % 3) * 0.04) + i * 0.083) % 0.66); });
-  if (e) { e.rotation.y = Math.sin(t * 0.6) * 0.5; e.scale.setScalar(1 + Math.sin(t * 1.7) * 0.03); }
-}
 
 export function mShip(): THREE.Group {
   const g = new THREE.Group(), hull = M.hull(1.2), orange = M.paint(0xe06a24);
@@ -223,6 +140,6 @@ export function mShip(): THREE.Group {
 }
 export function animShip(root: THREE.Object3D, t: number) { const r = root.getObjectByName('ring'); if (r) r.rotation.x = t * 0.6; }
 
-export const DOCK8: Record<'build' | 'research' | 'troops' | 'lab' | 'ship', () => THREE.Group> = { build: mBuild, research: mMicroscope, troops: mHelmet, lab: mGeneTank, ship: mShip };
-export const DOCK8_ANIM: Partial<Record<keyof typeof DOCK8, (r: THREE.Object3D, t: number, hot: number) => void>> = { lab: animGeneTank, ship: animShip };
+export const DOCK8: Record<'build' | 'research' | 'ship', () => THREE.Group> = { build: mBuild, research: mMicroscope, ship: mShip };
+export const DOCK8_ANIM: Partial<Record<keyof typeof DOCK8, (r: THREE.Object3D, t: number, hot: number) => void>> = { ship: animShip };
 void gear; void rivet; void canvasTex; void tube; void sph; type _V = V3;

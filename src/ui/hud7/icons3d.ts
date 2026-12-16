@@ -315,7 +315,11 @@ export function legacyHudIconBitmap(name: string, px: number, state = '', o: Ico
   return cv;
 }
 /** the cached bitmap of an icon at px pixels (the ICONS v8 studio) */
+const blBm = new Map<string, HTMLCanvasElement>();
 export function hudIconBitmap(name: string, px: number, state = '', o: IconOpts = {}): HTMLCanvasElement | null {
+  // polish 5: a Blender-made pixel icon where there is one (map markers, crates, faces), a whole multiple of its sprite
+  const bk = blKey(name);
+  if (bk) { const k = bk + '|' + Math.round(px); let c = blBm.get(k); if (!c) { c = blDraw(document.createElement('canvas'), bk, Math.round(px), 1); blBm.set(k, c); } return c; }
   return iconBitmap(name, px, state, { ...(o.yaw !== undefined ? { yaw: o.yaw } : {}), ...(o.pitch !== undefined ? { pitch: o.pitch } : {}) });
 }
 /** repaint a canvas with an icon (css px square; rendered at the screen's resolution) */

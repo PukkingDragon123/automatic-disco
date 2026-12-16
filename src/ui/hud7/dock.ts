@@ -16,37 +16,10 @@ import { shake } from '../kit/juice';
 import { NODE, ROWS, STEP_TEXT } from '../../research/path';
 import { hudIcon } from './icons3d';
 import { bigHud } from './frame8';
-import { IconLive } from '../icons8/studio';
-import { DOCK8, DOCK8_ANIM } from '../icons8/dock';
-import { mCompass } from '../icons8/hud';
-import * as THREE from 'three';
-import { designOf } from '../../beasts/pheno';
-import { wildGenome } from '../../beasts/genome';
-import { buildSpeciesModel, makeInstance } from '../../life/creatureMesh';
 import { blCanvas } from '../icons8/bl';
 
-/** the BEASTS slot's hero prop: the first archetype sculpted from its genome (the gene tank if the sculpt fails) */
-function mBeast(): THREE.Group | Promise<THREE.Group> {
-  try {
-    // the first beast a colony pens: a Stiltwool (a plain species, its Blender body streamed in; a splice would wait
-    // on every donor's body)
-    const m = buildSpeciesModel(designOf(wildGenome('stiltwool', 3))), { mesh } = makeInstance(m);
-    const fit = () => {
-      const g = new THREE.Group(), box = new THREE.Box3().setFromObject(mesh), sz = box.getSize(new THREE.Vector3()), k = 1.6 / Math.max(sz.x, sz.y, sz.z, 0.01);
-      mesh.scale.setScalar(k); mesh.position.set(-((box.min.x + box.max.x) / 2) * k, -box.min.y * k - 0.6, -((box.min.z + box.max.z) / 2) * k); mesh.rotation.y = -0.6;
-      g.add(mesh); return g;
-    };
-    // a streamed model holds a placeholder until its body lands (the model's live list empties then) and the dock's
-    // still is shot once, so the icon waits for it (framed on a placeholder it would be blank; a slow machine takes
-    // a minute or more to parse the bodies at boot); if it never lands, the jar stands in
-    const arrived = () => !(m as unknown as { live?: unknown }).live;
-    if (arrived()) return fit();
-    return new Promise((res) => { const t0 = performance.now(), f = () => { if (arrived()) res(fit()); else if (performance.now() - t0 > 240000) res(DOCK8.lab()); else setTimeout(f, 250); }; f(); });
-  } catch (e) { console.warn('dock beast icon', e); return DOCK8.lab(); }
-}
-const BL_DOCK: Partial<Record<DockId, string>> = { build: 'dock_build', lab: 'dock_lab', path: 'dock_path' };
-const MODEL: Record<DockId, () => THREE.Group | Promise<THREE.Group>> = { build: DOCK8.build, beasts: mBeast, lab: DOCK8.lab, path: mCompass, troops: DOCK8.troops };
-const ANIM: Partial<Record<DockId, (r: THREE.Object3D, t: number, hot: number) => void>> = { lab: DOCK8_ANIM.lab };
+// polish 5: every bay stands as its Blender-made pixel icon (tools/blender/ui/icons12.py); BEASTS is a penned stiltwool
+const BL_DOCK: Record<DockId, string> = { build: 'dock_build', beasts: 'dock_beasts', lab: 'dock_lab', path: 'dock_path', troops: 'dock_troops' };
 /** what each mode is for (tooltip) and its key */
 const INFO: Record<DockId, [string, string]> = {
   build: ['Place machines and draw rooms on a top-down blueprint of the region: costs, locked and open builds.', 'B'],
@@ -104,9 +77,8 @@ export class Dock {
       // ICONS v8: each slot's hero prop is a studio still (detailed PBR model, rig, AO, thin ink) that turns while hovered
       // polish 4: BUILD, LAB and PATH stand as their Blender-made pixel icons (a whole multiple, crisp); BEASTS keeps the
       // first penned species' own model
-      const bl = BL_DOCK[id] ? blCanvas(BL_DOCK[id]!, IH, 'd8-bl') : null;
       const fi = floatIcon({
-        ...(bl ? { canvas: bl } : { live: new IconLive(MODEL[id], { w: IW, h: IH, hotSpin: id === 'build' ? 1.2 : 1.8, anim: ANIM[id] }) }), name: NAMES[id], size: [IW / 2, IH / 2], scale: 2, sound: '', nameSize: 16,
+        canvas: blCanvas(BL_DOCK[id], IH, 'd8-bl'), name: NAMES[id], size: [IW / 2, IH / 2], scale: 2, sound: '', nameSize: 16,
         onClick: () => this.open(id),
       });
       fi.el.dataset.dock = id;
@@ -260,24 +232,22 @@ export class Dock {
   /** a stub stage: the slot's model big on a plate of its material, a BACK icon */
   private async stub(id: DockId, ctx: DockCtx) {
     const kind = ctx.kind === 'none' ? 'iris' : ctx.kind;
-    let st: HTMLDivElement | null = null, view: IconLive | null = null;
+    let st: HTMLDivElement | null = null;
     await transition(kind, () => {
       st = document.createElement('div'); st.className = 'h7-stub';
       const card = document.createElement('div'); card.className = 'h7-stub-card';
       st.append(card);
       skin(card, (w, h) => plate(w, h, { mat: STAGE[id], seed: 70 + id.length, screws: true, rivets: id !== 'build', wear: 0.7, chamfer: 6, hazard: id === 'troops' ? 6 : 0 }));
-      view = new IconLive(DOCK8[id], { w: 300, h: 260, hotSpin: 1.2, anim: DOCK8_ANIM[id] }); // ICONS v8: the studio prop
-      view.cv.classList.add('h7-stub-model');
+      const prop = blCanvas(BL_DOCK[id], 256, 'h7-stub-model'); // polish 5: the bay's Blender icon, big and crisp
       const nm = document.createElement('div'); nm.className = 'k7-name k7-t48'; nm.textContent = NAMES[id];
       const back = floatIcon({ canvas: hudIcon('close', 44, '', 'k7-model'), name: 'BACK', nameSize: 16, sound: 'back', hint: 'ESC', cls: 'k7-keyed', onClick: () => close() });
       back.el.classList.add('h7-stub-back');
-      card.append(view.cv, nm, back.el);
-      card.addEventListener('pointermove', (e) => { view?.hot(true); view?.point(e.clientX, e.clientY); });
+      card.append(prop, nm, back.el);
       document.body.append(st);
       this.setOn(id, true);
       uiSfx('open', 0.5);
     }, { x: ctx.x, y: ctx.y });
-    const close = () => { void transition(kind, () => { view?.dispose(); (st as HTMLDivElement | null)?.remove(); this.setOn(id, false); }, { x: ctx.x, y: ctx.y }); };
+    const close = () => { void transition(kind, () => { (st as HTMLDivElement | null)?.remove(); this.setOn(id, false); }, { x: ctx.x, y: ctx.y }); };
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && (st as HTMLDivElement | null)?.isConnected) { e.stopImmediatePropagation(); removeEventListener('keydown', esc, true); close(); } };
     addEventListener('keydown', esc, true);
   }

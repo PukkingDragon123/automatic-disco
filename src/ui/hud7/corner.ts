@@ -77,7 +77,7 @@ export class Corner {
     const keys = document.createElement('div'); keys.className = 'c8-keys';
     const KEYDESC: Record<string, [string, string, string]> = { pause: ['PAUSE', 'Stop the clock. Orders can still be given while paused.', 'SPACE'], x1: ['NORMAL SPEED', 'Run the settlement at 1x.', '1'], x2: ['FAST', 'Run the settlement at 2x.', '2'], x3: ['FASTEST', 'Run the settlement at 3x.', '3'] };
     for (const k of ['pause', 'x1', 'x2', 'x3'] as const) {
-      const ic = hudIcon(k, 22, '', 'c8-kic');
+      const ic = hudIcon(k, 16, '', 'c8-kic');
       const b = pkey('', () => this.speed(k), { w: KEY_W, h: KEY_H, tone: 'cream', lamp: 'amber', sound: 'switch', icon: ic });
       b.setAttribute('aria-label', KEYDESC[k][0]);
       b.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -395,7 +395,7 @@ body.cine-on .c8, body.h7-ws-open .c8 { display: none !important; }
 .c8-hour { color: #ffe7a8; }
 .c8-sub { margin-top: -2px; }
 .c8-keys { display: flex; gap: 6px; margin-top: 4px; }
-.c8-keys .kkey-ic { width: 22px; height: 22px; }
+.c8-keys .kkey-ic { width: 16px; height: 16px; }
 .c8-gear { width: 16px; height: 16px; align-self: center; image-rendering: pixelated; flex: none; }
 .c8-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 14px; }
 .c8-tile { position: relative; min-width: 0; display: grid; grid-template-columns: 28px auto minmax(0, 1fr); grid-template-rows: 18px 18px; column-gap: 4px; align-items: center; padding: 5px 6px 5px 5px; cursor: pointer; transition: transform .16s cubic-bezier(.2,.9,.3,1.4); }
