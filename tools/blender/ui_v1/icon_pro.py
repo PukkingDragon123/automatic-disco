@@ -1,4 +1,5 @@
-"""THE DOCK ICONS, REMADE (sample: BUILD). Each icon is a properly modelled low-poly prop (revolved shells, ribs, real
+"""THE DOCK ICONS, REMADE: BUILD (a hard hat), BEASTS (the stiltwool), LAB (a gene tank), PATH (a pocket compass) and
+TROOPS (a guard's helmet). Each icon is a properly modelled low-poly prop (revolved shells, ribs, real
 fittings), lit like a product shot (a warm key from the top left, a cool sky fill, a rim from behind) and rendered at
 4x. The 4x render is then reduced to pixel art PART BY PART: every 4 x 4 block takes the part that covers most of it and
 only that part's samples (so parts never smear into each other), each part's colour snaps to its own hand-made ramps
@@ -6,6 +7,7 @@ from the master palette (src/art/palette.ts via tools/blender/tex.py: hue-shifte
 their neighbours, a dark line runs where a nearer part overlaps a farther one, and a black ring closes the silhouette.
 
     tools/blender/.venv/bin/python tools/blender/ui_v1/icon_pro.py [ids...] [--out DIR]
+    ICON_SIZE=32 tools/blender/.venv/bin/python tools/blender/ui_v1/icon_pro.py dock_beasts dock_troops   (the small HUD set)
 
 Writes <id>.png (64 x 64) into tools/icons/blender (or --out), which tools12.py gen() packs into src/ui/icons8/bl.gen.ts.
 """
@@ -16,14 +18,15 @@ import sys
 import bpy
 import bmesh
 import numpy as np
-from mathutils import Vector
+from mathutils import Euler, Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.abspath(os.path.join(HERE, '..', '..', '..'))
 sys.path.insert(0, os.path.join(HERE, '..'))
 import tex  # noqa: E402
 
-SIZE, SS = 64, 4
+SIZE = int(os.environ.get('ICON_SIZE', '64'))     # 32 for the small HUD set (<id>@32.png)
+SS = 256 // SIZE
 OUT = os.path.join(REPO, 'tools', 'icons', 'blender')
 TMP = os.path.join(HERE, '_tmp')
 JOBS = {}
@@ -95,7 +98,7 @@ def bevel(o, w, seg=2, ang=35):
 MATS = {}
 
 
-def principled(name, col, rough=0.5, metal=0.0, emit=None, chips=None, ao=0.6):
+def principled(name, col, rough=0.5, metal=0.0, emit=None, chips=None, ao=0.6, ek=1.4):
     """a plain physically based material; `chips` (scale, amount): paint knocked off to bare steel; `ao`: grime in the
     crevices. Simple on purpose: the pixel finish gives the texture, the render gives the form."""
     mt = bpy.data.materials.new(name); mt.use_nodes = True
@@ -131,7 +134,7 @@ def principled(name, col, rough=0.5, metal=0.0, emit=None, chips=None, ao=0.6):
     L.new(out, b.inputs['Base Color'])
     if emit:
         e = tuple(int(emit[i:i + 2], 16) / 255 for i in (1, 3, 5))
-        b.inputs['Emission Color'].default_value = (*e, 1); b.inputs['Emission Strength'].default_value = 1.4
+        b.inputs['Emission Color'].default_value = (*e, 1); b.inputs['Emission Strength'].default_value = ek
     return mt
 
 
@@ -144,6 +147,26 @@ def mats():
         'rubber': (principled('rubber', '#1b1b1c', 0.8), ['basalt', 'ink']),
         'label': (principled('label', '#ddd3b8', 0.6), ['paper', 'bone']),
         'stencil': (principled('stencil', '#25221e', 0.6, ao=0), ['basalt', 'ink']),
+        # LAB
+        'fluid': (principled('fluid', '#4f9a84', 0.25, emit='#2f7a66', ek=0.5, ao=0.3), ['glowTeal']),
+        'specimen': (principled('specimen', '#24524a', 0.5, ao=0.3), ['teal']),
+        'glint': (principled('glint', '#e3e6df', 0.1, emit='#c6cbc8', ek=0.8, ao=0), ['quartz']),
+        'pipe': (principled('pipe', '#82776c', 0.35, 0.8, ao=0.4), ['iron']),
+        # PATH
+        'brass': (principled('brass', '#b8903f', 0.32, 1.0, ao=0.4), ['brass']),
+        'dial': (principled('dial', '#ddd2b0', 0.6, ao=0.5), ['paper']),
+        'red': (principled('red', '#a2372a', 0.45, ao=0.2), ['stampRed']),
+        'steel': (principled('steel', '#9a9d9c', 0.3, 0.9, ao=0.3), ['steel']),
+        # BEASTS
+        'wool': (principled('wool', '#d8caa0', 0.95, ao=0.9), ['bone']),
+        'skin': (principled('skin', '#7c5c3e', 0.7, ao=0.5), ['fur']),
+        'stilt': (principled('stilt', '#232120', 0.6, ao=0.3), ['basalt']),
+        'rope': (principled('rope', '#a04a24', 0.85, ao=0.3), ['rust']),
+        'eye': (principled('eye', '#141210', 0.2, ao=0), ['ink']),
+        # TROOPS
+        'olive': (principled('olive', '#62663a', 0.55, chips=(7.0, 0.035)), ['olive']),
+        'strap': (principled('strap', '#4c3e2c', 0.85, ao=0.4), ['soil']),
+        'cateye': (principled('cateye', '#d8ac5b', 0.4, ao=0), ['ochre']),
     }
 
 
@@ -169,10 +192,10 @@ def lathe(name, prof, mat, seg=32, sz=1.0, sx=1.0, cap=True):
     return mesh(name, bm, mat)
 
 
-def tube(name, pts, r, mat, n=8):
+def tube(name, pts, r, mat, n=8, cyclic=False):
     """a tube along points (a curve with a round bevel)"""
     cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = r; cu.bevel_resolution = max(1, n // 4)
-    sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1)
+    sp = cu.splines.new('POLY'); sp.points.add(len(pts) - 1); sp.use_cyclic_u = cyclic
     for p, q in zip(sp.points, pts):
         p.co = (*q, 1)
     cu.use_fill_caps = True
@@ -190,6 +213,55 @@ def cyl(name, r, a, b, mat, n=16, r1=None):
     o.location = (a + b) / 2
     o.rotation_euler = (b - a).to_track_quat('Z', 'Y').to_euler()
     return o
+
+
+def blobs(name, balls, mat, seg=10):
+    """many spheres (x, y, z, r[, sy]) as one part"""
+    bm = bmesh.new()
+    for b in balls:
+        x, y, z, r = b[:4]
+        sy = b[4] if len(b) > 4 else 1.0
+        sz = b[5] if len(b) > 5 else 1.0
+        m = Matrix.Translation((x, y, z)) @ Matrix.Diagonal((r, r * sy, r * sz, 1.0))
+        bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=max(4, seg // 2 + 1), radius=1.0, matrix=m)
+    return mesh(name, bm, mat)
+
+
+def patch(name, rf, y0, y1, a0, a1, mat, off=0.008, sz=1.0, ny=5, na=7):
+    """a patch on a surface of revolution (radius rf(y)), from angle a0 to a1 (from +z toward +x), lifted by off"""
+    bm = bmesh.new()
+    rows = []
+    for y in np.linspace(y0, y1, ny):
+        rows.append([bm.verts.new(((rf(y) + off) * math.sin(a), y, (rf(y) + off) * math.cos(a) * sz)) for a in np.linspace(a0, a1, na)])
+    for j in range(ny - 1):
+        for i in range(na - 1):
+            bm.faces.new((rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return mesh(name, bm, mat)
+
+
+def plate(name, pts, z0, z1, mat):
+    """a flat polygon (x, y) in the face plane, from z0 to z1"""
+    bm = bmesh.new()
+    a = [bm.verts.new((x, y, z0)) for x, y in pts]
+    b = [bm.verts.new((x, y, z1)) for x, y in pts]
+    bm.faces.new(list(reversed(a))); bm.faces.new(b)
+    for i in range(len(pts)):
+        j = (i + 1) % len(pts)
+        bm.faces.new((a[i], a[j], b[j], b[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return mesh(name, bm, mat, smooth=False)
+
+
+def interp(prof):
+    """a profile [(r, y)...] as a function y -> r"""
+    ys = [y for _r, y in prof][::-1]; rs = [r for r, _y in prof][::-1]
+    return lambda y: float(np.interp(y, ys, rs))
+
+
+def facing(rot):
+    """the model-space direction that faces the camera once the pivot turns by `rot`"""
+    return Euler(rot).to_matrix().transposed() @ Vector((0, 0, 1))
 
 
 def box(name, size, loc, mat, rot=(0, 0, 0)):
@@ -292,6 +364,194 @@ def dock_build():
             bm.faces.new((rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     lab = mesh('label', bm, m['label'][0]); parts.append((lab, 'label'))
+    return parts
+
+
+# ------------------------------------------------------------------ LAB: a gene tank, an embryo curled in lit fluid
+LAB_ROT = (math.radians(12), math.radians(-30), 0.0)
+
+
+@job(rot=LAB_ROT, margin=1.05)
+def dock_lab():
+    m = {k: v[0] for k, v in mats().items()}
+    parts = []
+    d = facing(LAB_ROT); d.y = 0; d.normalize()
+    a0 = math.atan2(d.x, d.z)                                      # the angle that faces the viewer
+    base = lathe('base', [(0.34, -0.50), (0.40, -0.53), (0.42, -0.61), (0.47, -0.65), (0.47, -0.77), (0.0, -0.77)], m['gun'], seg=36)
+    parts.append((base, 'gun'))
+    fluid = lathe('fluid', [(0.0, 0.42), (0.30, 0.42), (0.30, -0.51), (0.0, -0.51)], m['fluid'], seg=36)
+    parts.append((fluid, 'fluid'))
+    cap = lathe('cap', [(0.0, 0.66), (0.20, 0.66), (0.29, 0.63), (0.40, 0.57), (0.43, 0.51), (0.43, 0.45), (0.34, 0.41)], m['gun'], seg=36)
+    parts.append((cap, 'gun'))
+    for y0, y1 in ((0.36, 0.44), (-0.53, -0.45)):                  # the glass's steel collars
+        c = lathe('collar', [(0.30, y1), (0.335, y1), (0.335, y0), (0.30, y0)], m['chrome'], seg=36, cap=False)
+        parts.append((c, 'chrome'))
+    bolts = []
+    for k in range(10):
+        a = a0 + math.tau * (k + 0.5) / 10
+        bolts.append((0.40 * math.sin(a), 0.585, 0.40 * math.cos(a), 0.028, 0.7))
+        bolts.append((0.445 * math.sin(a), -0.65, 0.445 * math.cos(a), 0.028, 0.7))
+    parts.append((blobs('bolts', bolts, m['steel'], seg=8), 'steel'))
+    for a in (a0 - 0.95, a0 + 0.95, a0 + math.pi):                 # three tie rods round the glass
+        x, z = 0.37 * math.sin(a), 0.37 * math.cos(a)
+        parts.append((cyl('rod', 0.022, (x, -0.55, z), (x, 0.46, z), m['steel'], n=8), 'steel'))
+    # the embryo: curled, seen through the fluid (a relief just under the glass, facing the viewer)
+    # a C: the big head at the top, the body curling down and round under it to a tail tip, a limb bud
+    curl = [(0.035, 0.12, 0, 0.105, 1.0, 0.6)]
+    for k, t in enumerate(np.linspace(math.radians(-20), math.radians(-250), 9)):
+        r = 0.085 - 0.006 * k
+        curl.append((-0.01 + 0.115 * math.cos(t), 0.0 + 0.115 * math.sin(t) + 0.02, 0, r, 1.0, 0.6))
+    curl.append((0.085, -0.03, 0, 0.032, 1.5, 0.6))
+    spec = blobs('spec', curl, m['specimen'])
+    spec.rotation_euler = Vector((0, 0, 1)).rotation_difference(d).to_euler()
+    spec.location = d * 0.285 + Vector((0, 0.02, 0))
+    parts.append((spec, 'specimen'))
+    # a cord from the embryo up to the cap
+    top = d * 0.27 + Vector((0.02, 0.24, 0))
+    parts.append((tube('cord', [tuple(d * 0.25 + Vector((0.03, 0.18, 0))), tuple(top + Vector((0.0, 0.1, 0))), (0.0, 0.42, 0.0)], 0.014, m['specimen'], n=4), 'specimen'))
+    bub = []
+    for i, (lx, y, r) in enumerate(((0.16, 0.30, 0.024), (0.12, 0.20, 0.018), (0.19, 0.05, 0.02), (-0.17, -0.30, 0.02), (0.18, -0.38, 0.016))):
+        side = Vector((d.z, 0, -d.x))
+        p = d * math.sqrt(max(0.0, 0.30 ** 2 - lx ** 2)) + side * lx
+        bub.append((p.x, y, p.z, r))
+    parts.append((blobs('bubbles', bub, m['glint'], seg=8), 'glint'))
+    # glass glints: a long one on the lit side, a short one on the shadow side
+    gl = patch('glint', lambda y: 0.30, -0.40, 0.34, a0 - 0.62, a0 - 0.50, m['glint'], off=0.006, na=3)
+    parts.append((gl, 'glint'))
+    parts.append((patch('glint2', lambda y: 0.30, 0.05, 0.30, a0 + 0.70, a0 + 0.76, m['glint'], off=0.006, na=2), 'glint'))
+    # the feed: a valve on the cap and a pipe down the far side to the plinth
+    rv = Vector((d.z, 0, -d.x))                                    # the viewer's right, round the tank
+    parts.append((cyl('valve', 0.07, (0, 0.64, 0), (0, 0.74, 0), m['gun'], n=10), 'gun'))
+    parts.append((cyl('wheel', 0.10, (0, 0.74, 0), (0, 0.77, 0), m['red'], n=10), 'red'))
+    pp = lambda r, y: tuple(rv * r + Vector((0, y, 0)) - d * 0.05)
+    parts.append((tube('pipe', [pp(0.06, 0.70), pp(0.30, 0.70), pp(0.50, 0.62), pp(0.53, 0.45), pp(0.53, -0.55), pp(0.47, -0.62)], 0.035, m['pipe'], n=8), 'pipe'))
+    return parts
+
+
+# ------------------------------------------------------------------ PATH: a brass pocket compass
+PATH_ROT = (math.radians(-34), math.radians(20), math.radians(-10))
+
+
+def _face(o):
+    o.rotation_euler = (math.pi / 2, 0, 0)                          # the lathe's y onto the face's normal (z)
+    return o
+
+
+@job(rot=PATH_ROT, margin=1.04)
+def dock_path():
+    m = {k: v[0] for k, v in mats().items()}
+    parts = []
+    parts.append((_face(lathe('case', [(0.0, 0.05), (0.56, 0.05), (0.60, 0.02), (0.61, -0.04), (0.58, -0.09), (0.50, -0.12), (0.0, -0.12)], m['brass'], seg=40)), 'brass'))
+    parts.append((_face(lathe('bezel', [(0.47, 0.065), (0.49, 0.11), (0.54, 0.125), (0.59, 0.10), (0.61, 0.05), (0.57, 0.04)], m['brass'], seg=40, cap=False)), 'brass'))
+    parts.append((_face(lathe('dial', [(0.0, 0.072), (0.47, 0.072), (0.47, 0.05)], m['dial'], seg=40)), 'dial'))
+    for k in range(16):
+        a = k * math.pi / 8
+        big = k % 4 == 0
+        if k == 0:
+            parts.append((plate('north', [(0.0, 0.445), (0.05, 0.35), (-0.05, 0.35)], 0.072, 0.08, m['red']), 'red'))
+            continue
+        L = 0.09 if big else (0.06 if k % 2 == 0 else 0.035)
+        w = 0.022 if big else 0.014
+        c, s_ = math.cos(a), math.sin(a)
+        r0, r1 = 0.43 - L, 0.43
+        pts = [(s_ * r0 - c * w, c * r0 + s_ * w), (s_ * r1 - c * w, c * r1 + s_ * w), (s_ * r1 + c * w, c * r1 - s_ * w), (s_ * r0 + c * w, c * r0 - s_ * w)]
+        parts.append((plate('tick', pts, 0.072, 0.076, m['stencil']), 'stencil'))
+    ang = -0.55                                                     # the needle swung off north (it is a live instrument)
+    rot2 = lambda pts: [(x * math.cos(ang) - y * math.sin(ang), x * math.sin(ang) + y * math.cos(ang)) for x, y in pts]
+    parts.append((plate('needle_n', rot2([(0.0, 0.34), (0.05, 0.0), (-0.05, 0.0)]), 0.085, 0.10, m['red']), 'red'))
+    parts.append((plate('needle_s', rot2([(0.0, -0.34), (-0.05, 0.0), (0.05, 0.0)]), 0.085, 0.10, m['steel']), 'steel'))
+    parts.append((cyl('hub', 0.045, (0, 0, 0.08), (0, 0, 0.125), m['brass'], n=10), 'brass'))
+    arc = [(0.40 * math.cos(t), 0.40 * math.sin(t)) for t in np.linspace(math.radians(112), math.radians(158), 6)]
+    arc += [(0.35 * math.cos(t), 0.35 * math.sin(t)) for t in np.linspace(math.radians(158), math.radians(112), 6)]
+    parts.append((plate('glint', arc, 0.125, 0.13, m['glint']), 'glint'))
+    parts.append((cyl('stem', 0.055, (0, 0.58, -0.03), (0, 0.69, -0.03), m['brass'], n=10), 'brass'))
+    parts.append((cyl('crown', 0.085, (0, 0.68, -0.03), (0, 0.79, -0.03), m['brass'], n=14), 'brass'))
+    bow = [(0.13 * math.sin(t), 0.92 + 0.12 * math.cos(t), -0.03) for t in np.linspace(0, math.tau, 20, endpoint=False)]
+    parts.append((tube('bow', bow, 0.028, m['brass'], n=6, cyclic=True), 'brass'))
+    return parts
+
+
+# ------------------------------------------------------------------ BEASTS: the stiltwool, the colony's first beast
+BEAST_ROT = (math.radians(9), math.radians(197), 0.0)     # facing left, into the key light
+
+
+@job(rot=BEAST_ROT, margin=1.03)
+def dock_beasts():
+    """a woolly hay-bale of a body high on bare black stilts, a small head on a drooping neck (src/life/bestiary.ts),
+    a rust halter and its lead rope: penned, the colony's own"""
+    m = {k: v[0] for k, v in mats().items()}
+    parts = []
+    rng = np.random.default_rng(7)
+    curls = [(0.0, 0.26, 0.0, 0.44, 0.52, 0.56)]                   # the bale's core (x, y, z, r, sy, sz)
+    n = 170
+    for i in range(n):                                              # curls over a squared-off ellipsoid
+        t = math.acos(1 - 2 * (i + 0.5) / n); p = math.pi * (1 + 5 ** 0.5) * i
+        v = np.array([math.sin(t) * math.cos(p), math.cos(t), math.sin(t) * math.sin(p)])
+        v = np.sign(v) * np.abs(v) ** 0.72
+        x, y, z = v * np.array([0.50, 0.25, 0.27])
+        hang = 1.0 + (0.5 if y < -0.08 else 0.0)
+        r = 0.07 + 0.025 * rng.random()
+        curls.append((x, 0.26 + y - (0.03 if hang > 1 else 0.0), z, r, hang))
+    for x, y, z, r in ((-0.54, 0.30, 0.0, 0.07), (-0.56, 0.22, 0.0, 0.05), (0.50, 0.40, 0.0, 0.08), (0.58, 0.36, 0.0, 0.065)):
+        curls.append((x, y, z, r))                                  # a tuft of a tail; the fleece over the withers
+    parts.append((blobs('fleece', curls, m['wool'], seg=8), 'wool'))
+    # the neck droops forward and down to the head, which grazes low
+    parts.append((tube('neck', [(0.40, 0.36, 0.0), (0.60, 0.41, 0.0), (0.76, 0.35, 0.0), (0.86, 0.23, 0.0)], 0.082, m['skin'], n=8), 'skin'))
+    head = blobs('head', [(0.92, 0.17, 0.0, 0.14, 0.85, 0.8), (1.03, 0.08, 0.0, 0.095, 0.95, 0.75), (1.10, 0.01, 0.0, 0.068, 1.0, 0.7)], m['skin'], seg=12)
+    parts.append((head, 'skin'))
+    ears = blobs('ears', [(0.84, 0.27, 0.12, 0.095, 0.34, 0.5), (0.84, 0.27, -0.12, 0.095, 0.34, 0.5)], m['skin'], seg=10)
+    parts.append((ears, 'skin'))
+    parts.append((blobs('eye', [(0.98, 0.19, 0.10, 0.034, 0.7), (0.98, 0.19, -0.10, 0.034, 0.7)], m['eye'], seg=8), 'eye'))
+    # the halter's noseband round the snout, and the lead rope trailing to the ground on the near side
+    u = Vector((0.7, 0.6, 0)).normalized(); w = Vector((0, 0, 1))
+    c = Vector((1.05, 0.06, 0))
+    nb = [tuple(c + (u * math.cos(t) * 0.085 + w * math.sin(t) * 0.075)) for t in np.linspace(0, math.tau, 14, endpoint=False)]
+    parts.append((tube('noseband', nb, 0.016, m['rope'], n=4, cyclic=True), 'rope'))
+    parts.append((tube('lead', [(1.08, -0.01, -0.07), (1.10, -0.34, -0.13), (1.03, -0.68, -0.18), (0.90, -0.95, -0.2), (0.76, -1.0, -0.18)], 0.017, m['rope'], n=4), 'rope'))
+    # four bare black stilts: the fore legs straight, the hind ones bent back at the hock; small hooves
+    for z in (0.15, -0.15):
+        for pts in ([(0.30, 0.10, z), (0.33, -0.46, z), (0.31, -0.97, z)], [(-0.30, 0.10, z), (-0.40, -0.38, z), (-0.31, -0.97, z)]):
+            parts.append((tube('leg', pts, 0.033, m['stilt'], n=6), 'stilt'))
+            x = pts[-1][0]
+            parts.append((blobs('hoof', [(x + 0.01, -0.99, z, 0.045, 0.6)], m['stilt'], seg=8), 'stilt'))
+    return parts
+
+
+# ------------------------------------------------------------------ TROOPS: a guard's steel helmet
+TROOP_ROT = (math.radians(20), math.radians(-40), 0.0)
+HEL = [(0.0, 0.62), (0.18, 0.61), (0.33, 0.57), (0.45, 0.48), (0.53, 0.36), (0.57, 0.22), (0.59, 0.10), (0.60, 0.02), (0.63, -0.04), (0.665, -0.075)]
+HEL_Z = 1.1
+
+
+@job(rot=TROOP_ROT, margin=1.05)
+def dock_troops():
+    """olive drab steel: a rolled rim, a rubber band with two cat-eye patches, a stencilled rank bar, the chin straps
+    hanging loose, a clip-on radio with its whip aerial"""
+    m = {k: v[0] for k, v in mats().items()}
+    parts = []
+    d = facing(TROOP_ROT); d.y = 0; d.normalize()
+    a0 = math.atan2(d.x, d.z / HEL_Z)
+    rf = interp(HEL)
+    parts.append((lathe('shell', HEL, m['olive'], seg=40, sz=HEL_Z), 'olive'))
+    rim = [(0.665 * math.sin(t), -0.078, 0.665 * math.cos(t) * HEL_Z) for t in np.linspace(0, math.tau, 40, endpoint=False)]
+    parts.append((tube('rim', rim, 0.02, m['olive'], n=6, cyclic=True), 'olive'))
+    band = lathe('band', [(rf(0.25) + 0.014, 0.25), (rf(0.13) + 0.014, 0.13)], m['rubber'], seg=40, sz=HEL_Z, cap=False)
+    parts.append((band, 'rubber'))
+    for da in (-0.32, 0.32):
+        parts.append((patch('cateye', lambda y: rf(y) + 0.014, 0.16, 0.22, a0 + da - 0.07, a0 + da + 0.07, m['cateye'], off=0.006, sz=HEL_Z, ny=3, na=3), 'cateye'))
+    parts.append((patch('rank', rf, 0.34, 0.47, a0 - 0.05, a0 + 0.05, m['cateye'], off=0.006, sz=HEL_Z, ny=4, na=3), 'cateye'))
+    for sx in (1, -1):
+        pts = [(sx * 0.585, 0.04, 0.10), (sx * 0.52, -0.20, 0.24), (sx * 0.30, -0.36, 0.36), (0.0, -0.40, 0.42)]
+        parts.append((tube('strap', pts, 0.02, m['strap'], n=4), 'strap'))
+    parts.append((box('buckle', (0.06, 0.05, 0.02), (0.36, -0.33, 0.34), m['steel'], (0.3, 0.7, 0.5)), 'steel'))
+    # the radio on the band at the side that faces the viewer, a knob and the whip aerial
+    rv = Vector((d.z, 0, -d.x))
+    c = rv * 0.66 + Vector((0, 0.17, 0)) - d * 0.10
+    rad = box('radio', (0.10, 0.22, 0.17), tuple(c), m['gun'], (0, math.atan2(rv.x, rv.z), 0))
+    parts.append((rad, 'gun'))
+    parts.append((cyl('knob', 0.03, tuple(c + Vector((0, 0.11, 0.03))), tuple(c + Vector((0, 0.16, 0.03))), m['steel'], n=8), 'steel'))
+    a = c + Vector((0, 0.11, -0.04)) - d * 0.02
+    parts.append((cyl('whip', 0.011, tuple(a), tuple(a + Vector((0.10, 0.62, -0.12))), m['steel'], n=6), 'steel'))
     return parts
 
 
@@ -450,7 +710,7 @@ def reduce(cpath, ipath, parts, out_png):
 
 
 MATS_RAMPS = {}
-EXPO = {"yellow": 0.82, "label": 1.3}            # per material exposure before snapping (the paint keeps its mid steps; the crest takes the light)
+EXPO = {"yellow": 0.82, "label": 1.3, "wool": 0.95, "specimen": 0.8, "skin": 1.25}            # per material exposure before snapping (the paint keeps its mid steps; the crest takes the light)
 
 
 def shoot(name, out_dir):
@@ -467,7 +727,7 @@ def shoot(name, out_dir):
     bpy.ops.render.render(write_still=True)
     id_render(ip, objs)
     os.makedirs(out_dir, exist_ok=True)
-    reduce(cp, ip, parts, os.path.join(out_dir, name + '.png'))
+    reduce(cp, ip, parts, os.path.join(out_dir, name + ('' if SIZE == 64 else '@%d' % SIZE) + '.png'))
     print('icon', name, flush=True)
 
 
