@@ -422,19 +422,34 @@ def id_pass(path, objs):
     bpy.ops.render.render(write_still=True)
 
 
-def ink(colour_png, id_png, out_png):
+def ink(colour_png, id_png, out_png, rim=0.0, colors=32):
     """the V1 finish: hard alpha, a 32-colour palette, a dark ink line on a part wherever a nearer part meets it, and a
-    black outline round the silhouette"""
+    black outline round the silhouette. rim > 0 (the V1 kit): before the palette, each part's edges facing the light
+    (up, left) take a lit 1 px rim and those facing away (down, right) a shade, wherever it meets something farther"""
     from PIL import Image, ImageFilter
     import numpy as np
     im = Image.open(colour_png).convert('RGBA')
     a = im.split()[3].point(lambda v: 255 if v >= 110 else 0)
-    rgb = Image.new('RGB', im.size, (0, 0, 0)); rgb.paste(im.convert('RGB'), mask=a)
-    q = np.array(rgb.quantize(colors=32, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')).astype(np.int32)
     A = np.array(a) > 0
     idm = np.array(Image.open(id_png).convert('RGBA')).astype(np.int32)
     rank = np.where(idm[..., 3] > 0, (idm[..., 0] + 1) // 2, -1)
     H, W = rank.shape
+    rgb = Image.new('RGB', im.size, (0, 0, 0)); rgb.paste(im.convert('RGB'), mask=a)
+    if rim:
+        c = np.array(rgb).astype(np.float32)
+        def far(dy, dx):
+            nb = np.full((H, W), -1)
+            ys0, ys1 = max(0, -dy), H - max(0, dy)
+            xs0, xs1 = max(0, -dx), W - max(0, dx)
+            nb[ys0:ys1, xs0:xs1] = rank[ys0 + dy:ys1 + dy, xs0 + dx:xs1 + dx]
+            return A & (rank >= 0) & (nb < rank - 1)
+        lit = far(-1, 0) | far(0, -1)
+        shade = (far(1, 0) | far(0, 1)) & ~lit
+        warm = np.array([255, 244, 222], np.float32)
+        c[lit] = c[lit] + (warm - c[lit]) * (0.30 * rim)
+        c[shade] = c[shade] * (1 - 0.22 * rim)
+        rgb = Image.fromarray(np.clip(c, 0, 255).astype(np.uint8), 'RGB')
+    q = np.array(rgb.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert('RGB')).astype(np.int32)
     line = np.zeros((H, W), bool)
     for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
         nb = np.full((H, W), -1)

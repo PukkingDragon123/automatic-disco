@@ -467,7 +467,7 @@ def main():
             gap = 3
             stack(cs, gap).save(os.path.join(V.TMP, name + '_cs.png'))
             stack(ids, gap).save(os.path.join(V.TMP, name + '_is.png'))
-            T.ink(os.path.join(V.TMP, name + '_cs.png'), os.path.join(V.TMP, name + '_is.png'), stk)
+            T.ink(os.path.join(V.TMP, name + '_cs.png'), os.path.join(V.TMP, name + '_is.png'), stk, rim=0.5, colors=40)
         im = Image.open(stk).convert('RGBA')
         gap = 3
         frames = [im.crop((0, k * (h + gap), w, k * (h + gap) + h)) for k in range(n)]

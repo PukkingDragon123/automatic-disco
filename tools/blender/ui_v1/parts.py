@@ -48,7 +48,7 @@ import tools12 as T  # noqa: E402
 from _ind import (REPO, circle, flat, glass, lens, metal, prism, reset, ring, rubber, sphere, sun, area, link,  # noqa: E402
                   worn, bevel, hazard_fn, paint)
 
-_ind.PIX.update(texel=28, low=True, colors=32)
+_ind.PIX.update(texel=28, low=True, colors=32, grain=1.0, tile=2)   # the V1 kit: hand-pixel grain on every material
 U = 1.0 / 28.0                       # one CSS px in Blender units (28 texels a unit: one texel a pixel)
 OUT = os.path.join(REPO, 'public', 'ui', 'v1')
 TMP = os.path.join(HERE, '_tmp')
@@ -175,7 +175,7 @@ def shoot(name, w, h, samples, build):
     bpy.ops.render.render(write_still=True)
     T.id_pass(pid, objs)
     out = os.path.join(TMP, name + '.png')
-    T.ink(p, pid, out)
+    T.ink(p, pid, out, rim=0.5, colors=40)
     print('part', name, w, 'x', h, flush=True)
 
 
