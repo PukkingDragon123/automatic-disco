@@ -273,7 +273,8 @@ function runLayer(L: Layer) {
         if (p.kind === 'spark' && bayer(Math.round(p.x), Math.round(p.y)) < k * 0.8) continue;
         const X = Math.round(p.x / SC), Y = Math.round(p.y / SC);
         if (p.soft) { c.fillStyle = hexs(r[0]); c.fillRect(X, Y, s, s); c.fillStyle = hexs(r[Math.min(n - 1, 2)]); c.fillRect(X, Y, 1, 1); continue; }
-        c.fillStyle = '#08090c'; c.fillRect(X - 1, Y - 1, s + 2, s + 2);
+        // the ink outline only while a spark is a body: a dying one-pixel spark fades as light, not as a black speck
+        if (p.kind !== 'spark' || s > 1) { c.fillStyle = '#08090c'; c.fillRect(X - 1, Y - 1, s + 2, s + 2); }
         c.fillStyle = hexs(r[Math.max(0, n - 2)]); c.fillRect(X, Y, s, s);
         c.fillStyle = hexs(r[n - 1]); c.fillRect(X, Y, 1, 1);
       }
