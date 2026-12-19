@@ -4,6 +4,7 @@
 // painted at 2 art px per metre on a big bezel with a compass rose and a scale bar, landmarks as painted icons (their
 // names float on hover), seams, buildings, rival towers, units and the fog of war as painted cloud. Wheel zooms about
 // the pointer in whole-pixel steps, drag pans with a fling, double-click zooms in, click looks there and closes.
+import { surveyRail } from './mach2';
 import type { Game } from '../../game/game';
 import { Px, P, INK, hex } from '../kit/px';
 import { plate, skin, pxCanvas } from '../kit/mat';
@@ -90,9 +91,9 @@ export class MiniMap {
     key('out', null, '-', () => this.setZoom(this.zoom - 1), () => ({ title: 'ZOOM OUT', desc: 'Back to the whole region.', rows: [['Zoom', `${this.zoom}x`]] }));
     row.append(well, rail);
     this.cap = document.createElement('div'); this.cap.className = 'k8-cap m8-cap';
-    box.append(row, this.cap);
+    box.append(row, this.survey.el, this.cap);
     this.mapIcon = { el: this.btns.map };
-    const size = () => { const css = vwz() < 1500 || vhz() < 800 ? 168 : 200; if (css !== this.css) { this.css = css; this.acc = 0; } well.style.width = well.style.height = css + 'px'; const d = Math.max(1, Math.min(4, (devicePixelRatio || 1) * hudZoom())); this.cv.width = this.cv.height = Math.round(css * d); this.cv.style.width = this.cv.style.height = css + 'px'; };
+    const size = () => { const css = vwz() < 1500 || vhz() < 800 ? 168 : 200; if (css !== this.css) { this.css = css; this.acc = 0; } well.style.width = well.style.height = css + 'px'; this.survey.el.style.width = css + 'px'; const d = Math.max(1, Math.min(4, (devicePixelRatio || 1) * hudZoom())); this.cv.width = this.cv.height = Math.round(css * d); this.cv.style.width = this.cv.style.height = css + 'px'; };
     size(); addEventListener('resize', size);
     const name = String((g as unknown as { regionName?: string }).regionName ?? 'REGION').toUpperCase();
     requestAnimationFrame(() => { this.fr = frame8(box, { tone: 'gun', plate: ['SURVEY · ' + name, name], lamps: ['green'], seed: 29 }); });
@@ -110,6 +111,8 @@ export class MiniMap {
   badge(id: string, n: number | string | null) { const b = this.badges[id]; if (!b) return; b.textContent = n === null ? '' : String(n); b.classList.toggle('on', n !== null && n !== 0 && n !== ''); }
   private setZoom(z: number) { const n = Math.max(1, Math.min(3, z)); if (n === this.zoom) { uiSfx('error', 0.25); return; } this.zoom = n; this.acc = 0; uiSfx('tick', 0.45, 0.8 + n * 0.1); this.caption(); this.btns.in?.setDisabled(n >= 3); this.btns.out?.setDisabled(n <= 1); }
   private seenK = 0;
+  /** the sled on the guide under the window, at the surveyed share (HUD V1) */
+  private survey = surveyRail();
   private caption() { const t = `${LAYER8[this.layer][0]} · ${this.seenK}% SURVEYED · ${this.zoom}x`; if (this.cap.textContent !== t) this.cap.textContent = t; }
   /** the region square shown (world metres): the whole region at 1x, round the camera's view closer in */
   private view() {
@@ -127,7 +130,7 @@ export class MiniMap {
     if (this.fogT <= 0 || !this.fog) {
       this.fogT = 2; this.fog = paintFog(R, g.vision?.seen ?? null, MK).canvas();
       const sv = g.vision?.seen; let n = 0, all = 0; if (sv) for (let i = 0; i < sv.length; i += 7) { all++; if (sv[i] > 0) n++; }
-      this.seenK = sv ? Math.round((n / Math.max(1, all)) * 100) : 100; this.caption();
+      this.seenK = sv ? Math.round((n / Math.max(1, all)) * 100) : 100; this.caption(); this.survey.set(this.seenK);
     }
     const W = this.cv.width, c = this.c, v = this.view(), k = W / v.span, d = W / this.css;
     c.imageSmoothingEnabled = false; c.clearRect(0, 0, W, W);

@@ -13,6 +13,7 @@ import { uiSfx } from '../kit/sound';
 import { installKitStyle } from '../kit/style';
 import { bindTip } from '../kit/panel';
 import { deltaArrow, setArrow, installFrame8CSS, bigHud, hudZoom } from './frame8';
+import { storesBelt, type StoresBelt } from './mach2';
 import { itemDef, itemIcon, ITEMS, type ItemId } from '../../factory/items';
 
 type G = Game & Record<string, any>;
@@ -33,6 +34,8 @@ export class StorageWidget {
   private acc = 0; private first = true; private lastFloat = 0;
   private byCat: Record<string, Map<string, number>> = {}; private cap: HTMLDivElement; private names: HTMLDivElement;
   private total: HTMLDivElement; private totalN: Counter;
+  /** the conveyor over the cells (HUD V1): a rise rides in as a crate and lands when it drops into its cell */
+  private belt: StoresBelt;
   constructor(readonly g: G) {
     installKitStyle(); installFrame8CSS(); injectStorageCSS();
     // HUD v8: the STORES section of the bottom console: the crate (3D, turns on hover, click for the container grids)
@@ -74,6 +77,7 @@ export class StorageWidget {
       this.slots.push({ cat, el: s, icon: ic, count, last: 0, arrow, moved: 0, delta: 0 });
     }
     this.names = cells;
+    this.belt = storesBelt(cells, () => this.slots.map((q) => q.el));
     el.append(col, cells);
     // tooltips with the real contents: every item in the category by name, and what a click does
     this.slots.forEach((sl) => bindTip(sl.el, () => {
@@ -113,13 +117,16 @@ export class StorageWidget {
       if (s.moved && now - s.moved > 12000) { s.moved = 0; s.arrow.classList.remove('on'); }
       const n = t[s.cat.k] ?? 0;
       if (n === s.last && !this.first) continue;
-      const up = n > s.last;
-      s.count.set(n, this.first);
-      if (!this.first) { s.delta = n - s.last; s.moved = now; setArrow(s.arrow, up ? 1 : -1); s.arrow.classList.add('on'); }
+      const up = n > s.last, gain = n - s.last;
+      if (!this.first) { s.delta = gain; s.moved = now; setArrow(s.arrow, up ? 1 : -1); s.arrow.classList.add('on'); }
       if (!this.first && up) {
-        pop(s.icon, 0.7);
-        if (now - this.lastFloat > 300) { this.lastFloat = now; const r = s.icon.getBoundingClientRect(); floatUp(r.left + r.width / 2, r.top - 4, '+' + fmt(n - s.last), { size: 16, color: '#cfe8a8' }); uiSfx('pluck', 0.35, 1.2); }
-      }
+        // the count rolls up when the crate is in (to whatever the cell holds by then: a later fall is not undone)
+        void this.belt.deliver(this.slots.indexOf(s)).then(() => {
+          s.count.set(s.last, false); pop(s.icon, 0.7);
+          const t = performance.now();
+          if (t - this.lastFloat > 300) { this.lastFloat = t; const r = s.icon.getBoundingClientRect(); floatUp(r.left + r.width / 2, r.top - 4, '+' + fmt(gain), { size: 16, color: '#cfe8a8' }); uiSfx('pluck', 0.35, 1.2); }
+        });
+      } else s.count.set(n, this.first);
       s.last = n;
     }
     this.first = false;

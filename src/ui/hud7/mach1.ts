@@ -11,7 +11,7 @@ type Meta = { parts: Record<string, number[]>; tile: number; axis: number; drum_
 const BASE = () => (typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL) || '/';
 let strips: Promise<Record<string, string> | null> | null = null;
 /** the sheet cut into one strip per part (its frames under each other), as image URLs */
-function load() {
+export function machStrips() {
   return (strips ??= (async () => {
     try {
       const j = await (await fetch(BASE() + 'ui/v1/mach.json')).json() as Meta;
@@ -54,7 +54,7 @@ export function dockMachine(dock: HTMLElement, bays: () => HTMLElement[], curren
     b.addEventListener('pointerenter', () => { clearTimeout(leaveT); hover = b; aim(); });
     b.addEventListener('pointerleave', () => { if (hover !== b) return; hover = null; clearTimeout(leaveT); leaveT = window.setTimeout(() => aim(), 260); });
   }
-  void load().then((s) => {
+  void machStrips().then((s) => {
     if (!s) { for (const e of [rail, dl, dr, car]) e.remove(); return; }
     rail.style.backgroundImage = `url(${s.rail})`; dl.style.backgroundImage = `url(${s['drum.l']})`;
     dr.style.backgroundImage = `url(${s['drum.r']})`; car.style.backgroundImage = `url(${s.car})`;

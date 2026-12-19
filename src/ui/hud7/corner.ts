@@ -9,6 +9,7 @@
 // matters most. The ALERT STACK hangs under it (newest first, three at most, click to look there).
 // References: Frostpunk 2's top-left status column, Anno 1800's resource deltas with arrows, Against the Storm's
 // clock-with-speed unit, Surviving Mars' resource overview tiles; Limbophobia's machine panels for the housing.
+import { clockTrain, type ClockTrain } from './mach2';
 import { v1Ready, v1Gear } from '../kit/v1parts';
 import type { Game } from '../../game/game';
 import { uiSfx } from '../kit/sound';
@@ -61,6 +62,8 @@ export class Corner {
   private acc = 0; private t = 0; private lampsK = ''; private redrawN = 0;
   /** the clock's drive gear beside the time keys: it turns at the game's speed and stands still while paused */
   private gear: HTMLCanvasElement; private gearT = 0; private gearS = -1;
+  /** the same, as the Blender-made gear train behind its slot window (the canvas stays as the fallback) */
+  private clock: ClockTrain;
   /** the Colony Index panel under the housing (shown once the index opens) */
   private ci: CiPanel;
   constructor(readonly g: G) {
@@ -87,6 +90,7 @@ export class Corner {
       keys.append(b); this.keys.push({ k, b, on: false });
     }
     this.gear = document.createElement('canvas'); this.gear.className = 'c8-gear'; this.gear.width = this.gear.height = 16; keys.append(this.gear);
+    this.clock = clockTrain(keys); this.gear.after(this.clock.el);
     { const ind = document.createElement('span'); ind.className = 'c8-ind'; for (let i = 0; i < 3; i++) ind.append(document.createElement('i')); keys.append(ind); IND.set(this, ind); }
     void v1Ready().then(() => this.drawGear(0));
     clk.append(tl, this.sub, keys);
@@ -212,6 +216,7 @@ export class Corner {
   private drawGear(step: number) {
     const c = this.gear.getContext('2d'); if (!c) return;
     c.clearRect(0, 0, 16, 16); v1Gear(c, 8, 8, step);
+    this.clock?.step(step);
   }
   update(dt: number) {
     this.ci.update(dt);
