@@ -58,7 +58,8 @@ export interface DockCtx {
   /** play the slot's transition back to the game (call it when your screen closes) */
   close(after?: () => void): Promise<void>;
 }
-export type DockOpen = (ctx: DockCtx) => void | Promise<void>;
+/** a mode's open; `false` means it refused (still locked): the slot stays unlit and no breadcrumb shows */
+export type DockOpen = (ctx: DockCtx) => void | boolean | Promise<void | boolean>;
 interface Slot { id: DockId; fi: FloatIcon; open: DockOpen | null; kind: TransitionKind | 'none' }
 
 export class Dock {
@@ -215,8 +216,10 @@ export class Dock {
     const ctx: DockCtx = { id, x, y, kind, close };
     try {
       if (s.open) {
-        if (kind === 'none') await s.open(ctx);
-        else { await cover(kind, { x, y }); try { await s.open(ctx); } finally { await reveal(kind, { x, y }); } }
+        let ok: void | boolean = true;
+        if (kind === 'none') ok = await s.open(ctx);
+        else { await cover(kind, { x, y }); try { ok = await s.open(ctx); } finally { await reveal(kind, { x, y }); } }
+        if (ok === false) return;
         this.setOn(id, true);
         // the modes that do not announce themselves tell the lessons they were opened (story quests' 'open:<id>')
         if (id !== 'beasts' && id !== 'lab') this.g?.emit('screen-open', { id });
