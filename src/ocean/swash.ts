@@ -4,7 +4,7 @@
 // ramps: wet sand a ramp step darker, the sheet a translucent turquoise, the lace in two foam tones.
 import * as THREE from 'three';
 import type { Ocean } from './ocean';
-import { SHADER_NOISE } from '../world/glsl';
+import { SHADER_NOISE, FOW_FN } from '../world/glsl';
 import { GN_DECL } from '../gfx/gbuf';
 import { RAMPS } from '../art/palette';
 
@@ -18,6 +18,8 @@ ${SHADER_NOISE}
 uniform float uTime, uLevel, uSwell, uSunK, uWindK;
 uniform vec3 uWet, uSheet, uFoamA, uFoamB;
 varying vec3 vWp; varying float vSd;
+uniform sampler2D uVis; uniform float uN; uniform vec3 uDark;
+${FOW_FN}
 void main() {
   vec2 px = floor(vWp.xz * 16.0), p = (px + 0.5) / 16.0;
   float h = vWp.y;
@@ -43,6 +45,8 @@ void main() {
     else if (e < 0.09 && step(0.62, vn(p * 5.0 - uTime * 0.6)) > 0.5) c = vec4(uFoamB * lit, 0.8);
   }
   if (c.a <= 0.0 || vSd < -6.0) discard;
+  // under the fog of war with the land it lies on (a bright lace floating in the dark read as a glitch)
+  c.rgb = applyFow(c.rgb, vWp);
   gl_FragColor = c;
   gNormal = vec4(0.0);
 }`;
@@ -66,7 +70,8 @@ export class Swash {
     if (!idx.length) return;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aSd', new THREE.Float32BufferAttribute(sdA, 1)); g.setIndex(idx); g.computeBoundingSphere();
-    const m = new THREE.ShaderMaterial({ uniforms: this.U, vertexShader: V, fragmentShader: F, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const TU = (o.g.world.terrain.U ?? {}) as Record<string, THREE.IUniform>;
+    const m = new THREE.ShaderMaterial({ uniforms: { ...this.U, uVis: TU.uVis, uN: TU.uN, uDark: TU.uDark }, vertexShader: V, fragmentShader: F, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.mesh = new THREE.Mesh(g, m); this.mesh.name = 'swash'; this.mesh.renderOrder = 3; this.mesh.frustumCulled = false;
     o.g.world.terrain.group.add(this.mesh);
   }
