@@ -523,24 +523,29 @@ def dock_beasts():
         curls.append((x, y, z, r))                                  # a tuft of a tail; the fleece over the withers
     parts.append((blobs('fleece', curls, m['wool'], seg=8), 'wool'))
     # the neck droops forward and down to the head, which grazes low
-    parts.append((tube('neck', [(0.40, 0.36, 0.0), (0.60, 0.41, 0.0), (0.76, 0.35, 0.0), (0.86, 0.23, 0.0)], 0.082, m['skin'], n=8), 'skin'))
-    head = blobs('head', [(0.92, 0.17, 0.0, 0.14, 0.85, 0.8), (1.03, 0.08, 0.0, 0.095, 0.95, 0.75), (1.10, 0.01, 0.0, 0.068, 1.0, 0.7)], m['skin'], seg=12)
+    # the neck: woolly like the bale, rising a little off its front, so the dark face stands out at its end
+    neck = []
+    for t in np.linspace(0, 1, 9):
+        neck.append((0.38 + 0.44 * t, 0.40 + 0.10 * math.sin(math.pi * t * 0.9) - 0.02 * t, 0.0, 0.115 - 0.03 * t))
+        neck.append((0.38 + 0.44 * t, 0.46 + 0.10 * math.sin(math.pi * t * 0.9) - 0.02 * t, 0.05 * math.sin(7 * t), 0.06))
+    parts.append((blobs('neck', neck, m['wool'], seg=8), 'wool'))
+    head = blobs('head', [(0.93, 0.36, 0.0, 0.15, 0.9, 0.85), (1.04, 0.26, 0.0, 0.10, 0.88, 0.78), (1.10, 0.19, 0.0, 0.076, 1.0, 0.72)], m['skin'], seg=12)
     parts.append((head, 'skin'))
-    ears = blobs('ears', [(0.84, 0.27, 0.12, 0.095, 0.34, 0.5), (0.84, 0.27, -0.12, 0.095, 0.34, 0.5)], m['skin'], seg=10)
-    parts.append((ears, 'skin'))
-    parts.append((blobs('eye', [(0.98, 0.19, 0.10, 0.034, 0.7), (0.98, 0.19, -0.10, 0.034, 0.7)], m['eye'], seg=8), 'eye'))
+    for sz in (1, -1):                                              # the ears stand up and back
+        parts.append((tube('ear', [(0.88, 0.46, sz * 0.08), (0.83, 0.56, sz * 0.13), (0.78, 0.62, sz * 0.15)], 0.032, m['skin'], n=6), 'skin'))
+    parts.append((blobs('eye', [(0.99, 0.39, 0.112, 0.034, 0.7), (0.99, 0.39, -0.112, 0.034, 0.7)], m['eye'], seg=8), 'eye'))
     # the halter's noseband round the snout, and the lead rope trailing to the ground on the near side
     u = Vector((0.7, 0.6, 0)).normalized(); w = Vector((0, 0, 1))
-    c = Vector((1.05, 0.06, 0))
-    nb = [tuple(c + (u * math.cos(t) * 0.085 + w * math.sin(t) * 0.075)) for t in np.linspace(0, math.tau, 14, endpoint=False)]
-    parts.append((tube('noseband', nb, 0.016, m['rope'], n=4, cyclic=True), 'rope'))
-    parts.append((tube('lead', [(1.08, -0.01, -0.07), (1.10, -0.34, -0.13), (1.03, -0.68, -0.18), (0.90, -0.95, -0.2), (0.76, -1.0, -0.18)], 0.017, m['rope'], n=4), 'rope'))
+    c = Vector((1.07, 0.23, 0))
+    nb = [tuple(c + (u * math.cos(t) * 0.09 + w * math.sin(t) * 0.08)) for t in np.linspace(0, math.tau, 14, endpoint=False)]
+    parts.append((tube('noseband', nb, 0.018, m['rope'], n=4, cyclic=True), 'rope'))
+    parts.append((tube('lead', [(1.11, 0.15, -0.08), (1.13, -0.20, -0.14), (1.06, -0.56, -0.18), (0.93, -0.80, -0.2), (0.79, -0.86, -0.18)], 0.018, m['rope'], n=4), 'rope'))
     # four bare black stilts: the fore legs straight, the hind ones bent back at the hock; small hooves
     for z in (0.15, -0.15):
-        for pts in ([(0.30, 0.10, z), (0.33, -0.46, z), (0.31, -0.97, z)], [(-0.30, 0.10, z), (-0.40, -0.38, z), (-0.31, -0.97, z)]):
+        for pts in ([(0.30, 0.10, z), (0.33, -0.40, z), (0.31, -0.84, z)], [(-0.30, 0.10, z), (-0.40, -0.33, z), (-0.31, -0.84, z)]):
             parts.append((tube('leg', pts, 0.033, m['stilt'], n=6), 'stilt'))
             x = pts[-1][0]
-            parts.append((blobs('hoof', [(x + 0.01, -0.99, z, 0.045, 0.6)], m['stilt'], seg=8), 'stilt'))
+            parts.append((blobs('hoof', [(x + 0.01, -0.86, z, 0.048, 0.6)], m['stilt'], seg=8), 'stilt'))
     return parts
 
 
