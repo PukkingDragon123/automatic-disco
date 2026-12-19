@@ -234,7 +234,7 @@ vWp = wpos4.xyz; vNw = normalize(mat3(modelMatrix) * objectNormal); vHol = aHol;
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
 uniform highp sampler2DArray uBlocks;
-uniform sampler2D uMoss, uVis, uMat, uShade, uDamp, uEco, uBurn, uGeo, uGlowPool, uFieldN;
+uniform sampler2D uMoss, uVis, uMat, uShade, uDamp, uEco, uBurn, uGeo, uGlowPool, uFieldN, uHeight;
 uniform float uNightK; uniform vec3 uNightGlow;
 uniform float uN, uTime, uRivalLayer, uVeinGain, uRockSide, uWetG, uWater, uRelief;
 uniform vec3 uSunW, uCrust;
@@ -248,6 +248,11 @@ uniform vec3 uCore, uVein, uMossLight, uRivalVein, uRivalCore, uDark;
 varying vec3 vWp; varying vec3 vNw; varying float vHol;
 ${SHADER_NOISE}
 ${FOW_FN}
+/** the ground's height at p (metres), bilinear over the cells (the height map itself is nearest) */
+float hBil(vec2 p) { vec2 q = clamp(p - 0.5, vec2(0.0), vec2(uN - 1.001)), i = floor(q), f = q - i;
+  float a = texture2D(uHeight, (i + 0.5) / uN).r, b = texture2D(uHeight, (i + vec2(1.5, 0.5)) / uN).r;
+  float c = texture2D(uHeight, (i + vec2(0.5, 1.5)) / uN).r, d = texture2D(uHeight, (i + 1.5) / uN).r;
+  return mix(mix(a, b, f.x), mix(c, d, f.x), f.y); }
 int matAt(vec2 cell) { return int(floor(texture2D(uMat, (clamp(cell, vec2(0.0), vec2(uN - 1.0)) + 0.5) / uN).r * 255.0 + 0.5)); }
 /** a painted tile's texel offset for one cell of the stochastic grid (whole texels, so the art stays on its grid) */
 vec2 tOff(vec2 c, float lay) { return floor(vec2(h2(c * 1.37 + lay * 7.13 + 0.5), h2(c * 2.11 + vec2(31.7, 3.3) + lay * 3.31)) * ${TTF}) / ${TSF}; }
@@ -414,12 +419,31 @@ if (burn > 0.02) {
 }
 vec3 base;
 float glowA;
-if (vNw.y < 0.74) {
-  // cliffs: the painted strata, projected on the face's dominant horizontal axis, each 4 m panel at its own offset
-  vec2 uvs = abs(vNw.x) > abs(vNw.z) ? vec2(vWp.z, -vWp.y) : vec2(vWp.x, -vWp.y);
+if (vNw.y < 0.7) {
+  // cliffs: the painted strata, projected on the face's dominant horizontal axis, each 4 m panel at its own offset.
+  // The axis comes from the slope over 6 m (bilinear heights), not the 1 m triangles' normals, and its switch line is
+  // ragged: deciding per triangle cut the two projections apart along 1 m stair steps, plain from the far view
+  float sgx = hBil(vWp.xz + vec2(3.0, 0.0)) - hBil(vWp.xz - vec2(3.0, 0.0)), sgz = hBil(vWp.xz + vec2(0.0, 3.0)) - hBil(vWp.xz - vec2(0.0, 3.0));
+  bool alongZ = abs(sgx) - abs(sgz) + (vn(pc * 0.45 + 17.0) - 0.5) * (abs(sgx) + abs(sgz)) * 0.45 > 0.0;
+  vec2 uvs = alongZ ? vec2(vWp.z, -vWp.y) : vec2(vWp.x, -vWp.y);
   uvs = (floor(uvs * ${TSF}) + 0.5) / ${TSF};
   vec2 pan = floor(uvs / ${TMF});
-  vec4 geo = texture2D(uGeo, (floor(vWp.xz) + 0.5) / uN);
+  // the rock family over the four cells round the (warped) pixel: the one with the most bilinear weight wins, so two
+  // families meet along a ragged contour, not the 1 m staircase of the cells (plain from the far view)
+  vec2 gq = vWp.xz - 0.5 + (vec2(vn(pc * 0.5 + 3.0), vn(pc * 0.5 + 11.0)) - 0.5) * 0.9, g0 = floor(gq), gf = gq - g0;
+  vec4 gC[4]; float gW[4];
+  for (int a = 0; a < 4; a++) {
+    vec2 o = vec2(float(a - (a / 2) * 2), float(a / 2));
+    gC[a] = texture2D(uGeo, (clamp(g0 + o, vec2(0.0), vec2(uN - 1.0)) + 0.5) / uN);
+    gW[a] = (o.x > 0.5 ? gf.x : 1.0 - gf.x) * (o.y > 0.5 ? gf.y : 1.0 - gf.y);
+  }
+  vec4 geo = gC[0]; float gBest = -1.0, gVein = 0.0;
+  for (int a = 0; a < 4; a++) {
+    float sw = 0.0; for (int b = 0; b < 4; b++) if (abs(gC[b].r - gC[a].r) < 0.002) sw += gW[b];
+    if (sw > gBest) { gBest = sw; geo = gC[a]; }
+    gVein += gC[a].g * gW[a];
+  }
+  geo.g = gVein;
   int fam = int(geo.r * 255.0 + 0.5);
   float lay = dom == 8 ? ${L.basaltSide}.0 : fam > 0 && fam < 7 ? uFamLay[fam] : uRockSide;
   vec2 cuv = (uvs + floor(vec2(h2(pan + 1.3), h2(pan + 7.9)) * ${TTF}) / ${TSF}) / ${TMF}, cgx = dFdx(uvs) * 0.5 / ${TMF}, cgy = dFdy(uvs) * 0.5 / ${TMF};
@@ -438,7 +462,10 @@ if (vNw.y < 0.74) {
   if (tr.a > 0.95) {
     // (the painted strata are dark stone: lifted a step so a face reads as rock in light, not a hole)
     tr.rgb *= 1.18 * (bT < 0.33 ? 0.8 : bT < 0.7 ? 1.0 : 1.2);
-    if (bF > 0.94) tr.rgb *= 1.45; else if (bF > 0.89) tr.rgb *= 0.66;
+    // (the lit lip and its shadow line only where the face is steep: on a gentler flank seen from above they drew
+    // white contour rings, a topographic map rather than rock)
+    float lipK = smoothstep(0.62, 0.42, vNw.y);
+    if (bF > 0.94) tr.rgb *= mix(1.06, 1.45, lipK); else if (bF > 0.89) tr.rgb *= mix(0.94, 0.66, lipK);
     // snow on the ledges high in the ranges: drifts on each bed's top, more of them the higher the face
     float sk = smoothstep(uSnowLine - 4.0, uSnowLine + 8.0, hw + (G1 - 0.5) * 4.0) + uSnow * 0.5;
     if (sk > 0.02 && bF > 0.97 - sk * 0.42 && h2(floor(uvs * 3.0) + bI) < 0.3 + sk * 0.7) {

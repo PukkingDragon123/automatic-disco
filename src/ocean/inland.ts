@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import type { Ocean } from './ocean';
 import { makeLakes, type LakeDef } from '../world/water';
 import { GN_DECL } from '../gfx/gbuf';
-import { SHADER_NOISE } from '../world/glsl';
+import { SHADER_NOISE, FOW_FN } from '../world/glsl';
 import { RAMPS, type RampName } from '../art/palette';
 import { sfx } from '../audio/audio';
 import { geyserState } from '../world/geo/springs';
@@ -25,6 +25,8 @@ void main() { vUv = aUv; vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz
 const FALL_F = /* glsl */`
 ${GN_DECL}
 ${SHADER_NOISE}
+uniform sampler2D uVis; uniform float uN; uniform vec3 uDark;
+${FOW_FN}
 uniform float uTime, uSunK, uW;
 uniform vec3 uR[7], uF[5];
 varying vec2 vUv; varying vec3 vWp;
@@ -39,7 +41,7 @@ void main() {
   if (s > 0.68) c = uF[3]; else if (s > 0.6) c = uF[1];
   // the white lip at the top
   if (q.y < 0.18) c = uF[s > 0.4 ? 4 : 2];
-  gl_FragColor = vec4(c * (0.35 + 0.65 * uSunK), 1.0);
+  gl_FragColor = vec4(applyFow(c * (0.35 + 0.65 * uSunK), vWp), 1.0);
   gNormal = vec4(0.5, 1.0, 0.5, 16.0);
 }`;
 
@@ -49,6 +51,8 @@ void main() { vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz; gl_Positi
 const SPRING_F = /* glsl */`
 ${GN_DECL}
 ${SHADER_NOISE}
+uniform sampler2D uVis; uniform float uN; uniform vec3 uDark;
+${FOW_FN}
 uniform float uTime, uSunK, uR0, uHot;
 uniform vec2 uC;
 uniform vec3 uRamp[6], uRim[3], uFoam;
@@ -67,7 +71,7 @@ void main() {
   // bubbles popping at the surface, more over the throat when it is hot
   float b = h2(px + floor(uTime * (2.0 + uHot * 4.0) + h2(px) * 9.0));
   if (b > 0.985 - uHot * 0.02 * (1.0 - r)) c = uFoam;
-  gl_FragColor = vec4(c * (0.35 + 0.65 * uSunK), 1.0);
+  gl_FragColor = vec4(applyFow(c * (0.35 + 0.65 * uSunK), vWp), 1.0);
   gNormal = vec4(0.5, 1.0, 0.5, 16.0);
 }`;
 
@@ -78,6 +82,8 @@ void main() { vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWp = w.xyz;
 const JET_F = /* glsl */`
 ${GN_DECL}
 ${SHADER_NOISE}
+uniform sampler2D uVis; uniform float uN; uniform vec3 uDark;
+${FOW_FN}
 uniform float uTime, uSunK, uH, uR;
 uniform vec3 uF[5];
 varying vec2 vUv; varying vec3 vWp;
@@ -91,7 +97,7 @@ void main() {
   if (s < 0.3) discard;
   vec3 c = s > 0.72 ? uF[4] : s > 0.58 ? uF[3] : s > 0.45 ? uF[2] : uF[1];
   if (q.y < 0.35) c = uF[4];
-  gl_FragColor = vec4(c * (0.4 + 0.6 * uSunK), 1.0);
+  gl_FragColor = vec4(applyFow(c * (0.4 + 0.6 * uSunK), vWp), 1.0);
   gNormal = vec4(0.5, 1.0, 0.5, 16.0);
 }`;
 
@@ -106,6 +112,8 @@ export class Inland {
   private jets: (THREE.Mesh | null)[] = [];
   private poolMats: THREE.ShaderMaterial[] = [];
   private lakeMesh: THREE.Mesh | null = null;
+  /** the terrain's fog of war (shared uniforms): water under the fog is dimmed with the land, never drawn bright */
+  private fog(): Record<string, THREE.IUniform> { const U = (this.o.g.world.terrain.U ?? {}) as Record<string, THREE.IUniform>; return { uVis: U.uVis, uN: U.uN, uDark: U.uDark }; }
   constructor(readonly o: Ocean) {
     const R = o.region as unknown as { lakes?: LakeDef[]; falls?: FallDef[]; springs?: SpringDef[] };
     this.group.name = 'inland-water';
@@ -132,7 +140,7 @@ export class Inland {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aUv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-    const m = new THREE.ShaderMaterial({ vertexShader: FALL_V, fragmentShader: FALL_F, side: THREE.DoubleSide, uniforms: { uTime: { value: 0 }, uSunK: { value: 1 }, uW: { value: f.w }, uR: { value: this.col(RAMPS.water) }, uF: { value: this.col([RAMPS.sky[3], RAMPS.sky[4], RAMPS.sky[5], RAMPS.snow[4], RAMPS.snow[5]]) } } });
+    const m = new THREE.ShaderMaterial({ vertexShader: FALL_V, fragmentShader: FALL_F, side: THREE.DoubleSide, uniforms: { ...this.fog(), uTime: { value: 0 }, uSunK: { value: 1 }, uW: { value: f.w }, uR: { value: this.col(RAMPS.water) }, uF: { value: this.col([RAMPS.sky[3], RAMPS.sky[4], RAMPS.sky[5], RAMPS.snow[4], RAMPS.snow[5]]) } } });
     this.mats.push(m);
     const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 2; mesh.name = 'waterfall';
     return mesh;
@@ -144,7 +152,7 @@ export class Inland {
     const throat = [RAMPS.sapphire[1], RAMPS.sapphire[2], ...ramp].slice(0, 6);
     // the rim is travertine: a cream lip and a white edge, stained ochre or rust only at its foot
     const rim = s.hue === 'rust' ? [RAMPS.rust[2], RAMPS.sand[4], RAMPS.paper[5]] : s.kind === 'mineral' || s.hue === 'ochre' ? [RAMPS.ochre[2], RAMPS.sand[5], RAMPS.paper[5]] : [RAMPS.stone[3], RAMPS.bone[4], RAMPS.paper[5]];
-    const m = new THREE.ShaderMaterial({ vertexShader: SPRING_V, fragmentShader: SPRING_F, uniforms: { uTime: { value: 0 }, uSunK: { value: 1 }, uR0: { value: s.r }, uHot: { value: s.kind === 'mineral' ? 0.2 : 1 }, uC: { value: new THREE.Vector2(s.x, s.z) }, uRamp: { value: this.col(throat) }, uRim: { value: this.col(rim) }, uFoam: { value: new THREE.Color(RAMPS.snow[5]) } } });
+    const m = new THREE.ShaderMaterial({ vertexShader: SPRING_V, fragmentShader: SPRING_F, uniforms: { ...this.fog(), uTime: { value: 0 }, uSunK: { value: 1 }, uR0: { value: s.r }, uHot: { value: s.kind === 'mineral' ? 0.2 : 1 }, uC: { value: new THREE.Vector2(s.x, s.z) }, uRamp: { value: this.col(throat) }, uRim: { value: this.col(rim) }, uFoam: { value: new THREE.Color(RAMPS.snow[5]) } } });
     this.mats.push(m); this.poolMats.push(m);
     const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 2; mesh.name = 'spring';
     return mesh;
@@ -153,7 +161,7 @@ export class Inland {
   private jet(s: SpringDef) {
     const R = Math.max(0.22, s.r * 0.55), g = new THREE.CylinderGeometry(R * 0.7, R, 1, 10, 6, true);
     g.translate(0, 0.5, 0);
-    const m = new THREE.ShaderMaterial({ vertexShader: JET_V, fragmentShader: JET_F, side: THREE.DoubleSide, uniforms: { uTime: { value: 0 }, uSunK: { value: 1 }, uH: { value: 1 }, uR: { value: R }, uF: { value: this.col([RAMPS.sky[3], RAMPS.sky[4], RAMPS.sky[5], RAMPS.snow[4], RAMPS.snow[5]]) } } });
+    const m = new THREE.ShaderMaterial({ vertexShader: JET_V, fragmentShader: JET_F, side: THREE.DoubleSide, uniforms: { ...this.fog(), uTime: { value: 0 }, uSunK: { value: 1 }, uH: { value: 1 }, uR: { value: R }, uF: { value: this.col([RAMPS.sky[3], RAMPS.sky[4], RAMPS.sky[5], RAMPS.snow[4], RAMPS.snow[5]]) } } });
     this.mats.push(m);
     const mesh = new THREE.Mesh(g, m); mesh.position.set(s.x, s.level - 0.05, s.z); mesh.visible = false; mesh.renderOrder = 3; mesh.name = 'geyser-jet'; mesh.frustumCulled = false;
     this.group.add(mesh);
@@ -163,8 +171,12 @@ export class Inland {
     const o = this.o, g = o.g, k = o.sea.U.uSunK.value as number;
     for (const m of this.mats) { m.uniforms.uTime.value = t; m.uniforms.uSunK.value = k; }
     if (dt <= 0) return;
+    // particles only where the player sees (mist drifting in the fog of war read as stray white specks)
+    const V = (g as unknown as { vision?: { revealAll?: boolean; visibleAt?(x: number, z: number): boolean } }).vision;
+    const sees = (x: number, z: number) => !V?.visibleAt || !!V.revealAll || V.visibleAt(x, z);
     // mist off the falls, rings and foam over their pools
     for (const f of this.falls) {
+      if (!sees(f.x, f.z)) continue;
       const dl = Math.hypot(f.dir[0], f.dir[1]) || 1, fx = f.x + (f.dir[0] / dl) * Math.min(1.3, (f.top - f.bottom) * 0.25), fz = f.z + (f.dir[1] / dl) * Math.min(1.3, (f.top - f.bottom) * 0.25);
       if (Math.random() < dt * (2 + f.w)) g.fx.burst(fx + (Math.random() - 0.5) * f.w, f.bottom + 0.2, fz + (Math.random() - 0.5) * f.w, 2, RAMPS.snow[4], { speed: 0.6, up: 1.2, size: 6, life: 2.2, grav: -0.25 });
       if (Math.random() < dt * 1.5) o.ripple(fx + (Math.random() - 0.5) * f.w, fz + (Math.random() - 0.5) * f.w, 0.5);
@@ -172,7 +184,8 @@ export class Inland {
     // steam off the hot springs; the geysers on the geology's own clock (geo/springs.ts geyserState, which the
     // hazard in geo/live.ts reads too): the pool boils, then the column climbs to its height and falls away
     this.springs.forEach((s, i) => {
-      if (s.kind !== 'mineral' && Math.random() < dt * (1 + s.r)) g.fx.burst(s.x + (Math.random() - 0.5) * s.r, s.level + 0.15, s.z + (Math.random() - 0.5) * s.r, 1, RAMPS.snow[3], { speed: 0.2, up: 1.0, size: 7, life: 2.8, grav: -0.35 });
+      const seen = sees(s.x, s.z);
+      if (seen && s.kind !== 'mineral' && Math.random() < dt * (1 + s.r)) g.fx.burst(s.x + (Math.random() - 0.5) * s.r, s.level + 0.15, s.z + (Math.random() - 0.5) * s.r, 1, RAMPS.snow[3], { speed: 0.2, up: 1.0, size: 7, life: 2.8, grav: -0.35 });
       if (s.kind !== 'geyser') return;
       const st = geyserState(s as Spring, t), was = this.gst[i]; this.gst[i] = st;
       const pm = this.poolMats[i]; if (pm) pm.uniforms.uHot.value = 1 + Math.max(0, -st) * 3 + Math.max(0, st) * 2;
@@ -182,12 +195,12 @@ export class Inland {
         jm.visible = h > 0.3;
         if (jm.visible) { jm.scale.set(1 + st * 0.25, h, 1 + st * 0.25); (jm.material as THREE.ShaderMaterial).uniforms.uH.value = h; }
       }
-      if (st > 0 && was <= 0) {
+      if (seen && st > 0 && was <= 0) {
         g.fx.spray(s.x, s.level + 0.2, s.z, 0, 1, 0, 70, RAMPS.snow[5], { speed: 15, cone: 0.12, size: 4, life: 2.4, grav: 9, drag: 0.3 });
         g.fx.burst(s.x, s.level + 2, s.z, 30, RAMPS.snow[3], { speed: 2, up: 4, size: 8, life: 3.5, grav: -0.5 });
       }
-      if (st > 0.2 && Math.random() < dt * 12) g.fx.spray(s.x, s.level + (s.jet ?? 8) * st * 0.9, s.z, 0, 1, 0, 3, RAMPS.snow[5], { speed: 3, cone: 0.9, size: 3, life: 1.4, grav: 9, drag: 0.4 });
-      if (st < 0 && Math.random() < dt * 6) g.fx.burst(s.x + (Math.random() - 0.5) * s.r, s.level + 0.1, s.z + (Math.random() - 0.5) * s.r, 2, RAMPS.snow[4], { speed: 0.5, up: 1.6, size: 3, life: 0.6, grav: 6 });
+      if (seen && st > 0.2 && Math.random() < dt * 12) g.fx.spray(s.x, s.level + (s.jet ?? 8) * st * 0.9, s.z, 0, 1, 0, 3, RAMPS.snow[5], { speed: 3, cone: 0.9, size: 3, life: 1.4, grav: 9, drag: 0.4 });
+      if (seen && st < 0 && Math.random() < dt * 6) g.fx.burst(s.x + (Math.random() - 0.5) * s.r, s.level + 0.1, s.z + (Math.random() - 0.5) * s.r, 2, RAMPS.snow[4], { speed: 0.5, up: 1.6, size: 3, life: 0.6, grav: 6 });
     });
     void sfx;
   }

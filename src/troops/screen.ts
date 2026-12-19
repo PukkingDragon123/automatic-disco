@@ -487,14 +487,14 @@ export class TroopsScreen {
     // (V9: the colony no longer prints creatures from a design: beasts are caught, bred and spliced, src/beasts)
   }
   private robotStill(kind: string, w: number): HTMLCanvasElement {
-    const v = new IconLive(bareBuild(() => robotBody(kind)), { w: w * 2, h: w * 2, hotSpin: 1.2, pitch: 0.35, fill: 0.84 }); // ICONS v8: studio still
+    const v = new IconLive(bareBuild(() => robotBody(kind)), { w: w * 2, h: w * 2, hotSpin: 1.2, pitch: 0.35, fill: 0.84, exposure: 1.3 }); // ICONS v8: studio still
     this.views.push(v); return v.cv;
   }
   private robotOpt(b: any, r: any, after: () => void): HTMLElement {
     const kind = r.robot as string;
     const wrap = div('trs-opt');
     let fi: ReturnType<typeof floatIcon> | null = null;
-    fi = floatIcon({ live: new IconLive(bareBuild(() => robotBody(kind)), { w: 88, h: 80, hotSpin: 1.6, yaw: 0.6, pitch: 0.35, fill: 0.86 }), name: String(r.name ?? kind).toUpperCase().slice(0, 14), size: [44, 40], scale: 2, nameSize: 16, sound: '',
+    fi = floatIcon({ live: new IconLive(bareBuild(() => robotBody(kind)), { w: 88, h: 80, hotSpin: 1.6, yaw: 0.6, pitch: 0.35, fill: 0.86, exposure: 1.3 }), name: String(r.name ?? kind).toUpperCase().slice(0, 14), size: [44, 40], scale: 2, nameSize: 16, sound: '',
       onClick: () => { if (b && this.foundry.add(b, r.id)) { uiSfx('confirm', 0.5); pop(wrap, 0.5); after(); } else { uiSfx('error', 0.5); shake(wrap, 5); } } });
     wrap.append(fi.el);
     if (fi.view && 'dispose' in fi.view) this.views.push(fi.view as { cv: HTMLCanvasElement; dispose(): void });
@@ -639,7 +639,8 @@ function injectCSS() {
 .trs-slot.empty { cursor: default; background: radial-gradient(closest-side, rgba(0,0,0,.28), rgba(0,0,0,0)); }
 .trs-slot.empty::after { content: ''; width: 10px; height: 10px; background: #2a2e30; box-shadow: 0 0 0 2px #08090c, inset 1px 1px 0 #4a5052; }
 .trs-opts { display: flex; flex-wrap: wrap; gap: 4px 6px; }
-.trs-opts.locked .trs-opt { filter: grayscale(.85) brightness(.62); }
+/* behind glass, still readable: the thin dark-liveried robots (scout, trooper, walker) went black under a deeper dim */
+.trs-opts.locked .trs-opt { filter: grayscale(.6) brightness(.86) contrast(1.08); }
 .trs-opts.locked { margin-top: 6px; }
 .trs-opt { display: flex; flex-direction: column; align-items: center; width: 184px; }
 .trs-opt .k7-fi { width: 128px; }

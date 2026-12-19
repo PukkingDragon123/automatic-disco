@@ -453,11 +453,12 @@ export class PhysicsWorld {
       impulse(part, imp, at) { const b = parts[part]; if (b) self.impulse(b, imp, at); },
       sever(a, b) {
         const jt = pairs.get(`${a}|${b}`) ?? pairs.get(`${b}|${a}`); if (!jt) return false;
-        self.world.removeImpulseJoint(jt, true); pairs.delete(`${a}|${b}`); pairs.delete(`${b}|${a}`);
+        // (a joint Rapier dropped with one of its bodies is not removed again: its bodies are gone, and waking them panics)
+        if (jt.isValid()) self.world.removeImpulseJoint(jt, true); pairs.delete(`${a}|${b}`); pairs.delete(`${b}|${a}`);
         const i = joints.indexOf(jt); if (i >= 0) joints.splice(i, 1);
         return true;
       },
-      remove() { for (const jt of joints) self.world.removeImpulseJoint(jt, false); joints.length = 0; for (const b of Object.values(parts)) self.remove(b); },
+      remove() { for (const jt of joints) if (jt.isValid()) self.world.removeImpulseJoint(jt, false); joints.length = 0; for (const b of Object.values(parts)) self.remove(b); },
     };
   }
   /** a fixed body at the origin with no colliders: what joints to "the world" hang from */

@@ -65,7 +65,7 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
   for (const x of [corner, mini, sel]) if (x) root.append(x.el);
   if (dock) { g.dock = dock; (window as unknown as { __dock: Dock }).__dock = dock; }
   if (map) g.map7 = map;
-  let alive = true, lastPing = -1, qtN = 0, qtY = -1, barH = 0, entered = false;
+  let alive = true, lastPing = -1, qtN = 0, qtY = -1, barH = 0, subY = 0, entered = false;
   onFrame((dt) => {
     if (!alive) return false;
     // on top = the game is the engine's live screen (the ship hub, the pod interior, a lab pushed over it hide the HUD).
@@ -87,8 +87,10 @@ export function installHud7(game: Game, o: { only?: string } = {}): Hud7 {
     if (!document.body.classList.contains('h7')) document.body.classList.add('h7');
     corner?.update(dt); storage?.update(dt); tool?.update(dt); try { sel?.update(dt); } catch (e) { console.error('selection panel', e); }
     // the console's height for the layers that float above it (subtitles, the troops card)
-    if (qtN < 3 || qtN % 10 === 5) { const h = bar.isConnected ? Math.round(bar.offsetHeight + 8) : 0; if (h && h !== barH) { barH = h; document.documentElement.style.setProperty('--b8-h', h + 'px'); barFr?.repaint(); } }
+    if (qtN < 3 || qtN % 10 === 5) { const bt = bar.getBoundingClientRect().top; let over = 0; for (const mt of bar.querySelectorAll<HTMLElement>('.m1-on > .m1-drum, .m2-on .m2-bl')) over = Math.max(over, (bt - mt.getBoundingClientRect().top) / hudZoom()); const h = bar.isConnected ? Math.round(bar.offsetHeight + 8 + over) : 0; if (h && h !== barH) { barH = h; document.documentElement.style.setProperty('--b8-h', h + 'px'); barFr?.repaint(); } }
     document.body.classList.toggle('h7-short', vhz() < 900);
+    // build mode: the catalogue rises over the console, so a speaker's subtitles float above the catalogue, not behind it
+    if (qtN < 3 || qtN % 10 === 7) { const cat = document.body.classList.contains('bp-on') ? document.querySelector<HTMLElement>('.kp.bk') : null; const r = cat?.getBoundingClientRect(); const y = r && r.height > 0 && r.top < innerHeight ? Math.round((innerHeight - r.top) / hudZoom() + 14) : 0; if (y !== subY) { subY = y; if (y) document.documentElement.style.setProperty('--sub7-y', y + 'px'); else document.documentElement.style.removeProperty('--sub7-y'); } }
     // the quest tracker floats just under the corner's status panel, whatever height its text gives it
     if (corner && (qtN++ % 10 === 0 || qtN < 40)) { let b = 0; for (const e of [corner.el, ...Array.from(corner.el.children)]) { const q = e.getBoundingClientRect(); if (q.height > 0) b = Math.max(b, q.bottom); } const y = Math.round(b / hudZoom() + 12); if (b > 0 && Math.abs(y - qtY) > 2) { qtY = y; document.documentElement.style.setProperty('--qt7-y', y + 'px'); } }
     return true;

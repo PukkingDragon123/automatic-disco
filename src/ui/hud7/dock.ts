@@ -17,6 +17,7 @@ import { NODE, ROWS, STEP_TEXT } from '../../research/path';
 import { hudIcon } from './icons3d';
 import { bigHud } from './frame8';
 import { blCanvas } from '../icons8/bl';
+import { dockMachine, type DockMachine } from './mach1';
 
 // polish 5: every bay stands as its Blender-made pixel icon (tools/blender/ui/icons12.py); BEASTS is a penned stiltwool
 const BL_DOCK: Record<DockId, string> = { build: 'dock_build', beasts: 'dock_beasts', lab: 'dock_lab', path: 'dock_path', troops: 'dock_troops' };
@@ -57,7 +58,8 @@ export interface DockCtx {
   /** play the slot's transition back to the game (call it when your screen closes) */
   close(after?: () => void): Promise<void>;
 }
-export type DockOpen = (ctx: DockCtx) => void | Promise<void>;
+/** a mode's open; `false` means it refused (still locked): the slot stays unlit and no breadcrumb shows */
+export type DockOpen = (ctx: DockCtx) => void | boolean | Promise<void | boolean>;
 interface Slot { id: DockId; fi: FloatIcon; open: DockOpen | null; kind: TransitionKind | 'none' }
 
 export class Dock {
@@ -65,6 +67,8 @@ export class Dock {
   private slots = new Map<DockId, Slot>();
   private busy = false;
   private counts: Partial<Record<DockId, number>> = {};
+  /** V1: the guide over the bays and its carriage (mach1.ts) */
+  private mach: DockMachine | null = null;
   constructor(readonly g: Game | null) {
     installKitStyle(); injectDockCSS();
     const el = this.el = document.createElement('div');
@@ -98,7 +102,8 @@ export class Dock {
     // narrower screens (under 1680 px) get a compact dock: slots as wide as their model, names at 16 px, so it fits
     // between the storage shelf and the tool turret down to about 1440 px
     // a window resized across the big layout keeps its icon renders and shows them at the bay's size
-    const fit = () => { const b = bigHud(); el.classList.toggle('big', b); for (const s of this.slots.values()) { const cv = s.fi.view?.cv; if (cv) { cv.style.width = (b ? 100 : 80) + 'px'; cv.style.height = (b ? 88 : 70) + 'px'; } } };
+    this.mach = dockMachine(el, () => Array.from(el.querySelectorAll<HTMLElement>('.d8-bay')), () => { const c = this.current(); return c ? this.slots.get(c)?.fi.el.parentElement ?? null : null; });
+    const fit = () => { const b = bigHud(); el.classList.toggle('big', b); for (const s of this.slots.values()) { const cv = s.fi.view?.cv; if (cv) { cv.style.width = (b ? 100 : 80) + 'px'; cv.style.height = (b ? 88 : 70) + 'px'; } } this.mach?.aim(true); };
     fit(); addEventListener('resize', fit); this.offResize = () => removeEventListener('resize', fit);
     // events that raise a badge until the slot is opened
     const bump = (id: DockId) => { this.counts[id] = (this.counts[id] ?? 0) + 1; this.badge(id, this.counts[id]!); };
@@ -129,7 +134,7 @@ export class Dock {
   /** a badge on a slot (a count, '!' or null) */
   badge(id: DockId, n: number | string | null) { const s = this.slots.get(id); s?.fi.setBadge(n); s?.fi.el.parentElement?.classList.toggle('al-new', !!n); if (!n) this.counts[id] = 0; }
   lock(id: DockId, on: boolean) { this.slots.get(id)?.fi.lock(on); }
-  setOn(id: DockId, on: boolean) { this.slots.get(id)?.fi.setOn(on); this.crumb(on ? id : this.current()); }
+  setOn(id: DockId, on: boolean) { this.slots.get(id)?.fi.setOn(on); this.crumb(on ? id : this.current()); this.mach?.aim(); }
   // ---------------------------------------------------------------- the breadcrumb (POLISH v8)
   private crumbEl: HTMLDivElement | null = null; private crumbP: ReturnType<typeof panel> | null = null; private crumbFor: DockId | null = null;
   /** the trail over every dock screen: SETTLEMENT NAME > MODE, the mode's key and ESC; the settlement part goes back */
@@ -211,8 +216,10 @@ export class Dock {
     const ctx: DockCtx = { id, x, y, kind, close };
     try {
       if (s.open) {
-        if (kind === 'none') await s.open(ctx);
-        else { await cover(kind, { x, y }); try { await s.open(ctx); } finally { await reveal(kind, { x, y }); } }
+        let ok: void | boolean = true;
+        if (kind === 'none') ok = await s.open(ctx);
+        else { await cover(kind, { x, y }); try { ok = await s.open(ctx); } finally { await reveal(kind, { x, y }); } }
+        if (ok === false) return;
         this.setOn(id, true);
         // the modes that do not announce themselves tell the lessons they were opened (story quests' 'open:<id>')
         if (id !== 'beasts' && id !== 'lab') this.g?.emit('screen-open', { id });

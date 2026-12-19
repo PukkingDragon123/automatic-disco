@@ -4,6 +4,7 @@
 // painted at 2 art px per metre on a big bezel with a compass rose and a scale bar, landmarks as painted icons (their
 // names float on hover), seams, buildings, rival towers, units and the fog of war as painted cloud. Wheel zooms about
 // the pointer in whole-pixel steps, drag pans with a fling, double-click zooms in, click looks there and closes.
+import { surveyRail } from './mach2';
 import type { Game } from '../../game/game';
 import { Px, P, INK, hex } from '../kit/px';
 import { plate, skin, pxCanvas } from '../kit/mat';
@@ -55,6 +56,19 @@ function dotsOf(g: G): Dot[] {
 // minimaps have their buttons on the bezel the same way.
 type Layer8 = 'all' | 'ground' | 'people';
 const LAYER8: Record<Layer8, [string, string]> = { all: ['ALL', 'Everything: ground, landmarks, seams, people and buildings'], ground: ['GROUND', 'The land only: landmarks, ore and crystal seams'], people: ['PEOPLE', 'Your crew, drones, buildings, rivals and creatures'] };
+type Box = [number, number, number, number];
+/** a place for a name of tw x th beside the mark at x, y (right, left, above, below; dx, dy its usual offset), inside
+ *  lim [x0, y0, x1, y1] and clear of every box; the place is added to the boxes. Null when there is none. */
+function placeLabel(boxes: Box[], x: number, y: number, tw: number, th: number, dx: number, dy: number, lim: Box): [number, number] | null {
+  const cand: [number, number][] = [[x + dx, y - dy], [x - dx - tw, y - dy], [x - tw / 2, y - dy - th], [x - tw / 2, y + dy]];
+  for (const [cx, cy] of cand) {
+    const tx = Math.round(Math.max(lim[0], Math.min(lim[2] - tw, cx))), ty = Math.round(Math.max(lim[1], Math.min(lim[3] - th, cy)));
+    if (boxes.some(([a, b, w2, h2]) => tx < a + w2 && tx + tw > a && ty < b + h2 && ty + th > b)) continue;
+    boxes.push([tx, ty, tw, th]); return [tx, ty];
+  }
+  return null;
+}
+
 export class MiniMap {
   readonly el: HTMLDivElement;
   private cv: HTMLCanvasElement; private c: CanvasRenderingContext2D;
@@ -90,9 +104,9 @@ export class MiniMap {
     key('out', null, '-', () => this.setZoom(this.zoom - 1), () => ({ title: 'ZOOM OUT', desc: 'Back to the whole region.', rows: [['Zoom', `${this.zoom}x`]] }));
     row.append(well, rail);
     this.cap = document.createElement('div'); this.cap.className = 'k8-cap m8-cap';
-    box.append(row, this.cap);
+    box.append(row, this.survey.el, this.cap);
     this.mapIcon = { el: this.btns.map };
-    const size = () => { const css = vwz() < 1500 || vhz() < 800 ? 168 : 200; if (css !== this.css) { this.css = css; this.acc = 0; } well.style.width = well.style.height = css + 'px'; const d = Math.max(1, Math.min(4, (devicePixelRatio || 1) * hudZoom())); this.cv.width = this.cv.height = Math.round(css * d); this.cv.style.width = this.cv.style.height = css + 'px'; };
+    const size = () => { const css = vwz() < 1500 || vhz() < 800 ? 168 : 200; if (css !== this.css) { this.css = css; this.acc = 0; } well.style.width = well.style.height = css + 'px'; this.survey.el.style.width = css + 'px'; const d = Math.max(1, Math.min(4, (devicePixelRatio || 1) * hudZoom())); this.cv.width = this.cv.height = Math.round(css * d); this.cv.style.width = this.cv.style.height = css + 'px'; };
     size(); addEventListener('resize', size);
     const name = String((g as unknown as { regionName?: string }).regionName ?? 'REGION').toUpperCase();
     requestAnimationFrame(() => { this.fr = frame8(box, { tone: 'gun', plate: ['SURVEY · ' + name, name], lamps: ['green'], seed: 29 }); });
@@ -110,6 +124,8 @@ export class MiniMap {
   badge(id: string, n: number | string | null) { const b = this.badges[id]; if (!b) return; b.textContent = n === null ? '' : String(n); b.classList.toggle('on', n !== null && n !== 0 && n !== ''); }
   private setZoom(z: number) { const n = Math.max(1, Math.min(3, z)); if (n === this.zoom) { uiSfx('error', 0.25); return; } this.zoom = n; this.acc = 0; uiSfx('tick', 0.45, 0.8 + n * 0.1); this.caption(); this.btns.in?.setDisabled(n >= 3); this.btns.out?.setDisabled(n <= 1); }
   private seenK = 0;
+  /** the sled on the guide under the window, at the surveyed share (HUD V1) */
+  private survey = surveyRail();
   private caption() { const t = `${LAYER8[this.layer][0]} · ${this.seenK}% SURVEYED · ${this.zoom}x`; if (this.cap.textContent !== t) this.cap.textContent = t; }
   /** the region square shown (world metres): the whole region at 1x, round the camera's view closer in */
   private view() {
@@ -127,7 +143,7 @@ export class MiniMap {
     if (this.fogT <= 0 || !this.fog) {
       this.fogT = 2; this.fog = paintFog(R, g.vision?.seen ?? null, MK).canvas();
       const sv = g.vision?.seen; let n = 0, all = 0; if (sv) for (let i = 0; i < sv.length; i += 7) { all++; if (sv[i] > 0) n++; }
-      this.seenK = sv ? Math.round((n / Math.max(1, all)) * 100) : 100; this.caption();
+      this.seenK = sv ? Math.round((n / Math.max(1, all)) * 100) : 100; this.caption(); this.survey.set(this.seenK);
     }
     const W = this.cv.width, c = this.c, v = this.view(), k = W / v.span, d = W / this.css;
     c.imageSmoothingEnabled = false; c.clearRect(0, 0, W, W);
@@ -153,15 +169,13 @@ export class MiniMap {
     const q = viewQuad(g); if (q) { c.strokeStyle = hex(P.snow[5]); c.lineWidth = Math.max(1, Math.round(1.5 * d)); c.beginPath(); q.forEach(([x, z], i) => { const [X, Y] = P2(x, z); if (i) c.lineTo(X, Y); else c.moveTo(X, Y); }); c.closePath(); c.stroke(); }
     // the names of the nearest seen landmarks, written on the glass (Alagard, inked), never over each other
     if (this.layer !== 'people') {
-      const pod = col?.pod, boxes: [number, number, number, number][] = [];
+      const pod = col?.pod, boxes: Box[] = [[W - Math.round(20 * d), 0, Math.round(20 * d), Math.round(22 * d)]];
+      if (pod) { const [px, py] = P2(pod.x, pod.z), r = Math.round(13 * d); boxes.push([px - r, py - Math.round(r * 1.2), r * 2, r * 2]); }
       const near = this.marks.filter((m) => seen(m.x, m.z) && (m.kind !== 'peak' || m.big)).map((m) => ({ m, dd: pod ? Math.hypot(m.x - pod.x, m.z - pod.z) : 0 })).sort((a, b) => a.dd - b.dd).slice(0, 4);
       for (const { m } of near) {
         const [x, y] = P2(m.x, m.z); if (x < 0 || y < 0 || x > W || y > W) continue;
-        const tw = bitMeasure(m.name) * d, th = 18 * d; let tx = Math.round(x + 10 * d), ty = Math.round(y - 9 * d);
-        if (tx + tw > W - 4 * d) tx = Math.round(x - 10 * d - tw); tx = Math.max(Math.round(3 * d), tx); ty = Math.max(Math.round(2 * d), Math.min(W - th, ty));
-        if (boxes.some(([a, b, w2, h2]) => tx < a + w2 && tx + tw > a && ty < b + h2 && ty + th > b)) continue;
-        boxes.push([tx, ty, tw, th]);
-        bitText(c, m.name, tx, ty, { scale: d, color: m.kind === 'danger' ? '#ff9a7a' : m.kind === 'ore' || m.kind === 'crystal' ? '#ffd98a' : '#efe4c4' });
+        const at = placeLabel(boxes, x, y, bitMeasure(m.name) * d, 18 * d, 10 * d, 9 * d, [Math.round(3 * d), Math.round(2 * d), W - Math.round(3 * d), W]);
+        if (at) bitText(c, m.name, at[0], at[1], { scale: d, color: m.kind === 'danger' ? '#ff9a7a' : m.kind === 'ore' || m.kind === 'crystal' ? '#ffd98a' : '#efe4c4' });
       }
     }
     // north
@@ -320,7 +334,21 @@ export class MapScreen {
     if (this.layers.marks) for (const m of this.base!.marks) { if (m.kind === 'peak' || !seen(m.x, m.z)) continue; const [x, y] = P2(m.x, m.z); glyph(m.kind, x, y, m.key, m.name); }
     if (this.layers.marks) for (const m of this.base!.marks) if (m.kind === 'peak' && seen(m.x, m.z)) { const [x, y] = P2(m.x, m.z); marks.push({ x, y: y - 8, r: 14, name: m.name, key: m.key }); }
     // landmark names written on the map (Alagard, inked), when there is room for them
-    if (this.layers.marks && zs >= 3) { c.imageSmoothingEnabled = false; for (const m of this.base!.marks) { if (!seen(m.x, m.z) || (m.kind === 'peak' && !m.big)) continue; const [x, y] = P2(m.x, m.z); if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue; bitText(c, m.name, x + 14, y - 9, { color: m.kind === 'danger' ? '#ff9a7a' : m.kind === 'ore' || m.kind === 'crystal' ? '#ffd98a' : '#efe4c4' }); } }
+    // (each tries right, left, above and below its mark, clear of the other names and the marks' glyphs; a name with no
+    // clear place waits until the map is zoomed in further)
+    if (this.layers.marks && zs >= 3) {
+      c.imageSmoothingEnabled = false;
+      const boxes: Box[] = marks.map((k) => [k.x - k.r * 0.6, k.y - k.r * 0.6, k.r * 1.2, k.r * 1.2]);
+      for (const m of this.base!.marks) {
+        if (!seen(m.x, m.z) || (m.kind === 'peak' && !m.big)) continue;
+        const [x, y] = P2(m.x, m.z); if (x < -40 || y < -20 || x > W + 40 || y > H + 20) continue;
+        const own = boxes.findIndex(([a, b, w2, h2]) => Math.abs(a + w2 / 2 - x) < 1 && Math.abs(b + h2 / 2 - y) < 1);
+        const mine = own >= 0 ? boxes.splice(own, 1)[0] : null;
+        const at = placeLabel(boxes, x, y, bitMeasure(m.name), 18, 14, 9, [-1e4, -1e4, 1e4, 1e4]);
+        if (mine) boxes.push(mine);
+        if (at) bitText(c, m.name, at[0], at[1], { color: m.kind === 'danger' ? '#ff9a7a' : m.kind === 'ore' || m.kind === 'crystal' ? '#ffd98a' : '#efe4c4' });
+      }
+    }
     { let seenN = 0, all = 0; const sv = g.vision?.seen; if (sv) { for (let i = 0; i < sv.length; i += 7) { all++; if (sv[i] > 0) seenN++; } } this.legRows.size?.set(`${R.N} x ${R.N} m`); this.legRows.seen?.set(sv ? `${Math.round((seenN / Math.max(1, all)) * 100)} %` : 'all'); this.legRows.marks?.set(this.base!.marks.filter((m) => seen(m.x, m.z)).length); this.legRows.zoom?.set(`${zs.toFixed(zs % 1 ? 1 : 0)}x · 16 m grid`); }
     // the control ring and the camera's view
     const col = g.colony;

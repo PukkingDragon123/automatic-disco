@@ -56,8 +56,8 @@ export function installTroops(game: Game): TroopsApi {
     const d = g.dock; if (!d || d === hooked) return;
     hooked = d;
     d.register('troops', (ctx: Parameters<TroopsScreen['open']>[0]) => {
-      if (!(g.unlocks?.has?.('dock:troops') ?? true)) { uiSfx('error', 0.5); return; }
-      screen.open(ctx);
+      if (!(g.unlocks?.has?.('dock:troops') ?? true)) { uiSfx('error', 0.5); return false; }
+      screen.open(ctx); return true;
     }, { transition: 'shutter' });
   };
   dockHook();

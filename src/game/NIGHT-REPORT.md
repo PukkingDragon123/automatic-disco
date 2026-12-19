@@ -95,3 +95,9 @@
 
 - Step 4: the slim page was rebuilt (dist-artifact/oddworld.html, 11.2 MB) and republished to the same artifact (https://claude.ai/artifact/RZ3YFDY8aEhdiXRTYWyCjU, version 11). The Windows zip was rebuilt with npm run desktop:win (release/ODDWORLD/ODDWORLD-0.1.0-win-x64.zip, 202 MB).
   Known gap: in the 150% pass of the contact sheet the beasts bay stayed open, so lab, path and troops at 150% show beasts. The 100% pass and every other screen are correct.
+
+## Texture and polish pass (branch claude/charming-faraday-tbo64e, 2026-12-19)
+- V1 kit texture (73e201e): the parts' paint mottle and wear repeated every 56 px, a visible stamped grid on big panels. It now repeats every 112 px (one whole plate middle, still seamless; `PIX tile`), the extra texture is edge wear only (an all-over speckle was tried and rejected as noise), and parts and machine sprites get a soft lit rim before quantize. parts.png and mach.png re-rendered.
+- Ragdolls never read a removed body (Rapier 'unreachable' panic, 4ff6cc3). Survey map labels step aside (d7227cc). Locked foundry robots readable (92e1b6d). Machine sprite white specks folded out in place (tools/icons/despeck.py, 52ba7e4: `make.py --px` no longer reproduces the shipped icons, 156 differ, so do not run it blind). A refusing dock bay stays unlit (cf97c6b). Subtitles float above the build catalogue (7fb01a7). Dying sparks fade without a black speck (cfbbffd).
+- Checked and already fine: robot names in full; the [G] pacing items in ISSUES (forage regrowth, staggered raids) landed in pacing round 3.
+

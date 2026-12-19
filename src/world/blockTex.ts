@@ -295,10 +295,12 @@ function soilTop(pc: PixelCanvas, soil: number, seed: number, stones = 1) {
 // ================================================================================================ rock
 /** bedrock from above: plates bevelled to the light with dark joints, drawn fracture lines, lichen crusts with a dark
  *  rim, grit lodged in the joints, a glint where a lit edge turns */
-function rockTop(pc: PixelCanvas, rock: number, seed: number, cell = 16, lichen = 1) {
+function rockTop(pc: PixelCanvas, rock: number, seed: number, cell = 34, lichen = 1) {
+  // (slabs about 0.7 m: at 0.33 m the outcrop read as a cobbled pavement from the RTS camera)
   const r = new Rand(seed), Kr = RF(rock);
-  const P = plates(pc, r, cell, Kr, [2, 3, 3, 4], { bevel: true, seam: 0, joint: 1 });
-  for (let i = 0; i < 7 * AREA; i++) crackLine(pc, r.int(0, T - 1), r.int(0, T - 1), r.int(4, 10), Kr[1], Kr[5], r);
+  // no bevel and only a broken joint between the slabs: a rim on every slab is what made it paving
+  const P = plates(pc, r, cell, Kr, [2, 3, 3, 4], { seam: 1, joint: 0.5 });
+  for (let i = 0; i < 11 * AREA; i++) crackLine(pc, r.int(0, T - 1), r.int(0, T - 1), r.int(4, 10), Kr[1], Kr[5], r);
   for (let i = 0; i < 24 * AREA; i++) { const x = r.int(0, T - 1), y = r.int(0, T - 1); if (P.edge[y * T + x] > 1.2) continue; stone(pc, x, y, r.range(2.5, 3.5), r.range(2, 3), r.chance(0.5) ? Kr : rampNamed('stone'), r, Kr[0]); }
   const Li = [rampNamed('sage'), rampNamed('ochre'), rampNamed('straw'), rampNamed('olive')];
   for (let i = 0; i < Math.round(3 * AREA * lichen); i++) {
@@ -480,7 +482,8 @@ function sandstoneSide(pc: PixelCanvas, seed: number) {
 /** limestone: pale blocky beds split by joints into blocks (lit top-left rims, dark bottom-right), solution pits */
 function limestoneSide(pc: PixelCanvas, seed: number) {
   const r = new Rand(seed), R = rampNamed('bone'), St = rampNamed('stone');
-  const joints = Array.from({ length: 60 }, () => Array.from({ length: 6 }, () => r.int(0, T - 1)));
+  // a bed or two in three is cut by an upright joint (six per bed drew a brick wall)
+  const joints = Array.from({ length: 60 }, () => Array.from({ length: r.pick([0, 0, 1, 1, 2]) }, () => r.int(0, T - 1)));
   const tones = Array.from({ length: 60 }, () => r.pick([2, 3, 3, 4]));
   beds(pc, r, () => r.int(8, 15), (x, _y, local, t, i) => {
     const J = joints[i % joints.length];
@@ -501,13 +504,35 @@ function slateSide(pc: PixelCanvas, seed: number) {
   for (let i = 0; i < 4 * AREA; i++) { let x = r.int(0, T - 1), y = r.int(0, T - 1); for (let j = 0; j < r.int(5, 12); j++) { pc.set(x, y, S[0]); pc.set(x + 1, y, S[4]); x += 1; y += 1; } }
   tidy(pc);
 }
-/** granite: big blocks with drawn joints (lit rims), speckled with feldspar, quartz and mica clusters */
+/** granite as it stands in a cliff: thick sheets split parallel to the face (sheeting joints) cut by a few upright
+ *  joints that wander a pixel now and then, over a slow weathered mottle, with sparse feldspar, quartz and mica.
+ *  (It was a field of polygon blocks: from the RTS camera that read as a cobbled pavement, not rock.) */
 function graniteSide(pc: PixelCanvas, seed: number) {
   const r = new Rand(seed), G = rampNamed('stone'), Fe = rampNamed('coral'), Q = rampNamed('quartz');
-  plates(pc, r, 26, G, [3, 4, 4, 5], { bevel: true, seam: 1, joint: 1 });
-  for (let i = 0; i < 40 * AREA; i++) {
+  // each sheet a shade of its own (subtle: the cliff shader bands the beds from afar too)
+  const shade = Array.from({ length: 48 }, () => r.pick([4, 4, 4, 3]));
+  const ups = Array.from({ length: 48 }, () => Array.from({ length: r.int(0, 2) }, () => ({ x: r.int(0, T - 1), k: r.range(-0.12, 0.12) })));
+  beds(pc, r, () => r.int(18, 38), (x, _y, local, t, i) => {
+    if (local === 0) return G[1];
+    if (local === 1) return G[5];
+    if (local === t - 1) return G[2];
+    for (const u of ups[i % ups.length]) {
+      const jx = W(u.x + Math.round(u.k * local));
+      if (x === jx) return G[1];
+      if (x === W(jx + 1) && local > 1) return G[5];
+      // the block corners either side of the joint weather round: a shaded pixel where the joint meets the bed top
+      if (local === 2 && (x === W(jx - 1) || x === W(jx + 2))) return G[2];
+    }
+    return G[shade[i % shade.length]];
+  });
+  // water stains: thin dark streaks running down the face from a joint, where the rain drains off each sheet
+  for (let i = 0; i < 9 * AREA; i++) {
+    const x = r.int(0, T - 1), y0 = r.int(0, T - 1), len = r.int(6, 22);
+    for (let j = 0; j < len; j++) if (r.chance(0.85)) pc.set(x + (j > len * 0.6 && r.chance(0.2) ? 1 : 0), y0 + j, G[j < len * 0.5 ? 2 : 3]);
+  }
+  for (let i = 0; i < 22 * AREA; i++) {
     const x = r.int(0, T - 1), y = r.int(0, T - 1), k = r.next();
-    if (k < 0.4) { pc.set(x, y, G[1]); if (r.chance(0.5)) pc.set(x + 1, y, G[1]); }
+    if (k < 0.45) { pc.set(x, y, G[1]); if (r.chance(0.5)) pc.set(x + 1, y, G[2]); }
     else if (k < 0.75) { pc.set(x, y, Fe[4]); pc.set(x, y + 1, Fe[3]); }
     else { pc.set(x, y, Q[5]); pc.set(x + 1, y, Q[4]); }
   }

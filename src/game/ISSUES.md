@@ -35,13 +35,12 @@ Tags: [Q1] colour/light/texture/declutter · [Q2] creature remake · [Q3] ODDWOR
 - Night re-check of fauna/meadow/jungle/lantern/snaptrap/savanna (lost at a reset).
 
 ## ODDWORLD models and icons [Q2/Q3]
-- Machine sprites (tools/icons/blcap.py) are brighter than browser captures and have white specks.
 - cage_trap and burner have no sprite keys.
 - HUD dock resource icons (TIMBER/STONE/ORE/FOOD/PARTS) look like 3D renders. Verify the px icons are used everywhere.
-- Foundry robot icons are blank.
 - Machine GLBs grew 1.65→2.67 MB (1024 atlases). The shimmer fix is in, but it is only checked on stills.
 - ?test=models lands in the art-bio rooms (route clash); machines are under ?test=machines&all.
 - Archetypes: re-shoot the gallery (SNAPJACK label), re-run the Gravelmaw episode, and the cage-trap door shows in the shot.
+- (Machine sprite white specks, blank foundry robot icons, cut robot names and the minimap label overlap are fixed: see NIGHT-REPORT.)
 - Combat/gore final acceptance shots (ragdoll neck junction, craters, gore settings) were lost at a reset.
 - Fourhand stump cuff sits −19 cm (cy_stump in life/cyber/parts.ts fitStump); needs a repro.
 - steel_plank_deck is referenced in old notes but exists nowhere; needs the original repro.
@@ -49,10 +48,8 @@ Tags: [Q1] colour/light/texture/declutter · [Q2] creature remake · [Q3] ODDWOR
 - Zoo bloom too strong.
 
 ## ODDWORLD UI [Q3]
-- src/troops/screen.ts cuts robot names at 9 chars ("WORKER BO").
 - Body text is still the pixel font; switch to a crisp condensed industrial sans.
 - The factory blueprint sheet is plain blueprint paper; frame it in steel.
-- Minimap labels render in a serif font, and CRYSTAL SEAM touches the N marker.
 - ?test=hud7 stand-in map (src/ui/hud7/mapPaint.ts) paints cube trees (test only).
 - The title logo subtitle is small, and the knob is used only in the clock panel.
 

@@ -21,7 +21,7 @@ TAU = math.tau
 # display). PIX['texel'] texels a unit snaps every procedural texture to a grid (readable clusters, no smooth photo
 # gradients); PIX['low'] cuts circle and bevel segments and shades flat; render() then finishes the sprite as pixel art
 # (hard alpha, a per-sprite hue-kept palette, a 1 px black outline). Off (texel 0) keeps the old smooth renders.
-PIX = {'texel': 0, 'low': False, 'colors': 48}
+PIX = {'texel': 0, 'low': False, 'colors': 48, 'grain': 0.0, 'tile': 1}   # grain: wear strength, tile: repeat k P (V1 kit; 0 / 1 = off)
 
 PAL = {'olive': '#59613a', 'grey': '#6a7175', 'yellow': '#e0a814', 'dark': '#33373a', 'orange': '#d4601d',
        'red': '#a5291f', 'green': '#3d7e3e', 'blue': '#285c99', 'cream': '#e2d9bd', 'alu': '#b4b8b8', 'black': '#1b1d1e'}
@@ -384,11 +384,14 @@ class NB:
         return c.outputs[0], w
 
     def noise(self, P, scale, detail=6.0, rough=0.6, rx=1.0, ry=1.0, seed=0.0):
-        v, w = self.torus(P, rx, ry, seed)
+        # PIX tile k: the pattern repeats every k P (same feature size, scale k times): the V1 kit's plates tile a
+        # 112 px middle, and a 56 px repeat read as a stamped wallpaper on a big panel
+        k = PIX.get('tile', 1)
+        v, w = self.torus(P * k, rx, ry, seed)
         n = self.new('ShaderNodeTexNoise', noise_dimensions='4D')
         self.put(n.inputs['Vector'], v)
         self.put(n.inputs['W'], w)
-        n.inputs['Scale'].default_value = scale
+        n.inputs['Scale'].default_value = scale * k
         n.inputs['Detail'].default_value = detail
         n.inputs['Roughness'].default_value = rough
         return n.outputs['Fac']
@@ -480,6 +483,7 @@ def hazard_fn(period=1.0, k=0.5):
     return fn
 
 
+
 def metal(name, col='#8d9092', rough=0.34, P=10.0, seed=0.0, brushed=0.0, grime=0.6):
     """bare or brushed metal with grime in its crevices"""
     s = NB(name)
@@ -538,10 +542,14 @@ def worn(name, col, P=10.0, seed=0.0, wear=1.0, hand=None, chip=0.62, rough=0.55
     mottle. Grime sits in the crevices (ambient occlusion) and is wiped off in the hand zone, where bare steel is
     rubbed bright (`polish`). The noise repeats every P units (9-slice safe)."""
     s = NB(name)
+    # PIX grain (0..1, the pixel kits): more of the same story, never an all-over speckle: paint chips further in from
+    # the edges (never tiled, so every chip is unique) and a slightly deeper mottle; the open field stays calm, since a
+    # 9-slice middle repeats and any mark there reads as a stamped wallpaper
+    g = PIX.get('grain', 0.0)
     n = s.noise(P, 2.6, 12, 0.72, seed=seed)
     edgem = s.math('SUBTRACT', 1.0, s.ao(edge, inside=True))
     hz = hand(s) if hand else 0.0
-    v = s.math('ADD', s.math('MULTIPLY', n, 0.62), s.math('MULTIPLY', edgem, 1.05 * wear))
+    v = s.math('ADD', s.math('MULTIPLY', n, 0.62), s.math('MULTIPLY', edgem, (1.05 + 0.25 * g) * wear))
     v = s.math('ADD', v, s.math('MULTIPLY', hz, 0.42 * wear) if hand else 0.0)
     primer = s.step(v, chip - 0.035, chip - 0.02)
     bare = s.step(v, chip, chip + 0.012)
@@ -561,7 +569,7 @@ def worn(name, col, P=10.0, seed=0.0, wear=1.0, hand=None, chip=0.62, rough=0.55
         dirt = s.math('MULTIPLY', dirt, s.math('SUBTRACT', 1.0, s.math('MULTIPLY', hz, 0.6)))
     dirt = s.math('MINIMUM', dirt, 0.9)
     tone = s.noise(P, 0.7, 3, 0.5, seed=seed + 13)
-    base = s.mixc(tone, srgb(col, 0.8 * shade), srgb(col, 1.08 * shade))
+    base = s.mixc(tone, srgb(col, (0.8 - 0.035 * g) * shade), srgb(col, (1.08 + 0.025 * g) * shade))
     base = s.mixc(primer, base, srgb('#43291d'))
     steel = s.mixc(s.noise(P, 3.0, 4, 0.5, seed=seed + 17), srgb('#62666a'), srgb('#9a9d9e'))
     if hand and polish:
