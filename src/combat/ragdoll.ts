@@ -185,6 +185,9 @@ export class Ragdolls {
   }
   /** the chain came apart: a part farther from the hips than the body is long and tall, or one moving at 30 m/s */
   private torn(r: RagRec) {
+    // (a part the physics took out, one that fell through the ground, is gone from Rapier: never read it again; a
+    // chain that lost its hips has nothing left to hang the body from)
+    if (r.rd!.parts.hips.removed) return true;
     const rig = r.c.anim.rig, s = r.c.mesh.scale.x, lim = (rig.length + r.c.sp.pheno.height) * s * 1.5 + 1, h = r.rd!.parts.hips.pos;
     for (const p of Object.values(r.rd!.parts)) {
       if (p.removed) continue;
@@ -221,9 +224,9 @@ export class Ragdolls {
       // a chain the solver threw apart (a part far from the hips, or flying) stops where its last good pose was
       if (this.torn(r)) { r.rd.remove(); r.rd = null; this.stats.torn++; this.settle(r); continue; }
       this.drive(r);
-      const parts = Object.values(r.rd.parts); bodies += parts.length;
+      const parts = Object.values(r.rd.parts).filter((p) => !p.removed); bodies += parts.length;
       // the landing: the torso was falling and has stopped
-      const tv = (r.rd.parts.chest ?? r.rd.parts.hips).rb.linvel().y;
+      const ch = r.rd.parts.chest, tv = (ch && !ch.removed ? ch : r.rd.parts.hips).rb.linvel().y;
       if (r.vy < -2 && tv > r.vy * 0.4 && r.t - r.landT > 0.5) { r.landT = r.t; this.onLand?.(r.c, r.c.y, -r.vy); }
       r.vy = tv;
       const quiet = parts.every((p) => p.sleeping || p.speed() < 0.12);
