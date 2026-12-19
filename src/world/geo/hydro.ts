@@ -237,8 +237,13 @@ function profile(C: Ctx, cells: number[], kind: 'main' | 'river' | 'stream'): Ri
     const ys = pts.slice(a, b).map((p) => p.y);
     for (let i = a; i < b; i++) { let s = 0, c = 0; for (let j = Math.max(a, i - 6); j < Math.min(b, i + 7); j++) { s += ys[j - a]; c++; } pts[i].y = s / c; }
   }
-  for (let i = 1; i < pts.length; i++) pts[i].y = Math.min(pts[i].y, pts[i - 1].y - 0.001);
+  // the ground caps the surface again: smoothing a reach above a cliff lifted the water a few metres over the ground
+  // past the lip (the river, its plunge pool and the next fall all hung in the air there)
+  for (let i = 0; i < pts.length; i++) pts[i].y = Math.min(pts[i].y, gr[i] - sub, i ? pts[i - 1].y - 0.001 : 1e9);
   for (const p of pts) p.y = Math.max(endY, W, p.y);
+  // and the drops are found again on the surface as it finally runs
+  brk.length = 0;
+  for (let i = 4; i < pts.length; i++) if (pts[i - 4].y - pts[i].y > 1.1) { brk.push(i - 2); i += 6; }
   // trim where it has run out into the sea
   let cut2 = pts.length;
   for (let i = 0; i < pts.length; i++) if (pts[i].y <= W + 0.01 && R.groundSmooth(clamp(pts[i].x, 0, N), clamp(pts[i].z, 0, N)) < W - 0.3) { cut2 = Math.min(pts.length, i + 8); break; }
@@ -335,8 +340,8 @@ function makeTarn(C: Ctx): P2 | null {
 }
 
 /** carve an elliptical bowl (radii rx, rz, rotated ya) to `dep` under `level`, its sides easing into the ground */
-function bowl(C: Ctx, x: number, z: number, rx: number, rz: number, ya: number, level: number, dep: number): (x: number, z: number) => boolean {
-  const { R, N } = C, h = R.h, c = Math.cos(ya), s = Math.sin(ya), ext = Math.ceil(Math.max(rx, rz) + 3);
+function bowl(C: Ctx, x: number, z: number, rx: number, rz: number, ya: number, level: number, dep: number, keep?: (x: number, z: number) => boolean): (x: number, z: number) => boolean {
+  const { R, N } = C, h = R.h, c = Math.cos(ya), s = Math.sin(ya), rm = Math.max(rx, rz), ext = Math.ceil(rm + 3);
   for (let Z = Math.floor(z) - ext; Z <= Math.floor(z) + ext; Z++) for (let X = Math.floor(x) - ext; X <= Math.floor(x) + ext; X++) {
     if (!R.inside(X, Z)) continue;
     const dx = X + 0.5 - x, dz = Z + 0.5 - z, u = (dx * c + dz * s) / rx, v = (-dx * s + dz * c) / rz;
@@ -344,7 +349,12 @@ function bowl(C: Ctx, x: number, z: number, rx: number, rz: number, ya: number, 
     const i = Z * N + X;
     let t: number;
     if (e < 1) t = level - 0.12 - dep * (1 - e * e);
-    else t = level - 0.12 + (e - 1) * Math.max(rx, rz) * 0.55;
+    else {
+      // the shore: a gentle slope out to a round margin. (It ran to the square's edge, and round a plunge pool it
+      // cut a straight-sided pit through the cliff top and the river above the fall, which was left in the air.)
+      if ((e - 1) * rm > 2.6 || keep?.(X + 0.5, Z + 0.5)) continue;
+      t = level - 0.12 + (e - 1) * rm * 0.55;
+    }
     if (h[i] > t) h[i] = t;
   }
   return (px: number, pz: number) => { const dx = px - x, dz = pz - z, u = (dx * c + dz * s) / rx, v = (-dx * s + dz * c) / rz; return u * u + v * v < 1.3; };
@@ -402,7 +412,9 @@ function pool(C: Ctx, f: Fall) {
   const x = f.x + f.dir[0] * (f.w * 0.5 + 0.8), z = f.z + f.dir[1] * (f.w * 0.5 + 0.8);
   if (!R.inside(Math.floor(x), Math.floor(z))) return;
   const rad = Math.max(1.6, f.w * 0.75 + 0.8);
-  const ft = bowl(C, x, z, rad, rad * 0.85, Math.atan2(f.dir[1], f.dir[0]), f.bottom + 0.1, 0.7 + Math.min(1, (f.top - f.bottom) * 0.12));
+  // the cliff the water falls from stays: no shore is cut into the ground behind the fall's line
+  const behind = (X: number, Z: number) => (X - f.x) * f.dir[0] + (Z - f.z) * f.dir[1] < 0.3;
+  const ft = bowl(C, x, z, rad, rad * 0.85, Math.atan2(f.dir[1], f.dir[0]), f.bottom + 0.1, 0.7 + Math.min(1, (f.top - f.bottom) * 0.12), behind);
   R.lakes.push({ level: f.bottom, poly: [], kind: 'fresh', x, z, r: rad });
   C.lakeId[Math.floor(z) * N + Math.floor(x)] = R.lakes.length;
   stampLake(C, R.lakes.length - 1, ft);
@@ -474,8 +486,29 @@ function delta(C: Ctx, pts: RiverPt[]) {
 /** a lake becomes water: riverY over its cells, its outline traced from the centre */
 function fill(C: Ctx, L: Lake) {
   const { R, N } = C, li = R.lakes.indexOf(L) + 1, h = R.h;
+  // flooded: the lake's cells under its level that the water reaches from its middle without spilling over a lip
+  // (a plunge pool's bowl reached past the next cliff edge, and its surface hung there over the drop)
+  const x0 = Math.floor(clamp(L.x, 0, N - 1)), z0 = Math.floor(clamp(L.z, 0, N - 1));
+  let s0 = -1, sd = 1e9;
+  for (let z = Math.max(0, z0 - 4); z <= Math.min(N - 1, z0 + 4); z++) for (let x = Math.max(0, x0 - 4); x <= Math.min(N - 1, x0 + 4); x++) {
+    const i = z * N + x, d = hyp(x - x0, z - z0);
+    if (C.lakeId[i] === li && h[i] < L.level && d < sd) { sd = d; s0 = i; }
+  }
+  const wet = new Uint8Array(N * N);
+  if (s0 >= 0) {
+    const st = [s0]; wet[s0] = 1;
+    while (st.length) {
+      const c = st.pop()!, cx = c % N, cz = (c / N) | 0;
+      for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const X = cx + dx, Z = cz + dz; if (X < 0 || Z < 0 || X >= N || Z >= N) continue;
+        const j = Z * N + X;
+        if (wet[j] || C.lakeId[j] !== li || h[j] >= L.level || Math.abs(h[j] - h[c]) > 1.6) continue;
+        wet[j] = 1; st.push(j);
+      }
+    }
+  }
   let n = 0;
-  for (let i = 0; i < N * N; i++) if (C.lakeId[i] === li && h[i] < L.level) { R.riverY[i] = Math.max(R.riverY[i], L.level); n++; }
+  for (let i = 0; i < N * N; i++) if (wet[i]) { R.riverY[i] = Math.max(R.riverY[i], L.level); n++; }
   // the outline: from the centre outward until the ground stands above the water, then a little under the bank
   const poly: P2[] = [];
   const K = Math.max(24, Math.min(56, Math.round(L.r * 7)));

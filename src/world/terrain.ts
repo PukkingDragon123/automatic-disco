@@ -481,8 +481,10 @@ if (vNw.y < 0.7) {
 }
 if (spray > 0.01) {
   // spray: soaked darker, and a few of the proudest pixels catch the light as wet glints, twinkling
+  // (only near the foot, where it is soaked: a field of them all round the fall read as white dust on the rock)
   base *= 1.0 - 0.38 * spray;
-  if (h2(pxw + floor(uTime * 3.0 + h2(pxw) * 7.0) * 1.7) < spray * 0.05) base = mix(base, uFrostC, 0.75);
+  float gk = smoothstep(0.55, 1.0, spray);
+  if (gk > 0.0 && h2(pxw + floor(uTime * 3.0 + h2(pxw) * 7.0) * 1.7) < gk * 0.012) base = mix(base, uFrostC, 0.5);
 }
 // relief: the land shaded in planes like a pixel artist would, a step lighter where a slope turns to the sun and a
 // step cooler (sky-lit, never black) where it turns away, stronger up in the ranges; sunlit ridges and cliff faces

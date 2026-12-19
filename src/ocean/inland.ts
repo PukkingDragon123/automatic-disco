@@ -27,20 +27,28 @@ ${GN_DECL}
 ${SHADER_NOISE}
 uniform sampler2D uVis; uniform float uN; uniform vec3 uDark;
 ${FOW_FN}
-uniform float uTime, uSunK, uW;
+uniform float uTime, uSunK, uW, uH;
 uniform vec3 uR[7], uF[5];
 varying vec2 vUv; varying vec3 vWp;
 void main() {
-  // the curtain on a 16 px/m grid: u across (m), v down the drop (m); streaks pour down it
+  // the curtain on a 16 px/m grid: u across (m), v down the drop (m)
   vec2 q = floor(vUv * 16.0) / 16.0;
-  float s = vn(vec2(q.x * 3.2, q.y * 0.35 - uTime * 2.6)) * 0.65 + vn(vec2(q.x * 7.0, q.y * 0.8 - uTime * 3.4)) * 0.35;
-  // ragged sides: the water thins and breaks at the edges of the curtain
-  float rag = 0.12 + vn(vec2(q.y * 0.9 - uTime * 2.0, 3.0)) * 0.3;
-  if (q.x < rag || q.x > uW - rag) discard;
-  vec3 c = uR[int(clamp(3.0 + floor((s - 0.5) * 6.0), 0.0, 6.0))];
-  if (s > 0.68) c = uF[3]; else if (s > 0.6) c = uF[1];
-  // the white lip at the top
-  if (q.y < 0.18) c = uF[s > 0.4 ? 4 : 2];
+  float t = uTime, v = q.y / max(uH, 0.5);
+  // fine streaks pouring down, a slower broad sheet under them (no wide bands: those read as a striped flag)
+  float s = vn(vec2(q.x * 9.0, q.y * 0.28 - t * 2.4)) * 0.5 + vn(vec2(q.x * 19.0 + 3.1, q.y * 0.7 - t * 3.3)) * 0.32
+          + vn(vec2(q.x * 3.5 + 7.0, q.y * 0.1 - t * 1.2)) * 0.18;
+  // the sheet narrows a little off the lip and breaks up at its edges, more so as it falls
+  float e = min(q.x, uW - q.x), side = q.x < uW * 0.5 ? 3.0 : 11.0;
+  float rag = 0.06 + v * 0.22 + vn(vec2(q.y * 1.6 - t * 2.2, side)) * (0.16 + v * 0.3);
+  if (e < rag || (e < rag + 0.3 && s < 0.5)) discard;
+  // aerated as it falls: whiter toward the foot
+  float a = s + v * 0.16;
+  vec3 c = a < 0.3 ? uR[3] : a < 0.44 ? uR[4] : a < 0.58 ? uR[5] : a < 0.7 ? uF[1] : a < 0.82 ? uF[3] : uF[4];
+  // the lip: a smooth glassy tongue with one lit line where it curls over
+  if (q.y < 0.25) c = q.y < 0.0625 ? uF[3] : (s > 0.62 ? uF[1] : uR[5]);
+  // the foot: churned white water, its lower edge torn
+  float foot = uH - q.y - (0.35 + vn(vec2(q.x * 6.0, t * 2.6)) * 0.45);
+  if (foot < 0.0) c = s > 0.42 ? uF[4] : uF[2];
   gl_FragColor = vec4(applyFow(c * (0.35 + 0.65 * uSunK), vWp), 1.0);
   gNormal = vec4(0.5, 1.0, 0.5, 16.0);
 }`;
@@ -129,18 +137,24 @@ export class Inland {
   private curtain(f: FallDef) {
     const dl = Math.hypot(f.dir[0], f.dir[1]) || 1, dx = f.dir[0] / dl, dz = f.dir[1] / dl, px = -dz, pz = dx;
     const H = f.top - f.bottom, rows = Math.max(4, Math.ceil(H * 2)), pos: number[] = [], uv: number[] = [], idx: number[] = [];
+    // the curtain leaves the real lip: where the ground drops most steeply along the flow near the fall's middle
+    // (hung at the middle of the drop's span, it stood a metre back in the pool above, its water running on past it)
+    const R = this.o.region, gAt = (t: number) => R.groundSmooth(f.x + dx * t, f.z + dz * t);
+    let lip = 0, best = 0.4;
+    for (let t = -1.75; t <= 2.25; t += 0.25) { const d = gAt(t) - gAt(t + 0.5); if (d > best) { best = d; lip = t + 0.1; } }
+    const ox = f.x + dx * lip, oz = f.z + dz * lip;
     for (let j = 0; j <= rows; j++) {
-      const v = j / rows, out = Math.sqrt(v) * Math.min(1.2, H * 0.25) + 0.05, y = f.top - H * v;
+      const v = j / rows, out = Math.sqrt(v) * Math.min(1.2, H * 0.25) - 0.25 * (1 - v) ** 4, y = f.top - H * v;
       for (const sgn of [-1, 1]) {
         const w = f.w * 0.5 * (1 + v * 0.25);
-        pos.push(f.x + dx * out + px * w * sgn, y, f.z + dz * out + pz * w * sgn);
+        pos.push(ox + dx * out + px * w * sgn, y, oz + dz * out + pz * w * sgn);
         uv.push(sgn < 0 ? 0 : f.w, H * v);
       }
       if (j < rows) { const a = j * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aUv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
-    const m = new THREE.ShaderMaterial({ vertexShader: FALL_V, fragmentShader: FALL_F, side: THREE.DoubleSide, uniforms: { ...this.fog(), uTime: { value: 0 }, uSunK: { value: 1 }, uW: { value: f.w }, uR: { value: this.col(RAMPS.water) }, uF: { value: this.col([RAMPS.sky[3], RAMPS.sky[4], RAMPS.sky[5], RAMPS.snow[4], RAMPS.snow[5]]) } } });
+    const m = new THREE.ShaderMaterial({ vertexShader: FALL_V, fragmentShader: FALL_F, side: THREE.DoubleSide, uniforms: { ...this.fog(), uTime: { value: 0 }, uSunK: { value: 1 }, uW: { value: f.w }, uH: { value: H }, uR: { value: this.col(RAMPS.water) }, uF: { value: this.col([RAMPS.sky[3], RAMPS.sky[4], RAMPS.sky[5], RAMPS.snow[4], RAMPS.snow[5]]) } } });
     this.mats.push(m);
     const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 2; mesh.name = 'waterfall';
     return mesh;
@@ -178,7 +192,9 @@ export class Inland {
     for (const f of this.falls) {
       if (!sees(f.x, f.z)) continue;
       const dl = Math.hypot(f.dir[0], f.dir[1]) || 1, fx = f.x + (f.dir[0] / dl) * Math.min(1.3, (f.top - f.bottom) * 0.25), fz = f.z + (f.dir[1] / dl) * Math.min(1.3, (f.top - f.bottom) * 0.25);
-      if (Math.random() < dt * (2 + f.w)) g.fx.burst(fx + (Math.random() - 0.5) * f.w, f.bottom + 0.2, fz + (Math.random() - 0.5) * f.w, 2, RAMPS.snow[4], { speed: 0.6, up: 1.2, size: 6, life: 2.2, grav: -0.25 });
+      // spray kicked up at the foot that drops straight back into the pool (the soft mist is geo/live.ts's; specks
+      // drifting up and away read as white dust all over the rock)
+      if (Math.random() < dt * (0.5 + f.w * 0.3) * Math.min(1, (f.top - f.bottom) / 3)) g.fx.burst(fx + (Math.random() - 0.5) * f.w * 0.7, f.bottom + 0.1, fz + (Math.random() - 0.5) * f.w * 0.7, 2, RAMPS.snow[4], { speed: 0.9, up: 2.2, size: 4, life: 0.7, grav: 7 });
       if (Math.random() < dt * 1.5) o.ripple(fx + (Math.random() - 0.5) * f.w, fz + (Math.random() - 0.5) * f.w, 0.5);
     }
     // steam off the hot springs; the geysers on the geology's own clock (geo/springs.ts geyserState, which the

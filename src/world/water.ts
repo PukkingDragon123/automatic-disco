@@ -505,18 +505,23 @@ void main() {
 }`;
 
 const VERT_RIVER = /* glsl */`
-attribute vec2 aFlow; attribute vec2 aSpeed; attribute float aRapid;
+attribute vec2 aFlow; attribute vec2 aSpeed; attribute float aRapid; attribute float aW;
 uniform float uStage;
-varying vec3 vWp; varying vec2 vFlow; varying vec2 vSpeed; varying float vRapid;
+varying vec3 vWp; varying vec2 vFlow; varying vec2 vSpeed; varying float vRapid; varying float vW;
 // rivers take the full stage, easing to the sea's half where the current fades into it at the mouth
-void main() { vec4 w = modelMatrix * vec4(position, 1.0); w.y += uStage * mix(0.5, 1.0, aSpeed.y); vWp = w.xyz; vFlow = aFlow; vSpeed = aSpeed; vRapid = aRapid; gl_Position = projectionMatrix * viewMatrix * w; }`;
+void main() { vec4 w = modelMatrix * vec4(position, 1.0); w.y += uStage * mix(0.5, 1.0, aSpeed.y); vWp = w.xyz; vFlow = aFlow; vSpeed = aSpeed; vRapid = aRapid; vW = aW; gl_Position = projectionMatrix * viewMatrix * w; }`;
 const FRAG_RIVER = /* glsl */`
 ${GN_DECL}
 ${WATER_COMMON}
 ${WATER_FN}
-varying vec3 vWp; varying vec2 vFlow; varying vec2 vSpeed; varying float vRapid;
+varying vec3 vWp; varying vec2 vFlow; varying vec2 vSpeed; varying float vRapid; varying float vW;
 void main() {
   uRapid = vRapid;
+  // the ribbon reaches under the banks; where a bank falls away down a slope it stood out over the ground as a flat
+  // pane of glass: past the channel the water may only lie on the ground (a flood spreads a little further)
+  float over = vWp.y - bedH(vWp.xz);
+  // (in the channel no deeper than it was cut: past a fall's lip the ribbon's last metre hung out over the drop)
+  if (over > (abs(vFlow.x) < vW + 0.25 ? 0.8 + vW * 0.25 + max(0.0, uStage) : 0.08 + max(0.0, uStage))) discard;
   // flow coordinates at the centre of this world pixel (so the current is pixel-snapped like everything else)
   vec2 wpS = (floor(vWp.xz * ${TSF}) + 0.5) / ${TSF};
   mat2 A = mat2(dFdx(vWp.xz), dFdy(vWp.xz)), Bm = mat2(dFdx(vFlow), dFdy(vFlow));
@@ -726,7 +731,7 @@ function inLake(R: Region, x: number, z: number, y: number) {
 }
 export function makeRivers(R: Region, U: Record<string, THREE.IUniform>): THREE.Mesh | null {
   if (!R.rivers.length) return null;
-  const pos: number[] = [], flow: number[] = [], speed: number[] = [], rapid: number[] = [], idx: number[] = [];
+  const pos: number[] = [], flow: number[] = [], speed: number[] = [], rapid: number[] = [], wid: number[] = [], idx: number[] = [];
   for (const all of R.rivers) {
     // only the part over the map: off the rim there is no ground to hold it
     const pts = all.filter((q) => q.x > 0.25 && q.z > 0.25 && q.x < R.N - 0.25 && q.z < R.N - 0.25);
@@ -749,8 +754,12 @@ export function makeRivers(R: Region, U: Record<string, THREE.IUniform>): THREE.
         flow.push(half * sg, p.s);
         speed.push(p.v, Math.max(0, fk));
         rapid.push(Math.min(1, ((p as RiverPt & { rapid?: number; drop?: number }).rapid ?? 0) + ((p as RiverPt & { drop?: number }).drop ?? 0) * 2));
+        wid.push(p.w);
       }
-      if (j < n - 1 && !(wet[j] && wet[j + 1])) { const q = base + j * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+      // over a fall the ribbon stops: the curtain (ocean/inland.ts) pours that water. (Tilted down the drop, the
+      // ribbon's current stretched into big flat panes of camouflage either side of the curtain.)
+      const nx2 = pts[Math.min(pts.length - 1, (j + 1) * step)], steep = (p.y - nx2.y) > 0.75 * Math.max(0.3, Math.hypot(nx2.x - p.x, nx2.z - p.z));
+      if (j < n - 1 && !(wet[j] && wet[j + 1]) && !steep) { const q = base + j * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
     }
   }
   const g = new THREE.BufferGeometry();
@@ -758,6 +767,7 @@ export function makeRivers(R: Region, U: Record<string, THREE.IUniform>): THREE.
   g.setAttribute('aFlow', new THREE.Float32BufferAttribute(flow, 2));
   g.setAttribute('aSpeed', new THREE.Float32BufferAttribute(speed, 2));
   g.setAttribute('aRapid', new THREE.Float32BufferAttribute(rapid, 1));
+  g.setAttribute('aW', new THREE.Float32BufferAttribute(wid, 1));
   g.setIndex(idx);
   g.computeBoundingSphere();
   const m = new THREE.ShaderMaterial({ uniforms: uniforms(R, U), vertexShader: VERT_RIVER, fragmentShader: FRAG_RIVER, side: THREE.DoubleSide });
