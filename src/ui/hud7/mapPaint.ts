@@ -1,20 +1,23 @@
-// HUD v7 · THE MAP PAINTER. The region painted as pixel art in the planet's OWN colours (its palette: turf, soil,
-// rock, sand, water, the foliage colours the trees really have): ground by material and height, hill-shaded from the
-// upper left in dithered steps with faint contours, water by depth with a pale foam line and glints, forests as lit
-// round canopies with shadows, ranges as painted peaks with snow caps, cliffs hatched; the landmarks (falls, springs,
-// geysers, caves, passes, vents, seams and crystals, peaks, lakes) found and named for the map; the fog of war as
-// painted cloud with lit tops and dithered edges.
-//   paintTerrain(region, pal, K) -> { px, marks }      K = art px per metre (2 for the big map, 0.8 for the minimap)
-//   paintFog(region, seen, K, prev?) -> Px            the unexplored cloud
+// HUD v7 · THE MAP PAINTER. The region painted as a survey chart in crisp pixel art (no dither anywhere: every tone is
+// a whole step of a ramp): the ground in the planet's own colours, muted toward a warm grey like printed ink, shaded
+// from the upper left in clean steps with fine contour lines (a heavier one every 10 m); water in depth bands with a
+// pale inner line and a dark wet bank; forests as lit round canopies in the greens the plants are really drawn in
+// (the planet's foliage blended toward leaf green, as world/floraMesh.ts does), each with a shadow down-right; ranges
+// as painted peaks with snow caps, cliffs hatched; the landmarks (falls, springs, geysers, caves, passes, vents,
+// seams and crystals, peaks, lakes) found and named for the map; the fog of war as a slate cloud veil with lit tops.
+//   paintTerrain(region, pal, K) -> { px, marks }      K = art px per metre (2 for the big map, 1.6 for the minimap)
+//   paintFog(region, seen, K) -> Px                    the unexplored cloud
 import type { Region } from '../../world/region';
 import type { Palette } from '../../world/palette';
-import { Px, P, INK, hash, bayer, mixHex } from '../kit/px';
+import { Px, INK, hash, mixHex } from '../kit/px';
 import { markGlyph, type MarkKind } from './glyphs';
 
 export interface Landmark { kind: MarkKind; x: number; z: number; name: string; key: string; big?: boolean }
-const WARM = 0xfff0c8, COOL = 0x1a1530;
+const WARM = 0xfff0c8, COOL = 0x1a1530, INKGREY = 0x6b675e;
 /** a 7-step ramp round a base colour: cool shadows, warm lights */
 function rampOf(c: number): number[] { return [-3, -2, -1, 0, 1, 2, 3].map((k) => (k < 0 ? mixHex(c, COOL, 0.17 * -k) : k > 0 ? mixHex(c, WARM, 0.13 * k) : c)); }
+/** the same, muted toward a warm grey first: a chart's ink, not the raw colour */
+const chartRamp = (c: number, k = 0.3) => rampOf(mixHex(c, INKGREY, k));
 const pick = (r: number[], i: number) => r[Math.max(0, Math.min(r.length - 1, Math.round(i)))];
 
 export function landmarksOf(R: Region): Landmark[] {
@@ -56,51 +59,54 @@ export function paintTerrain(R: Region, pal: Palette, K = 2): { px: Px; marks: L
   const hit = terrainCache.get(ck); if (hit) return hit;
   const N = R.N, S = Math.round(N * K), p = new Px(S, S);
   const ramps: Record<number, number[]> = {
-    0: rampOf(pal.grass), 1: rampOf(pal.grassDry), 2: rampOf(pal.soil), 3: rampOf(pal.rock), 4: rampOf(pal.sand), 5: rampOf(pal.mud), 6: rampOf(pal.clay),
-    7: rampOf(pal.snow), 8: rampOf(pal.basalt), 9: rampOf(pal.ore), 10: rampOf(pal.crystal), 11: rampOf(mixHex(pal.soil, pal.grass, 0.4)), 12: rampOf(mixHex(pal.rock, pal.sand, 0.4)), 13: rampOf(pal.basalt),
+    0: chartRamp(pal.grass), 1: chartRamp(pal.grassDry), 2: chartRamp(pal.soil), 3: chartRamp(pal.rock), 4: chartRamp(pal.sand), 5: chartRamp(pal.mud), 6: chartRamp(pal.clay),
+    7: chartRamp(pal.snow, 0.1), 8: chartRamp(pal.basalt), 9: chartRamp(pal.ore), 10: chartRamp(pal.crystal, 0.55), 11: chartRamp(mixHex(pal.soil, pal.grass, 0.4)), 12: chartRamp(mixHex(pal.rock, pal.sand, 0.4)), 13: chartRamp(pal.basalt),
   };
-  const wr = rampOf(pal.water), wd = rampOf(pal.waterDeep), foam = pal.foam;
+  const wc = mixHex(pal.water, 0x3f6f6c, 0.4), wr = rampOf(wc), wd = rampOf(mixHex(pal.waterDeep, wc, 0.25)), foam = mixHex(pal.foam, wc, 0.3);
   let lo = 1e9, hi = -1e9; for (let i = 0; i < N * N; i++) { lo = Math.min(lo, R.h[i]); hi = Math.max(hi, R.h[i]); }
   const H = new Float32Array(S * S), wet = new Uint8Array(S * S);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const wx = (x + 0.5) / K, wz = (y + 0.5) / K; H[y * S + x] = R.heightAt(wx, wz); wet[y * S + x] = R.isWater(wx, wz) ? 1 : 0; }
   const hA = (x: number, y: number) => H[Math.max(0, Math.min(S - 1, y)) * S + Math.max(0, Math.min(S - 1, x))];
   const snowLine = lo + (hi - lo) * 0.8;
+  // contours: fine every 2 m (5 m on a small map), heavier every 10 m
+  const cMinor = K >= 1.2 ? 2 : 5, cMajor = 10;
+  const band = (h: number, s0: number) => Math.floor(h / s0);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const i = y * S + x, h = H[i];
     if (wet[i]) {
+      // water in clean depth bands, no sparkle
       const d = Math.max(0, R.water - h, (R.riverAt(x / K, y / K) || 0) - h);
-      const k = Math.min(1, d / 2.2), r = k > 0.55 ? wd : wr;
-      let t = 3 - k * 2.2 + (bayer(x, y) - 0.5) * 0.9;
-      // glints on open water
-      if (k > 0.3 && hash(x >> 1, y, 7) > 0.985) t += 2;
-      p.set(x, y, pick(r, t));
+      p.set(x, y, d < 0.5 ? wr[4] : d < 1.4 ? wr[3] : d < 3 ? wd[4] : d < 6 ? wd[3] : wd[2]);
       continue;
     }
     const ci = Math.min(N - 1, Math.floor(y / K)) * N + Math.min(N - 1, Math.floor(x / K)), bk = R.b[ci];
     const r = ramps[bk] ?? ramps[0];
-    // hill shade from the upper left (dithered steps), height lifts the tone a little
+    // hill shade from the upper left in whole steps; height lifts the tone a little; a few 2 px clusters of grain
     const gx = hA(x + 1, y) - hA(x - 1, y), gy = hA(x, y + 1) - hA(x, y - 1);
     const sl = (gx + gy * 1.2) * K * 0.9;
     const kh = (h - lo) / Math.max(0.01, hi - lo);
-    let t = 3 + kh * 1.6 - 0.8 - sl * 2.2 + (bayer(x, y) - 0.5) * 0.8 + (hash(x >> 1, y >> 1, 9) > 0.93 ? 1 : hash(x, y, 10) > 0.95 ? -1 : 0);
-    // steep: hatched rock
+    const grain = hash(x >> 1, y >> 1, 9) > 0.95 ? 1 : hash(x >> 1, y >> 1, 10) > 0.965 ? -1 : 0;
+    let t = Math.round(3 + kh * 1.4 - 0.7 - sl * 2.0) + grain;
+    // steep: rock, hatched on the diagonal
     const steep = Math.hypot(gx, gy) * K > 1.3;
     let col = pick(steep ? ramps[3] : r, t);
-    if (steep && ((x + y * 2) % 5 === 0)) col = pick(ramps[3], t - 1.5);
+    if (steep && ((x + y * 2) % 5 === 0)) col = pick(ramps[3], t - 1);
     if (h > snowLine && !steep) col = pick(ramps[7], t + 0.5);
-    // faint contours every 3 m
-    if (Math.floor(h / 3) !== Math.floor(hA(x + 1, y) / 3) || Math.floor(h / 3) !== Math.floor(hA(x, y + 1) / 3)) col = mixHex(col, COOL, 0.18);
+    const hr = hA(x + 1, y), hd = hA(x, y + 1);
+    if (band(h, cMajor) !== band(hr, cMajor) || band(h, cMajor) !== band(hd, cMajor)) col = mixHex(col, COOL, 0.3);
+    else if (band(h, cMinor) !== band(hr, cMinor) || band(h, cMinor) !== band(hd, cMinor)) col = mixHex(col, COOL, 0.13);
     p.set(x, y, col);
   }
-  // the shore: a foam line on the water side, a dark wet sand line on the land side
+  // the shore: a pale line just inside the water, a dark wet line on the bank
   for (let y = 1; y < S - 1; y++) for (let x = 1; x < S - 1; x++) {
     const i = y * S + x;
     const nb = wet[i - 1] + wet[i + 1] + wet[i - S] + wet[i + S];
-    if (wet[i] && nb < 4) p.set(x, y, (x + y) % 3 ? foam : mixHex(foam, pal.water, 0.4));
-    else if (!wet[i] && nb > 0) p.set(x, y, mixHex(p.get(x, y), COOL, 0.3));
+    if (wet[i] && nb < 4) p.set(x, y, foam);
+    else if (!wet[i] && nb > 0) p.set(x, y, mixHex(p.get(x, y), COOL, 0.32));
   }
-  // forests: round lit canopies in the planet's foliage colours, each with a shadow down-right
-  const fol = pal.foliage.length ? pal.foliage : [pal.grass];
+  // forests: round canopies lit from the upper left, each with a shadow down-right, in the greens the plants are
+  // really drawn in (the planet's foliage blended toward leaf green), muted like the rest of the chart
+  const fol = (pal.foliage.length ? pal.foliage : [pal.grass]).map((c) => rampOf(mixHex(mixHex(c, 0x3e7a34, 0.55), INKGREY, 0.18)));
   const step = K >= 1.6 ? 3 : 2, rad = K >= 1.6 ? 2.2 : 1.3;
   const trees: { x: number; y: number; c: number[]; r: number }[] = [];
   for (let y = 0; y < S; y += step) for (let x = 0; x < S; x += step) {
@@ -108,20 +114,21 @@ export function paintTerrain(R: Region, pal: Palette, K = 2): { px: Px; marks: L
     if (jx >= S || jy >= S || wet[jy * S + jx]) continue;
     const ci = Math.min(N - 1, Math.floor(jy / K)) * N + Math.min(N - 1, Math.floor(jx / K)), f = R.forest[ci] ?? 0;
     if (f < 0.3 || hash(jx, jy, 13) > f * 1.25) continue;
-    const c = rampOf(fol[Math.floor(hash(Math.floor(jx / 7), Math.floor(jy / 7), 14) * fol.length)]);
+    // stands of one kind: the colour changes by patch, never tree by tree
+    const c = fol[Math.floor(hash(Math.floor(jx / 11), Math.floor(jy / 11), 14) * fol.length)];
     trees.push({ x: jx, y: jy, c, r: rad * (0.8 + hash(jx, jy, 15) * 0.5) });
   }
   trees.sort((a, b) => a.y - b.y);
   for (const t of trees) {
     const R0 = t.r;
-    for (let dy = -2; dy <= Math.ceil(R0) + 1; dy++) for (let dx = -1; dx <= Math.ceil(R0) + 2; dx++) { const d = Math.hypot(dx - 1, dy - 1); if (d <= R0) p.shade(t.x + dx, t.y + dy, 0.82); }
+    for (let dy = -2; dy <= Math.ceil(R0) + 1; dy++) for (let dx = -1; dx <= Math.ceil(R0) + 2; dx++) { const d = Math.hypot(dx - 1, dy - 1); if (d <= R0) p.shade(t.x + dx, t.y + dy, 0.8); }
     for (let dy = -Math.ceil(R0); dy <= R0; dy++) for (let dx = -Math.ceil(R0); dx <= R0; dx++) {
       const d = Math.hypot(dx, dy); if (d > R0) continue;
       const lit = -(dx * 0.6 + dy * 0.8) / (R0 || 1);
       const edge = d > R0 - 0.9;
-      p.set(t.x + dx, t.y + dy, edge && lit < 0 ? pick(t.c, 1) : pick(t.c, 3 + lit * 2 + (bayer(t.x + dx, t.y + dy) - 0.5) * 0.6));
+      p.set(t.x + dx, t.y + dy, edge && lit < 0 ? pick(t.c, 1) : pick(t.c, Math.round(2.6 + lit * 1.6)));
     }
-    if (K >= 1.6) p.set(t.x - 1, t.y - 1, pick(t.c, 6));
+    if (K >= 1.6) p.set(t.x - 1, t.y - 1, pick(t.c, 5));
   }
   const marks = landmarksOf(R);
   // painted peaks on the ranges
@@ -140,8 +147,8 @@ function vn(x: number, y: number, seed: number) {
 function fbm(x: number, y: number, seed: number) { return vn(x, y, seed) * 0.55 + vn(x * 2.1, y * 2.1, seed + 7) * 0.3 + vn(x * 4.3, y * 4.3, seed + 13) * 0.15; }
 
 /**
- * the fog of war: a dark slate veil over every unseen column (the land's shapes still show through it), heaped with
- * big cloud puffs lit on their upper sides, its edge feathered with ordered dither and picked out by a pale rim
+ * the fog of war: a slate cloud veil over every unseen column, its puffs lit on their upper sides in whole steps, the
+ * edge feathered in two clean steps of opacity (no dither) and picked out by a pale rim
  */
 export function paintFog(R: Region, seen: Uint8Array | null, K = 2): Px {
   const N = R.N, S = Math.round(N * K), p = new Px(S, S);
@@ -155,26 +162,24 @@ export function paintFog(R: Region, seen: Uint8Array | null, K = 2): Px {
   const at = (x: number, y: number) => { const wx = Math.max(0, Math.min(N - 1.001, x / K - 0.5)), wz = Math.max(0, Math.min(N - 1.001, y / K - 0.5)); const x0 = Math.floor(wx), z0 = Math.floor(wz), fx = wx - x0, fz = wz - z0; return (m[z0 * N + x0] * (1 - fx) + m[z0 * N + x0 + 1] * fx) * (1 - fz) + (m[(z0 + 1) * N + x0] * (1 - fx) + m[(z0 + 1) * N + x0 + 1] * fx) * fz; };
   const sc = 1 / (26 * K / 2), F = new Float32Array(S * S);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) F[y * S + x] = (1 - at(x, y)) * 1.3 + (fbm(x * sc, y * sc, 31) - 0.5) * 0.7 - 0.38;
-  const VEIL = [0x141924, 0x1d2432, 0x283142, 0x354052, 0x4a5568, 0x67728a];
-  const cs = 1 / (18 * K / 2);
+  // a quiet slate: deep base, two puff tones, one lit top (no purple, nothing bright)
+  const VEIL = [0x161b24, 0x1d2430, 0x252e3c, 0x323d4e, 0x46526a];
+  // (bigger puffs on the small survey window: at its scale the big map's read as mottle)
+  const cs = 1 / ((K < 1.8 ? 40 : 22) * K / 2);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const f = F[y * S + x]; if (f < 0.5) continue;
-    const d = bayer(x, y);
-    // the feathered edge: sparse dither first, solid further in
-    if (f < 0.56 && d > (f - 0.5) / 0.06) continue;
-    const c = fbm(x * cs, y * cs, 53), up = fbm(x * cs, (y - 3) * cs, 53);
-    let t = c > 0.62 ? 3 : c > 0.5 ? 2 : c > 0.38 ? 1 : 0;
-    if (c > 0.5 && c - up > 0.035) t += 1;          // the lit top of a puff
-    if (c > 0.66 && c - up > 0.05 && d > 0.5) t += 1;
-    if (t > 0 && d > 0.85 && c < 0.5) t -= 1;
-    const a = f < 0.62 ? 175 : 222;
-    p.set(x, y, VEIL[Math.min(5, t)], a);
+    const c = fbm(x * cs, y * cs, 53), up = fbm(x * cs, (y - 2) * cs, 53);
+    let t = c > 0.6 ? 2 : c > 0.46 ? 1 : 0;
+    if (c > 0.46 && c - up > 0.03) t += 1;          // the lit top of a puff
+    if (c > 0.6 && c - up > 0.05) t += 1;
+    const a = f < 0.55 ? 120 : f < 0.6 ? 180 : 228;
+    p.set(x, y, VEIL[Math.min(4, t)], a);
   }
   // a pale rim where the veil begins, and a dark lip on the ground below it
   for (let y = 1; y < S - 1; y++) for (let x = 1; x < S - 1; x++) {
     const f = F[y * S + x], fu = F[(y - 1) * S + x];
-    if (f >= 0.56 && fu < 0.56 && fu >= 0.5) p.set(x, y, 0x8a94a8, 200);
-    else if (f < 0.5 && fu >= 0.56) p.set(x, y, INK, 90);
+    if (f >= 0.55 && fu < 0.55 && fu >= 0.5) p.set(x, y, 0x7e889a, 190);
+    else if (f < 0.5 && fu >= 0.55) p.set(x, y, INK, 80);
   }
   return p;
 }

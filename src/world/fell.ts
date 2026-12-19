@@ -841,13 +841,15 @@ export class Felling {
         logs: t.logs.map((l) => [l.body.pos.x, l.body.pos.y, l.body.pos.z, l.body.quat.x, l.body.quat.y, l.body.quat.z, l.body.quat.w, l.L, l.r, l.n]),
       };
     });
-    try { localStorage.setItem(SAVE_KEY(this.g.opts.seed), JSON.stringify({ v: 1, trees: out })); } catch { /* storage off */ }
+    try { localStorage.setItem(SAVE_KEY(this.g.opts.seed), JSON.stringify({ v: 2, trees: out })); } catch { /* storage off */ }
   }
   /** a resumed game: the felled trees stay felled, their trunks and logs lie where they were */
   restore() {
     let d: { v: number; trees: { i: number; ph: string; cuts: number; dir: [number, number]; lo: number; limbed: boolean; stripped: number; slashT: number; pose: number[] | null; logs: number[][]; sp?: number }[] } | null = null;
     try { d = JSON.parse(localStorage.getItem(SAVE_KEY(this.g.opts.seed)) ?? 'null'); } catch { d = null; }
-    if (!d || d.v !== 1) return;
+    // v2: the plants' places changed (the landing clearing, the rivers settled into their channels); a v1 save's
+    // tree numbers would fell the wrong trees, so those regrow
+    if (!d || d.v !== 2) return;
     for (const s of d.trees) {
       const t = this.take(s.i); if (!t) continue;
       t.dir.set(s.dir[0], 0, s.dir[1]); t.axis.set(t.dir.z, 0, -t.dir.x);

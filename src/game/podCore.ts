@@ -71,13 +71,14 @@ function charDecal(bin: Bin, g: Game, cx: number, cz: number, dirX: number, dirZ
 function chutePix(seed: number): Pix {
   const W = 112, H = 48, p = new Pix(W, H), GORES = 6;
   const OR = RAMPS.rust, WH = RAMPS.paper, SO = RAMPS.soil, MO = RAMPS.moss, BA = RAMPS.basalt, INK = RAMPS.ink;
-  const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const u = x / (W - 1), v = y / (H - 1), th = (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16;
+    // thresholds by 2 px clusters, not an ordered dither (the grid of it read as a screen print)
+    const u = x / (W - 1), v = y / (H - 1), th = hash(x >> 1, y >> 1, seed + 17);
     const gv = v * GORES + Math.sin(u * 6.5 + seed) * 0.18 + Math.sin(u * 17 + seed * 2) * 0.05, gi = Math.floor(gv), gf = gv - gi;
     const row = Math.min(4, Math.floor(u * 5)), orange = (gi & 1) === 0, fade = hash(gi + 7, row, seed);
     const RR = orange ? OR : WH;
-    let li = orange ? (fade < 0.2 ? 5 : fade < 0.7 ? 4 : 3) : (fade < 0.35 ? 5 : fade < 0.8 ? 4 : 3);
+    // sun-faded and grimed: the orange a step down from new nylon, the white an off-white (it was a candy stripe)
+    let li = orange ? (fade < 0.25 ? 4 : fade < 0.75 ? 3 : 2) : (fade < 0.3 ? 4 : 3);
     // the weave catching light in long streaks (dithered half step)
     if (hash(x >> 3, y, seed + 3) > 0.82 && th < 0.5) li = Math.min(RR.length - 1, li + 1);
     // seams: radial tapes on the gore edges, cross seams between panels; the hem and the vent band

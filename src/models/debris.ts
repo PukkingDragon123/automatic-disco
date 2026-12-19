@@ -167,6 +167,16 @@ function boxFallback(w: number, h: number, d: number, color: number): THREE.Grou
 /** strew the crash debris round the pod at (x, z) skidding along (dirX, dirZ); gy(x, z) is the ground height.
  *  `taken`: ids of salvage pieces already stripped (a restored colony). Returns the decor group (the salvage pieces
  *  sit in a sibling group, see wreckIn(scene).layer). */
+/** sheet metal torn off in the crash is sooted and dulled (clean white sheets lying face up read as paper) */
+const SOOT = new THREE.Color(0.74, 0.7, 0.64), sooted = new WeakMap<THREE.Material, THREE.Material>();
+function sootIt(m: THREE.Mesh) {
+  const one = (a: THREE.Material) => {
+    let b = sooted.get(a);
+    if (!b) { b = a.clone(); const c = (b as THREE.MeshStandardMaterial).color; if (c) c.multiply(SOOT); sooted.set(a, b); }
+    return b;
+  };
+  m.material = Array.isArray(m.material) ? m.material.map(one) : one(m.material);
+}
 export function crashDebris(scene: THREE.Object3D, x: number, z: number, dirX: number, dirZ: number, gy: (x: number, z: number) => number, seed = 1, o: { taken?: number[] } = {}): THREE.Group {
   wreckIn(scene)?.dispose();
   const dl = Math.hypot(dirX, dirZ) || 1; dirX /= dl; dirZ /= dl;
@@ -191,7 +201,7 @@ export function crashDebris(scene: THREE.Object3D, x: number, z: number, dirX: n
     // of the heat shield, and the one panel from the pod's orange waist band
     const glb = kind === 'shield' ? (i % 2 ? 'wreck_shield_b' : 'wreck_shield') : kind === 'panel' ? (i === 7 ? 'wreck_panel_band' : 'wreck_panel') : K.glb;
     const isGlb = !!glb && !!glbInfo(glb);
-    if (glb && isGlb) { model = placeGlb(holder, glb); (model.userData.ready as Promise<THREE.Object3D | null>).then((c) => c?.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.receiveShadow = true; } })); }
+    if (glb && isGlb) { model = placeGlb(holder, glb); (model.userData.ready as Promise<THREE.Object3D | null>).then((c) => c?.traverse((m) => { if ((m as THREE.Mesh).isMesh) { m.castShadow = true; m.receiveShadow = true; if (kind === 'panel' || kind === 'shield') sootIt(m as THREE.Mesh); } })); }
     else if (kind === 'shield') model = shieldPiece(seed * 7 + i);
     else if (kind === 'panel') model = panelPiece(seed * 5 + i, i === 7);
     else model = kind === 'strut' ? strutFallback() : kind === 'engine' ? boxFallback(0.7, 0.55, 0.5, 0x8a5a3a) : boxFallback(0.5, 0.3, 0.45, 0x5c5650);

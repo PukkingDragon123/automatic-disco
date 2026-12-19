@@ -344,6 +344,9 @@ export class Flora {
       const dl = hyp(x + 0.5 - L.x, z + 0.5 - L.z);
       // the pod pushes the plants aside itself: only a small gap right under it
       if (dl < 2.5) continue;
+      // and it came down hard: a clearing of flattened growth round it, low cover only near the pod, the bushes and
+      // trees coming back over the next few metres (the jungle stood right up to the hull and the base never read)
+      const clr = Math.min(1, Math.max(0, (dl - 4.5) / 7));
       if (R.solid[i]) continue;
       const ry = R.riverY[i], inRiver = ry > 0 && h < ry + 0.05;
       const water = h < R.water || inRiver, surf = inRiver ? ry : R.water;
@@ -387,6 +390,7 @@ export class Flora {
         if (damp > 0.45 && bk !== B.SAND && r.chance(damp * 0.5)) nSedge++;
         if (rk > 0.5 && r.chance(rk * 0.25)) nPeb++;
         if (keep[i]) { nG = nTall = nDry = nClover = nFl = nFern = nMush = nLit = nSedge = 0; }
+        if (clr < 1) { const k = 0.35 + 0.65 * clr; nG = Math.round(nG * k); nTall = clr < 0.5 ? 0 : nTall; nFern = clr < 0.6 ? 0 : nFern; nFl = Math.round(nFl * k); nDry = Math.round(nDry * k); }
         for (let k = 0; k < nG; k++) putD(pick('grass'), x + r.next(), z + r.next());
         for (let k = 0; k < nTall; k++) putD(pick('tall'), x + r.next(), z + r.next());
         for (let k = 0; k < nDry; k++) putD(pick('dry'), x + r.next(), z + r.next());
@@ -415,6 +419,7 @@ export class Flora {
         const clusterK = Math.pow(cl, 1 + p.cluster * 3) * (1 + p.cluster * 2.5);
         let mul = p.tree ? (bi.key === 'desert' || bi.key === 'savanna' ? 0.35 + fo * 2 : 0.1 + fo * 2.5) : under.has(p.arch) ? 0.45 + fo * 0.6 : edge.has(p.arch) ? 1 + 1.6 * fo * (1 - fo) - fo * fo * 0.55 : 1.15 - fo * 0.7;
         if (p.tree) mul *= 1 - rk; else if (p.hmax > 1.2) mul *= 1 - rk * 0.75;
+        if (!water && clr < 1) mul *= p.tree ? clr * clr * clr : p.hmax > 0.6 ? 0.08 + 0.92 * clr * clr : 0.4 + 0.6 * clr;
         mul *= habitat(p, i, x, z);
         // glades: open lawns between the stands, only grass tufts and the odd low herb in them
         if (!water && glade > 0 && p.arch !== 'tuft') mul *= 1 - glade * (p.tree || p.hmax > 0.6 ? 0.97 : 0.88);
