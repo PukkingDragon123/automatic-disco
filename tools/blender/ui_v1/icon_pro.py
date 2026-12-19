@@ -1,4 +1,4 @@
-"""THE DOCK ICONS, REMADE: BUILD (a hard hat), BEASTS (the stiltwool), LAB (a gene tank), PATH (a pocket compass) and
+"""THE DOCK ICONS, REMADE: BUILD (a hard hat), BEASTS (the stiltwool), LAB (a gene tank), PATH (a gimbal gyrocompass) and
 TROOPS (a guard's helmet). Each icon is a properly modelled low-poly prop (revolved shells, ribs, real
 fittings), lit like a product shot (a warm key from the top left, a cool sky fill, a rim from behind) and rendered at
 4x. The 4x render is then reduced to pixel art PART BY PART: every 4 x 4 block takes the part that covers most of it and
@@ -167,6 +167,10 @@ def mats():
         'olive': (principled('olive', '#62663a', 0.55, chips=(7.0, 0.035)), ['olive']),
         'strap': (principled('strap', '#4c3e2c', 0.85, ao=0.4), ['soil']),
         'cateye': (principled('cateye', '#d8ac5b', 0.4, ao=0), ['ochre']),
+        # PATH's instrument face: black glass, luminous markings
+        'paint': (principled('paint', '#434a4f', 0.6), ['steel']),
+        'face': (principled('face', '#151b1f', 0.3, ao=0.3), ['ink', 'basalt']),
+        'lume': (principled('lume', '#95ccb0', 0.4, emit='#62a88f', ek=0.9, ao=0), ['glowTeal']),
     }
 
 
@@ -371,7 +375,7 @@ def dock_build():
 LAB_ROT = (math.radians(12), math.radians(-30), 0.0)
 
 
-@job(rot=LAB_ROT, margin=1.05)
+@job(rot=LAB_ROT, margin=1.08)
 def dock_lab():
     m = {k: v[0] for k, v in mats().items()}
     parts = []
@@ -428,46 +432,69 @@ def dock_lab():
     return parts
 
 
-# ------------------------------------------------------------------ PATH: a brass pocket compass
-PATH_ROT = (math.radians(-34), math.radians(20), math.radians(-10))
+# ------------------------------------------------------------------ PATH: a gimbal-mounted gyrocompass
+PATH_ROT = (math.radians(-20), math.radians(-30), 0.0)
 
 
-def _face(o):
+def _face(o, y=0.0):
     o.rotation_euler = (math.pi / 2, 0, 0)                          # the lathe's y onto the face's normal (z)
+    o.location = (0, y, 0)
     return o
 
 
-@job(rot=PATH_ROT, margin=1.04)
+@job(rot=PATH_ROT, margin=1.07)
 def dock_path():
+    """the colony's route finder as plant: a steel drum hung in a yoke on two pivot hubs, a bolted gunmetal bezel
+    and glass over a black instrument face with luminous markings and a red north needle, the yoke in worn safety
+    yellow, an amber lamp on top, its cable down to a bolted plinth"""
     m = {k: v[0] for k, v in mats().items()}
     parts = []
-    parts.append((_face(lathe('case', [(0.0, 0.05), (0.56, 0.05), (0.60, 0.02), (0.61, -0.04), (0.58, -0.09), (0.50, -0.12), (0.0, -0.12)], m['brass'], seg=40)), 'brass'))
-    parts.append((_face(lathe('bezel', [(0.47, 0.065), (0.49, 0.11), (0.54, 0.125), (0.59, 0.10), (0.61, 0.05), (0.57, 0.04)], m['brass'], seg=40, cap=False)), 'brass'))
-    parts.append((_face(lathe('dial', [(0.0, 0.072), (0.47, 0.072), (0.47, 0.05)], m['dial'], seg=40)), 'dial'))
+    # the drum (its face toward +z), the bezel, the card
+    parts.append((_face(lathe('drum', [(0.40, 0.08), (0.44, 0.06), (0.46, 0.0), (0.46, -0.20), (0.43, -0.26), (0.30, -0.30), (0.0, -0.30)], m['steel'], seg=40)), 'steel'))
+    for h in (-0.06, -0.14):                                         # two cooling ribs round the drum
+        parts.append((_face(lathe('drib', [(0.46, h + 0.022), (0.485, h + 0.012), (0.485, h - 0.012), (0.46, h - 0.022)], m['steel'], seg=40, cap=False)), 'steel'))
+    parts.append((_face(lathe('bezel', [(0.34, 0.10), (0.36, 0.15), (0.44, 0.165), (0.485, 0.12), (0.485, 0.06), (0.45, 0.05)], m['paint'], seg=40, cap=False)), 'paint'))
+    parts.append((_face(lathe('card', [(0.0, 0.105), (0.345, 0.105), (0.345, 0.09)], m['face'], seg=40)), 'face'))
+    bolts = [(0.415 * math.sin(a), 0.415 * math.cos(a), 0.165, 0.026, 1.0, 0.6) for a in np.linspace(math.pi / 8, math.tau + math.pi / 8, 8, endpoint=False)]
+    parts.append((blobs('bbolts', bolts, m['steel'], seg=8), 'steel'))
+    K = 0.345 / 0.47
     for k in range(16):
         a = k * math.pi / 8
-        big = k % 4 == 0
         if k == 0:
-            parts.append((plate('north', [(0.0, 0.445), (0.05, 0.35), (-0.05, 0.35)], 0.072, 0.08, m['red']), 'red'))
+            parts.append((plate('north', [(0.0, 0.445 * K), (0.05 * K, 0.33 * K), (-0.05 * K, 0.33 * K)], 0.105, 0.112, m['red']), 'red'))
             continue
-        L = 0.09 if big else (0.06 if k % 2 == 0 else 0.035)
-        w = 0.022 if big else 0.014
+        big = k % 4 == 0
+        L = (0.09 if big else (0.06 if k % 2 == 0 else 0.035)) * K
+        w = (0.024 if big else 0.015) * K
         c, s_ = math.cos(a), math.sin(a)
-        r0, r1 = 0.43 - L, 0.43
+        r0, r1 = 0.43 * K - L, 0.43 * K
         pts = [(s_ * r0 - c * w, c * r0 + s_ * w), (s_ * r1 - c * w, c * r1 + s_ * w), (s_ * r1 + c * w, c * r1 - s_ * w), (s_ * r0 + c * w, c * r0 - s_ * w)]
-        parts.append((plate('tick', pts, 0.072, 0.076, m['stencil']), 'stencil'))
-    ang = -0.55                                                     # the needle swung off north (it is a live instrument)
+        parts.append((plate('tick', pts, 0.105, 0.109, m['lume']), 'lume'))
+    ang = -0.6                                                      # the needle swung off north
     rot2 = lambda pts: [(x * math.cos(ang) - y * math.sin(ang), x * math.sin(ang) + y * math.cos(ang)) for x, y in pts]
-    parts.append((plate('needle_n', rot2([(0.0, 0.34), (0.05, 0.0), (-0.05, 0.0)]), 0.085, 0.10, m['red']), 'red'))
-    parts.append((plate('needle_s', rot2([(0.0, -0.34), (-0.05, 0.0), (0.05, 0.0)]), 0.085, 0.10, m['steel']), 'steel'))
-    parts.append((cyl('hub', 0.045, (0, 0, 0.08), (0, 0, 0.125), m['brass'], n=10), 'brass'))
-    arc = [(0.40 * math.cos(t), 0.40 * math.sin(t)) for t in np.linspace(math.radians(112), math.radians(158), 6)]
-    arc += [(0.35 * math.cos(t), 0.35 * math.sin(t)) for t in np.linspace(math.radians(158), math.radians(112), 6)]
-    parts.append((plate('glint', arc, 0.125, 0.13, m['glint']), 'glint'))
-    parts.append((cyl('stem', 0.055, (0, 0.58, -0.03), (0, 0.69, -0.03), m['brass'], n=10), 'brass'))
-    parts.append((cyl('crown', 0.085, (0, 0.68, -0.03), (0, 0.79, -0.03), m['brass'], n=14), 'brass'))
-    bow = [(0.13 * math.sin(t), 0.92 + 0.12 * math.cos(t), -0.03) for t in np.linspace(0, math.tau, 20, endpoint=False)]
-    parts.append((tube('bow', bow, 0.028, m['brass'], n=6, cyclic=True), 'brass'))
+    parts.append((plate('needle_n', rot2([(0.0, 0.26), (0.045, 0.0), (-0.045, 0.0)]), 0.115, 0.13, m['red']), 'red'))
+    parts.append((plate('needle_s', rot2([(0.0, -0.26), (-0.045, 0.0), (0.045, 0.0)]), 0.115, 0.13, m['steel']), 'steel'))
+    parts.append((cyl('hub', 0.04, (0, 0, 0.11), (0, 0, 0.15), m['steel'], n=10), 'steel'))
+    arc = [(0.30 * math.cos(t), 0.30 * math.sin(t)) for t in np.linspace(math.radians(108), math.radians(160), 6)]
+    arc += [(0.25 * math.cos(t), 0.25 * math.sin(t)) for t in np.linspace(math.radians(160), math.radians(108), 6)]
+    parts.append((plate('glint', arc, 0.16, 0.165, m['glint']), 'glint'))
+    # the yoke: two arms up from a crossbar, a pivot hub through each into the drum's sides
+    for sx in (1, -1):
+        arm = box('arm', (0.08, 0.62, 0.22), (sx * 0.56, -0.20, -0.11), m['yellow']); bevel(arm, 0.02, 2, 40)
+        parts.append((arm, 'yellow'))
+        parts.append((cyl('pivot', 0.12, (sx * 0.50, 0, -0.11), (sx * 0.64, 0, -0.11), m['paint'], n=14), 'paint'))
+        parts.append((cyl('pin', 0.05, (sx * 0.64, 0, -0.11), (sx * 0.67, 0, -0.11), m['steel'], n=8), 'steel'))
+    bar = box('cross', (1.20, 0.09, 0.22), (0, -0.50, -0.11), m['yellow']); bevel(bar, 0.02, 2, 40)
+    parts.append((bar, 'yellow'))
+    # the plinth, bolted down at its corners
+    pl = box('plinth', (1.30, 0.12, 0.56), (0, -0.61, -0.11), m['paint']); bevel(pl, 0.03, 2, 40)
+    parts.append((pl, 'paint'))
+    parts.append((blobs('pbolts', [(sx * 0.565, -0.545, -0.11 + sz * 0.20, 0.035, 0.6) for sx in (1, -1) for sz in (1, -1)], m['steel'], seg=8), 'steel'))
+    # the lamp on top of the drum, the cable gland at the back and the cable down to the plinth
+    parts.append((cyl('lampb', 0.07, (0, 0.43, -0.12), (0, 0.52, -0.12), m['paint'], n=10), 'paint'))
+    parts.append((blobs('lamp', [(0, 0.54, -0.12, 0.06, 0.9)], m['lens'], seg=10), 'lens'))
+    parts.append((cyl('gland', 0.06, (0.22, -0.18, -0.26), (0.30, -0.24, -0.36), m['steel'], n=8), 'steel'))
+    parts.append((tube('cable', [(0.30, -0.24, -0.36), (0.40, -0.36, -0.42), (0.46, -0.52, -0.36), (0.40, -0.56, -0.28)], 0.03, m['rubber'], n=6), 'rubber'))
     return parts
 
 
@@ -475,7 +502,7 @@ def dock_path():
 BEAST_ROT = (math.radians(9), math.radians(197), 0.0)     # facing left, into the key light
 
 
-@job(rot=BEAST_ROT, margin=1.03)
+@job(rot=BEAST_ROT, margin=1.07)
 def dock_beasts():
     """a woolly hay-bale of a body high on bare black stilts, a small head on a drooping neck (src/life/bestiary.ts),
     a rust halter and its lead rope: penned, the colony's own"""
@@ -523,7 +550,7 @@ HEL = [(0.0, 0.62), (0.18, 0.61), (0.33, 0.57), (0.45, 0.48), (0.53, 0.36), (0.5
 HEL_Z = 1.1
 
 
-@job(rot=TROOP_ROT, margin=1.05)
+@job(rot=TROOP_ROT, margin=1.07)
 def dock_troops():
     """olive drab steel: a rolled rim, a rubber band with two cat-eye patches, a stencilled rank bar, the chin straps
     hanging loose, a clip-on radio with its whip aerial"""
@@ -698,12 +725,8 @@ def reduce(cpath, ipath, parts, out_png):
                 outc[y, x] = r[max(2, k - 2)] if k > 2 else r[2]
     A = part >= 0
     img = np.zeros((H, W, 4), np.uint8)
-    ring = np.zeros((H, W), bool)
-    for dy in (-1, 0, 1):
-        for dx in (-1, 0, 1):
-            if dy and dx:
-                continue
-            ring |= np.roll(np.roll(A, dy, 0), dx, 1)
+    P = np.pad(A, 1)                                                # (no wrap round the sprite's edges)
+    ring = P[1:-1, 1:-1] | P[:-2, 1:-1] | P[2:, 1:-1] | P[1:-1, :-2] | P[1:-1, 2:]
     img[ring & ~A] = (8, 9, 11, 255)
     img[A, :3] = (outc[A] * 255 + 0.5).astype(np.uint8); img[A, 3] = 255
     Image.fromarray(img, 'RGBA').save(out_png, optimize=True)
@@ -720,7 +743,7 @@ def shoot(name, out_dir):
     for k, (_m, rs) in mats().items():
         MATS_RAMPS[k] = rs
     objs = [o for o, _ in parts]
-    frame(objs, rot, margin)
+    frame(objs, rot, margin + (0.07 if SIZE < 64 else 0.0))       # the outline needs its pixel at the small size too
     os.makedirs(TMP, exist_ok=True)
     cp, ip = os.path.join(TMP, name + '_c4.png'), os.path.join(TMP, name + '_i4.png')
     bpy.context.scene.render.filepath = cp
